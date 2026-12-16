@@ -600,11 +600,12 @@ InboxLoaded _loaded({
   final waitingPageIds = {for (final page in waitingPages) page.page.id};
   final openTodoIds = {for (final todo in openTodos) todo.id};
   return InboxLoaded(
-    waitingPages: waitingPages..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
+    waitingPages: waitingPages
+      ..sort((a, b) => byInboxUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     answeredPages: answeredPages,
     settledPageCount: inbox.settledPageCount,
     olderPages: olderPages,
-    openTodos: openTodos..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
+    openTodos: openTodos..sort((a, b) => byInboxUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     settledTodos: settledTodos,
     settledTodoCount: inbox.settledTodoCount,
     olderTodos: olderTodos,
@@ -705,13 +706,6 @@ int? _settledAt({required SesoriInboxTodoState state}) => switch (state) {
   SesoriInboxTodoWithdrawn(:final settledAt) => settledAt,
   SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
 };
-
-/// Orders items by priority and creation time: most urgent first, then oldest
-/// first. An unknown priority sorts last.
-int _byUrgency({required (SesoriInboxPriority, int) a, required (SesoriInboxPriority, int) b}) {
-  final byPriority = a.$1.index.compareTo(b.$1.index);
-  return byPriority != 0 ? byPriority : a.$2.compareTo(b.$2);
-}
 
 Map<String, T> _without<T>({required Map<String, T> map, required String id}) => {
   for (final MapEntry(:key, :value) in map.entries)

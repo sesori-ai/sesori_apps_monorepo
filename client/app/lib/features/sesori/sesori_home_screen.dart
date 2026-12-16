@@ -18,7 +18,7 @@ import "sesori_agents_screen.dart";
 
 /// Sesori's home: connecting a computer while none is connected, the first run
 /// on a computer without Sesori, then the chat with the open profile and its
-/// Questions, To-dos and Pull requests tabs.
+/// Inbox and Pull requests tabs.
 ///
 /// [chatBuilder] builds the chat with a profile's orchestrator session; the
 /// router passes the session screen in, so this feature does not import it.
@@ -397,7 +397,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     inbox: context.read<InboxCubit>(),
     pageIds: pageIds,
     openPage: _openPage,
-    showQuestions: () => _select(tab: SesoriTab.questions),
+    showInbox: () => _select(tab: SesoriTab.inbox),
   );
 
   void _openTodo({required SesoriInboxTodo todo}) => _showTodo(todo: todo, knownClosed: false);
@@ -438,14 +438,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   void _showClosedTodos() {
     context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
-    _select(tab: SesoriTab.todos);
+    _select(tab: SesoriTab.inbox);
   }
 
   void _openTodoById({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _openTodo,
-    showTodos: () => _select(tab: SesoriTab.todos),
+    showInbox: () => _select(tab: SesoriTab.inbox),
     showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
@@ -584,17 +584,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         ),
                       ),
                       _TabPage(
-                        isSelected: tab == SesoriTab.questions,
-                        child: SesoriQuestionsView(
-                          onOpenPage: _openPage,
-                          openExternalLink: openExternalLink,
-                          createFilePreviewCubit: _createFilePreviewCubit,
-                          showsHeading: true,
-                        ),
-                      ),
-                      _TabPage(
-                        isSelected: tab == SesoriTab.todos,
-                        child: SesoriTodosView(onOpenTodo: _openTodo, showsHeading: true),
+                        isSelected: tab == SesoriTab.inbox,
+                        child: SesoriInboxView(onOpenPage: _openPage, onOpenTodo: _openTodo, showsHeading: true),
                       ),
                       _TabPage(
                         isSelected: tab == SesoriTab.pullRequests,

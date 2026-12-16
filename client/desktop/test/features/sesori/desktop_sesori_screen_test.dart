@@ -385,13 +385,13 @@ void main() {
 
   testWidgets("restores the panel's width, hidden state and tab beside the chat", (tester) async {
     when(repository.readSidePanelLayout).thenAnswer(
-      (_) async => const DesktopSidePanelLayout(width: 420, tab: DesktopSidePanelTab.todos),
+      (_) async => const DesktopSidePanelLayout(width: 420, tab: DesktopSidePanelTab.calendar),
     );
     await pumpPage(tester);
     expect(tester.getSize(panel).width, 420);
     expect(chatWidth(tester), 1200 - 420);
-    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
-    expect(find.byType(SesoriQuestionsView).hitTestable(), findsNothing);
+    expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsNothing);
     // The connection pill keeps clear of the panel.
     expect(cover.coverage.value, (width: 420.0, shown: 1.0));
 
@@ -458,7 +458,7 @@ void main() {
 
   testWidgets("picking a tab shows it and saves it", (tester) async {
     await pumpPage(tester);
-    expect(find.byType(SesoriQuestionsView), findsOneWidget);
+    expect(find.byType(SesoriInboxView), findsOneWidget);
     await tester.tap(find.byKey(const Key("desktop-sesori-tab-calendar")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
@@ -499,8 +499,7 @@ void main() {
     testWidgets("list the panel's tabs, the roster's agents and the other profiles", (tester) async {
       await pumpPage(tester);
       expect(listed(), [
-        (DesktopCommandSection.panel, "Questions"),
-        (DesktopCommandSection.panel, "To-dos"),
+        (DesktopCommandSection.panel, "Inbox"),
         (DesktopCommandSection.panel, "Calendar"),
         (DesktopCommandSection.panel, "Agents"),
         (DesktopCommandSection.agents, "SEO"),
@@ -548,8 +547,7 @@ void main() {
     testWidgets("keep only the tabs that show over the chat on a page too narrow for the panel", (tester) async {
       await pumpPage(tester, width: 600);
       expect(listed().where((entry) => entry.$1 == DesktopCommandSection.panel), [
-        (DesktopCommandSection.panel, "Questions"),
-        (DesktopCommandSection.panel, "To-dos"),
+        (DesktopCommandSection.panel, "Inbox"),
       ]);
     });
 
@@ -660,7 +658,7 @@ void main() {
     expect(tab, findsNothing);
   });
 
-  testWidgets("the Pull requests tab gives way to Questions when another profile without any opens", (tester) async {
+  testWidgets("the Pull requests tab gives way to the Inbox when another profile without any opens", (tester) async {
     final states = StreamController<SesoriPullRequestsState>();
     addTearDown(states.close);
     whenListen(
@@ -678,16 +676,16 @@ void main() {
     await tester.pumpAndSettle();
     states.add(const SesoriPullRequestsState.loaded(pullRequests: []));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
     expect(tab, findsNothing);
   });
 
-  testWidgets("a restored Pull requests tab opens Questions for a profile without any", (tester) async {
+  testWidgets("a restored Pull requests tab opens the Inbox for a profile without any", (tester) async {
     when(
       repository.readSidePanelLayout,
     ).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400, tab: DesktopSidePanelTab.pullRequests));
     await pumpPage(tester);
-    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key("desktop-sesori-tab-pullRequests")), findsNothing);
 
     // A hidden panel stays hidden, its tab set to Questions.
@@ -744,7 +742,7 @@ void main() {
     (tester) async {
       whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
       await pumpPage(tester, asOnDesktop: true);
-      await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-inbox")));
       await tester.pumpAndSettle();
 
       final row = find.byKey(const Key("sesori-todo-dns"));
@@ -756,8 +754,7 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
-      // Neither the Questions tab, hidden under the panel, nor the list under
-      // the To-do joins the selection.
+      // The list under the To-do joins no selection.
       expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), "Open Cl");
 
       // Another tab's text, as the calendar's.
@@ -801,7 +798,7 @@ void main() {
   );
 
   testWidgets(
-    "leaving the Questions tab while it lists questions throws nothing, and its cards still take clicks after",
+    "leaving the Inbox tab while it lists questions throws nothing, and its rows still take clicks after",
     (tester) async {
       whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withQuestions);
       await pumpPage(tester, asOnDesktop: true);
@@ -811,10 +808,10 @@ void main() {
 
       // Hiding the tab used to take its rows' selection container away, which
       // Flutter's keep-alive in the list's rows threw on.
-      await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-calendar")));
       await tester.pumpAndSettle();
       expect(card.hitTestable(), findsNothing);
-      await tester.tap(find.byKey(const Key("desktop-sesori-tab-questions")));
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-inbox")));
       await tester.pumpAndSettle();
 
       expect(card.hitTestable(), findsOneWidget);
@@ -823,10 +820,10 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
 
-  testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
+  testWidgets("a To-do opens within the Inbox tab, from its row or from a card in the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);
-    await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-inbox")));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
@@ -838,21 +835,24 @@ void main() {
     await tester.tap(find.byKey(const Key("asked-about-dns")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriTodoPage, skipOffstage: false), findsOneWidget);
-    expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget);
+    expect(find.byType(SesoriInboxView, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets("a card in the chat opens its To-do in the To-dos tab before the tab was ever shown", (tester) async {
+  testWidgets("a card in the chat opens its To-do in the Inbox tab while another tab shows", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    when(repository.readSidePanelLayout).thenAnswer(
+      (_) async => const DesktopSidePanelLayout(width: 400, tab: DesktopSidePanelTab.calendar),
+    );
     await pumpPage(tester);
-    expect(find.byType(SesoriTodosView, skipOffstage: false), findsNothing, reason: "the tab is not built yet");
+    expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("asked-about-dns")));
     await tester.pumpAndSettle();
     expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
-    expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget, reason: "the list waits behind it");
+    expect(find.byType(SesoriInboxView, skipOffstage: false), findsOneWidget, reason: "the list waits behind it");
   });
 
-  testWidgets("an answers card naming one settled To-do opens it read-only in the To-dos tab", (tester) async {
+  testWidgets("an answers card naming one settled To-do opens it read-only in the Inbox tab", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("settled-mx")));
@@ -882,23 +882,23 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
-  testWidgets("an answers card naming several To-dos shows the To-dos tab", (tester) async {
+  testWidgets("an answers card naming several To-dos shows the Inbox", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("settled-dns-mx")));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriInboxView)).hitTestable(), findsOneWidget);
   });
 
-  testWidgets("a page too narrow for the panel shows a card's To-dos over the chat, and a row opens one", (
+  testWidgets("a page too narrow for the panel shows a card's Inbox over the chat, and a row opens one", (
     tester,
   ) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("settled-dns-mx")));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)), findsNothing);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriInboxView)), findsNothing);
 
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
@@ -917,15 +917,15 @@ void main() {
     await tester.tap(find.byKey(const Key("settled-dns-mx")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
-    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriInboxView)).hitTestable(), findsOneWidget);
   });
 
-  testWidgets("a row in the To-dos list over the chat opens over it, even once the page is wide again", (tester) async {
+  testWidgets("a row in the Inbox over the chat opens over it, even once the page is wide again", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("settled-dns-mx")));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
 
     tester.view.physicalSize = const Size(1200, 800);
     await tester.pumpAndSettle();
@@ -935,7 +935,7 @@ void main() {
     expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing, reason: "not behind the list, in the panel");
   });
 
-  testWidgets("a card's To-do while the lists still load shows the To-dos tab rather than calling it gone", (
+  testWidgets("a card's To-do while the lists still load shows the Inbox rather than calling it gone", (
     tester,
   ) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loading());
@@ -957,16 +957,16 @@ void main() {
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
   });
 
-  testWidgets("a page too narrow for the panel shows a card's Questions over the chat", (tester) async {
+  testWidgets("a page too narrow for the panel shows an answers card's Inbox over the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("answered-gone")));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.byType(SesoriQuestionsView)), findsNothing);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriInboxView)), findsNothing);
   });
 
-  testWidgets("a profile switch takes the To-dos tab back to its list", (tester) async {
+  testWidgets("a profile switch takes the Inbox tab back to its list", (tester) async {
     final inboxStates = StreamController<InboxState>();
     addTearDown(inboxStates.close);
     whenListen(inbox, inboxStates.stream, initialState: _withDns);
@@ -1217,10 +1217,10 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
   updateState: DesktopUpdateManagedBySystem(),
 );
 
-/// The To-dos list in [panel] while it loads: its indicator, centred below
+/// The Inbox in [panel] while it loads: its indicator, centred below
 /// the tab strip.
 Finder _loadingTodos({required Finder panel}) => find.descendant(
-  of: find.descendant(of: panel, matching: find.byType(SesoriTodosView)),
+  of: find.descendant(of: panel, matching: find.byType(SesoriInboxView)),
   matching: find.byType(PregoActivityIndicator),
 );
 

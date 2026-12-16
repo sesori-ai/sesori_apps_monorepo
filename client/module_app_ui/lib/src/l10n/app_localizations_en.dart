@@ -4441,10 +4441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTabChat => 'Chat';
 
   @override
-  String get sesoriTabQuestions => 'Questions';
-
-  @override
-  String get sesoriTabTodos => 'To-dos';
+  String get sesoriTabInbox => 'Inbox';
 
   @override
   String get sesoriTabPullRequests => 'PRs';
@@ -4479,7 +4476,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorkListEmpty => 'Sesori\'s list is empty.';
 
   @override
-  String get sesoriWorkListFooter => 'Only Sesori changes this list. Your own To-dos are in the To-dos tab.';
+  String get sesoriWorkListFooter => 'Only Sesori changes this list. Your own To-dos are in the Inbox.';
 
   @override
   String get sesoriWorkListLoadFailed => 'Couldn\'t load Sesori\'s work list.';
@@ -4987,14 +4984,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriInboxEmpty => 'Nothing waits for you.';
+
+  @override
+  String get sesoriInboxOpenHeading => 'Questions and To-dos';
+
+  @override
+  String sesoriQuestionChoices(String choices) {
+    return 'Answer: $choices';
+  }
+
+  @override
   String get sesoriInboxLoadFailed => 'Couldn\'t load them from your computer.';
 
   @override
   String get sesoriInboxSendFailed => 'Couldn\'t reach your computer. Try again.';
-
-  @override
-  String get sesoriInboxQuestionChanged =>
-      'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.';
 
   @override
   String get sesoriPriorityUrgent => 'Urgent';
@@ -5014,9 +5018,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriQuestionUpdated => 'Updated';
-
-  @override
   String sesoriQuestionCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5026,15 +5027,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get sesoriQuestionAnswer => 'Answer';
-
-  @override
-  String get sesoriQuestionReply => 'Reply…';
-
-  @override
-  String get sesoriQuestionsEmpty => 'No questions wait for you.';
 
   @override
   String get sesoriQuestionsAnswered => 'Answered';
@@ -5061,12 +5053,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get sesoriTodosTitle => 'Your to-dos';
-
-  @override
-  String get sesoriTodosEmpty => 'No To-dos wait for you.';
 
   @override
   String sesoriTodoFor(String agent) {

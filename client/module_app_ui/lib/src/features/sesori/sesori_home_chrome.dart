@@ -16,8 +16,9 @@ import "../../widgets/settings_gear_button.dart";
 /// The tabs of Sesori's home.
 enum SesoriTab() {
   chat,
-  questions,
-  todos,
+
+  /// The question pages and To-dos that wait on the user.
+  inbox,
 
   /// Shows only once the profile has watched a pull request, so people who
   /// don't use Sesori for code never see it.
@@ -166,8 +167,8 @@ class const _ProfileTitle({
   }
 }
 
-/// The floating glass tab bar of Sesori's home. Questions and To-dos carry a
-/// badge with how many wait for the user; the badge floats over its icon, so
+/// The floating glass tab bar of Sesori's home. Inbox carries a badge with
+/// how many pages and To-dos wait for the user; the badge floats over its icon, so
 /// it never moves the labels as it comes, goes or grows. Pull requests is a
 /// tab only with [showsPullRequests]; the tab comes and goes only once
 /// nothing has touched the screen for a moment, so the tabs never shift
@@ -236,8 +237,10 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
               tab: tab,
               count: switch (tab) {
                 SesoriTab.chat || SesoriTab.pullRequests => 0,
-                SesoriTab.questions => widget.counts?.questions ?? 0,
-                SesoriTab.todos => widget.counts?.todos ?? 0,
+                SesoriTab.inbox => switch (widget.counts) {
+                  final counts? => counts.questions + counts.todos,
+                  null => 0,
+                },
               },
             ),
         ],
@@ -248,8 +251,7 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
   static GlassTab _tab({required AppLocalizations loc, required SesoriTab tab, required int count}) {
     final label = switch (tab) {
       SesoriTab.chat => loc.sesoriTabChat,
-      SesoriTab.questions => loc.sesoriTabQuestions,
-      SesoriTab.todos => loc.sesoriTabTodos,
+      SesoriTab.inbox => loc.sesoriTabInbox,
       SesoriTab.pullRequests => loc.sesoriTabPullRequests,
     };
     return GlassTab(
@@ -259,8 +261,7 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
         key: Key("sesori-tab-${tab.name}"),
         icon: switch (tab) {
           SesoriTab.chat => TablerRegular.message_circle,
-          SesoriTab.questions => TablerRegular.help,
-          SesoriTab.todos => TablerRegular.checklist,
+          SesoriTab.inbox => TablerRegular.inbox,
           SesoriTab.pullRequests => TablerRegular.git_pull_request,
         },
         count: count,

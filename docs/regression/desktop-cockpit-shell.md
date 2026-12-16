@@ -6,7 +6,7 @@ The desktop app's signed-in shell. One routed page fills the window: Sesori's pa
 route dispatcher's home and logout land), a new profile's first run (`/sesori/new-profile`), or a 1.x session page
 opened from its notification. Around the page the shell keeps the title line's computer and Settings buttons, the
 Cmd/Ctrl+K command palette, the connection pill and the bridge recovery card. Sesori's page holds the open profile's
-chat in the middle and a resizable side panel at the trailing edge with Questions, To-dos, Calendar, Agents and, once
+chat in the middle and a resizable side panel at the trailing edge with Inbox, Calendar, Agents and, once
 the profile has watched one, PRs. The views the panel hosts are described in
 [Sesori questions and To-dos](sesori-questions-and-todos.md),
 [Sesori agents and calendar](sesori-agents-and-calendar.md) and [Pull request monitor](pull-request-monitor.md); the
@@ -71,18 +71,18 @@ home's states and first run in
 
 ### Side panel
 
-- The panel's tab strip names Questions and To-dos with their waiting counts (a narrow panel shortens their labels
-  rather than overflowing), then Calendar, Agents and PRs as icons with tooltips. PRs, last so it moves no other tab,
+- The panel's tab strip names Inbox with its waiting count, pages and To-dos together (a narrow panel shortens the
+  label rather than overflowing), then Calendar, Agents and PRs as icons with tooltips. PRs, last so it moves no other tab,
   shows only once the profile has a watched pull request; while selected it stays, saying so when the last one ends,
   and goes once the user leaves it. While a profile's list loads the tab keeps the visibility it had; a failed first
   load keeps a tab already shown, for its Retry, and adds none. A PRs tab carried into another profile, or restored
-  at launch for a profile, that turns out to have none gives way to Questions without revealing a hidden panel.
+  at launch for a profile, that turns out to have none gives way to the Inbox without revealing a hidden panel.
 - A tab is built on its first visit and kept, with its scroll and pages; switching cross-fades over 180 ms and the
   underline fades rather than jumping. Tabs not shown take no pointer, focus or screen reader.
-- An agent's page opens inside the Agents tab, and a To-do inside the To-dos tab, so the chat stays in view. A talk
+- An agent's page opens inside the Agents tab, and a To-do inside the Inbox tab, so the chat stays in view. A talk
   fold in the chat, a card for a To-do and a card for answered pages reach the panel: the agent's page, the
-  To-do, or the page itself (the Questions tab when several or none are listed), revealing a hidden panel. A profile
-  switch takes the To-dos tab back to its list. The Agents tab's Sesori row gives the chat the keyboard.
+  To-do, or the page itself (the Inbox when several or none are listed), revealing a hidden panel. A profile
+  switch takes the Inbox tab back to its list. The Agents tab's Sesori row gives the chat the keyboard.
 - The panel's edge is its resize handle: a hairline with a resize cursor that lights near the pointer and tapers away
   about 110 points either way, in both themes, with its name ("Drag to resize, click to hide") on its own screen
   reader node. Width defaults to 360 and clamps to 280–560. A drag follows the global pointer from the starting width
@@ -101,7 +101,7 @@ home's states and first run in
   panel is auto-hidden, an agent's page or a To-do opened from the chat opens over the chat instead, the agent's page
   clearing the title line.
 - `DesktopSidePanelCubit` saves the panel's width, hidden state and tab; a stored tab this build does not know opens
-  Questions. A restore still pending never overwrites a drag, toggle or tab pick made meanwhile. Failed reads and
+  the Inbox, as do the Questions and To-dos tabs earlier builds stored. A restore still pending never overwrites a drag, toggle or tab pick made meanwhile. Failed reads and
   writes are logged and keep the live layout; missing layout uses the defaults.
 
 ### Lost bridge
@@ -132,7 +132,7 @@ home's states and first run in
 - Cmd/Ctrl+K opens the palette: a search field hinted "Search commands, agents and profiles" over, each under its
   heading in this order: Commands (Settings (⌘, / Ctrl+,), Go back (⌘[ / Ctrl+[), and "Switch to <computer>" for each
   other computer with its online or last-seen state, source `command_palette`); then, while Sesori's chat is up,
-  Panel (the side panel's tabs: Questions, To-dos, Calendar, Agents, and PRs only while that tab shows), Agents (the
+  Panel (the side panel's tabs: Inbox, Calendar, Agents, and PRs only while that tab shows), Agents (the
   roster's agents, with their label) and Profiles (the computer's other profiles). It lists no sessions or projects,
   and no retired agents. Typing narrows by title words with the matched letters highlighted; a label starting with the
   query ranks first, then one with a word starting with it, then the rest, and each heading moves with its best match.
@@ -140,8 +140,8 @@ home's states and first run in
   palette and runs the pick, Esc closes it, and signing out closes it. The entries are those that stood when it opened;
   the shell's commands also drive the shortcuts.
 - A tab pick shows that tab, revealing a hidden panel; an agent pick opens its page on Messages in the Agents tab, as
-  a talk in the chat does; a profile pick opens that profile. On a page too narrow for the panel only Questions and
-  To-dos are listed, and they, like an agent's page, open over the chat. From a page pushed over Sesori's home, a pick
+  a talk in the chat does; a profile pick opens that profile. On a page too narrow for the panel only Inbox is
+  listed, and it, like an agent's page, opens over the chat. From a page pushed over Sesori's home, a pick
   goes back to the home first and acts once the pushed pages have left, so what it opens over the chat stays. Sesori's home and the Agents tab share one roster load.
 - Go back acts as a system back: the page closes what it has open, such as its Prompts screen, before leaving; a
   pushed page returns to its opener; a page reached directly does nothing. It does not pop the panel's inner pages.
@@ -217,11 +217,11 @@ L2 automated coverage:
   taking the page; the panel's restore, drag resize saved once on release, a drag past the minimum hiding it and the
   toggle reopening at the width it began from, the toggle sliding it while the chat widens, a picked tab saved, and the
   narrow-page hide keeping the saved choice; Cmd/Ctrl+B and Option-Cmd/Ctrl+Alt+B; the toggle's waiting dot; a
-  profile switch not counting the leaving chat as seen; an agent's page in the panel; a talk opening the agent's page in a hidden panel; To-dos opening in the tab (also before the tab was ever
-  shown) and going back to the list on a profile switch; the PRs tab coming, opening and giving way to Questions; and
+  profile switch not counting the leaving chat as seen; an agent's page in the panel; a talk opening the agent's page in a hidden panel; To-dos opening in the Inbox tab (also from another
+  tab) and going back to the list on a profile switch; the PRs tab coming, opening and giving way to the Inbox; and
   a narrow page opening the agent's page and a To-do over the chat; the palette's page entries (the tabs, PRs only
   with pull requests, the roster's agents and the other profiles), each pick's effect, a hidden panel revealed, only
-  Questions and To-dos on a narrow page, and none once the chat leaves.
+  Inbox on a narrow page, and none once the chat leaves.
 - `desktop_side_panel_cubit_test`: restore with clamping, memory-only drags committed once, a drag's hide reopening at
   its start width, tab select and replace, a pending restore never overwriting a pick or drag, failed reads and writes;
   `desktop_instance_storage_test` for the stored layout; `sesori_pull_requests_cubit_test` for the PRs tab's

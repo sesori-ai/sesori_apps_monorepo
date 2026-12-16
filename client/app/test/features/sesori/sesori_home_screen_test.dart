@@ -7,7 +7,7 @@ import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
-    show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriChatActions, SesoriTodoDetail, SesoriTodosView;
+    show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriChatActions, SesoriInboxView, SesoriTodoDetail;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
     show ConnectBridgeChecklist, NeedHelpMenu;
@@ -472,7 +472,7 @@ void main() {
     );
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
+    await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
@@ -553,7 +553,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
-  testWidgets("a card's To-do while the lists failed to load shows the To-dos tab rather than calling it gone", (
+  testWidgets("a card's To-do while the lists failed to load shows the Inbox rather than calling it gone", (
     tester,
   ) async {
     await tester.pumpWidget(app);
@@ -561,7 +561,7 @@ void main() {
     await tester.tap(find.byKey(const Key("asked-about-gone")));
     await tester.pumpAndSettle();
     expect(find.text("This To-do is no longer in your lists"), findsNothing);
-    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriInboxView).hitTestable(), findsOneWidget);
   });
 
   testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {

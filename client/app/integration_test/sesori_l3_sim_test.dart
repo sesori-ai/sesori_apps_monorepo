@@ -9,7 +9,7 @@ import "package:sesori_mobile/main.dart" as app;
 /// leave out. Needs a running 2.0 bridge signed in to the same account whose
 /// open profile has:
 /// - the answered page `SESORI_TEST_ANSWERED`, titled `SESORI_TEST_ANSWERED_TITLE`, whose saved answer picked
-///   the option `SESORI_TEST_ANSWERED_OPTION`, low enough in Questions to sit under the tab bar;
+///   the option `SESORI_TEST_ANSWERED_OPTION`, low enough in the Inbox to sit under the tab bar;
 /// - at least one urgent and one other waiting page;
 /// - the waiting page `SESORI_TEST_REJECT`, titled `SESORI_TEST_REJECT_TITLE`;
 /// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`.
@@ -34,17 +34,16 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "walks the Questions, To-dos, chat card, live badges and an offline computer",
+    "walks the Inbox, chat card, live badge and an offline computer",
     (tester) async {
       final testErrorHandler = FlutterError.onError;
       _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;
       app.main();
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      final questionsTab = find.byKey(const Key("sesori-tab-questions"));
+      final inboxTab = find.byKey(const Key("sesori-tab-inbox"));
       final chatTab = find.byKey(const Key("sesori-tab-chat"));
-      final todosTab = find.byKey(const Key("sesori-tab-todos"));
-      await _pumpUntil(tester, () => _shows(signIn) || _shows(questionsTab), "login or Sesori's home");
+      await _pumpUntil(tester, () => _shows(signIn) || _shows(inboxTab), "login or Sesori's home");
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
         await tester.tap(signIn);
@@ -52,12 +51,12 @@ void main() {
         await tester.enterText(find.byType(EditableText).at(0), _email);
         await tester.enterText(find.byType(EditableText).at(1), _password);
         await tester.tap(find.text(loc.signIn));
-        await _pumpUntil(tester, () => _shows(questionsTab), "Sesori's home");
+        await _pumpUntil(tester, () => _shows(inboxTab), "Sesori's home");
       }
 
-      // Questions: urgent first, and an answered page below the tab bar
+      // Inbox: urgent first, and an answered page below the tab bar
       // scrolls up far enough to open read-only.
-      await tester.tap(questionsTab.first);
+      await tester.tap(inboxTab.first);
       final answered = find.byKey(const Key("sesori-answered-$_answered"));
       final waiting = find.byKey(const Key("sesori-question-$_reject"));
       final anyWaiting = find.byWidgetPredicate(
@@ -67,7 +66,7 @@ void main() {
         },
       );
       await _pumpUntil(tester, () => _shows(anyWaiting), "the waiting pages");
-      await _step("questions");
+      await _step("inbox");
       // Every urgent row sits above every other waiting row.
       Finder rowFinder(Element row) => find.byElementPredicate((element) => element == row);
       final waitingRows = anyWaiting.evaluate().toList()
@@ -90,7 +89,7 @@ void main() {
       await tester.scrollUntilVisible(answered, 200, scrollable: find.byType(Scrollable).last);
       await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 500));
-      await _step("questions-scrolled");
+      await _step("inbox-scrolled");
       await tester.tap(answered);
       final close = find.byKey(const Key("question-page-close"));
       final settledBar = find.byKey(const Key("question-page-settled"));
@@ -131,7 +130,7 @@ void main() {
       await _step("rejected");
 
       // A page filed while the app is open shows at once and moves the badge.
-      final badgeBefore = _badgeCount(tester, questionsTab);
+      final badgeBefore = _badgeCount(tester, inboxTab);
       _action("file-page");
       final live = find.text(_livePage);
       // The list builds lazily, so search it from the top until the new page shows.
@@ -147,14 +146,15 @@ void main() {
       }
       await _pumpUntil(
         tester,
-        () => _badgeCount(tester, questionsTab) == badgeBefore + 1,
-        "the Questions badge to grow",
+        () => _badgeCount(tester, inboxTab) == badgeBefore + 1,
+        "the Inbox badge to grow",
       );
       await _step("live-page");
 
       // To-dos: Done, Refine answered by Sesori, then Reject with a note.
-      await tester.tap(todosTab.first);
+      // Open To-dos share the list with the waiting pages, above Answered.
       final doneRow = find.byKey(const Key("sesori-todo-$_todoDone"));
+      await _scrollToOpenRow(tester, doneRow);
       await _pumpUntil(tester, () => _shows(doneRow), "the open To-dos");
       await _step("todos");
       await tester.tap(doneRow);
@@ -164,6 +164,7 @@ void main() {
       await _pumpUntil(tester, () => !_shows(done), "the done To-do to close");
 
       final refineRow = find.byKey(const Key("sesori-todo-$_todoRefine"));
+      await _scrollToOpenRow(tester, refineRow);
       await _pumpUntil(tester, () => _shows(refineRow), "the To-do to refine");
       await tester.tap(refineRow);
       final refine = find.byKey(const Key("sesori-todo-refine-$_todoRefine"));
@@ -200,7 +201,7 @@ void main() {
 
       // Chat: the answered pages' cards.
       await tester.tap(chatTab.first);
-      // Let the tabs finish sliding, or the next tap lands on the To-dos list.
+      // Let the tabs finish sliding, or the next tap lands on the Inbox list.
       await tester.pump(const Duration(seconds: 1));
 
       // The card for the page rejected above reopens it read-only.
@@ -249,9 +250,20 @@ void _expectSettledPage(WidgetTester tester, {required String title, required St
   expect(find.byKey(const Key("question-page-submit")), findsNothing);
 }
 
-/// The count on the Questions tab's badge, or 0 when it shows none.
-int _badgeCount(WidgetTester tester, Finder questionsTab) {
-  final badge = find.descendant(of: questionsTab.first, matching: find.byType(SesoriCountBadge));
+/// Scrolls the Inbox list from the top until the open [row] shows, then centres
+/// it, clear of the pinned header and the floating tab bar.
+Future<void> _scrollToOpenRow(WidgetTester tester, Finder row) async {
+  final list = find.byType(Scrollable).last;
+  tester.state<ScrollableState>(list).position.jumpTo(0);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.scrollUntilVisible(row, 200, scrollable: list);
+  await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// The count on the Inbox tab's badge, or 0 when it shows none.
+int _badgeCount(WidgetTester tester, Finder inboxTab) {
+  final badge = find.descendant(of: inboxTab.first, matching: find.byType(SesoriCountBadge));
   return _shows(badge) ? tester.widget<SesoriCountBadge>(badge.first).count : 0;
 }
 

@@ -40,13 +40,13 @@ class const SesoriChatActions({
 }
 
 /// Opens the page an answered-pages card names, from [inbox]'s Answered list.
-/// Several pages, or one the list no longer holds, show the Questions tab
-/// through [showQuestions], with Answered unfolded to list them.
+/// Several pages, or one the list no longer holds, show the Inbox through
+/// [showInbox], with Answered unfolded to list them.
 void openAnsweredInboxPages({
   required InboxCubit inbox,
   required List<String> pageIds,
   required void Function({required SesoriInboxPage page}) openPage,
-  required VoidCallback showQuestions,
+  required VoidCallback showInbox,
 }) {
   final answered = switch (inbox.state) {
     InboxLoaded(:final answeredPages) => answeredPages,
@@ -57,21 +57,21 @@ void openAnsweredInboxPages({
     if (page != null) return openPage(page: page);
   }
   inbox.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
-  showQuestions();
+  showInbox();
 }
 
 /// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
 /// read-only. One the loaded lists don't hold while older closed To-dos are
-/// still to load shows them through [showClosedTodos], To-dos with Closed
+/// still to load shows them through [showClosedTodos], the Inbox with Closed
 /// unfolded, where "Show older" reaches it. One missing with nothing older
 /// left says so through [showGone], so the tap still answers. Lists still
-/// loading, or failed, show the To-dos through [showTodos], with their
-/// spinner or Retry.
+/// loading, or failed, show the Inbox through [showInbox], with its spinner
+/// or Retry.
 void openInboxTodo({
   required InboxState inbox,
   required String todoId,
   required void Function({required SesoriInboxTodo todo}) openTodo,
-  required VoidCallback showTodos,
+  required VoidCallback showInbox,
   required VoidCallback showClosedTodos,
   required VoidCallback showGone,
 }) {
@@ -82,13 +82,13 @@ void openInboxTodo({
       if (loaded.olderTodos is InboxOlderNone) return showGone();
       showClosedTodos();
     case InboxLoading() || InboxLoadFailed():
-      showTodos();
+      showInbox();
   }
 }
 
 /// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
-/// show the To-dos with Closed unfolded through [showClosedTodos], as several
-/// answered pages show the Questions tab with Answered unfolded.
+/// show the Inbox with Closed unfolded through [showClosedTodos], as several
+/// answered pages show it with Answered unfolded.
 void openSettledInboxTodos({
   required InboxState inbox,
   required List<String> todoIds,
@@ -102,7 +102,7 @@ void openSettledInboxTodos({
       inbox: inbox,
       todoId: todoId,
       openTodo: openTodo,
-      showTodos: showClosedTodos,
+      showInbox: showClosedTodos,
       showClosedTodos: showClosedTodos,
       showGone: showGone,
     );

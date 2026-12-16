@@ -5,7 +5,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_mobile/core/sesori_test_mode.dart";
 import "package:sesori_mobile/main.dart" as app;
 
-/// Simulator walk through Sesori's Questions and To-dos. Needs a running 2.0
+/// Simulator walk through Sesori's Inbox. Needs a running 2.0
 /// bridge signed in to the same account whose open profile has three waiting
 /// question pages; the second most urgent, `SESORI_TEST_PAGE`, has a choice
 /// question with option `SESORI_TEST_OPTION` and at
@@ -29,8 +29,8 @@ void main() {
       app.main();
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      final questionsTab = find.byKey(const Key("sesori-tab-questions"));
-      await _pumpUntil(tester, () => _shows(signIn) || _shows(questionsTab), "login or Sesori's home");
+      final inboxTab = find.byKey(const Key("sesori-tab-inbox"));
+      await _pumpUntil(tester, () => _shows(signIn) || _shows(inboxTab), "login or Sesori's home");
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
         await tester.tap(signIn);
@@ -38,13 +38,13 @@ void main() {
         await tester.enterText(find.byType(EditableText).at(0), _email);
         await tester.enterText(find.byType(EditableText).at(1), _password);
         await tester.tap(find.text(loc.signIn));
-        await _pumpUntil(tester, () => _shows(questionsTab), "Sesori's home");
+        await _pumpUntil(tester, () => _shows(inboxTab), "Sesori's home");
       }
 
-      await tester.tap(questionsTab.first);
+      await tester.tap(inboxTab.first);
       final card = find.byKey(const Key("sesori-question-$_page"));
       await _pumpUntil(tester, () => _shows(card), "the waiting questions");
-      await _step("questions");
+      await _step("inbox");
 
       await tester.tap(card);
       final option = find.byKey(const Key("question-page-option-$_option"));
@@ -89,9 +89,13 @@ void main() {
       await tester.tap(close);
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
 
-      await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
+      // Open To-dos share the list with the waiting pages, above Answered.
       final row = find.byKey(const Key("sesori-todo-$_todo"));
-      await _pumpUntil(tester, () => _shows(row), "the open To-dos");
+      await tester.scrollUntilVisible(row, -200, scrollable: find.byType(Scrollable).last);
+      // Centre the row, clear of the pinned header and the tab bar, before tapping it.
+      await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpUntil(tester, () => _shows(row), "the open To-do");
       await _step("todos");
       await tester.tap(row);
       final refine = find.byKey(const Key("sesori-todo-refine-$_todo"));

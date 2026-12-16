@@ -240,157 +240,61 @@ void main() {
         todoOutcomes: const {},
       ),
     );
-    when(
-      () => cubit.quickAnswer(
-        page: any(named: "page"),
-        questionId: any(named: "questionId"),
-        optionId: any(named: "optionId"),
-      ),
-    ).thenAnswer((_) async {});
   });
 
-  setUpAll(() => registerFallbackValue(_refund));
-
-  testWidgets("Questions offers one-tap answers for a single choice and opens the rest", (tester) async {
-    final opened = <String>[];
+  testWidgets("the Inbox lists pages and To-dos together as rows that open them", (tester) async {
+    final openedPages = <String>[];
+    final openedTodos = <String>[];
     await pump(
       tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) => opened.add(page.page.id),
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
+      child: SesoriInboxView(
+        onOpenPage: ({required page}) => openedPages.add(page.page.id),
+        onOpenTodo: ({required todo}) => openedTodos.add(todo.id),
         showsHeading: true,
       ),
     );
 
-    expect(find.text("2 open"), findsOneWidget);
-    expect(find.textContaining("from Billing"), findsNWidgets(2));
-    expect(find.textContaining("2 questions"), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key("sesori-quick-refund-Yes")));
-    verify(() => cubit.quickAnswer(page: _refund, questionId: "approve", optionId: "Yes")).called(1);
-
-    await tester.tap(find.byKey(const Key("sesori-answer-compare")));
-    await tester.tap(find.byKey(const Key("sesori-answered-logo")));
-    expect(opened, ["compare", "logo"]);
-    expect(find.text("Yes"), findsNWidgets(2), reason: "the quick answer, and the answered page's summary");
+    expect(find.text("Inbox"), findsOneWidget);
+    expect(find.text("3 open"), findsOneWidget);
+    expect(find.text("from Billing"), findsNWidgets(2));
+    expect(find.text("2 questions"), findsOneWidget);
+    expect(find.text("approve"), findsOneWidget, reason: "the one question's title, which says more than the page's");
+    expect(find.text("for SEO"), findsOneWidget);
+    expect(find.byType(PregoButtonsSolid), findsNothing, reason: "pages answer only once opened");
     expect(
-      find.textContaining("approve", findRichText: true),
+      find.descendant(of: find.byKey(const Key("sesori-question-refund")), matching: find.byIcon(TablerRegular.help)),
       findsOneWidget,
-      reason: "the question beside its answers",
     );
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-todo-dns")), matching: find.byIcon(TablerRegular.checklist)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy,
+      greaterThan(tester.getTopLeft(find.byKey(const Key("sesori-question-compare"))).dy),
+      reason: "the high To-do follows the urgent pages",
+    );
+
+    await tester.tap(find.byKey(const Key("sesori-question-refund")));
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    await tester.tap(find.byKey(const Key("sesori-answered-logo")));
+    expect(openedPages, ["refund", "logo"]);
+    expect(openedTodos, ["dns"]);
   });
 
-  testWidgets("a link in a quick-answer question opens on the web", (tester) async {
-    final linked = _page(
-      id: "linked",
+  testWidgets("a page's row sums up its one question's choices, or says how many questions it asks", (tester) async {
+    final choice = _page(
+      id: "choice",
       questions: [
         PageQuestion(
-          id: "ok",
-          title: "Ship it?",
-          body: "See [the draft](https://example.com/draft).",
-          images: const [],
-          kind: PageQuestionKind.single(options: [_option(id: "Yes")]),
-          isRequired: true,
-        ),
-      ],
-    );
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [linked],
-        answeredPages: const [],
-        openTodos: const [],
-        settledTodos: const [],
-        quickAnswers: const {},
-        todoOutcomes: const {},
-      ),
-    );
-    final opened = <Uri>[];
-    await pump(
-      tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: ({required url, required mode}) async {
-          opened.add(url);
-          return true;
-        },
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
-    );
-
-    await tester.tap(find.textContaining("the draft", findRichText: true));
-    expect(opened, [Uri.parse("https://example.com/draft")]);
-  });
-
-  testWidgets("a link to a file in a Question's card opens it through the inbox, with no alert", (tester) async {
-    const video = "/Users/me/prototypes/calm.mp4";
-    final linked = _page(
-      id: "linked",
-      questions: [
-        PageQuestion(
-          id: "ok",
-          title: "Ship it?",
-          body: "Watch [calm.mp4]($video).",
-          images: const [],
-          kind: PageQuestionKind.single(options: [_option(id: "Yes")]),
-          isRequired: true,
-        ),
-      ],
-    );
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [linked],
-        answeredPages: const [],
-        openTodos: const [],
-        settledTodos: const [],
-        quickAnswers: const {},
-        todoOutcomes: const {},
-      ),
-    );
-    when(() => cubit.openFileReference(raw: video)).thenAnswer((_) async => const FileReferenceOpenedLocally());
-    await pump(
-      tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
-    );
-
-    await tester.tap(find.textContaining("calm.mp4", findRichText: true));
-    await tester.pumpAndSettle();
-
-    verify(() => cubit.openFileReference(raw: video)).called(1);
-    expect(find.text("This link can't be opened"), findsNothing);
-  });
-
-  testWidgets("the first-run consent page answers in one tap, with its context on the card", (tester) async {
-    // The shape Sesori's opening guidance asks for: no intro, the context in
-    // the question's body, and two plain options.
-    final consent = _page(
-      id: "consent",
-      questions: [
-        PageQuestion(
-          id: "history",
-          title: "Learn from your past sessions?",
-          body: "A scan reads the first message of each recent session and stays on this computer. I suggest it.",
+          id: "ship",
+          title: "Title of choice",
+          body: null,
           images: const [],
           kind: PageQuestionKind.single(
             options: [
-              _option(id: "Learn from my past sessions"),
-              _option(id: "Start fresh"),
+              _option(id: "Ship"),
+              _option(id: "Wait"),
             ],
           ),
           isRequired: true,
@@ -403,8 +307,8 @@ void main() {
         olderPages: const InboxOlder.none(),
         settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [consent],
+        expandedSections: const {},
+        waitingPages: [choice, _compare],
         answeredPages: const [],
         openTodos: const [],
         settledTodos: const [],
@@ -412,26 +316,13 @@ void main() {
         todoOutcomes: const {},
       ),
     );
-    final opened = <String>[];
     await pump(
       tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) => opened.add(page.page.id),
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.textContaining("stays on this computer", findRichText: true), findsOneWidget);
-    expect(find.byKey(const Key("sesori-answer-consent")), findsNothing);
-    expect(find.byKey(const Key("sesori-quick-consent-Start fresh")), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key("sesori-quick-consent-Learn from my past sessions")));
-    verify(
-      () => cubit.quickAnswer(page: consent, questionId: "history", optionId: "Learn from my past sessions"),
-    ).called(1);
-    expect(opened, isEmpty, reason: "the tap answers the page rather than opening it");
+    expect(find.text("Answer: Ship / Wait"), findsOneWidget);
+    expect(find.text("2 questions"), findsOneWidget);
   });
 
   testWidgets("a To-do's text can be selected, and a link in it still opens", (tester) async {
@@ -469,128 +360,6 @@ void main() {
 
     await tester.tap(find.textContaining("the notes", findRichText: true));
     expect(opened, [Uri.parse("https://example.com/notes")]);
-  });
-
-  testWidgets("a page with more to read than its card shows opens instead of answering in one tap", (tester) async {
-    final described = _page(
-      id: "tone",
-      questions: [
-        _question(
-          id: "tone",
-          kind: const PageQuestionKind.single(
-            options: [
-              PageOption(id: "warm", label: "Warm", description: "Friendly", image: null, recommended: false),
-            ],
-          ),
-        ),
-      ],
-    );
-    final recommended = _page(
-      id: "pick",
-      questions: [
-        _question(
-          id: "pick",
-          kind: const PageQuestionKind.single(
-            options: [PageOption(id: "a", label: "A", description: null, image: null, recommended: true)],
-          ),
-        ),
-      ],
-    );
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [described, recommended],
-        answeredPages: const [],
-        openTodos: const [],
-        settledTodos: const [],
-        quickAnswers: const {},
-        todoOutcomes: const {},
-      ),
-    );
-    await pump(
-      tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
-    );
-
-    expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
-    expect(find.byKey(const Key("sesori-answer-tone")), findsOneWidget);
-    expect(
-      find.byKey(const Key("sesori-quick-pick-a")),
-      findsNothing,
-      reason: "the card would hide the recommendation",
-    );
-    expect(find.byKey(const Key("sesori-answer-pick")), findsOneWidget);
-  });
-
-  testWidgets("a failed one-tap answer says so on its card", (tester) async {
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [_refund],
-        answeredPages: const [],
-        openTodos: const [],
-        settledTodos: const [],
-        quickAnswers: const {"refund": InboxSend.failed(choice: "Yes")},
-        todoOutcomes: const {},
-      ),
-    );
-    await pump(
-      tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
-    );
-
-    expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-  });
-
-  testWidgets("a one-tap answer to a page Sesori changed says why it was not sent", (tester) async {
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [_refund],
-        answeredPages: const [],
-        openTodos: const [],
-        settledTodos: const [],
-        quickAnswers: const {"refund": InboxSend.changed(choice: "Yes")},
-        todoOutcomes: const {},
-      ),
-    );
-    await pump(
-      tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
-    );
-
-    expect(
-      find.text("Sesori updated this question, so your answer wasn't sent. Check it and answer again."),
-      findsOneWidget,
-    );
-    expect(find.text("Couldn't reach your computer. Try again."), findsNothing);
   });
 
   testWidgets("a page Sesori updated says so, and settled pages say who closed them and why", (tester) async {
@@ -632,15 +401,10 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.textContaining("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsOneWidget);
     expect(find.text("Answered · 4"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
     expect(find.text("Rejected"), findsNWidgets(2));
     expect(find.text("Not now"), findsOneWidget);
@@ -668,12 +432,7 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: true,
-      ),
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
     expect(find.text("Answered · 12"), findsOneWidget);
@@ -698,12 +457,8 @@ void main() {
       quickAnswers: const {},
       todoOutcomes: const {},
     );
-    Widget view() => SesoriQuestionsView(
-      onOpenPage: ({required page}) {},
-      openExternalLink: _noLinks,
-      createFilePreviewCubit: _noPreview,
-      showsHeading: true,
-    );
+    Widget view() =>
+        SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
     when(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).thenAnswer((_) async {});
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
     await pump(tester, child: view());
@@ -725,20 +480,15 @@ void main() {
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
     await pump(
       tester,
-      child: SesoriQuestionsView(
-        onOpenPage: ({required page}) {},
-        openExternalLink: _noLinks,
-        createFilePreviewCubit: _noPreview,
-        showsHeading: false,
-      ),
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
     );
 
-    expect(find.text("2 open"), findsNothing);
-    expect(find.text("Questions"), findsNothing);
-    expect(find.byKey(const Key("sesori-quick-refund-Yes")), findsOneWidget);
+    expect(find.text("3 open"), findsNothing);
+    expect(find.text("Inbox"), findsNothing);
+    expect(find.byKey(const Key("sesori-question-refund")), findsOneWidget);
   });
 
-  testWidgets("To-dos lists compact rows that open the To-do, then closed ones with who closed them", (tester) async {
+  testWidgets("To-dos list as compact rows that open the To-do, then closed ones with who closed them", (tester) async {
     final asked = _dns.copyWith(
       id: "asked",
       summary: "Turn on billing",
@@ -777,7 +527,11 @@ void main() {
     final opened = <String>[];
     await pump(
       tester,
-      child: SesoriTodosView(onOpenTodo: ({required todo}) => opened.add(todo.id), showsHeading: true),
+      child: SesoriInboxView(
+        onOpenPage: ({required page}) {},
+        onOpenTodo: ({required todo}) => opened.add(todo.id),
+        showsHeading: true,
+      ),
     );
 
     expect(find.text("3 open"), findsOneWidget);
@@ -805,15 +559,19 @@ void main() {
     expect(opened, ["asked", "gone"]);
   });
 
-  testWidgets("the To-dos list hands an opened To-do a way to close the list", (tester) async {
-    when(() => cubit.state).thenReturn(loaded());
+  testWidgets("the Inbox sheet opens pages and hands an opened To-do a way to close the list", (tester) async {
+    when(() => cubit.state).thenReturn(
+      loaded().copyWith(waitingPages: [_refund]),
+    );
+    final openedPages = <String>[];
     final closers = <VoidCallback>[];
     await pump(
       tester,
       child: Builder(
         builder: (context) => TextButton(
-          onPressed: () => showSesoriTodos(
+          onPressed: () => showSesoriInbox(
             context: context,
+            onOpenPage: ({required page}) => openedPages.add(page.page.id),
             onOpenTodo: ({required todo, required closeList}) => closers.add(closeList),
           ),
           child: const Text("open list"),
@@ -822,12 +580,14 @@ void main() {
     );
     await tester.tap(find.text("open list"));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriTodosView), findsOneWidget);
+    expect(find.byType(SesoriInboxView), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key("sesori-question-refund")));
+    expect(openedPages, ["refund"]);
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     closers.single();
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriTodosView), findsNothing);
+    expect(find.byType(SesoriInboxView), findsNothing);
   });
 
   testWidgets("a To-do shows its details, the user's question and Sesori's reply", (tester) async {
@@ -1559,7 +1319,7 @@ void main() {
       inbox: inbox,
       todoId: todoId,
       openTodo: ({required todo}) => opened.add(todo.id),
-      showTodos: () => opened.add("list"),
+      showInbox: () => opened.add("list"),
       showClosedTodos: () => opened.add("closed"),
       showGone: () => opened.add("gone"),
     );
@@ -1577,7 +1337,7 @@ void main() {
     expect(opened, ["dns", "gone", "closed", "list", "list"]);
   });
 
-  test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {
+  test("an answers card's one To-do opens, a gone one says so, and several show the Inbox", () {
     final opened = <String>[];
     void open({required InboxState inbox, required List<String> todoIds}) => openSettledInboxTodos(
       inbox: inbox,
@@ -1595,7 +1355,7 @@ void main() {
     expect(opened, ["dns", "gone", "closed", "closed"]);
   });
   group("approvals", () {
-    testWidgets("pin on top of the To-dos with their command, folder and inline answers", (tester) async {
+    testWidgets("pin on top of the Inbox with their command, folder and inline answers", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [_dns, _approval]));
       when(
         () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.alwaysAllow),
@@ -1603,7 +1363,11 @@ void main() {
       final opened = <String>[];
       await pump(
         tester,
-        child: SesoriTodosView(onOpenTodo: ({required todo}) => opened.add(todo.id), showsHeading: false),
+        child: SesoriInboxView(
+          onOpenPage: ({required page}) {},
+          onOpenTodo: ({required todo}) => opened.add(todo.id),
+          showsHeading: false,
+        ),
       );
 
       expect(find.text("Waiting for your approval"), findsOneWidget);
@@ -1632,7 +1396,10 @@ void main() {
           open: const [_approval],
         ).copyWith(todoOutcomes: {"run": const InboxSendFailed(choice: TodoOutcomeKind.approve)}),
       );
-      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+      await pump(
+        tester,
+        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+      );
       expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
     });
 
@@ -1649,7 +1416,11 @@ void main() {
           home: Scaffold(
             body: BlocProvider<InboxCubit>.value(
               value: cubit,
-              child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false),
+              child: SesoriInboxView(
+                onOpenPage: ({required page}) {},
+                onOpenTodo: ({required todo}) {},
+                showsHeading: false,
+              ),
             ),
           ),
         ),
@@ -1662,7 +1433,10 @@ void main() {
     testWidgets("an approval this app does not know can't be answered", (tester) async {
       final unknown = _approval.copyWith(kind: const SesoriInboxApproval.unknown());
       when(() => cubit.state).thenReturn(loaded(open: [unknown]));
-      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+      await pump(
+        tester,
+        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+      );
       expect(find.text("Update the Sesori app to answer this."), findsOneWidget);
       expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
     });
@@ -1704,7 +1478,10 @@ void main() {
       when(
         () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve),
       ).thenAnswer((_) async => TodoOutcomeResult.sent);
-      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+      await pump(
+        tester,
+        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+      );
 
       expect(find.text("Builder · Release notes"), findsOneWidget);
       expect(find.text("~/bin/mint-token.sh --owner {owner}"), findsOneWidget);

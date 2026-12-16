@@ -190,7 +190,7 @@ abstract class AppLocalizations {
   /// **'Commands'**
   String get desktopCommandPaletteCommands;
 
-  /// Desktop command palette heading over the tabs of the side panel beside Sesori's chat (Questions, To-dos, Calendar, Agents, Pull requests).
+  /// Desktop command palette heading over the tabs of the side panel beside Sesori's chat (Inbox, Calendar, Agents, Pull requests).
   ///
   /// In en, this message translates to:
   /// **'Panel'**
@@ -7594,17 +7594,11 @@ abstract class AppLocalizations {
   /// **'Chat'**
   String get sesoriTabChat;
 
-  /// No description provided for @sesoriTabQuestions.
+  /// Tab of Sesori's home, and of the desktop panel beside its chat, with the question pages and To-dos that wait on the user.
   ///
   /// In en, this message translates to:
-  /// **'Questions'**
-  String get sesoriTabQuestions;
-
-  /// No description provided for @sesoriTabTodos.
-  ///
-  /// In en, this message translates to:
-  /// **'To-dos'**
-  String get sesoriTabTodos;
+  /// **'Inbox'**
+  String get sesoriTabInbox;
 
   /// Tab of Sesori's home with the profile's watched pull requests; shown only once it has any. Kept short for the tab bar.
   ///
@@ -7669,7 +7663,7 @@ abstract class AppLocalizations {
   /// Note under Sesori's read-only work list, telling it apart from the user's To-dos.
   ///
   /// In en, this message translates to:
-  /// **'Only Sesori changes this list. Your own To-dos are in the To-dos tab.'**
+  /// **'Only Sesori changes this list. Your own To-dos are in the Inbox.'**
   String get sesoriWorkListFooter;
 
   /// Sesori's work list page when its first load fails.
@@ -8482,6 +8476,24 @@ abstract class AppLocalizations {
   /// **'{count} open'**
   String sesoriInboxOpenCount(int count);
 
+  /// No description provided for @sesoriInboxEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waits for you.'**
+  String get sesoriInboxEmpty;
+
+  /// Heading in the Inbox over the waiting question pages and To-dos, below the approvals pinned on top.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions and To-dos'**
+  String get sesoriInboxOpenHeading;
+
+  /// Summary of a waiting question page in the Inbox: the choices of its one question, joined with slashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer: {choices}'**
+  String sesoriQuestionChoices(String choices);
+
   /// No description provided for @sesoriInboxLoadFailed.
   ///
   /// In en, this message translates to:
@@ -8493,12 +8505,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach your computer. Try again.'**
   String get sesoriInboxSendFailed;
-
-  /// No description provided for @sesoriInboxQuestionChanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.'**
-  String get sesoriInboxQuestionChanged;
 
   /// No description provided for @sesoriPriorityUrgent.
   ///
@@ -8530,35 +8536,11 @@ abstract class AppLocalizations {
   /// **'from {agent}'**
   String sesoriQuestionFrom(String agent);
 
-  /// Mark on a waiting question card whose page Sesori changed after filing it.
-  ///
-  /// In en, this message translates to:
-  /// **'Updated'**
-  String get sesoriQuestionUpdated;
-
   /// No description provided for @sesoriQuestionCount.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 question} other{{count} questions}}'**
   String sesoriQuestionCount(int count);
-
-  /// No description provided for @sesoriQuestionAnswer.
-  ///
-  /// In en, this message translates to:
-  /// **'Answer'**
-  String get sesoriQuestionAnswer;
-
-  /// Beside a question's one-tap answers; opens the full question to answer in words.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply…'**
-  String get sesoriQuestionReply;
-
-  /// No description provided for @sesoriQuestionsEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No questions wait for you.'**
-  String get sesoriQuestionsEmpty;
 
   /// Tag on a settled question page the user answered.
   ///
@@ -8589,18 +8571,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No answers} =1{1 answer} other{{count} answers}}'**
   String sesoriAnswerCount(int count);
-
-  /// No description provided for @sesoriTodosTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your to-dos'**
-  String get sesoriTodosTitle;
-
-  /// No description provided for @sesoriTodosEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No To-dos wait for you.'**
-  String get sesoriTodosEmpty;
 
   /// Which agent waits on a To-do.
   ///
@@ -8944,7 +8914,7 @@ abstract class AppLocalizations {
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
-  /// Heading over the approvals pinned on top of the To-dos tab.
+  /// Heading over the approvals pinned on top of the Inbox.
   ///
   /// In en, this message translates to:
   /// **'Waiting for your approval'**

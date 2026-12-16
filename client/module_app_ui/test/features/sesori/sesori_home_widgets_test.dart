@@ -129,7 +129,7 @@ void main() {
       // each label and icon is measured.
       List<Rect> layout() => [
         for (final finder in [
-          for (final label in ["Chat", "Questions", "To-dos"]) find.text(label),
+          for (final label in ["Chat", "Inbox"]) find.text(label),
           for (final tab in SesoriTab.values) find.byKey(Key("sesori-tab-${tab.name}")),
         ])
           for (final element in finder.evaluate()) tester.getRect(find.byElementPredicate((e) => e == element)),
@@ -140,10 +140,9 @@ void main() {
       await tester.pumpWidget(bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 120)));
       await tester.pumpAndSettle();
 
-      expect(find.text("3"), findsWidgets);
-      expect(find.text("99+"), findsWidgets);
+      expect(find.text("99+"), findsWidgets, reason: "the Inbox counts pages and To-dos together");
       expect(layout(), before);
-      expect(find.bySemanticsLabel("Questions, 3 waiting"), findsOneWidget);
+      expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
     });
 
     testWidgets("reports the tapped tab", (tester) async {
@@ -159,9 +158,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text("To-dos"));
+      await tester.tap(find.text("Inbox").first);
 
-      expect(tapped, SesoriTab.todos);
+      expect(tapped, SesoriTab.inbox);
     });
 
     testWidgets("lets screen readers switch tabs", (tester) async {
@@ -178,9 +177,9 @@ void main() {
         ),
       );
 
-      tester.semantics.tap(find.semantics.byLabel("Questions"));
+      tester.semantics.tap(find.semantics.byLabel("Inbox"));
 
-      expect(tapped, SesoriTab.questions);
+      expect(tapped, SesoriTab.inbox);
       semantics.dispose();
     });
 
@@ -206,14 +205,14 @@ void main() {
         child: SesoriTabBar(selected: SesoriTab.chat, counts: null, showsPullRequests: shows, onSelect: (_) {}),
       );
       await tester.pumpWidget(prsBar(shows: false));
-      final finger = await tester.startGesture(tester.getCenter(find.text("To-dos")));
+      final finger = await tester.startGesture(tester.getCenter(find.text("Inbox").first));
       // Where the pressed tab sits once its press has settled.
       await tester.pumpAndSettle();
-      final todosAt = tester.getCenter(find.text("To-dos"));
+      final inboxAt = tester.getCenter(find.text("Inbox").first);
       await tester.pumpWidget(prsBar(shows: true));
       await tester.pump(const Duration(seconds: 5));
       expect(find.text("PRs"), findsNothing, reason: "the tabs never shift under a finger");
-      expect(tester.getCenter(find.text("To-dos")), todosAt);
+      expect(tester.getCenter(find.text("Inbox").first), inboxAt);
 
       await finger.cancel();
       await tester.pump(const Duration(milliseconds: 1900));

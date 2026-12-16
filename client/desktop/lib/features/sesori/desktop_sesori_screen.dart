@@ -34,8 +34,8 @@ typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, r
 
 /// Sesori's home on desktop: connecting a computer while none is connected,
 /// the first run on a computer without Sesori, then
-/// the open profile's chat in the middle and its Questions, To-dos, Calendar,
-/// Agents and Pull requests in a panel at the trailing edge.
+/// the open profile's chat in the middle and its Inbox, Calendar, Agents and
+/// Pull requests in a panel at the trailing edge.
 class const DesktopSesoriScreen({
   super.key,
   required final DesktopSesoriChatBuilder chatBuilder,
@@ -402,24 +402,22 @@ class _SesoriChatState() extends State<_SesoriChat> {
     };
     return [
       for (final tab in DesktopSidePanelTab.values)
-        // Only Questions and To-dos show over the chat while the page is too
-        // narrow for the panel.
+        // Only the Inbox shows over the chat while the page is too narrow for
+        // the panel.
         if ((tab != DesktopSidePanelTab.pullRequests || showsPullRequests) &&
-            (!_panelAutoHidden || tab == DesktopSidePanelTab.questions || tab == DesktopSidePanelTab.todos))
+            (!_panelAutoHidden || tab == DesktopSidePanelTab.inbox))
           DesktopCommand(
             section: DesktopCommandSection.panel,
             label: desktopSidePanelTabLabel(loc: loc, tab: tab),
             icon: switch (tab) {
-              DesktopSidePanelTab.questions => TablerRegular.help,
-              DesktopSidePanelTab.todos => TablerRegular.checklist,
+              DesktopSidePanelTab.inbox => TablerRegular.inbox,
               DesktopSidePanelTab.calendar => TablerRegular.calendar,
               DesktopSidePanelTab.agents => TablerRegular.users,
               DesktopSidePanelTab.pullRequests => TablerRegular.git_pull_request,
             },
             shortcut: null,
             run: () => switch (tab) {
-              DesktopSidePanelTab.questions => _showQuestions(),
-              DesktopSidePanelTab.todos => _showTodos(),
+              DesktopSidePanelTab.inbox => _showInbox(),
               DesktopSidePanelTab.calendar ||
               DesktopSidePanelTab.agents ||
               DesktopSidePanelTab.pullRequests => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
@@ -468,31 +466,14 @@ class _SesoriChatState() extends State<_SesoriChat> {
     inbox: context.read<InboxCubit>(),
     pageIds: pageIds,
     openPage: _openPage,
-    showQuestions: _showQuestions,
+    showInbox: _showInbox,
   );
 
-  /// Shows the Questions tab, or the list over the chat when the page is too
-  /// narrow for the panel.
-  void _showQuestions() {
-    if (!_panelAutoHidden) {
-      unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions));
-      return;
-    }
-    unawaited(
-      showSesoriQuestions(
-        context: context,
-        onOpenPage: _openPage,
-        openExternalLink: openDesktopExternalLink,
-        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
-      ),
-    );
-  }
-
-  /// Shows the To-dos with Closed unfolded, for a card whose To-do is in the
+  /// Shows the Inbox with Closed unfolded, for a card whose To-do is in the
   /// older history not loaded yet.
   void _showClosedTodos() {
     context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
-    _showTodos();
+    _showInbox();
   }
 
   /// Opens the To-do [todoId] from a card in the chat: in the panel, beside
@@ -501,7 +482,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: false),
-    showTodos: _showTodos,
+    showInbox: _showInbox,
     showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
@@ -537,16 +518,17 @@ class _SesoriChatState() extends State<_SesoriChat> {
     );
   }
 
-  /// Shows the To-dos tab, or the list over the chat when the page is too
+  /// Shows the Inbox tab, or the list over the chat when the page is too
   /// narrow for the panel.
-  void _showTodos() {
+  void _showInbox() {
     if (!_panelAutoHidden) {
-      _panel.currentState?.showTodoList();
+      _panel.currentState?.showInbox();
       return;
     }
     unawaited(
-      showSesoriTodos(
+      showSesoriInbox(
         context: context,
+        onOpenPage: _openPage,
         // Over the list, wherever the panel is by then: the list sits over the chat.
         onOpenTodo: ({required todo, required closeList}) => unawaited(
           showSesoriTodo(

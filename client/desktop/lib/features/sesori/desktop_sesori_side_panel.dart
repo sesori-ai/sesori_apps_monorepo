@@ -27,12 +27,12 @@ class const DesktopSesoriPanelContent({
   required final SessionDetailSessionOpener openSession,
 });
 
-/// The panel beside Sesori's chat: Questions, To-dos, Calendar, Agents and,
-/// once the profile has any, Pull requests under a strip of tabs. A tab is
-/// built on its first visit and kept, so each keeps its scroll and pages;
-/// switching cross-fades between them. An agent's page opens within the
-/// Agents tab, and a To-do within the To-dos tab, so the chat stays in view
-/// beside them. It reads the
+/// The panel beside Sesori's chat: Inbox, Calendar, Agents and, once the
+/// profile has any, Pull requests under a strip of tabs. A tab is built on its
+/// first visit and kept, so each keeps its scroll and pages; switching
+/// cross-fades between them. An agent's page opens within the Agents tab, and
+/// a To-do within the Inbox tab, so the chat stays in view beside them. It
+/// reads the
 /// [SesoriPullRequestsCubit] above it.
 class const DesktopSesoriSidePanel({
   super.key,
@@ -50,7 +50,7 @@ class const DesktopSesoriSidePanel({
 class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   final _visited = <DesktopSidePanelTab>{};
   final _agentsNavigator = GlobalKey<NavigatorState>();
-  final _todosNavigator = GlobalKey<NavigatorState>();
+  final _inboxNavigator = GlobalKey<NavigatorState>();
   final _selection = GlobalKey<PregoReadableSelectionAreaState>();
 
   /// An agent's page asked for before the Agents tab was first built, which
@@ -63,7 +63,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   /// Whether the open profile has shown pull requests since it opened. The
   /// PRs tab stays selected through the last one ending only then; one
   /// carried over from another profile, or restored for a profile without
-  /// any, gives way to Questions.
+  /// any, gives way to the Inbox.
   bool _pullRequestsShown = false;
 
   @override
@@ -92,7 +92,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     final panel = context.read<DesktopSidePanelCubit>();
     if (panel.state.tab != DesktopSidePanelTab.pullRequests || _pullRequestsShown) return;
     if (context.read<SesoriPullRequestsCubit>().state case SesoriPullRequestsLoaded(pullRequests: [])) {
-      unawaited(panel.replaceTab(tab: DesktopSidePanelTab.questions));
+      unawaited(panel.replaceTab(tab: DesktopSidePanelTab.inbox));
     }
   }
 
@@ -134,12 +134,12 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     ),
   );
 
-  /// Shows [todo] in the To-dos tab, as [openAgent] does an agent's page.
+  /// Shows [todo] in the Inbox tab, as [openAgent] does an agent's page.
   /// [knownClosed] as [SesoriTodoDetail.knownClosed].
   void openTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
-    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.inbox));
     final route = _todoRoute(todo: todo, knownClosed: knownClosed);
-    final navigator = _todosNavigator.currentState;
+    final navigator = _inboxNavigator.currentState;
     if (navigator == null) {
       _firstTodoRoute = route;
       return;
@@ -147,25 +147,18 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
   }
 
-  /// Shows the To-dos tab's list, closing any To-do open over it.
-  void showTodoList() {
-    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+  /// Shows the Inbox tab's list, closing any To-do open over it.
+  void showInbox() {
+    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.inbox));
     _firstTodoRoute = null;
-    _todosNavigator.currentState?.popUntil((route) => route.isFirst);
+    _inboxNavigator.currentState?.popUntil((route) => route.isFirst);
   }
 
   Widget _page({required DesktopSidePanelTab tab}) {
     final content = widget.content;
     return switch (tab) {
-      DesktopSidePanelTab.questions => SesoriQuestionsView(
-        onOpenPage: widget.onOpenPage,
-        openExternalLink: openDesktopExternalLink,
-        createFilePreviewCubit: content.createFilePreviewCubit,
-        // The tab strip names the tab and counts what waits in it.
-        showsHeading: false,
-      ),
-      DesktopSidePanelTab.todos => Navigator(
-        key: _todosNavigator,
+      DesktopSidePanelTab.inbox => Navigator(
+        key: _inboxNavigator,
         onGenerateInitialRoutes: (_, _) {
           final todo = _firstTodoRoute;
           _firstTodoRoute = null;
@@ -174,9 +167,11 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
               builder: (context) => ColoredBox(
                 // As the To-do's page, so it covers the list as it slides in.
                 color: context.prego.colors.bgSurface1,
-                child: SesoriTodosView(
+                child: SesoriInboxView(
+                  onOpenPage: widget.onOpenPage,
                   onOpenTodo: ({required todo}) =>
-                      _todosNavigator.currentState?.push(_todoRoute(todo: todo, knownClosed: false)),
+                      _inboxNavigator.currentState?.push(_todoRoute(todo: todo, knownClosed: false)),
+                  // The tab strip names the tab and counts what waits in it.
                   showsHeading: false,
                 ),
               ),
@@ -226,7 +221,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         // A To-do left open from another profile would act on it: back to the list.
         BlocListener<InboxCubit, InboxState>(
           listenWhen: (_, current) => current is InboxLoading,
-          listener: (_, _) => _todosNavigator.currentState?.popUntil((route) => route.isFirst),
+          listener: (_, _) => _inboxNavigator.currentState?.popUntil((route) => route.isFirst),
         ),
         BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
           listener: (_, state) {
@@ -354,8 +349,8 @@ final class const _NoSelection() implements SelectionRegistrar {
   void remove(Selectable selectable) {}
 }
 
-/// Questions and To-dos by name with what waits in each, then Calendar,
-/// Agents and, with [showsPullRequests], Pull requests by icon.
+/// Inbox by name with what waits in it, then Calendar, Agents and, with
+/// [showsPullRequests], Pull requests by icon.
 class const _TabStrip({
   required final DesktopSidePanelTab selected,
   required final InboxCounts? counts,
@@ -372,14 +367,13 @@ class const _TabStrip({
       key: Key("desktop-sesori-tab-${tab.name}"),
       label: desktopSidePanelTabLabel(loc: loc, tab: tab),
       icon: switch (tab) {
-        DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => null,
+        DesktopSidePanelTab.inbox => null,
         DesktopSidePanelTab.calendar => TablerLight.calendar,
         DesktopSidePanelTab.agents => TablerLight.users,
         DesktopSidePanelTab.pullRequests => TablerLight.git_pull_request,
       },
       count: switch ((tab, counts)) {
-        (DesktopSidePanelTab.questions, final counts?) => counts.questions,
-        (DesktopSidePanelTab.todos, final counts?) => counts.todos,
+        (DesktopSidePanelTab.inbox, final counts?) => counts.questions + counts.todos,
         _ => 0,
       },
       isSelected: tab == selected,
@@ -394,8 +388,8 @@ class const _TabStrip({
             for (final tab in DesktopSidePanelTab.values)
               if (tab != DesktopSidePanelTab.pullRequests || showsPullRequests)
                 switch (tab) {
-                  // A narrow panel shortens the named tabs rather than overflowing.
-                  DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => Flexible(child: button(tab: tab)),
+                  // A narrow panel shortens the named tab rather than overflowing.
+                  DesktopSidePanelTab.inbox => Flexible(child: button(tab: tab)),
                   DesktopSidePanelTab.calendar ||
                   DesktopSidePanelTab.agents ||
                   DesktopSidePanelTab.pullRequests => button(tab: tab),
@@ -487,8 +481,7 @@ class const _TabButton({
 
 /// [tab]'s name, as its button and the command palette show it.
 String desktopSidePanelTabLabel({required AppLocalizations loc, required DesktopSidePanelTab tab}) => switch (tab) {
-  DesktopSidePanelTab.questions => loc.sesoriTabQuestions,
-  DesktopSidePanelTab.todos => loc.sesoriTabTodos,
+  DesktopSidePanelTab.inbox => loc.sesoriTabInbox,
   DesktopSidePanelTab.calendar => loc.sesoriCalendar,
   DesktopSidePanelTab.agents => loc.sesoriAgents,
   DesktopSidePanelTab.pullRequests => loc.sesoriTabPullRequests,
