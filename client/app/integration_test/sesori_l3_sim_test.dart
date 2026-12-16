@@ -10,7 +10,7 @@ import "package:sesori_mobile/main.dart" as app;
 /// open profile has:
 /// - the answered page `SESORI_TEST_ANSWERED`, titled `SESORI_TEST_ANSWERED_TITLE`, whose saved answer picked
 ///   the option `SESORI_TEST_ANSWERED_OPTION`, low enough in the Inbox to sit under the tab bar;
-/// - at least one urgent and one other waiting page;
+/// - the urgent waiting page `SESORI_TEST_URGENT` and the normal waiting page `SESORI_TEST_NORMAL`;
 /// - the waiting page `SESORI_TEST_REJECT`, titled `SESORI_TEST_REJECT_TITLE`;
 /// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`.
 ///
@@ -22,6 +22,8 @@ const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 const _answered = String.fromEnvironment("SESORI_TEST_ANSWERED");
 const _answeredTitle = String.fromEnvironment("SESORI_TEST_ANSWERED_TITLE");
 const _answeredOption = String.fromEnvironment("SESORI_TEST_ANSWERED_OPTION");
+const _urgent = String.fromEnvironment("SESORI_TEST_URGENT");
+const _normal = String.fromEnvironment("SESORI_TEST_NORMAL");
 const _reject = String.fromEnvironment("SESORI_TEST_REJECT");
 const _rejectTitle = String.fromEnvironment("SESORI_TEST_REJECT_TITLE");
 const _todoDone = String.fromEnvironment("SESORI_TEST_TODO_DONE");
@@ -59,27 +61,15 @@ void main() {
       await tester.tap(inboxTab.first);
       final answered = find.byKey(const Key("sesori-answered-$_answered"));
       final waiting = find.byKey(const Key("sesori-question-$_reject"));
-      final anyWaiting = find.byWidgetPredicate(
-        (widget) => switch (widget.key) {
-          ValueKey<String>(:final value) => value.startsWith("sesori-question-"),
-          _ => false,
-        },
-      );
-      await _pumpUntil(tester, () => _shows(anyWaiting), "the waiting pages");
+      final urgentRow = find.byKey(const Key("sesori-question-$_urgent"));
+      final normalRow = find.byKey(const Key("sesori-question-$_normal"));
+      await _pumpUntil(tester, () => _shows(urgentRow) && _shows(normalRow), "the urgent and normal waiting pages");
       await _step("inbox");
-      // Every urgent row sits under the Urgent heading, above every other waiting row.
-      Finder rowFinder(Element row) => find.byElementPredicate((element) => element == row);
-      final waitingRows = anyWaiting.evaluate().toList()
-        ..sort((a, b) => tester.getTopLeft(rowFinder(a)).dy.compareTo(tester.getTopLeft(rowFinder(b)).dy));
-      final nextHeadingTop = [
-        for (final priority in ["high", "normal", "whenever"])
-          if (find.byKey(Key("sesori-priority-heading-$priority")) case final heading when _shows(heading))
-            tester.getTopLeft(heading).dy,
-      ].fold(double.infinity, (a, b) => a < b ? a : b);
-      final urgency = [for (final row in waitingRows) tester.getTopLeft(rowFinder(row)).dy < nextHeadingTop];
-      expect(urgency, contains(true), reason: "the fixture needs an urgent waiting page");
-      expect(urgency, contains(false), reason: "the fixture needs a non-urgent waiting page");
-      expect(urgency.skipWhile((isUrgent) => isUrgent), everyElement(isFalse), reason: "urgent pages list first");
+      // Each page sits under its own priority heading, and only the urgent one has a leading bar.
+      expect(_headingAbove(tester, urgentRow), "urgent", reason: "the urgent page lists under Urgent");
+      expect(_headingAbove(tester, normalRow), "normal", reason: "the normal page lists under Normal");
+      expect(find.byKey(const Key("sesori-priority-bar-$_urgent")), findsOneWidget);
+      expect(find.byKey(const Key("sesori-priority-bar-$_normal")), findsNothing);
       // Answered starts folded, and stays as the user last left it.
       final answeredHeading = find.byKey(const Key("sesori-settled-heading-answeredPages"));
       final unfold = find.descendant(of: answeredHeading, matching: find.text(loc.sesoriWorkShowDone));
@@ -241,7 +231,14 @@ void main() {
       await _pumpUntil(tester, () => !_shows(offline) && _shows(chatTab), "the computer back", seconds: 240);
       await _step("back-online");
     },
-    skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty || _answered.isEmpty || _answeredTitle.isEmpty,
+    skip:
+        !sesoriTestMode ||
+        _email.isEmpty ||
+        _password.isEmpty ||
+        _answered.isEmpty ||
+        _answeredTitle.isEmpty ||
+        _urgent.isEmpty ||
+        _normal.isEmpty,
   );
 }
 
@@ -250,6 +247,20 @@ void _expectSettledPage(WidgetTester tester, {required String title, required St
   expect(tester.widget<Text>(find.byKey(const Key("question-page-title"))).data, title);
   expect(tester.widget<Text>(find.byKey(const Key("question-page-settled"))).data, settled);
   expect(find.byKey(const Key("question-page-submit")), findsNothing);
+}
+
+/// The priority of the nearest heading above [row], or null when none shows above it.
+String? _headingAbove(WidgetTester tester, Finder row) {
+  final rowTop = tester.getTopLeft(row).dy;
+  String? nearest;
+  var nearestTop = double.negativeInfinity;
+  for (final priority in ["urgent", "high", "normal", "whenever"]) {
+    final heading = find.byKey(Key("sesori-priority-heading-$priority"));
+    if (!_shows(heading)) continue;
+    final top = tester.getTopLeft(heading).dy;
+    if (top < rowTop && top > nearestTop) (nearest, nearestTop) = (priority, top);
+  }
+  return nearest;
 }
 
 /// Scrolls the Inbox list from the top until the open [row] shows, then centres
