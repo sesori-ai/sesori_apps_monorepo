@@ -34,6 +34,9 @@ class _Process() implements AcpProcessHandle {
   final held = <Map<String, dynamic>>[];
   final updates = <Map<String, dynamic>>[];
   final listedSessions = <Map<String, dynamic>>[];
+
+  /// Sessions this CLI cannot read, as 1.5.29 treats a 1.5.2 conversation.
+  final unreadableSessions = <String>{};
   _Auth auth = _Auth.personal;
   bool resume = true;
   bool holdPrompts = false;
@@ -72,6 +75,14 @@ class _Process() implements AcpProcessHandle {
   void emit({required Map<String, dynamic> frame}) => out.add(utf8.encode("${jsonEncode(frame)}\n"));
   void reply({required Map<String, dynamic> request, required Map<String, dynamic> result}) =>
       emit(frame: {"jsonrpc": "2.0", "id": request["id"], "result": result});
+
+  void _fail({required Map<String, dynamic> request, required int code, required String message}) => emit(
+    frame: {
+      "jsonrpc": "2.0",
+      "id": request["id"],
+      "error": {"code": code, "message": message},
+    },
+  );
 
   void _receive({required Map<String, dynamic> frame}) {
     requests.add(frame);
@@ -132,6 +143,14 @@ class _Process() implements AcpProcessHandle {
                 if (cwd == null || session["cwd"] == cwd) session,
             ],
           },
+        );
+      case "session/load" || "session/prompt" when unreadableSessions.contains(params["sessionId"]):
+        _fail(request: frame, code: -32002, message: "Session not found: ${params["sessionId"]}");
+      case "session/resume" when unreadableSessions.contains(params["sessionId"]):
+        _fail(
+          request: frame,
+          code: -32603,
+          message: "Failed to read session ${params["sessionId"]}; retry, or load it with session/load",
         );
       case "session/load":
       case "session/resume":
@@ -712,6 +731,39 @@ void main() {
     await h.plugin.dispose();
     await h.plugin.dispose();
     expect(replacement.kills, 1);
+  });
+
+  group("a conversation from Antigravity 1.5.2", () {
+    const reason = "This conversation is from an older Antigravity version and can't be resumed. Start a new one.";
+
+    test("fails its history with the reason instead of a bare replay failure", () async {
+      final process = _Process()..unreadableSessions.add(_old);
+      final h = await _harness(processes: [process], sesoriMcp: null);
+      h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
+      await expectLater(
+        h.plugin.getSessionMessages(_old),
+        throwsA(isA<PluginSessionUnrestorableException>().having((e) => e.message, "message", reason)),
+      );
+    });
+
+    for (final resume in [true, false]) {
+      test("fails a new message with the reason when ${resume ? 'resume' : 'load'} cannot read it", () async {
+        final process = _Process()
+          ..resume = resume
+          ..unreadableSessions.add(_old);
+        final h = await _harness(processes: [process], sesoriMcp: null);
+        h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
+        await h.start();
+        await h.send(session: _old, model: null);
+        for (var i = 0; i < 200 && h.events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(process.stdin.frames.where((f) => f["method"] == "session/prompt"), isEmpty);
+        final errors = h.events.whereType<BridgeSseMessageUpdated>().map((e) => e.info).whereType<PluginMessageError>();
+        expect(errors.single.errorMessage, reason);
+        expect(h.events.whereType<BridgeSseSessionError>().single.sessionID, _old);
+      });
+    }
   });
 
   test("dispose during a pending spawn fences initialization and reaps the late process", () async {
