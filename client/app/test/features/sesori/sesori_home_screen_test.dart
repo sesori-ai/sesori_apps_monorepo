@@ -77,7 +77,6 @@ const _withSettledMx = InboxState.loaded(
       kind: SesoriInboxTodoOrdinary(),
     ),
   ],
-  quickAnswers: {},
   todoOutcomes: {},
 );
 
@@ -466,7 +465,6 @@ void main() {
           ),
         ],
         settledTodos: [],
-        quickAnswers: {},
         todoOutcomes: {},
       ),
     );
@@ -530,7 +528,6 @@ void main() {
           ),
         ],
         settledTodos: [],
-        quickAnswers: {},
         todoOutcomes: {},
       ),
     );

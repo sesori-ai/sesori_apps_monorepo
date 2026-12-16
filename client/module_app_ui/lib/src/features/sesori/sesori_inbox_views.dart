@@ -979,7 +979,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final sending = switch (send) {
       InboxSending(:final choice) => choice,
-      InboxSendFailed() || InboxSendChanged() || null => null,
+      InboxSendFailed() || null => null,
     };
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final issueReport = switch (todo.kind) {
@@ -1329,7 +1329,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 /// Under a To-do's actions: why its last outcome did not send, or why the
 /// actions wait, with Retry for lists that failed to load.
 class const _TodoSendFeedback({
-  required final InboxSend<TodoOutcomeKind>? send,
+  required final InboxSend? send,
   required final _Blocked? blocked,
 }) extends StatelessWidget {
   @override

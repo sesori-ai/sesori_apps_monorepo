@@ -1110,7 +1110,6 @@ const _withDns = InboxState.loaded(
   answeredPages: [],
   openTodos: [_dns],
   settledTodos: [_doneMx],
-  quickAnswers: {},
   todoOutcomes: {},
 );
 
@@ -1142,7 +1141,6 @@ final _withQuestions = InboxState.loaded(
   answeredPages: const [],
   openTodos: const [_dns],
   settledTodos: const [],
-  quickAnswers: const {},
   todoOutcomes: const {},
 );
 

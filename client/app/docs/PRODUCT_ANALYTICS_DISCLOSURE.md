@@ -41,7 +41,8 @@ profile name, or any page, To-do, agent or profile id:
 - `inbox_question_page_opened`: `question_count` (`0`, `1`, `2_5`, `6_plus`),
   the first time a question page is opened;
 - `inbox_question_page_finished`: `outcome` (`answered`, `dismissed`),
-  `surface` (`one_tap` from the Questions list, `page` from the full page) and
+  `surface` (`page` from the full page; earlier builds also sent `one_tap` from
+  the Questions list) and
   `question_count`;
 - `inbox_todo_finished`: `outcome` (`done`, `dismissed`);
 - `inbox_todo_refine_requested`: no parameters, when the user sends a To-do

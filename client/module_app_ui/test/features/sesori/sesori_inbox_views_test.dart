@@ -214,7 +214,6 @@ void main() {
     answeredPages: const [],
     openTodos: open,
     settledTodos: settled,
-    quickAnswers: const {},
     todoOutcomes: const {},
   );
 
@@ -236,7 +235,6 @@ void main() {
         answeredPages: [_logo],
         openTodos: const [_dns],
         settledTodos: const [],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -362,7 +360,6 @@ void main() {
         answeredPages: const [],
         openTodos: const [],
         settledTodos: const [],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -445,7 +442,6 @@ void main() {
         answeredPages: [rejected, quiet, withdrawn, noted],
         openTodos: const [],
         settledTodos: const [],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -476,7 +472,6 @@ void main() {
         settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
         expandedSections: const {},
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -504,7 +499,6 @@ void main() {
       settledTodoCount: 0,
       olderTodos: const InboxOlder.none(),
       expandedSections: const {InboxSettledSection.answeredPages},
-      quickAnswers: const {},
       todoOutcomes: const {},
     );
     Widget view() =>
@@ -570,7 +564,6 @@ void main() {
             state: const SesoriInboxTodoState.cantDo(note: "No card", settledAt: 4),
           ),
         ],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -662,7 +655,6 @@ void main() {
         answeredPages: const [],
         openTodos: [answered],
         settledTodos: const [],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -696,7 +688,6 @@ void main() {
         answeredPages: const [],
         openTodos: const [],
         settledTodos: [withdrawn],
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );

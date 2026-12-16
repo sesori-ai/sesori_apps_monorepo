@@ -132,12 +132,12 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   `question_count` (`0`, `1`, `2_5`, `6_plus`) when opening a waiting page the first time succeeds; reopening it, or a
   failed open, reports nothing. An open before the analytics preference resolves is deferred and sent once it
   resolves; only the first such open is kept. `inbox_question_page_finished` with `outcome` (`answered`, `dismissed`), `surface`
-  (`one_tap` for the one-tap answer on a Questions card, `page` for the full page) and `question_count` when the bridge
+  (`page` for the full page; builds before the unified Inbox also sent `one_tap` from a Questions card) and `question_count` when the bridge
   accepts the answers or the rejection. `inbox_todo_finished` with `outcome` (`done`, `dismissed`) when the bridge
   accepts Done or Reject. `inbox_todo_refine_requested`, with no parameters, when it accepts a request to refine an open
   To-do. A changed, already settled, refused or failed send reports nothing, and none carries a question, answer, note,
   To-do text, agent or profile name, or any id. Opening a To-do has no bridge seam and reports nothing. Reporting reads
-  them from the raw export: engagement is read as opened versus finished pages, the one-tap share, and To-dos done
+  them from the raw export: engagement is read as opened versus finished pages, and To-dos done
   versus dismissed or sent back.
 - v1.16 apps send `session_created_with_message` and `session_creation_failed` from their New session screen, with a
   pinned `workspace_kind` (`no_project`, `dedicated_worktree` or `project`), so the auth server keeps accepting them.

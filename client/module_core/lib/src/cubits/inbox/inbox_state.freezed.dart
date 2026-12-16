@@ -111,7 +111,7 @@ String toString() {
 
 
 class InboxLoaded implements InboxState {
-  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.settledPageCount, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.settledTodoCount, required this.olderTodos, required  Set<InboxSettledSection> expandedSections, required  Map<String, InboxSend<String>> quickAnswers, required  Map<String, InboxSend<TodoOutcomeKind>> todoOutcomes}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_expandedSections = expandedSections,_quickAnswers = quickAnswers,_todoOutcomes = todoOutcomes;
+  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.settledPageCount, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.settledTodoCount, required this.olderTodos, required  Set<InboxSettledSection> expandedSections, required  Map<String, InboxSend> todoOutcomes}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_expandedSections = expandedSections,_todoOutcomes = todoOutcomes;
   
 
 /// The pages that wait for an answer, most urgent first, then oldest first.
@@ -171,23 +171,12 @@ class InboxLoaded implements InboxState {
   return EqualUnmodifiableSetView(_expandedSections);
 }
 
-/// One-tap answers sent from the list, by page id, until the bridge takes
-/// them.
- final  Map<String, InboxSend<String>> _quickAnswers;
-/// One-tap answers sent from the list, by page id, until the bridge takes
-/// them.
- Map<String, InboxSend<String>> get quickAnswers {
-  if (_quickAnswers is EqualUnmodifiableMapView) return _quickAnswers;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableMapView(_quickAnswers);
-}
-
 /// To-do outcomes sent from the list, by To-do id, until the bridge takes
 /// them.
- final  Map<String, InboxSend<TodoOutcomeKind>> _todoOutcomes;
+ final  Map<String, InboxSend> _todoOutcomes;
 /// To-do outcomes sent from the list, by To-do id, until the bridge takes
 /// them.
- Map<String, InboxSend<TodoOutcomeKind>> get todoOutcomes {
+ Map<String, InboxSend> get todoOutcomes {
   if (_todoOutcomes is EqualUnmodifiableMapView) return _todoOutcomes;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableMapView(_todoOutcomes);
@@ -204,18 +193,18 @@ $InboxLoadedCopyWith<InboxLoaded> get copyWith => _$InboxLoadedCopyWithImpl<Inbo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.settledPageCount, settledPageCount) || other.settledPageCount == settledPageCount)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.settledTodoCount, settledTodoCount) || other.settledTodoCount == settledTodoCount)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&const DeepCollectionEquality().equals(other.expandedSections, _expandedSections)&&const DeepCollectionEquality().equals(other.quickAnswers, _quickAnswers)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.settledPageCount, settledPageCount) || other.settledPageCount == settledPageCount)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.settledTodoCount, settledTodoCount) || other.settledTodoCount == settledTodoCount)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&const DeepCollectionEquality().equals(other.expandedSections, _expandedSections)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),settledPageCount,olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),settledTodoCount,olderTodos,const DeepCollectionEquality().hash(_expandedSections),const DeepCollectionEquality().hash(_quickAnswers),const DeepCollectionEquality().hash(_todoOutcomes));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),settledPageCount,olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),settledTodoCount,olderTodos,const DeepCollectionEquality().hash(_expandedSections),const DeepCollectionEquality().hash(_todoOutcomes));
 }
 
 @override
 String toString() {
-    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, settledPageCount: $settledPageCount, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, settledTodoCount: $settledTodoCount, olderTodos: $olderTodos, expandedSections: $expandedSections, quickAnswers: $quickAnswers, todoOutcomes: $todoOutcomes)';
+    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, settledPageCount: $settledPageCount, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, settledTodoCount: $settledTodoCount, olderTodos: $olderTodos, expandedSections: $expandedSections, todoOutcomes: $todoOutcomes)';
 }
 
 
@@ -226,7 +215,7 @@ abstract mixin class $InboxLoadedCopyWith<$Res> implements $InboxStateCopyWith<$
   factory $InboxLoadedCopyWith(InboxLoaded value, $Res Function(InboxLoaded) _then) = _$InboxLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, int settledPageCount, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, int settledTodoCount, InboxOlder olderTodos, Set<InboxSettledSection> expandedSections, Map<String, InboxSend<String>> quickAnswers, Map<String, InboxSend<TodoOutcomeKind>> todoOutcomes
+ List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, int settledPageCount, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, int settledTodoCount, InboxOlder olderTodos, Set<InboxSettledSection> expandedSections, Map<String, InboxSend> todoOutcomes
 });
 
 
@@ -243,7 +232,7 @@ class _$InboxLoadedCopyWithImpl<$Res>
 
 /// Create a copy of InboxState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? settledPageCount = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? settledTodoCount = null,Object? olderTodos = null,Object? expandedSections = null,Object? quickAnswers = null,Object? todoOutcomes = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? settledPageCount = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? settledTodoCount = null,Object? olderTodos = null,Object? expandedSections = null,Object? todoOutcomes = null,}) {
   return _then(InboxLoaded(
 waitingPages: null == waitingPages ? _self._waitingPages : waitingPages // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxPage>,answeredPages: null == answeredPages ? _self._answeredPages : answeredPages // ignore: cast_nullable_to_non_nullable
@@ -254,9 +243,8 @@ as List<SesoriInboxTodo>,settledTodos: null == settledTodos ? _self._settledTodo
 as List<SesoriInboxTodo>,settledTodoCount: null == settledTodoCount ? _self.settledTodoCount : settledTodoCount // ignore: cast_nullable_to_non_nullable
 as int,olderTodos: null == olderTodos ? _self.olderTodos : olderTodos // ignore: cast_nullable_to_non_nullable
 as InboxOlder,expandedSections: null == expandedSections ? _self._expandedSections : expandedSections // ignore: cast_nullable_to_non_nullable
-as Set<InboxSettledSection>,quickAnswers: null == quickAnswers ? _self._quickAnswers : quickAnswers // ignore: cast_nullable_to_non_nullable
-as Map<String, InboxSend<String>>,todoOutcomes: null == todoOutcomes ? _self._todoOutcomes : todoOutcomes // ignore: cast_nullable_to_non_nullable
-as Map<String, InboxSend<TodoOutcomeKind>>,
+as Set<InboxSettledSection>,todoOutcomes: null == todoOutcomes ? _self._todoOutcomes : todoOutcomes // ignore: cast_nullable_to_non_nullable
+as Map<String, InboxSend>,
   ));
 }
 
@@ -549,45 +537,45 @@ as String,
 }
 
 /// @nodoc
-mixin _$InboxSend<T> {
+mixin _$InboxSend {
 
- T get choice;
+ TodoOutcomeKind get choice;
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$InboxSendCopyWith<T, InboxSend<T>> get copyWith => _$InboxSendCopyWithImpl<T, InboxSend<T>>(this as InboxSend<T>, _$identity);
+$InboxSendCopyWith<InboxSend> get copyWith => _$InboxSendCopyWithImpl<InboxSend>(this as InboxSend, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as InboxSend<T>;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSend<T>&&const DeepCollectionEquality().equals(other.choice, _this.choice));
+  final _this = this as InboxSend;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSend&&(identical(other.choice, _this.choice) || other.choice == _this.choice));
 }
 
 
 @override
 int get hashCode {
-  final _this = this as InboxSend<T>;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.choice));
+  final _this = this as InboxSend;
+  return Object.hash(runtimeType,_this.choice);
 }
 
 @override
 String toString() {
-  final _this = this as InboxSend<T>;
-  return 'InboxSend<$T>(choice: ${_this.choice})';
+  final _this = this as InboxSend;
+  return 'InboxSend(choice: ${_this.choice})';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $InboxSendCopyWith<T,$Res>  {
-  factory $InboxSendCopyWith(InboxSend<T> value, $Res Function(InboxSend<T>) _then) = _$InboxSendCopyWithImpl;
+abstract mixin class $InboxSendCopyWith<$Res>  {
+  factory $InboxSendCopyWith(InboxSend value, $Res Function(InboxSend) _then) = _$InboxSendCopyWithImpl;
 @useResult
 $Res call({
- T choice
+ TodoOutcomeKind choice
 });
 
 
@@ -595,19 +583,19 @@ $Res call({
 
 }
 /// @nodoc
-class _$InboxSendCopyWithImpl<T,$Res>
-    implements $InboxSendCopyWith<T, $Res> {
+class _$InboxSendCopyWithImpl<$Res>
+    implements $InboxSendCopyWith<$Res> {
   _$InboxSendCopyWithImpl(this._self, this._then);
 
-  final InboxSend<T> _self;
-  final $Res Function(InboxSend<T>) _then;
+  final InboxSend _self;
+  final $Res Function(InboxSend) _then;
 
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? choice = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? choice = null,}) {
   return _then(_self.copyWith(
-choice: freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
-as T,
+choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as TodoOutcomeKind,
   ));
 }
 
@@ -618,45 +606,45 @@ as T,
 /// @nodoc
 
 
-class InboxSending<T> implements InboxSend<T> {
+class InboxSending implements InboxSend {
   const InboxSending({required this.choice});
   
 
-@override final  T choice;
+@override final  TodoOutcomeKind choice;
 
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$InboxSendingCopyWith<T, InboxSending<T>> get copyWith => _$InboxSendingCopyWithImpl<T, InboxSending<T>>(this, _$identity);
+$InboxSendingCopyWith<InboxSending> get copyWith => _$InboxSendingCopyWithImpl<InboxSending>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSending<T>&&const DeepCollectionEquality().equals(other.choice, choice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSending&&(identical(other.choice, choice) || other.choice == choice));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(choice));
+    return Object.hash(runtimeType,choice);
 }
 
 @override
 String toString() {
-    return 'InboxSend<$T>.sending(choice: $choice)';
+    return 'InboxSend.sending(choice: $choice)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $InboxSendingCopyWith<T,$Res> implements $InboxSendCopyWith<T, $Res> {
-  factory $InboxSendingCopyWith(InboxSending<T> value, $Res Function(InboxSending<T>) _then) = _$InboxSendingCopyWithImpl;
+abstract mixin class $InboxSendingCopyWith<$Res> implements $InboxSendCopyWith<$Res> {
+  factory $InboxSendingCopyWith(InboxSending value, $Res Function(InboxSending) _then) = _$InboxSendingCopyWithImpl;
 @override @useResult
 $Res call({
- T choice
+ TodoOutcomeKind choice
 });
 
 
@@ -664,19 +652,19 @@ $Res call({
 
 }
 /// @nodoc
-class _$InboxSendingCopyWithImpl<T,$Res>
-    implements $InboxSendingCopyWith<T, $Res> {
+class _$InboxSendingCopyWithImpl<$Res>
+    implements $InboxSendingCopyWith<$Res> {
   _$InboxSendingCopyWithImpl(this._self, this._then);
 
-  final InboxSending<T> _self;
-  final $Res Function(InboxSending<T>) _then;
+  final InboxSending _self;
+  final $Res Function(InboxSending) _then;
 
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? choice = freezed,}) {
-  return _then(InboxSending<T>(
-choice: freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
-as T,
+@override @pragma('vm:prefer-inline') $Res call({Object? choice = null,}) {
+  return _then(InboxSending(
+choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as TodoOutcomeKind,
   ));
 }
 
@@ -686,45 +674,45 @@ as T,
 /// @nodoc
 
 
-class InboxSendFailed<T> implements InboxSend<T> {
+class InboxSendFailed implements InboxSend {
   const InboxSendFailed({required this.choice});
   
 
-@override final  T choice;
+@override final  TodoOutcomeKind choice;
 
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$InboxSendFailedCopyWith<T, InboxSendFailed<T>> get copyWith => _$InboxSendFailedCopyWithImpl<T, InboxSendFailed<T>>(this, _$identity);
+$InboxSendFailedCopyWith<InboxSendFailed> get copyWith => _$InboxSendFailedCopyWithImpl<InboxSendFailed>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSendFailed<T>&&const DeepCollectionEquality().equals(other.choice, choice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSendFailed&&(identical(other.choice, choice) || other.choice == choice));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(choice));
+    return Object.hash(runtimeType,choice);
 }
 
 @override
 String toString() {
-    return 'InboxSend<$T>.failed(choice: $choice)';
+    return 'InboxSend.failed(choice: $choice)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $InboxSendFailedCopyWith<T,$Res> implements $InboxSendCopyWith<T, $Res> {
-  factory $InboxSendFailedCopyWith(InboxSendFailed<T> value, $Res Function(InboxSendFailed<T>) _then) = _$InboxSendFailedCopyWithImpl;
+abstract mixin class $InboxSendFailedCopyWith<$Res> implements $InboxSendCopyWith<$Res> {
+  factory $InboxSendFailedCopyWith(InboxSendFailed value, $Res Function(InboxSendFailed) _then) = _$InboxSendFailedCopyWithImpl;
 @override @useResult
 $Res call({
- T choice
+ TodoOutcomeKind choice
 });
 
 
@@ -732,87 +720,19 @@ $Res call({
 
 }
 /// @nodoc
-class _$InboxSendFailedCopyWithImpl<T,$Res>
-    implements $InboxSendFailedCopyWith<T, $Res> {
+class _$InboxSendFailedCopyWithImpl<$Res>
+    implements $InboxSendFailedCopyWith<$Res> {
   _$InboxSendFailedCopyWithImpl(this._self, this._then);
 
-  final InboxSendFailed<T> _self;
-  final $Res Function(InboxSendFailed<T>) _then;
+  final InboxSendFailed _self;
+  final $Res Function(InboxSendFailed) _then;
 
 /// Create a copy of InboxSend
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? choice = freezed,}) {
-  return _then(InboxSendFailed<T>(
-choice: freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
-as T,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class InboxSendChanged<T> implements InboxSend<T> {
-  const InboxSendChanged({required this.choice});
-  
-
-@override final  T choice;
-
-/// Create a copy of InboxSend
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$InboxSendChangedCopyWith<T, InboxSendChanged<T>> get copyWith => _$InboxSendChangedCopyWithImpl<T, InboxSendChanged<T>>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSendChanged<T>&&const DeepCollectionEquality().equals(other.choice, choice));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(choice));
-}
-
-@override
-String toString() {
-    return 'InboxSend<$T>.changed(choice: $choice)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $InboxSendChangedCopyWith<T,$Res> implements $InboxSendCopyWith<T, $Res> {
-  factory $InboxSendChangedCopyWith(InboxSendChanged<T> value, $Res Function(InboxSendChanged<T>) _then) = _$InboxSendChangedCopyWithImpl;
-@override @useResult
-$Res call({
- T choice
-});
-
-
-
-
-}
-/// @nodoc
-class _$InboxSendChangedCopyWithImpl<T,$Res>
-    implements $InboxSendChangedCopyWith<T, $Res> {
-  _$InboxSendChangedCopyWithImpl(this._self, this._then);
-
-  final InboxSendChanged<T> _self;
-  final $Res Function(InboxSendChanged<T>) _then;
-
-/// Create a copy of InboxSend
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? choice = freezed,}) {
-  return _then(InboxSendChanged<T>(
-choice: freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
-as T,
+@override @pragma('vm:prefer-inline') $Res call({Object? choice = null,}) {
+  return _then(InboxSendFailed(
+choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as TodoOutcomeKind,
   ));
 }
 

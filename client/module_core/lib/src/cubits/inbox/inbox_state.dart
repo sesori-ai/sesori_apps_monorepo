@@ -43,13 +43,9 @@ sealed class InboxState with _$InboxState {
     /// heading.
     required Set<InboxSettledSection> expandedSections,
 
-    /// One-tap answers sent from the list, by page id, until the bridge takes
-    /// them.
-    required Map<String, InboxSend<String>> quickAnswers,
-
     /// To-do outcomes sent from the list, by To-do id, until the bridge takes
     /// them.
-    required Map<String, InboxSend<TodoOutcomeKind>> todoOutcomes,
+    required Map<String, InboxSend> todoOutcomes,
   }) = InboxLoaded;
 }
 
@@ -109,20 +105,14 @@ sealed class InboxOlder with _$InboxOlder {
   };
 }
 
-/// The user's choice on one item: an option id for a one-tap answer, or a
-/// To-do's outcome.
+/// A To-do outcome the user sent from the list, until the bridge takes it.
 @Freezed()
-sealed class InboxSend<T> with _$InboxSend<T> {
-  const factory sending({required T choice}) = InboxSending<T>;
+sealed class InboxSend with _$InboxSend {
+  const factory sending({required TodoOutcomeKind choice}) = InboxSending;
 
   /// The bridge could not be reached or answered in a way this app doesn't
   /// know; the item still waits.
-  const factory failed({required T choice}) = InboxSendFailed<T>;
-
-  /// Sesori changed the page after it was shown, so the one-tap answer was
-  /// not sent; the item now shows the new version to answer again. Only
-  /// question pages change.
-  const factory changed({required T choice}) = InboxSendChanged<T>;
+  const factory failed({required TodoOutcomeKind choice}) = InboxSendFailed;
 }
 
 /// What the user did with a To-do. Done and reject close it; refine sends it

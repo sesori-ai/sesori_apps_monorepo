@@ -299,9 +299,6 @@ enum AnalyticsQuestionCountBucket({required final String wireValue}) {
 
 /// Where the user settled a question page in Sesori's inbox.
 enum AnalyticsInboxPageSurface({required final String wireValue}) {
-  /// The one-tap answer on the page's card in the Questions list.
-  oneTap(wireValue: "one_tap"),
-
   /// The full page.
   page(wireValue: "page"),
 }
