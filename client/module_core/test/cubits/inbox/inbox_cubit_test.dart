@@ -843,6 +843,21 @@ void main() {
       verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true)).called(2);
     });
 
+    test("a read that fails after the cubit closed changes nothing and throws nothing", () async {
+      inboxWithReadState(unread: 2);
+      final pending = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) => pending.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final read = cubit.markTodoRead(todoId: "high");
+      await cubit.close();
+      pending.complete(ApiResponse.error(ApiError.generic()));
+      await expectLater(read, completes);
+    });
+
     test("a failed read reloads, so the To-do shows unread again as the bridge has it", () async {
       inboxWithReadState(unread: 2);
       when(

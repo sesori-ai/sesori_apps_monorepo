@@ -457,6 +457,7 @@ class InboxCubit({
       :final error,
     )) {
       logw("Could not mark To-do $todoId read", error);
+      if (isClosed) return;
       // Shows it unread again, as the bridge still has it, even when the
       // reload fails too, so the next open tries again. A later stamp or
       // another profile's lists are left alone.
