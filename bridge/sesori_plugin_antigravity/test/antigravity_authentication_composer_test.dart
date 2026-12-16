@@ -176,16 +176,17 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  PluginAuthenticationPastedCodeOperation compose() => const AntigravityAuthenticationComposer().compose(
-    processes: processes,
-    stateDirectory: directory.path,
-    environment: {"GOOGLE_API_KEY": "synthetic-ambient-secret", "PATH": "/usr/bin:/bin"},
-    target: target,
-    explicitBinaryPath: binaryPath,
-    managedBinaryPath: p.join(directory.path, "unused"),
-    aborted: StartAbortSignal.never,
-    timeout: const Duration(seconds: 5),
-  ) as PluginAuthenticationPastedCodeOperation;
+  PluginAuthenticationPastedCodeOperation compose({StartAbortSignal? aborted}) =>
+      const AntigravityAuthenticationComposer().compose(
+        processes: processes,
+        stateDirectory: directory.path,
+        environment: {"GOOGLE_API_KEY": "synthetic-ambient-secret", "PATH": "/usr/bin:/bin"},
+        target: target,
+        explicitBinaryPath: binaryPath,
+        managedBinaryPath: p.join(directory.path, "unused"),
+        aborted: aborted ?? StartAbortSignal.never,
+        timeout: const Duration(seconds: 5),
+      ) as PluginAuthenticationPastedCodeOperation;
 
   Future<_Login> printUrl() async {
     final login = await processes.loginSpawned.future;
@@ -269,6 +270,39 @@ void main() {
 
     await events.cancel();
 
+    expect(processes.signalled, contains(100));
+  });
+
+  test("reads a CRLF sign-in URL split across output chunks", () async {
+    final operation = compose();
+    final events = StreamIterator(operation.events);
+    final challenge = events.moveNext();
+    final login = await processes.loginSpawned.future;
+    const split = _url.length ~/ 2;
+    login.out.add(utf8.encode("Open this link in a browser to log in with Google:\r\n  ${_url.substring(0, split)}"));
+    await pumpEventQueue();
+    login.out.add(utf8.encode("${_url.substring(split)}\r\n"));
+
+    expect(await challenge, isTrue);
+    expect(
+      events.current,
+      isA<PluginAuthenticationPastedCodeChallenge>().having(
+        (challenge) => challenge.authorizationUri,
+        "authorizationUri",
+        Uri.parse(_url),
+      ),
+    );
+    await events.cancel();
+  });
+
+  test("cancelling before the sign-in URL arrives stops the CLI", () async {
+    final abort = StartAbortController();
+    final events = compose(aborted: abort.signal).events.toList();
+    await processes.loginSpawned.future;
+
+    abort.abort();
+
+    await expectLater(events, throwsA(isA<PluginStartAbortedException>()));
     expect(processes.signalled, contains(100));
   });
 }

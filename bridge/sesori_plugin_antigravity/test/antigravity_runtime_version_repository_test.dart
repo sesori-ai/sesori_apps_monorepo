@@ -10,6 +10,8 @@ import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/unused_host_processes.dart";
+
 class const _UnusedCommands() implements CommandExecutor {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -19,6 +21,7 @@ class _VersionApi({required final Future<AntigravityVersionDto> Function() outco
   this
     : super(
         commands: const _UnusedCommands(),
+        processes: const UnusedHostProcesses(),
         processFactory: (_) async => throw UnimplementedError(),
         stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 1, consumeLine: ({required line}) => false),
       );

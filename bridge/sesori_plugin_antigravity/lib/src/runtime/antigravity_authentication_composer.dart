@@ -4,7 +4,6 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/antigravity_acp_api.dart";
-import "../api/antigravity_login_api.dart";
 import "../builders/antigravity_launch_spec_builder.dart";
 import "../repositories/antigravity_authentication_repository.dart";
 import "../repositories/antigravity_profile_repository.dart";
@@ -44,6 +43,7 @@ class const AntigravityAuthenticationComposer() {
       ),
       stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: stderrMapper.consumeLine),
       commands: commands,
+      processes: processes,
     );
     return AntigravityAuthenticationService(
       profile: AntigravityProfileService(
@@ -63,7 +63,7 @@ class const AntigravityAuthenticationComposer() {
         ),
       ),
       repository: AntigravityAuthenticationRepository(
-        api: AntigravityLoginApi(processes: processes),
+        api: acpApi,
         launchSpecBuilder: launchSpecBuilder,
       ),
       target: target,

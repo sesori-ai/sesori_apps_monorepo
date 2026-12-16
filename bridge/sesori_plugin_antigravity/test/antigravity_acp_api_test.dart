@@ -7,6 +7,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/unused_host_processes.dart";
+
 class const _UnusedCommands() implements CommandExecutor {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -54,6 +56,7 @@ void main() {
     launchSpecs = [];
     api = AntigravityAcpApi(
       commands: const _UnusedCommands(),
+      processes: const UnusedHostProcesses(),
       stderrInterceptor: AcpOutputInterceptor(
         maxLineBytes: 65536,
         consumeLine: const AntigravityStderrMapper().consumeLine,
@@ -73,6 +76,7 @@ void main() {
     );
     api = AntigravityAcpApi(
       commands: commands,
+      processes: const UnusedHostProcesses(),
       stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
       processFactory: (_) async => process,
     );
@@ -102,6 +106,7 @@ void main() {
         commands: _VersionCommands(
           result: CommandResult(exitCode: 0, stdout: output, stderr: ""),
         ),
+        processes: const UnusedHostProcesses(),
         stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
         processFactory: (_) async => process,
       );
@@ -122,6 +127,7 @@ void main() {
     final abort = StartAbortController();
     api = AntigravityAcpApi(
       commands: const _UnusedCommands(),
+      processes: const UnusedHostProcesses(),
       processFactory: (_) {
         spawning.complete();
         return spawn.future;

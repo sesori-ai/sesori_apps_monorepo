@@ -5,6 +5,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../foundation/antigravity_identity.dart";
+import "antigravity_login_process.dart";
 import "models/antigravity_initialize_dto.dart";
 import "models/antigravity_version_dto.dart";
 
@@ -13,6 +14,8 @@ class AntigravityAcpApi({
   required final AcpProcessFactory _processFactory,
   required final AcpOutputInterceptor _stderrInterceptor,
   required final CommandExecutor _commands,
+  required final HostProcessService _processes,
+  final Duration _loginKillGrace = const Duration(seconds: 5),
 }) {
   /// Reads the official semantic version without starting ACP or initializing state.
   Future<AntigravityVersionDto> version({
@@ -31,6 +34,30 @@ class AntigravityAcpApi({
       exitCode: command.exitCode,
       version: _parseVersion(output: command.stdout),
     );
+  }
+
+  /// Spawns `antigravity acp --login` for one sign-in attempt.
+  Future<AntigravityLoginProcess> startLogin({
+    required String binaryPath,
+    required List<String> arguments,
+    required Map<String, String> environment,
+  }) async {
+    final process = await _processes.spawn(
+      executable: binaryPath,
+      arguments: arguments,
+      environment: environment,
+      workingDirectory: null,
+      runInShell: false,
+      includeParentEnvironment: false,
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
+    );
+    // A broken pipe surfaces here; the exit code reports the failure itself.
+    unawaited(
+      process.stdin.done.catchError(
+        (Object error, StackTrace stackTrace) => Log.w("[antigravity] login stdin closed", error, stackTrace),
+      ),
+    );
+    return AntigravityLoginProcess(process: process, processes: _processes, killGrace: _loginKillGrace);
   }
 
   Future<AntigravityInitializeDto> initializeOnly({

@@ -144,6 +144,7 @@ class const AntigravityPluginDescriptor({
         includeParentEnvironment: false,
         maxCapturedOutputCharactersPerStream: 4096,
       ),
+      processes: processes,
     );
   }
 

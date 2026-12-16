@@ -5,7 +5,7 @@ export "src/antigravity_approval_registry.dart";
 export "src/antigravity_event_mapper.dart";
 export "src/antigravity_plugin_impl.dart";
 export "src/api/antigravity_acp_api.dart";
-export "src/api/antigravity_login_api.dart";
+export "src/api/antigravity_login_process.dart";
 export "src/api/models/antigravity_initialize_dto.dart";
 export "src/builders/antigravity_launch_spec_builder.dart";
 export "src/foundation/antigravity_authentication_budget.dart";

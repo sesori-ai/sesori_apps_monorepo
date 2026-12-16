@@ -3,36 +3,8 @@ import "dart:convert";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
-/// Layer-1 process boundary for `antigravity acp --login`.
-class const AntigravityLoginApi({
-  required final HostProcessService _processes,
-  final Duration _killGrace = const Duration(seconds: 5),
-}) {
-  Future<AntigravityLoginProcess> start({
-    required String binaryPath,
-    required List<String> arguments,
-    required Map<String, String> environment,
-  }) async {
-    final process = await _processes.spawn(
-      executable: binaryPath,
-      arguments: arguments,
-      environment: environment,
-      workingDirectory: null,
-      runInShell: false,
-      includeParentEnvironment: false,
-      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
-    );
-    // A broken pipe surfaces here; the exit code reports the failure itself.
-    unawaited(
-      process.stdin.done.catchError(
-        (Object error, StackTrace stackTrace) => Log.w("[antigravity] login stdin closed", error, stackTrace),
-      ),
-    );
-    return AntigravityLoginProcess(process: process, processes: _processes, killGrace: _killGrace);
-  }
-}
-
-/// One running login child.
+/// One running `antigravity acp --login` child, started by
+/// `AntigravityAcpApi.startLogin`. It owns the child's stdin and teardown.
 final class AntigravityLoginProcess({
   required final SpawnedProcess _process,
   required final HostProcessService _processes,

@@ -6,6 +6,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/unused_host_processes.dart";
+
 const target = PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.x64);
 const explicitBinary = AntigravityRuntimeBinary(path: "/explicit/antigravity", target: target);
 const managedBinary = AntigravityRuntimeBinary(path: "/managed/antigravity", target: target);
@@ -44,6 +46,7 @@ class _FakeAcpApi({required final List<Future<AntigravityInitializeDto> Function
   this
     : super(
         commands: const _UnusedCommands(),
+        processes: const UnusedHostProcesses(),
         processFactory: _unimplementedFactory,
         stderrInterceptor: AcpOutputInterceptor(
           maxLineBytes: 65536,

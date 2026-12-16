@@ -2,7 +2,8 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
-import "../api/antigravity_login_api.dart";
+import "../api/antigravity_acp_api.dart";
+import "../api/antigravity_login_process.dart";
 import "../builders/antigravity_launch_spec_builder.dart";
 import "../models/antigravity_authentication.dart";
 import "../models/antigravity_runtime_binary.dart";
@@ -13,7 +14,7 @@ import "../models/antigravity_runtime_binary.dart";
 /// from stdin: the code shown after approval, or the full URL of that page.
 /// It exits 0 once the token is stored in the isolated profile.
 final class AntigravityAuthenticationRepository({
-  required final AntigravityLoginApi _api,
+  required final AntigravityAcpApi _api,
   required final AntigravityLaunchSpecBuilder _launchSpecBuilder,
 }) {
   static const int _outputTailLines = 20;
@@ -37,7 +38,7 @@ final class AntigravityAuthenticationRepository({
     required String geminiHome,
     required Map<String, String> environment,
   }) async {
-    final spawn = _api.start(
+    final spawn = _api.startLogin(
       binaryPath: binary.path,
       arguments: _launchSpecBuilder.loginArguments(geminiHome: geminiHome),
       environment: environment,
