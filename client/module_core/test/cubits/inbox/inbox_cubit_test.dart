@@ -221,6 +221,36 @@ void main() {
     );
   });
 
+  test("open items list pages and To-dos together by urgency, without approvals", () {
+    final approval = _todo(id: "approval", priority: SesoriInboxPriority.urgent, createdAt: 0).copyWith(
+      kind: const SesoriInboxApproval.unknown(),
+    );
+    final loaded = InboxLoaded(
+      waitingPages: [_urgentNew, _normalOld, _normalNew],
+      answeredPages: const [],
+      settledPageCount: 0,
+      olderPages: const InboxOlder.none(),
+      openTodos: [approval, _high, _whenever],
+      settledTodos: const [],
+      settledTodoCount: 0,
+      olderTodos: const InboxOlder.none(),
+      expandedSections: const {},
+      quickAnswers: const {},
+      todoOutcomes: const {},
+    );
+
+    expect(
+      [
+        for (final item in loaded.openItems)
+          switch (item) {
+            InboxOpenPage(:final page) => page.page.id,
+            InboxOpenTodo(:final todo) => todo.id,
+          },
+      ],
+      ["urgent-new", "high", "normal-old", "normal-new", "whenever"],
+    );
+  });
+
   test("reloads on its profile's count changes, on reconnect, and on a profile switch", () async {
     final cubit = createCubit();
     await pumpEventQueue();

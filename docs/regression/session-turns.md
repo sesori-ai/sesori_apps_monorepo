@@ -665,7 +665,7 @@ defaults and queued client sends coherent.
   - Check-ins, duties that fired (by schedule or script), duties taken over, skills an agent learned and sent
     answers are cards. A duty whose script keeps failing shows a card with the last lines of its output.
     In Sesori's home, an answers card for one page opens that page; for several pages, or one no longer in
-    Answered, it shows the Questions tab. Elsewhere it is plain.
+    Answered, it shows the Inbox. Elsewhere it is plain.
   - A run of agent messages and Sesori's `message_agent` calls folds into one line, "Sesori talked with SEO and
     Billing · N messages". The fold spans rows and sits where the run started. Other steps between those messages
     group right after it. A user message, Sesori's text or another notice ends it.

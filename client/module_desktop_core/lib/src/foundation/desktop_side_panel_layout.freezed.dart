@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DesktopSidePanelLayout {
 
- double get width; bool get hidden;@JsonKey(unknownEnumValue: DesktopSidePanelTab.questions) DesktopSidePanelTab get tab;
+ double get width; bool get hidden;@JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) DesktopSidePanelTab get tab;
 /// Create a copy of DesktopSidePanelLayout
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -54,7 +54,7 @@ abstract mixin class $DesktopSidePanelLayoutCopyWith<$Res>  {
   factory $DesktopSidePanelLayoutCopyWith(DesktopSidePanelLayout value, $Res Function(DesktopSidePanelLayout) _then) = _$DesktopSidePanelLayoutCopyWithImpl;
 @useResult
 $Res call({
- double width, bool hidden,@JsonKey(unknownEnumValue: DesktopSidePanelTab.questions) DesktopSidePanelTab tab
+ double width, bool hidden,@JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) DesktopSidePanelTab tab
 });
 
 
@@ -88,12 +88,12 @@ as DesktopSidePanelTab,
 @JsonSerializable()
 
 class _DesktopSidePanelLayout implements DesktopSidePanelLayout {
-  const _DesktopSidePanelLayout({this.width = 360, this.hidden = false, @JsonKey(unknownEnumValue: DesktopSidePanelTab.questions) this.tab = DesktopSidePanelTab.questions});
+  const _DesktopSidePanelLayout({this.width = 360, this.hidden = false, @JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) this.tab = DesktopSidePanelTab.inbox});
   factory _DesktopSidePanelLayout.fromJson(Map<String, dynamic> json) => _$DesktopSidePanelLayoutFromJson(json);
 
 @override@JsonKey() final  double width;
 @override@JsonKey() final  bool hidden;
-@override@JsonKey(unknownEnumValue: DesktopSidePanelTab.questions) final  DesktopSidePanelTab tab;
+@override@JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) final  DesktopSidePanelTab tab;
 
 /// Create a copy of DesktopSidePanelLayout
 /// with the given fields replaced by the non-null parameter values.
@@ -130,7 +130,7 @@ abstract mixin class _$DesktopSidePanelLayoutCopyWith<$Res> implements $DesktopS
   factory _$DesktopSidePanelLayoutCopyWith(_DesktopSidePanelLayout value, $Res Function(_DesktopSidePanelLayout) _then) = __$DesktopSidePanelLayoutCopyWithImpl;
 @override @useResult
 $Res call({
- double width, bool hidden,@JsonKey(unknownEnumValue: DesktopSidePanelTab.questions) DesktopSidePanelTab tab
+ double width, bool hidden,@JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) DesktopSidePanelTab tab
 });
 
 

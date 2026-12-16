@@ -109,7 +109,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 - Titled "Sesori's work list" and read-only: the agent page's Open, Blocked and Done sections, with the same cards,
   selectable text and Done fold, and nothing that completes or edits an item. A footer says only Sesori changes it
-  and the user's own To-dos are in the To-dos tab, so it never reads as To-dos. An empty list says "Sesori's list is
+  and the user's own To-dos are in the Inbox tab, so it never reads as To-dos. An empty list says "Sesori's list is
   empty."
 - While the profile has no orchestrator it says "Sesori is restarting." with "Its work list shows once it's back."
   A failed first load offers Try again.

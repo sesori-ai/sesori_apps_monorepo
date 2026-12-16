@@ -4,9 +4,9 @@ enum InboxSettledSection({
   /// from the enum name so renaming a case cannot orphan a stored preference.
   required final String storageValue,
 }) {
-  /// The Questions tab's Answered list.
+  /// The Inbox's Answered list, of settled pages.
   answeredPages(storageValue: "answered_pages"),
 
-  /// The To-dos tab's Closed list.
+  /// The Inbox's Closed list, of settled To-dos.
   closedTodos(storageValue: "closed_todos"),
 }

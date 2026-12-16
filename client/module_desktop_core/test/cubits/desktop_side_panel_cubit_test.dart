@@ -64,21 +64,27 @@ void main() {
     );
     cubit = DesktopSidePanelCubit(repository: repository);
     await pumpEventQueue();
-    await cubit.replaceTab(tab: DesktopSidePanelTab.questions);
+    await cubit.replaceTab(tab: DesktopSidePanelTab.inbox);
     expect(cubit.state, const DesktopSidePanelLayout(width: 420, hidden: true));
     verify(
       () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 420, hidden: true)),
     ).called(1);
   });
 
+  test("the Questions and To-dos tabs earlier builds stored open the Inbox", () {
+    for (final stored in ["questions", "todos"]) {
+      expect(DesktopSidePanelLayout.fromJson({"tab": stored}).tab, DesktopSidePanelTab.inbox);
+    }
+  });
+
   test("pending restore does not overwrite a tab the user picked", () async {
     final restore = Completer<DesktopSidePanelLayout>();
     when(repository.readSidePanelLayout).thenAnswer((_) => restore.future);
     cubit = DesktopSidePanelCubit(repository: repository);
-    final save = cubit.selectTab(tab: DesktopSidePanelTab.todos);
+    final save = cubit.selectTab(tab: DesktopSidePanelTab.agents);
     restore.complete(const DesktopSidePanelLayout(tab: DesktopSidePanelTab.calendar));
     await save;
-    expect(cubit.state.tab, DesktopSidePanelTab.todos);
+    expect(cubit.state.tab, DesktopSidePanelTab.agents);
   });
 
   test("pending restore does not overwrite a drag that left the width as it was", () async {

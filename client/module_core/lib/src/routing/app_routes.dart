@@ -171,7 +171,7 @@ class const AppRouteLogin() extends AppRoute {
   String buildPath() => def.path;
 }
 
-/// Sesori's chat with the open profile, with its Questions and To-dos tabs.
+/// Sesori's chat with the open profile, with its Inbox tab.
 class const AppRouteSesori() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.sesori;

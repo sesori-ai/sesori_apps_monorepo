@@ -15,9 +15,9 @@ _DesktopSidePanelLayout _$DesktopSidePanelLayoutFromJson(
       $enumDecodeNullable(
         _$DesktopSidePanelTabEnumMap,
         json['tab'],
-        unknownValue: DesktopSidePanelTab.questions,
+        unknownValue: DesktopSidePanelTab.inbox,
       ) ??
-      DesktopSidePanelTab.questions,
+      DesktopSidePanelTab.inbox,
 );
 
 Map<String, dynamic> _$DesktopSidePanelLayoutToJson(
@@ -29,8 +29,7 @@ Map<String, dynamic> _$DesktopSidePanelLayoutToJson(
 };
 
 const _$DesktopSidePanelTabEnumMap = {
-  DesktopSidePanelTab.questions: 'questions',
-  DesktopSidePanelTab.todos: 'todos',
+  DesktopSidePanelTab.inbox: 'inbox',
   DesktopSidePanelTab.calendar: 'calendar',
   DesktopSidePanelTab.agents: 'agents',
   DesktopSidePanelTab.pullRequests: 'pullRequests',

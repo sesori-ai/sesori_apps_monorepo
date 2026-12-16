@@ -1,7 +1,7 @@
 part of "sesori_inbox_views.dart";
 
-/// The heading over the approvals pinned on top of the To-dos tab, with how
-/// many wait.
+/// The heading over the approvals pinned on top of the Inbox, with how many
+/// wait.
 class const _ApprovalsHeading({required final int count}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -22,23 +22,23 @@ class const _ApprovalsHeading({required final int count}) extends StatelessWidge
   }
 }
 
-/// The heading over the other open To-dos while approvals are pinned above
+/// The heading over the other open items while approvals are pinned above
 /// them.
-class const _OpenTodosHeading() extends StatelessWidget {
+class const _OpenItemsHeading() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     return Padding(
       padding: const EdgeInsets.only(top: PregoSpacing.md, bottom: PregoSpacing.md),
       child: Text(
-        context.loc.sesoriTabTodos,
+        context.loc.sesoriInboxOpenHeading,
         style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textTertiary),
       ),
     );
   }
 }
 
-/// An open approval in the To-dos tab: its tags, title, command and, for a
+/// An open approval in the Inbox: its tags, title, command and, for a
 /// secret run, its folder, and its actions right on the card. The card opens
 /// the approval in full.
 class const _ApprovalCard({

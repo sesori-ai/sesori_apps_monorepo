@@ -5,8 +5,8 @@ part "desktop_side_panel_layout.g.dart";
 
 /// The tabs of the side panel beside Sesori's chat, in their order.
 enum DesktopSidePanelTab() {
-  questions,
-  todos,
+  /// The question pages and To-dos that wait on the user.
+  inbox,
   calendar,
   agents,
 
@@ -23,10 +23,9 @@ sealed class DesktopSidePanelLayout with _$DesktopSidePanelLayout {
   const factory({
     @Default(360) double width,
     @Default(false) bool hidden,
-    // A tab a later build stored and this one does not know opens Questions.
-    @JsonKey(unknownEnumValue: DesktopSidePanelTab.questions)
-    @Default(DesktopSidePanelTab.questions)
-    DesktopSidePanelTab tab,
+    // A tab a later build stored and this one does not know opens the Inbox,
+    // as do the Questions and To-dos tabs that earlier builds stored.
+    @JsonKey(unknownEnumValue: DesktopSidePanelTab.inbox) @Default(DesktopSidePanelTab.inbox) DesktopSidePanelTab tab,
   }) = _DesktopSidePanelLayout;
 
   factory fromJson(Map<String, dynamic> json) => _$DesktopSidePanelLayoutFromJson(json);

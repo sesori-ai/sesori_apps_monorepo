@@ -57,6 +57,34 @@ extension InboxLoadedTodos on InboxLoaded {
   /// The To-do [id], open or recently settled, or null when neither list has it.
   SesoriInboxTodo? todoById({required String id}) =>
       [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
+
+  /// The waiting pages and the open To-dos in one list, most urgent first,
+  /// then oldest first. Approvals are left out: the Inbox pins them on top.
+  List<InboxOpenItem> get openItems => [
+    for (final page in waitingPages) InboxOpenPage(page: page),
+    for (final todo in openTodos)
+      if (todo.kind is! SesoriInboxApproval) InboxOpenTodo(todo: todo),
+  ]..sort((a, b) => byInboxUrgency(a: a._urgency, b: b._urgency));
+}
+
+/// A question page or a To-do that waits on the user, as the Inbox lists them
+/// together.
+sealed class const InboxOpenItem() {
+  (SesoriInboxPriority, int) get _urgency => switch (this) {
+    InboxOpenPage(:final page) => (page.priority, page.createdAt),
+    InboxOpenTodo(:final todo) => (todo.priority, todo.createdAt),
+  };
+}
+
+final class const InboxOpenPage({required final SesoriInboxPage page}) extends InboxOpenItem;
+
+final class const InboxOpenTodo({required final SesoriInboxTodo todo}) extends InboxOpenItem;
+
+/// Orders items by priority and creation time: most urgent first, then oldest
+/// first. An unknown priority sorts last.
+int byInboxUrgency({required (SesoriInboxPriority, int) a, required (SesoriInboxPriority, int) b}) {
+  final byPriority = a.$1.index.compareTo(b.$1.index);
+  return byPriority != 0 ? byPriority : a.$2.compareTo(b.$2);
 }
 
 /// Where a settled list continues past what is loaded.

@@ -17,7 +17,7 @@ or refused, which can wait for a dormant harness to start, but never for the new
 [sesori-mcp.md](sesori-mcp.md).
 
 This document covers the phone. The desktop `/sesori` page and its side panel are in
-[desktop-cockpit-shell.md](desktop-cockpit-shell.md). The Questions and To-dos tabs are in
+[desktop-cockpit-shell.md](desktop-cockpit-shell.md). The Inbox tab is in
 [sesori-questions-and-todos.md](sesori-questions-and-todos.md), Agents, the agent page and Calendar in
 [sesori-agents-and-calendar.md](sesori-agents-and-calendar.md), and the PRs tab in
 [pull-request-monitor.md](pull-request-monitor.md).
@@ -66,10 +66,10 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 - The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet), then Agents, Calendar, the computer button
   and Settings. Agents closing onto the chat from its Sesori row selects the Chat tab.
-- A floating glass tab bar holds Chat, Questions and To-dos, and PRs once the profile has watched a pull request.
+- A floating glass tab bar holds Chat and Inbox, and PRs once the profile has watched a pull request.
   PRs stays while selected, even after its last pull request ends, and goes once the user leaves it or another
   profile without any opens. The bar adds or removes PRs only once nothing touches it for a moment.
-- Questions badges the pending question pages and To-dos the open To-dos (99+ above 99); a badge floats over its icon
+- Inbox badges the pending question pages and open To-dos together (99+ above 99); the badge floats over its icon
   and never moves the labels. Screen readers hear "<tab>, <count> waiting". Counts load from `GET /inbox?profile=` when
   the chat opens, on each profile switch and on every connect (count events are not replayed), and follow the
   `sesori.inbox.counts` events for the open profile. A count event that lands while a load is in flight wins. A failed
@@ -79,7 +79,7 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   the keyboard on open or when text lands in it, and its options pill has no slash-command action: Sesori takes
   requests in words (the picker code stays for ordinary sessions). Agent links in the chat open the agent page. The chat's cards and
   folded agent talk (check-ins, duties, `dutyScriptFailing`, answered pages, shared-skill Undo) are in
-  [session-turns.md](session-turns.md); in this shell an answered-pages card opens its page or the Questions tab.
+  [session-turns.md](session-turns.md); in this shell an answered-pages card opens its page or the Inbox.
 - A profile whose `orchestrator` is null shows "Sesori is restarting…" with "Sesori's chat comes back when the bridge
   on your computer starts again." in place of the chat; the other tabs still work. At its next start the bridge
   gives it a new orchestrator on the profile's harness, and the chat shows "Sesori restarted on <harness>". While that
@@ -93,8 +93,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   The badges start from `GET /sesori`'s `openCount` and follow count events for any profile until the next connect,
   which reloads them. "+ New profile" ("A fresh Sesori with no agents, skills or duties") and a footer follow.
 - A dot on the ▾ says another profile has something waiting; it never moves the title.
-- Tapping another profile closes the sheet and opens it: the header name and the chat cross-fade, counts, Questions,
-  To-dos and PRs reload for it. Tapping the open profile only closes the sheet. The open profile is remembered per
+- Tapping another profile closes the sheet and opens it: the header name and the chat cross-fade, counts, the Inbox
+  and PRs reload for it. Tapping the open profile only closes the sheet. The open profile is remembered per
   computer, across computer switches and app restarts; with none remembered, or one that is gone, the oldest opens.
 - New profile closes the sheet first, then pushes `/sesori/new-profile`: a Name field (autofocused, required: "Name
   the profile first." and focus on a pick without one), the intro, the harness rows under "Sesori here thinks with"
