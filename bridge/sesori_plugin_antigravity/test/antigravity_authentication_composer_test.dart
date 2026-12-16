@@ -6,6 +6,7 @@ import "package:acp_plugin/acp_testing.dart";
 import "package:antigravity_plugin/antigravity_plugin.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -105,6 +106,7 @@ class _Processes() implements HostProcessService {
   final signalled = <int>[];
   final launches = <({String command, List<String> arguments, Map<String, String> environment})>[];
   final loginSpawned = Completer<_Login>();
+  Object? agentSpawnError;
 
   @override
   Future<SpawnedProcess> spawn({
@@ -129,6 +131,7 @@ class _Processes() implements HostProcessService {
       loginSpawned.complete(login);
       return login;
     }
+    if (agentSpawnError case final error?) throw error;
     final agent = _Agent(pid: 10 + agents.length);
     agents.add(agent);
     return agent;
@@ -304,5 +307,16 @@ void main() {
 
     await expectLater(events, throwsA(isA<PluginStartAbortedException>()));
     expect(processes.signalled, contains(100));
+  });
+
+  test("logs why the runtime probe failed before reporting a generic failure", () async {
+    processes.agentSpawnError = const FileSystemException("synthetic spawn failure");
+    final logs = BufferingStdout();
+    late List<PluginAuthenticationPastedCodeEvent> events;
+    await IOOverrides.runZoned(() async => events = await compose().events.toList(), stderr: () => logs);
+
+    expect(events, [isA<PluginAuthenticationFailed>()]);
+    expect(logs.text, contains('login runtime probe failed for "$binaryPath"'));
+    expect(logs.text, contains("synthetic spawn failure"));
   });
 }

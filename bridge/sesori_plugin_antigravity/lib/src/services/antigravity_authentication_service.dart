@@ -50,6 +50,13 @@ final class AntigravityAuthenticationService({
         abortSignal: _aborted,
       );
       if (resolution is! AntigravityRuntimeSelected) {
+        switch (resolution) {
+          case AntigravityRuntimeStorageFailed(:final cause, :final stackTrace):
+            Log.w("[antigravity] login runtime inspection failed", cause, stackTrace);
+          case AntigravityRuntimeProbeFailed(:final binary, :final cause, :final stackTrace):
+            Log.w('[antigravity] login runtime probe failed for "${binary.path}"', cause, stackTrace);
+          case _:
+        }
         throw AntigravityAuthenticationException(
           message: "No usable Antigravity runtime for login (${resolution.runtimeType})",
           cause: resolution,
