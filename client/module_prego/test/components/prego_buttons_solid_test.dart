@@ -248,6 +248,103 @@ void main() {
     expect(presses, 2);
   });
 
+  group("a button a parent stretches wide", () {
+    Future<void> pump(WidgetTester tester, {required Widget button}) => tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.dark]),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [button],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (final hierarchy in PregoButtonsSolidHierarchy.values) {
+      testWidgets("${hierarchy.name} lights up across its whole width on hover", (tester) async {
+        await pump(
+          tester,
+          button: PregoButtonsSolid(
+            label: "Dismiss",
+            hierarchy: hierarchy,
+            size: PregoButtonsSolidSize.md,
+            onPressed: _noop,
+          ),
+        );
+        final button = find.byType(PregoButtonsSolid);
+        final box = tester.getRect(button);
+        expect(box.width, 400);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: box.centerLeft + const Offset(4, 0));
+        await tester.pump();
+
+        final ink = find.descendant(of: button, matching: find.byType(InkWell));
+        final overlay = find.descendant(
+          of: find.descendant(of: button, matching: find.byType(Positioned)),
+          matching: find.byType(DecoratedBox),
+        );
+        // Less only the border the overlay keeps clear of.
+        expect(tester.getSize(ink.evaluate().isNotEmpty ? ink : overlay).width, greaterThanOrEqualTo(396));
+      }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android}));
+
+      testWidgets("${hierarchy.name} answers a tap at either edge", (tester) async {
+        var presses = 0;
+        await pump(
+          tester,
+          button: PregoButtonsSolid(
+            label: "Dismiss",
+            hierarchy: hierarchy,
+            size: PregoButtonsSolidSize.md,
+            onPressed: () => presses++,
+          ),
+        );
+        final box = tester.getRect(find.byType(PregoButtonsSolid));
+        await tester.tapAt(box.centerLeft + const Offset(4, 0));
+        await tester.pumpAndSettle();
+        await tester.tapAt(box.centerRight - const Offset(4, 0));
+        await tester.pumpAndSettle();
+        expect(presses, 2);
+      }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android, TargetPlatform.iOS}));
+    }
+
+    testWidgets("keeps its label and an icon-only button's icon centred", (tester) async {
+      await pump(
+        tester,
+        button: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PregoButtonsSolid(
+              label: "Dismiss",
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.md,
+              onPressed: _noop,
+            ),
+            PregoButtonsSolid.iconOnly(
+              semanticLabel: "Close",
+              leadingIcon: TablerRegular.x,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.md,
+              onPressed: _noop,
+            ),
+          ],
+        ),
+      );
+      final buttons = find.byType(PregoButtonsSolid);
+      expect(tester.getCenter(find.text("Dismiss")).dx, closeTo(tester.getCenter(buttons.first).dx, 0.5));
+      final icon = find.byIcon(TablerRegular.x);
+      expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(buttons.last).dx, 0.5));
+      expect(tester.getSize(icon).width, lessThan(40));
+    });
+  });
+
   group("a screen reader", () {
     const platforms = TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS});
     SemanticsNode nodeNamed(String label) => find.semantics.byLabel(label).evaluate().single;

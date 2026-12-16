@@ -319,11 +319,12 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
             child: ClipRRect(
               borderRadius: _shape,
               child: Stack(
-                // A box wider than the content — a tight constraint from a
-                // parent that sizes the button, like a swipe row stretching
-                // its primary action — centres the content rather than
-                // parking it at the default top-start.
-                alignment: Alignment.center,
+                // A parent that sizes the button, like a stretched column or a
+                // swipe row's primary action, hands its size on to the
+                // tappable layer: the hover overlay, ripple and hit area then
+                // cover the whole box rather than only the label. The content
+                // centres itself inside that box.
+                fit: StackFit.passthrough,
                 children: [
                   child,
                   if (showSkeuomorphicOverlay &&
@@ -451,9 +452,10 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
       iconWidget = Icon(widget.leadingIcon, size: _resolveIconSize(), color: iconColor);
     }
 
+    // Sized to the icon, or centred in a box a parent makes larger.
     return Padding(
       padding: padding,
-      child: iconWidget,
+      child: Align(widthFactor: 1, heightFactor: 1, child: iconWidget),
     );
   }
 

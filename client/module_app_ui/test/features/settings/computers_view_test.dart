@@ -198,6 +198,18 @@ void main() {
     expect(find.byKey(const ValueKey("computers-rename-a")), findsOneWidget);
   });
 
+  testWidgets("a secondary click on a row's empty space drops the menu too", (tester) async {
+    await pumpView(tester, pointer: true);
+
+    // In the row's leading padding, before its icon: nothing of the row's own is drawn there.
+    final row = tester.getRect(find.ancestor(of: find.text("Studio"), matching: find.byType(PregoGroupedRow)));
+    final click = row.centerLeft + const Offset(4, 0);
+    await tester.tapAt(click, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey("computers-rename-a")), findsOneWidget);
+  });
+
   testWidgets("Switch reports the computers page as its source", (tester) async {
     await pumpView(tester, pointer: false);
 

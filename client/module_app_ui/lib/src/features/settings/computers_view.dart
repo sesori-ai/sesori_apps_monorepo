@@ -187,6 +187,7 @@ class const _ComputerRow({
       menuWidth: _menuWidth,
       entriesBuilder: entries,
       triggerBuilder: (context, openRowMenu) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onSecondaryTap: isBusy ? null : openRowMenu,
         child: PregoGroupedRow(
           icon: ComputerMenu.platformIcon(platform: computer.platform),

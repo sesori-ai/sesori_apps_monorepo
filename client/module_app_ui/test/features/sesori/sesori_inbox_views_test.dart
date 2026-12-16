@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -1089,6 +1090,57 @@ void main() {
     expect(home, findsOneWidget);
   });
 
+  group("a notification To-do's full-width actions", () {
+    const platforms = TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android});
+    final notice = _dns.copyWith(
+      kind: const SesoriInboxTodoNotification(kind: SesoriNotificationKind.requested, reason: "You asked"),
+    );
+    final openChat = find.byKey(const Key("sesori-todo-open-chat"));
+    final dismiss = find.byKey(const Key("sesori-todo-dismiss-dns"));
+
+    testWidgets("light up across the whole button, not just the label", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [notice]));
+      await pumpDetail(tester, todo: notice);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+
+      for (final button in [openChat, dismiss]) {
+        final box = tester.getRect(button);
+        // The column stretches both buttons well past their labels.
+        expect(
+          box.width,
+          greaterThan(tester.getSize(find.descendant(of: button, matching: find.byType(Text))).width * 3),
+        );
+        await mouse.moveTo(box.centerLeft + const Offset(4, 0));
+        await tester.pump();
+        expect(_interactionLayerWidth(tester, button: button), greaterThanOrEqualTo(box.width - 4));
+      }
+    }, variant: platforms);
+
+    for (final edge in ["left", "right"]) {
+      testWidgets("Open chat answers a tap at its $edge edge", (tester) async {
+        when(() => cubit.state).thenReturn(loaded(open: [notice]));
+        final opened = <SesoriInboxAgentTag?>[];
+        await pumpDetail(tester, todo: notice, openSender: ({required agent}) => opened.add(agent));
+
+        await tester.tapAt(_nearEdge(tester.getRect(openChat), edge: edge));
+        await tester.pumpAndSettle();
+        expect(opened, hasLength(1));
+      }, variant: platforms);
+
+      testWidgets("Dismiss answers a tap at its $edge edge", (tester) async {
+        when(() => cubit.state).thenReturn(loaded(open: [notice]));
+        when(() => cubit.markDone(todoId: "dns", note: "")).thenAnswer((_) async => TodoOutcomeResult.sent);
+        await pumpDetail(tester, todo: notice);
+
+        await tester.tapAt(_nearEdge(tester.getRect(dismiss), edge: edge));
+        await tester.pumpAndSettle();
+        verify(() => cubit.markDone(todoId: "dns", note: "")).called(1);
+      }, variant: platforms);
+    }
+  });
+
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {
     when(
       () => cubit.markDone(
@@ -1699,4 +1751,19 @@ void main() {
       expect(find.text("Denied"), findsOneWidget);
     });
   });
+}
+
+/// A point just inside [box]'s left or right edge, at its vertical centre.
+Offset _nearEdge(Rect box, {required String edge}) =>
+    edge == "left" ? box.centerLeft + const Offset(4, 0) : box.centerRight - const Offset(4, 0);
+
+/// How wide a hovered button's interaction layer draws: Android's ink well,
+/// or the hover overlay a pointer platform paints under the label.
+double _interactionLayerWidth(WidgetTester tester, {required Finder button}) {
+  final ink = find.descendant(of: button, matching: find.byType(InkWell));
+  final overlay = find.descendant(
+    of: find.descendant(of: button, matching: find.byType(Positioned)),
+    matching: find.byType(DecoratedBox),
+  );
+  return tester.getSize(ink.evaluate().isNotEmpty ? ink : overlay).width;
 }
