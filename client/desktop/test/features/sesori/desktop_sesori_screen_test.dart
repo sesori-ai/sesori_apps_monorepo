@@ -800,6 +800,29 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
 
+  testWidgets(
+    "leaving the Questions tab while it lists questions throws nothing, and its cards still take clicks after",
+    (tester) async {
+      whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withQuestions);
+      await pumpPage(tester, asOnDesktop: true);
+      final card = find.byKey(const Key("sesori-question-q0"));
+      // Its text joins the panel's selection.
+      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title ");
+
+      // Hiding the tab used to take its rows' selection container away, which
+      // Flutter's keep-alive in the list's rows threw on.
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+      await tester.pumpAndSettle();
+      expect(card.hitTestable(), findsNothing);
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-questions")));
+      await tester.pumpAndSettle();
+
+      expect(card.hitTestable(), findsOneWidget);
+      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title ");
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);
@@ -1089,6 +1112,38 @@ const _withDns = InboxState.loaded(
   settledTodos: [_doneMx],
   quickAnswers: {},
   todoOutcomes: {},
+);
+
+SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
+  page: PendingPage(
+    id: id,
+    sessionId: "orchestrator",
+    displaySessionId: null,
+    title: "Title of $id",
+    intro: "Some intro",
+    sections: const [],
+  ),
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  openedAt: null,
+  updatedAt: null,
+  revision: 0,
+  state: const SesoriInboxPageState.pending(),
+);
+
+final _withQuestions = InboxState.loaded(
+  settledPageCount: 0,
+  olderPages: const InboxOlder.none(),
+  settledTodoCount: 0,
+  olderTodos: const InboxOlder.none(),
+  expandedSections: const {},
+  waitingPages: [for (var i = 0; i < 8; i++) _waitingPage(id: "q$i")],
+  answeredPages: const [],
+  openTodos: const [_dns],
+  settledTodos: const [],
+  quickAnswers: const {},
+  todoOutcomes: const {},
 );
 
 const _pullRequest = SesoriPullRequest(
