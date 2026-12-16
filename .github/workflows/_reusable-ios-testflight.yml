@@ -41,8 +41,10 @@ jobs:
   deploy:
     name: Build and Deploy to TestFlight
     runs-on: ${{ inputs.runner }}
-    # App Store processing alone can take 20+ min after upload; 30 cancelled two deploys on 2026-12-14.
-    timeout-minutes: 45
+    # The lane already skips build processing, but its TestFlight `changelog` makes fastlane wait until
+    # App Store Connect lists the build. Successful runs took 10-18 min to upload, then waited up to 19 min
+    # for the build to appear. 45 cancelled run 49888239427 after 27 min of waiting (2026-12-16).
+    timeout-minutes: 75
 
     env:
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
