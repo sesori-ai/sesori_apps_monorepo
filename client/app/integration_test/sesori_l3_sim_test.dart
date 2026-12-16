@@ -67,14 +67,16 @@ void main() {
       );
       await _pumpUntil(tester, () => _shows(anyWaiting), "the waiting pages");
       await _step("inbox");
-      // Every urgent row sits above every other waiting row.
+      // Every urgent row sits under the Urgent heading, above every other waiting row.
       Finder rowFinder(Element row) => find.byElementPredicate((element) => element == row);
       final waitingRows = anyWaiting.evaluate().toList()
         ..sort((a, b) => tester.getTopLeft(rowFinder(a)).dy.compareTo(tester.getTopLeft(rowFinder(b)).dy));
-      final urgency = [
-        for (final row in waitingRows)
-          _shows(find.descendant(of: rowFinder(row), matching: find.text(loc.sesoriPriorityUrgent))),
-      ];
+      final nextHeadingTop = [
+        for (final priority in ["high", "normal", "whenever"])
+          if (find.byKey(Key("sesori-priority-heading-$priority")) case final heading when _shows(heading))
+            tester.getTopLeft(heading).dy,
+      ].fold(double.infinity, (a, b) => a < b ? a : b);
+      final urgency = [for (final row in waitingRows) tester.getTopLeft(rowFinder(row)).dy < nextHeadingTop];
       expect(urgency, contains(true), reason: "the fixture needs an urgent waiting page");
       expect(urgency, contains(false), reason: "the fixture needs a non-urgent waiting page");
       expect(urgency.skipWhile((isUrgent) => isUrgent), everyElement(isFalse), reason: "urgent pages list first");
