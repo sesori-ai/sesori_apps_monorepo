@@ -8482,11 +8482,11 @@ abstract class AppLocalizations {
   /// **'Nothing waits for you.'**
   String get sesoriInboxEmpty;
 
-  /// Heading in the Inbox over the waiting question pages and To-dos, below the approvals pinned on top.
+  /// Heading in the Inbox over the waiting items of one priority: the priority's name and how many there are.
   ///
   /// In en, this message translates to:
-  /// **'Questions and To-dos'**
-  String get sesoriInboxOpenHeading;
+  /// **'{priority} · {count}'**
+  String sesoriInboxPrioritySection(String priority, int count);
 
   /// Summary of a waiting question page in the Inbox: the choices of its one question, joined with slashes.
   ///
