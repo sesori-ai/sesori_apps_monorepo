@@ -1,7 +1,9 @@
+import "package:flutter/gestures.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/navigation/prego_top_bar_inset.dart"
     show PregoRootTopBarInsetOwner, clearPregoRootTopBarInset, pregoRootTopBarInsetFor, publishPregoRootTopBarInset;
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -98,6 +100,36 @@ void main() {
     expect(iconLeft - textRight, PregoSpacing.xl);
     expect(cardRight - iconRight, PregoSpacing.xl);
   });
+
+  testWidgets("the close button lights up exactly where it takes taps", (tester) async {
+    var closes = 0;
+    await tester.pumpWidget(
+      _harness(
+        Center(
+          child: PregoPopupAlertsNotifications(title: "Sessions updated", onClose: () => closes++),
+        ),
+      ),
+    );
+    final close = find.ancestor(of: find.byIcon(TablerRegular.x), matching: find.byType(PregoTappable));
+    final hit = tester.getRect(close);
+    // The glyph plus its padding on every side: the target stays as it was.
+    expect(hit.size, const Size.square(20 + 2 * PregoSpacing.md));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: hit.center);
+    await tester.pump();
+    final ink = find.descendant(of: close, matching: find.byType(InkWell));
+    final overlay = find.descendant(
+      of: find.descendant(of: close, matching: find.byType(Positioned)),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(tester.getRect(ink.evaluate().isNotEmpty ? ink : overlay), hit);
+
+    // Inside the tap target, well clear of the glyph.
+    await tester.tapAt(hit.topCenter + const Offset(0, 3));
+    expect(closes, 1);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android}));
 
   testWidgets("the icon alone carries the variant, with no glow behind the card", (tester) async {
     for (final mode in PregoInteractionMode.values) {

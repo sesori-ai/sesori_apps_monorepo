@@ -764,33 +764,35 @@ class const _EarlierChats({
               key: ValueKey(chat.id),
               onTap: () => onOpen(chat),
               borderRadius: BorderRadius.circular(PregoRadius.lg),
-              containerBuilder: (child) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.md),
-                child: child,
-              ),
-              child: Row(
-                spacing: PregoSpacing.md,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          chat.exchanges.firstOrNull?.question ?? context.loc.sideChatTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
-                        ),
-                        Text(
-                          context.loc.sideChatQuestionCount(chat.exchanges.length),
-                          style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
-                        ),
-                      ],
+              // The padding sits inside the hover and press feedback, so it
+              // covers the whole row rather than hugging the text.
+              containerBuilder: (child) => child,
+              child: Padding(
+                padding: const EdgeInsets.all(PregoSpacing.md),
+                child: Row(
+                  spacing: PregoSpacing.md,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            chat.exchanges.firstOrNull?.question ?? context.loc.sideChatTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+                          ),
+                          Text(
+                            context.loc.sideChatQuestionCount(chat.exchanges.length),
+                            style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: prego.colors.textTertiary),
-                ],
+                    Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: prego.colors.textTertiary),
+                  ],
+                ),
               ),
             ),
         ],

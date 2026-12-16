@@ -325,6 +325,31 @@ void main() {
     expect(find.byKey(SideChatView.mergeButtonKey), findsOneWidget);
   });
 
+  testWidgets("an earlier chat's row lights up and answers taps across its whole box", (tester) async {
+    await pumpView(tester);
+    await tester.tap(find.byKey(SideChatView.earlierButtonKey));
+    await settle(tester);
+
+    final row = find.byKey(const ValueKey("chat-earlier"));
+    final box = tester.getRect(row);
+    final ink = find.descendant(of: row, matching: find.byType(InkWell));
+    final overlay = find.descendant(
+      of: find.descendant(of: row, matching: find.byType(Positioned)),
+      matching: find.byType(DecoratedBox),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: box.topLeft + const Offset(2, 2));
+    await tester.pump();
+    expect(tester.getSize(ink.evaluate().isNotEmpty ? ink : overlay), box.size);
+
+    // Inside the row's padding, outside its text.
+    await tester.tapAt(box.topLeft + const Offset(2, 2));
+    await settle(tester);
+    expect(find.text("Earlier side chats"), findsNothing);
+    expect(find.text("The lexer file."), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android}));
+
   testWidgets("an archived session opens on its newest chat, read-only", (tester) async {
     await pumpView(tester, isArchived: true);
 

@@ -558,14 +558,16 @@ class const _CloseButton({required final VoidCallback onPressed}) extends Statel
       child: PregoTappable(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(PregoRadius.full),
-        containerBuilder: (child) => Padding(
+        // The padding sits inside the hover and press feedback, so the circle
+        // covers the whole 44pt tap target rather than only the glyph.
+        containerBuilder: (child) => child,
+        child: Padding(
           padding: const EdgeInsetsDirectional.all(PregoSpacing.md),
-          child: child,
-        ),
-        child: Icon(
-          TablerRegular.x,
-          size: PregoPopupAlertsNotifications._closeIconSize,
-          color: context.prego.colors.textSecondary,
+          child: Icon(
+            TablerRegular.x,
+            size: PregoPopupAlertsNotifications._closeIconSize,
+            color: context.prego.colors.textSecondary,
+          ),
         ),
       ),
     );
