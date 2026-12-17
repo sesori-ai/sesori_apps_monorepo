@@ -111,6 +111,7 @@ class SseEventTracker(
             SesoriPullRequestWatchesChanged() ||
             SesoriWorkListChanged() ||
             SesoriInboxCounts() ||
+            SesoriProfilesChanged() ||
             SesoriDesktopUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||

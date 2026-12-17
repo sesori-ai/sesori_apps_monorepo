@@ -603,6 +603,32 @@ void main() {
       expect((await service.state()).profiles.map((profile) => profile.name), ["Work"]);
     });
 
+    test("announces each stored profile, also one whose orchestrator failed, but no refusal", () async {
+      var changes = 0;
+      final subscription = service.profileChanges.listen((_) => changes++);
+      addTearDown(subscription.cancel);
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      await pumpEventQueue();
+      expect(changes, 1);
+
+      await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
+      await pumpEventQueue();
+      expect(changes, 2);
+
+      expect(await addRefusal(profileName: " ", pluginId: "fake"), SesoriSetupRefusal.blankName);
+      await pumpEventQueue();
+      expect(changes, 2);
+
+      creation.failure = StateError("harness refused");
+      await expectLater(
+        service.addProfile(profileName: "Side", pluginId: "fake", accountId: null),
+        throwsStateError,
+      );
+      await pumpEventQueue();
+      expect(changes, 3);
+    });
+
     test("counts each profile's open questions and To-dos apart", () async {
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       final home = await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);

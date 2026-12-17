@@ -148,6 +148,12 @@ class SesoriSetupService({
   /// refused, so [state] never answers in between.
   final PendingOperations _profileStores = PendingOperations();
 
+  final StreamController<void> _profileChanges = StreamController<void>.broadcast();
+
+  /// Fires once a setup or add that stored its profile has ended, whether it
+  /// succeeded or failed after storing, so every surface lists the profile.
+  Stream<void> get profileChanges => _profileChanges.stream;
+
   /// The profiles in use and the harnesses an orchestrator can run on.
   ///
   /// Waits for every setup or add already asked for to store its profile or
@@ -287,10 +293,13 @@ class SesoriSetupService({
   /// Runs [operation] under the setup lock, and holds [state] back from this
   /// call until [operation] calls `stored` or ends. It is tracked before
   /// waiting for the lock, so a later [state] waits even while it queues.
+  /// Once an [operation] that called `stored` ends, [profileChanges] fires.
   Future<T> _storingProfile<T>({required Future<T> Function({required void Function() stored}) operation}) {
     final settled = Completer<void>();
     unawaited(_profileStores.track(operation: settled.future));
+    var profileStored = false;
     void stored() {
+      profileStored = true;
       if (!settled.isCompleted) settled.complete();
     }
 
@@ -299,7 +308,8 @@ class SesoriSetupService({
         try {
           return await operation(stored: stored);
         } finally {
-          stored();
+          if (!settled.isCompleted) settled.complete();
+          if (profileStored) _profileChanges.add(null);
         }
       },
     );

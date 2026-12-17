@@ -67,6 +67,7 @@ class const PushNotificationContentBuilder() {
       SesoriPullRequestWatchesChanged() ||
       SesoriWorkListChanged() ||
       SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriWeeklyAllowanceChanged() ||

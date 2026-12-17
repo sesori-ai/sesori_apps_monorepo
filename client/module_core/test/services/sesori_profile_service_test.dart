@@ -10,14 +10,22 @@ import "package:test/test.dart";
 
 class _MockSesoriRepository() extends Mock implements SesoriRepository;
 
+class _MockInboxRepository() extends Mock implements InboxRepository;
+
 class _MemoryPersister() extends Fake implements PersisterRepository {
   final values = <String, String>{};
 
   /// When set, writes land only once it completes, like a slow disk.
   Completer<void>? writeGate;
 
+  /// When true, reads fail, like a broken disk.
+  bool readsFail = false;
+
   @override
-  Future<String?> readString({required StringPersistenceKey key}) async => values[key.storageKey];
+  Future<String?> readString({required StringPersistenceKey key}) async {
+    if (readsFail) throw StateError("disk read failed");
+    return values[key.storageKey];
+  }
 
   @override
   Future<void> writeString({required StringPersistenceKey key, required String value}) async {
@@ -75,9 +83,13 @@ final _sesoriB = _sesori(profileIds: ["b1", "b2"]);
 void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<ConnectionStatus> status;
+  late StreamController<SseEvent> events;
   late _MockSesoriRepository repository;
   late _MemoryPersister persister;
   late Map<String, SesoriState> sesoriByBridge;
+
+  /// When set, loads answer only once it completes, with the state then.
+  Completer<void>? loadGate;
 
   SesoriProfileService createService() {
     final service = SesoriProfileService(
@@ -101,15 +113,119 @@ void main() {
     status = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
     when(() => connectionService.status).thenAnswer((_) => status.stream);
     when(() => connectionService.currentStatus).thenAnswer((_) => status.value);
+    events = StreamController.broadcast();
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
     repository = _MockSesoriRepository();
     persister = _MemoryPersister();
     sesoriByBridge = {"computer-a": _sesoriA, "computer-b": _sesoriB};
-    when(() => repository.loadState()).thenAnswer(
-      (_) async => ApiResponse.success(sesoriByBridge[status.value.targetBridgeId] ?? _sesori(profileIds: [])),
-    );
+    loadGate = null;
+    when(() => repository.loadState()).thenAnswer((_) async {
+      await loadGate?.future;
+      return ApiResponse.success(sesoriByBridge[status.value.targetBridgeId] ?? _sesori(profileIds: []));
+    });
   });
 
-  tearDown(() => status.close());
+  tearDown(() async {
+    await status.close();
+    await events.close();
+  });
+
+  group("profiles changed elsewhere", () {
+    test("reloads and lists a profile another surface added", () async {
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2"]));
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3"]));
+      // The open profile stays the one the user had open.
+      expect(service.selection.value?.profileId, "a1");
+      verify(() => repository.loadState()).called(2);
+    });
+
+    test("shows the added profile in the profile switcher", () async {
+      final service = createService();
+      final inboxRepository = _MockInboxRepository();
+      when(() => inboxRepository.countChanges).thenAnswer((_) => const Stream.empty());
+      final cubit = ProfileSwitcherCubit(
+        profileService: service,
+        inboxRepository: inboxRepository,
+        connectionService: connectionService,
+      );
+      addTearDown(cubit.close);
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+
+      expect(
+        cubit.state,
+        isA<ProfileSwitcherReady>().having(
+          (ready) => ready.profiles.map((profile) => profile.id),
+          "profile ids",
+          ["a1", "a2", "a3"],
+        ),
+      );
+    });
+
+    test("keeps the restored open profile when storage fails during the reload", () async {
+      await OpenSesoriProfileStore(persister: persister).write(bridgeId: "computer-a", profileId: "a2");
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      expect(service.selection.value?.profileId, "a2");
+
+      persister.readsFail = true;
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3"]));
+      expect(service.selection.value?.profileId, "a2");
+    });
+
+    test("loads again when a local add drops a reload that lists a profile added elsewhere", () async {
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      when(
+        () => repository.addProfile(profileName: "Profile a4", pluginId: "claude-code"),
+      ).thenAnswer((_) async => ApiResponse.success(_profile(id: "a4")));
+
+      final gate = Completer<void>();
+      loadGate = gate;
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+      await service.addProfile(
+        attempt: _attempt(name: "Profile a4", pluginId: "claude-code"),
+      );
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a4"]));
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3", "a4"]);
+      gate.complete();
+      await pumpEventQueue();
+
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3", "a4"]));
+      expect(service.selection.value?.profileId, "a4");
+    });
+
+    test("does not reload on other events", () async {
+      createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      events.add(SseEvent(data: const SesoriSseEvent.scheduledTasksChanged()));
+      await pumpEventQueue();
+
+      verify(() => repository.loadState()).called(1);
+    });
+  });
 
   group("version gate", () {
     test("asks to update a bridge older than 2.0.0 without loading Sesori", () async {

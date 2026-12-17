@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/models/sse_event.dart";
 import "../logging/logging.dart";
 import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
@@ -19,8 +20,9 @@ import "models/sesori_profile_add.dart";
 /// enough, its profiles, and which profile is open there.
 ///
 /// The computer is the connection's target. Sesori loads again on every
-/// connect, so a profile set up on another surface shows after the next
-/// connect. Reconnecting to the same computer keeps the last state on screen.
+/// connect, and whenever the bridge says a profile was added, so a profile set
+/// up on another surface shows here too. Reconnecting to the same computer
+/// keeps the last state on screen.
 /// The open profile is remembered per computer, so switching computers and
 /// back reopens it; a computer with no remembered profile, or one that is
 /// gone, opens its oldest.
@@ -33,6 +35,7 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriComputerState> _computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _profilesChangedSubscription;
 
   final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
@@ -53,8 +56,14 @@ class SesoriProfileService({
   /// newer one superseded, on the same computer or another, is dropped.
   int _generation = 0;
 
+  /// How many loads of Sesori are waiting for the bridge's answer.
+  int _loadsInFlight = 0;
+
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
+    _profilesChangedSubscription = _connectionService.events
+        .where((event) => event.data is SesoriProfilesChanged)
+        .listen((_) => unawaited(refresh()));
   }
 
   /// Sesori on the computer the app works on. Late subscribers get the latest
@@ -182,6 +191,9 @@ class SesoriProfileService({
     switch (response) {
       case SuccessResponse(:final data) when stillThere:
         // A load still in flight predates the new profile, so it is dropped.
+        // It may also list a profile another surface added meanwhile, which
+        // this answer lacks, so Sesori loads once more afterwards.
+        final reloadDropped = _loadsInFlight > 0;
         ++_generation;
         _chosenProfileIds[current.bridgeId] = data.id;
         // A reload during the wait may already list it, still restarting.
@@ -193,6 +205,7 @@ class SesoriProfileService({
           ),
         );
         await _openProfileStore.write(bridgeId: current.bridgeId, profileId: data.id);
+        if (reloadDropped) unawaited(refresh());
       case SuccessResponse(:final data):
         // The app switched computers meanwhile; the new profile opens once
         // the app is back on the one that added it.
@@ -246,7 +259,10 @@ class SesoriProfileService({
 
   Future<void> _load({required String bridgeId, required int generation}) async {
     if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
-    switch (await _repository.loadState()) {
+    _loadsInFlight++;
+    final response = await _repository.loadState();
+    _loadsInFlight--;
+    switch (response) {
       case SuccessResponse(:final data):
         await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
       case ErrorResponse(:final error):
@@ -264,13 +280,18 @@ class SesoriProfileService({
   /// answer has superseded [generation] meanwhile.
   Future<void> _apply({required String bridgeId, required SesoriState sesori, required int generation}) async {
     final profiles = sesori.profiles;
-    final storedId = _chosenProfileIds.containsKey(bridgeId) ? null : await _openProfileStore.read(bridgeId: bridgeId);
+    // A reload of the computer on screen keeps the profile open there.
+    final shown = _computer.value;
+    final shownId = shown is SesoriComputerReady && shown.bridgeId == bridgeId ? shown.openProfile.id : null;
+    final storedId = _chosenProfileIds.containsKey(bridgeId) || shownId != null
+        ? null
+        : await _openProfileStore.read(bridgeId: bridgeId);
     if (generation != _generation) return;
     final add = _add;
     final kept = add == null ? null : _settle(add: add, bridgeId: bridgeId, profiles: profiles, generation: generation);
     // A choice made in this run wins over the stored one, whose write may
     // still be in flight.
-    final openId = _chosenProfileIds[bridgeId] ?? storedId;
+    final openId = _chosenProfileIds[bridgeId] ?? shownId ?? storedId;
     final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
     _publish(
       state: switch (openProfile) {
@@ -335,6 +356,7 @@ class SesoriProfileService({
   @override
   FutureOr<void> onDispose() async {
     await _statusSubscription.cancel();
+    await _profilesChangedSubscription.cancel();
     await _computer.close();
     await _selection.close();
     await _keptAdds.close();

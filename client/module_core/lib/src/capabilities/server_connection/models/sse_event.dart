@@ -43,6 +43,7 @@ class SseEvent({required final SesoriSseEvent data, final String? directory}) {
     SesoriPullRequestWatchesChanged() ||
     SesoriWorkListChanged() ||
     SesoriInboxCounts() ||
+    SesoriProfilesChanged() ||
     SesoriDesktopUpdateChanged() ||
     SesoriPluginManagementChanged() ||
     SesoriPluginInstallProgress() ||
