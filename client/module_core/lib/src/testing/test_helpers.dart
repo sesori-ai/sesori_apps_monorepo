@@ -163,6 +163,7 @@ class MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
 MockSesoriAgentsService stubbedSesoriAgentsService() {
   final mock = MockSesoriAgentsService();
   when(() => mock.accountSwitchAgentOf(sessionId: any(named: "sessionId"))).thenAnswer((_) => Stream.value(null));
+  when(() => mock.isOrchestratorChat(sessionId: any(named: "sessionId"))).thenAnswer((_) => Stream.value(false));
   return mock;
 }
 

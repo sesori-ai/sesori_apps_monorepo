@@ -860,7 +860,7 @@ void main() {
     final prompt = find.byType(PromptInput);
     expect(prompt, findsOneWidget);
     expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
-    expect(find.descendant(of: prompt, matching: find.text("planner")), findsOneWidget);
+    expect(tester.widget<AgentModelButtons>(find.byType(AgentModelButtons)).selectedAgent, "planner");
     expect(find.descendant(of: prompt, matching: find.byType(Image)), findsOneWidget);
     expect(tester.widget<PromptInput>(prompt).fileUploadsSupported, isTrue);
     expect(find.byType(PregoLaunchStatus), findsNothing);
@@ -1668,11 +1668,15 @@ void main() {
     expect(find.textContaining("Continues at"), findsOneWidget);
   });
 
-  testWidgets("the model chip opens the list, and a level forwards model and level to the cubit", (tester) async {
+  testWidgets("the options' Model row opens the list, and a level forwards model and level to the cubit", (
+    tester,
+  ) async {
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(" · Xhigh"));
+    await tester.tap(find.byIcon(TablerRegular.adjustments_horizontal));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AgentModelButtons.modelRowKey));
     await tester.pumpAndSettle();
 
     expect(find.byType(ModelPicker), findsOneWidget);
@@ -1689,7 +1693,7 @@ void main() {
     expect(find.byType(ModelPicker), findsNothing);
   });
 
-  testWidgets("a level the cubit applies updates the model chip", (tester) async {
+  testWidgets("a level the cubit applies updates the options' Model row", (tester) async {
     final initialState = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
     final updatedState = SessionDetailState.loaded(
       interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
@@ -1742,16 +1746,25 @@ void main() {
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
+    final modelRow = find.byKey(AgentModelButtons.modelRowKey);
+    Future<void> openOptions() async {
+      await tester.tap(find.byIcon(TablerRegular.adjustments_horizontal));
+      await tester.pumpAndSettle();
+    }
+
     // Initially shows the selected level beside the model.
-    expect(find.text(" · Xhigh"), findsOneWidget);
+    await openOptions();
+    expect(find.descendant(of: modelRow, matching: find.textContaining("· Xhigh")), findsOneWidget);
+    Navigator.of(tester.element(modelRow)).pop();
+    await tester.pumpAndSettle();
 
     // Emit the updated state to simulate the cubit update.
     when(() => cubit.state).thenReturn(updatedState);
     controller.add(updatedState);
     await tester.pumpAndSettle();
 
-    expect(find.text(" · Low"), findsOneWidget);
-    expect(find.text(" · Xhigh"), findsNothing);
+    await openOptions();
+    expect(find.descendant(of: modelRow, matching: find.textContaining("· Low")), findsOneWidget);
   });
 
   testWidgets("the bar carries only Prompts and the menu", (tester) async {
@@ -4114,7 +4127,9 @@ void main() {
 
       // The unfocused, empty composer collapses back to its resting pill,
       // unmounting the field, while the Android-style menu remains open.
-      await tester.tap(find.text(" · Xhigh"));
+      await tester.tap(find.byIcon(TablerRegular.adjustments_horizontal));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentModelButtons.modelRowKey));
       await tester.pumpAndSettle();
       expect(find.byType(ModelPicker), findsOneWidget);
       // The list's own search field waits for a tap; the composer's is gone.
@@ -4149,7 +4164,7 @@ void main() {
     expect(find.text("Hold to talk"), findsOneWidget);
   });
 
-  testWidgets("picker pills and the sub-agents pill follow the composer surface style", (tester) async {
+  testWidgets("the tune control and the sub-agents pill follow the composer surface style", (tester) async {
     final state = _loadedState(
       pendingQuestions: const [],
       pendingPermissions: const [],
@@ -4161,7 +4176,7 @@ void main() {
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
-    final picker = find.byType(ModelEffortChip);
+    final picker = find.ancestor(of: find.byIcon(TablerRegular.adjustments_horizontal), matching: find.byType(Tooltip));
     final taskCard = find.byType(BackgroundTasksBar);
     expect(
       composerSurfaceBorderColor(tester: tester, surface: picker),
@@ -4229,7 +4244,7 @@ void main() {
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
-    final picker = find.byType(ModelEffortChip);
+    final picker = find.ancestor(of: find.byIcon(TablerRegular.adjustments_horizontal), matching: find.byType(Tooltip));
     final taskCard = find.byType(BackgroundTasksBar);
     expect(
       composerSurfaceBorderColor(tester: tester, surface: picker),
@@ -4311,7 +4326,10 @@ void main() {
   testWidgets("text-first fresh session rests as a tap-to-type field with the mic alongside", (tester) async {
     await tester.pumpWidget(_buildApp(cubit: cubit, chatInputMode: ChatInputMode.textFirst));
     expect(
-      composerSurfaceBorderColor(tester: tester, surface: find.byType(ModelEffortChip)),
+      composerSurfaceBorderColor(
+        tester: tester,
+        surface: find.ancestor(of: find.byIcon(TablerRegular.adjustments_horizontal), matching: find.byType(Tooltip)),
+      ),
       PregoColorsLight.borderPrimary,
     );
     await tester.pumpAndSettle();
@@ -5493,7 +5511,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Hold to talk"), findsOneWidget);
     expect(
-      composerSurfaceBorderColor(tester: tester, surface: find.byType(ModelEffortChip)),
+      composerSurfaceBorderColor(
+        tester: tester,
+        surface: find.ancestor(of: find.byIcon(TablerRegular.adjustments_horizontal), matching: find.byType(Tooltip)),
+      ),
       PregoColorsLight.borderSecondary,
     );
 
@@ -5504,7 +5525,10 @@ void main() {
     expect(find.text("Ask anything..."), findsOneWidget);
     expect(find.byIcon(TablerRegular.microphone), findsOneWidget);
     expect(
-      composerSurfaceBorderColor(tester: tester, surface: find.byType(ModelEffortChip)),
+      composerSurfaceBorderColor(
+        tester: tester,
+        surface: find.ancestor(of: find.byIcon(TablerRegular.adjustments_horizontal), matching: find.byType(Tooltip)),
+      ),
       PregoColorsLight.borderPrimary,
     );
   });

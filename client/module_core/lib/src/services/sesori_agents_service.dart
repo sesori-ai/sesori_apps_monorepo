@@ -1,3 +1,4 @@
+import "package:collection/collection.dart";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -202,15 +203,8 @@ class SesoriAgentsService({
   /// session, and when the bridge cannot or its agents fail to load.
   Stream<String?> accountSwitchAgentOf({required String sessionId}) =>
       Rx.combineLatest2(
-        _profileService.computer.map(
-          (computer) => switch (computer) {
-            SesoriComputerReady(:final sesori) =>
-              sesori.profiles
-                  .where((profile) => profile.orchestrator?.sessionId == sessionId)
-                  .map((profile) => (profileId: profile.id, agentId: profile.orchestrator?.agentId))
-                  .firstOrNull,
-            _ => null,
-          },
+        _orchestratorOf(sessionId: sessionId).map(
+          (profile) => profile == null ? null : (profileId: profile.id, agentId: profile.orchestrator?.agentId),
         ),
         _connectionService.status.map((status) => status is ConnectionConnected),
         (orchestrator, connected) => (orchestrator: orchestrator, connected: connected),
@@ -224,6 +218,21 @@ class SesoriAgentsService({
           _ => Stream.value(null),
         },
       );
+
+  /// Whether [sessionId] is a Sesori profile's orchestrator chat, following
+  /// Sesori's profiles as they load.
+  Stream<bool> isOrchestratorChat({required String sessionId}) =>
+      _orchestratorOf(sessionId: sessionId).map((profile) => profile != null).distinct();
+
+  /// The profile whose orchestrator chat is [sessionId], or null.
+  Stream<SesoriProfileSummary?> _orchestratorOf({required String sessionId}) => _profileService.computer.map(
+    (computer) => switch (computer) {
+      SesoriComputerReady(:final sesori) => sesori.profiles.firstWhereOrNull(
+        (profile) => profile.orchestrator?.sessionId == sessionId,
+      ),
+      _ => null,
+    },
+  );
 
   Future<String?> _accountSwitchAgent({required String profileId, required String agentId}) async {
     switch (await _agentsRepository.loadAgentList(profileId: profileId)) {

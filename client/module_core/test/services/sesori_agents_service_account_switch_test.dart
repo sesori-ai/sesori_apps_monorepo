@@ -77,4 +77,19 @@ void main() {
 
     expect(agentIds, [null, "sesori"]);
   });
+
+  test("tells the orchestrator's chat apart once Sesori's profiles load", () async {
+    final chat = <bool>[];
+    final other = <bool>[];
+    final chatSubscription = service.isOrchestratorChat(sessionId: "sesori-session").listen(chat.add);
+    final otherSubscription = service.isOrchestratorChat(sessionId: "agent-session").listen(other.add);
+    addTearDown(chatSubscription.cancel);
+    addTearDown(otherSubscription.cancel);
+    await pumpEventQueue();
+    computer.add(readyComputer(profile: mainProfile));
+    await pumpEventQueue();
+
+    expect(chat, [false, true]);
+    expect(other, [false]);
+  });
 }

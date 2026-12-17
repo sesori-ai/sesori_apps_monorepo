@@ -101,11 +101,13 @@ Widget _buildApp({
   );
 }
 
-/// The model control: a chip on touch, a pill under a pointer.
-final _trigger = find.bySemanticsLabel("Claude Sonnet (latest)");
+/// The composer's tune control, whose options menu's Model row opens the list.
+final _trigger = find.byIcon(TablerRegular.adjustments_horizontal);
 
 Future<void> _openPicker({required WidgetTester tester}) async {
   await tester.tap(_trigger);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(AgentModelButtons.modelRowKey));
   await tester.pumpAndSettle();
 }
 
@@ -153,7 +155,7 @@ void main() {
       find.descendant(of: find.widgetWithText(InkWell, "Claude Sonnet"), matching: find.byIcon(TablerRegular.check)),
       findsOneWidget,
     );
-    // The picker opens above the pill, clear of the composer.
+    // The picker opens above the tune control, clear of the composer.
     final panel = tester.getRect(find.byType(ModelPicker));
     expect(panel.bottom, lessThanOrEqualTo(tester.getRect(_trigger).top));
     expect(panel.height, lessThanOrEqualTo(PregoPickerPopover.maxHeight));

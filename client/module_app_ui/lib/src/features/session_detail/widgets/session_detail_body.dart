@@ -1633,7 +1633,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
             alignment: Alignment.bottomCenter,
           ),
         ReadOnlyAgentModelPills(
-          agents: loaded.availableAgents,
+          agents: loaded.selectableAgents,
           agent: agent,
           providers: loaded.availableProviders,
           model: model,

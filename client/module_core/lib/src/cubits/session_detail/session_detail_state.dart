@@ -227,6 +227,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// The email of the computer's own login among [accountChoices]' harness,
     /// when it keeps one.
     String? computerAccountEmail,
+
+    /// Whether this is a Sesori profile's orchestrator chat, as the cubit
+    /// last learned from Sesori's profiles.
+    @Default(false) bool isOrchestratorChat,
   }) = SessionDetailLoaded;
 
   /// The harness is blocked *and* the bridge's store holds nothing for this
@@ -354,4 +358,9 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
   /// The selected model and effort as orbits, or null when the catalog is not
   /// orbit-shaped.
   ModelOrbits? get modelOrbits => _orbits.orbits(providers: availableProviders, selected: selectedAgentModel);
+
+  /// The agents the composer's Mode choice offers: none in Sesori's own chat,
+  /// which always runs as the harness's default agent, else every available
+  /// one.
+  List<AgentInfo> get selectableAgents => isOrchestratorChat ? const [] : availableAgents;
 }

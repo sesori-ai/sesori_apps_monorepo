@@ -1,4 +1,3 @@
-import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -31,11 +30,37 @@ Finder _menuItem(String label) => find.descendant(
   matching: find.widgetWithText(InkWell, label),
 );
 
+/// The composer's tune control.
+final _tune = find.byIcon(TablerRegular.adjustments_horizontal);
+
+final _modelRow = find.byKey(AgentModelButtons.modelRowKey);
+final _modeRow = find.byKey(AgentModelButtons.modeRowKey);
+
+Future<void> _openOptions(WidgetTester tester) async {
+  await tester.tap(_tune);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the model list through the options menu's Model row.
+Future<void> _openModelList(WidgetTester tester) async {
+  await _openOptions(tester);
+  await tester.tap(_modelRow);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the agent list through the options menu's Mode row.
+Future<void> _openModes(WidgetTester tester) async {
+  await _openOptions(tester);
+  await tester.tap(_modeRow);
+  await tester.pumpAndSettle();
+}
+
 Widget _buildApp({
   required List<AgentInfo> agents,
   required void Function(String) onAgentSelected,
   required bool readOnly,
   required bool compact,
+  FastModeControl fastModeControl = FastModeControl.hidden,
 }) {
   return MaterialApp(
     theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -56,7 +81,7 @@ Widget _buildApp({
             selectedAgentModel: null,
             onModelSelected: ({required providerID, required modelID, required variant}) => null,
             modelOrbits: null,
-            fastModeControl: FastModeControl.hidden,
+            fastModeControl: fastModeControl,
             decideFastModeToggle: () => null,
             onFastModeChanged: (_) {},
             compact: compact,
@@ -246,22 +271,21 @@ Widget _buildFastModeApp({
 }
 
 void main() {
-  group("pill halos", () {
-    for (final compact in [true, false]) {
-      testWidgets("each pill has its own halo, so the row's gaps stay open (compact: $compact)", (tester) async {
-        await tester.pumpWidget(
-          _buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: false, compact: compact),
-        );
+  testWidgets("each pill has its own halo, so the row's gaps stay open", (tester) async {
+    await tester.pumpWidget(
+      _buildApp(
+        agents: _agents,
+        onAgentSelected: (_) {},
+        readOnly: false,
+        compact: false,
+        fastModeControl: FastModeControl.off,
+      ),
+    );
 
-        final halos = find.byType(PregoPageHalo);
-        expect(halos, findsNWidgets(2));
-        final haloWidths = [for (final halo in halos.evaluate()) tester.getSize(find.byWidget(halo.widget)).width];
-        expect(
-          haloWidths.reduce((a, b) => a + b),
-          lessThan(tester.getSize(find.byType(AgentModelButtons)).width),
-        );
-      });
-    }
+    final halos = find.byType(PregoPageHalo);
+    expect(halos, findsNWidgets(2));
+    final haloWidths = [for (final halo in halos.evaluate()) tester.getSize(find.byWidget(halo.widget)).width];
+    expect(haloWidths.reduce((a, b) => a + b), lessThan(tester.getSize(find.byType(AgentModelButtons)).width));
   });
 
   group("Fast mode pill", () {
@@ -282,7 +306,7 @@ void main() {
     });
 
     for (final (mode, side) in [(PregoInteractionMode.pointer, 28.0), (PregoInteractionMode.touch, 36.0)]) {
-      testWidgets("is a $side point square under ${mode.name}, like the row's status chips", (tester) async {
+      testWidgets("is a $side point square under ${mode.name}, like the tune control", (tester) async {
         await tester.pumpWidget(
           PregoInteractionScope(
             mode: mode,
@@ -296,6 +320,7 @@ void main() {
         );
 
         expect(tester.getSize(pill()), Size.square(side));
+        expect(tester.getSize(find.bySemanticsLabel("Model")), Size.square(side));
       });
     }
 
@@ -393,33 +418,174 @@ void main() {
     }
   });
 
-  group("Model and effort", () {
-    const alpha = AgentModel(providerID: "example", modelID: "alpha", variant: "high");
+  group("Options menu", () {
+    for (final mode in PregoInteractionMode.values) {
+      testWidgets("the tune control stands in for the model and agent pills under ${mode.name}", (tester) async {
+        await tester.pumpWidget(
+          PregoInteractionScope(
+            mode: mode,
+            child: _buildApp(
+              agents: _agents,
+              onAgentSelected: (_) {},
+              readOnly: false,
+              compact: mode == PregoInteractionMode.pointer,
+            ),
+          ),
+        );
 
-    testWidgets("a catalog without orbits shows one chip reading the model and its level", (tester) async {
-      await _pumpEffort(tester, initial: alpha);
+        expect(_tune, findsOneWidget);
+        expect(find.bySemanticsLabel("Model and mode"), findsOneWidget);
+        expect(find.byType(ModelEffortChip), findsNothing);
+        expect(find.byType(PregoPickerButton), findsNothing);
+        expect(find.text("aristotle-impl-review"), findsNothing);
+      });
+    }
 
-      expect(find.byType(ModelEffortChip), findsOneWidget);
-      expect(find.text(" · High"), findsOneWidget);
-      // No separate effort pill.
-      expect(find.byType(PregoPickerButton), findsNothing);
-      expect(find.byIcon(TablerRegular.gauge), findsNothing);
+    testWidgets("Sesori chat shows no Mode row", (tester) async {
+      // The session's cubit offers no agents in Sesori's own chat.
+      await tester.pumpWidget(_buildApp(agents: const [], onAgentSelected: (_) {}, readOnly: false, compact: false));
+      expect(find.bySemanticsLabel("Model"), findsOneWidget);
+
+      await _openOptions(tester);
+
+      expect(_modelRow, findsOneWidget);
+      expect(_modeRow, findsNothing);
     });
 
-    testWidgets("a model without effort reads only its name", (tester) async {
+    testWidgets("one agent shows no Mode row", (tester) async {
+      await tester.pumpWidget(
+        _buildApp(
+          agents: [_agent(name: "aristotle-impl-review", description: "Reviews")],
+          onAgentSelected: (_) {},
+          readOnly: false,
+          compact: false,
+        ),
+      );
+
+      await _openOptions(tester);
+
+      expect(_modelRow, findsOneWidget);
+      expect(_modeRow, findsNothing);
+    });
+
+    testWidgets("more than one agent shows a Mode row reading the selected agent", (tester) async {
+      await tester.pumpWidget(_buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: false, compact: false));
+
+      await _openOptions(tester);
+
+      expect(_modelRow, findsOneWidget);
+      expect(find.descendant(of: _modeRow, matching: find.text("Mode")), findsOneWidget);
+      expect(find.descendant(of: _modeRow, matching: find.text("aristotle-impl-review")), findsOneWidget);
+    });
+
+    testWidgets("the Model row reads the model and its level", (tester) async {
+      await _pumpEffort(
+        tester,
+        initial: const AgentModel(providerID: "example", modelID: "alpha", variant: "high"),
+      );
+      await _openOptions(tester);
+
+      expect(find.descendant(of: _modelRow, matching: find.text("Alpha · High")), findsOneWidget);
+    });
+
+    testWidgets("the Model row reads only the name of a model without effort", (tester) async {
       await _pumpEffort(
         tester,
         initial: const AgentModel(providerID: "example", modelID: "beta", variant: null),
       );
+      await _openOptions(tester);
 
-      expect(find.byType(ModelEffortChip), findsOneWidget);
-      expect(find.textContaining("·"), findsNothing);
+      expect(find.descendant(of: _modelRow, matching: find.text("Beta")), findsOneWidget);
     });
+
+    testWidgets("read-only says why instead of opening the menu", (tester) async {
+      await tester.pumpWidget(_buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: true, compact: false));
+      final loc = tester.element(find.byType(AgentModelButtons)).loc;
+
+      await tester.tap(_tune);
+      await tester.pump();
+
+      expect(find.text(loc.sessionDetailOptionsLocked), findsOneWidget);
+      expect(_modelRow, findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+    });
+
+    for (final (width, chips, compact) in [(320.0, 2, false), (390.0, 0, false), (240.0, 2, true)]) {
+      final shell = compact ? "pointer" : "touch";
+      testWidgets("a $shell strip at $width points with $chips status chips fits", (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        Widget square(String label) => PregoComposerChip(
+          key: ValueKey(label),
+          icon: TablerRegular.clock,
+          label: label,
+          showLabel: false,
+          isWarning: false,
+          surfaceStyle: PregoComposerSurfaceStyle.subtle,
+          onPressed: () {},
+        );
+        await tester.pumpWidget(
+          PregoInteractionScope(
+            mode: compact ? PregoInteractionMode.pointer : PregoInteractionMode.touch,
+            child: MaterialApp(
+              theme: ThemeData(extensions: [PregoDesignSystem.light]),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Padding(
+                  // The composer's own inset on a phone.
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: AgentModelButtons(
+                    readOnly: false,
+                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                    agents: [
+                      _agent(name: "build", description: "Build"),
+                      _agent(name: "plan", description: "Plan"),
+                    ],
+                    selectedAgent: "build",
+                    onAgentSelected: (_) {},
+                    providers: const [],
+                    selectedAgentModel: const AgentModel(providerID: "example", modelID: "sonnet", variant: "high"),
+                    onModelSelected: ({required providerID, required modelID, required variant}) => null,
+                    modelOrbits: null,
+                    fastModeControl: FastModeControl.off,
+                    decideFastModeToggle: () => null,
+                    onFastModeChanged: (_) {},
+                    compact: compact,
+                    trailing: [square("YOLO"), square("Auto-continue")].take(chips).toList(),
+                    transientTrailing: null,
+                    account: null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        final row = tester.getRect(find.byType(AgentModelButtons));
+        final tune = tester.getRect(find.bySemanticsLabel("Model and mode"));
+        final fast = tester.getRect(find.bySemanticsLabel("Fast mode"));
+        // The tune control leads, the fast-mode pill beside it.
+        expect(tune.left, row.left);
+        expect(fast.left, tune.right + 8);
+        if (chips > 0) {
+          final last = tester.getRect(find.byKey(const ValueKey("Auto-continue")));
+          // On touch the status chips sit at the strip's end; under a pointer
+          // they follow the pills.
+          expect(last.right, compact ? lessThan(row.right) : row.right);
+        }
+      });
+    }
+  });
+
+  group("Model and effort", () {
+    const alpha = AgentModel(providerID: "example", modelID: "alpha", variant: "high");
 
     testWidgets("the selected row shows its levels weakest to strongest", (tester) async {
       await _pumpEffort(tester, initial: alpha);
-      await tester.tap(find.byType(ModelEffortChip));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
 
       expect(_strip(), findsOneWidget);
       expect(find.descendant(of: _row("Alpha"), matching: _strip()), findsOneWidget);
@@ -430,8 +596,7 @@ void main() {
 
     testWidgets("another row takes the strip with a size animation and the list stays open", (tester) async {
       final picks = await _pumpEffort(tester, initial: alpha);
-      await tester.tap(find.byType(ModelEffortChip));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
       final alphaOpen = tester.getSize(_row("Alpha")).height;
       final gammaClosed = tester.getSize(_row("Gamma")).height;
 
@@ -460,8 +625,7 @@ void main() {
 
     testWidgets("a model without effort says so in the strip's place", (tester) async {
       await _pumpEffort(tester, initial: alpha);
-      await tester.tap(find.byType(ModelEffortChip));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
       final loc = tester.element(find.byType(ModelPicker)).loc;
 
       await tester.tap(_row("Beta"));
@@ -477,8 +641,7 @@ void main() {
         tester,
       ) async {
         await _pumpEffort(tester, initial: alpha, mode: mode);
-        await tester.tap(find.byType(mode == PregoInteractionMode.pointer ? PregoPickerButton : ModelEffortChip));
-        await tester.pumpAndSettle();
+        await _openModelList(tester);
         await tester.tap(_row("Gamma"));
         await tester.pumpAndSettle();
         final withLevels = tester.getRect(find.byType(ModelPicker));
@@ -506,8 +669,7 @@ void main() {
 
     testWidgets("a level commits the model and level together and closes the list", (tester) async {
       final picks = await _pumpEffort(tester, initial: alpha);
-      await tester.tap(find.byType(ModelEffortChip));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
       await tester.tap(_row("Gamma"));
       await tester.pumpAndSettle();
 
@@ -516,13 +678,13 @@ void main() {
 
       expect(picks.last, (modelID: "gamma", variant: "auto"));
       expect(find.byType(ModelPicker), findsNothing);
-      expect(find.text(" · Auto"), findsOneWidget);
+      await _openOptions(tester);
+      expect(find.descendant(of: _modelRow, matching: find.text("Gamma · Auto")), findsOneWidget);
     });
 
     testWidgets("a tap on the selected row keeps its choice and closes the list", (tester) async {
       final picks = await _pumpEffort(tester, initial: alpha);
-      await tester.tap(find.byType(ModelEffortChip));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
 
       await tester.tap(find.descendant(of: _row("Alpha"), matching: find.text("Alpha")));
       await tester.pumpAndSettle();
@@ -531,18 +693,13 @@ void main() {
       expect(find.byType(ModelPicker), findsNothing);
     });
 
-    testWidgets("under a pointer, one pill reads the model and level and opens the same list", (tester) async {
+    testWidgets("under a pointer the Model row opens the same list", (tester) async {
       final picks = await _pumpEffort(tester, initial: alpha, mode: PregoInteractionMode.pointer);
-
-      expect(find.byType(ModelEffortChip), findsNothing);
-      expect(find.widgetWithText(PregoPickerButton, "Alpha · High"), findsOneWidget);
-      await tester.tap(find.byType(PregoPickerButton));
-      await tester.pumpAndSettle();
+      await _openModelList(tester);
 
       await tester.tap(find.descendant(of: _strip(), matching: find.text("Low")));
       await tester.pumpAndSettle();
       expect(picks, [(modelID: "alpha", variant: "low")]);
-      expect(find.widgetWithText(PregoPickerButton, "Alpha · Low"), findsOneWidget);
     });
 
     for (final mode in PregoInteractionMode.values) {
@@ -579,22 +736,9 @@ void main() {
     }
   });
 
-  group("Agent picker", () {
+  group("Mode", () {
     for (final mode in PregoInteractionMode.values) {
-      testWidgets("leads with the robot under ${mode.name}, in the composer and read-only", (tester) async {
-        IconData pillIcon() => tester
-            .widget<PregoPickerButton>(
-              find.ancestor(of: find.text("aristotle-impl-review"), matching: find.byType(PregoPickerButton)),
-            )
-            .leadingIcon;
-        await tester.pumpWidget(
-          PregoInteractionScope(
-            mode: mode,
-            child: _buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: false, compact: true),
-          ),
-        );
-        expect(pillIcon(), TablerRegular.robot);
-
+      testWidgets("the read-only agent pill leads with the robot under ${mode.name}", (tester) async {
         await tester.pumpWidget(
           PregoInteractionScope(
             mode: mode,
@@ -612,27 +756,18 @@ void main() {
             ),
           ),
         );
-        expect(pillIcon(), TablerRegular.robot);
+
+        final pill = tester.widget<PregoPickerButton>(
+          find.ancestor(of: find.text("aristotle-impl-review"), matching: find.byType(PregoPickerButton)),
+        );
+        expect(pill.leadingIcon, TablerRegular.robot);
       });
     }
 
-    testWidgets("appears only when there is more than one agent", (tester) async {
-      final only = _agent(name: "aristotle-impl-review", description: "Reviews");
-      for (final (agents, matcher) in [
-        (const <AgentInfo>[], findsNothing),
-        ([only], findsNothing),
-        ([only, _agent(name: "other", description: "Other")], findsOneWidget),
-      ]) {
-        await tester.pumpWidget(_buildApp(agents: agents, onAgentSelected: (_) {}, readOnly: false, compact: false));
-        expect(find.text("aristotle-impl-review"), matcher);
-      }
-    });
-
-    testWidgets("shows every agent, with none clipped out of reach", (tester) async {
+    testWidgets("the Mode row lists every agent, with none clipped out of reach", (tester) async {
       await tester.pumpWidget(_buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: false, compact: false));
 
-      await tester.tap(find.text("aristotle-impl-review"));
-      await tester.pumpAndSettle();
+      await _openModes(tester);
 
       // Each agent is on screen, and the popup hides nothing below its fold —
       // the picker used to under-size itself around its subtitled rows, clipping
@@ -644,31 +779,13 @@ void main() {
       expect(popup.maxScrollExtent, equals(0.0));
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets("read-only keeps the agent pill in place without opening its picker", (tester) async {
-      await tester.pumpWidget(_buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: false, compact: true));
-      final pill = find.ancestor(of: find.text("aristotle-impl-review"), matching: find.byType(PregoPickerButton));
-      final liveRect = tester.getRect(pill);
-
-      await tester.pumpWidget(_buildApp(agents: _agents, onAgentSelected: (_) {}, readOnly: true, compact: true));
-      expect(tester.getRect(pill), liveRect);
-      await tester.tap(find.text("aristotle-impl-review"), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      // Keyboard users cannot reach it either.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-
-      expect(_menuItem("plan"), findsNothing);
-    });
-
     testWidgets("selects the agent the tap landed on", (tester) async {
       final selected = <String>[];
       await tester.pumpWidget(
         _buildApp(agents: _agents, onAgentSelected: selected.add, readOnly: false, compact: false),
       );
 
-      await tester.tap(find.text("aristotle-impl-review"));
-      await tester.pumpAndSettle();
+      await _openModes(tester);
 
       // Aimed at the lower edge of a row, where the popup's tap arithmetic used
       // to have drifted far enough to select the agent below it.
@@ -682,123 +799,15 @@ void main() {
     testWidgets("scrolls when a project brings more agents than fit", (tester) async {
       final agents = [
         for (var i = 0; i < 14; i++) _agent(name: "agent-$i", description: "Agent number $i."),
+        _agent(name: "aristotle-impl-review", description: "Reviews"),
       ];
       await tester.pumpWidget(_buildApp(agents: agents, onAgentSelected: (_) {}, readOnly: false, compact: false));
 
-      await tester.tap(find.text("aristotle-impl-review"));
-      await tester.pumpAndSettle();
+      await _openModes(tester);
 
       // Past the cap the rows scroll rather than being cut off.
       final popup = tester.state<ScrollableState>(find.byType(Scrollable)).position;
       expect(popup.maxScrollExtent, greaterThan(0.0));
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
-
-  testWidgets("compact selectors size to their labels instead of sharing the strip", (tester) async {
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: [PregoDesignSystem.light]),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: AgentModelButtons(
-            readOnly: false,
-            surfaceStyle: PregoComposerSurfaceStyle.subtle,
-            agents: [
-              _agent(name: "build", description: "Build"),
-              _agent(name: "plan", description: "Plan"),
-            ],
-            selectedAgent: "build",
-            onAgentSelected: (_) {},
-            providers: const [],
-            selectedAgentModel: const AgentModel(providerID: "example", modelID: "m", variant: "high"),
-            onModelSelected: ({required providerID, required modelID, required variant}) => null,
-            modelOrbits: null,
-            fastModeControl: FastModeControl.hidden,
-            decideFastModeToggle: () => null,
-            onFastModeChanged: (_) {},
-            compact: true,
-            trailing: const [],
-            transientTrailing: null,
-            account: null,
-          ),
-        ),
-      ),
-    );
-
-    double width(String label) =>
-        tester.getSize(find.byWidgetPredicate((widget) => widget is PregoPickerButton && widget.label == label)).width;
-    // Each pill hugs its label, and none is stretched to the cap.
-    expect(width("build"), lessThan(width("m · High")));
-    expect(width("m · High"), lessThan(240));
-  });
-
-  for (final (width, chips, labels, compact) in [
-    // The agent pill at the end of a touch row hugs its label.
-    (320.0, 2, true, false),
-    (390.0, 0, true, false),
-    // A pointer composer squeezed by a narrow window.
-    (240.0, 0, false, true),
-  ]) {
-    final shell = compact ? "pointer" : "touch";
-    testWidgets("a $shell row at $width points with $chips status chips fits (labels: $labels)", (tester) async {
-      tester.view.physicalSize = Size(width, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      Widget square(String label) => PregoComposerChip(
-        icon: TablerRegular.clock,
-        label: label,
-        showLabel: false,
-        isWarning: false,
-        surfaceStyle: PregoComposerSurfaceStyle.subtle,
-        onPressed: () {},
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(extensions: [PregoDesignSystem.light]),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Padding(
-              // The composer's own inset on a phone.
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AgentModelButtons(
-                readOnly: false,
-                surfaceStyle: PregoComposerSurfaceStyle.subtle,
-                agents: [
-                  _agent(name: "build", description: "Build"),
-                  _agent(name: "plan", description: "Plan"),
-                ],
-                selectedAgent: "build",
-                onAgentSelected: (_) {},
-                providers: const [],
-                selectedAgentModel: const AgentModel(providerID: "example", modelID: "sonnet", variant: "high"),
-                onModelSelected: ({required providerID, required modelID, required variant}) => null,
-                modelOrbits: null,
-                fastModeControl: FastModeControl.off,
-                decideFastModeToggle: () => null,
-                onFastModeChanged: (_) {},
-                compact: compact,
-                trailing: [square("YOLO"), square("Auto-continue")].take(chips).toList(),
-                transientTrailing: null,
-                account: null,
-              ),
-            ),
-          ),
-        ),
-      );
-
-      expect(tester.takeException(), isNull);
-      // Agent and model pills under a pointer; the agent pill beside the
-      // model and effort chip on touch.
-      expect(find.byType(PregoPickerButton), findsNWidgets(compact ? 2 : 1));
-      expect(find.byType(ModelEffortChip), compact ? findsNothing : findsOneWidget);
-      // A crowded row keeps the pickers as glyphs; a roomy one keeps labels.
-      expect(find.text("build"), labels ? findsOneWidget : findsNothing);
-      expect(find.bySemanticsLabel("build"), findsOneWidget);
-    });
-  }
 }

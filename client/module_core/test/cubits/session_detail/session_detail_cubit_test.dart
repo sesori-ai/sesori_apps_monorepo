@@ -207,6 +207,7 @@ void main() {
       MockSesoriAgentsService orchestratorAgents({required String? agentId}) {
         final agents = MockSesoriAgentsService();
         when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(agentId));
+        when(() => agents.isOrchestratorChat(sessionId: sessionId)).thenAnswer((_) => Stream.value(agentId != null));
         return agents;
       }
 
@@ -262,6 +263,35 @@ void main() {
         await pumpEventQueue();
 
         expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.accountChoices, "accountChoices", isEmpty));
+      });
+    });
+
+    group("selectable agents", () {
+      Future<SessionDetailLoaded> loaded({required bool isOrchestratorChat}) async {
+        final agents = MockSesoriAgentsService();
+        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(null));
+        when(
+          () => agents.isOrchestratorChat(sessionId: sessionId),
+        ).thenAnswer((_) => Stream.value(isOrchestratorChat));
+        final cubit = buildCubit(agentsService: agents);
+        addTearDown(cubit.close);
+        await awaitState(cubit: cubit, predicate: (state) => state is SessionDetailLoaded, description: "loaded");
+        await pumpEventQueue();
+        return cubit.state as SessionDetailLoaded;
+      }
+
+      test("Sesori's chat offers no agent to choose", () async {
+        final state = await loaded(isOrchestratorChat: true);
+
+        expect(state.availableAgents, isNotEmpty);
+        expect(state.selectableAgents, isEmpty);
+      });
+
+      test("any other session offers every available agent", () async {
+        final state = await loaded(isOrchestratorChat: false);
+
+        expect(state.availableAgents, isNotEmpty);
+        expect(state.selectableAgents, state.availableAgents);
       });
     });
 

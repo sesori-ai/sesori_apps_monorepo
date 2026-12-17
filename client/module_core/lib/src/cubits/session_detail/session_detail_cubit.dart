@@ -177,6 +177,10 @@ class SessionDetailCubit(
   /// switch its account; null for any other session or until that is known.
   String? _accountAgentId;
 
+  /// Whether this is a Sesori profile's orchestrator chat, whose composer
+  /// offers no Mode choice.
+  bool _isOrchestratorChat = false;
+
   /// Set while an account switch awaits the bridge.
   bool _switchingAccount = false;
 
@@ -374,7 +378,8 @@ class SessionDetailCubit(
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
       ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
-      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent));
+      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent))
+      ..add(_agentsService.isOrchestratorChat(sessionId: _sessionId).listen(_onOrchestratorChat));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
   }
@@ -382,6 +387,12 @@ class SessionDetailCubit(
   void _onAccountSwitchAgent(String? agentId) {
     if (isClosed || agentId == _accountAgentId) return;
     _accountAgentId = agentId;
+    if (state case final SessionDetailLoaded current) emit(current);
+  }
+
+  void _onOrchestratorChat(bool isOrchestratorChat) {
+    if (isClosed || isOrchestratorChat == _isOrchestratorChat) return;
+    _isOrchestratorChat = isOrchestratorChat;
     if (state case final SessionDetailLoaded current) emit(current);
   }
 
@@ -422,8 +433,8 @@ class SessionDetailCubit(
   /// shows what replaces the launch's first message drops its bubble here, so
   /// no emission site can keep it past its replacement. Every state leaves
   /// with the shape of each user turn it renders, and a loaded one with the
-  /// added account its session runs on and the added accounts it can switch
-  /// to.
+  /// added account its session runs on, the added accounts it can switch to,
+  /// and whether it is Sesori's own chat.
   @override
   void emit(SessionDetailState next) {
     if (next case SessionDetailLoaded(:final namesCommandInvocations)) {
@@ -437,11 +448,13 @@ class SessionDetailCubit(
           account: _accountOf(session: next.session),
           accountChoices: _accountChoices(session: next.session),
           computerAccountEmail: _computerAccountEmail(session: next.session),
+          isOrchestratorChat: _isOrchestratorChat,
         ),
       SessionDetailLoaded(:final session) => next.copyWith(
         account: _accountOf(session: session),
         accountChoices: _accountChoices(session: session),
         computerAccountEmail: _computerAccountEmail(session: session),
+        isOrchestratorChat: _isOrchestratorChat,
       ),
       _ => next,
     };

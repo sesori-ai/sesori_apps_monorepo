@@ -2322,7 +2322,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailRemoveQueued => 'Remove';
 
   @override
-  String get sessionDetailPickerAgent => 'Agent';
+  String get sessionDetailOptionsModel => 'Model';
+
+  @override
+  String get sessionDetailOptionsMode => 'Mode';
+
+  @override
+  String get sessionDetailOptionsModelAndMode => 'Model and mode';
+
+  @override
+  String get sessionDetailOptionsLocked => 'You can change these once the session has started.';
 
   @override
   String get sessionDetailPickerVariant => 'Variant';
