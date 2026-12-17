@@ -207,6 +207,16 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
   survives restarts) and loses the orchestrator's (step 2). Accepted: rare, and the brief and work list carry on.
 - Tests: summary present, transcript unreadable, compress failure and timeout fallbacks, throwaway session deleted and
   never listed or pushed, logs carry ids and sizes only (no transcript or summary text).
+- As built (step 3 PR):
+  - The old transcript is read from the bridge's store only (`storedOnly`), with no gap fill from the old plugin: the
+    point of a move is often that the old harness is signed out or out of quota, and asking it could hang the switch.
+  - Hidden means an in-memory `HiddenSessionRepository`: no session kind, flag or column. The throwaway session is
+    hidden before it is stored, left out of `GET /sessions`, the projects summary and SSE, and revealed once
+    deleted. A bridge crash mid-summary leaves it as an ordinary visible scratch session after the restart. Accepted:
+    rare, and the user can delete it.
+  - The summary session runs on the account the new session resolved, not the one asked for, so a picked account
+    removed mid-move falls back to the computer's login for both.
+  - A paused agent's move skips the hand-off: its notice waits for the resume and goes out without a summary.
 
 ### Step 4: one AI sheet (client)
 

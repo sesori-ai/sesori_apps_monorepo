@@ -53,6 +53,7 @@ import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/harness_account_service.dart";
+import "package:sesori_bridge/src/services/harness_handoff_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
@@ -130,6 +131,7 @@ void main() {
   late _WakeUps wakeUps;
   late _Continuations continuations;
   late _Aborts aborts;
+  late _Handoffs handoffs;
   late _Sends sends;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup tools;
@@ -359,6 +361,7 @@ void main() {
       autoApproval: approvals,
       prompts: prompts,
       harnessAccounts: harnessAccounts,
+      handoffs: handoffs = _Handoffs(),
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
@@ -889,6 +892,35 @@ void main() {
       );
     }
 
+    test("answers at once, and tells Sesori with the summary once the hand-off ends", () async {
+      final held = Completer<void>();
+      handoffs.hold = held.future;
+
+      final moved =
+          await service.changeHarnessForUser(
+            agentId: orchestrator.id,
+            pluginId: "other",
+            accountId: "elsewhere",
+            model: null,
+            variant: null,
+          ) ??
+          fail("Sesori is not on the roster");
+      await pumpEventQueue();
+      expect([for (final delivery in notices.delivered) delivery.sessionId], isNot(contains(moved.sessionId)));
+      final call = handoffs.calls.single;
+      expect(
+        (call.memberName, call.previousSessionId, call.newSessionId, call.pluginId, call.accountId),
+        ("Sesori", "orchestrator-a", moved.sessionId, "other", "elsewhere"),
+      );
+
+      held.complete();
+      await pumpEventQueue();
+      final notice = notices.delivered.last;
+      expect(notice.sessionId, moved.sessionId);
+      expect(notice.notice.guidance, contains("A summary of your earlier conversation:\n\nThey shipped the fix."));
+      expect(notice.notice.guidance, contains("`/t/a.md`"));
+    });
+
     test("POST /agents/:id/model sets Sesori's model and effort on its session", () async {
       final handler = PostAgentModelHandler(agents: service);
       final path = "/agents/${orchestrator.id}/model";
@@ -1231,6 +1263,44 @@ void main() {
         notice.notice.detail,
         SesoriNotice.harnessChanged(pluginId: "other", harnessName: "other", previousSessionId: oldSessionId),
       );
+      expect(notice.notice.guidance, contains("They shipped the fix."));
+      expect(handoffs.calls.single.previousSessionId, oldSessionId);
+    });
+
+    test("an agent's messages wait for its hand-off, and a failed summary says so", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final held = Completer<void>();
+      handoffs
+        ..hold = held.future
+        ..outcome = const HarnessHandoffFailed(transcriptPath: "/t/a.md");
+      await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await messages.messageAgent(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: agent.id,
+        text: "Check CI.",
+        workItem: null,
+      );
+      await pumpEventQueue();
+      final moved = await agents.agentById(agentId: agent.id) ?? fail("the agent left the roster");
+      expect([for (final delivery in notices.delivered) delivery.sessionId], isNot(contains(moved.sessionId)));
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNotNull);
+
+      held.complete();
+      await pumpEventQueue();
+      final toNew = [
+        for (final delivery in notices.delivered)
+          if (delivery.sessionId == moved.sessionId) delivery,
+      ];
+      expect(toNew.first.notice.summary, "Sesori moved Reviewer to a new conversation");
+      expect(toNew.first.notice.guidance, contains("could not be summarised"));
+      expect(toNew.first.notice.guidance, contains("`/t/a.md`"));
+      expect(toNew[1].notice.summary, "Check CI.");
     });
 
     test("a paused agent moves at once, and its opening notice waits for its resume", () async {
@@ -3170,6 +3240,7 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
     created.add((pluginId: pluginId, projectId: projectId, model: model));
     inFoldersOf.add(inFolderOf?.id);
     accountIds.add(accountId);
+    String? resolvedAccountId;
     final sessionId = "agent-session-${created.length}";
     final project = projectId ?? "/scratch";
     await db.transaction(() async {
@@ -3191,6 +3262,7 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
       // As the session repository does: an account removed meanwhile leaves the session on the computer's login.
       if (accountId != null && await db.sessionDao.harnessAccountExists(accountId: accountId)) {
         await db.sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+        resolvedAccountId = accountId;
       }
       await register(sessionId: sessionId);
       await afterRegister?.call();
@@ -3212,7 +3284,7 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
-      accountId: null,
+      accountId: resolvedAccountId,
     );
   }
 
@@ -3345,6 +3417,35 @@ class _Aborts() implements SessionAbortService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Hands off with [outcome], once [hold] completes when set.
+class _Handoffs() implements HarnessHandoffService {
+  final List<({String memberName, String previousSessionId, String newSessionId, String pluginId, String? accountId})>
+  calls = [];
+  HarnessHandoff outcome = const HarnessHandoffSummarized(summary: "They shipped the fix.", transcriptPath: "/t/a.md");
+  Future<void>? hold;
+
+  @override
+  Future<HarnessHandoff> handOff({
+    required String memberName,
+    required String previousSessionId,
+    required String previousHarnessName,
+    required String newSessionId,
+    required String pluginId,
+    required String? accountId,
+    required PromptModel? model,
+  }) async {
+    calls.add((
+      memberName: memberName,
+      previousSessionId: previousSessionId,
+      newSessionId: newSessionId,
+      pluginId: pluginId,
+      accountId: accountId,
+    ));
+    if (hold case final hold?) await hold;
+    return outcome;
+  }
 }
 
 /// The harness the agents start on, with the sessions it reports at work.

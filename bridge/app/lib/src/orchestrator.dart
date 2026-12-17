@@ -111,6 +111,7 @@ import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/harness_account_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/hidden_session_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
@@ -319,6 +320,7 @@ import "services/duty_script_service.dart";
 import "services/duty_service.dart";
 import "services/first_session_milestone_service.dart";
 import "services/harness_account_service.dart";
+import "services/harness_handoff_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -576,6 +578,7 @@ class Orchestrator({
       filesystemApi: const FilesystemApi(),
       uploadsRoot: sesoriTranscriptsDirectory(),
     );
+    final hiddenSessions = HiddenSessionRepository();
     // The same for the images agents send on pages: an answered page reopens
     // with its images for as long as its session exists.
     final pageImageRepository = PromptUploadRepository(
@@ -1393,6 +1396,19 @@ class Orchestrator({
       sends: sessionSendService,
       prompts: sessionPromptService,
       harnessAccounts: harnessAccountService,
+      handoffs: HarnessHandoffService(
+        sessions: sessionRepository,
+        history: chatHistoryService,
+        sessionCreation: sessionCreationService,
+        prompts: sessionPromptService,
+        deletion: sessionDeletionService,
+        events: sessionEventDispatcher,
+        transcripts: transcriptRepository,
+        markdown: const SessionTranscriptMarkdownBuilder(),
+        hidden: hiddenSessions,
+        clock: clock,
+        summaryTimeout: const Duration(minutes: 3),
+      ),
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
@@ -1511,7 +1527,7 @@ class Orchestrator({
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
-        GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
+        GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository, hidden: hiddenSessions),
         GetSessionPageHandler(
           sessionViews: sessionViews,
           sessionRepository: sessionRepository,
@@ -1688,6 +1704,7 @@ class Orchestrator({
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
       sesoriAgentService: sesoriAgentService,
+      hiddenSessions: hiddenSessions,
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
       legacyTaskAdoptionService: legacyTaskAdoptionService,
@@ -1870,6 +1887,7 @@ class OrchestratorSession._({
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriAgentService _sesoriAgentService,
+  required final HiddenSessionRepository _hiddenSessions,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
   required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
@@ -3197,6 +3215,10 @@ class OrchestratorSession._({
     // Bridge-local consumers observe the released inline shape; only the wire
     // is shaped per subscriber.
     final event = delivery.inlineEvent;
+    // Sessions the bridge runs for itself reach no app, list or push.
+    if (_hiddenSessionOf(event: event) case final sessionId? when _hiddenSessions.isHidden(sessionId: sessionId)) {
+      return;
+    }
     final upsertSessionId = switch (event) {
       SesoriSessionCreated(:final info) || SesoriSessionUpdated(:final info) => info.id,
       SesoriServerConnected() ||
@@ -3280,6 +3302,20 @@ class OrchestratorSession._({
       Log.w("failed to route project activity for ${event.runtimeType}", e, st);
     }
   }
+
+  /// The session [event] would show to the user, for the events that can
+  /// make a hidden session appear: in a list, as activity or as a push.
+  static String? _hiddenSessionOf({required SesoriSseEvent event}) => switch (event) {
+    SesoriSessionCreated(:final info) ||
+    SesoriSessionUpdated(:final info) ||
+    SesoriSessionDeleted(:final info) => info.id,
+    SesoriSessionStatus(:final sessionID) ||
+    SesoriMessagePartDelta(:final sessionID) ||
+    SesoriPermissionAsked(:final sessionID) ||
+    SesoriQuestionAsked(:final sessionID) => sessionID,
+    SesoriMessageUpdated(:final info) => info.sessionID,
+    _ => null,
+  };
 
   /// Delivers an event of an agent's approval or page, then the projects
   /// summary, whose needs-you state it changed.
@@ -3390,7 +3426,15 @@ class OrchestratorSession._({
           // even when the harness has gone idle, so the app keeps them on its
           // attention list.
           projects: await _sessionRepository.markAwaitingInput(
-            projects: await _sessionRepository.getProjectActivitySummaries(),
+            projects: [
+              for (final project in await _sessionRepository.getProjectActivitySummaries())
+                project.copyWith(
+                  activeSessions: [
+                    for (final active in project.activeSessions)
+                      if (!_hiddenSessions.isHidden(sessionId: active.id)) active,
+                  ],
+                ),
+            ],
             rootSessionIds: {
               ..._agentApprovalRepository.awaitingRootSessionIds,
               ...await _agentPageRepository.awaitingRootSessionIds(),

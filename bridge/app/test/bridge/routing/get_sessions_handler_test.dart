@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
+import "package:sesori_bridge/src/repositories/hidden_session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/get_sessions_handler.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -19,8 +20,10 @@ void main() {
     late FakeSessionRepository sessionRepository;
     late AppDatabase db;
     late GetSessionsHandler handler;
+    late HiddenSessionRepository hidden;
 
     setUp(() {
+      hidden = HiddenSessionRepository();
       plugin = FakeBridgePlugin();
       sessionDao = FakeSessionDao();
       db = createTestDatabase();
@@ -32,6 +35,7 @@ void main() {
       handler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: sessionRepository,
+        hidden: hidden,
       );
     });
 
@@ -72,6 +76,7 @@ void main() {
       final realHandler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: realRepository,
+        hidden: HiddenSessionRepository(),
       );
 
       final response = await realHandler.routeForTest(
@@ -142,6 +147,28 @@ void main() {
       expect(sessionRepository.getSessionsCallCount, equals(1));
       expect(sessionRepository.lastGetSessionsArgs, equals((projectId: "project-1", start: 2, limit: 3)));
       expect(result.items.map((session) => session.id), equals(["s1", "s2", "s3"]));
+    });
+
+    test("leaves out the sessions the bridge runs for itself", () async {
+      plugin.sessionsResult = [
+        for (final id in ["s1", "hidden"])
+          PluginSession(
+            id: id,
+            projectID: "project-1",
+            directory: "/tmp/project-1",
+            parentID: null,
+            title: id,
+            time: const PluginSessionTime(created: 1, updated: 1, archived: null),
+          ),
+      ];
+      hidden.hide(sessionId: "hidden");
+
+      final result = await handler.handle(
+        request: makeRequest("POST", "/sessions"),
+        body: const SessionListRequest(projectId: "project-1", start: null, limit: null),
+      );
+
+      expect(result.items.map((session) => session.id), equals(["s1"]));
     });
 
     test("does not swallow mandatory session publication failure", () async {
@@ -660,6 +687,7 @@ void main() {
       final realHandler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: realRepository,
+        hidden: HiddenSessionRepository(),
       );
       await db.projectsDao.insertProjectsIfMissing(projectIds: ["p1"]);
       await db.sessionDao.insertSession(

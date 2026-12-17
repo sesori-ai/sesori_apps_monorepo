@@ -25,6 +25,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "harness_account_service.dart";
+import "harness_handoff_service.dart";
 import "inbox_service.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
@@ -226,6 +227,7 @@ class SesoriAgentService({
   required final SessionSendService _sends,
   required final SessionPromptService _prompts,
   required final HarnessAccountService _harnessAccounts,
+  required final HarnessHandoffService _handoffs,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -308,7 +310,7 @@ class SesoriAgentService({
     await _learning.seedInstructions(member: agent, text: member.instructions);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
-    await _deliverOpeningNotice(agent: agent, harnessChange: null);
+    await _deliverOpeningNotice(agent: agent, harnessMove: null);
     return agent;
   }
 
@@ -357,7 +359,7 @@ class SesoriAgentService({
     );
     // What it was waiting on before it ran in YOLO.
     await _autoApproval.approvePending();
-    unawaited(_deliverOpeningNotice(agent: agent, harnessChange: null));
+    unawaited(_deliverOpeningNotice(agent: agent, harnessMove: null));
     return agent;
   }
 
@@ -379,7 +381,7 @@ class SesoriAgentService({
         for (final agent in agents)
           // A harness change told after a restart or a resume no longer knows
           // the session it left.
-          if (agent.pause == null) _deliverOpeningNotice(agent: agent, harnessChange: null),
+          if (agent.pause == null) _deliverOpeningNotice(agent: agent, harnessMove: null),
       ]);
     } on Object catch (error, stackTrace) {
       Log.w(
@@ -407,16 +409,17 @@ class SesoriAgentService({
   /// told already or is paused, then sends the messages that waited for it.
   /// The agent's row records the notice until it is sent, so a bridge
   /// restart sends it again, and a dropped send is tried again while it
-  /// waits. A [harnessChange] it was just moved by rides along with a
-  /// harness-changed notice. Completes once the delivery ends; never throws.
-  Future<void> _deliverOpeningNotice({required SesoriAgent agent, required SesoriNotice? harnessChange}) async {
+  /// waits. The [harnessMove] it was just moved by, with its hand-off, rides
+  /// along with a harness-changed notice. Completes once the delivery ends;
+  /// never throws.
+  Future<void> _deliverOpeningNotice({required SesoriAgent agent, required _HarnessMove? harnessMove}) async {
     // One wait for the release across every try, so the cap bounds it all.
     final releaseWait = _OpeningNoticeReleaseWait(since: _clock.now());
     for (var attempt = 0; ; attempt++) {
       final outcome = await _deliverOpeningNoticeOnce(
         agent: agent,
         releaseWait: releaseWait,
-        harnessChange: harnessChange,
+        harnessMove: harnessMove,
       );
       Log.i("Opening notice of agent ${agent.id}: ${outcome.name}");
       switch (outcome) {
@@ -462,7 +465,7 @@ class SesoriAgentService({
   Future<SessionNoticeOutcome> _deliverOpeningNoticeOnce({
     required SesoriAgent agent,
     required _OpeningNoticeReleaseWait releaseWait,
-    required SesoriNotice? harnessChange,
+    required _HarnessMove? harnessMove,
   }) async {
     var releaseLater = false;
     final outcome = await _notices.deliverDraft(
@@ -492,13 +495,16 @@ class SesoriAgentService({
             return SessionNoticeSend(
               notice: SessionNotice(
                 summary: "Sesori moved ${current.name} to a new conversation",
-                guidance:
-                    "You are ${current.name}, one of Sesori's long-lived agents, moved to a new conversation on "
-                    "another harness, so your earlier conversation is not in your context. Your instructions, skills, "
-                    "duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, then go on "
-                    "with your open work; message_sesori reaches Sesori.",
+                guidance: _withHandoff(
+                  guidance:
+                      "You are ${current.name}, one of Sesori's long-lived agents, moved to a new conversation on "
+                      "another harness, so your earlier conversation is not in your context. Your instructions, "
+                      "skills, duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, "
+                      "then go on with your open work; message_sesori reaches Sesori.",
+                  handoff: harnessMove?.handoff,
+                ),
                 reference: null,
-                detail: harnessChange,
+                detail: harnessMove?.detail,
               ),
             );
           case SesoriOpeningNotice.takenOver:
@@ -787,17 +793,40 @@ class SesoriAgentService({
       "Moved ${agent.role.name} ${agent.id} from ${agent.pluginId} session ${agent.sessionId} to $pluginId "
       "session ${session.id}",
     );
-    final harnessChange = SesoriNotice.harnessChanged(
+    final detail = SesoriNotice.harnessChanged(
       pluginId: pluginId,
       harnessName: harness.name,
       previousSessionId: agent.sessionId,
     );
+    // Not awaited and outside the move lock: the summary can take minutes,
+    // and the move is done.
+    Future<_HarnessMove> handOff() async => _HarnessMove(
+      detail: detail,
+      handoff: await _handoffs.handOff(
+        memberName: moved.name,
+        previousSessionId: agent.sessionId,
+        previousHarnessName: _harnessName(pluginId: agent.pluginId),
+        newSessionId: session.id,
+        pluginId: pluginId,
+        // The account the new session resolved, which is the computer's login
+        // when the picked one was removed meanwhile.
+        accountId: session.accountId,
+        model: model,
+      ),
+    );
     switch (moved.role) {
       case SesoriAgentRole.agent:
-        // A paused agent's notice waits for its resume, which sends it.
-        if (moved.pause == null) unawaited(_deliverOpeningNotice(agent: moved, harnessChange: harnessChange));
+        // A paused agent's notice waits for its resume, which sends it
+        // without the hand-off.
+        if (moved.pause == null) {
+          unawaited(handOff().then((move) => _deliverOpeningNotice(agent: moved, harnessMove: move)));
+        }
       case SesoriAgentRole.orchestrator:
-        unawaited(_tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessChange: harnessChange));
+        unawaited(
+          handOff().then(
+            (move) => _tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessMove: move),
+          ),
+        );
         // Messages its agents sent to the old session go to the new one.
         for (final member in await _agentsOf(profileId: moved.profileId)) {
           unawaited(_messages.resumePending(agentId: member.id));
@@ -813,23 +842,49 @@ class SesoriAgentService({
   Future<void> _tellOrchestratorMoved({
     required SesoriAgent orchestrator,
     required String harnessName,
-    required SesoriNotice harnessChange,
+    required _HarnessMove harnessMove,
   }) async {
     await _send(
       sessionId: orchestrator.sessionId,
       notice: SessionNotice(
         summary: "Sesori moved to a new conversation on $harnessName",
-        guidance:
-            "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
-            "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
-            "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
-            "your open work.",
+        guidance: _withHandoff(
+          guidance:
+              "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
+              "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
+              "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
+              "your open work.",
+          handoff: harnessMove.handoff,
+        ),
         reference: null,
-        detail: harnessChange,
+        detail: harnessMove.detail,
       ),
       what: "move notice of orchestrator ${orchestrator.id}",
     );
   }
+
+  /// [guidance] followed by what a moved member's notice says about its
+  /// earlier conversation: nothing without a [handoff], as after a restart.
+  static String _withHandoff({required String guidance, required HarnessHandoff? handoff}) => switch (handoff) {
+    null => guidance,
+    final handoff => "$guidance\n\n${_handoffGuidance(handoff: handoff)}",
+  };
+
+  static String _handoffGuidance({required HarnessHandoff handoff}) => switch (handoff) {
+    HarnessHandoffSummarized(:final summary, :final transcriptPath) =>
+      "A summary of your earlier conversation:\n\n$summary\n\nIts full transcript is at `$transcriptPath`; read it "
+          "only if you need details the summary leaves out.",
+    HarnessHandoffFailed(transcriptPath: final path?) =>
+      "Your earlier conversation could not be summarised. Its full transcript is at `$path`; read it only if you "
+          "need details. Your brief and work list carry on.",
+    HarnessHandoffFailed(transcriptPath: null) =>
+      "Your earlier conversation could not be summarised or read. Your brief and work list carry on.",
+  };
+
+  /// The display name of [pluginId], or the id once this bridge no longer
+  /// runs it.
+  String _harnessName({required String pluginId}) =>
+      _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull?.name ?? pluginId;
 
   /// Lets go of the harness process of [agent]'s session it just left, which
   /// runs as a plain session from now on: no YOLO, no auto-continuation. A
@@ -1636,6 +1691,10 @@ class SesoriAgentService({
 class _OpeningNoticeReleaseWait({required final DateTime since}) {
   int keptIdles = 0;
 }
+
+/// The harness move a member's notice tells it about: its [detail] for the
+/// apps and its [handoff].
+final class const _HarnessMove({required final SesoriNotice detail, required final HarnessHandoff handoff});
 
 /// A merge whose agents changed while the source wrote its handoff summary.
 final class const _MergeOutdatedException({required final String reason}) implements Exception;
