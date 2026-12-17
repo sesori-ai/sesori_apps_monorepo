@@ -10,7 +10,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_desktop/core/di/injection.dart";
-import "package:sesori_desktop/features/sesori/desktop_disconnected_pane.dart";
+import "package:sesori_desktop/features/sesori/desktop_disconnected_status.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -23,19 +23,11 @@ void main() {
   late BehaviorSubject<ConnectionStatus> statuses;
   late BehaviorSubject<String?> localIds;
   late _MockComputerSwitchDispatcher switches;
-  late _MockFileAccessCubit fileAccess;
   late _MockLocalBridgeStartupCubit startup;
 
   setUp(() {
     startup = _MockLocalBridgeStartupCubit();
     whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
-    fileAccess = _MockFileAccessCubit();
-    whenListen(
-      fileAccess,
-      const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
-    );
-    when(fileAccess.openSystemSettings).thenAnswer((_) async {});
     bridges = MockRegisteredBridgesService();
     when(bridges.hasRegisteredBridges).thenAnswer((_) async => false);
     when(bridges.getRegisteredBridges).thenAnswer((_) async => []);
@@ -86,7 +78,6 @@ void main() {
         home: MultiBlocProvider(
           providers: [
             BlocProvider<BridgeControlCubit>.value(value: bridgeControlCubit),
-            BlocProvider<FileAccessCubit>.value(value: fileAccess),
             BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
             // As the cockpit provides them around its pages.
             BlocProvider(
@@ -107,14 +98,16 @@ void main() {
               ),
             ),
           ],
-          child: Scaffold(body: DesktopDisconnectedPane(onOpenAccountSettings: () => accountOpened++)),
+          child: Scaffold(body: DesktopDisconnectedStatus(onOpenAccountSettings: () => accountOpened++)),
         ),
       ),
     );
     await tester.pump();
   }
 
-  final loader = find.byType(PregoAiLoader);
+  // This computer's bridge starting: a load the chat's rows show, with only
+  // the slow-start line here.
+  final loader = find.byKey(const Key("desktop-home-loading"));
   final start = find.text("Start the bridge");
   // The label paints inside the button, which takes the clicks.
   final startButton = find.widgetWithText(PregoButtonsSolid, "Start the bridge");
@@ -142,51 +135,6 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
-
-  testWidgets("optional local-access card remains usable in a narrow pane", (tester) async {
-    tester.view.physicalSize = const Size(300, 480);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final states = BehaviorSubject<FileAccessState>.seeded(
-      const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
-    );
-    addTearDown(states.close);
-    whenListen(fileAccess, states, initialState: states.value);
-    when(fileAccess.dismiss)
-        .thenAnswer((_) => states.add(const FileAccessState(status: FileAccessStatus.denied, dismissed: true)));
-    await pumpPane(tester: tester);
-    expect(find.text("Full Disk Access"), findsOneWidget);
-    await tester.ensureVisible(find.text("Open System Settings"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("Open System Settings"));
-    verify(fileAccess.openSystemSettings).called(1);
-    await tester.ensureVisible(find.text("Not now"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("Not now"));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
-    // Only the recovery's own start remains.
-    expect(find.byType(PregoButtonsSolid).hitTestable(), findsOneWidget);
-    verifyNever(bridgeControlCubit.recoverConnection);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets("the local-access card sits one gap below the pane's top, which already clears the toolbar", (
-    tester,
-  ) async {
-    whenListen(
-      fileAccess,
-      const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
-    );
-    await pumpPane(tester: tester);
-
-    expect(
-      tester.getTopLeft(find.byKey(const Key("desktop-file-access-card"))).dy -
-          tester.getTopLeft(find.byType(DesktopDisconnectedPane)).dy,
-      PregoSpacing.xl,
-    );
-  });
 
   testWidgets("never-registered recovery offers supervised Start without CLI guidance", (tester) async {
     await pumpPane(tester: tester);
@@ -277,19 +225,6 @@ void main() {
     expect(start, findsOneWidget);
   });
 
-  testWidgets("the loader is labelled and does not substitute a Flutter renderer", (tester) async {
-    final semantics = tester.ensureSemantics();
-    try {
-      arrangeStartup(initial: LocalBridgeStartupState.starting);
-      await pumpPane(tester: tester);
-      expect(tester.widget<PregoAiLoader>(loader).color, isNull);
-      expect(find.bySemanticsLabel("Loading projects"), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    } finally {
-      semantics.dispose();
-    }
-  });
-
   group("a slow start of this computer's bridge", () {
     const line = "Still starting this computer's bridge…";
 
@@ -308,7 +243,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 9900));
         expect(lineOpacity(tester), 0);
         expect(find.bySemanticsLabel(line), findsNothing);
-        expect(find.bySemanticsLabel("Loading projects"), findsOneWidget);
 
         // The launch ends: its wait is dropped with the loader.
         starts.add(LocalBridgeStartupState.settled);
@@ -321,27 +255,21 @@ void main() {
       }
     });
 
-    testWidgets("after 10 s the line fades in under the loader, which stays put", (tester) async {
+    testWidgets("after 10 s the line fades in, centred over the chat's rows", (tester) async {
       final semantics = tester.ensureSemantics();
       try {
         arrangeStartup(initial: LocalBridgeStartupState.starting);
         await pumpPane(tester: tester);
-        final place = tester.getRect(loader);
-        // Centred in the body, as any load shows it.
-        expect(place.center, tester.getCenter(find.ancestor(of: loader, matching: find.byType(SafeArea)).first));
 
         // The timer fires, and the frame it builds starts the fade.
         await tester.pump(const Duration(seconds: 10));
         await tester.pump(const Duration(milliseconds: 110));
         expect(lineOpacity(tester), allOf(greaterThan(0), lessThan(1)));
-        expect(tester.getRect(loader), place);
 
         await tester.pump(const Duration(milliseconds: 200));
         expect(lineOpacity(tester), 1);
-        expect(tester.getRect(loader), place);
-        expect(tester.getRect(find.text(line)).top, greaterThan(place.bottom));
+        expect(tester.getCenter(find.text(line)), tester.getCenter(find.byType(DesktopDisconnectedStatus)));
         expect(find.bySemanticsLabel(line), findsOneWidget);
-        expect(find.bySemanticsLabel("Loading projects"), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       } finally {
         semantics.dispose();
@@ -545,13 +473,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 110));
         expect(start, findsOneWidget);
         expect(startButton.hitTestable(), findsNothing);
-        expect(find.semantics.byLabel("Loading projects"), findsOne);
 
         await tester.pump(const Duration(milliseconds: 230));
         await land(tester: tester, starts: starts, state: LocalBridgeStartupState.settled);
         await tester.pump(const Duration(milliseconds: 110));
         expect(loader, findsOneWidget);
-        expect(find.semantics.byLabel("Loading projects"), findsNothing);
         expect(startButton.hitTestable(), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       } finally {
@@ -606,39 +532,6 @@ void main() {
       expect(opacityOf(tester: tester, finder: start), 1);
       expect(tester.getRect(start), startRect);
     });
-
-    for (final brightness in Brightness.values) {
-      testWidgets("only the pane paints the page, beneath both bodies as they cross (${brightness.name})", (
-        tester,
-      ) async {
-        final starts = arrangeStartup(initial: LocalBridgeStartupState.settled);
-        await pumpPane(tester: tester, brightness: brightness);
-        final page = Theme.of(tester.element(find.byType(DesktopDisconnectedPane))).scaffoldBackgroundColor;
-        expect(page, buildPregoThemeData(brightness: brightness).scaffoldBackgroundColor);
-        // Whatever in the pane paints the page's color.
-        final painted = find.descendant(
-          of: find.byType(DesktopDisconnectedPane),
-          matching: find.byWidgetPredicate(
-            (widget) => switch (widget) {
-              ColoredBox(:final color) => color == page,
-              Scaffold(:final backgroundColor) => (backgroundColor ?? page) == page,
-              _ => false,
-            },
-          ),
-        );
-
-        // Halfway through each cross: the loader arriving, then recovery.
-        for (final state in [LocalBridgeStartupState.starting, LocalBridgeStartupState.settled]) {
-          await land(tester: tester, starts: starts, state: state);
-          await tester.pump(const Duration(milliseconds: 110));
-          expect(find.byType(FadeTransition), findsWidgets);
-          expect(painted, findsOneWidget);
-          expect(find.ancestor(of: find.byType(AnimatedSwitcher).first, matching: painted), findsOneWidget);
-          await tester.pump(const Duration(milliseconds: 120));
-        }
-        expect(start, findsOneWidget);
-      });
-    }
   });
 }
 
@@ -686,7 +579,6 @@ BridgeSummary _computer({
 );
 
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
-class _MockFileAccessCubit() extends MockCubit<FileAccessState> implements FileAccessCubit;
 
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 

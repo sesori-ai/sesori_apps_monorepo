@@ -12,6 +12,7 @@ import "../../widgets/computer_menu.dart";
 import "../../widgets/home_computer_button.dart";
 import "../../widgets/regroup_hold.dart";
 import "../../widgets/settings_gear_button.dart";
+import "sesori_agent_parts.dart" show sesoriName;
 
 /// The tabs of Sesori's home.
 enum SesoriTab() {
@@ -30,7 +31,10 @@ enum SesoriTab() {
 /// Settings.
 class const SesoriHomeHeader({
   super.key,
-  required final String profileName,
+
+  /// Null until the computer names the open profile; the title is then
+  /// Sesori's alone.
+  required final String? profileName,
   required final bool othersWaiting,
   required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
@@ -88,10 +92,10 @@ class const SesoriHomeHeader({
   }
 }
 
-/// "Sesori · `profile` ▾", cross-fading to the next profile's name on a
+/// "Sesori · `profile` ▾", or "Sesori ▾" before the profile is known, cross-fading to the next profile's name on a
 /// switch. A dot on the ▾ says another profile has something waiting.
 class const _ProfileTitle({
-  required final String profileName,
+  required final String? profileName,
   required final bool othersWaiting,
   required final VoidCallback onPressed,
 }) extends StatelessWidget {
@@ -123,7 +127,10 @@ class const _ProfileTitle({
                         children: [...previous, ?current],
                       ),
                       child: Text(
-                        context.loc.sesoriHomeTitle(profileName),
+                        switch (profileName) {
+                          final name? => context.loc.sesoriHomeTitle(name),
+                          null => sesoriName,
+                        },
                         key: ValueKey(profileName),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

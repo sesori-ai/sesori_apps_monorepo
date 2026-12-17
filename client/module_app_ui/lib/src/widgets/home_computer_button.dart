@@ -8,8 +8,8 @@ import "computer_menu.dart";
 
 typedef HomeAction = void Function({required BuildContext context});
 
-/// The paired computer's status as its dot reports it: the disconnected pages
-/// carry the error dot, every other state plain reachability, green only while
+/// The paired computer's status as its dot reports it: a computer out of reach
+/// carries the error dot, every other state plain reachability, green only while
 /// the relay-to-bridge chain is fully connected.
 PregoNavStatus _computerStatus({required BuildContext context}) {
   final overlay = context.watch<ConnectionOverlayCubit>().state;

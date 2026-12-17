@@ -16,6 +16,6 @@ import "../../../core/routing/app_router.dart";
 import "../../../core/widgets/connection_graphic.dart";
 
 part "bridge_offline_view.dart";
-part "disconnected_computer_slivers.dart";
+part "connect_setup_slivers.dart";
 part "onboarding_view.dart";
 part "why_bridge_info_sheet.dart";

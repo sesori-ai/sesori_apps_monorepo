@@ -11,10 +11,11 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/routing/desktop_router.dart";
+import "package:sesori_desktop/core/widgets/desktop_bridge_recovery_card.dart";
 import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
 import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
-import "package:sesori_desktop/features/sesori/desktop_disconnected_pane.dart";
+import "package:sesori_desktop/features/sesori/desktop_disconnected_status.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_side_panel.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
@@ -65,7 +66,8 @@ void main() {
     when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
     home = _MockSesoriHomeCubit();
-    homeStates = StreamController<SesoriHomeState>();
+    // Broadcast, so a test can start the home from another state.
+    homeStates = StreamController<SesoriHomeState>.broadcast();
     addTearDown(homeStates.close);
     chatVisible = {};
     whenListen(
@@ -161,6 +163,8 @@ void main() {
     List<BlocProvider<StateStreamableSource<Object?>>> extraProviders = const [],
     // As the desktop app runs it: a mouse drives it.
     bool asOnDesktop = false,
+    // A page still loading shimmers until something lands, so it never settles.
+    bool settle = true,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 800);
@@ -304,10 +308,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   final chat = find.byKey(const Key("orchestrator-chat"));
+  final placeholder = find.byKey(const ValueKey("pendingChat"));
   final panel = find.byKey(const Key("desktop-sesori-panel"));
   final resize = find.byKey(const Key("desktop-sesori-panel-resize"));
   final toggle = find.byKey(const Key("desktop-sesori-panel-toggle"));
@@ -326,38 +331,85 @@ void main() {
     verify(projectList.refreshIfFailed).called(1);
   });
 
-  for (final (name, homeState) in [
-    ("while Sesori loads", const SesoriHomeState.loading()),
-    ("once Sesori's chat has loaded", const SesoriHomeState.chat(profile: profile, counts: null)),
-  ]) {
-    testWidgets("$name, a lost computer gives the page to bringing one back", (tester) async {
-      whenListen(home, homeStates.stream, initialState: homeState);
-      whenListen(
-        projectList,
-        const Stream<ProjectListState>.empty(),
-        initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false),
-      );
-      final startup = _MockLocalBridgeStartupCubit();
-      whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
-      final identity = _MockBridgeIdentityCubit();
-      whenListen(
-        identity,
-        const Stream<BridgeIdentityState>.empty(),
-        initialState: const BridgeIdentityState.unnamed(),
-      );
-      await pumpPage(
-        tester,
-        extraProviders: [
-          BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
-          BlocProvider<BridgeIdentityCubit>.value(value: identity),
-        ],
-      );
-
-      expect(find.byType(DesktopDisconnectedPane), findsOneWidget);
-      expect(find.text("Start the bridge"), findsOneWidget);
-      expect(chat, findsNothing);
-    });
+  /// The local bridge settled and the computer still unnamed, as a lost
+  /// computer's recovery reads them.
+  List<BlocProvider<StateStreamableSource<Object?>>> recoveryProviders() {
+    final startup = _MockLocalBridgeStartupCubit();
+    whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
+    final identity = _MockBridgeIdentityCubit();
+    whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
+    return [
+      BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
+      BlocProvider<BridgeIdentityCubit>.value(value: identity),
+    ];
   }
+
+  testWidgets("a launch opens the chat's placeholder at once, then cross-fades into the chat", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    await pumpPage(tester, settle: false);
+
+    expect(placeholder, findsOneWidget);
+    expect(find.byKey(SesoriChatPlaceholder.composerKey), findsOneWidget);
+    expect(find.text("Waiting for your computer…"), findsNothing);
+
+    homeStates.add(const SesoriHomeState.chat(profile: profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Mid-fade, both are there.
+    expect(placeholder, findsOneWidget);
+    expect(chat, findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(placeholder, findsNothing);
+    expect(chat, findsOneWidget);
+  });
+
+  testWidgets("a composer tap before the computer answers says what it waits for", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    await pumpPage(tester, settle: false);
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(SesoriChatPlaceholder.composerKey));
+    await tester.pump();
+    expect(find.text("Waiting for your computer…"), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("while Sesori loads, a lost computer says so in the chat, keeping its shape", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    whenListen(
+      projectList,
+      const Stream<ProjectListState>.empty(),
+      initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+    );
+    await pumpPage(tester, extraProviders: recoveryProviders());
+
+    expect(placeholder, findsOneWidget);
+    expect(find.byType(DesktopDisconnectedStatus), findsOneWidget);
+    expect(find.text("Start the bridge"), findsOneWidget);
+    expect(find.byKey(SesoriChatPlaceholder.composerKey), findsOneWidget);
+    expect(chat, findsNothing);
+
+    await tester.tap(find.byKey(SesoriChatPlaceholder.composerKey));
+    await tester.pump();
+    expect(find.text("Your computer is offline. This works again once it's back."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("once Sesori's chat has loaded, a lost computer keeps the chat, with recovery docked under it", (
+    tester,
+  ) async {
+    whenListen(
+      projectList,
+      const Stream<ProjectListState>.empty(),
+      initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+    );
+    await pumpPage(tester, extraProviders: recoveryProviders());
+
+    expect(chat, findsOneWidget);
+    expect(find.byType(DesktopDisconnectedStatus), findsNothing);
+    expect(find.byType(DesktopBridgeRecoveryCard), findsOneWidget);
+  });
 
   testWidgets("asks for Full Disk Access under the connected chat, below the page rather than over it", (
     tester,

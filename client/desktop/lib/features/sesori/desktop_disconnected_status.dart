@@ -10,16 +10,16 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
-import "desktop_file_access_card.dart";
 
-/// How long the pane's own changes take: the body crossfade and the slow-start
-/// line fading in.
+/// How long the status's own changes take: the body crossfade and the
+/// slow-start line fading in.
 const Duration _homeMotionDuration = Duration(milliseconds: 220);
 
-/// Sesori's home while no computer is connected: the offline flow for another
-/// computer, supervised recovery for this one, or the loader while this one
-/// starts. Each kind cross-fades into the next.
-class const DesktopDisconnectedPane({
+/// What Sesori's chat says over its placeholder while no computer is
+/// connected: the offline flow for another computer, supervised recovery for
+/// this one, or, while this one starts, nothing until the start runs long.
+/// Each kind cross-fades into the next.
+class const DesktopDisconnectedStatus({
   super.key,
 
   /// Account settings, for a bridge that needs the Sesori account.
@@ -27,26 +27,22 @@ class const DesktopDisconnectedPane({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    // The pane paints the page's background once, beneath every body.
-    return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: AnimatedSwitcher(
-        duration: _homeMotionDuration,
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        // Unkeyed, unlike the default, so each switch gets an entry of its own: a
-        // body back before its last one has faded out would otherwise replace
-        // that one at once, which then vanishes mid-fade.
-        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-        layoutBuilder: (current, previous) => Stack(
-          fit: StackFit.expand,
-          children: [
-            for (final child in previous) _crossing(child: child, leaving: true),
-            if (current != null) _crossing(child: current, leaving: false),
-          ],
-        ),
-        child: _disconnectedView(context: context, onOpenAccountSettings: onOpenAccountSettings),
+    return AnimatedSwitcher(
+      duration: _homeMotionDuration,
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      // Unkeyed, unlike the default, so each switch gets an entry of its own: a
+      // body back before its last one has faded out would otherwise replace
+      // that one at once, which then vanishes mid-fade.
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final child in previous) _crossing(child: child, leaving: true),
+          if (current != null) _crossing(child: current, leaving: false),
+        ],
       ),
+      child: _disconnectedView(context: context, onOpenAccountSettings: onOpenAccountSettings),
     );
   }
 
@@ -61,53 +57,26 @@ class const DesktopDisconnectedPane({
     ),
   );
 
-  /// A status page under the file-access card, which the connected page docks
-  /// under the chat instead.
-  static Widget _statusPage({required Key key, required Widget status}) => CustomScrollView(
-    key: key,
-    slivers: [
-      const SliverToBoxAdapter(child: SafeArea(bottom: false, child: DesktopFileAccessCard())),
-      SliverFillRemaining(hasScrollBody: false, child: SafeArea(child: status)),
-    ],
-  );
-
-  /// The loader while this computer's bridge starts, centred with equal room
-  /// above and below it. [_SlowStartLine] waits in the room below, so it fades
-  /// in without moving the loader.
-  static Widget _starting({required BuildContext context}) => _statusPage(
-    key: const Key("desktop-home-loading"),
-    status: Column(
-      children: [
-        const Spacer(),
-        Semantics(
-          label: context.loc.projectListLoadingSemantics,
-          child: const PregoAiLoader(size: 32),
-        ),
-        const Expanded(child: _SlowStartLine()),
-      ],
-    ),
-  );
-
   /// Another computer's bridge is out of this desktop's reach, so its
   /// recovery is switching away; only this computer's own offers supervised
-  /// start, and while that start is under way it is still loading.
+  /// start, and while that start is under way the chat is still loading.
   static Widget _disconnectedView({required BuildContext context, required VoidCallback onOpenAccountSettings}) {
     final bridge = switch (context.watch<BridgeIdentityCubit>().state) {
       BridgeIdentityNamed(:final bridge) => bridge,
       BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
     };
-    if (context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsAnotherComputer)) {
-      return _statusPage(
+    if (_viewsAnotherComputer(context: context)) {
+      return _centred(
         key: const Key("desktop-home-offline"),
-        status: DesktopRemoteComputerOfflineView(bridge: bridge, onSwitchComputer: _switchComputer),
+        child: DesktopRemoteComputerOfflineView(bridge: bridge, onSwitchComputer: _switchComputer),
       );
     }
-    if (context.select((LocalBridgeStartupCubit cubit) => cubit.state == LocalBridgeStartupState.starting)) {
-      return _starting(context: context);
+    if (startsThisComputer(context: context)) {
+      return const _SlowStartLine(key: Key("desktop-home-loading"));
     }
-    return _statusPage(
+    return _centred(
       key: const Key("desktop-home-recovery"),
-      status: DesktopBridgeRecoveryView(
+      child: DesktopBridgeRecoveryView(
         bridge: bridge,
         onStartBridge: context.read<BridgeControlCubit>().recoverConnection,
         onOpenAccountSettings: onOpenAccountSettings,
@@ -115,15 +84,30 @@ class const DesktopDisconnectedPane({
     );
   }
 
+  /// Whether this computer's own bridge is starting, which is still a load:
+  /// the chat's rows shimmer on, and this says nothing until it runs long.
+  static bool startsThisComputer({required BuildContext context}) =>
+      !_viewsAnotherComputer(context: context) &&
+      context.select((LocalBridgeStartupCubit cubit) => cubit.state == LocalBridgeStartupState.starting);
+
+  static bool _viewsAnotherComputer({required BuildContext context}) =>
+      context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsAnotherComputer);
+
+  /// A status centred in the chat, scrolling once it outgrows its room.
+  static Widget _centred({required Key key, required Widget child}) => Center(
+    key: key,
+    child: SingleChildScrollView(primary: false, child: child),
+  );
+
   static void _switchComputer({required String bridgeId, required ComputerSwitchSource source}) =>
       unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
 }
 
-/// Under the loader: once a launch of this computer's bridge has gone on for
-/// [delay] without the app reaching it (a registration retry, say), a line
-/// fades in to say it is still under way. A normal start connects well before
-/// then, so it never shows.
-class const _SlowStartLine() extends StatefulWidget {
+/// Over the chat's shimmering rows: once a launch of this computer's bridge
+/// has gone on for [delay] without the app reaching it (a registration retry,
+/// say), a line fades in to say it is still under way. A normal start
+/// connects well before then, so it never shows.
+class const _SlowStartLine({super.key}) extends StatefulWidget {
   static const Duration delay = Duration(seconds: 10);
 
   @override
@@ -150,9 +134,8 @@ class _SlowStartLineState() extends State<_SlowStartLine> {
   Widget build(BuildContext context) {
     final prego = context.prego;
     return Align(
-      alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.x2l, PregoSpacing.lg, PregoSpacing.x2l, 0),
+        padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.x2l),
         // Left out of semantics while hidden; once shown, a live region.
         child: AnimatedOpacity(
           opacity: _shown ? 1 : 0,

@@ -68,7 +68,7 @@ account and per-bridge ownership, and the connection states the app presents.
   after the re-enroll, or a `ready` that fails verification) and an older
   bridge the app may not reach unsigned stop automatic reconnects: the app
   shows Connection lost with "Sesori couldn't connect securely to your
-  computer." for every refusal reason, also over Sesori's home offline page,
+  computer." for every refusal reason, also over Sesori's in-chat offline status,
   and retries only
   when the user taps Reconnect. The desktop pill shows the same sentence.
 - The app asks for deflated responses on every routed request except the
@@ -304,7 +304,7 @@ an id.
   taking the unsigned path on an unpinned connection, from a cached directory
   list, or for a bridge with a directory key or a stored record. A refusal shown
   as a plain dropped connection, retried without the user tapping Reconnect,
-  or hidden behind Sesori's home offline page.
+  or hidden behind Sesori's in-chat offline status.
 - A failed identity-key write preventing the relay connect (the initial
   awaited write delaying it is expected), retries stopping after one failure, or a bridge minting a new key on every start. A key exchange waiting
   on the directory stalling other connections, or a parked frame served after

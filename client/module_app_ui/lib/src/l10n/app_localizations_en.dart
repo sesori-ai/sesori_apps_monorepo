@@ -5445,8 +5445,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriConnecting => 'Waiting for your computer…';
 
   @override
-  String get sesoriConnectingBody =>
-      'Sesori opens once your computer is connected. If it can\'t connect, this page shows how to set it up or bring it back.';
+  String get sesoriChatPlaceholderSemantics => 'Loading Sesori\'s chat';
+
+  @override
+  String get sesoriChatLoadingNote => 'Sesori\'s chat is still loading.';
+
+  @override
+  String get sesoriComputerOfflineNote => 'Your computer is offline. This works again once it\'s back.';
+
+  @override
+  String get sesoriComputerOfflineBody => 'Sesori\'s chat picks up here once it\'s back.';
+
+  @override
+  String get sesoriComputerOfflineHowToStart => 'How to start it';
 
   @override
   String get sesoriUpdateTitle => 'Update Sesori on this computer';

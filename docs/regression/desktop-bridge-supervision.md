@@ -158,7 +158,7 @@ and keep native close/quit behavior safe.
   persists On, performs one stop-and-respawn, and accepts only replacement
   prompts from the fresh helper. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
-  composer; on Sesori's home a lost bridge is explained by the home itself instead. Recovery starts or retries the
+  composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the
   supervised helper or opens its logs and never offers mobile CLI-install instructions.
 - The window keeps its current route mounted beneath the root Settings modal. Account and harness
   management live in that modal, without creating another auth/session owner.
@@ -423,7 +423,7 @@ verify the actual relocated helper, not merely the presence of its binary.
 - `client/desktop/lib/core/routing/desktop_router.dart`
 - `client/desktop/lib/core/widgets/desktop_bridge_recovery_card.dart`
 - `client/desktop/lib/core/widgets/desktop_title_line.dart`
-- `client/desktop/lib/features/sesori/desktop_disconnected_pane.dart`
+- `client/desktop/lib/features/sesori/desktop_disconnected_status.dart`
 - `client/desktop/lib/features/sesori/desktop_file_access_card.dart`
 - `client/module_app_ui/lib/src/features/session_detail/`
 - `client/module_app_ui/lib/src/features/settings/`

@@ -15,13 +15,15 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/widgets/desktop_bridge_recovery_card.dart";
 import "../../core/widgets/desktop_command_palette.dart";
 import "../../core/widgets/desktop_connection_pill_slot.dart";
 import "../../core/widgets/desktop_expansion.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_title_line.dart";
-import "desktop_disconnected_pane.dart";
+import "../../core/widgets/desktop_transcript_width.dart";
+import "desktop_disconnected_status.dart";
 import "desktop_file_access_card.dart";
 import "desktop_sesori_side_panel.dart";
 import "desktop_todo_openers.dart";
@@ -171,8 +173,10 @@ class const DesktopSesoriView({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final state = context.watch<SesoriHomeCubit>().state;
-    final isDisconnected = context.select((ProjectListCubit cubit) => cubit.state is ProjectListBridgeDisconnected);
+    final surface = SesoriHomeSurface.of(
+      home: context.watch<SesoriHomeCubit>().state,
+      projects: context.watch<ProjectListCubit>().state,
+    );
     Future<void> openHarnessSettings() async {
       final cubit = context.read<SesoriHomeCubit>();
       await onOpenHarnessSettings();
@@ -180,21 +184,59 @@ class const DesktopSesoriView({
       if (!cubit.isClosed) await cubit.refresh();
     }
 
-    final Widget body = switch (state) {
-      // No computer to reach Sesori on: bring one back, or start this one. The
-      // shell's recovery card leaves the lost bridge to this page.
-      _ when isDisconnected => DesktopDisconnectedPane(
-        key: const ValueKey("disconnected"),
-        onOpenAccountSettings: onOpenAccountSettings,
+    // This computer's own bridge is set up by the supervised recovery, so a
+    // computer never paired is offline like any other here.
+    final pendingReason = switch (surface) {
+      SesoriHomeSurfacePendingChat(:final reason) => reason,
+      SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
+      SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
+    };
+    final Widget body = switch (surface) {
+      // The chat opens at once, in its placeholder until the computer answers;
+      // an offline computer says so in place of the placeholder's rows.
+      SesoriHomeSurfacePendingChat() || SesoriHomeSurfaceConnectSetup() => SesoriChatPlaceholder(
+        key: const ValueKey("pendingChat"),
+        blockedNote: switch (pendingReason) {
+          SesoriChatPendingReason.connecting || null => loc.sesoriConnecting,
+          SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+          SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+        },
+        status: switch (pendingReason) {
+          SesoriChatPendingReason.connecting || null => null,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
+            key: const ValueKey("offline"),
+            onOpenAccountSettings: onOpenAccountSettings,
+          ),
+          SesoriChatPendingReason.loadFailed => SesoriStatusView(
+            key: const ValueKey("failed"),
+            leading: null,
+            title: loc.sesoriLoadFailed,
+            body: null,
+            actions: [
+              PregoButtonsSolid(
+                label: loc.sesoriRetry,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.md,
+                onPressed: () {
+                  unawaited(context.read<SesoriHomeCubit>().refresh());
+                  // The same outage may have failed the project list too.
+                  unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+                },
+              ),
+            ],
+          ),
+        },
+        // A load shimmers on; a status saying what is wrong takes its place.
+        showsRows: switch (pendingReason) {
+          SesoriChatPendingReason.connecting || null => true,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
+          SesoriChatPendingReason.loadFailed => false,
+        },
+        transcriptWidth: desktopTranscriptWidth,
+        composerWidth: desktopComposerWidth,
+        appearDelay: PregoShimmer.defaultAppearDelay,
       ),
-      SesoriHomeLoading() => SesoriStatusView(
-        key: const ValueKey("loading"),
-        leading: const PregoActivityIndicator(color: null),
-        title: loc.sesoriConnecting,
-        body: loc.sesoriConnectingBody,
-        actions: const [],
-      ),
-      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
+      SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
         leading: null,
         title: loc.sesoriUpdateTitle,
@@ -208,25 +250,7 @@ class const DesktopSesoriView({
           ),
         ],
       ),
-      SesoriHomeLoadFailed() => SesoriStatusView(
-        key: const ValueKey("failed"),
-        leading: null,
-        title: loc.sesoriLoadFailed,
-        body: null,
-        actions: [
-          PregoButtonsSolid(
-            label: loc.sesoriRetry,
-            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-            size: PregoButtonsSolidSize.md,
-            onPressed: () {
-              unawaited(context.read<SesoriHomeCubit>().refresh());
-              // The same outage may have failed the project list too.
-              unawaited(context.read<ProjectListCubit>().refreshIfFailed());
-            },
-          ),
-        ],
-      ),
-      SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
         setup: setup,
@@ -236,7 +260,7 @@ class const DesktopSesoriView({
         onOpenHarnessSettings: () => unawaited(openHarnessSettings()),
         onOpenSettings: onOpenSettings,
       ),
-      SesoriHomeChat(:final profile, :final counts) => _SesoriChat(
+      SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),
         profile: profile,
         counts: counts,
@@ -246,7 +270,12 @@ class const DesktopSesoriView({
         panelContent: panelContent,
       ),
     };
-    final chatState = state is SesoriHomeChat ? state : null;
+    // The shell leaves a lost bridge to this page, which keeps the chat
+    // while it is gone, so the recovery card docks under it.
+    final chatWithoutComputer =
+        surface is SesoriHomeSurfaceChat &&
+        context.select((ProjectListCubit cubit) => cubit.state is ProjectListBridgeDisconnected);
+    final chatState = surface is SesoriHomeSurfaceChat ? surface : null;
     final fade = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
     Widget switcher({required Widget child}) => AnimatedSwitcher(
       duration: fade,
@@ -278,7 +307,7 @@ class const DesktopSesoriView({
                     bar: _SesoriToolbar(
                       title: switcher(
                         child: switch (chatState) {
-                          SesoriHomeChat(:final profile) => _ProfileSwitcher(
+                          SesoriHomeSurfaceChat(:final profile) => _ProfileSwitcher(
                             key: const ValueKey("profile"),
                             profile: profile,
                             onNewProfile: onNewProfile,
@@ -288,7 +317,7 @@ class const DesktopSesoriView({
                       ),
                       trailing: switcher(
                         child: switch (chatState) {
-                          SesoriHomeChat(:final counts) => _PanelToggle(
+                          SesoriHomeSurfaceChat(:final counts) => _PanelToggle(
                             key: const ValueKey("toggle"),
                             autoHidden: autoHidden,
                             waiting: switch (counts) {
@@ -310,9 +339,10 @@ class const DesktopSesoriView({
                     ),
                   ),
                 ),
-                // Docked under the page rather than over it, so it never covers
-                // the composer. The lost-bridge pane shows its own.
-                if (!isDisconnected) const DesktopFileAccessCard(),
+                // Docked under the page rather than over it, so they never
+                // cover the composer.
+                if (chatWithoutComputer) const DesktopBridgeRecoveryCard(),
+                const DesktopFileAccessCard(),
               ],
             ),
           );

@@ -123,17 +123,17 @@ participates.
 - Signed-in launch opens Sesori's home (`/sesori`) on both apps (see
   [Sesori home and first run](sesori-home-and-first-run.md)). With no computer ever registered it shows the
   connect-a-computer onboarding instead, under the header's computer and Settings buttons, with pull to reconnect; a
-  registered computer that is offline shows its offline page.
+  registered computer that is offline shows its offline status inside Sesori's chat.
 - With no bridge, the phone's home leads with Sesori Desktop: the `sesori.com/desktop`
   address above "Send link to my computer" (share sheet) and "Copy link", both handing off
   `https://sesori.com/desktop/`. The explainer and support links follow, and the install/start commands sit
   behind a collapsed "Prefer the terminal?" disclosure; copy/share hand off the command unchanged. The desktop's
-  home instead offers supervised local bridge recovery (`DesktopDisconnectedPane`).
+  home instead offers supervised local bridge recovery (`DesktopDisconnectedStatus`) inside Sesori's chat.
 - With the target computer offline, the phone's home names the computer in the
   header's computer button label and in a
   "<name> is offline" heading when the name is known
-  ("Bridge offline" otherwise), with when it was last seen when that is known,
-  then the account's other online computers to switch to,
+  ("Bridge offline" otherwise), with when it was last seen when that is known, centred in Sesori's chat with Try
+  again and How to start it. That sheet lists the account's other online computers to switch to,
   and then how to start that computer's bridge above quiet explainer, install and help links. The
   instruction follows the bridge's registered kind: Sesori Desktop gets "Open Sesori Desktop on <name>." with
   no command box (it puts no `sesori-bridge` on PATH); the command-line bridge gets "Make sure the Bridge is
@@ -180,7 +180,7 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
 
 ## Failure Signals
 
-- The offline screen telling a Sesori Desktop computer to run `sesori-bridge` or
+- The How to start it sheet telling a Sesori Desktop computer to run `sesori-bridge` or
   offering it the CLI installers, or a missing or unrecognised bridge kind failing the bridge list instead of
   reading as unknown.
 - Splash doing network work, or routing a valid session to sign-in.

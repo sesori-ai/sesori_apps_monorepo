@@ -26,20 +26,32 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 ### Computer states
 
-- No computer connected wins over every other state. With no computer ever registered it shows the connect checklist;
-  otherwise the offline page for the selected computer (see [account-and-onboarding.md](account-and-onboarding.md) and
-  [bridge-connectivity.md](bridge-connectivity.md)). The computer switcher and Settings sit at the top, below the
-  status bar, the connection banner does not show, and pulling down reconnects.
-- Until the computer answers: "Waiting for your computer…". Reconnecting to the same computer keeps what it showed;
-  another computer, or none, starts over.
+- A signed-in launch opens Sesori's chat at once, on phone and desktop, with no full-screen wait
+  (`SesoriHomeSurface`). Until Sesori loads, the chat shows in place (`SesoriChatPlaceholder`): the header (titled
+  Sesori), the tab bar on the phone and the composer keep their shape from the first frame, and shimmer rows fill the
+  transcript; the live chat cross-fades in over them without moving the header, tab bar or composer. Taps on the
+  composer, the tabs or the header's Profiles, Agents and Calendar answer "Sesori's chat is still loading.". The
+  connection banner shows its usual states over the placeholder.
+- A registered computer that is offline shows in the same chat shape: the rows fade out and a centred status names the
+  computer ("<name> is offline", last seen when known) with "Sesori's chat picks up here once it's back.", Try again
+  (reconnects; spins and takes no second tap while it runs) and How to start it, a sheet with the start instructions,
+  other online computers and help (see [bridge-connectivity.md](bridge-connectivity.md)). Taps on the composer, tabs
+  and header answer "Your computer is offline. This works again once it's back.". The desktop shows its lost-bridge
+  status there instead (see [desktop-cockpit-shell.md](desktop-cockpit-shell.md)).
+- A chat already loaded stays when the computer goes offline; the connection banner (the desktop's pill and docked
+  recovery card) says so. Reconnecting to the same computer keeps what it showed; another computer, or none, starts
+  over in the placeholder.
+- With no computer ever registered the phone shows the connect checklist (see
+  [account-and-onboarding.md](account-and-onboarding.md)) under the computer switcher and Settings, without the
+  connection banner, and pulling down reconnects.
 - A bridge whose major version is below 2, or unreadable, gets "Update Sesori on this computer", naming its version,
   and How to update opens the bridge update sheet (desktop steps for a bridge Sesori Desktop bundles, command-line
   steps otherwise). The app does not call `GET /sesori` on it. `2.0.0-internal.<build>` passes. Once the same
   computer reconnects with an updated bridge, Sesori loads.
-- A failed first load shows "Couldn't load Sesori from your computer." with Try again, which reloads Sesori and a
-  failed project list. A failed reload keeps the Sesori already shown.
-- Loading, update and failure show the computer switcher and Settings in a header, so a phone can move to another
-  computer from there.
+- A failed first load shows "Couldn't load Sesori from your computer." with Try again inside the chat shape, which
+  reloads Sesori and a failed project list. A failed reload keeps the Sesori already shown.
+- Loading, offline, update and failure show the computer switcher and Settings in a header, so a phone can move to
+  another computer from there.
 
 ### First run
 
@@ -115,8 +127,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 | Level | Additional coverage |
 | --- | --- |
 | L1 Smoke | Client end to end on a headless iOS simulator against a 2.0 bridge already set up, representative plugin: after login the home opens the open profile's chat, a prompt gets a reply, and Questions and To-dos switch and back. |
-| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles, a connection dropped before the answer and forgotten adds), `sesori_home_cubit_test`, `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, first run, profile sheet, new profile) and `sesori_home_screen_test` (header in failure states, Try again, disconnected page, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals, `GET /sesori` waiting for an add to store its profile, and orchestrator repair. |
-| L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`), its busy and failed picks, the "now runs on" divider; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; a failed load and Try again; no computer ever paired, and a paired computer offline; badges updating live while another device files and answers items. |
+| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles, a connection dropped before the answer and forgotten adds), `sesori_home_cubit_test`, `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, first run, profile sheet, new profile) and `sesori_home_surface_test` (which surface each home and computer state shows); `sesori_chat_placeholder_test` (composer under the rows from the first frame, a tap saying why, status cross-fade); `sesori_home_screen_test` (launch placeholder and its cross-fade to the chat, taps answered while loading or offline, offline status with Try again and How to start it, header in failure states, Try again, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals, `GET /sesori` waiting for an add to store its profile, and orchestrator repair. |
+| L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`), its busy and failed picks, the "now runs on" divider; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; launch with the bridge running (placeholder, then the chat cross-fading in) and stopped (offline status in the chat, Try again after starting it); a failed load and Try again; no computer ever paired; badges updating live while another device files and answers items. |
 | L4 Extended | Kill the bridge during setup, then restart it: the home loads the kept profile and "Sesori is restarting…" turns into the chat once the bridge starts. Kill it during a new profile, or drop the connection after Use and before the bridge answers (also right after Use, while a dormant harness is still starting, then reconnect quickly): the screen shows the failure, and once the app reconnects and the bridge lists the kept profile, that profile opens and the screen closes; tapping Use again before then shows the failure again, or opens the kept profile once a load has listed it, and the Profiles sheet shows no second one (see Known Limitations for a same-named profile added elsewhere meanwhile). Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
 | L5 Full | No additional coverage. |
 
@@ -137,11 +149,13 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - A 1.x bridge shows anything other than the update page, or a 2.0 internal build is asked to update.
 - A second tap during setup starts another setup, or a retry after a failed add creates a second profile.
 - A failed reload replaces a loaded chat with the failure page, or a reconnect to the same computer flashes loading.
+- A launch shows a full-screen wait or offline page, the header, tab bar or composer jumps when the chat arrives, or a
+  loaded chat is replaced by the offline status when the computer drops.
 - Tab badges are missing after a reconnect, count another profile's items, or move the labels.
 - The ▾ dot or a sheet badge stays after the other profile's items are answered, or shows for the open profile.
 - The chat loses its scroll or draft on a tab switch, or the keyboard rises when the chat opens.
 - "Sesori is restarting…" stays after the bridge restarted, or blocks Questions and To-dos.
-- The computer switcher or Settings cannot be reached from a loading, update, failed or disconnected home.
+- The computer switcher or Settings cannot be reached from a loading, update, failed or offline home.
 - A tap during a setup or on a blocked control goes unanswered.
 - The first run's privacy note is missing, reworded, or says "nothing leaves your computer".
 
@@ -164,7 +178,9 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 
 - `client/app/lib/features/sesori/sesori_home_screen.dart`
 - `client/app/lib/features/sesori/sesori_new_profile_screen.dart`
-- `client/app/lib/features/sesori/onboarding/disconnected_computer_slivers.dart`
+- `client/app/lib/features/sesori/onboarding/connect_setup_slivers.dart`
+- `client/module_core/lib/src/cubits/sesori_home/sesori_home_surface.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_chat_placeholder.dart`
 - `client/app/lib/features/session_detail/session_detail_screen.dart` (`SesoriChatSession`)
 - `client/app/lib/core/routing/app_router.dart`
 - `client/module_app_ui/lib/src/features/sesori/sesori_home_chrome.dart`
@@ -187,7 +203,9 @@ than deleting a real one. Two bridges signed in to the same account share a brid
   `client/module_core/test/cubits/sesori_home/sesori_home_cubit_test.dart`,
   `client/module_core/test/cubits/profile_switcher/profile_switcher_cubit_test.dart`,
   `client/module_core/test/cubits/sesori_new_profile/sesori_new_profile_cubit_test.dart`,
+  `client/module_core/test/cubits/sesori_home/sesori_home_surface_test.dart`,
   `client/module_app_ui/test/features/sesori/sesori_home_widgets_test.dart`,
+  `client/module_app_ui/test/features/sesori/sesori_chat_placeholder_test.dart`,
   `client/app/test/features/sesori/sesori_home_screen_test.dart`,
   `client/app/integration_test/sesori_home_sim_test.dart`, `client/app/integration_test/sesori_profiles_sim_test.dart`,
   `bridge/app/test/bridge/services/sesori_setup_service_test.dart`

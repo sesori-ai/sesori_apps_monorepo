@@ -122,9 +122,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    // Sesori's chat names the offline computer; how to start it opens in a sheet.
+    await tester.tap(find.text("How to start it"));
+    await tester.pumpAndSettle();
     expect(find.text("Why is this needed?"), findsOneWidget);
     expect(find.text("Start the bridge"), findsNothing);
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   }
 
   group("the computer's name", () {
@@ -350,7 +353,7 @@ void main() {
     expect(installBoxY, greaterThan(expandedDisclosureY));
   });
 
-  testWidgets("the disconnected home's gear opens Settings, and a pull reconnects", (tester) async {
+  testWidgets("the offline chat's Try again reconnects, and its gear opens Settings", (tester) async {
     when(
       () => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
     ).thenAnswer((_) async => false);
@@ -383,7 +386,7 @@ void main() {
     await tester.pumpAndSettle();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 
-    await tester.fling(find.text("Why is this needed?"), const Offset(0, 400), 1000);
+    await tester.tap(find.text("Try again"));
     await tester.pumpAndSettle();
     verify(() => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout"))).called(1);
 

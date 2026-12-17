@@ -9,7 +9,7 @@ part of "bridge_onboarding.dart";
 /// carrying an "ⓘ" info popover. The disclosure follows the bridge-offline
 /// "Install commands" one ([BridgeOfflineView]). The "Need help?" support menu
 /// ([NeedHelpMenu]) closes the page below this body (see
-/// [DisconnectedComputerSlivers]).
+/// [ConnectSetupSlivers]).
 class const ConnectBridgeChecklist({super.key}) extends StatefulWidget {
   @override
   State<ConnectBridgeChecklist> createState() => _ConnectBridgeChecklistState();
