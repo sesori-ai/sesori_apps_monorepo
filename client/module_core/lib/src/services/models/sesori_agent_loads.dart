@@ -64,7 +64,8 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
   const factory missing() = SesoriAgentPageMissing;
 }
 
-/// A profile's calendar with the names of the agents that own its duties.
+/// A profile's calendar with the names of its agents that are not retired,
+/// which own its duties.
 @Freezed()
 abstract class SesoriProfileCalendar with _$SesoriProfileCalendar {
   const factory({

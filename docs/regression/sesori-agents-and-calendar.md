@@ -20,7 +20,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `GET /agents/:id/skills` and `GET /calendar?profile=<id>`; their bridge contract is in
   [Sesori MCP for agents](sesori-mcp.md). An agent page also reads the profile's watched pull requests.
 - Each screen follows the open profile: another profile opening clears it to loading and loads that profile's data
-  (the Calendar also clears its category and project filters). With no open profile nothing loads, and a load still
+  (the Calendar also clears its owner filter). With no open profile nothing loads, and a load still
   in flight for the old profile never lands. An agent page left open when its profile closes shows "This agent is gone."
 - Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
   refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
@@ -123,10 +123,13 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 ### Calendar
 
-- Filter chips ("All", each category in use, then each project in use with a folder icon and its folder name) filter
-  both the agenda and Checks. A category and a project can be chosen together, and a duty must match both; tapping a
-  chosen chip clears it and "All" clears both. A chosen category or project that disappears clears that filter.
-- Every duty row, here and in an agent's Recurring section, tags its category and each of its projects by folder name.
+- Owner chips ("All", "Sesori", then one per agent that is not retired, oldest first) filter both the agenda and
+  Checks to one owner's duties; "All" is chosen at first. A duty whose owner is not a current agent counts as Sesori's.
+  Tapping the chosen chip, or "All", shows everyone's again. A chosen agent that retires or disappears clears the
+  filter; a renamed one stays chosen under its new name. With no agents the chips are absent. Each chip answers taps
+  over at least 44 pt of height, though it looks smaller. No category filter, project filter or category chip exists.
+- Every duty row, here and in an agent's Recurring section, tags each of its projects by folder name, never its
+  category.
 - Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,
   owner (agent name, or Sesori, which also owns a retired agent's duties) and local time, with a short cadence tag
   (once, daily, weekdays, weekly, hourly or every N h). The span is the next 14 days from the bridge's now. Past fires
@@ -149,9 +152,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks, owner filter with retired and renamed agents). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Calendar owner chips and their 44 pt tap target; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, an agent with a merged clean worktree and a dirty one, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub; Remove the dirty worktree (its reason shows) and the merged one (its row closes). On macOS: the agent page in the panel's Agents tab and a chat message sheet's ⋯ Open opening the page. |
-| L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
+| L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen agent that retires or disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
 
 ## Exploration Guidance

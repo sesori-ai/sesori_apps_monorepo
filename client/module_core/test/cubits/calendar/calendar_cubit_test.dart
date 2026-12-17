@@ -138,87 +138,119 @@ void main() {
         ],
         checks: [_watch],
         agentNames: const {"seo": "SEO", "billing": "BILLING"},
-        categories: const ["Website", "Shop"],
-        category: null,
-        projects: const ["/work/sesori", "/work/shop", "/work/vespr"],
-        project: null,
+        owner: null,
       ),
     );
   });
 
-  test(
-    "shows only the chosen category's duties, and everything again once that category is gone, even if it returns",
-    () async {
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      cubit.selectCategory(category: "Website");
-      final filtered = cubit.state as CalendarLoaded;
-      expect(filtered.category, "Website");
-      expect(filtered.days, [
-        CalendarDay(
-          date: DateTime(2026, 12, 7),
-          fires: [CalendarFire(duty: _seoCheck, at: _mon9)],
-        ),
-      ]);
-      expect(filtered.checks, [_watch]);
-
-      when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
-        (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_deps], occurrences: const [])),
-      );
-      status.add(connectedStatus());
-      await pumpEventQueue();
-      expect((cubit.state as CalendarLoaded).category, isNull);
-
-      // The category coming back does not choose it again.
-      when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
-        (_) async =>
-            ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_seoCheck], occurrences: const [])),
-      );
-      status.add(connectedStatus());
-      await pumpEventQueue();
-      expect((cubit.state as CalendarLoaded).category, isNull);
-    },
-  );
-
-  test("shows only the duties that target the chosen project, and narrows a chosen category too", () async {
+  test("shows only the chosen agent's duties, and everyone's again", () async {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    cubit.selectProject(project: "/work/shop");
-    final byProject = cubit.state as CalendarLoaded;
-    expect(byProject.project, "/work/shop");
-    expect(byProject.days, [
+    cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "seo"));
+    final seo = cubit.state as CalendarLoaded;
+    expect(seo.owner, const CalendarOwner.agent(agentId: "seo"));
+    expect(seo.days, [
       CalendarDay(
         date: DateTime(2026, 12, 7),
-        fires: [CalendarFire(duty: _payments, at: _mon14)],
-      ),
-      CalendarDay(
-        date: DateTime(2026, 12, 8),
-        fires: [CalendarFire(duty: _payments, at: _tue14)],
+        fires: [CalendarFire(duty: _seoCheck, at: _mon9)],
       ),
     ]);
-    expect(byProject.checks, [_watch]);
+    expect(seo.checks, [_watch]);
 
-    cubit.selectCategory(category: "Website");
-    final both = cubit.state as CalendarLoaded;
-    expect(both.days, isEmpty);
-    expect(both.checks, [_watch]);
+    cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
+    final billing = cubit.state as CalendarLoaded;
+    expect(billing.days.expand((day) => day.fires).map((fire) => fire.duty), [_payments, _payments]);
+    expect(billing.checks, isEmpty);
 
-    cubit.showAll();
+    cubit.selectOwner(owner: null);
     final all = cubit.state as CalendarLoaded;
-    expect((all.category, all.project), (null, null));
+    expect(all.owner, isNull);
     expect(all.days, hasLength(3));
+    expect(all.checks, [_watch]);
+  });
 
-    // A project that went away clears its filter.
-    cubit.selectProject(project: "/work/vespr");
+  test("shows Sesori's duties, counting a duty whose owner is not a current agent as Sesori's", () async {
+    final orphan = calendarDuty(id: "orphan", owner: "retired", nextDueAt: null, label: null);
     when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
-      (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_seoCheck], occurrences: const [])),
+      (_) async => ApiResponse.success(
+        SesoriCalendar(
+          from: 0,
+          until: 100,
+          duties: [_seoCheck, _deps, orphan],
+          occurrences: [
+            _fire(duty: _seoCheck, at: _mon9),
+            _fire(duty: orphan, at: _mon14),
+            _fire(duty: _deps, at: _sun3),
+          ],
+        ),
+      ),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.selectOwner(owner: const CalendarOwner.sesori());
+    final sesori = cubit.state as CalendarLoaded;
+    expect(sesori.days.expand((day) => day.fires).map((fire) => fire.duty), [orphan, _deps]);
+    expect(sesori.checks, isEmpty);
+  });
+
+  test("shows everyone's duties again once the chosen agent is gone, even if it returns", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
+
+    when(
+      () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+    ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "seo", pause: null)]));
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    expect((cubit.state as CalendarLoaded).owner, isNull);
+
+    // The agent coming back does not choose it again.
+    when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async =>
+          ApiResponse.success([agentSummary(id: "seo", pause: null), agentSummary(id: "billing", pause: null)]),
     );
     status.add(connectedStatus());
     await pumpEventQueue();
-    expect((cubit.state as CalendarLoaded).project, isNull);
+    expect((cubit.state as CalendarLoaded).owner, isNull);
   });
+
+  test(
+    "leaves retired agents out, shows everyone's duties once the chosen one retires, and keeps it on a rename",
+    () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
+
+      // A rename keeps the agent chosen.
+      when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async => ApiResponse.success([
+          agentSummary(id: "seo", pause: null),
+          agentSummary(id: "billing", pause: null).copyWith(name: "Payments"),
+        ]),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      final renamed = cubit.state as CalendarLoaded;
+      expect(renamed.owner, const CalendarOwner.agent(agentId: "billing"));
+      expect(renamed.agentNames, const {"seo": "SEO", "billing": "Payments"});
+
+      // The bridge keeps a retired agent's row, with retiredAt set.
+      when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async => ApiResponse.success([
+          agentSummary(id: "seo", pause: null),
+          agentSummary(id: "billing", pause: null).copyWith(retiredAt: 1),
+        ]),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      final retired = cubit.state as CalendarLoaded;
+      expect(retired.owner, isNull);
+      expect(retired.agentNames, const {"seo": "SEO"});
+    },
+  );
 
   test("shows a failed first load until a refresh succeeds", () async {
     when(
@@ -245,8 +277,7 @@ void main() {
   test("starts over with every duty when another profile opens", () async {
     final cubit = createCubit();
     await pumpEventQueue();
-    cubit.selectCategory(category: "Shop");
-    cubit.selectProject(project: "/work/shop");
+    cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
 
     final states = <CalendarState>[];
     final subscription = cubit.stream.listen(states.add);
@@ -256,7 +287,7 @@ void main() {
 
     expect(states.first, const CalendarState.loading());
     final loaded = cubit.state as CalendarLoaded;
-    expect((loaded.category, loaded.project), (null, null));
+    expect(loaded.owner, isNull);
     verify(() => calendarRepository.loadCalendar(profileId: "work")).called(1);
   });
 }

@@ -334,7 +334,11 @@ class SesoriAgentsService({
       (SuccessResponse(data: final calendar), SuccessResponse(data: final agents)) => ApiResponse.success(
         SesoriProfileCalendar(
           calendar: calendar,
-          agentNames: {for (final agent in agents) agent.id: agent.name},
+          // A retired agent's duties went to another owner, so it owns none.
+          agentNames: {
+            for (final agent in agents)
+              if (agent.retiredAt == null) agent.id: agent.name,
+          },
         ),
       ),
       (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)) => ApiResponse.error(error),

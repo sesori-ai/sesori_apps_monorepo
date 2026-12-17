@@ -4879,16 +4879,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarAll => 'All';
 
   @override
-  String sesoriCalendarCategoryFilter(String name) {
-    return 'Category: $name';
-  }
-
-  @override
-  String sesoriCalendarProjectFilter(String name) {
-    return 'Project: $name';
-  }
-
-  @override
   String sesoriCalendarToday(String day) {
     return 'Today · $day';
   }

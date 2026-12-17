@@ -137,6 +137,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   v1.16 apps send `key_exchange` without `deviceKey`/`signature`; the bridge serves them an
   unsigned `ready` until the account refuses legacy clients. Once no supported app sends an
   unsigned exchange, reject every exchange without both fields as `invalidSignature`.
+- Duty categories (formerly labels): no app shows them since the calendar filters by owner
+  agent instead (calendar-agent-filter). Still stored and served: `sesori_duties.category`,
+  `SesoriDuty.category`, `DutyService`'s `categoryTooLong` check, the `category` argument of
+  `create_duty`/`update_duty`, `list_duties`' category lines and categories list, the playbook's
+  "Tag each duty with its category" line, and `SesoriCalendarDuty.category` on `GET /calendar`.
+  Remove them together, after checking that every supported app decodes a missing `category` as null.
 
 ## Client
 

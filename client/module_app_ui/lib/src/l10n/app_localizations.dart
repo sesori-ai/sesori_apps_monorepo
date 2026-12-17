@@ -8296,23 +8296,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{shared with 1 other agent} other{shared with {count} other agents}}'**
   String sesoriSkillSharedWith(int count);
 
-  /// Calendar chip that shows every duty.
+  /// Calendar chip that shows the duties of Sesori and every agent.
   ///
   /// In en, this message translates to:
   /// **'All'**
   String get sesoriCalendarAll;
-
-  /// Screen reader label of a Calendar chip that shows only one category's duties.
-  ///
-  /// In en, this message translates to:
-  /// **'Category: {name}'**
-  String sesoriCalendarCategoryFilter(String name);
-
-  /// Screen reader label of a Calendar chip that shows only the duties of one project folder.
-  ///
-  /// In en, this message translates to:
-  /// **'Project: {name}'**
-  String sesoriCalendarProjectFilter(String name);
 
   /// Calendar heading for today.
   ///

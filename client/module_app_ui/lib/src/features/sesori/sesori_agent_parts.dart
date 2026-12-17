@@ -66,26 +66,24 @@ String? sesoriDutyCadenceShort({required AppLocalizations loc, required SesoriDu
       SesoriDutyCadenceUnknown() => null,
     };
 
-/// A duty row's subtitle: [text], then the duty's category and projects as
-/// tags when it has any.
+/// A duty row's subtitle: [text], then the duty's projects as tags when it has
+/// any.
 class const SesoriDutySubtitle({super.key, required final String text, required final SesoriCalendarDuty duty})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final category = duty.category;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(text),
-        if (category != null || duty.projects.isNotEmpty)
+        if (duty.projects.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: PregoSpacing.xs),
             child: Wrap(
               spacing: PregoSpacing.xs,
               runSpacing: PregoSpacing.xs,
               children: [
-                if (category != null) PregoTag(label: category),
                 for (final project in duty.projects)
                   PregoTag(
                     icon: TablerRegular.folder,

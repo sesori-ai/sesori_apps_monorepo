@@ -640,7 +640,8 @@ void main() {
     );
     final duty = find.byKey(const Key("sesori-agent-duty-rankings"));
     expect(duty, findsOneWidget);
-    expect(find.descendant(of: duty, matching: find.widgetWithText(PregoTag, "Website")), findsOneWidget);
+    // A duty tags its projects, never its category.
+    expect(find.descendant(of: duty, matching: find.text("Website")), findsNothing);
     expect(find.descendant(of: duty, matching: find.widgetWithText(PregoTag, "sesori")), findsOneWidget);
     expect(find.textContaining("Checks every 15 min"), findsOneWidget);
     expect(find.byKey(const Key("sesori-agent-done-done")).hitTestable(), findsNothing);
@@ -1119,7 +1120,9 @@ void main() {
     expect(find.descendant(of: sheet, matching: find.text("Step 8 of tone")).hitTestable(), findsOneWidget);
   });
 
-  testWidgets("Calendar groups fires by day, lists checks apart, tags duties and filters them", (tester) async {
+  testWidgets("Calendar groups fires by day, lists checks apart, and tags duties with their projects only", (
+    tester,
+  ) async {
     final cubit = _MockCalendarCubit();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -1134,10 +1137,7 @@ void main() {
         ],
         checks: [_uptime],
         agentNames: const {"seo": "SEO"},
-        categories: const ["Website", "Shop"],
-        category: null,
-        projects: const ["/work/sesori"],
-        project: null,
+        owner: null,
       ),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
@@ -1146,17 +1146,80 @@ void main() {
     expect(find.textContaining("Tomorrow"), findsOneWidget);
     expect(find.byKey(Key("sesori-calendar-fire-rankings-${tomorrow9.millisecondsSinceEpoch}")), findsOneWidget);
     expect(find.byKey(const Key("sesori-calendar-check-uptime")), findsOneWidget);
-    // Each duty row tags its category and, by folder name, its projects.
+    // Each duty row tags its projects by folder name, never its category.
     final fire = find.byKey(Key("sesori-calendar-fire-rankings-${tomorrow9.millisecondsSinceEpoch}"));
-    expect(find.descendant(of: fire, matching: find.widgetWithText(PregoTag, "Website")), findsOneWidget);
     expect(find.descendant(of: fire, matching: find.widgetWithText(PregoTag, "sesori")), findsOneWidget);
+    expect(find.text("Website"), findsNothing);
+  });
 
-    await tester.tap(find.byKey(const Key("sesori-calendar-category-Shop")));
-    verify(() => cubit.selectCategory(category: "Shop")).called(1);
-    await tester.tap(find.byKey(const Key("sesori-calendar-project-/work/sesori")));
-    verify(() => cubit.selectProject(project: "/work/sesori")).called(1);
+  testWidgets("Calendar offers All, Sesori and a chip per agent, All chosen at first, and filters by owner", (
+    tester,
+  ) async {
+    final cubit = _MockCalendarCubit();
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: const [],
+        checks: [_uptime],
+        agentNames: const {"seo": "SEO", "billing": "Billing"},
+        owner: null,
+      ),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    bool? isSelected(String key) => tester
+        .widget<Semantics>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(Semantics)).first)
+        .properties
+        .selected;
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-calendar-owner-sesori")), matching: find.text("Sesori")),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-calendar-owner-seo")), matching: find.text("SEO")),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-calendar-owner-billing")), matching: find.text("Billing")),
+      findsOneWidget,
+    );
+    expect(isSelected("sesori-calendar-filter-all"), isTrue);
+    expect(isSelected("sesori-calendar-owner-sesori"), isFalse);
+    expect(isSelected("sesori-calendar-owner-seo"), isFalse);
+
+    await tester.tap(find.byKey(const Key("sesori-calendar-owner-seo")));
+    verify(() => cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "seo"))).called(1);
+    await tester.tap(find.byKey(const Key("sesori-calendar-owner-sesori")));
+    verify(() => cubit.selectOwner(owner: const CalendarOwner.sesori())).called(1);
     await tester.tap(find.byKey(const Key("sesori-calendar-filter-all")));
-    verify(cubit.showAll).called(1);
+    verify(() => cubit.selectOwner(owner: null)).called(1);
+  });
+
+  testWidgets("a Calendar chip answers a tap 21 pt above or below its centre", (tester) async {
+    final cubit = _MockCalendarCubit();
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(days: const [], checks: [_uptime], agentNames: const {"seo": "SEO"}, owner: null),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    final chip = find.byKey(const Key("sesori-calendar-owner-seo"));
+    expect(tester.getSize(chip).height, greaterThanOrEqualTo(44));
+    await tester.tapAt(tester.getCenter(chip) + const Offset(0, 21));
+    await tester.tapAt(tester.getCenter(chip) - const Offset(0, 21));
+    verify(() => cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "seo"))).called(2);
+  });
+
+  testWidgets("Calendar shows no owner chips while every duty is Sesori's", (tester) async {
+    final cubit = _MockCalendarCubit();
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(days: const [], checks: [_uptime], agentNames: const {}, owner: null),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("sesori-calendar-filter-all")), findsNothing);
+    expect(find.byKey(const Key("sesori-calendar-owner-sesori")), findsNothing);
   });
 
   testWidgets("a duty's long project name ends in an ellipsis instead of overflowing its row", (tester) async {
@@ -1172,10 +1235,7 @@ void main() {
         days: const [],
         checks: [long],
         agentNames: const {"seo": "SEO"},
-        categories: const [],
-        category: null,
-        projects: const [],
-        project: null,
+        owner: null,
       ),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
@@ -1185,30 +1245,21 @@ void main() {
     expect(find.byKey(const Key("sesori-calendar-check-long")), findsOneWidget);
   });
 
-  testWidgets("tapping the Calendar's chosen category or project clears it", (tester) async {
+  testWidgets("tapping the Calendar's chosen owner shows everyone's duties again", (tester) async {
     final cubit = _MockCalendarCubit();
     when(() => cubit.state).thenReturn(
       CalendarState.loaded(
         days: const [],
         checks: [_uptime],
         agentNames: const {"seo": "SEO"},
-        categories: const ["Website"],
-        category: "Website",
-        projects: const ["/work/sesori"],
-        project: "/work/sesori",
+        owner: const CalendarOwner.agent(agentId: "seo"),
       ),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
     await tester.pumpAndSettle();
 
-    // A screen reader hears which kind of filter a chip is.
-    expect(find.bySemanticsLabel("Category: Website"), findsOneWidget);
-    expect(find.bySemanticsLabel("Project: sesori"), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key("sesori-calendar-category-Website")));
-    verify(() => cubit.selectCategory(category: null)).called(1);
-    await tester.tap(find.byKey(const Key("sesori-calendar-project-/work/sesori")));
-    verify(() => cubit.selectProject(project: null)).called(1);
+    await tester.tap(find.byKey(const Key("sesori-calendar-owner-seo")));
+    verify(() => cubit.selectOwner(owner: null)).called(1);
   });
 
   testWidgets("on a desktop page the calendar's chips show the hand and still filter, and its duties are selectable", (
@@ -1226,11 +1277,8 @@ void main() {
           ),
         ],
         checks: [_uptime],
-        agentNames: const {"seo": "SEO"},
-        categories: const ["Website", "Shop"],
-        category: null,
-        projects: const ["/work/sesori"],
-        project: null,
+        agentNames: const {"seo": "SEO", "billing": "Billing"},
+        owner: null,
       ),
     );
     // As the desktop shell shows every page: inside one page selection area.
@@ -1244,15 +1292,15 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    final shop = tester.getCenter(find.byKey(const Key("sesori-calendar-category-Shop")));
-    await mouse.moveTo(shop);
+    final billing = tester.getCenter(find.byKey(const Key("sesori-calendar-owner-billing")));
+    await mouse.moveTo(billing);
     await tester.pump();
     expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
 
-    await mouse.down(shop);
+    await mouse.down(billing);
     await mouse.up();
     await tester.pump();
-    verify(() => cubit.selectCategory(category: "Shop")).called(1);
+    verify(() => cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"))).called(1);
 
     // The duties' text is the page's to select and copy; the chips are not.
     final page = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
@@ -1261,7 +1309,7 @@ void main() {
     final selected = page.selectedText ?? "";
     expect(selected, contains("Duty rankings"));
     expect(selected, contains("Duty uptime"));
-    expect(selected, isNot(contains("Shop")));
+    expect(selected, isNot(contains("Billing")));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets("a pull to refresh of the agents that fails while they show says so", (tester) async {
@@ -1302,10 +1350,7 @@ void main() {
         days: const [],
         checks: [_uptime],
         agentNames: const {"seo": "SEO"},
-        categories: const [],
-        category: null,
-        projects: const [],
-        project: null,
+        owner: null,
       ),
     );
     when(cubit.refresh).thenAnswer((_) async => false);
