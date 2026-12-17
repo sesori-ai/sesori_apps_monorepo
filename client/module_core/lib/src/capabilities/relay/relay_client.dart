@@ -237,7 +237,7 @@ class RelayClient._({
         ),
       );
       if (_disposed) return;
-      _firstBinaryMessage = Completer<Uint8List>();
+      _firstBinaryMessage = _newHandshakeCompleter();
 
       // Auth token is sent before E2EE is established. This is intentional:
       // the relay requires a valid JWT to authenticate the WebSocket connection
@@ -273,7 +273,7 @@ class RelayClient._({
         // Resume failed (rekey_required or decryption error). The record stays:
         // it pins the bridge until a verified handshake replaces it. Reset the
         // completer so the key exchange can capture the bridge's response.
-        _firstBinaryMessage = Completer<Uint8List>();
+        _firstBinaryMessage = _newHandshakeCompleter();
       }
 
       await _performKeyExchange();
@@ -309,6 +309,16 @@ class RelayClient._({
       _connectionState = RelayClientConnectionState.disconnected;
       rethrow;
     }
+  }
+
+  /// A completer for the next handshake frame. The socket can fail it before
+  /// anything awaits it (while the room key is read, or the device key is
+  /// enrolled), so its future is marked handled up front; the later awaits
+  /// still receive the error.
+  Completer<Uint8List> _newHandshakeCompleter() {
+    final completer = Completer<Uint8List>();
+    completer.future.ignore();
+    return completer;
   }
 
   /// Tries to resume the session with [roomKeyBytes]. Returns true if the
@@ -379,7 +389,7 @@ class RelayClient._({
       await _runKeyExchange(forceEnrollment: false);
     } on _UnknownDeviceKey {
       logw("Bridge does not know this device key; enrolling it again and retrying the key exchange");
-      _firstBinaryMessage = Completer<Uint8List>();
+      _firstBinaryMessage = _newHandshakeCompleter();
       try {
         await _runKeyExchange(forceEnrollment: true);
       } on _UnknownDeviceKey {
@@ -403,11 +413,6 @@ class RelayClient._({
     if (completer == null) {
       throw StateError("Binary message completer is null — connection was lost before key exchange");
     }
-    // Signing may first enroll the device key over the network. A relay notice
-    // can fail the completer meanwhile; it is awaited below, so mark it handled
-    // now instead of surfacing an uncaught error.
-    completer.future.ignore();
-
     final localKeyPair = await _cryptoService.generateKeyPair();
     final localPublicKey = await localKeyPair.extractPublicKey();
     final device = await _deviceSigner.signKeyExchange(
