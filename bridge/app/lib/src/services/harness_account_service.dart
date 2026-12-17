@@ -116,6 +116,13 @@ class HarnessAccountService({
     return await _repository.countUnarchivedSessions(accountId: accountId);
   }
 
+  /// Names [pluginId]'s account [accountId] [label]. Only the name changes:
+  /// its login and the sessions on it stay as they are.
+  Future<void> renameAccount({required String pluginId, required String accountId, required String label}) async {
+    await requireAccount(pluginId: pluginId, accountId: accountId);
+    await _repository.rename(accountId: accountId, label: label);
+  }
+
   /// Removes [accountId] from [pluginId]. The plugin forgets its secret
   /// first, so a failure never leaves a secret without its account; this is
   /// refused while the account is signing in. Its

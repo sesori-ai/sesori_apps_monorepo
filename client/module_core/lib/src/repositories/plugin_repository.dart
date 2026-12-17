@@ -71,6 +71,18 @@ class PluginRepository({required final PluginApi _api}) {
     };
   }
 
+  /// Names the account [label]; answers why it could not, or null once renamed.
+  Future<ApiError?> renameAccount({required String pluginId, required String accountId, required String label}) async {
+    return switch (await _api.renameAccount(
+      pluginId: pluginId,
+      accountId: accountId,
+      request: RenameHarnessAccountRequest(label: label),
+    )) {
+      SuccessResponse() => null,
+      ErrorResponse(:final error) => error,
+    };
+  }
+
   /// How many unarchived sessions use the account, or null when that is
   /// unknown, including on bridges older than the count route (404).
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) async {

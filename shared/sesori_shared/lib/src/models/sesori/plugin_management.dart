@@ -296,6 +296,17 @@ sealed class AddHarnessAccountRequest with _$AddHarnessAccountRequest {
   factory fromJson(Map<String, dynamic> json) => _$AddHarnessAccountRequestFromJson(json);
 }
 
+/// Body of `PATCH /plugin/:id/accounts/:accountId`, which renames an added
+/// account. [label] is trimmed, non-empty and at most
+/// [AddHarnessAccountRequest.maxLabelLength] characters.
+// COMPATIBILITY 2026-12-17 (v2.0.0): new route; an older bridge answers 404.
+@Freezed(fromJson: true, toJson: true, copyWith: false, equal: false, toStringOverride: false)
+sealed class RenameHarnessAccountRequest with _$RenameHarnessAccountRequest {
+  const factory({required String label}) = _RenameHarnessAccountRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$RenameHarnessAccountRequestFromJson(json);
+}
+
 @Freezed(
   unionKey: "type",
   fallbackUnion: "unknown",

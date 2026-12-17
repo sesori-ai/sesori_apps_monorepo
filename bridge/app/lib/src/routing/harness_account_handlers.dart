@@ -78,6 +78,37 @@ class DeleteHarnessAccountHandler({required final HarnessAccountService _harness
   }
 }
 
+/// Handles `PATCH /plugin/:id/accounts/:accountId`: renames an added harness
+/// account.
+class PatchHarnessAccountHandler({required final HarnessAccountService _harnessAccountService})
+    extends RequestHandlerBase {
+  this : super(method: HttpMethod.patch, path: "/plugin/:id/accounts/:accountId");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async {
+    final pluginId = targetParams.pathParams["id"];
+    final accountId = targetParams.pathParams["accountId"];
+    if (pluginId == null || accountId == null) {
+      return buildErrorResponse(request: request, status: 400, message: "plugin id and account id are required");
+    }
+    final String label;
+    try {
+      label = RenameHarnessAccountRequest.fromJson(jsonDecodeMap(request.body ?? "{}")).label.trim();
+    } on Object catch (error, stackTrace) {
+      Log.w("PATCH ${request.path}: invalid rename account body", error, stackTrace);
+      return buildErrorResponse(request: request, status: 400, message: "invalid rename account body");
+    }
+    if (label.isEmpty || label.length > AddHarnessAccountRequest.maxLabelLength) {
+      return buildErrorResponse(request: request, status: 400, message: "invalid account label");
+    }
+    await _harnessAccountService.renameAccount(pluginId: pluginId, accountId: accountId, label: label);
+    return buildOkJsonResponse(request: request, body: const SuccessEmptyResponse());
+  }
+}
+
 /// Handles `GET /plugin/:id/accounts/:accountId/sessions/count`: how many
 /// sessions that are not archived run on an added harness account.
 class GetHarnessAccountSessionCountHandler({required final HarnessAccountService _harnessAccountService})

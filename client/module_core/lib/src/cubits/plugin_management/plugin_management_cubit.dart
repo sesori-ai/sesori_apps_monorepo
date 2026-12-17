@@ -315,6 +315,15 @@ class PluginManagementCubit({
     );
   }
 
+  /// Renames an added account and answers whether it was. Only its name
+  /// changes, so it runs beside a sign-in or a harness action. The new name
+  /// arrives with the next management snapshot.
+  Future<bool> renameAccount({required String pluginId, required String accountId, required String label}) async {
+    final error = await _service.renameAccount(pluginId: pluginId, accountId: accountId, label: label);
+    if (error != null) logw("Couldn't rename a harness account", error);
+    return error == null;
+  }
+
   /// How many unarchived sessions use the account, or null when unknown.
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
       _service.countAccountSessions(pluginId: pluginId, accountId: accountId);

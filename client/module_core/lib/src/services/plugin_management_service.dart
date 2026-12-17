@@ -314,6 +314,9 @@ class PluginManagementService({
   Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) =>
       _pluginRepository.removeAccount(pluginId: pluginId, accountId: accountId);
 
+  Future<ApiError?> renameAccount({required String pluginId, required String accountId, required String label}) =>
+      _pluginRepository.renameAccount(pluginId: pluginId, accountId: accountId, label: label);
+
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
       _pluginRepository.countAccountSessions(pluginId: pluginId, accountId: accountId);
 

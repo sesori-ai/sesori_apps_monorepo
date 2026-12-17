@@ -56,4 +56,8 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
   Future<void> delete({required String accountId}) async {
     await _dao.deleteAccount(id: accountId);
   }
+
+  /// Names [accountId] [label].
+  Future<void> rename({required String accountId, required String label}) =>
+      _dao.updateLabel(id: accountId, label: label);
 }

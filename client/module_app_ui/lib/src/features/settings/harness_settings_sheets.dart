@@ -848,10 +848,21 @@ Future<void> _addAccount({
   required String pluginId,
   required HarnessAccountDefaultName? defaultName,
 }) async {
+  final loc = context.loc;
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
-    title: context.loc.harnessAccountsAdd,
-    builder: (_) => _AddAccountSheet(defaultName: defaultName),
+    title: loc.harnessAccountsAdd,
+    builder: (_) => _AccountNameSheet(
+      // The hint names what the bridge calls an unnamed account.
+      hintText: switch (defaultName) {
+        HarnessAccountDefaultName.accountEmail => loc.harnessAccountsNameHintEmail,
+        HarnessAccountDefaultName.numbered => loc.harnessAccountsNameHintNumbered,
+        HarnessAccountDefaultName.unknown || null => null,
+      },
+      initialName: "",
+      actionKey: const Key("harness_account_add_sign_in"),
+      actionLabel: loc.harnessAccountsAddSignIn,
+    ),
   );
   if (label == null) return;
   final trimmed = label.trim();
@@ -861,13 +872,49 @@ Future<void> _addAccount({
   );
 }
 
-class const _AddAccountSheet({required final HarnessAccountDefaultName? defaultName}) extends StatefulWidget {
-  @override
-  State<_AddAccountSheet> createState() => _AddAccountSheetState();
+/// Asks for the account's new name, then renames it. An empty or unchanged
+/// name keeps the one it has.
+Future<void> _renameAccount({
+  required BuildContext context,
+  required PluginManagementCubit cubit,
+  required String pluginId,
+  required HarnessAccountSummary account,
+}) async {
+  final loc = context.loc;
+  final label = await showPregoModal<String>(
+    context: _flowPresentationContext(context: context),
+    title: loc.harnessAccountsRenameTitle,
+    builder: (_) => _AccountNameSheet(
+      hintText: null,
+      initialName: account.label,
+      actionKey: const Key("harness_account_rename_save"),
+      actionLabel: loc.harnessAccountsRenameSave,
+    ),
+  );
+  final trimmed = label?.trim();
+  if (trimmed == null || trimmed.isEmpty || trimmed == account.label) return;
+  final renamed = await cubit.renameAccount(pluginId: pluginId, accountId: account.id, label: trimmed);
+  if (renamed || !context.mounted) return;
+  PregoPopupAlertPresenter.of(context).show(
+    title: loc.harnessAccountsRenameFailed,
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  );
 }
 
-class _AddAccountSheetState() extends State<_AddAccountSheet> {
-  final TextEditingController _controller = TextEditingController();
+/// One Name field and the button that answers it, for adding or renaming an
+/// account.
+class const _AccountNameSheet({
+  required final String? hintText,
+  required final String initialName,
+  required final Key actionKey,
+  required final String actionLabel,
+}) extends StatefulWidget {
+  @override
+  State<_AccountNameSheet> createState() => _AccountNameSheetState();
+}
+
+class _AccountNameSheetState() extends State<_AccountNameSheet> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initialName);
 
   @override
   void dispose() {
@@ -877,7 +924,6 @@ class _AddAccountSheetState() extends State<_AddAccountSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final loc = context.loc;
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
       child: Column(
@@ -887,13 +933,8 @@ class _AddAccountSheetState() extends State<_AddAccountSheet> {
           PregoInputField(
             key: const Key("harness_account_name_field"),
             controller: _controller,
-            label: loc.harnessAccountsNameLabel,
-            // The hint names what the bridge calls an unnamed account.
-            hintText: switch (widget.defaultName) {
-              HarnessAccountDefaultName.accountEmail => loc.harnessAccountsNameHintEmail,
-              HarnessAccountDefaultName.numbered => loc.harnessAccountsNameHintNumbered,
-              HarnessAccountDefaultName.unknown || null => null,
-            },
+            label: context.loc.harnessAccountsNameLabel,
+            hintText: widget.hintText,
             autofocus: true,
             autocorrect: false,
             textInputAction: TextInputAction.done,
@@ -902,8 +943,8 @@ class _AddAccountSheetState() extends State<_AddAccountSheet> {
           ),
           const SizedBox(height: PregoSpacing.x2l),
           PregoButtonsSolid(
-            key: const Key("harness_account_add_sign_in"),
-            label: loc.harnessAccountsAddSignIn,
+            key: widget.actionKey,
+            label: widget.actionLabel,
             hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,

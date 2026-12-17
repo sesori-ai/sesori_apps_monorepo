@@ -72,6 +72,18 @@ class PluginApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  Future<ApiResponse<SuccessEmptyResponse>> renameAccount({
+    required String pluginId,
+    required String accountId,
+    required RenameHarnessAccountRequest request,
+  }) {
+    return _client.patch(
+      "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}",
+      body: request.toJson(),
+      fromJson: SuccessEmptyResponse.fromJson,
+    );
+  }
+
   Future<ApiResponse<SuccessEmptyResponse>> removeAccount({required String pluginId, required String accountId}) {
     return _client.delete(
       "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}",

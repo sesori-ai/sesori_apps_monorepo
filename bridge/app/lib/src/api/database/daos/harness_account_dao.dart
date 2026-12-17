@@ -50,4 +50,10 @@ class HarnessAccountDao({required AppDatabase database})
   Future<void> deleteAccount({required String id}) async {
     await (delete(harnessAccountsTable)..where((table) => table.id.equals(id))).go();
   }
+
+  Future<void> updateLabel({required String id, required String label}) async {
+    await (update(harnessAccountsTable)..where((table) => table.id.equals(id))).write(
+      HarnessAccountsTableCompanion(label: Value(label)),
+    );
+  }
 }
