@@ -90,10 +90,12 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    this plan.
 2. 🌿 **Halo field and motion tokens in Prego.** `PregoHaloField`: the
    background shader (ink navy veil and grain in dark, cool paper wash in
-   light), a `flare` input for arrivals, and a `settle` input that eases it
-   exactly into a target surface colour (`bgSurface1` dark, `bgSecondary`
-   light) so the hand-off has no flash; reduced motion freezes it to a still
-   frame. `PregoMotion` tokens (quick 200, standard 360, gentle 600, slow
+   light), an `arrived` input that flares the veil once for arrivals, a
+   `presenceAt` input where the ring's light spills onto the field, and a
+   `settled` input that eases it exactly into a target surface colour
+   (`bgSurface1` dark, `bgSecondary` light) so the hand-off has no flash, then
+   stops drawing frames; reduced motion freezes it to a still frame.
+   `PregoMotion` tokens (quick 200, standard 360, gentle 600, slow
    900 ms; emphasized, standard and exit curves); `PregoPresence` moves its
    curve onto the token. Catalog entries and tests. `module_prego` only. The
    paced label → headline → body → actions entrance (`PregoStagger`) is not
@@ -168,7 +170,11 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    (the never-paired surface turning into the first-run surface), with no new
    listener in the view. Files: the onboarding
    folder as it is after LSTC, `bridge_install.dart`, l10n. Updates
-   `account-and-onboarding.md`.
+   `account-and-onboarding.md`. Verification: a retained scroll child that
+   changes size without scrolling (for example rotation, 740→360 px tall at
+   y=430) can leave the ring's visibility stale until the next scroll. Check
+   this on the connect screen. If it reproduces, rerun the post-frame
+   visibility check on metrics changes (`didChangeMetrics` / a size change).
 7. 🌿 **"Email me the link" (after steps 4 deployed and 6).** Secondary action
    on the connect screen; inline confirmation names the address; a refused or
    capped send says why (no swallowed tap). `DesktopLinkEmailApi` (on

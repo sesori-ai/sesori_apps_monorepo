@@ -4,6 +4,7 @@ import "package:widgetbook/widgetbook.dart";
 import "src/prego_button_catalog.dart";
 import "src/prego_catalog_theme.dart";
 import "src/prego_detent_sheet_catalog.dart";
+import "src/prego_halo_field_catalog.dart";
 import "src/prego_presence_catalog.dart";
 
 void main() {
@@ -31,6 +32,7 @@ class const DesignCatalogApp({super.key}) extends StatelessWidget {
             buildPregoSolidButtonComponent(),
             buildPregoDetentSheetComponent(),
             buildPregoPresenceComponent(),
+            buildPregoHaloFieldComponent(),
           ],
         ),
       ],

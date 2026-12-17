@@ -264,6 +264,19 @@
           "description": "Sesori's Halo ring at a chosen size: resting breathes, waiting sends a comet round the ring, and switching to arrived flashes and sends one ripple out. Check both themes and reduced motion, which holds a still frame."
         }
       ]
+    },
+    {
+      "id": "prego-halo-field",
+      "name": "PregoHaloField",
+      "source": "client/module_prego/lib/components/surfaces/prego_halo_field.dart",
+      "scenarioCount": 1,
+      "scenarios": [
+        {
+          "id": "halo-field-arrival-hand-off",
+          "name": "Arrival and hand-off",
+          "description": "Halo's full-screen background behind the presence: the veil drifts slowly and the ring's light spills around it; switching Arrived on flares it once as the ring arrives, and switching Settled on eases the whole field into the chat's surface with no flash. Check both themes and reduced motion, which holds a still frame."
+        }
+      ]
     }
   ]
 }

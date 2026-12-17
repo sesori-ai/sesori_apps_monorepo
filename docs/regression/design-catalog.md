@@ -16,7 +16,7 @@ a static Flutter Web application.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: validate unique scenario identifiers, production-valid button combinations, manifest parity, navigation coverage, rendering of every curated state, the detent sheet use case opening its sheet, and the presence preview rendering in both themes; `PregoPresence` widget tests cover loading, motion, reduced motion, hidden routes and semantics. |
+| L1 Smoke | Automated: validate unique scenario identifiers, production-valid button combinations, manifest parity, navigation coverage, rendering of every curated state, the detent sheet use case opening its sheet, the presence and Halo field previews rendering in both themes; `PregoPresence` and `PregoHaloField` widget tests cover loading, motion, reduced motion, hidden routes, the field's settle and semantics. |
 | L2 Routine | Client end to end: build the release web catalog and interact with the solid-button playground, light/dark themes, iOS/Android viewports, enabled clicks, disabled/loading states, and the all-states matrix in a browser. On a headless iOS simulator, the detent sheet's drag, scroll, keyboard, dismissal, and screen-reader behavior match Exploration Guidance. |
 | L3 Release | Packaged or external: once private PR previews are enabled, verify a trusted same-repository PR receives an Access-protected interactive preview without production credentials, services, data, or analytics. |
 | L4 Extended | No additional coverage. |
@@ -47,6 +47,13 @@ a static Flutter Web application.
   splash size; the line stays sharp and the glow is never clipped. Under
   reduced motion each phase holds a still frame (a partial comet while
   waiting, a held glow once arrived).
+- In **Prego → Halo field → Arrival and hand-off**, the veil drifts slowly in
+  the upper part (ink navy with grain in dark, a pale cool wash on paper in
+  light), and the ring's light spills softly around it. Switching Arrived on flares the veil once with the ring's arrival;
+  switching Settled on eases the whole field into the chat's surface
+  (`#141414` dark, `#FCFCFC` light) with no flash or banding at the end, and
+  the field then stops drawing frames. Under reduced motion the field holds a
+  still frame and never flares; the settle still dissolves.
 - Confirm `web/catalog_manifest.json` changes only after the typed registry is
   intentionally changed and regenerated.
 
@@ -61,3 +68,6 @@ a static Flutter Web application.
 - `client/design_catalog/lib/src/prego_presence_catalog.dart`
 - `client/module_prego/lib/components/presence/prego_presence.dart`
 - `client/module_prego/shaders/prego_presence.frag`
+- `client/design_catalog/lib/src/prego_halo_field_catalog.dart`
+- `client/module_prego/lib/components/surfaces/prego_halo_field.dart`
+- `client/module_prego/shaders/prego_halo_field.frag`

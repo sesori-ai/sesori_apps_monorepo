@@ -8,6 +8,7 @@ import "package:flutter/foundation.dart";
 import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
 
+import "../../motion/prego_motion.dart";
 import "../../motion/prego_reduced_motion.dart";
 import "../../theme/prego_theme.dart";
 
@@ -57,7 +58,6 @@ class _PregoPresenceState()
     extends State<PregoPresence>
     with TickerProviderStateMixin, WidgetsBindingObserver, PregoReducedMotionStateMixin {
   static const _igniteDuration = Duration(milliseconds: 1400);
-  static const _phaseDuration = Duration(milliseconds: 600);
 
   /// The frame held under reduced motion: the comet a third of the way round.
   static const _stillTime = 1.35;
@@ -87,8 +87,8 @@ class _PregoPresenceState()
     super.initState();
     _clock = createTicker((elapsed) => _time.value = _timeAtStart + elapsed.inMicroseconds / 1e6);
     _ignite = AnimationController(vsync: this, duration: _igniteDuration);
-    _listen = AnimationController(vsync: this, duration: _phaseDuration, value: _listenTarget);
-    _arrive = AnimationController(vsync: this, duration: _phaseDuration, value: _arriveTarget);
+    _listen = AnimationController(vsync: this, duration: PregoMotion.gentle, value: _listenTarget);
+    _arrive = AnimationController(vsync: this, duration: PregoMotion.gentle, value: _arriveTarget);
     _arrival = AnimationController(vsync: this, duration: _PresencePainter.arrivalDuration, value: 1);
     final program = _program;
     if (program != null) {
@@ -177,8 +177,8 @@ class _PregoPresenceState()
       _arrive.value = _arriveTarget;
       return;
     }
-    _listen.animateTo(_listenTarget, curve: _PresencePainter.emphasized);
-    _arrive.animateTo(_arriveTarget, curve: _PresencePainter.emphasized);
+    _listen.animateTo(_listenTarget, curve: PregoMotion.emphasizedCurve);
+    _arrive.animateTo(_arriveTarget, curve: PregoMotion.emphasizedCurve);
     if (widget.phase == .arrived) _arrival.forward(from: 0);
   }
 
@@ -243,9 +243,6 @@ class _PresencePainter({
   static const arrivalDuration = Duration(milliseconds: 1800);
   static const _flashSeconds = 1.4;
 
-  /// The emphasized-decelerate curve every Halo move lands on.
-  static const emphasized = Cubic(0.05, 0.7, 0.1, 1);
-
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -266,7 +263,7 @@ class _PresencePainter({
       time.value,
       if (light) 1.0 else 0.0,
       1 / (size.width / 2 * devicePixelRatio),
-      emphasized.transform(ignite.value),
+      PregoMotion.emphasizedCurve.transform(ignite.value),
       listen.value,
       arrive.value,
       flash,
