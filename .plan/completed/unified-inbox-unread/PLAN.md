@@ -119,6 +119,14 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   cues, badge, menu and Snoozed group (step 2 adds its own part), run the verification
   below, record it in `TRACKER.md`, and move the plan to `.plan/completed/unified-inbox-unread/`.
 - Complexity: ⚙️.
+- As built:
+  - Snoozed rows say a clock time ("Back at 15:30", "Back tomorrow 9:00", "Back Mon 9:00", "Back Jan 4 9:00")
+    rather than "Back in 1h": a relative time goes stale without a ticking rebuild.
+  - Snoozed rows keep the menu, without Mark as unread, so a snooze can be moved. The Snoozed fold is stored per
+    profile like Answered and Closed (a third `InboxSettledSection`).
+  - The cubit takes a `ClockProvider`; `InboxSnoozeChoice.until` is a pure function of it.
+  - A refused change rolls back only if the row still shows it, then reloads, so a failed reload can't leave it wrong.
+  - Analytics: none. A snooze choice answers no open product question yet.
 
 ## Verification
 
