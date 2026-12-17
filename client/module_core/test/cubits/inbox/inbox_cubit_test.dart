@@ -1011,6 +1011,60 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "read")), isFalse);
     });
+
+    // Opening the To-do reads it outside the one-change guard, so a snooze
+    // can overlap that read; each failure must undo only its own field.
+    for (final (name, readSettlesFirst, readFails) in [
+      ("the read fails, then the snooze", true, true),
+      ("the snooze fails, then the read", false, true),
+      ("only the snooze fails", true, false),
+    ]) {
+      test("a snooze overlapping the read of opening the item never stays shown unsaved: $name", () async {
+        final read = Completer<ApiResponse<SuccessEmptyResponse>>();
+        final snooze = Completer<ApiResponse<SuccessEmptyResponse>>();
+        when(
+          () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        ).thenAnswer((_) => read.future);
+        when(
+          () => inboxRepository.snooze(
+            kind: any(named: "kind"),
+            id: any(named: "id"),
+            until: any(named: "until"),
+          ),
+        ).thenAnswer((_) => snooze.future);
+        final cubit = createCubit();
+        await pumpEventQueue();
+        when(
+          () => inboxRepository.loadInbox(profileId: any(named: "profileId")),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+        final reading = cubit.markTodoRead(todoId: "high");
+        final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "high");
+        final snoozing = cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour);
+        expect(ids((cubit.state as InboxLoaded).snoozedItems), ["snoozed", "high"]);
+
+        final readResult = readFails ? ApiResponse<SuccessEmptyResponse>.error(ApiError.generic()) : null;
+        void settleRead() => read.complete(readResult ?? ApiResponse.success(const SuccessEmptyResponse()));
+        if (readSettlesFirst) {
+          settleRead();
+          await reading;
+          snooze.complete(ApiResponse.error(ApiError.generic()));
+          expect(await snoozing, InboxItemChangeResult.failed);
+        } else {
+          snooze.complete(ApiResponse.error(ApiError.generic()));
+          expect(await snoozing, InboxItemChangeResult.failed);
+          settleRead();
+          await reading;
+        }
+        await pumpEventQueue();
+
+        final loaded = cubit.state as InboxLoaded;
+        expect(ids(loaded.snoozedItems), ["snoozed"]);
+        final high = loaded.openItems.firstWhere((item) => item.id == "high");
+        expect(high.snoozedUntil, isNull);
+        expect(loaded.isUnread(item: high), readFails, reason: "the read stamp is undone only when its send failed");
+      });
+    }
   });
 
   group("settled lists", () {

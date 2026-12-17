@@ -452,13 +452,7 @@ class InboxCubit({
     if (todo == null || todo.kind is SesoriInboxApproval || !loaded.isUnread(item: InboxOpenTodo(todo: todo))) return;
     final profileId = _profile?.profileId;
     final readAt = DateTime.now().millisecondsSinceEpoch;
-    _update(
-      change: (loaded) => loaded.copyWith(
-        openTodos: [
-          for (final open in loaded.openTodos) open.id == todoId ? open.copyWith(readAt: readAt) : open,
-        ],
-      ),
-    );
+    _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: null, to: readAt);
     if (await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true) case ErrorResponse(
       :final error,
     )) {
@@ -468,14 +462,7 @@ class InboxCubit({
       // reload fails too, so the next open tries again. A later stamp or
       // another profile's lists are left alone.
       if (_profile?.profileId == profileId) {
-        _update(
-          change: (loaded) => loaded.copyWith(
-            openTodos: [
-              for (final open in loaded.openTodos)
-                open.id == todoId && open.readAt == readAt ? open.copyWith(readAt: null) : open,
-            ],
-          ),
-        );
+        _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: readAt, to: null);
       }
       unawaited(_load());
     }
@@ -485,8 +472,8 @@ class InboxCubit({
   /// the bridge has it.
   Future<InboxItemChangeResult> markUnread({required InboxOpenItem item}) => _changeItem(
     item: item,
-    changePage: (page) => page.copyWith(readAt: null),
-    changeTodo: (todo) => todo.copyWith(readAt: null),
+    field: _ItemField.readAt,
+    to: null,
     send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
     action: "mark ${item.kind.name} ${item.id} unread",
   );
@@ -497,21 +484,23 @@ class InboxCubit({
     final until = choice.until(now: _clock());
     return _changeItem(
       item: item,
-      changePage: (page) => page.copyWith(snoozedUntil: until.millisecondsSinceEpoch),
-      changeTodo: (todo) => todo.copyWith(snoozedUntil: until.millisecondsSinceEpoch),
+      field: _ItemField.snoozedUntil,
+      to: until.millisecondsSinceEpoch,
       send: () => _inboxRepository.snooze(kind: item.kind, id: item.id, until: until),
       action: "snooze ${item.kind.name} ${item.id} until $until",
     );
   }
 
-  /// Shows the item changed at once, then sends the change. A failed send
-  /// puts the item back as it was, unless it changed again since or another
-  /// profile shows, and reloads what the bridge has. An item no longer
-  /// waiting, or with a change still on its way, is left alone.
+  /// Shows the item's [field] changed to [to] at once, then sends the
+  /// change. A failed send puts back that field alone, unless it changed again
+  /// since or another profile shows, and reloads what the bridge has. Undoing
+  /// only its own field keeps a concurrent change, such as the read stamp of
+  /// opening the item, from leaving this one shown. An item no longer waiting,
+  /// or with a change still on its way, is left alone.
   Future<InboxItemChangeResult> _changeItem({
     required InboxOpenItem item,
-    required SesoriInboxPage Function(SesoriInboxPage page) changePage,
-    required SesoriInboxTodo Function(SesoriInboxTodo todo) changeTodo,
+    required _ItemField field,
+    required int? to,
     required Future<ApiResponse<SuccessEmptyResponse>> Function() send,
     required String action,
   }) async {
@@ -520,24 +509,23 @@ class InboxCubit({
       InboxLoading() || InboxLoadFailed() => null,
     };
     if (shown == null) return InboxItemChangeResult.gone;
-    // ponytail: one change per item at a time, so two failed changes can't
-    // roll back over each other; queue them if users hit this.
+    // ponytail: one change per item at a time, so a user's quick second
+    // change is refused rather than queued; queue them if users hit this.
     final key = (item.kind, item.id);
     if (!_changingItems.add(key)) return InboxItemChangeResult.busy;
     try {
       final profileId = _profile?.profileId;
-      final changed = switch (shown) {
-        InboxOpenPage(:final page) => InboxOpenPage(page: changePage(page)),
-        InboxOpenTodo(:final todo) => InboxOpenTodo(todo: changeTodo(todo)),
-      };
-      _replaceItem(from: shown, to: changed);
+      final from = field.of(shown);
+      _setField(kind: item.kind, id: item.id, field: field, from: from, to: to);
       switch (await send()) {
         case SuccessResponse():
           return InboxItemChangeResult.sent;
         case ErrorResponse(:final error):
           logw("Could not $action", error);
           if (isClosed) return InboxItemChangeResult.failed;
-          if (_profile?.profileId == profileId) _replaceItem(from: changed, to: shown);
+          if (_profile?.profileId == profileId) {
+            _setField(kind: item.kind, id: item.id, field: field, from: to, to: from);
+          }
           unawaited(_load());
           return InboxItemChangeResult.failed;
       }
@@ -546,16 +534,39 @@ class InboxCubit({
     }
   }
 
-  /// Shows [to] in place of [from], while the lists still hold [from].
-  void _replaceItem({required InboxOpenItem from, required InboxOpenItem to}) => _update(
-    change: (loaded) => switch ((from, to)) {
-      (InboxOpenPage(page: final old), InboxOpenPage(:final page)) => loaded.copyWith(
-        waitingPages: [for (final shown in loaded.waitingPages) shown == old ? page : shown],
+  /// Sets [field] of the waiting item [id] to [to], while it still holds
+  /// [from]; the item's other fields stay as they are now.
+  void _setField({
+    required SesoriInboxItemKind kind,
+    required String id,
+    required _ItemField field,
+    required int? from,
+    required int? to,
+  }) => _update(
+    change: (loaded) => switch (kind) {
+      SesoriInboxItemKind.page => loaded.copyWith(
+        waitingPages: [
+          for (final page in loaded.waitingPages)
+            page.page.id == id && field.of(InboxOpenPage(page: page)) == from
+                ? switch (field) {
+                    _ItemField.readAt => page.copyWith(readAt: to),
+                    _ItemField.snoozedUntil => page.copyWith(snoozedUntil: to),
+                  }
+                : page,
+        ],
       ),
-      (InboxOpenTodo(todo: final old), InboxOpenTodo(:final todo)) => loaded.copyWith(
-        openTodos: [for (final shown in loaded.openTodos) shown == old ? todo : shown],
+      SesoriInboxItemKind.todo => loaded.copyWith(
+        openTodos: [
+          for (final todo in loaded.openTodos)
+            todo.id == id && field.of(InboxOpenTodo(todo: todo)) == from
+                ? switch (field) {
+                    _ItemField.readAt => todo.copyWith(readAt: to),
+                    _ItemField.snoozedUntil => todo.copyWith(snoozedUntil: to),
+                  }
+                : todo,
+        ],
       ),
-      _ => loaded,
+      SesoriInboxItemKind.unknown => loaded,
     },
   );
 
@@ -730,3 +741,14 @@ Map<String, T> _without<T>({required Map<String, T> map, required String id}) =>
   for (final MapEntry(:key, :value) in map.entries)
     if (key != id) key: value,
 };
+
+/// The item fields a user change sets, each rolled back on its own.
+enum _ItemField() {
+  readAt,
+  snoozedUntil;
+
+  int? of(InboxOpenItem item) => switch (this) {
+    _ItemField.readAt => item.readAt,
+    _ItemField.snoozedUntil => item.snoozedUntil,
+  };
+}

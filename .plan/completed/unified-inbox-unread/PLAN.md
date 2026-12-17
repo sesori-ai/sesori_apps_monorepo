@@ -127,8 +127,9 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   - The cubit takes a `ClockProvider`; `InboxSnoozeChoice.until` is a pure function of it.
   - A refused change rolls back only if the row still shows it, then reloads, so a failed reload can't leave it wrong.
   - Analytics: none. A snooze choice answers no open product question yet.
-  - One change per item at a time: a second one while the first is on its way is refused with a message, so a
-    rollback can't undo the newer change. A menu choice re-checks that its item still waits, and says so if not.
+  - One change per item at a time: a second one while the first is on its way is refused with a message. A failed
+    change rolls back only its own field (`readAt` or `snoozedUntil`), by item id, so the automatic read on opening
+    an item, which runs outside that guard, can't leave an unsaved snooze shown. A menu choice re-checks that its item still waits, and says so if not.
   - Paging ("Show older") takes `InboxPagedSection` (Answered, Closed), so Snoozed can't be paged; the stored fold
     keys stay on `InboxSettledSection`.
   - The simulator test opens the same row's menu twice. A pushed menu route cancels the finger that opened it; the
