@@ -473,7 +473,7 @@ void main() {
                 context: context,
                 cubit: cubit,
                 onNewProfile: () => newProfiles.add("new"),
-                newProfileBlockedNote: null,
+                newProfileBlockedNote: () => null,
               ),
               child: const Text("open"),
             ),

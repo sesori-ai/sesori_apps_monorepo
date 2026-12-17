@@ -116,6 +116,7 @@ class const SesoriHomeView({
       },
     );
     void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
+    void onProfiles() => unawaited(_openProfiles(context: context));
     // While Sesori can't load, the computer switcher and Settings stay one tap
     // away, as they do with no computer connected, so a phone paired to
     // another computer can still move to it.
@@ -141,6 +142,7 @@ class const SesoriHomeView({
         refused: refused,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
+        onProfiles: onProfiles,
       ),
       SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => underHeader(
         child: SesoriStatusView(
@@ -175,6 +177,7 @@ class const SesoriHomeView({
         chatBuilder: chatBuilder,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
+        onProfiles: onProfiles,
       ),
     };
     final reducedMotion = context.isReducedMotion;
@@ -226,17 +229,37 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   if (!cubit.isClosed) await cubit.refresh();
 }
 
-/// The profile sheet; New profile opens its own page once the sheet is away,
-/// or says [newProfileBlockedNote] while Sesori's chat is not live.
-Future<void> _openProfiles({required BuildContext context, required String? newProfileBlockedNote}) =>
-    showSesoriProfileSheet(
-      context: context,
-      cubit: context.read<ProfileSwitcherCubit>(),
-      onNewProfile: () {
-        if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
-      },
-      newProfileBlockedNote: newProfileBlockedNote,
-    );
+/// What a tap on something that needs the computer says while Sesori's chat
+/// waits for [reason].
+String _pendingNote({required AppLocalizations loc, required SesoriChatPendingReason reason}) => switch (reason) {
+  SesoriChatPendingReason.connecting => loc.sesoriConnecting,
+  SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+  SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+};
+
+/// The profile sheet. [context] is the home's, which outlives the chat's
+/// placeholder, so the sheet follows the computer while it is open: New
+/// profile says why it waits while the chat does, and opens its own page once
+/// the sheet is away when the chat is live.
+Future<void> _openProfiles({required BuildContext context}) {
+  final home = context.read<SesoriHomeCubit>();
+  final projects = context.read<ProjectListCubit>();
+  final loc = context.loc;
+  return showSesoriProfileSheet(
+    context: context,
+    cubit: context.read<ProfileSwitcherCubit>(),
+    onNewProfile: () {
+      if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
+    },
+    newProfileBlockedNote: () => switch (SesoriHomeSurface.of(home: home.state, projects: projects.state)) {
+      SesoriHomeSurfacePendingChat(:final reason) => _pendingNote(loc: loc, reason: reason),
+      SesoriHomeSurfaceChat() ||
+      SesoriHomeSurfaceConnectSetup() ||
+      SesoriHomeSurfaceFirstRun() ||
+      SesoriHomeSurfaceBridgeUpdate() => null,
+    },
+  );
+}
 
 /// The computer switcher and Settings, over every home that is not the chat.
 class const _HomeHeader({
@@ -302,15 +325,12 @@ class const _PendingChatShell({
   required final bool refused,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
+  required final VoidCallback onProfiles,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final note = switch (reason) {
-      SesoriChatPendingReason.connecting => loc.sesoriConnecting,
-      SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
-      SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
-    };
+    final note = _pendingNote(loc: loc, reason: reason);
     void explain() => PregoPopupAlertPresenter.of(context).show(title: note);
     return PregoTopBarOverlay(
       backgroundColor: context.prego.colors.bgSurface1,
@@ -321,7 +341,7 @@ class const _PendingChatShell({
             profileName: null,
             othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
             // The profiles stay a tap away; New profile says why it waits.
-            onProfiles: () => unawaited(_openProfiles(context: context, newProfileBlockedNote: note)),
+            onProfiles: onProfiles,
             onAgents: explain,
             onCalendar: explain,
             onSwitchComputer: onSwitchComputer,
@@ -512,6 +532,7 @@ class const _SesoriChatShell({
   required final SesoriChatBuilder chatBuilder,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
+  required final VoidCallback onProfiles,
 }) extends StatefulWidget {
   @override
   State<_SesoriChatShell> createState() => _SesoriChatShellState();
@@ -678,7 +699,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
             SesoriHomeHeader(
               profileName: profile.name,
               othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
-              onProfiles: () => unawaited(_openProfiles(context: context, newProfileBlockedNote: null)),
+              onProfiles: widget.onProfiles,
               onAgents: () => unawaited(_openAgents()),
               onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
               onSwitchComputer: widget.onSwitchComputer,
