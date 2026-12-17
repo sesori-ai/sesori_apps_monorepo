@@ -4,9 +4,11 @@ import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../services/sesori_agent_service.dart";
 import "request_handler.dart";
 
-/// Handles `POST /agents/:id/harness`: the user moves an agent to a new
-/// session on another harness, from the app, as the `set_agent_model` tool
-/// does with a harness, and gets the agent back on its new session.
+/// Handles `POST /agents/:id/harness`: the user moves an agent or the
+/// orchestrator to a new session on another harness and one of its accounts,
+/// from the app, as the `set_agent_model` tool moves an agent with a harness,
+/// and gets it back on its new session. An account the harness does not have
+/// answers 404 through the shared handler mapping.
 class PostAgentHarnessHandler({required final SesoriAgentService _agents})
     extends TargetBodyRequestHandler<SetAgentHarnessRequest, SesoriAgentSummary> {
   this : super(method: HttpMethod.post, path: "/agents/:id/harness", fromJson: SetAgentHarnessRequest.fromJson);
@@ -26,6 +28,7 @@ class PostAgentHarnessHandler({required final SesoriAgentService _agents})
           await _agents.changeHarnessForUser(
             agentId: agentId,
             pluginId: body.pluginId,
+            accountId: body.accountId,
             model: model == null ? null : PromptModel(providerID: model.providerID, modelID: model.modelID),
             variant: variant == null ? null : SessionVariant(id: variant),
           ) ??

@@ -1,14 +1,14 @@
 # harness-picker tracker
 
-Open question (agent page control placement) waits for the user; step 5 starts only after the answer.
+Agent page control placement: the user picked A (chip under the name), 2026-12-17.
 
 | Step | Title | Depends on | Status |
 |---|---|---|---|
-| 1 | 🌱 [harness-picker] Plan Sesori's and agents' AI picker [step 1/10] | — | plan committed, no PR yet; architecture review passed with fixes, all applied |
-| 2 | 🚧 [harness-picker] Move Sesori to another harness (bridge) [step 2/10] | 1 | not started |
+| 1 | 🌱 [harness-picker] Plan Sesori's and agents' AI picker [step 1/10] | — | ships in step 2's PR; architecture review passed with fixes, all applied |
+| 2 | 🚧 [harness-picker] Move Sesori to another harness (bridge) [step 2/10] | 1 | in PR; `sesori.changed` refresh in the app moved to step 6; compile-only app switch arms added |
 | 3 | 🚧 [harness-picker] Summary hand-off on every harness move (bridge) [step 3/10] | 2 | not started |
 | 4 | ⚙️ [harness-picker] One AI sheet: harness, model, effort and account [step 4/10] | 2 | not started |
-| 5 | ⚙️ [harness-picker] Agent page opens the AI sheet [step 5/10] | 4, question | not started |
+| 5 | ⚙️ [harness-picker] Agent page opens the AI sheet [step 5/10] | 4 | not started |
 | 6 | ⚙️ [harness-picker] Sesori's AI in Settings, phone and desktop [step 6/10] | 4 | not started |
 | 7 | 🌿 [harness-picker] Check-ins and Skills in desktop Settings [step 7/10] | 6 | not started |
 | 8 | 🌿 [harness-picker] "Moved to X" card with the earlier conversation [step 8/10] | 2 | not started |

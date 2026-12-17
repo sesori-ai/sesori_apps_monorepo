@@ -168,6 +168,23 @@ Map<String, dynamic> _$SesoriNoticeSesoriRestartedToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeHarnessChanged _$SesoriNoticeHarnessChangedFromJson(Map json) =>
+    SesoriNoticeHarnessChanged(
+      pluginId: json['pluginId'] as String,
+      harnessName: json['harnessName'] as String,
+      previousSessionId: json['previousSessionId'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeHarnessChangedToJson(
+  SesoriNoticeHarnessChanged instance,
+) => <String, dynamic>{
+  'pluginId': instance.pluginId,
+  'harnessName': instance.harnessName,
+  'previousSessionId': instance.previousSessionId,
+  'kind': instance.$type,
+};
+
 SesoriNoticeQuestionGuidance _$SesoriNoticeQuestionGuidanceFromJson(Map json) =>
     SesoriNoticeQuestionGuidance($type: json['kind'] as String?);
 

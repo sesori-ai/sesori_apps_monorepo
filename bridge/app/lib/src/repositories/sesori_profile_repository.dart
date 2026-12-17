@@ -68,6 +68,14 @@ class SesoriProfileRepository._({
   Future<void> setOrchestratorAccount({required String profileId, required String? accountId}) =>
       _dao.setOrchestratorAccount(id: profileId, accountId: accountId);
 
+  /// Puts the orchestrator [profileId] recreates on the harness [pluginId]
+  /// and its account [accountId] (null: the computer's own login).
+  Future<void> setOrchestratorHarness({
+    required String profileId,
+    required String pluginId,
+    required String? accountId,
+  }) => _dao.setOrchestratorHarness(id: profileId, pluginId: pluginId, accountId: accountId);
+
   static SesoriProfile _fromRow({required SesoriProfileDto row}) {
     return SesoriProfile(
       id: row.id,

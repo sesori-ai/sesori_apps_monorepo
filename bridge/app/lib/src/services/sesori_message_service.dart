@@ -145,8 +145,9 @@ class SesoriMessageService({
   }
 
   /// Delivers what waits in the outbox: the conversation of [agentId] when
-  /// given, such as an agent just resumed, otherwise every conversation, as
-  /// at startup. Completes once each delivery ends; never throws.
+  /// given, such as an agent just resumed or whose Sesori just moved,
+  /// otherwise every conversation, as at startup. Completes once each
+  /// delivery ends; never throws.
   Future<void> resumePending({required String? agentId}) async {
     try {
       final deliveries = <Future<void>>[];
@@ -236,14 +237,21 @@ class SesoriMessageService({
         // another delivery sent these meanwhile.
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null) return null;
-        if (direction == SesoriMessageDirection.toAgent) {
-          // Queued before the agent moved to another session: the new
-          // session's own delivery sends these there.
-          if (current.sessionId != recipientSessionId) return null;
-          if (current.pause != null) return null;
-          // The agent learns who it is first; its opening notice's delivery
-          // sends these once it is sent.
-          if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
+        switch (direction) {
+          case SesoriMessageDirection.toAgent:
+            // Queued before the agent moved to another session: the new
+            // session's own delivery sends these there.
+            if (current.sessionId != recipientSessionId) return null;
+            if (current.pause != null) return null;
+            // The agent learns who it is first; its opening notice's delivery
+            // sends these once it is sent.
+            if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
+          case SesoriMessageDirection.toSesori:
+            // Queued before Sesori moved to another session: the delivery its
+            // move starts sends these there.
+            if ((await _agents.orchestratorOf(profileId: current.profileId))?.sessionId != recipientSessionId) {
+              return null;
+            }
         }
         batchSessionId = current.sessionId;
         batch = await _messages.unsent(agentSessionId: batchSessionId, direction: direction);

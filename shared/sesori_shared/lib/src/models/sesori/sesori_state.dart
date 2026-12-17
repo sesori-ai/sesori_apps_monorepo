@@ -13,6 +13,12 @@ sealed class SesoriState with _$SesoriState {
 
     /// Every harness that serves Sesori's tools, in presentation order.
     required List<SesoriEligibleHarness> eligibleHarnesses,
+
+    /// Whether the bridge moves the orchestrator to another harness with
+    /// `POST /agents/:id/harness`, as it moves an agent.
+    // COMPATIBILITY 2026-12-17 (v2.0.0): Older bridges omit this capability because their harness route refuses the
+    // orchestrator. Remove @Default and require the field once all supported production bridges send it.
+    @Default(false) bool supportsOrchestratorHarness,
   }) = _SesoriState;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);

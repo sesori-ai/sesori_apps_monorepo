@@ -1998,6 +1998,7 @@ class SessionDetailCubit(
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
       SesoriWorkListChanged() ||
+      SesoriChanged() ||
       SesoriInboxCounts() ||
       SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
@@ -2082,6 +2083,7 @@ class SessionDetailCubit(
             SesoriScheduledTasksChanged() ||
             SesoriPullRequestWatchesChanged() ||
             SesoriWorkListChanged() ||
+            SesoriChanged() ||
             SesoriInboxCounts() ||
             SesoriProfilesChanged() ||
             SesoriDesktopUpdateChanged() ||

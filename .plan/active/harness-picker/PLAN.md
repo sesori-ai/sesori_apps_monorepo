@@ -172,9 +172,12 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
   the new orchestrator session then sits without any notice until the user types; accepted, since Sesori reads
   `get_brief` at the start of every conversation anyway. The step 10 matrix covers a restart during a move.
 - A new `SesoriNotice.harnessChanged{pluginId, harnessName, previousSessionId}` detail rides on both the agent's and
-  the orchestrator's notice, so the app can render the card in step 7.
+  the orchestrator's notice, so the app can render the card in step 8. An agent's notice gets it in memory from the
+  move; one sent after a bridge restart or a resume goes without the detail (no card), since the pending notice
+  column stores only the kind. The app's notice switch maps it to nothing until step 8.
 - `GET /sesori` already returns the new `orchestrator.sessionId`; emit the invalidation-only SSE `sesori.changed`
-  after an orchestrator move only, and have `SesoriProfileService` refresh on it. (Other devices also miss a profile
+  after an orchestrator move only. The bridge step adds only the event and the app's exhaustive-switch arms;
+  `SesoriProfileService` refreshing on it is client work and moves to step 6. (Other devices also miss a profile
   added elsewhere until they reload; that is a separate finding, reported to the user, not built here.)
 - `GET /sesori` sends `supportsOrchestratorHarness` (COMPATIBILITY default false) so the app
   hides nothing but answers the tap on an older bridge with "Update Sesori on this computer to switch".
@@ -234,8 +237,8 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
 - The "Sesori's AI" row becomes a chevron row with the `Claude Code · Opus 5.5 · High` value, opening the sheet;
   the `ponytail` comment goes.
 - Desktop Settings gets a "Sesori · <profile>" section with this row.
-- After a switch, `SesoriProfileService.refresh()` runs at once (the SSE covers other devices), and the chat follows
-  the new session.
+- After a switch, `SesoriProfileService.refresh()` runs at once, and it also refreshes on the `sesori.changed` SSE
+  (step 2 emits it) so other devices follow; the chat follows the new session.
 
 ### Step 7: Check-ins and Skills in desktop Settings (client)
 
@@ -320,6 +323,7 @@ SSE scope, desktop Check-ins/Skills split into step 7, the restart cell, and the
 - Let Sesori switch an agent's harness when the user asks in chat, and consider a fallback harness when one runs out
   of quota.
 
-## Open question for the user
+## Answered question
 
-Where the agent page's AI control sits: (A) a chip under the name, where the account chip sits today (recommended), or (B) the header subtitle line itself, tappable. Mocks: `/Users/alexandrudochioiu/sesori-eng-agent/harness-picker-mocks/` (light_/dark_ settings, sheet_same, sheet_switch, agent_a, agent_a_sheet, agent_b; built from real Prego components and the real ModelPicker with fixture data, captured on a headless iOS simulator).
+Where the agent page's AI control sits: the user picked (A), a chip under the name, where the account chip sits
+today (2026-12-17). The other option was (B) the header subtitle line itself, tappable. Mocks: `/Users/alexandrudochioiu/sesori-eng-agent/harness-picker-mocks/` (light_/dark_ settings, sheet_same, sheet_switch, agent_a, agent_a_sheet, agent_b; built from real Prego components and the real ModelPicker with fixture data, captured on a headless iOS simulator).

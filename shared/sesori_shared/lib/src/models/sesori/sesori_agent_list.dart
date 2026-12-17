@@ -95,7 +95,8 @@ sealed class SesoriAgentPauseSummary with _$SesoriAgentPauseSummary {
 }
 
 /// Request body for `POST /agents/:id/model`: the model, with its effort as
-/// [AgentModel.variant], that the agent runs its next turns on. A null variant
+/// [AgentModel.variant], that the agent or the orchestrator `:id` runs its
+/// next turns on. A null variant
 /// runs the model at its default effort. The bridge answers with the agent
 /// session's stored `SessionPromptDefaults`, 404 for an unknown agent, and 400
 /// when the agent's harness does not offer the model or the effort.
@@ -106,16 +107,26 @@ sealed class SetAgentModelRequest with _$SetAgentModelRequest {
   factory fromJson(Map<String, dynamic> json) => _$SetAgentModelRequestFromJson(json);
 }
 
-/// Request body for `POST /agents/:id/harness`: moves the agent to a new
-/// session on the harness [pluginId], on [model] with its effort as
-/// [AgentModel.variant], or on the harness's default model when [model] is
-/// null. Its running turn stops first. The bridge answers with the agent's
-/// `SesoriAgentSummary` on its new session, 404 for an unknown agent, and 400
-/// when the harness cannot run it, is the agent's own, or does not offer the
-/// model or the effort.
+/// Request body for `POST /agents/:id/harness`: moves the agent or the
+/// orchestrator `:id` to a new session on the harness [pluginId], on [model]
+/// with its effort as [AgentModel.variant], or on the harness's default model
+/// when [model] is null, and on the added account [accountId] of that harness,
+/// or on the computer's own login when it is null. Its running turn stops
+/// first. The bridge answers with the agent's `SesoriAgentSummary` on its new
+/// session, 404 for an unknown agent or an account the harness does not have,
+/// 400 when the harness cannot run it, is the agent's own, or does not offer
+/// the model or the effort, and 409 when its turn did not stop or it is moving
+/// already.
 @Freezed(fromJson: true, toJson: true)
 sealed class SetAgentHarnessRequest with _$SetAgentHarnessRequest {
-  const factory({required String pluginId, required AgentModel? model}) = _SetAgentHarnessRequest;
+  const factory({
+    required String pluginId,
+    required AgentModel? model,
+
+    /// Older apps leave it out, which keeps their move on the computer's own
+    /// login, as before.
+    required String? accountId,
+  }) = _SetAgentHarnessRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentHarnessRequestFromJson(json);
 }
