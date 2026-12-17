@@ -31,8 +31,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   Sesori), the tab bar on the phone and the composer keep their shape from the first frame, and shimmer rows fill the
   transcript; the live chat cross-fades in over them without moving the header, tab bar or composer. Taps on the
   composer, the tabs or the header's Agents and Calendar answer "Sesori's chat is still loading.". Profiles opens the
-  profile sheet as ever; until the computer has listed them it says "Your profiles show here once your computer
-  connects." above New profile. The computer switcher and Settings (and so sign-out) work from the first frame. A
+  profile sheet as ever; its New profile answers with the same reason, keeping the sheet, instead of opening the
+  new-profile page. The computer switcher and Settings (and so sign-out) work from the first frame. A
   short landscape page clips the rows from the top rather than overflowing. The connection banner shows its usual
   states over the placeholder.
 - A registered computer that is offline shows in the same chat shape: the rows fade out and a centred status names the

@@ -17,16 +17,24 @@ Future<void> showSesoriProfileSheet({
   required BuildContext context,
   required ProfileSwitcherCubit cubit,
   required VoidCallback onNewProfile,
+
+  /// Why a new profile cannot be made yet, such as the computer being
+  /// offline; a New profile tap says it and keeps the sheet. Null once
+  /// Sesori's chat is live.
+  required String? newProfileBlockedNote,
 }) => showPregoModal<void>(
   context: context,
   title: context.loc.sesoriProfilesTitle,
   builder: (_) => BlocProvider.value(
     value: cubit,
-    child: _ProfileSheet(onNewProfile: onNewProfile),
+    child: _ProfileSheet(onNewProfile: onNewProfile, newProfileBlockedNote: newProfileBlockedNote),
   ),
 );
 
-class const _ProfileSheet({required final VoidCallback onNewProfile}) extends StatelessWidget {
+class const _ProfileSheet({
+  required final VoidCallback onNewProfile,
+  required final String? newProfileBlockedNote,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -42,16 +50,6 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Until the computer answers, the sheet says where its profiles are.
-          if (state is ProfileSwitcherUnavailable)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.lg, 0, PregoSpacing.lg, PregoSpacing.md),
-              child: Text(
-                loc.sesoriProfilesUnavailable,
-                key: const ValueKey("sesori-profiles-unavailable"),
-                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-              ),
-            ),
           PregoGroupedRows(
             children: [
               for (final profile in profiles)
@@ -87,6 +85,10 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
                 title: Text(loc.sesoriNewProfile),
                 subtitle: Text(loc.sesoriNewProfileRowSubtitle),
                 onTap: () {
+                  if (newProfileBlockedNote case final note?) {
+                    PregoPopupAlertPresenter.of(context).show(title: note);
+                    return;
+                  }
                   final closed = ModalRoute.of(context)?.completed ?? Future<void>.value();
                   Navigator.of(context).pop();
                   unawaited(closed.then((_) => onNewProfile()));

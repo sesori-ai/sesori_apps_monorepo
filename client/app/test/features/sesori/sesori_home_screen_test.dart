@@ -200,6 +200,7 @@ void main() {
           ),
         ),
         GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
+        GoRoute(path: AppRouteDef.sesoriNewProfile.path, builder: (_, _) => const Text("new-profile-route")),
         GoRoute(path: AppRouteDef.settingsHarnesses.path, builder: (_, _) => const Text("harnesses-route")),
       ],
     );
@@ -442,11 +443,29 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
 
-    // The profiles open as ever, saying where they are.
+    // The profiles open as ever; New profile says why it waits rather than
+    // opening a page that would wait too.
     await tester.tap(find.byKey(const Key("sesori-header-profiles")));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey("sesori-profiles-unavailable")), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+    await tester.pump();
+    expect(find.text(note), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text("new-profile-route"), findsNothing);
     expect(find.byKey(const ValueKey("sesori-profile-new")), findsOneWidget);
+  });
+
+  testWidgets("once Sesori's chat is live, New profile opens its page", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.text("new-profile-route"), findsOneWidget);
   });
 
   testWidgets("an offline computer's status stays centred beside a one-sided safe area", (tester) async {

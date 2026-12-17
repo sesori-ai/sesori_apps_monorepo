@@ -328,12 +328,14 @@ class const DesktopSesoriView({
                             openProfileId: profile.id,
                             onNewProfile: onNewProfile,
                           ),
-                          // The switcher keeps its place and its menu until the chat loads.
-                          (null, _?) => _ProfileSwitcher(
+                          // The switcher keeps its place and its menu until the chat loads;
+                          // New profile says why it waits.
+                          (null, final reason?) => _ProfileSwitcher(
                             key: const ValueKey("pendingProfile"),
                             name: sesoriName,
                             openProfileId: null,
-                            onNewProfile: onNewProfile,
+                            onNewProfile: () =>
+                                PregoPopupAlertPresenter.of(context).show(title: noteFor(reason: reason)),
                           ),
                           (null, null) => const _PlainTitle(key: ValueKey("plain")),
                         },
@@ -989,18 +991,6 @@ class const _ProfileSwitcher({
           ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], this.openProfileId),
         };
         return [
-          // Until the computer answers, the menu says where its profiles are.
-          if (state is ProfileSwitcherUnavailable)
-            PregoMenuCustom(
-              height: 40,
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.sm),
-                child: Text(
-                  loc.sesoriProfilesUnavailable,
-                  style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
-                ),
-              ),
-            ),
           for (final other in profiles)
             PregoMenuItem(
               key: ValueKey("desktop-sesori-profile-${other.id}"),
@@ -1017,7 +1007,7 @@ class const _ProfileSwitcher({
                 }
               },
             ),
-          if (profiles.isNotEmpty || state is ProfileSwitcherUnavailable) const PregoMenuDivider(),
+          if (profiles.isNotEmpty) const PregoMenuDivider(),
           PregoMenuItem(
             key: const ValueKey("desktop-sesori-profile-new"),
             leadingIcon: TablerRegular.plus,

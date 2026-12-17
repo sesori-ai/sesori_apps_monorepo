@@ -109,9 +109,9 @@ home's states and first run in
 - Sesori's page opens straight into the chat shape until Sesori loads, then cross-fades into the live chat without
   moving: the placeholder (`SesoriChatPlaceholder`: composer and transcript column at their chat widths, shimmer rows)
   sits beside the side panel at its saved width, hidden state and tab (`DesktopSesoriPendingPanel`, whose tabs answer
-  why they wait), with the panel toggle, resize and shortcuts working. The toolbar's profile switcher opens its menu,
-  which says "Your profiles show here once your computer connects." above New profile until the profiles are known.
-  The title line's computer menu and Settings work throughout. A computer lost before the chat
+  why they wait), with the panel toggle, resize and shortcuts working. The toolbar's profile switcher opens its menu;
+  its New profile answers with the same reason as the composer instead of opening the new-profile page, until the chat
+  is live. The title line's computer menu and Settings work throughout. A computer lost before the chat
   loads shows `DesktopDisconnectedStatus` centred inside that chat shape, the rows fading out, and a click on the
   composer answers "Your computer is offline. This works again once it's back." ("Sesori's chat is still loading."
   while loading). The shell keeps the recovery card off that page. A chat already loaded stays when the computer is

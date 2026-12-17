@@ -39,6 +39,9 @@ void main() {
   late StreamController<SesoriHomeState> homeStates;
   late Map<String, bool> chatVisible;
 
+  /// How many times the page asked to open New profile.
+  late int newProfileOpens;
+
   const seo = SesoriAgentSummary(
     id: "seo",
     name: "SEO",
@@ -70,6 +73,7 @@ void main() {
     homeStates = StreamController<SesoriHomeState>.broadcast();
     addTearDown(homeStates.close);
     chatVisible = {};
+    newProfileOpens = 0;
     whenListen(
       home,
       homeStates.stream,
@@ -286,7 +290,7 @@ void main() {
                     onOpenSettings: () {},
                     onOpenAccountSettings: () {},
                     onOpenHarnessSettings: () async {},
-                    onNewProfile: () {},
+                    onNewProfile: () => newProfileOpens++,
                     createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
                     panelContent: DesktopSesoriPanelContent(
                       createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
@@ -434,13 +438,15 @@ void main() {
       expect(panel, findsOneWidget);
       expect(toggle, findsOneWidget);
 
-      // The profile menu opens, saying where the profiles are, with New profile.
+      // The profile menu opens with New profile, which says why it waits
+      // rather than opening a page that would wait too.
       await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text("Your profiles show here once your computer connects."), findsOneWidget);
-      expect(find.byKey(const ValueKey("desktop-sesori-profile-new")), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey("desktop-sesori-profile-new")));
+      await tester.pump();
+      expect(find.text(note), findsOneWidget);
+      expect(newProfileOpens, 0);
+      await tester.pump(const Duration(seconds: 10));
 
       await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
       await tester.pump();
@@ -455,6 +461,15 @@ void main() {
       ).called(1);
     });
   }
+
+  testWidgets("once Sesori's chat is live, the profile menu's New profile opens it", (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("desktop-sesori-profile-new")));
+    await tester.pumpAndSettle();
+    expect(newProfileOpens, 1);
+  });
 
   testWidgets("once Sesori's chat has loaded, a lost computer keeps the chat, with recovery docked under it", (
     tester,
