@@ -116,48 +116,37 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
     final compact = widget.compact;
     // One agent is no choice: the Mode row appears only when there is another.
     final selectedAgent = widget.agents.length > 1 ? widget.selectedAgent : null;
-    final options = _pillHalo(
-      reachesLayerBottom: false,
-      child: _OptionsMenu(
-        surfaceStyle: widget.surfaceStyle,
-        readOnly: widget.readOnly,
-        agents: widget.agents,
-        selectedAgent: selectedAgent,
-        onAgentSelected: widget.onAgentSelected,
-        providers: widget.providers,
-        sections: _modelSections,
-        selected: widget.selectedAgentModel,
-        onModelSelected: widget.onModelSelected,
-        // The pointer layout opens the model list.
-        orbits: compact ? null : widget.modelOrbits,
-        fastModeControl: widget.fastModeControl,
-        decideFastModeToggle: widget.decideFastModeToggle,
-        onFastModeChanged: widget.onFastModeChanged,
-        account: widget.account,
-      ),
+    // The square pills draw their own halos, around the visible pill only.
+    final options = _OptionsMenu(
+      surfaceStyle: widget.surfaceStyle,
+      readOnly: widget.readOnly,
+      agents: widget.agents,
+      selectedAgent: selectedAgent,
+      onAgentSelected: widget.onAgentSelected,
+      providers: widget.providers,
+      sections: _modelSections,
+      selected: widget.selectedAgentModel,
+      onModelSelected: widget.onModelSelected,
+      // The pointer layout opens the model list.
+      orbits: compact ? null : widget.modelOrbits,
+      fastModeControl: widget.fastModeControl,
+      decideFastModeToggle: widget.decideFastModeToggle,
+      onFastModeChanged: widget.onFastModeChanged,
+      account: widget.account,
     );
-    // Locking leaves the pill's geometry untouched and blocks its taps, hover
-    // cursor, keyboard focus and actions.
     final fastModeButton = widget.fastModeControl == FastModeControl.hidden
         ? null
-        : _pillHalo(
-            reachesLayerBottom: false,
-            child: ExcludeFocus(
-              excluding: widget.readOnly,
-              child: IgnorePointer(
-                ignoring: widget.readOnly,
-                child: _FastModeButton(
-                  surfaceStyle: widget.surfaceStyle,
-                  control: widget.fastModeControl,
-                  decide: widget.decideFastModeToggle,
-                  onFastModeChanged: widget.onFastModeChanged,
-                ),
-              ),
-            ),
+        : _FastModeButton(
+            surfaceStyle: widget.surfaceStyle,
+            readOnly: widget.readOnly,
+            control: widget.fastModeControl,
+            decide: widget.decideFastModeToggle,
+            onFastModeChanged: widget.onFastModeChanged,
           );
     final pills = [
-      options,
-      ?fastModeButton,
+      // On touch the square pills' 44 pt hit areas touch, which keeps their
+      // visible gap.
+      if (compact) ...[options, ?fastModeButton] else Row(children: [options, ?fastModeButton]),
       // On touch the status chips sit at the strip's end.
       if (!compact) const Spacer(),
       for (final chip in widget.trailing) _pillHalo(reachesLayerBottom: false, child: chip),
@@ -174,7 +163,8 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
     // Under a pointer they sit on the composer's action row, in its line.
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     if (PregoInteractionScope.of(context) == PregoInteractionMode.pointer) return row;
-    return Padding(padding: const EdgeInsetsDirectional.only(top: 6, bottom: 2), child: row);
+    // The 44 pt touch targets fill the strip's old 6 pt and 2 pt padding.
+    return SizedBox(height: _touchTarget, child: row);
   }
 }
 
@@ -386,12 +376,6 @@ class _OptionsMenuState() extends State<_OptionsMenu> {
     );
   }
 
-  /// A launch's options are committed until its session loads: a tap says so
-  /// rather than doing nothing.
-  void _explainReadOnly() {
-    PregoPopupAlertPresenter.of(context).show(title: context.loc.sessionDetailOptionsLocked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -473,7 +457,7 @@ class _OptionsMenuState() extends State<_OptionsMenu> {
               icon: TablerRegular.adjustments_horizontal,
               color: context.prego.colors.textSecondary,
               toggled: null,
-              onTap: widget.readOnly ? _explainReadOnly : openOptions,
+              onTap: widget.readOnly ? () => _explainLocked(context) : openOptions,
             ),
           ),
         );
@@ -482,10 +466,17 @@ class _OptionsMenuState() extends State<_OptionsMenu> {
   }
 }
 
+/// A launch's options are committed until its session loads: a tap says so
+/// rather than doing nothing.
+void _explainLocked(BuildContext context) {
+  PregoPopupAlertPresenter.of(context).show(title: context.loc.sessionDetailOptionsLocked);
+}
+
 /// Square ⚡ pill that toggles fast mode. It is highlighted while on and dimmed
 /// while the account cannot use fast mode; a tap then explains why.
 class const _FastModeButton({
   required final PregoComposerSurfaceStyle surfaceStyle,
+  required final bool readOnly,
   required final FastModeControl control,
   required final FastModeToggleDecision? Function() decide,
   required final ValueChanged<bool> onFastModeChanged,
@@ -511,14 +502,17 @@ class const _FastModeButton({
       icon: icon,
       color: color,
       toggled: control == FastModeControl.on,
-      onTap: () => unawaited(toggleFastMode(context: context, decide: decide, onFastModeChanged: onFastModeChanged)),
+      onTap: readOnly
+          ? () => _explainLocked(context)
+          : () => unawaited(toggleFastMode(context: context, decide: decide, onFastModeChanged: onFastModeChanged)),
     );
   }
 }
 
 /// A square glyph pill on the composer surface, the size and corners of the
 /// row's status chips (`PregoComposerChip`), with its [label] as tooltip and
-/// for screen readers.
+/// for screen readers. On touch it takes a 44 pt hit area around its 36 pt
+/// visual.
 class const _SquarePill({
   super.key,
   required final PregoComposerSurfaceStyle surfaceStyle,
@@ -536,31 +530,42 @@ class const _SquarePill({
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
     final borderRadius = BorderRadius.circular(pointer ? PregoRadius.md : PregoRadius.full);
-    return Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        toggled: toggled,
-        label: label,
-        onTap: onTap,
-        excludeSemantics: true,
-        child: SizedBox.square(
-          dimension: pointer ? 28 : 36,
-          child: DecoratedBox(
-            decoration: pregoComposerSurfaceDecoration(prego: prego, style: surfaceStyle, borderRadius: borderRadius),
-            child: Padding(
-              padding: const EdgeInsets.all(1),
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: borderRadius,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  mouseCursor: WidgetStateMouseCursor.clickable,
-                  onTap: onTap,
+    return _touchHitArea(
+      pointer: pointer,
+      onTap: onTap,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Semantics(
+          button: true,
+          toggled: toggled,
+          label: label,
+          onTap: onTap,
+          excludeSemantics: true,
+          child: _pillHalo(
+            reachesLayerBottom: false,
+            child: SizedBox.square(
+              dimension: pointer ? 28 : 36,
+              child: DecoratedBox(
+                decoration: pregoComposerSurfaceDecoration(
+                  prego: prego,
+                  style: surfaceStyle,
                   borderRadius: borderRadius,
-                  child: Center(
-                    child: Icon(icon, size: PregoIconSize.sm, color: color),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(1),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: borderRadius,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      onTap: onTap,
+                      borderRadius: borderRadius,
+                      child: Center(
+                        child: Icon(icon, size: PregoIconSize.sm, color: color),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -571,6 +576,20 @@ class const _SquarePill({
     );
   }
 }
+
+/// Touch targets are at least 44 pt; taps around the visible pill land here.
+Widget _touchHitArea({required bool pointer, required VoidCallback onTap, required Widget child}) => pointer
+    ? child
+    : GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: _touchTarget,
+          child: Center(child: child),
+        ),
+      );
+
+const double _touchTarget = 44;
 
 // ── Shared menu pieces ─────────────────────────────────────────────────────
 

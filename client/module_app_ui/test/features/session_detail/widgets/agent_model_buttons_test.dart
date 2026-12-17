@@ -237,6 +237,7 @@ Widget _buildFastModeApp({
   required FastModeControl control,
   required FastModeToggleDecision decision,
   required ValueChanged<bool> onFastModeChanged,
+  bool readOnly = false,
 }) {
   return MaterialApp(
     theme: ThemeData(extensions: [designSystem]),
@@ -247,7 +248,7 @@ Widget _buildFastModeApp({
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           AgentModelButtons(
-            readOnly: false,
+            readOnly: readOnly,
             surfaceStyle: PregoComposerSurfaceStyle.subtle,
             agents: const [],
             selectedAgent: null,
@@ -368,6 +369,26 @@ void main() {
       await tester.pump();
       expect(find.text(loc.sessionDetailFastModeUnavailableTitle), findsOneWidget);
       expect(find.text(loc.sessionDetailFastModeUnavailableNotOnPlan), findsOneWidget);
+      expect(changes, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+    });
+
+    testWidgets("while launch is locked a tap explains once and leaves the speed", (tester) async {
+      final changes = <bool>[];
+      await tester.pumpWidget(
+        _buildFastModeApp(
+          designSystem: PregoDesignSystem.light,
+          control: FastModeControl.on,
+          decision: const FastModeToggleApply(fastMode: false),
+          onFastModeChanged: changes.add,
+          readOnly: true,
+        ),
+      );
+      final loc = tester.element(find.byType(AgentModelButtons)).loc;
+
+      await tester.tap(pill());
+      await tester.pump();
+      expect(find.text(loc.sessionDetailOptionsLocked), findsOneWidget);
       expect(changes, isEmpty);
       await tester.pumpAndSettle(const Duration(seconds: 4));
     });
@@ -510,6 +531,33 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 4));
     });
 
+    testWidgets("on touch a tap off a pill's edge still lands within its 44 pt target", (tester) async {
+      final changes = <bool>[];
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.touch,
+          child: _buildFastModeApp(
+            designSystem: PregoDesignSystem.light,
+            control: FastModeControl.off,
+            decision: const FastModeToggleApply(fastMode: true),
+            onFastModeChanged: changes.add,
+          ),
+        ),
+      );
+      final tune = tester.getRect(find.bySemanticsLabel("Model"));
+      final fast = tester.getRect(find.bySemanticsLabel("Fast mode"));
+      expect(tune.height, 36);
+
+      // 20 pt above each centre: outside the 36 pt pill, inside its target.
+      await tester.tapAt(fast.center - const Offset(0, 20));
+      await tester.pumpAndSettle();
+      expect(changes, [true]);
+
+      await tester.tapAt(tune.center - const Offset(0, 20));
+      await tester.pumpAndSettle();
+      expect(_modelRow, findsOneWidget);
+    });
+
     for (final (width, chips, compact) in [(320.0, 2, false), (390.0, 0, false), (240.0, 2, true)]) {
       final shell = compact ? "pointer" : "touch";
       testWidgets("a $shell strip at $width points with $chips status chips fits", (tester) async {
@@ -567,8 +615,9 @@ void main() {
         final row = tester.getRect(find.byType(AgentModelButtons));
         final tune = tester.getRect(find.bySemanticsLabel("Model and mode"));
         final fast = tester.getRect(find.bySemanticsLabel("Fast mode"));
-        // The tune control leads, the fast-mode pill beside it.
-        expect(tune.left, row.left);
+        // The tune control leads, the fast-mode pill beside it. On touch each
+        // sits centred in its 44 pt hit area.
+        expect(tune.left, row.left + (compact ? 0 : 4));
         expect(fast.left, tune.right + 8);
         if (chips > 0) {
           final last = tester.getRect(find.byKey(const ValueKey("Auto-continue")));
