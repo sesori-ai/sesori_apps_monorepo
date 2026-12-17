@@ -45,15 +45,26 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
     name it Account N" (`numbered`).
   - An empty Codex name takes the login's email. An empty Claude name takes "Account N", one past the highest N in use.
   - Adding needs the harness to be Ready (conflict `setupNotReady` otherwise).
-- Each account's "⋯" menu offers "Sign in again" and "Remove".
+- Each account's "⋯" menu offers "Sign in again", "Rename" and "Remove".
   - Signing in again keeps the account's id and label, so its sessions stay valid. Only the login is replaced.
+  - "Rename" opens a sheet with the Name field filled in and "Save". It sends `PATCH /plugin/:id/accounts/:accountId`
+    with a trimmed name of at most 100 characters. An empty or unchanged name keeps the old one. A failure shows
+    "Couldn't rename the account. Try again."; an older bridge answers 404 and shows the same toast. Renaming runs
+    beside a sign-in or a harness action, and the new name arrives with the next snapshot.
 - "This computer's login" offers "Sign in again" in the same menu, but only while the harness is Ready and the bridge
   declares `signInAgain`. Codex restarts once it is idle, because a running Codex keeps the login it started with.
   Claude does not restart, because each new CLI process reads the computer's login.
   - When the harness is busy, the restart waits, and the success sheet adds "{harness} switches after it restarts."
-- One sign-in at a time per harness. The open sign-in row reads "Continue sign-in: Work", "…: new account" or
-  "…: This computer's login". A tap on "Add account", or on the computer "Log in" row, while another sign-in is open
-  answers "Finish or cancel the current sign-in first." The tap is never ignored.
+- One sign-in at a time per harness. While it is open, the login it signs in carries a "Finish sign-in" button on its
+  own row, which reopens the sign-in sheet, beside that row's "⋯" menu:
+  - An added account's menu offers "Rename" and "Cancel sign-in". The computer's login offers "Cancel sign-in".
+  - A new account gets its own row, named after the Name field or "New account", until its sign-in completes. Its
+    "Rename" answers "You can rename it once its sign-in finishes."
+  - When the app no longer knows which login signs in, such as after the settings were reopened, a "Finish sign-in"
+    row sits above "Add account".
+  - A harness that needs its own login reopens it from the setup row, "Finish sign-in: <name>".
+  - A tap on "Add account", or on the computer "Log in" row, while another sign-in is open answers "Finish or cancel
+    the current sign-in first." The tap is never ignored.
 - Remove asks `Remove "<name>"?` and shows the session count:
   - "N sessions use this account. They'll use this computer's login from their next turn."
   - "No sessions use this account."
