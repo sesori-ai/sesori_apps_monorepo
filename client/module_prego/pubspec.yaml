@@ -30,6 +30,8 @@ flutter:
       macos:
         pluginClass: ThemePregoPlugin
         sharedDarwinSource: true
+  shaders:
+    - shaders/prego_presence.frag
   assets:
     - assets/svgs/brands/
     - assets/images/brands/

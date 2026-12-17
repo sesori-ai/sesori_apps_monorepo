@@ -16,7 +16,7 @@ a static Flutter Web application.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: validate unique scenario identifiers, production-valid button combinations, manifest parity, navigation coverage, rendering of every curated state, and the detent sheet use case opening its sheet. |
+| L1 Smoke | Automated: validate unique scenario identifiers, production-valid button combinations, manifest parity, navigation coverage, rendering of every curated state, the detent sheet use case opening its sheet, and the presence preview rendering in both themes; `PregoPresence` widget tests cover loading, motion, reduced motion, hidden routes and semantics. |
 | L2 Routine | Client end to end: build the release web catalog and interact with the solid-button playground, light/dark themes, iOS/Android viewports, enabled clicks, disabled/loading states, and the all-states matrix in a browser. On a headless iOS simulator, the detent sheet's drag, scroll, keyboard, dismissal, and screen-reader behavior match Exploration Guidance. |
 | L3 Release | Packaged or external: once private PR previews are enabled, verify a trusted same-repository PR receives an Access-protected interactive preview without production credentials, services, data, or analytics. |
 | L4 Extended | No additional coverage. |
@@ -41,6 +41,12 @@ a static Flutter Web application.
   sheet covering the status bar. It closes on a fast drag down from half
   height and on a scrim tap; a screen reader offers Expand at half height and
   Collapse at full.
+- In **Prego → Presence → Phases**, the Halo ring breathes while resting, a
+  comet travels round it while waiting, and switching to arrived flashes once
+  and sends one ripple out without a jump. Check both themes at 26 px and at
+  splash size; the line stays sharp and the glow is never clipped. Under
+  reduced motion each phase holds a still frame (a partial comet while
+  waiting, a held glow once arrived).
 - Confirm `web/catalog_manifest.json` changes only after the typed registry is
   intentionally changed and regenerated.
 
@@ -52,3 +58,6 @@ a static Flutter Web application.
 - `client/design_catalog/lib/src/prego_detent_sheet_catalog.dart`
 - `client/module_prego/lib/components/buttons/prego_buttons_solid.dart`
 - `client/module_prego/lib/components/surfaces/prego_detent_sheet.dart`
+- `client/design_catalog/lib/src/prego_presence_catalog.dart`
+- `client/module_prego/lib/components/presence/prego_presence.dart`
+- `client/module_prego/shaders/prego_presence.frag`

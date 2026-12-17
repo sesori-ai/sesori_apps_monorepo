@@ -1,10 +1,12 @@
 import "catalog_scenarios.dart";
 import "detent_sheet_scenario.dart";
+import "presence_scenario.dart";
 
 const catalogManifestPath = "web/catalog_manifest.json";
 const catalogScenarioSourcePath = "client/design_catalog/lib/src/catalog_scenarios.dart";
 const catalogComponentSourcePath = "client/module_prego/lib/components/buttons/prego_buttons_solid.dart";
 const catalogDetentSheetSourcePath = "client/module_prego/lib/components/surfaces/prego_detent_sheet.dart";
+const catalogPresenceSourcePath = "client/module_prego/lib/components/presence/prego_presence.dart";
 
 /// Agent-readable design graph generated from the same registry as Widgetbook.
 Map<String, Object?> buildCatalogManifest() => {
@@ -33,6 +35,15 @@ Map<String, Object?> buildCatalogManifest() => {
       "scenarioCount": 1,
       "scenarios": [
         {"id": "detent-sheet-side-chat", "name": detentSheetUseCaseName, "description": detentSheetUseCaseDescription},
+      ],
+    },
+    {
+      "id": "prego-presence",
+      "name": "PregoPresence",
+      "source": catalogPresenceSourcePath,
+      "scenarioCount": 1,
+      "scenarios": [
+        {"id": "presence-phases", "name": presenceUseCaseName, "description": presenceUseCaseDescription},
       ],
     },
   ],

@@ -36,6 +36,17 @@ extension PregoColorsX on PregoColors {
   /// every shell: a clear amber in both themes.
   Color get waitingDot => brightness == .light ? const Color(0xFFD98200) : bgWarningSolid;
 
+  /// The three hues that flow round Sesori's presence ring. Dark mode adds them
+  /// as light onto the page; light mode lays deeper pigments of the same hues
+  /// onto paper, so they hold their contrast.
+  Color get presenceAzure => brightness == .light ? const Color(0xFF0A57FA) : const Color(0xFF3885FF);
+
+  /// See [presenceAzure].
+  Color get presenceCyan => brightness == .light ? const Color(0xFF0099C7) : const Color(0xFF4DE0F5);
+
+  /// See [presenceAzure].
+  Color get presenceViolet => brightness == .light ? const Color(0xFF6645EB) : const Color(0xFF9E7AFF);
+
   /// Converts this [PregoColors] instance to a Flutter [ColorScheme].
   ///
   /// Uses [brightness] from this instance — call as
