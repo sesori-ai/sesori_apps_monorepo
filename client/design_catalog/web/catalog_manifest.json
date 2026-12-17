@@ -251,6 +251,19 @@
           "description": "Opens at half height over a page that keeps updating; drag between half and full, scroll the list, type to raise the keyboard, and drag down or tap the scrim to close."
         }
       ]
+    },
+    {
+      "id": "prego-presence",
+      "name": "PregoPresence",
+      "source": "client/module_prego/lib/components/presence/prego_presence.dart",
+      "scenarioCount": 1,
+      "scenarios": [
+        {
+          "id": "presence-phases",
+          "name": "Phases",
+          "description": "Sesori's Halo ring at a chosen size: resting breathes, waiting sends a comet round the ring, and switching to arrived flashes and sends one ripple out. Check both themes and reduced motion, which holds a still frame."
+        }
+      ]
     }
   ]
 }
