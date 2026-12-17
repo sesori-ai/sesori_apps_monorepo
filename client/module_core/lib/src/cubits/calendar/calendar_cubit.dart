@@ -14,9 +14,8 @@ import "../../services/sesori_profile_service.dart";
 import "calendar_state.dart";
 
 /// The open profile's calendar: when its duties fire over the next two weeks,
-/// grouped by local day, optionally only those of one category or project, or
-/// both. It loads again
-/// on every connect and when another profile opens.
+/// grouped by local day, optionally only those of one owner: Sesori or one of
+/// its agents. It loads again on every connect and when another profile opens.
 class CalendarCubit({
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
@@ -34,11 +33,9 @@ class CalendarCubit({
   /// The newest load, whose outcome a load it replaced reports instead.
   Future<bool>? _latest;
 
-  /// The calendar and owner names last loaded, which the chosen category and
-  /// project filter.
+  /// The calendar and owner names last loaded, which the chosen owner filters.
   SesoriProfileCalendar? _loaded;
-  String? _category;
-  String? _project;
+  CalendarOwner? _owner;
 
   this : super(const CalendarState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -57,23 +54,9 @@ class CalendarCubit({
     return _load();
   }
 
-  /// Shows only the duties of [category], or of every category when null.
-  void selectCategory({required String? category}) {
-    _category = category;
-    _emitLoaded();
-  }
-
-  /// Shows only the duties that target [project], or of every project when
-  /// null.
-  void selectProject({required String? project}) {
-    _project = project;
-    _emitLoaded();
-  }
-
-  /// Shows every duty again.
-  void showAll() {
-    _category = null;
-    _project = null;
+  /// Shows only the duties of [owner], or everyone's when null.
+  void selectOwner({required CalendarOwner? owner}) {
+    _owner = owner;
     _emitLoaded();
   }
 
@@ -85,8 +68,7 @@ class CalendarCubit({
     if (profileId == _profileId) return;
     _profileId = profileId;
     _loaded = null;
-    _category = null;
-    _project = null;
+    _owner = null;
     emit(const CalendarState.loading());
     // A load still on its way belongs to the profile that closed.
     if (profileId == null) {
@@ -124,26 +106,17 @@ class CalendarCubit({
   void _emitLoaded() {
     final loaded = _loaded;
     if (isClosed || loaded == null) return;
-    final duties = loaded.calendar.duties;
-    final categories = <String>[];
-    final projects = <String>[];
-    for (final duty in duties) {
-      if (duty.category case final category? when !categories.contains(category)) categories.add(category);
-      for (final project in duty.projects) {
-        if (!projects.contains(project)) projects.add(project);
-      }
-    }
-    // A filter that went away shows everything again, and stays cleared if it
-    // comes back.
-    if (!categories.contains(_category)) _category = null;
-    if (!projects.contains(_project)) _project = null;
-    final category = _category;
-    final project = _project;
+    final SesoriProfileCalendar(:calendar, :agentNames) = loaded;
+    final duties = calendar.duties;
+    // An agent that went away shows everything again, and stays cleared if
+    // it comes back.
+    if (_owner case CalendarOwnerAgent(:final agentId) when !agentNames.containsKey(agentId)) _owner = null;
+    final owner = _owner;
     bool shown(SesoriCalendarDuty duty) =>
-        (category == null || duty.category == category) && (project == null || duty.projects.contains(project));
+        owner == null || calendarOwnerOf(duty: duty, agentNames: agentNames) == owner;
     final dutiesById = {for (final duty in duties) duty.id: duty};
     final days = <CalendarDay>[];
-    for (final occurrence in loaded.calendar.occurrences) {
+    for (final occurrence in calendar.occurrences) {
       final duty = dutiesById[occurrence.dutyId];
       if (duty == null || !shown(duty)) continue;
       final at = DateTime.fromMillisecondsSinceEpoch(occurrence.at);
@@ -162,11 +135,8 @@ class CalendarCubit({
           for (final duty in duties)
             if (duty.enabled && duty.cadence is SesoriDutyCadenceScript && shown(duty)) duty,
         ],
-        agentNames: loaded.agentNames,
-        categories: categories,
-        category: category,
-        projects: projects,
-        project: project,
+        agentNames: agentNames,
+        owner: owner,
       ),
     );
   }

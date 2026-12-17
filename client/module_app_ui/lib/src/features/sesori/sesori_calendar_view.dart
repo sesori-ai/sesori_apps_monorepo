@@ -66,13 +66,15 @@ class const _CalendarPage() extends StatelessWidget {
           ),
         ],
         final CalendarLoaded state => [
-          if (state.categories.isNotEmpty || state.projects.isNotEmpty)
+          // With no agents every duty is Sesori's, so there is nothing to
+          // filter.
+          if (state.agentNames.isNotEmpty)
             SliverToBoxAdapter(
-              child: _FilterChips(loaded: state, cubit: cubit),
+              child: _OwnerChips(loaded: state, cubit: cubit),
             ),
           // A filter change fades the agenda in again rather than reflowing it.
           SesoriSliverFadeIn(
-            key: ValueKey((state.category, state.project)),
+            key: ValueKey(state.owner),
             sliver: SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 PregoSpacing.xl,
@@ -89,45 +91,32 @@ class const _CalendarPage() extends StatelessWidget {
   }
 }
 
-/// "All", then a chip per category and per project. A category and a project
-/// can both be chosen; tapping a chosen chip clears it.
-class const _FilterChips({required final CalendarLoaded loaded, required final CalendarCubit cubit})
+/// "All", "Sesori", then a chip per agent, oldest first. Tapping the chosen
+/// chip shows everyone's duties again.
+class const _OwnerChips({required final CalendarLoaded loaded, required final CalendarCubit cubit})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final loc = context.loc;
-    final CalendarLoaded(:categories, :category, :projects, :project) = loaded;
+    final CalendarLoaded(:agentNames, :owner) = loaded;
+    _FilterChip chip({required Key key, required String text, required CalendarOwner? value}) => _FilterChip(
+      key: key,
+      text: text,
+      isSelected: owner == value,
+      onTap: () => cubit.selectOwner(owner: owner == value ? null : value),
+    );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
       child: Row(
         spacing: PregoSpacing.md,
         children: [
-          _FilterChip(
-            key: const Key("sesori-calendar-filter-all"),
-            icon: null,
-            text: loc.sesoriCalendarAll,
-            semanticsLabel: null,
-            isSelected: category == null && project == null,
-            onTap: cubit.showAll,
-          ),
-          for (final each in categories)
-            _FilterChip(
-              key: Key("sesori-calendar-category-$each"),
-              icon: null,
-              text: each,
-              semanticsLabel: loc.sesoriCalendarCategoryFilter(each),
-              isSelected: category == each,
-              onTap: () => cubit.selectCategory(category: category == each ? null : each),
-            ),
-          for (final each in projects)
-            _FilterChip(
-              key: Key("sesori-calendar-project-$each"),
-              icon: TablerRegular.folder,
-              text: hostPathBasename(path: each),
-              semanticsLabel: loc.sesoriCalendarProjectFilter(hostPathBasename(path: each)),
-              isSelected: project == each,
-              onTap: () => cubit.selectProject(project: project == each ? null : each),
+          chip(key: const Key("sesori-calendar-filter-all"), text: context.loc.sesoriCalendarAll, value: null),
+          chip(key: const Key("sesori-calendar-owner-sesori"), text: sesoriName, value: const CalendarOwner.sesori()),
+          for (final MapEntry(key: agentId, value: name) in agentNames.entries)
+            chip(
+              key: Key("sesori-calendar-owner-$agentId"),
+              text: name,
+              value: CalendarOwner.agent(agentId: agentId),
             ),
         ],
       ),
@@ -137,11 +126,7 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
 
 class const _FilterChip({
   super.key,
-  required final IconData? icon,
   required final String text,
-
-  /// What a screen reader says instead of [text]; null reads [text].
-  required final String? semanticsLabel,
   required final bool isSelected,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
@@ -172,14 +157,7 @@ class const _FilterChip({
               child: AnimatedDefaultTextStyle(
                 duration: duration,
                 style: prego.textTheme.textSm.medium.copyWith(color: foreground),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: PregoSpacing.xs,
-                  children: [
-                    if (icon case final icon?) Icon(icon, size: PregoIconSize.sm, color: foreground),
-                    Text(text, semanticsLabel: semanticsLabel),
-                  ],
-                ),
+                child: Text(text),
               ),
             ),
           ),

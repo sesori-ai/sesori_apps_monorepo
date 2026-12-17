@@ -3140,17 +3140,7 @@
   "sesoriSkillSharedWith": "{count, plural, =1{shared with 1 other agent} other{shared with {count} other agents}}",
   "@sesoriSkillSharedWith": {"description": "An own skill that other agents load too.", "placeholders": {"count": {"type": "int"}}},
   "sesoriCalendarAll": "All",
-  "@sesoriCalendarAll": {"description": "Calendar chip that shows every duty."},
-  "sesoriCalendarCategoryFilter": "Category: {name}",
-  "@sesoriCalendarCategoryFilter": {
-    "description": "Screen reader label of a Calendar chip that shows only one category's duties.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "sesoriCalendarProjectFilter": "Project: {name}",
-  "@sesoriCalendarProjectFilter": {
-    "description": "Screen reader label of a Calendar chip that shows only the duties of one project folder.",
-    "placeholders": {"name": {"type": "String"}}
-  },
+  "@sesoriCalendarAll": {"description": "Calendar chip that shows the duties of Sesori and every agent."},
   "sesoriCalendarToday": "Today · {day}",
   "@sesoriCalendarToday": {"description": "Calendar heading for today.", "placeholders": {"day": {"type": "String"}}},
   "sesoriCalendarTomorrow": "Tomorrow · {day}",
