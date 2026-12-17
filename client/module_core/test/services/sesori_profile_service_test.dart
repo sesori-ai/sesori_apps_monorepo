@@ -88,6 +88,9 @@ void main() {
   late _MemoryPersister persister;
   late Map<String, SesoriState> sesoriByBridge;
 
+  /// When set, loads answer only once it completes, with the state then.
+  Completer<void>? loadGate;
+
   SesoriProfileService createService() {
     final service = SesoriProfileService(
       connectionService: connectionService,
@@ -115,9 +118,11 @@ void main() {
     repository = _MockSesoriRepository();
     persister = _MemoryPersister();
     sesoriByBridge = {"computer-a": _sesoriA, "computer-b": _sesoriB};
-    when(() => repository.loadState()).thenAnswer(
-      (_) async => ApiResponse.success(sesoriByBridge[status.value.targetBridgeId] ?? _sesori(profileIds: [])),
-    );
+    loadGate = null;
+    when(() => repository.loadState()).thenAnswer((_) async {
+      await loadGate?.future;
+      return ApiResponse.success(sesoriByBridge[status.value.targetBridgeId] ?? _sesori(profileIds: []));
+    });
   });
 
   tearDown(() async {
@@ -183,6 +188,31 @@ void main() {
 
       expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3"]));
       expect(service.selection.value?.profileId, "a2");
+    });
+
+    test("loads again when a local add drops a reload that lists a profile added elsewhere", () async {
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      when(
+        () => repository.addProfile(profileName: "Profile a4", pluginId: "claude-code"),
+      ).thenAnswer((_) async => ApiResponse.success(_profile(id: "a4")));
+
+      final gate = Completer<void>();
+      loadGate = gate;
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+      await service.addProfile(
+        attempt: _attempt(name: "Profile a4", pluginId: "claude-code"),
+      );
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a4"]));
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3", "a4"]);
+      gate.complete();
+      await pumpEventQueue();
+
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3", "a4"]));
+      expect(service.selection.value?.profileId, "a4");
     });
 
     test("does not reload on other events", () async {

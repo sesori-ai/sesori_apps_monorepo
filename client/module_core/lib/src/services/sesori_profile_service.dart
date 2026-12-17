@@ -56,6 +56,9 @@ class SesoriProfileService({
   /// newer one superseded, on the same computer or another, is dropped.
   int _generation = 0;
 
+  /// How many loads of Sesori are waiting for the bridge's answer.
+  int _loadsInFlight = 0;
+
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
     _profilesChangedSubscription = _connectionService.events
@@ -188,6 +191,9 @@ class SesoriProfileService({
     switch (response) {
       case SuccessResponse(:final data) when stillThere:
         // A load still in flight predates the new profile, so it is dropped.
+        // It may also list a profile another surface added meanwhile, which
+        // this answer lacks, so Sesori loads once more afterwards.
+        final reloadDropped = _loadsInFlight > 0;
         ++_generation;
         _chosenProfileIds[current.bridgeId] = data.id;
         // A reload during the wait may already list it, still restarting.
@@ -199,6 +205,7 @@ class SesoriProfileService({
           ),
         );
         await _openProfileStore.write(bridgeId: current.bridgeId, profileId: data.id);
+        if (reloadDropped) unawaited(refresh());
       case SuccessResponse(:final data):
         // The app switched computers meanwhile; the new profile opens once
         // the app is back on the one that added it.
@@ -252,7 +259,10 @@ class SesoriProfileService({
 
   Future<void> _load({required String bridgeId, required int generation}) async {
     if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
-    switch (await _repository.loadState()) {
+    _loadsInFlight++;
+    final response = await _repository.loadState();
+    _loadsInFlight--;
+    switch (response) {
       case SuccessResponse(:final data):
         await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
       case ErrorResponse(:final error):
