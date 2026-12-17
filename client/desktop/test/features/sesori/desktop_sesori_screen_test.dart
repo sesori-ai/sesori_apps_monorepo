@@ -873,6 +873,19 @@ void main() {
   }
 
   testWidgets(
+    "the placeholder's composer hint joins no selection, as the live composer's does not, and its status still does",
+    (tester) async {
+      whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loadFailed());
+      await pumpPage(tester, asOnDesktop: true);
+
+      final hint = find.descendant(of: find.byKey(SesoriChatPlaceholder.composerKey), matching: find.byType(Text));
+      expect(await dragAcross(tester, hint), isNull);
+      expect(await dragAcross(tester, find.text("Couldn't load Sesori from your computer.")), isNotNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets(
     "a drag selects part of a To-do's row, its details and another tab's text, and a click still opens the row",
     (tester) async {
       whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);

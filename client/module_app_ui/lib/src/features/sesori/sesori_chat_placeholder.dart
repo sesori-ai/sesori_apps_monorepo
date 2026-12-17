@@ -129,49 +129,52 @@ class const _Rows() extends StatelessWidget {
 }
 
 /// The composer's resting shape, dimmed. A tap says why it takes no input.
+/// Its hint joins no page selection, as the live composer's does not.
 class const _Composer({required final String note}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final radius = BorderRadius.circular(prego.isDesktopScale ? PregoRadius.x2l : PregoRadius.full);
-    return Semantics(
-      button: true,
-      hint: note,
-      child: InkWell(
-        key: SesoriChatPlaceholder.composerKey,
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        borderRadius: radius,
-        onTap: () => PregoPopupAlertPresenter.of(context).show(title: note),
-        child: DecoratedBox(
-          decoration: pregoComposerSurfaceDecoration(
-            prego: prego,
-            style: PregoComposerSurfaceStyle.subtle,
-            borderRadius: radius,
-          ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              PregoSpacing.xl,
-              PregoSpacing.sm,
-              PregoSpacing.sm,
-              PregoSpacing.sm,
+    return SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        hint: note,
+        child: InkWell(
+          key: SesoriChatPlaceholder.composerKey,
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          borderRadius: radius,
+          onTap: () => PregoPopupAlertPresenter.of(context).show(title: note),
+          child: DecoratedBox(
+            decoration: pregoComposerSurfaceDecoration(
+              prego: prego,
+              style: PregoComposerSurfaceStyle.subtle,
+              borderRadius: radius,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.loc.sessionDetailPromptHint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textQuaternary),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                PregoSpacing.xl,
+                PregoSpacing.sm,
+                PregoSpacing.sm,
+                PregoSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.loc.sessionDetailPromptHint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textQuaternary),
+                    ),
                   ),
-                ),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: prego.colors.bgQuaternary, shape: BoxShape.circle),
-                  child: Icon(TablerRegular.arrow_up, size: PregoIconSize.sm, color: prego.colors.fgQuaternary),
-                ),
-              ],
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: prego.colors.bgQuaternary, shape: BoxShape.circle),
+                    child: Icon(TablerRegular.arrow_up, size: PregoIconSize.sm, color: prego.colors.fgQuaternary),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
