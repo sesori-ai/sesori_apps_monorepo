@@ -158,6 +158,7 @@ void main() {
       status = BehaviorSubject<ConnectionStatus>.seeded(_connected);
       when(() => connectionService.status).thenAnswer((_) => status.stream);
       when(() => connectionService.currentStatus).thenAnswer((_) => status.value);
+      when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
       repository = _MockSesoriRepository();
       sesori = const SesoriState(profiles: [_main], eligibleHarnesses: [_codex]);
       when(repository.loadState).thenAnswer((_) async => ApiResponse.success(sesori));

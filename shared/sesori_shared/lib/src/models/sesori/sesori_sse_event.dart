@@ -99,6 +99,14 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
     required int? unread,
   }) = SesoriInboxCounts;
 
+  /// Invalidation only: a Sesori profile was added on this computer, so every
+  /// surface reloads `GET /sesori` and lists it.
+  // COMPATIBILITY 2026-12-17 (v2.0.0): Clients before this event skip the
+  // unknown event type and list the profile after their next connect. Nothing
+  // to remove.
+  @FreezedUnionValue("sesori.profiles.changed")
+  const factory sesoriProfilesChanged() = SesoriProfilesChanged;
+
   /// The Desktop-supervised bridge's update offer changed. Only supervised
   /// bridges emit it.
   @FreezedUnionValue("desktopUpdate.changed")

@@ -1998,6 +1998,9 @@ class OrchestratorSession._({
           ),
         )
         .addTo(_subscriptions);
+    _sesoriSetupService.profileChanges
+        .listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged()))
+        .addTo(_subscriptions);
     _desktopUpdateRestartService?.changes
         .listen((offer) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateChanged(offer: offer)))
         .addTo(_subscriptions);
@@ -3207,6 +3210,7 @@ class OrchestratorSession._({
       SesoriPullRequestWatchesChanged() ||
       SesoriWorkListChanged() ||
       SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriWeeklyAllowanceChanged() ||
@@ -3513,6 +3517,7 @@ class OrchestratorSession._({
           SesoriPullRequestWatchesChanged() ||
           SesoriWorkListChanged() ||
           SesoriInboxCounts() ||
+          SesoriProfilesChanged() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriWeeklyAllowanceChanged() ||

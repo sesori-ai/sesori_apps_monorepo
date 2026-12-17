@@ -62,6 +62,7 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           SesoriPullRequestWatchesChanged() ||
           SesoriWorkListChanged() ||
           SesoriInboxCounts() ||
+          SesoriProfilesChanged() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriWeeklyAllowanceChanged() ||

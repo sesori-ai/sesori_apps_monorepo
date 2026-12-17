@@ -64,6 +64,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriInboxCounts.fromJson(
             json
           );
+                case 'sesori.profiles.changed':
+          return SesoriProfilesChanged.fromJson(
+            json
+          );
                 case 'desktopUpdate.changed':
           return SesoriDesktopUpdateChanged.fromJson(
             json
@@ -945,6 +949,45 @@ as int?,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriProfilesChanged implements SesoriSseEvent {
+  const SesoriProfilesChanged({ String? $type}): $type = $type ?? 'sesori.profiles.changed';
+  factory SesoriProfilesChanged.fromJson(Map<String, dynamic> json) => _$SesoriProfilesChangedFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriProfilesChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfilesChanged);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSseEvent.sesoriProfilesChanged()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 @JsonSerializable()

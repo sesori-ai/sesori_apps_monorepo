@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/models/sse_event.dart";
 import "../logging/logging.dart";
 import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
@@ -19,8 +20,9 @@ import "models/sesori_profile_add.dart";
 /// enough, its profiles, and which profile is open there.
 ///
 /// The computer is the connection's target. Sesori loads again on every
-/// connect, so a profile set up on another surface shows after the next
-/// connect. Reconnecting to the same computer keeps the last state on screen.
+/// connect, and whenever the bridge says a profile was added, so a profile set
+/// up on another surface shows here too. Reconnecting to the same computer
+/// keeps the last state on screen.
 /// The open profile is remembered per computer, so switching computers and
 /// back reopens it; a computer with no remembered profile, or one that is
 /// gone, opens its oldest.
@@ -33,6 +35,7 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriComputerState> _computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _profilesChangedSubscription;
 
   final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
@@ -55,6 +58,9 @@ class SesoriProfileService({
 
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
+    _profilesChangedSubscription = _connectionService.events
+        .where((event) => event.data is SesoriProfilesChanged)
+        .listen((_) => unawaited(refresh()));
   }
 
   /// Sesori on the computer the app works on. Late subscribers get the latest
@@ -335,6 +341,7 @@ class SesoriProfileService({
   @override
   FutureOr<void> onDispose() async {
     await _statusSubscription.cancel();
+    await _profilesChangedSubscription.cancel();
     await _computer.close();
     await _selection.close();
     await _keptAdds.close();
