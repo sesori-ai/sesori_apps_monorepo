@@ -231,6 +231,8 @@ void main() {
       expect(launch.environment["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"], "1");
       expect(launch.environment["AGY_CLI_DISABLE_AUTO_UPDATE"], "1");
     }
+    // Only the login reports a remote session, so the CLI doesn't open a browser on the bridge host.
+    expect(processes.launches.map((launch) => launch.environment["SSH_CONNECTION"]), [null, null, "sesori"]);
     expect(processes.signalled, isNot(contains(100)));
   });
 

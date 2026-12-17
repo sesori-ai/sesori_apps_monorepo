@@ -41,7 +41,11 @@ final class AntigravityAuthenticationRepository({
     final spawn = _api.startLogin(
       binaryPath: binary.path,
       arguments: _launchSpecBuilder.loginArguments(geminiHome: geminiHome),
-      environment: environment,
+      // The user signs in on whichever device they tap "Open Browser" on, so
+      // the CLI must not open a browser on the bridge host. Over SSH it skips
+      // that and only prints the URL; `login --no-browser` can't target the
+      // isolated profile, so the login reports a remote session instead.
+      environment: {...environment, "SSH_CONNECTION": "sesori"},
     );
     _spawn = spawn;
     final process = await spawn;
