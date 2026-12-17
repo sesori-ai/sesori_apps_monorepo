@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
+// Source: anomalyco/opencode@v2.6.6 (bd15a6c20e7fc1af357e209f5627f184e644c40c)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -17,6 +17,7 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
     required this.time,
     required this.reason,
     required this.model,
+    required this.credentialID,
     required this.native,
     required this.summary,
     required this.cost,
@@ -30,6 +31,7 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
       time: SessionMessageCompactionCompletedTime.fromJson(json["time"] as Map<String, dynamic>),
       reason: SessionMessageCompactionCompletedReason.fromJson(json["reason"] as String),
       model: json["model"] == null ? null : ModelRef.fromJson(json["model"] as Map<String, dynamic>),
+      credentialID: json["credentialID"] as String?,
       native: json["native"] == null ? null : SessionMessageNative.fromJson(json["native"] as Map<String, dynamic>),
       summary: json["summary"] as String,
       cost: (json["cost"] as num?)?.toDouble(),
@@ -47,6 +49,7 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
       "status": "completed",
       "reason": reason.toJson(),
       "model": ?model?.toJson(),
+      "credentialID": ?credentialID,
       "native": ?native?.toJson(),
       "summary": summary,
       "cost": ?cost,
@@ -62,6 +65,7 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
     SessionMessageCompactionCompletedTime? time,
     SessionMessageCompactionCompletedReason? reason,
     ModelRef? model,
+    String? credentialID,
     SessionMessageNative? native,
     String? summary,
     double? cost,
@@ -73,6 +77,7 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
       time: time ?? this.time,
       reason: reason ?? this.reason,
       model: model ?? this.model,
+      credentialID: credentialID ?? this.credentialID,
       native: native ?? this.native,
       summary: summary ?? this.summary,
       cost: cost ?? this.cost,
@@ -89,19 +94,21 @@ class SessionMessageCompactionCompleted implements SessionMessageCompaction {
           other.time == time &&
           other.reason == reason &&
           other.model == model &&
+          other.credentialID == credentialID &&
           other.native == native &&
           other.summary == summary &&
           other.cost == cost &&
           other.tokens == tokens);
 
   @override
-  int get hashCode => Object.hash(id, const DeepCollectionEquality().hash(metadata), time, reason, model, native, summary, cost, tokens);
+  int get hashCode => Object.hash(id, const DeepCollectionEquality().hash(metadata), time, reason, model, credentialID, native, summary, cost, tokens);
 
   final String id;
   final Map<String, dynamic>? metadata;
   final SessionMessageCompactionCompletedTime time;
   final SessionMessageCompactionCompletedReason reason;
   final ModelRef? model;
+  final String? credentialID;
   final SessionMessageNative? native;
   final String summary;
   final double? cost;

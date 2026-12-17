@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
+// Source: anomalyco/opencode@v2.6.6 (bd15a6c20e7fc1af357e209f5627f184e644c40c)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -13,6 +13,7 @@ class IntegrationAttemptEncoded {
     required this.instructions,
     required this.mode,
     required this.paste,
+    required this.notice,
     required this.time,
   });
 
@@ -23,6 +24,7 @@ class IntegrationAttemptEncoded {
       instructions: json["instructions"] as String,
       mode: IntegrationAttemptEncodedMode.fromJson(json["mode"] as String),
       paste: json["paste"] as bool?,
+      notice: json["notice"] as String?,
       time: IntegrationAttemptEncodedTime.fromJson(json["time"] as Map<String, dynamic>),
     );
   }
@@ -34,6 +36,7 @@ class IntegrationAttemptEncoded {
       "instructions": instructions,
       "mode": mode.toJson(),
       "paste": ?paste,
+      "notice": ?notice,
       "time": time.toJson(),
     };
   }
@@ -46,6 +49,7 @@ class IntegrationAttemptEncoded {
     String? instructions,
     IntegrationAttemptEncodedMode? mode,
     bool? paste,
+    String? notice,
     IntegrationAttemptEncodedTime? time,
   }) {
     return IntegrationAttemptEncoded(
@@ -54,6 +58,7 @@ class IntegrationAttemptEncoded {
       instructions: instructions ?? this.instructions,
       mode: mode ?? this.mode,
       paste: paste ?? this.paste,
+      notice: notice ?? this.notice,
       time: time ?? this.time,
     );
   }
@@ -67,16 +72,18 @@ class IntegrationAttemptEncoded {
           other.instructions == instructions &&
           other.mode == mode &&
           other.paste == paste &&
+          other.notice == notice &&
           other.time == time);
 
   @override
-  int get hashCode => Object.hash(attemptID, url, instructions, mode, paste, time);
+  int get hashCode => Object.hash(attemptID, url, instructions, mode, paste, notice, time);
 
   final String attemptID;
   final String url;
   final String instructions;
   final IntegrationAttemptEncodedMode mode;
   final bool? paste;
+  final String? notice;
   final IntegrationAttemptEncodedTime time;
 }
 
