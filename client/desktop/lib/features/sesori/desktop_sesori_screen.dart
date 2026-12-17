@@ -173,9 +173,10 @@ class const DesktopSesoriView({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final surface = SesoriHomeSurface.of(
-      home: context.watch<SesoriHomeCubit>().state,
-      projects: context.watch<ProjectListCubit>().state,
+    final home = context.watch<SesoriHomeCubit>().state;
+    // Only a change of surface rebuilds the page, not every project update.
+    final surface = context.select(
+      (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
     Future<void> openHarnessSettings() async {
       final cubit = context.read<SesoriHomeCubit>();
@@ -184,58 +185,56 @@ class const DesktopSesoriView({
       if (!cubit.isClosed) await cubit.refresh();
     }
 
-    // This computer's own bridge is set up by the supervised recovery, so a
-    // computer never paired is offline like any other here.
-    final pendingReason = switch (surface) {
-      SesoriHomeSurfacePendingChat(:final reason) => reason,
-      SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
-      SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
-    };
+    // The chat opens at once, in its placeholder until the computer answers;
+    // an offline computer says so in place of the placeholder's rows.
+    Widget pendingChat({required SesoriChatPendingReason reason}) => SesoriChatPlaceholder(
+      key: const ValueKey("pendingChat"),
+      blockedNote: switch (reason) {
+        SesoriChatPendingReason.connecting => loc.sesoriConnecting,
+        SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+        SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+      },
+      status: switch (reason) {
+        SesoriChatPendingReason.connecting => null,
+        SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
+          key: const ValueKey("offline"),
+          onOpenAccountSettings: onOpenAccountSettings,
+        ),
+        SesoriChatPendingReason.loadFailed => SesoriStatusView(
+          key: const ValueKey("failed"),
+          leading: null,
+          title: loc.sesoriLoadFailed,
+          body: null,
+          actions: [
+            PregoButtonsSolid(
+              label: loc.sesoriRetry,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.md,
+              onPressed: () {
+                unawaited(context.read<SesoriHomeCubit>().refresh());
+                // The same outage may have failed the project list too.
+                unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+              },
+            ),
+          ],
+        ),
+      },
+      // A load shimmers on; a status saying what is wrong takes its place.
+      showsRows: switch (reason) {
+        SesoriChatPendingReason.connecting => true,
+        SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
+        SesoriChatPendingReason.loadFailed => false,
+      },
+      transcriptWidth: desktopTranscriptWidth,
+      composerWidth: desktopComposerWidth,
+      appearDelay: PregoShimmer.defaultAppearDelay,
+    );
+
     final Widget body = switch (surface) {
-      // The chat opens at once, in its placeholder until the computer answers;
-      // an offline computer says so in place of the placeholder's rows.
-      SesoriHomeSurfacePendingChat() || SesoriHomeSurfaceConnectSetup() => SesoriChatPlaceholder(
-        key: const ValueKey("pendingChat"),
-        blockedNote: switch (pendingReason) {
-          SesoriChatPendingReason.connecting || null => loc.sesoriConnecting,
-          SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
-          SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
-        },
-        status: switch (pendingReason) {
-          SesoriChatPendingReason.connecting || null => null,
-          SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
-            key: const ValueKey("offline"),
-            onOpenAccountSettings: onOpenAccountSettings,
-          ),
-          SesoriChatPendingReason.loadFailed => SesoriStatusView(
-            key: const ValueKey("failed"),
-            leading: null,
-            title: loc.sesoriLoadFailed,
-            body: null,
-            actions: [
-              PregoButtonsSolid(
-                label: loc.sesoriRetry,
-                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                size: PregoButtonsSolidSize.md,
-                onPressed: () {
-                  unawaited(context.read<SesoriHomeCubit>().refresh());
-                  // The same outage may have failed the project list too.
-                  unawaited(context.read<ProjectListCubit>().refreshIfFailed());
-                },
-              ),
-            ],
-          ),
-        },
-        // A load shimmers on; a status saying what is wrong takes its place.
-        showsRows: switch (pendingReason) {
-          SesoriChatPendingReason.connecting || null => true,
-          SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
-          SesoriChatPendingReason.loadFailed => false,
-        },
-        transcriptWidth: desktopTranscriptWidth,
-        composerWidth: desktopComposerWidth,
-        appearDelay: PregoShimmer.defaultAppearDelay,
-      ),
+      SesoriHomeSurfacePendingChat(:final reason) => pendingChat(reason: reason),
+      // This computer's own bridge is set up by the supervised recovery, so a
+      // computer never paired is offline like any other here.
+      SesoriHomeSurfaceConnectSetup() => pendingChat(reason: SesoriChatPendingReason.offline),
       SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
         leading: null,

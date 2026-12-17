@@ -88,6 +88,9 @@ class const SesoriHomeScreen({
 
 typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
+const _chatKey = ValueKey("chat");
+const _pendingChatKey = ValueKey("pendingChat");
+
 /// Sesori's home below the cubits [SesoriHomeScreen] provides.
 @visibleForTesting
 class const SesoriHomeView({
@@ -99,9 +102,10 @@ class const SesoriHomeView({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final surface = SesoriHomeSurface.of(
-      home: context.watch<SesoriHomeCubit>().state,
-      projects: context.watch<ProjectListCubit>().state,
+    final home = context.watch<SesoriHomeCubit>().state;
+    // Only a change of surface rebuilds the home, not every project update.
+    final surface = context.select(
+      (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
     // A refused handshake is not the offline case the pages explain, so its
     // banner shows over them too.
@@ -132,7 +136,7 @@ class const SesoriHomeView({
       // A paired computer opens on the chat at once, in its placeholder until
       // the computer answers.
       SesoriHomeSurfacePendingChat(:final reason) => _PendingChatShell(
-        key: const ValueKey("pendingChat"),
+        key: _pendingChatKey,
         reason: reason,
         refused: refused,
         onSwitchComputer: onSwitchComputer,
@@ -165,7 +169,7 @@ class const SesoriHomeView({
         onOpenSettings: onOpenSettings,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChatShell(
-        key: const ValueKey("chat"),
+        key: _chatKey,
         profile: profile,
         counts: counts,
         chatBuilder: chatBuilder,
@@ -175,7 +179,7 @@ class const SesoriHomeView({
     };
     final reducedMotion = context.isReducedMotion;
     // The chat and its placeholder share one shape, so they only cross-fade.
-    bool chatShaped(Widget child) => child.key == const ValueKey("chat") || child.key == const ValueKey("pendingChat");
+    bool chatShaped(Widget child) => child.key == _chatKey || child.key == _pendingChatKey;
     return Scaffold(
       // The chat insets its own composer for the keyboard, which covers the
       // tab bar the way it covers any bottom bar.

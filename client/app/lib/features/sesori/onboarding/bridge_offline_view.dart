@@ -147,3 +147,30 @@ class const _StartBridgeInstructions({required final BridgeSummary? bridge}) ext
     );
   }
 }
+
+/// Opens how to bring the offline computer [bridge] back, from Sesori's chat:
+/// how to start its bridge, the account's other online computers, and help.
+Future<void> showComputerOfflineHelp({required BuildContext context, required BridgeSummary? bridge}) {
+  // The sheet's route may sit above the home's providers.
+  final projects = context.read<ProjectListCubit>();
+  final computers = context.read<ComputerSwitcherCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriComputerOfflineHowToStart,
+    builder: (_) => MultiBlocProvider(
+      providers: [
+        BlocProvider<ProjectListCubit>.value(value: projects),
+        BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BridgeOfflineView(bridge: bridge, onSwitchComputer: switchComputer),
+          // The fix is the command above, so help stays a quiet link.
+          const _NeedHelpFooter(surface: OnboardingSurface.bridgeOffline),
+        ],
+      ),
+    ),
+  );
+}
