@@ -61,10 +61,15 @@ class RecordingSessionNotices() implements SessionNoticeService {
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
     if (stuckSessionIds.contains(sessionId)) await Completer<void>().future;
     if (hold case final hold?) await hold;
+    if (droppedSessionIds.contains(sessionId)) return SessionNoticeOutcome.dropped;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     await onSent?.call();
     return SessionNoticeOutcome.sent;
   }
+
+  /// Sessions whose built notices end dropped, after [hold], as when the
+  /// bridge loses the send while it waits for the turn to end.
+  final Set<String> droppedSessionIds = {};
 
   /// Each wait a [deliverDraft] build asked for, in order.
   final List<Duration?> waitedFor = [];

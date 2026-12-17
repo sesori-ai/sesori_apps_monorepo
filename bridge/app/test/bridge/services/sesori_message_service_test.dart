@@ -687,7 +687,6 @@ void main() {
     expect(await conversationOf(agent: seo), hasLength(SesoriMessageRepository.maxMessages + 2));
 
     await repository.markSent(
-      agentSessionId: "seo",
       messages: await repository.messagesOf(agentSessionId: "seo"),
     );
     await add(index: SesoriMessageRepository.maxMessages + 2);

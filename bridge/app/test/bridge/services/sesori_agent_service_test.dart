@@ -843,6 +843,52 @@ void main() {
       expect(toSesori, ["orchestrator-a"]);
     });
 
+    for (final dropped in [false, true]) {
+      test(
+        "a message on its way to an agent that moves reaches one session, "
+        "${dropped ? "the new one when the old send drops" : "the old one when it goes out"}, and no resume repeats it",
+        () async {
+          final agent = await createAgent(name: "Reviewer");
+          final held = Completer<void>();
+          // Held after its notice is built, as one waiting for the old session's turn to end.
+          notices.hold = held.future;
+          if (dropped) notices.droppedSessionIds.add(agent.sessionId);
+          await messages.messageAgent(
+            caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+            agentId: agent.id,
+            text: "The plan changed.",
+            workItem: null,
+          );
+          await pumpEventQueue();
+          notices.hold = null;
+
+          await service.changeHarnessForUser(
+            agentId: agent.id,
+            pluginId: "other",
+            accountId: null,
+            model: null,
+            variant: null,
+          );
+          await pumpEventQueue();
+          held.complete();
+          await pumpEventQueue();
+
+          final moved = await agents.agentById(agentId: agent.id);
+          List<String> reached() => [
+            for (final delivery in notices.delivered)
+              if (delivery.notice.summary == "The plan changed.") delivery.sessionId,
+          ];
+          final expected = [if (dropped) moved?.sessionId else agent.sessionId];
+          // Without waiting for a resume.
+          expect(reached(), expected);
+          await messages.resumePending(agentId: agent.id);
+          await messages.resumePending(agentId: null);
+          await pumpEventQueue();
+          expect(reached(), expected);
+        },
+      );
+    }
+
     test("POST /agents/:id/model sets Sesori's model and effort on its session", () async {
       final handler = PostAgentModelHandler(agents: service);
       final path = "/agents/${orchestrator.id}/model";

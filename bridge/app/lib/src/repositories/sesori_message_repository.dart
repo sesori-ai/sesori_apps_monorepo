@@ -82,13 +82,16 @@ class SesoriMessageRepository({required final SesoriToolRecordDao _dao, required
     return waiting;
   }
 
-  /// Records that [messages] of [agentSessionId]'s conversation reached
-  /// their recipient now.
-  Future<void> markSent({required String agentSessionId, required List<SesoriMessage> messages}) async {
+  /// Records that [messages] reached their recipient now, in the
+  /// conversation each lives in now: its agent may have moved to another
+  /// session since the messages were read. One dropped meanwhile stays gone.
+  Future<void> markSent({required List<SesoriMessage> messages}) async {
     final sentAt = _now();
     for (final message in messages) {
+      final row = await _dao.findSessionRecordByKey(groupId: _groupId, recordKey: message.id);
+      if (row == null) continue;
       await _put(
-        agentSessionId: agentSessionId,
+        agentSessionId: row.sessionId,
         message: message.copyWith(sentAt: sentAt),
       );
     }

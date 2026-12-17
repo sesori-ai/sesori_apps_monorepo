@@ -231,9 +231,6 @@ class SesoriMessageService({
         recipientSessionId = orchestrator.sessionId;
     }
     var batch = const <SesoriMessage>[];
-    // The session the batch was read from: the agent may have moved to
-    // another one while the delivery waited.
-    var batchSessionId = agent.sessionId;
     final SessionNoticeOutcome outcome;
     try {
       outcome = await _notices.deliver(
@@ -260,28 +257,33 @@ class SesoriMessageService({
                 return null;
               }
           }
-          batchSessionId = current.sessionId;
           // A build run again reads its own batch anew.
           _sending.removeAll([for (final message in batch) message.id]);
           batch = [
-            for (final message in await _messages.unsent(agentSessionId: batchSessionId, direction: direction))
+            for (final message in await _messages.unsent(agentSessionId: current.sessionId, direction: direction))
               if (!_sending.contains(message.id)) message,
           ];
           _sending.addAll([for (final message in batch) message.id]);
           return batch.isEmpty ? null : _notice(agent: current, direction: direction, messages: batch);
         },
-        onSent: () => _messages.markSent(agentSessionId: batchSessionId, messages: batch),
+        onSent: () => _messages.markSent(messages: batch),
       );
     } finally {
       _sending.removeAll([for (final message in batch) message.id]);
     }
     Log.i("Messages ${direction.name} of agent ${agent.id}: ${outcome.name}");
-    // A batch built for Sesori's old session that did not go out there goes
-    // to its new one.
-    if (outcome != SessionNoticeOutcome.sent && batch.isNotEmpty && direction == SesoriMessageDirection.toSesori) {
-      if ((await _agents.orchestratorOf(profileId: agent.profileId))?.sessionId != recipientSessionId) {
-        unawaited(_deliver(agent: agent, direction: direction));
-      }
+    // A batch built for a session its recipient left meanwhile, which did not
+    // go out there, goes to the recipient's new session. Deliveries the move
+    // started left it to this one (see [_sending]), so it reaches one session.
+    if (outcome == SessionNoticeOutcome.sent || batch.isEmpty) return;
+    final current = await _agents.agentById(agentId: agent.id);
+    if (current == null) return;
+    final recipientNow = switch (direction) {
+      SesoriMessageDirection.toAgent => current.sessionId,
+      SesoriMessageDirection.toSesori => (await _agents.orchestratorOf(profileId: current.profileId))?.sessionId,
+    };
+    if (recipientNow != null && recipientNow != recipientSessionId) {
+      unawaited(_deliver(agent: current, direction: direction));
     }
   }
 
