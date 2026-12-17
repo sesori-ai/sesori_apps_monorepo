@@ -3,7 +3,7 @@
 | Step | Status | PR | Notes |
 | --- | --- | --- | --- |
 | 1/10 Plan and Halo ring presence | In review | #3399 | Presence ported from the round-3 prototype, ring only. Review round 1: the ring also pauses while scrolled out of its nearest scrollable; `PregoStagger` deferred to step 5; step 4 spells out the persisted `AuthUser.email`. The shader loads once per app and is kept, so a presence on the next screen draws from its first frame. Package-own tests use the unprefixed shader key (`PregoPresence.debugShaderAsset`). |
-| 2/10 Halo field and motion tokens | Not started | | |
+| 2/10 Halo field and motion tokens | In review | #3402 | Field inputs are `arrived` (flares once), `settled` (1.4 s into `bgSurface1`/`bgSecondary`, then no frames) and `presenceAt` (the ring's light spill from the prototype, not in the original step text). Under reduced motion the settle still dissolves. `PregoStagger` moved to step 5. Package-own tests use the unprefixed shader key (`PregoHaloField.debugShaderAsset`). |
 | 3/10 Chips C | Not started | | |
 | 4/10 Auth server: email me the desktop link | Not started | | sesori_auth_server, base `master`; owner deploys and adds the email provider key. |
 | 5/10 Splash and sign-in in Halo | Waiting on LSTC | | |
