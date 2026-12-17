@@ -1,0 +1,192 @@
+import "dart:async";
+
+import "package:flutter/gestures.dart" show PointerDeviceKind, kSecondaryButton;
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
+
+class _MockInboxRepository() extends Mock implements InboxRepository;
+
+class _MockConnectionService() extends Mock implements ConnectionService;
+
+class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
+
+class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
+
+class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
+
+const _profile = SesoriProfileSummary(
+  id: "main",
+  name: "Main",
+  pluginId: "claude",
+  openCount: 1,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
+
+SesoriInboxTodo _todo({required int? readAt}) => SesoriInboxTodo(
+  id: "dns",
+  title: "Add the blog CNAME record",
+  details: "Open Cloudflare",
+  summary: null,
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  updatedAt: null,
+  question: null,
+  state: const SesoriInboxTodoState.open(),
+  kind: const SesoriInboxTodoOrdinary(),
+  readAt: readAt,
+  snoozedUntil: null,
+);
+
+SesoriInbox _inbox({required int? readAt}) => SesoriInbox(
+  pages: const [],
+  todos: [_todo(readAt: readAt)],
+  settledPageCount: 0,
+  settledTodoCount: 0,
+  olderPages: null,
+  olderTodos: null,
+  unread: readAt == null ? 1 : 0,
+);
+
+/// The desktop panel as a second client: the read state another device sets
+/// reaches it through the counts event and the reload that follows, and its
+/// own right-click change goes to the bridge.
+void main() {
+  late _MockInboxRepository repository;
+  late StreamController<InboxCounts> counts;
+  late SesoriInbox bridgeInbox;
+  late InboxCubit Function() createCubit;
+
+  setUpAll(() => registerFallbackValue(SesoriInboxItemKind.todo));
+
+  setUp(() {
+    final profiles = _MockSesoriProfileService();
+    final connection = _MockConnectionService();
+    final analytics = _MockProductAnalyticsService();
+    final sections = _MockInboxSectionsStore();
+    repository = _MockInboxRepository();
+    counts = StreamController<InboxCounts>.broadcast();
+    final computer = BehaviorSubject.seeded(
+      const SesoriComputerState.ready(
+        bridgeId: "computer-a",
+        sesori: SesoriState(profiles: [_profile], eligibleHarnesses: []),
+        openProfile: _profile,
+      ),
+    );
+    addTearDown(computer.close);
+    addTearDown(counts.close);
+    bridgeInbox = _inbox(readAt: 5);
+    when(() => profiles.computer).thenAnswer((_) => computer.stream);
+    final status = BehaviorSubject.seeded(
+      const ConnectionStatus.connected(
+        config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
+        health: HealthResponse(
+          healthy: true,
+          version: "2.0.0",
+          filesystemAccessDegraded: false,
+          bridgeKind: BridgeKind.cli,
+        ),
+      ),
+    );
+    addTearDown(status.close);
+    when(() => connection.status).thenAnswer((_) => status.stream);
+    when(() => repository.countChanges).thenAnswer((_) => counts.stream);
+    when(
+      () => repository.loadInbox(profileId: any(named: "profileId")),
+    ).thenAnswer((_) async => ApiResponse.success(bridgeInbox));
+    when(
+      () => repository.setRead(
+        kind: any(named: "kind"),
+        id: any(named: "id"),
+        read: any(named: "read"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => sections.readExpanded(
+        bridgeId: any(named: "bridgeId"),
+        profileId: any(named: "profileId"),
+      ),
+    ).thenAnswer((_) async => const {});
+    // Built inside the test, so its streams run on the test's fake clock.
+    createCubit = () => InboxCubit(
+      profileService: profiles,
+      inboxRepository: repository,
+      connectionService: connection,
+      productAnalyticsService: analytics,
+      sectionsStore: sections,
+      fileReferenceOpener: _MockFileReferenceOpenService(),
+    );
+  });
+
+  Future<void> pumpDesktop(WidgetTester tester) async {
+    final cubit = createCubit();
+    addTearDown(cubit.close);
+    tester.view.physicalSize = const Size(900, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      PregoInteractionScope(
+        mode: PregoInteractionMode.pointer,
+        child: MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.desktopLight]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: BlocProvider<InboxCubit>.value(
+              value: cubit,
+              child: SesoriInboxView(
+                onOpenPage: ({required page}) {},
+                onOpenTodo: ({required todo}) {},
+                showsHeading: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final dot = find.descendant(
+    of: find.byKey(const Key("sesori-todo-dns")),
+    matching: find.byKey(const Key("prego-grouped-row-icon-dot")),
+  );
+
+  testWidgets("another device marking an item unread shows here after the counts event", (tester) async {
+    await pumpDesktop(tester);
+    expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
+    expect(dot, findsNothing, reason: "read on the bridge");
+
+    bridgeInbox = _inbox(readAt: null);
+    counts.add(const InboxCounts(profileId: "main", questions: 0, todos: 1, unread: 1));
+    await tester.pumpAndSettle();
+    expect(dot, findsOneWidget);
+    verify(() => repository.loadInbox(profileId: "main")).called(2);
+  });
+
+  testWidgets("a right-click Mark as unread here goes to the bridge for the other devices", (tester) async {
+    await pumpDesktop(tester);
+
+    await tester.tapAt(
+      tester.getCenter(find.text("Add the blog CNAME record")),
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-inbox-mark-unread")));
+    await tester.pumpAndSettle();
+    expect(dot, findsOneWidget);
+    verify(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: false)).called(1);
+  });
+}

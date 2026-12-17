@@ -290,6 +290,191 @@ void main() {
     expect(openedTodos, ["dns"]);
   });
 
+  group("menu and Snoozed list", () {
+    final read = _dns.copyWith(id: "read", title: "Read one", readAt: 5);
+    final now = DateTime.now();
+    final tomorrowNine = DateTime(now.year, now.month, now.day + 1, 9);
+    final snoozed = _dns.copyWith(id: "later", title: "Snoozed one", snoozedUntil: tomorrowNine.millisecondsSinceEpoch);
+    final view = SesoriInboxView(
+      onOpenPage: ({required page}) {},
+      onOpenTodo: ({required todo}) {},
+      showsHeading: false,
+    );
+    final markUnread = find.byKey(const Key("sesori-inbox-mark-unread"));
+
+    setUpAll(() {
+      registerFallbackValue(InboxSnoozeChoice.inAnHour);
+      registerFallbackValue(const InboxOpenTodo(todo: _dns));
+    });
+
+    setUp(() {
+      when(() => cubit.markUnread(item: any(named: "item"))).thenAnswer((_) async => InboxItemChangeResult.sent);
+      when(
+        () => cubit.snooze(
+          item: any(named: "item"),
+          choice: any(named: "choice"),
+        ),
+      ).thenAnswer((_) async => InboxItemChangeResult.sent);
+    });
+
+    testWidgets("a long-press on a read row offers Mark as unread and the reminder times", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [_dns, read], tracksRead: true));
+      await pump(tester, child: view);
+
+      await tester.longPress(find.text("Read one"));
+      await tester.pumpAndSettle();
+      expect(markUnread, findsOneWidget);
+      expect(find.text("Remind me".toUpperCase()), findsOneWidget);
+      for (final label in ["In 1 hour", "Tomorrow", "Next week"]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.tap(markUnread);
+      await tester.pumpAndSettle();
+      verify(
+        () => cubit.markUnread(
+          item: any(named: "item", that: isA<InboxOpenTodo>().having((i) => i.id, "id", "read")),
+        ),
+      ).called(1);
+
+      await tester.longPress(find.text(_dns.title.replaceAll("`", "")));
+      await tester.pumpAndSettle();
+      expect(markUnread, findsNothing, reason: "an unread row is unread already");
+      await tester.tap(find.byKey(const Key("sesori-inbox-snooze-tomorrow")));
+      await tester.pumpAndSettle();
+      verify(
+        () => cubit.snooze(
+          item: any(named: "item", that: isA<InboxOpenTodo>().having((i) => i.id, "id", _dns.id)),
+          choice: InboxSnoozeChoice.tomorrow,
+        ),
+      ).called(1);
+    });
+
+    testWidgets("a secondary click opens the same menu on desktop", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [read], tracksRead: true));
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.pointer,
+          child: MaterialApp(
+            theme: ThemeData(extensions: [PregoDesignSystem.light]),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: BlocProvider<InboxCubit>.value(value: cubit, child: view),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(
+        tester.getCenter(find.text("Read one")),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(markUnread, findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-inbox-snooze-nextWeek")));
+      await tester.pumpAndSettle();
+      verify(
+        () => cubit.snooze(
+          item: any(named: "item"),
+          choice: InboxSnoozeChoice.nextWeek,
+        ),
+      ).called(1);
+    });
+
+    testWidgets("a bridge without read state gives rows no menu", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [read]));
+      await pump(tester, child: view);
+
+      await tester.longPress(find.text("Read one"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-inbox-snooze-tomorrow")), findsNothing);
+    });
+
+    for (final (result, message) in [
+      (InboxItemChangeResult.failed, "Couldn't reach your computer. Try again."),
+      (InboxItemChangeResult.busy, "Still saving your last change to this. Try again in a moment."),
+      (InboxItemChangeResult.gone, "This is no longer waiting in your Inbox."),
+    ]) {
+      testWidgets("a snooze that was not made says why: ${result.name}", (tester) async {
+        when(
+          () => cubit.snooze(
+            item: any(named: "item"),
+            choice: any(named: "choice"),
+          ),
+        ).thenAnswer((_) async => result);
+        when(() => cubit.state).thenReturn(loaded(open: [read], tracksRead: true));
+        await pump(tester, child: view);
+
+        await tester.longPress(find.text("Read one"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("sesori-inbox-snooze-inAnHour")));
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets("a row another device settles while its menu is open says so on a tap", (tester) async {
+      final states = StreamController<InboxState>.broadcast();
+      addTearDown(states.close);
+      InboxState current = loaded(open: [_dns, read], tracksRead: true);
+      when(() => cubit.state).thenAnswer((_) => current);
+      when(() => cubit.stream).thenAnswer((_) => states.stream);
+      when(
+        () => cubit.snooze(
+          item: any(named: "item"),
+          choice: any(named: "choice"),
+        ),
+      ).thenAnswer((_) async => InboxItemChangeResult.gone);
+      await pump(tester, child: view);
+
+      await tester.longPress(find.text("Read one"));
+      await tester.pumpAndSettle();
+      current = loaded(open: [_dns], tracksRead: true);
+      states.add(current);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-todo-read")), findsNothing, reason: "the row is gone under the menu");
+
+      await tester.tap(find.byKey(const Key("sesori-inbox-snooze-tomorrow")));
+      await tester.pumpAndSettle();
+      expect(find.text("This is no longer waiting in your Inbox."), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("snoozed items fold under Snoozed and say when they come back", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [read, snoozed], tracksRead: true));
+      await pump(tester, child: view);
+
+      expect(find.text("Snoozed · 1"), findsOneWidget);
+      expect(find.text("Snoozed one"), findsNothing, reason: "folded");
+      expect(find.byKey(const Key("sesori-todo-read")), findsOneWidget);
+    });
+
+    testWidgets("an unfolded snoozed item says when it comes back and shows no unread cue", (tester) async {
+      when(() => cubit.state).thenReturn(
+        loaded(open: [read, snoozed], tracksRead: true).copyWith(expandedSections: {InboxSettledSection.snoozed}),
+      );
+      await pump(tester, child: view);
+      expect(
+        find.descendant(of: find.byKey(const Key("sesori-snoozed-later")), matching: find.text("Snoozed one")),
+        findsOneWidget,
+      );
+      expect(find.textContaining("Back tomorrow"), findsOneWidget);
+      expect(find.byKey(const Key("prego-grouped-row-icon-dot")), findsNothing, reason: "a snoozed item is not unread");
+    });
+
+    testWidgets("with only snoozed items the Inbox says nothing waits above them", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: [snoozed], tracksRead: true));
+      await pump(tester, child: view);
+      expect(find.text("Nothing waits for you."), findsOneWidget);
+      expect(find.text("Snoozed · 1"), findsOneWidget);
+    });
+  });
+
   testWidgets("an unread To-do shows a dot and a bold title; read ones and old bridges show neither", (tester) async {
     final unread = _dns.copyWith(title: "Unread one");
     final read = _dns.copyWith(id: "read", title: "Read one", readAt: 5);
@@ -545,14 +730,14 @@ void main() {
     );
     Widget view() =>
         SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
-    when(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).thenAnswer((_) async {});
+    when(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).thenAnswer((_) async {});
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
     await pump(tester, child: view());
 
     expect(find.byKey(const Key("sesori-answered-logo")), findsOneWidget);
     expect(find.text("Hide"), findsOneWidget);
     await tester.tap(find.text("Show older"));
-    verify(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).called(1);
+    verify(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).called(1);
 
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.failed(cursor: "older")));
     await pump(tester, child: view());

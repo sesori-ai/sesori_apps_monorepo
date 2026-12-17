@@ -198,4 +198,19 @@ void main() {
       ApiResponse.success(const SuccessEmptyResponse()),
     );
   });
+
+  test("snoozes an item until a time, sent in UTC milliseconds", () async {
+    final until = DateTime.utc(2026, 12, 17, 7);
+    final request = SnoozeInboxItemRequest(
+      kind: SesoriInboxItemKind.todo,
+      id: "t1",
+      until: until.millisecondsSinceEpoch,
+    );
+    when(() => api.snoozeItem(request: request))
+        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    expect(
+      await repository.snooze(kind: SesoriInboxItemKind.todo, id: "t1", until: until.toLocal()),
+      ApiResponse.success(const SuccessEmptyResponse()),
+    );
+  });
 }

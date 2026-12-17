@@ -19,6 +19,7 @@ import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
+import "sesori_inbox_item_menu.dart";
 import "sesori_status_view.dart";
 
 part "sesori_approval_views.dart";
@@ -224,7 +225,12 @@ final class const _PriorityHeadingEntry({required final SesoriInboxPriority prio
 
 final class const _OpenEntry({required final InboxOpenItem item}) extends _InboxEntry;
 
-/// Stands where the open items were while settled ones show below.
+/// The Snoozed heading, which folds the snoozed items under it.
+final class const _SnoozedHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
+
+final class const _SnoozedEntry({required final InboxOpenItem item}) extends _InboxEntry;
+
+/// Stands where the open items were while snoozed or settled ones show below.
 final class const _NoneOpenEntry() extends _InboxEntry;
 
 /// The Answered heading, which folds the settled pages under it.
@@ -273,6 +279,8 @@ class const _InboxItems({
     final closedCount = math.max(settledTodoCount, settledTodos.length);
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
+    final snoozed = loaded.snoozedItems;
+    final snoozedExpanded = expandedSections.contains(InboxSettledSection.snoozed);
     // Approvals wait on top: an agent is blocked until the user answers.
     final approvals = [
       for (final todo in openTodos)
@@ -288,7 +296,11 @@ class const _InboxItems({
           _PriorityHeadingEntry(priority: priority, count: items.length),
           for (final item in items) _OpenEntry(item: item),
         ],
-      if (approvals.isEmpty && sections.isEmpty && answeredCount + closedCount > 0) const _NoneOpenEntry(),
+      if (approvals.isEmpty && sections.isEmpty && snoozed.length + answeredCount + closedCount > 0)
+        const _NoneOpenEntry(),
+      if (snoozed.isNotEmpty) _SnoozedHeadingEntry(count: snoozed.length, expanded: snoozedExpanded),
+      if (snoozedExpanded)
+        for (final item in snoozed) _SnoozedEntry(item: item),
       if (answeredCount > 0) _AnsweredHeadingEntry(count: answeredCount, expanded: answeredExpanded),
       if (answeredExpanded) ...[
         for (final page in answeredPages)
@@ -316,6 +328,8 @@ class const _InboxItems({
         _OpenEntry(item: InboxOpenPage(:final page)) => ValueKey("waiting-${page.page.id}"),
         _OpenEntry(item: InboxOpenTodo(:final todo)) => ValueKey("open-${todo.id}"),
         _NoneOpenEntry() => const ValueKey("none-open"),
+        _SnoozedHeadingEntry() => const ValueKey("snoozed-heading"),
+        _SnoozedEntry(:final item) => ValueKey("snoozed-${item.id}"),
         _AnsweredHeadingEntry() => const ValueKey("answered-heading"),
         _AnsweredEntry(:final page) => ValueKey("answered-${page.page.id}"),
         _OlderPagesEntry() => const ValueKey("older-pages"),
@@ -341,13 +355,17 @@ class const _InboxItems({
         ),
         _OpenEntry(:final item) => PregoGroupedRowPosition(
           isLast: isLast(index: index, sameGroup: (next) => next is _OpenEntry),
-          child: _InboxRow(
+          child: SesoriInboxItemMenu(
             item: item,
-            unread: loaded.isUnread(item: item),
-            onTap: () => switch (item) {
-              InboxOpenPage(:final page) => onOpenPage(page: page),
-              InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
-            },
+            tracksRead: loaded.tracksRead,
+            child: _InboxRow(
+              item: item,
+              unread: loaded.isUnread(item: item),
+              onTap: () => switch (item) {
+                InboxOpenPage(:final page) => onOpenPage(page: page),
+                InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
+              },
+            ),
           ),
         ),
         _NoneOpenEntry() => Padding(
@@ -356,6 +374,37 @@ class const _InboxItems({
             loc.sesoriInboxEmpty,
             textAlign: TextAlign.center,
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+          ),
+        ),
+        _SnoozedHeadingEntry(:final count, :final expanded) => _SettledHeading(
+          heading: loc.sesoriInboxSnoozedHeading(count),
+          section: InboxSettledSection.snoozed,
+          expanded: expanded,
+          isFirst: index == 0,
+        ),
+        _SnoozedEntry(:final item) => PregoGroupedRowPosition(
+          isLast: isLast(index: index, sameGroup: (next) => next is _SnoozedEntry),
+          child: SesoriInboxItemMenu(
+            item: item,
+            tracksRead: loaded.tracksRead,
+            child: _SettledRow(
+              key: Key("sesori-snoozed-${item.id}"),
+              title: switch (item) {
+                InboxOpenPage(:final page) => page.page.title,
+                InboxOpenTodo(:final todo) => markdownLinePlainText(line: todo.title),
+              },
+              outcome: (
+                tag: sesoriInboxBackLabel(snoozedUntil: item.snoozedUntil ?? 0, now: DateTime.now(), loc: loc),
+                detail: switch (item) {
+                  InboxOpenPage(:final page) => _pageSummary(page: page.page, loc: loc),
+                  InboxOpenTodo(:final todo) => _todoSummary(todo: todo),
+                },
+              ),
+              onTap: () => switch (item) {
+                InboxOpenPage(:final page) => onOpenPage(page: page),
+                InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
+              },
+            ),
           ),
         ),
         _AnsweredHeadingEntry(:final count, :final expanded) => _SettledHeading(
@@ -373,7 +422,7 @@ class const _InboxItems({
             onTap: () => onOpenPage(page: page),
           ),
         ),
-        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.answeredPages),
+        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.answeredPages),
         _ClosedHeadingEntry(:final count, :final expanded) => _SettledHeading(
           heading: loc.sesoriTodosHistory(count),
           section: InboxSettledSection.closedTodos,
@@ -389,7 +438,7 @@ class const _InboxItems({
             onTap: () => onOpenTodo(todo: todo),
           ),
         ),
-        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.closedTodos),
+        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.closedTodos),
       },
     );
   }
@@ -482,7 +531,7 @@ class const _SettledRow({
 
 /// Below a settled list that continues: Show older loads the next slice, with
 /// a spinner while it comes and Try again after it failed.
-class const _ShowOlder({required final InboxOlder older, required final InboxSettledSection section})
+class const _ShowOlder({required final InboxOlder older, required final InboxPagedSection section})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

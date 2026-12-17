@@ -125,6 +125,16 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: SetInboxItemReadRequest(kind: kind, id: id, read: read),
   );
 
+  /// Puts the [kind] item [id] away until [until], when it comes back unread
+  /// on every surface. Only a bridge that keeps read state has the route.
+  Future<ApiResponse<SuccessEmptyResponse>> snooze({
+    required SesoriInboxItemKind kind,
+    required String id,
+    required DateTime until,
+  }) => _api.snoozeItem(
+    request: SnoozeInboxItemRequest(kind: kind, id: id, until: until.millisecondsSinceEpoch),
+  );
+
   /// How many of [profileId]'s question pages and To-dos wait for the user.
   Future<ApiResponse<InboxCounts>> loadCounts({required String profileId}) async {
     return switch (await loadInbox(profileId: profileId)) {

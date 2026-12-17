@@ -54,14 +54,24 @@ sealed class InboxState with _$InboxState {
 }
 
 extension InboxLoadedTodos on InboxLoaded {
-  /// Whether [item] shows as unread: the bridge keeps read state and the user
-  /// has not read it since it was filed, changed or back from a snooze.
-  bool isUnread({required InboxOpenItem item}) =>
-      tracksRead &&
-      switch (item) {
-        InboxOpenPage(:final page) => page.readAt == null,
-        InboxOpenTodo(:final todo) => todo.readAt == null,
-      };
+  /// Whether [item] shows as unread: the bridge keeps read state, the item is
+  /// not snoozed, and the user has not read it since it was filed, changed or
+  /// back from a snooze.
+  bool isUnread({required InboxOpenItem item}) => tracksRead && item.readAt == null && item.snoozedUntil == null;
+
+  /// The waiting page or To-do [id] as shown, or null when it no longer
+  /// waits. Approvals count: they wait too.
+  InboxOpenItem? waitingItem({required SesoriInboxItemKind kind, required String id}) => switch (kind) {
+    SesoriInboxItemKind.page => [
+      for (final page in waitingPages)
+        if (page.page.id == id) InboxOpenPage(page: page),
+    ].firstOrNull,
+    SesoriInboxItemKind.todo => [
+      for (final todo in openTodos)
+        if (todo.id == id) InboxOpenTodo(todo: todo),
+    ].firstOrNull,
+    SesoriInboxItemKind.unknown => null,
+  };
 
   /// The To-do [id], open or recently settled, or null when neither list has it.
   SesoriInboxTodo? todoById({required String id}) =>
@@ -69,16 +79,50 @@ extension InboxLoadedTodos on InboxLoaded {
 
   /// The waiting pages and the open To-dos in one list, most urgent first,
   /// then oldest first. Approvals are left out: the Inbox pins them on top.
+  /// Snoozed items are left out too: they wait in [snoozedItems].
   List<InboxOpenItem> get openItems => [
+    for (final item in _waitingItems)
+      if (item.snoozedUntil == null) item,
+  ]..sort((a, b) => byInboxUrgency(a: a._urgency, b: b._urgency));
+
+  /// The waiting items the user snoozed, the first back first.
+  List<InboxOpenItem> get snoozedItems => [
+    for (final item in _waitingItems)
+      if (item.snoozedUntil != null) item,
+  ]..sort((a, b) => (a.snoozedUntil ?? 0).compareTo(b.snoozedUntil ?? 0));
+
+  Iterable<InboxOpenItem> get _waitingItems => [
     for (final page in waitingPages) InboxOpenPage(page: page),
     for (final todo in openTodos)
       if (todo.kind is! SesoriInboxApproval) InboxOpenTodo(todo: todo),
-  ]..sort((a, b) => byInboxUrgency(a: a._urgency, b: b._urgency));
+  ];
 }
 
 /// A question page or a To-do that waits on the user, as the Inbox lists them
 /// together.
 sealed class const InboxOpenItem() {
+  String get id => switch (this) {
+    InboxOpenPage(:final page) => page.page.id,
+    InboxOpenTodo(:final todo) => todo.id,
+  };
+
+  SesoriInboxItemKind get kind => switch (this) {
+    InboxOpenPage() => SesoriInboxItemKind.page,
+    InboxOpenTodo() => SesoriInboxItemKind.todo,
+  };
+
+  /// When the user last read it, or null while unread.
+  int? get readAt => switch (this) {
+    InboxOpenPage(:final page) => page.readAt,
+    InboxOpenTodo(:final todo) => todo.readAt,
+  };
+
+  /// When it comes back, or null when it is not snoozed.
+  int? get snoozedUntil => switch (this) {
+    InboxOpenPage(:final page) => page.snoozedUntil,
+    InboxOpenTodo(:final todo) => todo.snoozedUntil,
+  };
+
   (SesoriInboxPriority, int) get _urgency => switch (this) {
     InboxOpenPage(:final page) => (page.priority, page.createdAt),
     InboxOpenTodo(:final todo) => (todo.priority, todo.createdAt),
@@ -171,4 +215,19 @@ enum TodoRefineResult() {
   /// The computer could not be reached, or answered in a way this app
   /// doesn't know; the To-do is marked failed.
   failed,
+}
+
+/// How a read or snooze change from the Inbox went.
+enum InboxItemChangeResult() {
+  /// The bridge took it.
+  sent,
+
+  /// The bridge could not be reached or refused it; the item shows as before.
+  failed,
+
+  /// Another change to the item is still on its way; this one was not sent.
+  busy,
+
+  /// The item no longer waits, such as after another device settled it.
+  gone,
 }

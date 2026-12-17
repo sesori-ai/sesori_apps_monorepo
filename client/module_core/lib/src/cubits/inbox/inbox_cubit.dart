@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -19,6 +20,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
+import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
 
 /// The open profile's Questions and To-dos. It loads them again whenever the
@@ -32,6 +34,7 @@ class InboxCubit({
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
   required final FileReferenceOpenService _fileReferenceOpener,
+  @visibleForTesting final ClockProvider _clock = const ClockProvider(),
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -39,6 +42,14 @@ class InboxCubit({
 
   /// The profile shown, or null while the computer has no open profile.
   SesoriProfileSelection? _profile;
+
+  /// The items with a read or snooze change on its way to the bridge.
+  final Set<(SesoriInboxItemKind, String)> _changingItems = {};
+
+  /// The To-dos whose read on opening is on its way. Mark as unread waits for
+  /// it, so the read's rollback can't restore a stamp the user replaced; a
+  /// snooze sets another field and goes ahead.
+  final Set<String> _readingTodos = {};
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
@@ -93,7 +104,7 @@ class InboxCubit({
   }
 
   /// Loads the next slice of [section]'s settled items, below the ones shown.
-  Future<void> showOlder({required InboxSettledSection section}) async {
+  Future<void> showOlder({required InboxPagedSection section}) async {
     final profile = _profile;
     final current = state;
     if (profile == null || current is! InboxLoaded) return;
@@ -113,7 +124,7 @@ class InboxCubit({
     // The slice, added to the list it continues; null when it failed.
     InboxLoaded Function(InboxLoaded loaded)? append;
     switch (section) {
-      case InboxSettledSection.answeredPages:
+      case InboxPagedSection.answeredPages:
         switch (await _inboxRepository.loadOlderPages(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
@@ -127,7 +138,7 @@ class InboxCubit({
           case ErrorResponse(:final error):
             logw("Could not load older settled pages of Sesori profile $profileId", error);
         }
-      case InboxSettledSection.closedTodos:
+      case InboxPagedSection.closedTodos:
         switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
@@ -446,34 +457,127 @@ class InboxCubit({
     if (todo == null || todo.kind is SesoriInboxApproval || !loaded.isUnread(item: InboxOpenTodo(todo: todo))) return;
     final profileId = _profile?.profileId;
     final readAt = DateTime.now().millisecondsSinceEpoch;
-    _update(
-      change: (loaded) => loaded.copyWith(
-        openTodos: [
-          for (final open in loaded.openTodos) open.id == todoId ? open.copyWith(readAt: readAt) : open,
-        ],
-      ),
-    );
-    if (await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true) case ErrorResponse(
-      :final error,
-    )) {
+    _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: null, to: readAt);
+    _readingTodos.add(todoId);
+    final response = await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true);
+    _readingTodos.remove(todoId);
+    if (response case ErrorResponse(:final error)) {
       logw("Could not mark To-do $todoId read", error);
       if (isClosed) return;
       // Shows it unread again, as the bridge still has it, even when the
       // reload fails too, so the next open tries again. A later stamp or
       // another profile's lists are left alone.
       if (_profile?.profileId == profileId) {
-        _update(
-          change: (loaded) => loaded.copyWith(
-            openTodos: [
-              for (final open in loaded.openTodos)
-                open.id == todoId && open.readAt == readAt ? open.copyWith(readAt: null) : open,
-            ],
-          ),
-        );
+        _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: readAt, to: null);
       }
       unawaited(_load());
     }
   }
+
+  /// The user marked [item] unread: here at once, and on every surface once
+  /// the bridge has it.
+  Future<InboxItemChangeResult> markUnread({required InboxOpenItem item}) async {
+    if (item.kind == SesoriInboxItemKind.todo && _readingTodos.contains(item.id)) return InboxItemChangeResult.busy;
+    return await _changeItem(
+      item: item,
+      field: _ItemField.readAt,
+      to: null,
+      send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
+      action: "mark ${item.kind.name} ${item.id} unread",
+    );
+  }
+
+  /// The user put [item] away until [choice]'s time, when the bridge brings
+  /// it back unread.
+  Future<InboxItemChangeResult> snooze({required InboxOpenItem item, required InboxSnoozeChoice choice}) {
+    final until = choice.until(now: _clock());
+    return _changeItem(
+      item: item,
+      field: _ItemField.snoozedUntil,
+      to: until.millisecondsSinceEpoch,
+      send: () => _inboxRepository.snooze(kind: item.kind, id: item.id, until: until),
+      action: "snooze ${item.kind.name} ${item.id} until $until",
+    );
+  }
+
+  /// Shows the item's [field] changed to [to] at once, then sends the
+  /// change. A failed send puts back that field alone, unless it changed again
+  /// since or another profile shows, and reloads what the bridge has. Undoing
+  /// only its own field keeps a concurrent change, such as the read stamp of
+  /// opening the item, from leaving this one shown. An item no longer waiting,
+  /// or with a change still on its way, is left alone.
+  Future<InboxItemChangeResult> _changeItem({
+    required InboxOpenItem item,
+    required _ItemField field,
+    required int? to,
+    required Future<ApiResponse<SuccessEmptyResponse>> Function() send,
+    required String action,
+  }) async {
+    final shown = switch (state) {
+      final InboxLoaded loaded => loaded.waitingItem(kind: item.kind, id: item.id),
+      InboxLoading() || InboxLoadFailed() => null,
+    };
+    if (shown == null) return InboxItemChangeResult.gone;
+    // ponytail: one change per item at a time, so a user's quick second
+    // change is refused rather than queued; queue them if users hit this.
+    final key = (item.kind, item.id);
+    if (!_changingItems.add(key)) return InboxItemChangeResult.busy;
+    try {
+      final profileId = _profile?.profileId;
+      final from = field.of(shown);
+      _setField(kind: item.kind, id: item.id, field: field, from: from, to: to);
+      switch (await send()) {
+        case SuccessResponse():
+          return InboxItemChangeResult.sent;
+        case ErrorResponse(:final error):
+          logw("Could not $action", error);
+          if (isClosed) return InboxItemChangeResult.failed;
+          if (_profile?.profileId == profileId) {
+            _setField(kind: item.kind, id: item.id, field: field, from: to, to: from);
+          }
+          unawaited(_load());
+          return InboxItemChangeResult.failed;
+      }
+    } finally {
+      _changingItems.remove(key);
+    }
+  }
+
+  /// Sets [field] of the waiting item [id] to [to], while it still holds
+  /// [from]; the item's other fields stay as they are now.
+  void _setField({
+    required SesoriInboxItemKind kind,
+    required String id,
+    required _ItemField field,
+    required int? from,
+    required int? to,
+  }) => _update(
+    change: (loaded) => switch (kind) {
+      SesoriInboxItemKind.page => loaded.copyWith(
+        waitingPages: [
+          for (final page in loaded.waitingPages)
+            page.page.id == id && field.of(InboxOpenPage(page: page)) == from
+                ? switch (field) {
+                    _ItemField.readAt => page.copyWith(readAt: to),
+                    _ItemField.snoozedUntil => page.copyWith(snoozedUntil: to),
+                  }
+                : page,
+        ],
+      ),
+      SesoriInboxItemKind.todo => loaded.copyWith(
+        openTodos: [
+          for (final todo in loaded.openTodos)
+            todo.id == id && field.of(InboxOpenTodo(todo: todo)) == from
+                ? switch (field) {
+                    _ItemField.readAt => todo.copyWith(readAt: to),
+                    _ItemField.snoozedUntil => todo.copyWith(snoozedUntil: to),
+                  }
+                : todo,
+        ],
+      ),
+      SesoriInboxItemKind.unknown => loaded,
+    },
+  );
 
   /// Opens the file [raw] names in a Question's or To-do's Markdown, which
   /// must be an absolute path: the lists have no directory to resolve a
@@ -619,18 +723,18 @@ int? _pageSettledAt({required SesoriInboxPageState state}) => switch (state) {
   SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
 };
 
-InboxOlder _olderOf({required InboxLoaded loaded, required InboxSettledSection section}) => switch (section) {
-  InboxSettledSection.answeredPages => loaded.olderPages,
-  InboxSettledSection.closedTodos => loaded.olderTodos,
+InboxOlder _olderOf({required InboxLoaded loaded, required InboxPagedSection section}) => switch (section) {
+  InboxPagedSection.answeredPages => loaded.olderPages,
+  InboxPagedSection.closedTodos => loaded.olderTodos,
 };
 
 InboxLoaded _withOlder({
   required InboxLoaded loaded,
-  required InboxSettledSection section,
+  required InboxPagedSection section,
   required InboxOlder older,
 }) => switch (section) {
-  InboxSettledSection.answeredPages => loaded.copyWith(olderPages: older),
-  InboxSettledSection.closedTodos => loaded.copyWith(olderTodos: older),
+  InboxPagedSection.answeredPages => loaded.copyWith(olderPages: older),
+  InboxPagedSection.closedTodos => loaded.copyWith(olderTodos: older),
 };
 
 /// When a To-do in [state] was settled, or null while it is open or its
@@ -646,3 +750,14 @@ Map<String, T> _without<T>({required Map<String, T> map, required String id}) =>
   for (final MapEntry(:key, :value) in map.entries)
     if (key != id) key: value,
 };
+
+/// The item fields a user change sets, each rolled back on its own.
+enum _ItemField() {
+  readAt,
+  snoozedUntil;
+
+  int? of(InboxOpenItem item) => switch (this) {
+    _ItemField.readAt => item.readAt,
+    _ItemField.snoozedUntil => item.snoozedUntil,
+  };
+}

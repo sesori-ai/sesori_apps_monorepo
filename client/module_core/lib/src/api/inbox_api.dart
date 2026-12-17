@@ -42,6 +42,9 @@ class InboxApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SuccessEmptyResponse>> setItemRead({required SetInboxItemReadRequest request}) =>
       _client.post("/inbox/item/read", fromJson: SuccessEmptyResponse.fromJson, body: request);
 
+  Future<ApiResponse<SuccessEmptyResponse>> snoozeItem({required SnoozeInboxItemRequest request}) =>
+      _client.post("/inbox/item/snooze", fromJson: SuccessEmptyResponse.fromJson, body: request);
+
   Future<ApiResponse<PageSubmitResult>> submitPage({required SubmitInboxPageRequest request}) =>
       _client.postWithTimeout(
         "/inbox/page/submit",

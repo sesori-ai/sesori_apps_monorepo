@@ -39,6 +39,20 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   rows never do. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page reads it too.
   The phone tab and desktop panel badges count `unread`. With a bridge that has no read state (`unread` missing),
   rows show no cues, the app sends no read calls and the badges count every waiting page and To-do.
+  Screen readers hear "<title>, unread" on an unread row and "Inbox, <n> unread" on the tab ("<n> waiting" with an
+  older bridge).
+- A long-press (phone) or secondary click (desktop) on a waiting page or To-do row, approvals aside, opens its menu:
+  "Mark as unread" for a read row that is not snoozed, then "Remind me" with In 1 hour, Tomorrow (9:00 the next day)
+  and Next week (9:00 next Monday), in local time, each with the time it brings the item back. A row's change shows
+  at once; when the bridge refuses it, the row goes back and "Couldn't reach your computer. Try again." shows. A
+  second change to the same item while the first is still on its way says "Still saving your last change to this.
+  Try again in a moment."; a choice made in a menu whose item has left the waiting list since says "This is no
+  longer waiting in your Inbox." and changes nothing. With a bridge that has no read state, rows have no menu.
+- A snoozed item leaves its priority group for a folded "Snoozed · <n>" list, between the waiting items and
+  Answered, first back first; its muted row says "Back at <time>", "Back tomorrow <time>", "Back <weekday> <time>"
+  or "Back <date> <time>" with its summary, opens the item, and has the same menu (no Mark as unread). Only snoozed
+  items left: "Nothing waits for you." stays above the list. Once the bridge wakes it, the item is back in its group,
+  unread.
 - With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the Answered and Closed
   sections when settled items exist. Rows grow in and out as items come and go, and a page or To-do that settles
   leaves its waiting row and appears as a new settled row.

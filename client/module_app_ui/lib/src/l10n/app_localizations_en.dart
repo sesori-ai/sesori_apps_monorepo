@@ -5287,6 +5287,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
 
   @override
+  String sesoriInboxSnoozedHeading(int count) {
+    return 'Snoozed · $count';
+  }
+
+  @override
+  String get sesoriInboxMarkUnread => 'Mark as unread';
+
+  @override
+  String get sesoriInboxRemindMe => 'Remind me';
+
+  @override
+  String get sesoriInboxRemindInAnHour => 'In 1 hour';
+
+  @override
+  String get sesoriInboxRemindTomorrow => 'Tomorrow';
+
+  @override
+  String get sesoriInboxRemindNextWeek => 'Next week';
+
+  @override
+  String sesoriInboxBackToday(String time) {
+    return 'Back at $time';
+  }
+
+  @override
+  String sesoriInboxBackTomorrow(String time) {
+    return 'Back tomorrow $time';
+  }
+
+  @override
+  String sesoriInboxBackOn(String day, String time) {
+    return 'Back $day $time';
+  }
+
+  @override
+  String get sesoriInboxItemChangeFailed => 'Couldn\'t reach your computer. Try again.';
+
+  @override
+  String get sesoriInboxItemChangeBusy => 'Still saving your last change to this. Try again in a moment.';
+
+  @override
+  String get sesoriInboxItemGone => 'This is no longer waiting in your Inbox.';
+
+  @override
   String get sesoriApprovalsHeading => 'Waiting for your approval';
 
   @override

@@ -8926,6 +8926,78 @@ abstract class AppLocalizations {
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
+  /// Heading over the waiting Questions and To-dos the user snoozed, which folds them: how many there are.
+  ///
+  /// In en, this message translates to:
+  /// **'Snoozed · {count}'**
+  String sesoriInboxSnoozedHeading(int count);
+
+  /// Menu action on a read Inbox item: shows it unread again, on every device.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get sesoriInboxMarkUnread;
+
+  /// Menu section heading over the times an Inbox item can be snoozed until; it comes back unread with a notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get sesoriInboxRemindMe;
+
+  /// No description provided for @sesoriInboxRemindInAnHour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 1 hour'**
+  String get sesoriInboxRemindInAnHour;
+
+  /// No description provided for @sesoriInboxRemindTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get sesoriInboxRemindTomorrow;
+
+  /// No description provided for @sesoriInboxRemindNextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get sesoriInboxRemindNextWeek;
+
+  /// A snoozed Inbox item comes back later today at this time.
+  ///
+  /// In en, this message translates to:
+  /// **'Back at {time}'**
+  String sesoriInboxBackToday(String time);
+
+  /// A snoozed Inbox item comes back tomorrow at this time.
+  ///
+  /// In en, this message translates to:
+  /// **'Back tomorrow {time}'**
+  String sesoriInboxBackTomorrow(String time);
+
+  /// A snoozed Inbox item comes back on this day (a weekday name or a date) at this time.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {day} {time}'**
+  String sesoriInboxBackOn(String day, String time);
+
+  /// Marking an Inbox item unread or snoozing it failed; the item is shown as before.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your computer. Try again.'**
+  String get sesoriInboxItemChangeFailed;
+
+  /// The user changed an Inbox item again while their last change to it was still being saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saving your last change to this. Try again in a moment.'**
+  String get sesoriInboxItemChangeBusy;
+
+  /// The user picked a menu action on an Inbox item that was answered or closed meanwhile, such as on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This is no longer waiting in your Inbox.'**
+  String get sesoriInboxItemGone;
+
   /// Heading over the approvals pinned on top of the Inbox.
   ///
   /// In en, this message translates to:

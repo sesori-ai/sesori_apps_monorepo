@@ -120,7 +120,7 @@ void main() {
   late _MockInboxSectionsStore sectionsStore;
   late MockFileReferenceOpenService fileOpener;
 
-  InboxCubit createCubit() {
+  InboxCubit createCubit({ClockProvider clock = const ClockProvider()}) {
     final cubit = InboxCubit(
       profileService: profileService,
       inboxRepository: inboxRepository,
@@ -128,6 +128,7 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
       fileReferenceOpener: fileOpener,
+      clock: clock,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -138,6 +139,7 @@ void main() {
     registerFallbackValue(const SesoriTodoOutcome.done(note: null));
     registerFallbackValue(InboxSettledSection.answeredPages);
     registerFallbackValue(SesoriInboxItemKind.todo);
+    registerFallbackValue(DateTime(2000));
   });
 
   List<ProductAnalyticsEvent> reported() => verify(
@@ -878,6 +880,212 @@ void main() {
     });
   });
 
+  group("mark unread and snooze", () {
+    final read = _todo(id: "read", priority: SesoriInboxPriority.normal, createdAt: 4).copyWith(readAt: 9);
+    final snoozed = _todo(id: "snoozed", priority: SesoriInboxPriority.high, createdAt: 5).copyWith(snoozedUntil: 50);
+    final readPage = _normalOld.copyWith(readAt: 9);
+    // A Wednesday.
+    final now = DateTime(2026, 12, 16, 14, 30);
+
+    setUp(() {
+      inboxes["main"] = completeInbox(pages: [readPage], todos: [_high, read, snoozed]).copyWith(unread: 1);
+      when(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    });
+
+    List<String> ids(List<InboxOpenItem> items) => [for (final item in items) item.id];
+
+    test("snoozed items leave the priority groups for the Snoozed list and never show unread", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(ids(loaded.openItems), ["high", "normal-old", "read"]);
+      expect(ids(loaded.snoozedItems), ["snoozed"]);
+      expect(loaded.isUnread(item: loaded.snoozedItems.single), isFalse);
+    });
+
+    test("mark unread shows the item unread at once and tells the bridge", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final page = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "normal-old");
+
+      expect(await cubit.markUnread(item: page), InboxItemChangeResult.sent);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "normal-old")), isTrue);
+      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.page, id: "normal-old", read: false)).called(1);
+    });
+
+    test("snoozing moves the item to the Snoozed list until the chosen local time", () async {
+      final cubit = createCubit(clock: _FixedClock(now: now));
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.tomorrow), InboxItemChangeResult.sent);
+      final loaded = cubit.state as InboxLoaded;
+      expect(ids(loaded.openItems), ["high", "normal-old"]);
+      expect(ids(loaded.snoozedItems), ["snoozed", "read"]);
+      verify(
+        () => inboxRepository.snooze(kind: SesoriInboxItemKind.todo, id: "read", until: DateTime(2026, 12, 17, 9)),
+      ).called(1);
+    });
+
+    test("a failed snooze reloads, so the item waits again as the bridge has it", () async {
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.first;
+
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.failed);
+      await pumpEventQueue();
+      expect(ids((cubit.state as InboxLoaded).openItems), ["high", "normal-old", "read"]);
+    });
+
+    test("a second change to an item waits for the first to settle, and a gone item is left alone", () async {
+      final pending = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) => pending.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      final first = cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour);
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
+      verifyNever(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      );
+      pending.complete(ApiResponse.success(const SuccessEmptyResponse()));
+      expect(await first, InboxItemChangeResult.sent);
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.sent);
+
+      final gone = InboxOpenTodo(todo: _high);
+      inboxes["main"] = completeInbox(pages: [readPage], todos: [read, snoozed]).copyWith(unread: 1);
+      await cubit.refresh();
+      expect(await cubit.markUnread(item: gone), InboxItemChangeResult.gone);
+      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
+    });
+
+    test("a failed mark unread with a failed reload shows the item read again", () async {
+      when(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => inboxRepository.loadInbox(profileId: any(named: "profileId")),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.failed);
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "read")), isFalse);
+    });
+
+    test("Mark as unread waits for the read of opening the item, while a snooze goes ahead", () async {
+      final read = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) => read.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final reading = cubit.markTodoRead(todoId: "high");
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "high");
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
+      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.sent);
+
+      read.complete(ApiResponse.success(const SuccessEmptyResponse()));
+      await reading;
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.sent);
+    });
+
+    // Opening the To-do reads it outside the one-change guard, so a snooze
+    // can overlap that read; each failure must undo only its own field.
+    for (final (name, readSettlesFirst, readFails) in [
+      ("the read fails, then the snooze", true, true),
+      ("the snooze fails, then the read", false, true),
+      ("only the snooze fails", true, false),
+    ]) {
+      test("a snooze overlapping the read of opening the item never stays shown unsaved: $name", () async {
+        final read = Completer<ApiResponse<SuccessEmptyResponse>>();
+        final snooze = Completer<ApiResponse<SuccessEmptyResponse>>();
+        when(
+          () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        ).thenAnswer((_) => read.future);
+        when(
+          () => inboxRepository.snooze(
+            kind: any(named: "kind"),
+            id: any(named: "id"),
+            until: any(named: "until"),
+          ),
+        ).thenAnswer((_) => snooze.future);
+        final cubit = createCubit();
+        await pumpEventQueue();
+        when(
+          () => inboxRepository.loadInbox(profileId: any(named: "profileId")),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+        final reading = cubit.markTodoRead(todoId: "high");
+        final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "high");
+        final snoozing = cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour);
+        expect(ids((cubit.state as InboxLoaded).snoozedItems), ["snoozed", "high"]);
+
+        final readResult = readFails ? ApiResponse<SuccessEmptyResponse>.error(ApiError.generic()) : null;
+        void settleRead() => read.complete(readResult ?? ApiResponse.success(const SuccessEmptyResponse()));
+        if (readSettlesFirst) {
+          settleRead();
+          await reading;
+          snooze.complete(ApiResponse.error(ApiError.generic()));
+          expect(await snoozing, InboxItemChangeResult.failed);
+        } else {
+          snooze.complete(ApiResponse.error(ApiError.generic()));
+          expect(await snoozing, InboxItemChangeResult.failed);
+          settleRead();
+          await reading;
+        }
+        await pumpEventQueue();
+
+        final loaded = cubit.state as InboxLoaded;
+        expect(ids(loaded.snoozedItems), ["snoozed"]);
+        final high = loaded.openItems.firstWhere((item) => item.id == "high");
+        expect(high.snoozedUntil, isNull);
+        expect(loaded.isUnread(item: high), readFails, reason: "the read stamp is undone only when its send failed");
+      });
+    }
+  });
+
   group("settled lists", () {
     final older = _page(
       id: "older",
@@ -962,7 +1170,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+      unawaited(cubit.showOlder(section: InboxPagedSection.answeredPages));
       expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.loading(cursor: "pages-1"));
       pages.complete(ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)));
       await pumpEventQueue();
@@ -970,7 +1178,7 @@ void main() {
       expect(loaded.answeredPages, [_answered, older]);
       expect(loaded.olderPages, const InboxOlder.none());
 
-      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      await cubit.showOlder(section: InboxPagedSection.closedTodos);
       loaded = cubit.state as InboxLoaded;
       expect(loaded.settledTodos, [_settled]);
       expect(loaded.olderTodos, const InboxOlder.failed(cursor: "todos-1"));
@@ -978,7 +1186,7 @@ void main() {
       when(() => inboxRepository.loadOlderTodos(profileId: "main", before: "todos-1")).thenAnswer(
         (_) async => ApiResponse.success(SesoriInboxSettledTodos(todos: [oldest], older: "todos-2")),
       );
-      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      await cubit.showOlder(section: InboxPagedSection.closedTodos);
       loaded = cubit.state as InboxLoaded;
       expect(loaded.settledTodos, [_settled, oldest]);
       expect(loaded.olderTodos, const InboxOlder.available(cursor: "todos-2"));
@@ -990,7 +1198,7 @@ void main() {
       );
       final cubit = createCubit();
       await pumpEventQueue();
-      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      await cubit.showOlder(section: InboxPagedSection.answeredPages);
 
       final justSettled = _normalOld.copyWith(
         state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 9),
@@ -1027,7 +1235,7 @@ void main() {
       );
       final cubit = createCubit();
       await pumpEventQueue();
-      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      await cubit.showOlder(section: InboxPagedSection.answeredPages);
       expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.none());
 
       // More than a slice settled while away: the newest slice no longer reaches the shown ones.
@@ -1088,7 +1296,7 @@ void main() {
       ).thenAnswer((_) => pages.future);
       final cubit = createCubit();
       await pumpEventQueue();
-      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+      unawaited(cubit.showOlder(section: InboxPagedSection.answeredPages));
 
       computer.add(_ready(profile: _work));
       await pumpEventQueue();
@@ -1110,4 +1318,9 @@ void main() {
       verify(() => fileOpener.open(reference: reference)).called(1);
     });
   });
+}
+
+class _FixedClock({required final DateTime now}) extends ClockProvider {
+  @override
+  DateTime call() => now;
 }

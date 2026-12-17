@@ -119,6 +119,24 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   cues, badge, menu and Snoozed group (step 2 adds its own part), run the verification
   below, record it in `TRACKER.md`, and move the plan to `.plan/completed/unified-inbox-unread/`.
 - Complexity: ⚙️.
+- As built:
+  - Snoozed rows say a clock time ("Back at 15:30", "Back tomorrow 9:00", "Back Mon 9:00", "Back Jan 4 9:00")
+    rather than "Back in 1h": a relative time goes stale without a ticking rebuild.
+  - Snoozed rows keep the menu, without Mark as unread, so a snooze can be moved. The Snoozed fold is stored per
+    profile like Answered and Closed (a third `InboxSettledSection`).
+  - The cubit takes a `ClockProvider`; `InboxSnoozeChoice.until` is a pure function of it.
+  - A refused change rolls back only if the row still shows it, then reloads, so a failed reload can't leave it wrong.
+  - Analytics: none. A snooze choice answers no open product question yet.
+  - One change per item at a time: a second one while the first is on its way is refused with a message. A failed
+    change rolls back only its own field (`readAt` or `snoozedUntil`), by item id, so the automatic read on opening
+    an item, which runs outside that guard, can't leave an unsaved snooze shown. Mark as unread waits for that read (same busy message), so its rollback
+    can't restore a stale stamp; a snooze goes ahead. A menu choice re-checks that its item still waits, and says so if not.
+  - Paging ("Show older") takes `InboxPagedSection` (Answered, Closed), so Snoozed can't be paged; the stored fold
+    keys stay on `InboxSettledSection`.
+  - The simulator test opens the same row's menu twice. A pushed menu route cancels the finger that opened it; the
+    live test binding drops that framework cancel unless `shouldPropagateDevicePointerEvents` is on, which left the
+    row's long-press recognizer stuck and ignored every later press. A real device delivers the cancel, so the
+    app needed no change.
 
 ## Verification
 
