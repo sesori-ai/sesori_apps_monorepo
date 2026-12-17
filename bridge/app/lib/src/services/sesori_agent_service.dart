@@ -237,8 +237,8 @@ class SesoriAgentService({
 
   final StreamController<void> _sesoriChanges = StreamController.broadcast();
 
-  /// Fires when what `GET /sesori` answers changed under the apps, such as
-  /// an orchestrator that moved to a new session.
+  /// Fires after an orchestrator moved to a new session, which `GET /sesori`
+  /// answers.
   Stream<void> get sesoriChanges => _sesoriChanges.stream;
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
