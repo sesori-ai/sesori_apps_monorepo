@@ -42,6 +42,8 @@
 		<false/>
 		<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
 		<false/>
+		<key>FirebaseCrashlyticsCollectionEnabled</key>
+		<string>$(SESORI_CRASHLYTICS_COLLECTION_ENABLED)</string>
 		<key>FirebaseAutomaticScreenReportingEnabled</key>
 		<false/>
 		<key>FirebaseMessagingInstallationIdEnabled</key>
