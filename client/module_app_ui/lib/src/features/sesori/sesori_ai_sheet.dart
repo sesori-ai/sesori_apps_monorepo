@@ -5,7 +5,6 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
     show
         AgentAccountSwitchOutcome,
         AgentHarnessSwitchOutcome,
-        DefaultModelSelector,
         ModelPickerSection,
         ModelPickerSectionBuilder,
         SessionSelectionCalculator;
@@ -106,7 +105,6 @@ class const _SesoriAiSheet({
 
 class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
   static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
-  static const DefaultModelSelector _defaults = DefaultModelSelector();
 
   /// The harness picked in the sheet.
   late String _pluginId = widget.current.pluginId;
@@ -145,7 +143,9 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
         _models[pluginId] = const _ModelsFailed();
         return;
       }
-      final initial = pluginId == widget.current.pluginId ? _model : _defaultModel(providers: providers);
+      final initial = pluginId == widget.current.pluginId
+          ? _model
+          : _selection.catalogDefault(providers: providers, variantCandidates: [_model?.variant]);
       _models[pluginId] = _ModelsLoaded(
         providers: providers,
         sections: const ModelPickerSectionBuilder().build(
@@ -157,20 +157,6 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
       );
       if (_pluginId == pluginId && _onOther) _targetModel = initial;
     });
-  }
-
-  /// The harness's default model, at the effort the current one runs at when
-  /// it offers it, else at its own default.
-  AgentModel? _defaultModel({required List<ProviderInfo> providers}) {
-    for (final provider in providers) {
-      final picked = _defaults.pickFromProvider(models: provider.models, defaultModelID: provider.defaultModelID);
-      if (picked == null) continue;
-      final model = AgentModel(providerID: provider.id, modelID: picked.id, variant: null);
-      return model.copyWith(
-        variant: _selection.switchedModelVariant(providers: providers, model: model, candidates: [_model?.variant]),
-      );
-    }
-    return null;
   }
 
   void _say({required String title, required String? message}) => PregoPopupAlertPresenter.of(context).show(

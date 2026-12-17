@@ -102,6 +102,17 @@ class const SessionSelectionCalculator() extends SessionOptionsCatalogCalculator
     return commands.firstWhereOrNull((command) => command.name == staged.name);
   }
 
+  /// The catalog's default model, at the first of [variantCandidates] it
+  /// offers, otherwise at its own default variant. Null when no provider has
+  /// a selectable model.
+  AgentModel? catalogDefault({required List<ProviderInfo> providers, required List<String?> variantCandidates}) {
+    final model = _catalogDefault(providers: providers);
+    if (model == null) return null;
+    return model.copyWith(
+      variant: switchedModelVariant(providers: providers, model: model, candidates: variantCandidates),
+    );
+  }
+
   AgentModel? _firstAvailable({
     required List<ProviderInfo> providers,
     required List<AgentModel?> candidates,
