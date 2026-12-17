@@ -39,8 +39,9 @@ enum PregoPresencePhase() {
 ///
 /// Reduced motion holds a still frame: no breath, flow, travel, flash or
 /// ripple. Every phase still reads, as a partial comet while waiting and a
-/// held glow once arrived. It also stops while its route is hidden. The ring
-/// is decorative: the screen around it says what is happening.
+/// held glow once arrived. It also stops while its route is hidden and while
+/// it is scrolled out of its nearest scrollable's view. The ring is
+/// decorative: the screen around it says what is happening.
 class const PregoPresence({super.key, required final PregoPresencePhase phase, required final double diameter})
     extends StatefulWidget {
   /// The shader's asset key. This package's own tests see its assets without
@@ -102,8 +103,51 @@ class _PregoPresenceState()
     });
   }
 
+  /// The nearest scrollable's position, followed so that a ring scrolled out
+  /// of sight stops instead of painting every frame unseen.
+  ScrollPosition? _scrollPosition;
+
+  /// Whether the ring, glow included, overlaps its scrollable's viewport.
+  bool _inView = true;
+  bool _inViewCheckScheduled = false;
+
   @override
-  bool get motionEnabled => TickerMode.valuesOf(context).enabled;
+  bool get motionEnabled => TickerMode.valuesOf(context).enabled && _inView;
+
+  @override
+  void didChangeDependencies() {
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _scrollPosition) {
+      _scrollPosition?.removeListener(_scheduleInViewCheck);
+      _scrollPosition = position?..addListener(_scheduleInViewCheck);
+      // Built inside a scrollable, it may start out of sight.
+      if (position != null) _scheduleInViewCheck();
+    }
+    super.didChangeDependencies();
+  }
+
+  /// A scroll moves the ring only at the next layout, so measure after it.
+  void _scheduleInViewCheck() {
+    if (_inViewCheckScheduled) return;
+    _inViewCheckScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _inViewCheckScheduled = false;
+      _checkInView();
+    });
+  }
+
+  void _checkInView() {
+    if (!mounted) return;
+    final ring = context.findRenderObject();
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (ring is! RenderBox || viewport is! RenderBox || !ring.hasSize || !viewport.hasSize) return;
+    final glow = widget.diameter / 2;
+    final ringRect = (ring.localToGlobal(Offset.zero) & ring.size).inflate(glow);
+    final inView = ringRect.overlaps(viewport.localToGlobal(Offset.zero) & viewport.size);
+    if (inView == _inView) return;
+    _inView = inView;
+    syncMotion();
+  }
 
   @override
   void startMotion() {
@@ -140,6 +184,7 @@ class _PregoPresenceState()
 
   @override
   void dispose() {
+    _scrollPosition?.removeListener(_scheduleInViewCheck);
     _clock.dispose();
     _ignite.dispose();
     _listen.dispose();

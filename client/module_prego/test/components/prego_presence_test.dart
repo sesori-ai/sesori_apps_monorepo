@@ -89,6 +89,42 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
+  testWidgets("stops while scrolled out of view, and moves again when scrolled back", (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.dark]),
+        home: CustomScrollView(
+          controller: controller,
+          slivers: const [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  PregoPresence(phase: .waiting, diameter: 96),
+                  SizedBox(height: 3000),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await pumpUntilPainted(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    controller.jumpTo(1200);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    controller.jumpTo(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
   testWidgets("is decorative: a screen reader finds nothing in it", (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(host(phase: .arrived));

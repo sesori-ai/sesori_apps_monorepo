@@ -94,9 +94,11 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    exactly into a target surface colour (`bgSurface1` dark, `bgSecondary`
    light) so the hand-off has no flash; reduced motion freezes it to a still
    frame. `PregoMotion` tokens (quick 200, standard 360, gentle 600, slow
-   900 ms; emphasized, standard and exit curves) and a small `PregoStagger`
-   for the label → headline → body → actions entrance; `PregoPresence` moves
-   its curve onto the token. Catalog entries and tests. `module_prego` only.
+   900 ms; emphasized, standard and exit curves); `PregoPresence` moves its
+   curve onto the token. Catalog entries and tests. `module_prego` only. The
+   paced label → headline → body → actions entrance (`PregoStagger`) is not
+   built here: it arrives with its first consumer, the splash and sign-in in
+   step 5.
 3. 🌱 **Chips C.** One tune control in the composer opens a sheet with a Model
    row, plus a Mode row only for non-Sesori sessions with more than one
    selectable agent. Sesori's chat never shows Mode: `SessionDetailCubit`
@@ -116,9 +118,36 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    config pattern; no drip, no list. Adds `desktop_link_emailed` to the auth
    server's closed analytics schema. The account email is not on the client
    today (`AuthUser` in `sesori_shared` has id, provider, provider user id and
-   an optional username), so this step also returns the account's email as an
-   optional field on the existing signed-in user response, and `AuthUser`
-   gains an optional `email` (old servers omit it). Tests with a fake sender. Deploying and
+   an optional username), so the server also returns the account's email as
+   an optional `email` on the user object it already sends (sign-in responses
+   and `/auth/me`). Tests with a fake sender.
+
+   **`AuthUser.email` and what it touches.** The monorepo half (`AuthUser`
+   gains `required String? email`, regenerated) lands in step 6's PR, which
+   first shows it. `TokenStorageService.saveUser` writes `jsonEncode(user.toJson())`
+   to secure storage and `getUser` restores it with `AuthUser.fromJson`
+   (`client/module_auth/lib/src/storage/token_storage_service.dart`), so the
+   email is stored with the account on mobile and desktop. That is intended:
+   it is the user's own address, kept in the same encrypted store as the
+   tokens and cleared with them on sign-out, and it lets the connect screen
+   name the account after a restart without a network call. Stored shapes:
+   - old: `{"id": "…", "provider": "google", "providerUserId": "…", "providerUsername": "…" | null}`
+   - new: the same plus `"email": "…" | null`.
+
+   Compatibility checks, each a test in step 6's PR (bridge, mobile and
+   desktop share `AuthUser` and `module_auth`):
+   - new app, old stored user without `email`: decodes, `email` is null, the
+     screen reads "Signed in with ‹provider›", and the next sign-in or
+     `/auth/me` fills it in;
+   - new app, new user with an email: `toJson` → `fromJson` round trip keeps it;
+   - new app, old server (no `email` in responses): null, as above;
+   - old app or old bridge, new server: the extra key is ignored (these models
+     don't use `disallowUnrecognizedKeys`), checked by decoding a new-server
+     `/auth/me` fixture with the current bridge `AuthMeResponse`;
+   - downgrade, old app reading a new stored user: the extra key is ignored,
+     so sign-in state survives.
+
+   Deploying and
    adding the provider's API key and sending domain to the production env is
    the owner's job; the client step only ships after that deploy.
 5. 🌿 **Splash and sign-in in Halo (after LSTC).** Halo field plus presence
@@ -209,9 +238,10 @@ simulator recording for anything that moves.
   if nothing else uses it after the restyle.
 - Step 8 removes the old picker's alphabetical ordering and the bare spinner.
 - Step 9 removes nothing; launch-to-chat states belong to LSTC.
-- No client-bridge wire or persisted contract changes. Step 4 adds one auth
-  route and an optional `email` on the auth server's user response and
-  `AuthUser`.
+- No client-bridge wire contract changes. Step 4 adds one auth route and an
+  optional `email` on the auth server's user object; with step 6 it also
+  enters `AuthUser` and the user record persisted by `TokenStorageService`
+  (shapes and checks in step 4).
 
 ## Plan review
 
