@@ -21,4 +21,20 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets("once settled, neither the field nor the ring asks for frames", (tester) async {
+    material.Widget preview({required bool settled}) => material.MaterialApp(
+      theme: pregoCatalogDarkTheme,
+      home: HaloFieldPreview(arrived: true, settled: settled),
+    );
+    await tester.pumpWidget(preview(settled: false));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    await tester.pumpWidget(preview(settled: true));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.byType(PregoPresence), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }

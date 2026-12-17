@@ -21,6 +21,7 @@ WidgetbookComponent buildPregoHaloFieldComponent() => WidgetbookComponent(
 class const HaloFieldPreview({super.key, required final bool arrived, required final bool settled})
     extends StatelessWidget {
   static const _presenceAt = Alignment(0, -0.35);
+  static const _presenceDiameter = 96.0;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -30,11 +31,15 @@ class const HaloFieldPreview({super.key, required final bool arrived, required f
       ),
       Align(
         alignment: _presenceAt,
-        child: AnimatedOpacity(
-          opacity: settled ? 0 : 1,
+        // Settling fades the ring out and then removes it, so it stops asking
+        // for frames once it is invisible.
+        child: AnimatedSwitcher(
           duration: PregoMotion.gentle,
-          curve: PregoMotion.standardCurve,
-          child: PregoPresence(phase: arrived ? .arrived : .waiting, diameter: 96),
+          switchInCurve: PregoMotion.standardCurve,
+          switchOutCurve: PregoMotion.standardCurve,
+          child: settled
+              ? const SizedBox.square(dimension: _presenceDiameter)
+              : PregoPresence(phase: arrived ? .arrived : .waiting, diameter: _presenceDiameter),
         ),
       ),
     ],
