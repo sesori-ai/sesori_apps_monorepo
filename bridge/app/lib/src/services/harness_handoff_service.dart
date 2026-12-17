@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/session_transcript_markdown_builder.dart";
+import "../repositories/models/harness_handoff.dart";
 import "../repositories/models/history_window.dart";
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/prompt_upload_repository.dart";
@@ -19,18 +20,7 @@ import "session_deletion_service.dart";
 import "session_event_dispatcher.dart";
 import "session_prompt_service.dart";
 
-/// What [HarnessHandoffService.handOff] has for the new session of a member
-/// that moved to another harness.
-sealed class const HarnessHandoff();
-
-/// The new harness summarised the earlier conversation, whose full
-/// transcript is saved at [transcriptPath].
-final class const HarnessHandoffSummarized({required final String summary, required final String transcriptPath})
-    extends HarnessHandoff;
-
-/// The earlier conversation could not be summarised. Its transcript is saved
-/// at [transcriptPath], or null when it could not be read or saved.
-final class const HarnessHandoffFailed({required final String? transcriptPath}) extends HarnessHandoff;
+export "../repositories/models/harness_handoff.dart";
 
 /// Writes the summary an agent or Sesori gets when it moves to a new session
 /// on another harness. The bridge's stored history of the old session is
@@ -108,7 +98,7 @@ class HarnessHandoffService({
       );
     } on Object catch (error, stackTrace) {
       Log.w("Could not save the transcript of session $previousSessionId for $newSessionId", error, stackTrace);
-      return const HarnessHandoffFailed(transcriptPath: null);
+      return const HarnessHandoff.failed(transcriptPath: null);
     }
 
     final stop = Completer<void>();
@@ -122,14 +112,14 @@ class HarnessHandoffService({
     try {
       final text = await summary.timeout(_summaryTimeout);
       Log.i("Summarised session $previousSessionId for $newSessionId in ${text.length} characters");
-      return HarnessHandoffSummarized(summary: text, transcriptPath: transcriptPath);
+      return HarnessHandoff.summarized(summary: text, transcriptPath: transcriptPath);
     } on Object catch (error, stackTrace) {
       // A timed-out summary goes on until it sees the stop, then deletes its
       // session.
       if (!stop.isCompleted) stop.complete();
       summary.ignore();
       Log.w("Could not summarise session $previousSessionId for $newSessionId", error, stackTrace);
-      return HarnessHandoffFailed(transcriptPath: transcriptPath);
+      return HarnessHandoff.failed(transcriptPath: transcriptPath);
     }
   }
 

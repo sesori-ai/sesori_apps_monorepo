@@ -8,6 +8,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/duty_repository.dart";
 import "../repositories/duty_state_repository.dart";
+import "../repositories/harness_handoff_repository.dart";
 import "../repositories/learning_repository.dart";
 import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
@@ -228,6 +229,7 @@ class SesoriAgentService({
   required final SessionPromptService _prompts,
   required final HarnessAccountService _harnessAccounts,
   required final HarnessHandoffService _handoffs,
+  required final HarnessHandoffRepository _handoffRecords,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -236,6 +238,10 @@ class SesoriAgentService({
   /// The agents moving to another harness or account now, one move each at a
   /// time.
   final Set<String> _moving = {};
+
+  /// The agents whose hand-off summary is still being written: the hand-off
+  /// sends their opening notice once it ends, a resume included.
+  final Set<String> _handingOff = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can, and the
@@ -381,7 +387,8 @@ class SesoriAgentService({
         for (final agent in agents)
           // A harness change told after a restart or a resume no longer knows
           // the session it left.
-          if (agent.pause == null) _deliverOpeningNotice(agent: agent, harnessMove: null),
+          if (agent.pause == null && !_handingOff.contains(agent.id))
+            _deliverOpeningNotice(agent: agent, harnessMove: null),
       ]);
     } on Object catch (error, stackTrace) {
       Log.w(
@@ -425,6 +432,11 @@ class SesoriAgentService({
       switch (outcome) {
         case SessionNoticeOutcome.sent:
           await _confirmOpeningNoticeSent(agent: agent);
+          try {
+            await _handoffRecords.clear(sessionId: agent.sessionId);
+          } on Object catch (error, stackTrace) {
+            Log.w("Could not clear the sent hand-off of agent ${agent.id}", error, stackTrace);
+          }
           // Messages wait while the notice does.
           unawaited(_messages.resumePending(agentId: agent.id));
           return;
@@ -501,7 +513,7 @@ class SesoriAgentService({
                       "another harness, so your earlier conversation is not in your context. Your instructions, "
                       "skills, duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, "
                       "then go on with your open work; message_sesori reaches Sesori.",
-                  handoff: harnessMove?.handoff,
+                  handoff: harnessMove?.handoff ?? await _handoffRecords.forSession(sessionId: current.sessionId),
                 ),
                 reference: null,
                 detail: harnessMove?.detail,
@@ -819,11 +831,20 @@ class SesoriAgentService({
     // session first if it shows up.
     switch (moved.role) {
       case SesoriAgentRole.agent:
-        // A paused agent's notice waits for its resume, which sends it
-        // without the hand-off.
-        if (moved.pause == null) {
-          unawaited(handOff().then((move) => _deliverOpeningNotice(agent: moved, harnessMove: move)));
-        }
+        // Stored for the notice, so a paused agent gets it on its resume,
+        // after a restart too. A paused agent's delivery sends nothing.
+        _handingOff.add(moved.id);
+        unawaited(
+          handOff().then((move) async {
+            try {
+              await _handoffRecords.save(sessionId: moved.sessionId, handoff: move.handoff);
+            } on Object catch (error, stackTrace) {
+              Log.w("Could not store the hand-off of agent ${moved.id}", error, stackTrace);
+            }
+            _handingOff.remove(moved.id);
+            await _deliverOpeningNotice(agent: moved, harnessMove: move);
+          }),
+        );
       case SesoriAgentRole.orchestrator:
         unawaited(
           handOff().then((move) async {

@@ -216,7 +216,10 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
     rare, and the user can delete it.
   - The summary session runs on the account the new session resolved, not the one asked for, so a picked account
     removed mid-move falls back to the computer's login for both.
-  - A paused agent's move skips the hand-off: its notice waits for the resume and goes out without a summary.
+  - A paused agent's move runs the hand-off too. The result is stored with the new session (a
+    `sesori_tool_session_records` row of the agents group, no migration) and the notice reads it on the resume, after a
+    restart too; it is cleared once the notice is sent. A resume while the summary runs leaves the notice to the
+    hand-off's end.
 
 ### Step 4: one AI sheet (client)
 

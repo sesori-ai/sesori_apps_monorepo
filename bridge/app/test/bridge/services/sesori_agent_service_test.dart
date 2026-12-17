@@ -21,6 +21,7 @@ import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
+import "package:sesori_bridge/src/repositories/harness_handoff_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -362,6 +363,10 @@ void main() {
       prompts: prompts,
       harnessAccounts: harnessAccounts,
       handoffs: handoffs = _Handoffs(),
+      handoffRecords: HarnessHandoffRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
+      ),
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
@@ -1282,7 +1287,7 @@ void main() {
       final held = Completer<void>();
       handoffs
         ..hold = held.future
-        ..outcome = const HarnessHandoffFailed(transcriptPath: "/t/a.md");
+        ..outcome = const HarnessHandoff.failed(transcriptPath: "/t/a.md");
       await service.changeHarnessForUser(
         agentId: agent.id,
         pluginId: "other",
@@ -1313,7 +1318,7 @@ void main() {
       expect(toNew[1].notice.summary, "Check CI.");
     });
 
-    test("a paused agent moves at once, and its opening notice waits for its resume", () async {
+    test("a paused agent moves at once, and its opening notice waits for its resume with the summary", () async {
       final agent = await createAgent(name: "Reviewer");
       await succeeded(
         tool: "pause_agent",
@@ -1344,6 +1349,12 @@ void main() {
       await pumpEventQueue();
       expect(notices.delivered.last.sessionId, moved.sessionId);
       expect(notices.delivered.last.notice.summary, "Sesori moved Reviewer to a new conversation");
+      // Written at the move, kept with the new session and read back on the resume.
+      expect(handoffs.calls.single.newSessionId, moved.sessionId);
+      expect(
+        notices.delivered.last.notice.guidance,
+        allOf(contains("A summary of your earlier conversation:\n\nThey shipped the fix."), contains("`/t/a.md`")),
+      );
     });
 
     test(
@@ -3433,7 +3444,7 @@ class _Aborts() implements SessionAbortService {
 class _Handoffs() implements HarnessHandoffService {
   final List<({String memberName, String previousSessionId, String newSessionId, String pluginId, String? accountId})>
   calls = [];
-  HarnessHandoff outcome = const HarnessHandoffSummarized(summary: "They shipped the fix.", transcriptPath: "/t/a.md");
+  HarnessHandoff outcome = const HarnessHandoff.summarized(summary: "They shipped the fix.", transcriptPath: "/t/a.md");
   Future<void>? hold;
 
   @override

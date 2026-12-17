@@ -110,6 +110,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/harness_account_repository.dart";
+import "repositories/harness_handoff_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
@@ -1409,6 +1410,7 @@ class Orchestrator({
         clock: clock,
         summaryTimeout: const Duration(minutes: 3),
       ),
+      handoffRecords: HarnessHandoffRepository(dao: sesoriToolRecordDao, clock: clock),
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
