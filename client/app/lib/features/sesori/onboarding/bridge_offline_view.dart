@@ -1,34 +1,21 @@
 part of "bridge_onboarding.dart";
 
-/// Shown when the account has a bridge registered but none is connected — the
-/// user already completed setup, so instead of the install onboarding they are
-/// asked to bring the bridge back up: the connection graphic over a heading
-/// that names the computer ("dev-laptop is offline") and when it was last
-/// seen, then the account's other online computers to switch to
-/// ([OtherComputersCard]), then how to start that computer's bridge (see
-/// [_StartBridgeInstructions]), and quiet "Why is this needed?" and install
-/// links, the latter a disclosure for when the bridge needs to be
-/// (re)installed, again by how it was installed: "Reinstall Sesori Desktop"
-/// holds the Sesori Desktop download card, "Install commands" the CLI
+/// How to bring an offline computer back, in the sheet Sesori's chat opens
+/// while it is offline ([showComputerOfflineHelp]): the account's other online
+/// computers to switch to ([OtherComputersCard]), then how to start that
+/// computer's bridge (see [_StartBridgeInstructions]), and quiet "Why is this
+/// needed?" and install links, the latter a disclosure for when the bridge
+/// needs to be (re)installed, again by how it was installed: "Reinstall Sesori
+/// Desktop" holds the Sesori Desktop download card, "Install commands" the CLI
 /// installers, and for an unknown kind "Install options" holds both, the card
-/// first. The quiet
-/// "Need help?" support menu ([NeedHelpMenu]) closes the page below this body
-/// (see [DisconnectedComputerSlivers]).
-///
-/// There is no reconnect button: reconnecting is what the page already does on
-/// its own and on pull-to-refresh, so the design spends the space on the
-/// step the user actually has to take.
-///
-/// A body, not a page: it is hosted in its page's own scroll (see
-/// [DisconnectedComputerSlivers]) so the expanded install commands scroll under a fixed
-/// bar. Anchored to the top of that page at the design's offset; the enclosing
-/// sliver grows past the viewport once the body outgrows it.
+/// first. The chat itself names the computer and when it was last seen, and
+/// offers the retry.
 class const BridgeOfflineView({
   super.key,
 
-  /// The computer the app is trying to reach. Null while the lookup has no
-  /// answer, or when it failed (e.g. the phone itself is offline); the heading
-  /// then says "Bridge offline" and the last-seen line is hidden.
+  /// The computer the app is trying to reach, whose kind picks how to start
+  /// and reinstall it. Null while the lookup has no answer, or when it failed
+  /// (e.g. the phone itself is offline); every way is offered then.
   required final BridgeSummary? bridge,
   required final ComputerSwitchCallback onSwitchComputer,
 }) extends StatefulWidget {
@@ -74,15 +61,6 @@ class _BridgeOfflineViewState() extends State<BridgeOfflineView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Figma hangs the graphic 90px below the bar. Off the spacing scale,
-          // so it is written out. Anchored rather than centred: the composition
-          // reads from the top down, and centring would move the graphic as the
-          // install-commands disclosure grows the body beneath it.
-          const SizedBox(height: 90),
-          const ExcludeSemantics(child: Center(child: ConnectionGraphic.connectionOff())),
-          const SizedBox(height: PregoSpacing.lg),
-          // The last-seen time is refreshed by the screen's minute ticker.
-          ComputerOfflineHeading(bridge: widget.bridge),
           OtherComputersCard(onSwitchComputer: widget.onSwitchComputer),
           const SizedBox(height: PregoSpacing.x5l),
           // Always visible: the bridge is already installed here, so the common
@@ -168,4 +146,60 @@ class const _StartBridgeInstructions({required final BridgeSummary? bridge}) ext
       },
     );
   }
+}
+
+/// Opens how to bring the offline computer back, from Sesori's chat: how to
+/// start its bridge, the account's other online computers, and help. It
+/// closes once it no longer applies: when another computer is picked from it,
+/// or when the computer stops being offline (it came back, or the app moved
+/// to another one).
+Future<void> showComputerOfflineHelp({required BuildContext context}) {
+  // The sheet's route may sit above the home's providers.
+  final projects = context.read<ProjectListCubit>();
+  final computers = context.read<ComputerSwitcherCubit>();
+  final identity = context.read<BridgeIdentityCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriComputerOfflineHowToStart,
+    builder: (_) => MultiBlocProvider(
+      providers: [
+        BlocProvider<ProjectListCubit>.value(value: projects),
+        BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+        BlocProvider<BridgeIdentityCubit>.value(value: identity),
+      ],
+      child: Builder(
+        builder: (context) {
+          // Only while this sheet is the route on top, so the pop closes it
+          // and not a page opened from it.
+          void close() {
+            if (ModalRoute.of(context)?.isCurrent ?? false) context.pop();
+          }
+
+          return BlocListener<ProjectListCubit, ProjectListState>(
+            listenWhen: (_, state) => state is! ProjectListBridgeDisconnected,
+            listener: (_, _) => close(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BridgeOfflineView(
+                  // The name resolves while the sheet is open, too.
+                  bridge: switch (context.watch<BridgeIdentityCubit>().state) {
+                    BridgeIdentityNamed(:final bridge) => bridge,
+                    BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
+                  },
+                  onSwitchComputer: ({required bridgeId, required source}) {
+                    close();
+                    switchComputer(bridgeId: bridgeId, source: source);
+                  },
+                ),
+                // The fix is the command above, so help stays a quiet link.
+                const _NeedHelpFooter(surface: OnboardingSurface.bridgeOffline),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
 }

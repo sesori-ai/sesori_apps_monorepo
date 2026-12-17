@@ -11,6 +11,8 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
+import "../../sesori/sesori_chat_actions.dart";
+import "../../sesori/sesori_chat_placeholder.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
 import "../session_detail_presentation_scope.dart";
@@ -1005,6 +1007,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         SliverFillRemaining(
           hasScrollBody: switch (state) {
             SessionDetailLoading(launchHandoff: _?) => true,
+            // Sesori's chat placeholder fills the pane, as the chat does.
+            SessionDetailLoading() when _showsSesoriPlaceholder(context: context, loading: state) => true,
             // The notice and the error view scroll within the viewport, so
             // large text never runs them past a page that does not scroll.
             SessionDetailLoaded() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => true,
@@ -1045,6 +1049,17 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         handoff: handoff,
         columnWidths: columnWidths,
       ),
+      // Sesori's chat keeps its shape while it loads, so it takes over from
+      // the home's placeholder without a jump.
+      final SessionDetailLoading loading when _showsSesoriPlaceholder(context: context, loading: loading) =>
+        SesoriChatPlaceholder(
+          blockedNote: loc.sesoriChatLoadingNote,
+          status: null,
+          showsRows: true,
+          transcriptWidth: columnWidths?.transcript ?? double.infinity,
+          composerWidth: columnWidths?.composer ?? double.infinity,
+          appearDelay: Duration.zero,
+        ),
       // A reload from a failed or blocked first load keeps what is still owed.
       SessionDetailLoading(
         :final awaitingBridgeSubmissions,
@@ -1151,6 +1166,17 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         ),
     };
   }
+
+  /// Whether [loading] is Sesori's chat loading with nothing of the user's to
+  /// show yet, which its placeholder stands in for.
+  static bool _showsSesoriPlaceholder({required BuildContext context, required SessionDetailLoading loading}) =>
+      SesoriChatActions.maybeOf(context) != null &&
+      loading.launchHandoff == null &&
+      !_owesMessages(
+        awaitingBridgeSubmissions: loading.awaitingBridgeSubmissions,
+        launchFollowUps: loading.launchFollowUps,
+        queuedMessages: loading.queuedMessages,
+      );
 
   static bool _owesMessages({
     required List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,

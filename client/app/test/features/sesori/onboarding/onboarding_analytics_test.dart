@@ -147,7 +147,7 @@ void main() {
   }
 
   /// Bridge offline with a bridge registered → the bridge-offline recovery
-  /// view.
+  /// view, in the sheet Sesori's chat opens.
   Future<void> pumpBridgeOffline(WidgetTester tester) async {
     statusController.add(_bridgeOfflineStatus);
     when(() => mockProjectRepository.listProjects()).thenAnswer(
@@ -156,6 +156,9 @@ void main() {
     when(() => mockRegisteredBridgesService.hasRegisteredBridges()).thenAnswer((_) async => true);
     await pumpScreen(tester);
     expect(find.text("Bridge offline"), findsOneWidget);
+    // Sesori's chat names the offline computer; how to start it opens in a sheet.
+    await tester.tap(find.text("How to start it"));
+    await tester.pumpAndSettle();
   }
 
   void verifyLogged(ProductAnalyticsEvent event) {

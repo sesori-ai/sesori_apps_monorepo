@@ -15,13 +15,15 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/widgets/desktop_bridge_recovery_card.dart";
 import "../../core/widgets/desktop_command_palette.dart";
 import "../../core/widgets/desktop_connection_pill_slot.dart";
 import "../../core/widgets/desktop_expansion.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_title_line.dart";
-import "desktop_disconnected_pane.dart";
+import "../../core/widgets/desktop_transcript_width.dart";
+import "desktop_disconnected_status.dart";
 import "desktop_file_access_card.dart";
 import "desktop_sesori_side_panel.dart";
 import "desktop_todo_openers.dart";
@@ -171,8 +173,11 @@ class const DesktopSesoriView({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final state = context.watch<SesoriHomeCubit>().state;
-    final isDisconnected = context.select((ProjectListCubit cubit) => cubit.state is ProjectListBridgeDisconnected);
+    final home = context.watch<SesoriHomeCubit>().state;
+    // Only a change of surface rebuilds the page, not every project update.
+    final surface = context.select(
+      (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
+    );
     Future<void> openHarnessSettings() async {
       final cubit = context.read<SesoriHomeCubit>();
       await onOpenHarnessSettings();
@@ -180,21 +185,86 @@ class const DesktopSesoriView({
       if (!cubit.isClosed) await cubit.refresh();
     }
 
-    final Widget body = switch (state) {
-      // No computer to reach Sesori on: bring one back, or start this one. The
-      // shell's recovery card leaves the lost bridge to this page.
-      _ when isDisconnected => DesktopDisconnectedPane(
-        key: const ValueKey("disconnected"),
-        onOpenAccountSettings: onOpenAccountSettings,
+    // The chat opens at once, in its placeholder until the computer answers;
+    // an offline computer says so in place of the placeholder's rows.
+    String noteFor({required SesoriChatPendingReason reason}) => switch (reason) {
+      SesoriChatPendingReason.connecting => loc.sesoriConnecting,
+      SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+      SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+    };
+    // This computer's own bridge is set up by the supervised recovery, so a
+    // computer never paired is offline like any other here.
+    SesoriChatPendingReason? pendingReasonOf({required SesoriHomeSurface surface}) => switch (surface) {
+      SesoriHomeSurfacePendingChat(:final reason) => reason,
+      SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
+      SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
+    };
+    final pendingReason = pendingReasonOf(surface: surface);
+    // New profile reads the page's state when tapped, not when its menu
+    // opened, so a menu left open across a reconnect lets it through.
+    void newProfile() {
+      final current = SesoriHomeSurface.of(
+        home: context.read<SesoriHomeCubit>().state,
+        projects: context.read<ProjectListCubit>().state,
+      );
+      switch (pendingReasonOf(surface: current)) {
+        case final reason?:
+          PregoPopupAlertPresenter.of(context).show(title: noteFor(reason: reason));
+        case null:
+          onNewProfile();
+      }
+    }
+
+    Widget pendingChat({required SesoriChatPendingReason reason}) => _ChatWithPanel(
+      key: const ValueKey("pendingChat"),
+      // The panel keeps its place and tabs, which say why they wait.
+      panel: TopBarLeadingClearance.remove(
+        child: DesktopSesoriPendingPanel(note: noteFor(reason: reason)),
       ),
-      SesoriHomeLoading() => SesoriStatusView(
-        key: const ValueKey("loading"),
-        leading: const PregoActivityIndicator(color: null),
-        title: loc.sesoriConnecting,
-        body: loc.sesoriConnectingBody,
-        actions: const [],
+      onLayout: ({required autoHidden}) {},
+      chat: SesoriChatPlaceholder(
+        blockedNote: noteFor(reason: reason),
+        status: switch (reason) {
+          SesoriChatPendingReason.connecting => null,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
+            key: const ValueKey("offline"),
+            onOpenAccountSettings: onOpenAccountSettings,
+          ),
+          SesoriChatPendingReason.loadFailed => SesoriStatusView(
+            key: const ValueKey("failed"),
+            leading: null,
+            title: loc.sesoriLoadFailed,
+            body: null,
+            actions: [
+              PregoButtonsSolid(
+                label: loc.sesoriRetry,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.md,
+                onPressed: () {
+                  unawaited(context.read<SesoriHomeCubit>().refresh());
+                  // The same outage may have failed the project list too.
+                  unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+                },
+              ),
+            ],
+          ),
+        },
+        // A load shimmers on; a status saying what is wrong takes its place.
+        showsRows: switch (reason) {
+          SesoriChatPendingReason.connecting => true,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
+          SesoriChatPendingReason.loadFailed => false,
+        },
+        transcriptWidth: desktopTranscriptWidth,
+        composerWidth: desktopComposerWidth,
+        appearDelay: PregoShimmer.defaultAppearDelay,
       ),
-      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
+    );
+
+    final Widget body = switch (surface) {
+      SesoriHomeSurfacePendingChat(:final reason) => pendingChat(reason: reason),
+      SesoriHomeSurfaceConnectSetup() => pendingChat(reason: SesoriChatPendingReason.offline),
+      SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
         leading: null,
         title: loc.sesoriUpdateTitle,
@@ -208,25 +278,7 @@ class const DesktopSesoriView({
           ),
         ],
       ),
-      SesoriHomeLoadFailed() => SesoriStatusView(
-        key: const ValueKey("failed"),
-        leading: null,
-        title: loc.sesoriLoadFailed,
-        body: null,
-        actions: [
-          PregoButtonsSolid(
-            label: loc.sesoriRetry,
-            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-            size: PregoButtonsSolidSize.md,
-            onPressed: () {
-              unawaited(context.read<SesoriHomeCubit>().refresh());
-              // The same outage may have failed the project list too.
-              unawaited(context.read<ProjectListCubit>().refreshIfFailed());
-            },
-          ),
-        ],
-      ),
-      SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
         setup: setup,
@@ -236,7 +288,7 @@ class const DesktopSesoriView({
         onOpenHarnessSettings: () => unawaited(openHarnessSettings()),
         onOpenSettings: onOpenSettings,
       ),
-      SesoriHomeChat(:final profile, :final counts) => _SesoriChat(
+      SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),
         profile: profile,
         counts: counts,
@@ -246,7 +298,12 @@ class const DesktopSesoriView({
         panelContent: panelContent,
       ),
     };
-    final chatState = state is SesoriHomeChat ? state : null;
+    // The shell leaves a lost bridge to this page, which keeps the chat
+    // while it is gone, so the recovery card docks under it.
+    final chatWithoutComputer =
+        surface is SesoriHomeSurfaceChat &&
+        context.select((ProjectListCubit cubit) => cubit.state is ProjectListBridgeDisconnected);
+    final chatState = surface is SesoriHomeSurfaceChat ? surface : null;
     final fade = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
     Widget switcher({required Widget child}) => AnimatedSwitcher(
       duration: fade,
@@ -265,7 +322,10 @@ class const DesktopSesoriView({
 
           return CallbackShortcuts(
             bindings: {
-              if (chatState != null) ...{_panelShortcut: togglePanel, _panelShortcutWithAlt: togglePanel},
+              if (chatState != null || pendingReason != null) ...{
+                _panelShortcut: togglePanel,
+                _panelShortcutWithAlt: togglePanel,
+              },
             },
             child: Column(
               children: [
@@ -277,18 +337,27 @@ class const DesktopSesoriView({
                     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                     bar: _SesoriToolbar(
                       title: switcher(
-                        child: switch (chatState) {
-                          SesoriHomeChat(:final profile) => _ProfileSwitcher(
+                        child: switch ((chatState, pendingReason)) {
+                          (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
                             key: const ValueKey("profile"),
-                            profile: profile,
-                            onNewProfile: onNewProfile,
+                            name: profile.name,
+                            openProfileId: profile.id,
+                            onNewProfile: newProfile,
                           ),
-                          null => const _PlainTitle(key: ValueKey("plain")),
+                          // The switcher keeps its place and its menu until the chat loads;
+                          // New profile says why it waits.
+                          (null, _?) => _ProfileSwitcher(
+                            key: const ValueKey("pendingProfile"),
+                            name: sesoriName,
+                            openProfileId: null,
+                            onNewProfile: newProfile,
+                          ),
+                          (null, null) => const _PlainTitle(key: ValueKey("plain")),
                         },
                       ),
                       trailing: switcher(
-                        child: switch (chatState) {
-                          SesoriHomeChat(:final counts) => _PanelToggle(
+                        child: switch ((chatState, pendingReason)) {
+                          (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
                             key: const ValueKey("toggle"),
                             autoHidden: autoHidden,
                             waiting: switch (counts) {
@@ -297,7 +366,13 @@ class const DesktopSesoriView({
                             },
                             onPressed: togglePanel,
                           ),
-                          null => const SizedBox.shrink(),
+                          (null, _?) => _PanelToggle(
+                            key: const ValueKey("toggle"),
+                            autoHidden: autoHidden,
+                            waiting: false,
+                            onPressed: togglePanel,
+                          ),
+                          (null, null) => const SizedBox.shrink(),
                         },
                       ),
                     ),
@@ -310,9 +385,10 @@ class const DesktopSesoriView({
                     ),
                   ),
                 ),
-                // Docked under the page rather than over it, so it never covers
-                // the composer. The lost-bridge pane shows its own.
-                if (!isDisconnected) const DesktopFileAccessCard(),
+                // Docked under the page rather than over it, so they never
+                // cover the composer.
+                DesktopBridgeRecoveryCard(shown: chatWithoutComputer),
+                const DesktopFileAccessCard(),
               ],
             ),
           );
@@ -591,7 +667,6 @@ class _SesoriChatState() extends State<_SesoriChat> {
     final loc = context.loc;
     final profile = widget.profile;
     final orchestrator = profile.orchestrator;
-    final panelCubit = context.read<DesktopSidePanelCubit>();
     // A profile switch cross-fades to the other chat rather than cutting to it.
     final chat = FocusScope(
       node: _chatFocus,
@@ -658,9 +733,32 @@ class _SesoriChatState() extends State<_SesoriChat> {
         content: widget.panelContent,
       ),
     );
+    return _ChatWithPanel(
+      chat: chat,
+      panel: panel,
+      onLayout: ({required autoHidden}) => _panelAutoHidden = autoHidden,
+    );
+  }
+}
+
+/// Sesori's chat with its side panel beside it, resizable and hideable, as
+/// the live chat and its placeholder share it.
+class const _ChatWithPanel({
+  super.key,
+  required final Widget chat,
+  required final Widget panel,
+
+  /// Told on each layout whether the page is too narrow for the panel.
+  required final void Function({required bool autoHidden}) onLayout,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final panelCubit = context.read<DesktopSidePanelCubit>();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final autoHidden = _panelAutoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
+        final autoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
+        onLayout(autoHidden: autoHidden);
         bool hidden(BuildContext context) =>
             context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
         // Only the animation follows a toggle: the chat and the panel are not
@@ -886,59 +984,26 @@ class const _PlainTitle({super.key}) extends StatelessWidget {
 /// what waits in each, then New profile. A dot says another profile waits.
 class const _ProfileSwitcher({
   super.key,
-  required final SesoriProfileSummary profile,
+  required final String name,
+
+  /// The open profile, once its chat has loaded.
+  required final String? openProfileId,
   required final VoidCallback onNewProfile,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final prego = context.prego;
     final loc = context.loc;
     final othersWaiting = context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting);
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
-      triggerBuilder: (context, toggle) => SelectionContainer.disabled(
-        child: Semantics(
-          header: true,
-          child: Tooltip(
-            message: loc.sesoriProfilesTitle,
-            child: InkWell(
-              key: const Key("desktop-sesori-profile-switcher"),
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: toggle,
-              borderRadius: BorderRadius.circular(PregoRadius.sm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: PregoSpacing.xs,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        profile.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-                      ),
-                    ),
-                    Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                    AnimatedOpacity(
-                      opacity: othersWaiting ? 1 : 0,
-                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                      child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      triggerBuilder: (context, toggle) =>
+          _ProfileSwitcherFace(name: name, othersWaiting: othersWaiting, onTap: toggle),
       entriesBuilder: () {
         final state = context.read<ProfileSwitcherCubit>().state;
         final (profiles, openProfileId) = switch (state) {
           ProfileSwitcherReady(:final profiles, :final openProfileId) => (profiles, openProfileId),
-          ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], profile.id),
+          ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], this.openProfileId),
         };
         return [
           for (final other in profiles)
@@ -969,6 +1034,56 @@ class const _ProfileSwitcher({
           ),
         ];
       },
+    );
+  }
+}
+
+/// The profile switcher's face: the profile's name and a chevron, with a dot
+/// while another profile waits.
+class const _ProfileSwitcherFace({
+  required final String name,
+  required final bool othersWaiting,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return SelectionContainer.disabled(
+      child: Semantics(
+        header: true,
+        child: Tooltip(
+          message: context.loc.sesoriProfilesTitle,
+          child: InkWell(
+            key: const Key("desktop-sesori-profile-switcher"),
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(PregoRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PregoSpacing.xs,
+                children: [
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                  Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                  AnimatedOpacity(
+                    opacity: othersWaiting ? 1 : 0,
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                    child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

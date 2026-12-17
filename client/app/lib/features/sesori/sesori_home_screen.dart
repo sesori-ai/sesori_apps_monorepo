@@ -88,6 +88,9 @@ class const SesoriHomeScreen({
 
 typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
+const _chatKey = ValueKey("chat");
+const _pendingChatKey = ValueKey("pendingChat");
+
 /// Sesori's home below the cubits [SesoriHomeScreen] provides.
 @visibleForTesting
 class const SesoriHomeView({
@@ -99,15 +102,13 @@ class const SesoriHomeView({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final state = context.watch<SesoriHomeCubit>().state;
-    final disconnected = context.select(
-      (ProjectListCubit cubit) => switch (cubit.state) {
-        final ProjectListBridgeDisconnected state => state,
-        _ => null,
-      },
+    final home = context.watch<SesoriHomeCubit>().state;
+    // Only a change of surface rebuilds the home, not every project update.
+    final surface = context.select(
+      (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
-    // A refused handshake is not the offline case the disconnected page
-    // explains, so its banner shows over that page too.
+    // A refused handshake is not the offline case the pages explain, so its
+    // banner shows over them too.
     final refused = context.select(
       (ConnectionOverlayCubit cubit) => switch (cubit.state) {
         ConnectionOverlayConnectionLost(:final reason) => reason != ConnectionLostReason.dropped,
@@ -115,6 +116,7 @@ class const SesoriHomeView({
       },
     );
     void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
+    void onProfiles() => unawaited(_openProfiles(context: context));
     // While Sesori can't load, the computer switcher and Settings stay one tap
     // away, as they do with no computer connected, so a phone paired to
     // another computer can still move to it.
@@ -125,24 +127,24 @@ class const SesoriHomeView({
         Expanded(child: child),
       ],
     );
-    final Widget body = switch (state) {
-      // No computer to reach Sesori on: set one up, or bring one back online.
-      _ when disconnected != null => _DisconnectedHome(
-        key: const ValueKey("disconnected"),
-        state: disconnected,
+    final Widget body = switch (surface) {
+      // No computer was ever paired: set one up.
+      SesoriHomeSurfaceConnectSetup() => _ConnectSetupHome(
+        key: const ValueKey("connectSetup"),
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
       ),
-      SesoriHomeLoading() => underHeader(
-        child: SesoriStatusView(
-          key: const ValueKey("loading"),
-          leading: const PregoActivityIndicator(color: null),
-          title: loc.sesoriConnecting,
-          body: loc.sesoriConnectingBody,
-          actions: const [],
-        ),
+      // A paired computer opens on the chat at once, in its placeholder until
+      // the computer answers.
+      SesoriHomeSurfacePendingChat(:final reason) => _PendingChatShell(
+        key: _pendingChatKey,
+        reason: reason,
+        refused: refused,
+        onSwitchComputer: onSwitchComputer,
+        onManageComputers: onManageComputers,
+        onProfiles: onProfiles,
       ),
-      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => underHeader(
+      SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => underHeader(
         child: SesoriStatusView(
           key: const ValueKey("update"),
           leading: null,
@@ -158,27 +160,7 @@ class const SesoriHomeView({
           ],
         ),
       ),
-      SesoriHomeLoadFailed() => underHeader(
-        child: SesoriStatusView(
-          key: const ValueKey("failed"),
-          leading: null,
-          title: loc.sesoriLoadFailed,
-          body: null,
-          actions: [
-            PregoButtonsSolid(
-              label: loc.sesoriRetry,
-              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-              size: PregoButtonsSolidSize.md,
-              onPressed: () {
-                unawaited(context.read<SesoriHomeCubit>().refresh());
-                // The same outage may have failed the project list too.
-                unawaited(context.read<ProjectListCubit>().refreshIfFailed());
-              },
-            ),
-          ],
-        ),
-      ),
-      SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
         setup: setup,
@@ -188,31 +170,33 @@ class const SesoriHomeView({
         onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
         onOpenSettings: onOpenSettings,
       ),
-      SesoriHomeChat(:final profile, :final counts) => _SesoriChatShell(
-        key: const ValueKey("chat"),
+      SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChatShell(
+        key: _chatKey,
         profile: profile,
         counts: counts,
         chatBuilder: chatBuilder,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
+        onProfiles: onProfiles,
       ),
     };
     final reducedMotion = context.isReducedMotion;
+    // The chat and its placeholder share one shape, so they only cross-fade.
+    bool chatShaped(Widget child) => child.key == _chatKey || child.key == _pendingChatKey;
     return Scaffold(
       // The chat insets its own composer for the keyboard, which covers the
       // tab bar the way it covers any bottom bar.
       resizeToAvoidBottomInset: false,
       body: Column(
         children: [
-          // The chat shows the banner under its header. The disconnected page,
-          // over any state, already says the computer is offline, so it keeps
-          // only the status bar's inset, which its header sits below, unless
-          // the computer was refused.
-          if (state is! SesoriHomeChat || disconnected != null)
+          // The chat and its placeholder show the banner under their header.
+          // The setup checklist keeps only the status bar's inset, which its
+          // header sits below, unless the computer was refused.
+          if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
             SafeArea(
               bottom: false,
               // The animator stays mounted so a refusal grows in rather than jumping.
-              child: _AnimatedBanner(show: disconnected == null || refused),
+              child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
             ),
           Expanded(
             child: AnimatedSwitcher(
@@ -221,10 +205,12 @@ class const SesoriHomeView({
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,
-                child: SlideTransition(
-                  position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
-                  child: child,
-                ),
+                child: chatShaped(child)
+                    ? child
+                    : SlideTransition(
+                        position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                        child: child,
+                      ),
               ),
               child: body,
             ),
@@ -241,6 +227,38 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   final cubit = context.read<SesoriHomeCubit>();
   await context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal));
   if (!cubit.isClosed) await cubit.refresh();
+}
+
+/// What a tap on something that needs the computer says while Sesori's chat
+/// waits for [reason].
+String _pendingNote({required AppLocalizations loc, required SesoriChatPendingReason reason}) => switch (reason) {
+  SesoriChatPendingReason.connecting => loc.sesoriConnecting,
+  SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+  SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+};
+
+/// The profile sheet. [context] is the home's, which outlives the chat's
+/// placeholder, so the sheet follows the computer while it is open: New
+/// profile says why it waits while the chat does, and opens its own page once
+/// the sheet is away when the chat is live.
+Future<void> _openProfiles({required BuildContext context}) {
+  final home = context.read<SesoriHomeCubit>();
+  final projects = context.read<ProjectListCubit>();
+  final loc = context.loc;
+  return showSesoriProfileSheet(
+    context: context,
+    cubit: context.read<ProfileSwitcherCubit>(),
+    onNewProfile: () {
+      if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
+    },
+    newProfileBlockedNote: () => switch (SesoriHomeSurface.of(home: home.state, projects: projects.state)) {
+      SesoriHomeSurfacePendingChat(:final reason) => _pendingNote(loc: loc, reason: reason),
+      SesoriHomeSurfaceChat() ||
+      SesoriHomeSurfaceConnectSetup() ||
+      SesoriHomeSurfaceFirstRun() ||
+      SesoriHomeSurfaceBridgeUpdate() => null,
+    },
+  );
 }
 
 /// The computer switcher and Settings, over every home that is not the chat.
@@ -268,12 +286,10 @@ class const _HomeHeader({
   }
 }
 
-/// The home while no computer is connected: the setup checklist before any
-/// computer is registered, the offline flow after, under the computer switcher
-/// and Settings. Pulling down reconnects.
-class const _DisconnectedHome({
+/// The home before any computer was paired: the setup checklist under the
+/// computer switcher and Settings. Pulling down reconnects.
+class const _ConnectSetupHome({
   super.key,
-  required final ProjectListBridgeDisconnected state,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
 }) extends StatelessWidget {
@@ -285,13 +301,212 @@ class const _DisconnectedHome({
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [DisconnectedComputerSlivers(state: state)],
+            child: const CustomScrollView(
+              physics: AlwaysScrollableScrollPhysics(),
+              slivers: [ConnectSetupSlivers()],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The chat's shape before the computer answers with it: the header, the
+/// chat's placeholder and the tab bar, from the first frame. What needs the
+/// computer says why it waits instead of doing nothing; the computer switcher
+/// and Settings work as ever.
+class const _PendingChatShell({
+  super.key,
+  required final SesoriChatPendingReason reason,
+
+  /// Whether the computer refused the connection, which the banner explains
+  /// even over the offline status.
+  required final bool refused,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
+  required final VoidCallback onProfiles,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final note = _pendingNote(loc: loc, reason: reason);
+    void explain() => PregoPopupAlertPresenter.of(context).show(title: note);
+    return PregoTopBarOverlay(
+      backgroundColor: context.prego.colors.bgSurface1,
+      bar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SesoriHomeHeader(
+            profileName: null,
+            othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
+            // The profiles stay a tap away; New profile says why it waits.
+            onProfiles: onProfiles,
+            onAgents: explain,
+            onCalendar: explain,
+            onSwitchComputer: onSwitchComputer,
+            onManageComputers: onManageComputers,
+            subtitle: const WeeklyAllowanceLine(),
+            onSettings: () => unawaited(context.pushRoute<void>(const AppRoute.settings())),
+          ),
+          // The offline status says the computer is offline itself.
+          _AnimatedBanner(show: reason != SesoriChatPendingReason.offline || refused),
+        ],
+      ),
+      child: Builder(
+        builder: (context) => Stack(
+          children: [
+            Positioned.fill(
+              child: MediaQuery(
+                data: _tabsMedia(media: MediaQuery.of(context)),
+                child: SesoriChatPlaceholder(
+                  blockedNote: note,
+                  status: switch (reason) {
+                    SesoriChatPendingReason.connecting => null,
+                    SesoriChatPendingReason.offline => const _OfflineStatus(key: ValueKey("offline")),
+                    SesoriChatPendingReason.loadFailed => const _LoadFailedStatus(key: ValueKey("loadFailed")),
+                  },
+                  // Only a load shimmers; a status says what is wrong instead.
+                  showsRows: reason == SesoriChatPendingReason.connecting,
+                  transcriptWidth: double.infinity,
+                  composerWidth: double.infinity,
+                  appearDelay: PregoShimmer.defaultAppearDelay,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SesoriTabBar(
+                selected: SesoriTab.chat,
+                counts: null,
+                showsPullRequests: false,
+                onSelect: (tab) {
+                  if (tab != SesoriTab.chat) explain();
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The paired computer is offline: which one and since when, a retry, and
+/// how to start it.
+class const _OfflineStatus({super.key}) extends StatefulWidget {
+  @override
+  State<_OfflineStatus> createState() => _OfflineStatusState();
+}
+
+class _OfflineStatusState() extends State<_OfflineStatus> {
+  late final Timer _ticker;
+  bool _retrying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the computer's last-seen time current.
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    await context.read<ProjectListCubit>().reconnectBridge();
+    if (mounted) setState(() => _retrying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final bridge = switch (context.watch<BridgeIdentityCubit>().state) {
+      BridgeIdentityNamed(:final bridge) => bridge,
+      BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
+    };
+    return _ChatStatus(
+      children: [
+        ComputerOfflineHeading(bridge: bridge),
+        const SizedBox(height: PregoSpacing.sm),
+        Text(
+          loc.sesoriComputerOfflineBody,
+          textAlign: TextAlign.center,
+          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+        ),
+        const SizedBox(height: PregoSpacing.lg),
+        PregoButtonsSolid(
+          key: const Key("sesori-offline-retry"),
+          label: loc.sesoriRetry,
+          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+          size: PregoButtonsSolidSize.md,
+          fullWidth: false,
+          isLoading: _retrying,
+          onPressed: _retrying ? null : () => unawaited(_retry()),
+        ),
+        const SizedBox(height: PregoSpacing.xs),
+        PregoButtonsSolid(
+          key: const Key("sesori-offline-how-to-start"),
+          label: loc.sesoriComputerOfflineHowToStart,
+          hierarchy: PregoButtonsSolidHierarchy.tertiary,
+          size: PregoButtonsSolidSize.sm,
+          fullWidth: false,
+          onPressed: () => unawaited(showComputerOfflineHelp(context: context)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sesori could not be loaded from the computer: a retry.
+class const _LoadFailedStatus({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return _ChatStatus(
+      children: [
+        Text(
+          loc.sesoriLoadFailed,
+          textAlign: TextAlign.center,
+          style: context.prego.textTheme.textMd.medium.copyWith(color: context.prego.colors.textPrimary),
+        ),
+        const SizedBox(height: PregoSpacing.lg),
+        PregoButtonsSolid(
+          label: loc.sesoriRetry,
+          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+          size: PregoButtonsSolidSize.md,
+          fullWidth: false,
+          onPressed: () {
+            unawaited(context.read<SesoriHomeCubit>().refresh());
+            // The same outage may have failed the project list too.
+            unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// A short status centred in the chat, scrolling once it outgrows its room.
+class const _ChatStatus({required final List<Widget> children}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        // The tabs keep several scrolls mounted; none may take the route's.
+        primary: false,
+        padding: const EdgeInsets.all(PregoSpacing.x2l),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      ),
     );
   }
 }
@@ -317,6 +532,7 @@ class const _SesoriChatShell({
   required final SesoriChatBuilder chatBuilder,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
+  required final VoidCallback onProfiles,
 }) extends StatefulWidget {
   @override
   State<_SesoriChatShell> createState() => _SesoriChatShellState();
@@ -459,18 +675,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showGone: () => showSesoriTodoGone(context: context),
   );
 
-  /// The tabs run under the floating tab bar, so they treat it as their
-  /// bottom safe area. The keyboard covers the bar; like the system's own
-  /// safe area, the padding shrinks as the keyboard grows, so the composer
-  /// rises smoothly instead of dropping by the bar's height first.
-  static MediaQueryData _tabsMedia({required MediaQueryData media}) {
-    final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
-    return media.copyWith(
-      padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),
-      viewPadding: media.viewPadding.copyWith(bottom: barViewPadding),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -495,15 +699,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
             SesoriHomeHeader(
               profileName: profile.name,
               othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
-              onProfiles: () => unawaited(
-                showSesoriProfileSheet(
-                  context: context,
-                  cubit: context.read<ProfileSwitcherCubit>(),
-                  onNewProfile: () {
-                    if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
-                  },
-                ),
-              ),
+              onProfiles: widget.onProfiles,
               onAgents: () => unawaited(_openAgents()),
               onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
               onSwitchComputer: widget.onSwitchComputer,
@@ -612,6 +808,18 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       ),
     );
   }
+}
+
+/// The tabs run under the floating tab bar, so they treat it as their
+/// bottom safe area. The keyboard covers the bar; like the system's own
+/// safe area, the padding shrinks as the keyboard grows, so the composer
+/// rises smoothly instead of dropping by the bar's height first.
+MediaQueryData _tabsMedia({required MediaQueryData media}) {
+  final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
+  return media.copyWith(
+    padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),
+    viewPadding: media.viewPadding.copyWith(bottom: barViewPadding),
+  );
 }
 
 /// One tab's page. Every tab stays built, so the chat keeps its scroll and

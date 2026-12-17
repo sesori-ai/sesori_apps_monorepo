@@ -10,13 +10,36 @@ import "package:theme_prego/module_prego.dart";
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
 
 /// Exceptional supervision, docked under the page rather than over it, so it
-/// never covers the composer.
-class const DesktopBridgeRecoveryCard({super.key}) extends StatelessWidget {
+/// never covers the composer. It grows in and fades in, and back out, so the
+/// page above it eases rather than jumps.
+class const DesktopBridgeRecoveryCard({
+  super.key,
+
+  /// Whether the page wants recovery docked now; the card shows only when the
+  /// bridge also needs a hand.
+  required final bool shown,
+}) extends StatelessWidget {
   /// As wide as a short message and its actions need, not the window.
   static const double _maxWidth = 560;
 
   @override
   Widget build(BuildContext context) {
+    final duration = context.isReducedMotion ? Duration.zero : PregoMotion.standard;
+    final card = shown ? _card(context: context) : null;
+    return AnimatedSize(
+      duration: duration,
+      curve: PregoMotion.standardCurve,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+        child: card ?? const SizedBox(key: ValueKey("none"), width: double.infinity),
+      ),
+    );
+  }
+
+  /// The card for what the bridge needs, or null when it needs nothing.
+  Widget? _card({required BuildContext context}) {
     final state = context.watch<BridgeControlCubit>().state;
     final controls = context.read<BridgeControlCubit>();
     final loc = context.loc;
@@ -60,7 +83,7 @@ class const DesktopBridgeRecoveryCard({super.key}) extends StatelessWidget {
         BridgeProcessCrashRetryScheduled() => null,
       };
     }
-    if (notice == null) return const SizedBox.shrink();
+    if (notice == null) return null;
     final colors = context.prego.colors;
     final foreground = notice.isError ? colors.textErrorPrimary : colors.textWarningPrimary;
     final onPrimary = state.activity.locksCommands ? null : notice.primary.onPressed;
@@ -133,6 +156,7 @@ class const DesktopBridgeRecoveryCard({super.key}) extends StatelessWidget {
       ),
     );
     return Center(
+      key: const ValueKey("card"),
       heightFactor: 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maxWidth),

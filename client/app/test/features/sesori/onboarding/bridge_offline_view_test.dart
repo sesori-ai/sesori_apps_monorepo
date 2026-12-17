@@ -105,6 +105,10 @@ void main() {
     tester.view.physicalSize = const Size(393, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [GoRoute(path: "/", builder: (_, _) => testHome())],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -113,18 +117,21 @@ void main() {
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
           ),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
+          routerConfig: router,
           theme: ThemeData(extensions: [PregoDesignSystem.light]),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: testHome(),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    // Sesori's chat names the offline computer; how to start it opens in a sheet.
+    await tester.tap(find.text("How to start it"));
+    await tester.pumpAndSettle();
     expect(find.text("Why is this needed?"), findsOneWidget);
     expect(find.text("Start the bridge"), findsNothing);
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   }
 
   group("the computer's name", () {
@@ -142,6 +149,39 @@ void main() {
         "Computer: Macbook-Pro.local, offline",
       );
     });
+  });
+
+  testWidgets("the How to start it sheet follows the computer as it changes while open", (tester) async {
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer(
+      (_) async => [_bridge(id: "a", name: "Macbook-Pro.local", kind: BridgeKind.desktop)],
+    );
+    await pumpScreen(tester);
+    expect(find.text("Open Sesori Desktop on Macbook-Pro.local."), findsOneWidget);
+
+    final renamed = [_bridge(id: "a", name: "Studio Mac", kind: BridgeKind.desktop)];
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => renamed);
+    mockRegisteredBridgesService.emitBridges(bridges: renamed);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Open Sesori Desktop on Macbook-Pro.local."), findsNothing);
+    expect(find.text("Open Sesori Desktop on Studio Mac."), findsOneWidget);
+  });
+
+  testWidgets("the How to start it sheet closes once the computer is back", (tester) async {
+    await pumpScreen(tester);
+
+    statusController.add(
+      const ConnectionStatus.connected(
+        config: _connectionConfig,
+        health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
+      ),
+    );
+    // The chat shimmers while it loads, so this pumps rather than settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("Why is this needed?"), findsNothing);
   });
 
   group("other computers", () {
@@ -175,6 +215,9 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => dispatcher.switchTo(bridgeId: "b", source: ComputerSwitchSource.offlineScreen)).called(1);
+      // The old computer's instructions leave with it rather than cover the
+      // new one's chat.
+      expect(find.text("Why is this needed?"), findsNothing);
     });
 
     testWidgets("says when none is online", (tester) async {
@@ -350,7 +393,7 @@ void main() {
     expect(installBoxY, greaterThan(expandedDisclosureY));
   });
 
-  testWidgets("the disconnected home's gear opens Settings, and a pull reconnects", (tester) async {
+  testWidgets("the offline chat's Try again reconnects, and its gear opens Settings", (tester) async {
     when(
       () => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
     ).thenAnswer((_) async => false);
@@ -383,7 +426,7 @@ void main() {
     await tester.pumpAndSettle();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 
-    await tester.fling(find.text("Why is this needed?"), const Offset(0, 400), 1000);
+    await tester.tap(find.text("Try again"));
     await tester.pumpAndSettle();
     verify(() => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout"))).called(1);
 

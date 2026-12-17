@@ -469,8 +469,12 @@ void main() {
         _app(
           child: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  showSesoriProfileSheet(context: context, cubit: cubit, onNewProfile: () => newProfiles.add("new")),
+              onPressed: () => showSesoriProfileSheet(
+                context: context,
+                cubit: cubit,
+                onNewProfile: () => newProfiles.add("new"),
+                newProfileBlockedNote: () => null,
+              ),
               child: const Text("open"),
             ),
           ),

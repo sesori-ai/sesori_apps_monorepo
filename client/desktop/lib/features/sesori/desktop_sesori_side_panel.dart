@@ -305,6 +305,28 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   }
 }
 
+/// The panel's shape while Sesori's chat waits for the computer: its tabs in
+/// place, each saying why it has nothing to show yet.
+class const DesktopSesoriPendingPanel({super.key, required final String note}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final selected = context.select((DesktopSidePanelCubit cubit) => cubit.state.tab);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Material(
+        type: MaterialType.transparency,
+        child: _TabStrip(
+          // The PRs tab shows only once a profile has pull requests.
+          selected: selected == DesktopSidePanelTab.pullRequests ? DesktopSidePanelTab.inbox : selected,
+          counts: null,
+          showsPullRequests: false,
+          onSelect: (_) => PregoPopupAlertPresenter.of(context).show(title: note),
+        ),
+      ),
+    );
+  }
+}
+
 /// One tab's page, kept built while another shows. A hidden page's text joins
 /// no selection: it lies under the shown one, and a drag there would select it.
 class const _TabPage({super.key, required final bool isSelected, required final Widget child}) extends StatefulWidget {

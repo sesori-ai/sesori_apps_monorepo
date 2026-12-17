@@ -17,16 +17,25 @@ Future<void> showSesoriProfileSheet({
   required BuildContext context,
   required ProfileSwitcherCubit cubit,
   required VoidCallback onNewProfile,
+
+  /// Why a new profile cannot be made right now, such as the computer being
+  /// offline, read on each New profile tap so it follows the computer while
+  /// the sheet is open. A tap says it and keeps the sheet; null lets it
+  /// through.
+  required String? Function() newProfileBlockedNote,
 }) => showPregoModal<void>(
   context: context,
   title: context.loc.sesoriProfilesTitle,
   builder: (_) => BlocProvider.value(
     value: cubit,
-    child: _ProfileSheet(onNewProfile: onNewProfile),
+    child: _ProfileSheet(onNewProfile: onNewProfile, newProfileBlockedNote: newProfileBlockedNote),
   ),
 );
 
-class const _ProfileSheet({required final VoidCallback onNewProfile}) extends StatelessWidget {
+class const _ProfileSheet({
+  required final VoidCallback onNewProfile,
+  required final String? Function() newProfileBlockedNote,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -77,6 +86,10 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
                 title: Text(loc.sesoriNewProfile),
                 subtitle: Text(loc.sesoriNewProfileRowSubtitle),
                 onTap: () {
+                  if (newProfileBlockedNote() case final note?) {
+                    PregoPopupAlertPresenter.of(context).show(title: note);
+                    return;
+                  }
                   final closed = ModalRoute.of(context)?.completed ?? Future<void>.value();
                   Navigator.of(context).pop();
                   unawaited(closed.then((_) => onNewProfile()));

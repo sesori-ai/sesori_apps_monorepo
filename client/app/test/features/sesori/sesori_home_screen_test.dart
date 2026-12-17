@@ -7,13 +7,22 @@ import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
-    show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriChatActions, SesoriInboxView, SesoriTodoDetail;
+    show
+        AppLocalizations,
+        ConnectionBanner,
+        HomeComputerButton,
+        SesoriChatActions,
+        SesoriChatPlaceholder,
+        SesoriHomeHeader,
+        SesoriInboxView,
+        SesoriTabBar,
+        SesoriTodoDetail,
+        SettingsGearButton;
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
-    show ConnectBridgeChecklist, NeedHelpMenu;
+import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart" show ConnectBridgeChecklist;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/module_prego.dart" show PregoDesignSystem;
+import "package:theme_prego/module_prego.dart" show PregoDesignSystem, PregoSkeletonBar;
 
 import "../../helpers/test_helpers.dart" show StubConnectionOverlayCubit, testDesktopRestartOfferCubit;
 
@@ -100,6 +109,12 @@ const _pullRequest = SesoriPullRequest(
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late StreamController<ProjectListState> projectStates;
+  late _MockComputerSwitcherCubit computers;
+  late _MockBridgeIdentityCubit identity;
+  late _MockProfileSwitcherCubit switcher;
+
+  /// The computers the home switched to, by id.
+  late List<String> switchedTo;
   late StreamController<SesoriHomeState> homeStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
@@ -110,14 +125,15 @@ void main() {
 
   setUp(() {
     home = _MockSesoriHomeCubit();
-    homeStates = StreamController<SesoriHomeState>();
+    // Broadcast, so a test can start the home from another state.
+    homeStates = StreamController<SesoriHomeState>.broadcast();
     addTearDown(homeStates.close);
     whenListen(
       home,
       homeStates.stream,
       initialState: const SesoriHomeState.chat(profile: _profile, counts: null),
     );
-    final switcher = _MockProfileSwitcherCubit();
+    switcher = _MockProfileSwitcherCubit();
     whenListen(
       switcher,
       const Stream<ProfileSwitcherState>.empty(),
@@ -126,7 +142,8 @@ void main() {
     inbox = _MockInboxCubit();
     when(() => inbox.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
-    pullRequestStates = StreamController<SesoriPullRequestsState>();
+    // Broadcast, so closing it never waits on a chat that never opened.
+    pullRequestStates = StreamController<SesoriPullRequestsState>.broadcast();
     addTearDown(pullRequestStates.close);
     pullRequests = _MockSesoriPullRequestsCubit();
     whenListen(
@@ -134,13 +151,14 @@ void main() {
       pullRequestStates.stream,
       initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
     );
-    final identity = _MockBridgeIdentityCubit();
+    identity = _MockBridgeIdentityCubit();
     whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
     projects = _MockProjectListCubit();
     projectStates = StreamController<ProjectListState>();
     addTearDown(projectStates.close);
     whenListen(projects, projectStates.stream, initialState: const ProjectListState.loading());
-    final computers = _MockComputerSwitcherCubit();
+    computers = _MockComputerSwitcherCubit();
+    switchedTo = [];
     whenListen(
       computers,
       const Stream<ComputerSwitcherState>.empty(),
@@ -176,12 +194,13 @@ void main() {
                   ),
                 ),
               ),
-              onSwitchComputer: ({required bridgeId, required source}) {},
+              onSwitchComputer: ({required bridgeId, required source}) => switchedTo.add(bridgeId),
               onManageComputers: ({required context}) {},
             ),
           ),
         ),
         GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
+        GoRoute(path: AppRouteDef.sesoriNewProfile.path, builder: (_, _) => const Text("new-profile-route")),
         GoRoute(path: AppRouteDef.settingsHarnesses.path, builder: (_, _) => const Text("harnesses-route")),
       ],
     );
@@ -212,8 +231,13 @@ void main() {
     );
   });
 
+  /// Pumps the home on its first frame, still waiting on the computer.
+  Future<void> launch(WidgetTester tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    await tester.pumpWidget(app);
+  }
+
   for (final (name, homeState) in [
-    ("loading", const SesoriHomeState.loading()),
     (
       "an outdated bridge",
       const SesoriHomeState.bridgeUpdateRequired(bridgeVersion: "1.0.0", bridgeKind: BridgeKind.cli),
@@ -226,15 +250,253 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(HomeComputerButton), findsOneWidget);
-      await tester.tap(find.byKey(const Key("sesori-open-settings")));
+      await tester.tap(find.byType(SettingsGearButton));
       await tester.pumpAndSettle();
       expect(find.text("settings-route"), findsOneWidget);
     });
   }
 
-  testWidgets("the outdated-bridge page and the offline page's help stay centred beside a one-sided safe area", (
+  for (final (name, offline, homeState) in [
+    ("loads", false, const SesoriHomeState.loading()),
+    ("is offline", true, const SesoriHomeState.loading()),
+    ("failed to load", false, const SesoriHomeState.loadFailed()),
+  ]) {
+    testWidgets("while Sesori's chat $name, another computer and Settings are a tap away", (tester) async {
+      BridgeSummary computer({required String id, required String name}) => BridgeSummary(
+        id: id,
+        name: name,
+        hostname: name,
+        platform: BridgePlatform.macos,
+        status: BridgeRegistrationStatus.active,
+        addedAt: DateTime.utc(2026),
+        lastSeenAt: null,
+        kind: null,
+        identityKey: null,
+      );
+      final studio = computer(id: "studio", name: "Studio Mac");
+      whenListen(
+        identity,
+        const Stream<BridgeIdentityState>.empty(),
+        initialState: BridgeIdentityState.named(bridge: studio),
+      );
+      whenListen(
+        computers,
+        const Stream<ComputerSwitcherState>.empty(),
+        initialState: ComputerSwitcherState(
+          computers: [
+            studio,
+            computer(id: "laptop", name: "Laptop"),
+          ],
+          targetId: "studio",
+          localId: null,
+          waitingCounts: const {},
+        ),
+      );
+      whenListen(home, homeStates.stream, initialState: homeState);
+      await tester.pumpWidget(app);
+      if (offline) projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SesoriChatPlaceholder), findsOneWidget);
+
+      await tester.tap(find.byType(HomeComputerButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text("Laptop"));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(switchedTo, ["laptop"]);
+
+      await tester.tap(find.byKey(const Key("sesori-header-settings")));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("settings-route"), findsOneWidget);
+    });
+  }
+
+  testWidgets("a phone in landscape fits the placeholder, clipping rows rather than overflowing", (tester) async {
+    tester.view.physicalSize = const Size(740, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await launch(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    final composer = tester.getRect(find.byKey(SesoriChatPlaceholder.composerKey));
+    expect(composer.bottom, lessThanOrEqualTo(360));
+    // The rows keep to the transcript: what does not fit is clipped, not drawn
+    // over the header.
+    final transcript = find.ancestor(of: find.byType(PregoSkeletonBar).first, matching: find.byType(ClipRect));
+    expect(transcript, findsWidgets);
+    expect(tester.getRect(transcript.first).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(find.byType(PregoSkeletonBar).last).bottom, lessThanOrEqualTo(composer.top));
+  });
+
+  testWidgets("a launch opens the chat's shape on its first frame, with no waiting page", (tester) async {
+    await launch(tester);
+
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+    expect(find.byType(SesoriHomeHeader), findsOneWidget);
+    expect(find.byKey(SesoriChatPlaceholder.composerKey), findsOneWidget);
+    expect(find.byType(SesoriTabBar), findsOneWidget);
+    expect(find.text("Waiting for your computer…"), findsNothing);
+    // The rows shimmer in once a moment has passed.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PregoSkeletonBar), findsWidgets);
+  });
+
+  testWidgets("the live chat cross-fades in over the placeholder, keeping the header and tab bar in place", (
     tester,
   ) async {
+    await launch(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final headerTop = tester.getTopLeft(find.byType(SesoriHomeHeader)).dy;
+    final tabBarTop = tester.getTopLeft(find.byType(SesoriTabBar)).dy;
+
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // Mid-fade: both are there, neither slides.
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+    expect(find.text("the chat"), findsOneWidget);
+    final chatMidFade = tester.getTopLeft(find.text("the chat"));
+    for (final header in tester.widgetList(find.byType(SesoriHomeHeader))) {
+      expect(tester.getTopLeft(find.byWidget(header)).dy, headerTop);
+    }
+    for (final bar in tester.widgetList(find.byType(SesoriTabBar))) {
+      expect(tester.getTopLeft(find.byWidget(bar)).dy, tabBarTop);
+    }
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey("pendingChat")), findsNothing);
+    expect(tester.getTopLeft(find.text("the chat")), chatMidFade);
+  });
+
+  testWidgets("a composer tap before the computer answers says what it waits for", (tester) async {
+    await launch(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(SesoriChatPlaceholder.composerKey));
+    await tester.pump();
+    expect(find.text("Waiting for your computer…"), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("an offline computer says so in the chat, and Try again reconnects it", (tester) async {
+    final reconnect = Completer<void>();
+    when(projects.reconnectBridge).thenAnswer((_) => reconnect.future);
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // In place: the chat's shape stays, the status says what is going on.
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+    expect(find.byKey(SesoriChatPlaceholder.composerKey), findsOneWidget);
+    expect(find.text("Bridge offline"), findsOneWidget);
+    expect(find.text("Sesori's chat picks up here once it's back."), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-offline-retry")));
+    await tester.pump();
+    verify(projects.reconnectBridge).called(1);
+    // A second tap while it reconnects starts nothing more.
+    await tester.tap(find.byKey(const Key("sesori-offline-retry")), warnIfMissed: false);
+    await tester.pump();
+    verifyNever(projects.reconnectBridge);
+
+    reconnect.complete();
+    projectStates.add(const ProjectListState.loading());
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pumpAndSettle();
+    expect(find.text("the chat"), findsOneWidget);
+    expect(find.text("Bridge offline"), findsNothing);
+  });
+
+  testWidgets("while the computer is offline, taps that need it say so", (tester) async {
+    // A cold start: the profiles are not known yet.
+    whenListen(
+      switcher,
+      const Stream<ProfileSwitcherState>.empty(),
+      initialState: const ProfileSwitcherState.unavailable(),
+    );
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    const note = "Your computer is offline. This works again once it's back.";
+
+    await tester.tap(find.byKey(SesoriChatPlaceholder.composerKey));
+    await tester.pump();
+    expect(find.text(note), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text(note), findsNothing);
+
+    await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
+    await tester.pump();
+    expect(find.text(note), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key("sesori-header-agents")));
+    await tester.pump();
+    expect(find.text(note), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // The profiles open as ever; New profile says why it waits rather than
+    // opening a page that would wait too.
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+    await tester.pump();
+    expect(find.text(note), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text("new-profile-route"), findsNothing);
+    expect(find.byKey(const ValueKey("sesori-profile-new")), findsOneWidget);
+  });
+
+  testWidgets("a profile sheet opened offline lets New profile through once the computer is back", (tester) async {
+    whenListen(
+      switcher,
+      const Stream<ProfileSwitcherState>.empty(),
+      initialState: const ProfileSwitcherState.unavailable(),
+    );
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+    await tester.pumpAndSettle();
+
+    // The computer comes back and Sesori's chat loads under the open sheet.
+    projectStates.add(const ProjectListState.loaded(projects: []));
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.text("Your computer is offline. This works again once it's back."), findsNothing);
+    expect(find.text("new-profile-route"), findsOneWidget);
+  });
+
+  testWidgets("once Sesori's chat is live, New profile opens its page", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.text("new-profile-route"), findsOneWidget);
+  });
+
+  testWidgets("an offline computer's status stays centred beside a one-sided safe area", (tester) async {
     // A foldable's camera gives only the right side an inset.
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(466, 678);
@@ -252,7 +514,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(tester.getCenter(find.byType(NeedHelpMenu)).dx, 233);
+    expect(tester.getCenter(find.byKey(const Key("sesori-offline-retry"))).dx, 233);
   });
 
   testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
@@ -263,6 +525,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
     await tester.tap(find.text("Try again"));
     await tester.pump();
 
@@ -273,7 +536,7 @@ void main() {
   testWidgets("with no computer ever paired, the setup checklist shows under the computer and Settings", (
     tester,
   ) async {
-    await tester.pumpWidget(app);
+    await launch(tester);
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -287,24 +550,10 @@ void main() {
     );
   });
 
-  testWidgets("the disconnected page's computer and Settings sit below the status bar", (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(top: 47);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(app);
-    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-
-    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(HomeComputerButton)).dy, greaterThanOrEqualTo(47));
-    expect(tester.getTopLeft(find.byKey(const Key("sesori-open-settings"))).dy, greaterThanOrEqualTo(47));
-  });
-
-  testWidgets("pulling the disconnected page down reconnects the computer", (tester) async {
+  testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {
     when(projects.reconnectBridge).thenAnswer((_) async {});
-    await tester.pumpWidget(app);
-    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -316,11 +565,10 @@ void main() {
     verify(projects.reconnectBridge).called(1);
   });
 
-  testWidgets("the disconnected page says the computer is offline once, without the connection banner", (
+  testWidgets("the offline status says the computer is offline once, without the connection banner", (
     tester,
   ) async {
-    await tester.pumpWidget(app);
-    homeStates.add(const SesoriHomeState.loading());
+    await launch(tester);
     overlay.show(const ConnectionOverlayState.bridgeOffline());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -330,40 +578,38 @@ void main() {
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
+    expect(find.text("Bridge offline"), findsOneWidget);
     expect(find.byType(ConnectionBanner), findsNothing);
   });
 
-  testWidgets("a refusal after the disconnected page shows its sentence and a working Reconnect", (tester) async {
-    await tester.pumpWidget(app);
+  testWidgets("a refusal over the offline status shows its sentence and a working Reconnect", (tester) async {
+    await launch(tester);
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
     overlay.show(const ConnectionOverlayState.bridgeOffline());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ConnectionBanner), findsNothing);
-
     // The reconnect to the same computer is refused; the project list stays disconnected.
     overlay.show(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.secureConnectionRefused));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     // The banner grows in over the frames after it starts.
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
     expect(find.text("Sesori couldn't connect securely to your computer."), findsOneWidget);
     await tester.tap(find.text("Reconnect"));
     expect(overlay.reconnectCalls, 1);
   });
 
-  testWidgets("a refusal's banner grows in and out over the disconnected page", (tester) async {
-    await tester.pumpWidget(app);
-    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+  testWidgets("a refusal's banner grows in and out over the setup checklist", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
     overlay.show(const ConnectionOverlayState.bridgeOffline());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     final banner = find.byType(AnimatedSize).first;
     double height() => tester.getSize(banner).height;
     expect(height(), 0);
-
     Future<double> midway() async {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -382,7 +628,6 @@ void main() {
     final open = await settled();
     expect(open, greaterThan(0));
     expect(growing, inExclusiveRange(0, open));
-
     overlay.show(const ConnectionOverlayState.bridgeOffline());
     expect(await midway(), inExclusiveRange(0, open));
     expect(await settled(), 0);
@@ -396,25 +641,24 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pump();
     expect(find.text("the chat"), findsOneWidget);
-
     overlay.show(const ConnectionOverlayState.bridgeOffline());
     await tester.pump();
     expect(find.byType(ConnectionBanner), findsOneWidget);
-
     overlay.show(const ConnectionOverlayState.hidden(connected: true));
     await tester.pump();
     expect(find.byType(ConnectionBanner), findsNothing);
   });
 
-  testWidgets("a computer lost once the chat has loaded gives the page to bringing one back", (tester) async {
+  testWidgets("a computer lost once the chat has loaded keeps the chat, with the banner saying so", (tester) async {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     expect(find.text("the chat"), findsOneWidget);
-
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
-    expect(find.text("the chat"), findsNothing);
+    expect(find.text("the chat"), findsOneWidget);
+    expect(find.byType(ConnectionBanner), findsOneWidget);
+    expect(find.byKey(const ValueKey("pendingChat")), findsNothing);
   });
 
   testWidgets("the PRs tab stays, saying it is empty, while selected, and goes once the user leaves it", (

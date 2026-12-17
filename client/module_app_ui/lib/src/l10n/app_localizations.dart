@@ -9214,17 +9214,41 @@ abstract class AppLocalizations {
   /// **'Rejected'**
   String get sesoriTodoOutcomeRejected;
 
-  /// No description provided for @sesoriConnecting.
+  /// Said when something in Sesori's chat that needs the computer is tapped before the computer has answered.
   ///
   /// In en, this message translates to:
   /// **'Waiting for your computer…'**
   String get sesoriConnecting;
 
-  /// No description provided for @sesoriConnectingBody.
+  /// Screen-reader label for the shimmering rows that stand in for Sesori's chat until it loads.
   ///
   /// In en, this message translates to:
-  /// **'Sesori opens once your computer is connected. If it can\'t connect, this page shows how to set it up or bring it back.'**
-  String get sesoriConnectingBody;
+  /// **'Loading Sesori\'s chat'**
+  String get sesoriChatPlaceholderSemantics;
+
+  /// Said when the composer is tapped while Sesori's chat is still loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s chat is still loading.'**
+  String get sesoriChatLoadingNote;
+
+  /// Said when something in Sesori's chat that needs the computer is tapped while the computer is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer is offline. This works again once it\'s back.'**
+  String get sesoriComputerOfflineNote;
+
+  /// Under the offline computer's name in Sesori's chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s chat picks up here once it\'s back.'**
+  String get sesoriComputerOfflineBody;
+
+  /// Opens the steps to start the offline computer's bridge, from Sesori's chat.
+  ///
+  /// In en, this message translates to:
+  /// **'How to start it'**
+  String get sesoriComputerOfflineHowToStart;
 
   /// No description provided for @sesoriUpdateTitle.
   ///

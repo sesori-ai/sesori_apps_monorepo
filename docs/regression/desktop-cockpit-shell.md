@@ -106,20 +106,29 @@ home's states and first run in
 
 ### Lost bridge
 
-- `DesktopDisconnectedPane` takes Sesori's page whenever the computer is lost, including over a loaded chat, and
-  explains it there, so the recovery card stays off that page. Another viewed computer shows "<computer> is offline"
+- Sesori's page opens straight into the chat shape until Sesori loads, then cross-fades into the live chat without
+  moving: the placeholder (`SesoriChatPlaceholder`: composer and transcript column at their chat widths, shimmer rows)
+  sits beside the side panel at its saved width, hidden state and tab (`DesktopSesoriPendingPanel`, whose tabs answer
+  why they wait), with the panel toggle, resize and shortcuts working. The toolbar's profile switcher opens its menu;
+  its New profile answers with the same reason as the composer instead of opening the new-profile page, until the chat
+  is live. The title line's computer menu and Settings work throughout. A computer lost before the chat
+  loads shows `DesktopDisconnectedStatus` centred inside that chat shape, the rows fading out, and a click on the
+  composer answers "Your computer is offline. This works again once it's back." ("Sesori's chat is still loading."
+  while loading). The shell keeps the recovery card off that page. A chat already loaded stays when the computer is
+  lost; the connection pill and a recovery card docked under the chat say so. Another viewed computer shows "<computer> is offline"
   with its last-seen time when known, a line on how to start its bridge by its registered kind (open Sesori Desktop,
   start the command-line bridge, or both when unknown) and the Other computers card, with no Start. This computer
   shows supervised recovery: one reason and one next step (Start bridge; Retry after a failure; Take over when another
   copy owns it; Account settings beside Start for a signed-out bridge). While this computer's bridge launches and the
-  app has not reached it, the pane shows the loader, and after 10 s "Still starting this computer's bridge…" fades in
-  under it without moving it. Bodies cross-fade over 220 ms, also under reduced motion; the body leaving takes no
-  clicks, focus or announcements. On macOS its status pages show the optional file-access card (Open System Settings,
-  Not now for this run); Settings › Bridge keeps the permission row.
+  app has not reached it, the chat's shimmer rows stay, and after 10 s "Still starting this computer's bridge…" fades
+  in centred over them. Bodies cross-fade over 220 ms, also under reduced motion; the body leaving takes no
+  clicks, focus or announcements. On macOS Sesori's page docks the optional file-access card (Open System Settings, Not
+  now for this run); Settings › Bridge keeps the permission row.
 - On every other page the bridge recovery card docks under the page, never over it, so it never covers the composer:
   centred, at most 560 wide, its long guidance scrolling within 180 points. Take over for takeover, Start bridge for
   login required, Retry for a start failure, and Retry beside Open logs for crash give-up. Command locks disable its
-  primary action; start failures offer no child logs.
+  primary action; start failures offer no child logs. It grows and fades in and out (`PregoMotion.standard`, none under reduced motion),
+  here and under Sesori's kept chat, so the page above eases instead of jumping.
 - The connection pill floats over the page's top-end corner under the toolbar band without changing the page's
   bounds, appears after the shared grace period, keeps Reconnect until a reconnect starts, and fades out on recovery
   (at once under reduced motion); departing content takes no input or announcements. Intentional Off, and this
@@ -226,9 +235,10 @@ L2 automated coverage:
   its start width, tab select and replace, a pending restore never overwriting a pick or drag, failed reads and writes;
   `desktop_instance_storage_test` for the stored layout; `sesori_pull_requests_cubit_test` for the PRs tab's
   visibility while loading and after a failed load.
-- Lost bridge (`desktop_disconnected_pane_test`): file-access card in a narrow pane, supervised Start, takeover, a
-  signed-out bridge, the launch loader and its 10 s line, remote offline bodies by bridge kind, cross-fades and the
-  leaving body's input; `local_bridge_startup_cubit_test` for the launch window.
+- Lost bridge (`desktop_disconnected_status_test`): supervised Start, takeover, a signed-out bridge, the launch's 10 s
+  line, remote offline bodies by bridge kind, cross-fades and the leaving body's input; `desktop_sesori_screen_test`
+  for the launch placeholder, its cross-fade, a composer click answered and a loaded chat kept with the card docked;
+  `local_bridge_startup_cubit_test` for the launch window.
 - Routing (`desktop_router_test`): Sesori as the home, root popups over retained pages, notification opens keeping or
   replacing the stack, the 120 ms page fade, Cmd/Ctrl+[ on pushed and direct pages and closing what a page has open,
   Main session and fork returns, and the Sesori breadcrumb landing on Sesori's home.
@@ -276,7 +286,7 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - The computer button says This computer while another computer is viewed, or its tooltip names the wrong status.
 - The computer's name keeps an old computer's name after a switch or rename, wraps, overflows without an ellipsis,
   or pushes Settings or the page's toolbar under the controls.
-- The recovery card covers the composer, or shows on Sesori's page while the pane already explains the lost bridge.
+- The recovery card covers the composer, or shows on Sesori's page while the in-chat status already explains the lost bridge.
 - The palette lists sessions or stale commands, or a pick runs before the palette closes.
 - The palette lacks the roster's agents on its first open, lists the open profile or a tab the page cannot show, or a
   pick from another page acts on a Sesori home out of view.
@@ -316,7 +326,8 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - `client/desktop/macos/Runner/MainFlutterWindow.swift`
 - `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`
 - `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
-- `client/desktop/lib/features/sesori/desktop_disconnected_pane.dart`
+- `client/desktop/lib/features/sesori/desktop_disconnected_status.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_chat_placeholder.dart`
 - `client/desktop/lib/features/sesori/desktop_file_access_card.dart`
 - `client/desktop/lib/features/sessions/desktop_session_detail_screen.dart`
 - `client/desktop/lib/features/sessions/desktop_side_chat_panel.dart`
@@ -328,7 +339,7 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - `client/module_app_ui/lib/src/features/sesori/sesori_chat_actions.dart`
 - `client/desktop/test/core/widgets/desktop_cockpit_shell_test.dart`
 - `client/desktop/test/features/sesori/desktop_sesori_screen_test.dart`
-- `client/desktop/test/features/sesori/desktop_disconnected_pane_test.dart`
+- `client/desktop/test/features/sesori/desktop_disconnected_status_test.dart`
 - `client/desktop/test/features/sessions/desktop_session_detail_screen_test.dart`
 - `client/desktop/test/core/routing/desktop_router_test.dart`
 - `client/module_desktop_core/test/cubits/desktop_side_panel_cubit_test.dart`
