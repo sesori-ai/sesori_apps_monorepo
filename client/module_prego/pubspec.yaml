@@ -31,6 +31,7 @@ flutter:
         pluginClass: ThemePregoPlugin
         sharedDarwinSource: true
   shaders:
+    - shaders/prego_halo_field.frag
     - shaders/prego_presence.frag
   assets:
     - assets/svgs/brands/
