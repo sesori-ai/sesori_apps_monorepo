@@ -1019,7 +1019,7 @@ void main() {
     expect(find.text("the chat").hitTestable(), findsOneWidget);
   });
 
-  testWidgets("the first run says a harness needs sign-in, and Sign in opens harness settings", (tester) async {
+  testWidgets("the first run offers a signed-out harness's sign-in, which opens harness settings", (tester) async {
     when(home.refresh).thenAnswer((_) async {});
     await tester.pumpWidget(app);
     homeStates.add(
@@ -1035,11 +1035,17 @@ void main() {
         setup: SesoriFirstRunSetup.idle(),
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text("Needs sign-in"), findsOneWidget);
+    // The ring never settles.
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text("Codex is on your computer, but it isn't signed in."), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key("sesori-first-run-how-codex")));
-    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-codex")));
+    // The ring never settles.
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
 
     expect(find.text("harnesses-route"), findsOneWidget);
   });

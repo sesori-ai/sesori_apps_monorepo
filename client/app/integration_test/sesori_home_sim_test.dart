@@ -26,8 +26,14 @@ void main() {
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
       final use = find.byKey(const Key("sesori-first-run-use-$_harness"));
+      // With several tools ready, the harness is picked from a list first.
+      final pick = find.byKey(const Key("sesori-first-run-pick-$_harness"));
       final chatTab = find.byKey(const Key("sesori-tab-chat"));
-      await _pumpUntil(tester, () => _shows(signIn) || _shows(use) || _shows(chatTab), "login or Sesori's home");
+      await _pumpUntil(
+        tester,
+        () => _shows(signIn) || _shows(use) || _shows(pick) || _shows(chatTab),
+        "login or Sesori's home",
+      );
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
         await tester.tap(signIn);
@@ -35,7 +41,11 @@ void main() {
         await tester.enterText(find.byType(EditableText).at(0), _email);
         await tester.enterText(find.byType(EditableText).at(1), _password);
         await tester.tap(find.text(loc.signIn));
-        await _pumpUntil(tester, () => _shows(use) || _shows(chatTab), "Sesori's home");
+        await _pumpUntil(tester, () => _shows(use) || _shows(pick) || _shows(chatTab), "Sesori's home");
+      }
+      if (_shows(pick)) {
+        await tester.tap(pick);
+        await _pumpUntil(tester, () => _shows(use), "the Use button for the picked harness");
       }
       if (_shows(use)) {
         await _step("first-run");

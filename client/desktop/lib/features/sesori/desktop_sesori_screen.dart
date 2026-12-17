@@ -282,6 +282,11 @@ class const DesktopSesoriView({
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
         setup: setup,
+        computerName: switch (context.watch<BridgeIdentityCubit>().state) {
+          BridgeIdentityNamed(:final bridge) => bridge.name,
+          BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
+        },
+        otherTools: SesoriOtherToolsPresentation.menu,
         onUse: ({required pluginId}) => unawaited(
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),

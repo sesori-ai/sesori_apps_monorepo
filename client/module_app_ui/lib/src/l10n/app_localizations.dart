@@ -9400,24 +9400,6 @@ abstract class AppLocalizations {
   /// **'Sesori\'s chat comes back when the bridge on your computer starts again.'**
   String get sesoriRestartingBody;
 
-  /// No description provided for @sesoriFirstRunTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Meet Sesori'**
-  String get sesoriFirstRunTitle;
-
-  /// No description provided for @sesoriFirstRunIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori runs your agents and keeps you posted. Pick the AI it thinks with.'**
-  String get sesoriFirstRunIntro;
-
-  /// No description provided for @sesoriFirstRunFound.
-  ///
-  /// In en, this message translates to:
-  /// **'Found on this computer'**
-  String get sesoriFirstRunFound;
-
   /// No description provided for @sesoriFirstRunReady.
   ///
   /// In en, this message translates to:
@@ -9514,17 +9496,227 @@ abstract class AppLocalizations {
   /// **'Set up an AI'**
   String get sesoriFirstRunSetUpAi;
 
-  /// No description provided for @sesoriFirstRunFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori\'s AI is shown in Settings.'**
-  String get sesoriFirstRunFooter;
-
   /// Privacy note under the AI list on Sesori's first run. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer.
   ///
   /// In en, this message translates to:
   /// **'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.'**
   String get sesoriFirstRunPrivacy;
+
+  /// Headline of Sesori's first run, under its presence ring.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi, I\'m Sesori.'**
+  String get sesoriFirstRunGreeting;
+
+  /// Stands in for the computer's name in the first-run lines while the computer has none yet.
+  ///
+  /// In en, this message translates to:
+  /// **'your computer'**
+  String get sesoriFirstRunYourComputer;
+
+  /// First-run line when no AI tool on the computer is ready. The computer is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} is connected. To work there, I need an AI tool on it.'**
+  String sesoriFirstRunNothingFound(String computer);
+
+  /// First-run line when no AI tool is ready and the computer has no name to show yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer is connected. To work there, I need an AI tool on it.'**
+  String get sesoriFirstRunNothingFoundUnnamed;
+
+  /// No description provided for @sesoriFirstRunNothingOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one to set up. You can add others later.'**
+  String get sesoriFirstRunNothingOffer;
+
+  /// No description provided for @sesoriFirstRunSignedOutFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is on {computer}, but it isn\'t signed in.'**
+  String sesoriFirstRunSignedOutFound(String harness, String computer);
+
+  /// No description provided for @sesoriFirstRunSignedOutOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to use it, or pick another tool.'**
+  String get sesoriFirstRunSignedOutOffer;
+
+  /// No description provided for @sesoriFirstRunOneReadyFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is ready on {computer}.'**
+  String sesoriFirstRunOneReadyFound(String harness, String computer);
+
+  /// No description provided for @sesoriFirstRunOneReadyOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll use it for your work. You can add more tools anytime.'**
+  String get sesoriFirstRunOneReadyOffer;
+
+  /// First-run line when two or more AI tools are ready.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI tools are ready on {computer}.'**
+  String sesoriFirstRunSeveralReadyFound(int count, String computer);
+
+  /// No description provided for @sesoriFirstRunSeveralReadyOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Which one should I use first? You can switch anytime.'**
+  String get sesoriFirstRunSeveralReadyOffer;
+
+  /// First-run line while Sesori starts on the picked AI tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting {harness} ready on {computer}…'**
+  String sesoriFirstRunGettingReady(String harness, String computer);
+
+  /// No description provided for @sesoriFirstRunGettingReadyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a minute the first time.'**
+  String get sesoriFirstRunGettingReadyNote;
+
+  /// Small caps label on the first-run card suggesting Claude Code or Codex.
+  ///
+  /// In en, this message translates to:
+  /// **'Best experience'**
+  String get sesoriFirstRunBestLabel;
+
+  /// No description provided for @sesoriFirstRunBestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code or Codex'**
+  String get sesoriFirstRunBestTitle;
+
+  /// No description provided for @sesoriFirstRunBestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your Claude or ChatGPT plan.'**
+  String get sesoriFirstRunBestBody;
+
+  /// Action on a first-run card or row; opens the AI tool's existing setup in settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get sesoriFirstRunSetUp;
+
+  /// Action beside an AI tool that is not installed; opens its settings, where it installs.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get sesoriFirstRunInstall;
+
+  /// Small caps label on the first-run card for a tool that is installed but signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Found'**
+  String get sesoriFirstRunFoundLabel;
+
+  /// No description provided for @sesoriFirstRunSignedOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed. Sign in to start.'**
+  String get sesoriFirstRunSignedOutBody;
+
+  /// Line on the first-run OpenCode card. Checked against opencode.ai on 2026-12-17: OpenCode ships free models that work signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Free models, no account needed.'**
+  String get sesoriFirstRunOpenCodeBody;
+
+  /// No description provided for @sesoriFirstRunFreeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get sesoriFirstRunFreeLabel;
+
+  /// Opens the list of the other AI tools Sesori can run on.
+  ///
+  /// In en, this message translates to:
+  /// **'Other options'**
+  String get sesoriFirstRunOtherOptions;
+
+  /// No description provided for @sesoriFirstRunMoreTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more AI tool} other{{count} more AI tools}}'**
+  String sesoriFirstRunMoreTools(int count);
+
+  /// No description provided for @sesoriFirstRunOtherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Other AI tools'**
+  String get sesoriFirstRunOtherTitle;
+
+  /// No description provided for @sesoriFirstRunOtherSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori sets up any of these on {computer}.'**
+  String sesoriFirstRunOtherSubtitle(String computer);
+
+  /// No description provided for @sesoriFirstRunInstalledNeedsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · needs sign-in'**
+  String get sesoriFirstRunInstalledNeedsSignIn;
+
+  /// OpenCode's status in the other-tools list; status is its setup state, such as Not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Free models · {status}'**
+  String sesoriFirstRunFreeModelsStatus(String status);
+
+  /// Under a ready AI tool; plan says what it runs on, such as your Claude plan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready · uses {plan}'**
+  String sesoriFirstRunReadyUses(String plan);
+
+  /// No description provided for @sesoriFirstRunUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {plan}'**
+  String sesoriFirstRunUses(String plan);
+
+  /// No description provided for @sesoriFirstRunClaudePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'your Claude plan'**
+  String get sesoriFirstRunClaudePlan;
+
+  /// No description provided for @sesoriFirstRunChatGptPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'your ChatGPT plan'**
+  String get sesoriFirstRunChatGptPlan;
+
+  /// No description provided for @sesoriFirstRunFreeModels.
+  ///
+  /// In en, this message translates to:
+  /// **'free models'**
+  String get sesoriFirstRunFreeModels;
+
+  /// No description provided for @sesoriFirstRunBestTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Best'**
+  String get sesoriFirstRunBestTag;
+
+  /// Line under the first-run cards when no AI tool is ready yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything you pick installs on {computer} from here.'**
+  String sesoriFirstRunInstallsHere(String computer);
+
+  /// No description provided for @sesoriFirstRunUseHarness.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {harness}'**
+  String sesoriFirstRunUseHarness(String harness);
 
   /// Name of the first Sesori profile, created by the first run.
   ///

@@ -5543,15 +5543,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriRestartingBody => 'Sesori\'s chat comes back when the bridge on your computer starts again.';
 
   @override
-  String get sesoriFirstRunTitle => 'Meet Sesori';
-
-  @override
-  String get sesoriFirstRunIntro => 'Sesori runs your agents and keeps you posted. Pick the AI it thinks with.';
-
-  @override
-  String get sesoriFirstRunFound => 'Found on this computer';
-
-  @override
   String get sesoriFirstRunReady => 'Ready';
 
   @override
@@ -5602,11 +5593,146 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunSetUpAi => 'Set up an AI';
 
   @override
-  String get sesoriFirstRunFooter => 'Sesori\'s AI is shown in Settings.';
-
-  @override
   String get sesoriFirstRunPrivacy =>
       'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.';
+
+  @override
+  String get sesoriFirstRunGreeting => 'Hi, I\'m Sesori.';
+
+  @override
+  String get sesoriFirstRunYourComputer => 'your computer';
+
+  @override
+  String sesoriFirstRunNothingFound(String computer) {
+    return '$computer is connected. To work there, I need an AI tool on it.';
+  }
+
+  @override
+  String get sesoriFirstRunNothingFoundUnnamed => 'Your computer is connected. To work there, I need an AI tool on it.';
+
+  @override
+  String get sesoriFirstRunNothingOffer => 'Pick one to set up. You can add others later.';
+
+  @override
+  String sesoriFirstRunSignedOutFound(String harness, String computer) {
+    return '$harness is on $computer, but it isn\'t signed in.';
+  }
+
+  @override
+  String get sesoriFirstRunSignedOutOffer => 'Sign in to use it, or pick another tool.';
+
+  @override
+  String sesoriFirstRunOneReadyFound(String harness, String computer) {
+    return '$harness is ready on $computer.';
+  }
+
+  @override
+  String get sesoriFirstRunOneReadyOffer => 'I\'ll use it for your work. You can add more tools anytime.';
+
+  @override
+  String sesoriFirstRunSeveralReadyFound(int count, String computer) {
+    return '$count AI tools are ready on $computer.';
+  }
+
+  @override
+  String get sesoriFirstRunSeveralReadyOffer => 'Which one should I use first? You can switch anytime.';
+
+  @override
+  String sesoriFirstRunGettingReady(String harness, String computer) {
+    return 'Getting $harness ready on $computer…';
+  }
+
+  @override
+  String get sesoriFirstRunGettingReadyNote => 'This can take a minute the first time.';
+
+  @override
+  String get sesoriFirstRunBestLabel => 'Best experience';
+
+  @override
+  String get sesoriFirstRunBestTitle => 'Claude Code or Codex';
+
+  @override
+  String get sesoriFirstRunBestBody => 'Uses your Claude or ChatGPT plan.';
+
+  @override
+  String get sesoriFirstRunSetUp => 'Set up';
+
+  @override
+  String get sesoriFirstRunInstall => 'Install';
+
+  @override
+  String get sesoriFirstRunFoundLabel => 'Found';
+
+  @override
+  String get sesoriFirstRunSignedOutBody => 'Installed. Sign in to start.';
+
+  @override
+  String get sesoriFirstRunOpenCodeBody => 'Free models, no account needed.';
+
+  @override
+  String get sesoriFirstRunFreeLabel => 'Free';
+
+  @override
+  String get sesoriFirstRunOtherOptions => 'Other options';
+
+  @override
+  String sesoriFirstRunMoreTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more AI tools',
+      one: '1 more AI tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sesoriFirstRunOtherTitle => 'Other AI tools';
+
+  @override
+  String sesoriFirstRunOtherSubtitle(String computer) {
+    return 'Sesori sets up any of these on $computer.';
+  }
+
+  @override
+  String get sesoriFirstRunInstalledNeedsSignIn => 'Installed · needs sign-in';
+
+  @override
+  String sesoriFirstRunFreeModelsStatus(String status) {
+    return 'Free models · $status';
+  }
+
+  @override
+  String sesoriFirstRunReadyUses(String plan) {
+    return 'Ready · uses $plan';
+  }
+
+  @override
+  String sesoriFirstRunUses(String plan) {
+    return 'Uses $plan';
+  }
+
+  @override
+  String get sesoriFirstRunClaudePlan => 'your Claude plan';
+
+  @override
+  String get sesoriFirstRunChatGptPlan => 'your ChatGPT plan';
+
+  @override
+  String get sesoriFirstRunFreeModels => 'free models';
+
+  @override
+  String get sesoriFirstRunBestTag => 'Best';
+
+  @override
+  String sesoriFirstRunInstallsHere(String computer) {
+    return 'Anything you pick installs on $computer from here.';
+  }
+
+  @override
+  String sesoriFirstRunUseHarness(String harness) {
+    return 'Use $harness';
+  }
 
   @override
   String get sesoriDefaultProfileName => 'Main';
