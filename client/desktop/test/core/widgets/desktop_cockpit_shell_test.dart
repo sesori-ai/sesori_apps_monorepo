@@ -1051,6 +1051,8 @@ void main() {
 
     updates.add(running);
     await tester.pump();
+    // It fades and shrinks away rather than vanishing.
+    await tester.pump(const Duration(seconds: 1));
     expect(recoveryCard, findsNothing);
   });
 

@@ -207,7 +207,7 @@ class const DesktopCockpitShell({
               ),
             ),
           ),
-          if (showsRecovery) const DesktopBridgeRecoveryCard(),
+          DesktopBridgeRecoveryCard(shown: showsRecovery),
         ],
       ),
     );

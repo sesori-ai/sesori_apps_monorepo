@@ -372,7 +372,7 @@ class const DesktopSesoriView({
                 ),
                 // Docked under the page rather than over it, so they never
                 // cover the composer.
-                if (chatWithoutComputer) const DesktopBridgeRecoveryCard(),
+                DesktopBridgeRecoveryCard(shown: chatWithoutComputer),
                 const DesktopFileAccessCard(),
               ],
             ),

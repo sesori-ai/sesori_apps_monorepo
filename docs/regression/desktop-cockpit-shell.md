@@ -127,7 +127,8 @@ home's states and first run in
 - On every other page the bridge recovery card docks under the page, never over it, so it never covers the composer:
   centred, at most 560 wide, its long guidance scrolling within 180 points. Take over for takeover, Start bridge for
   login required, Retry for a start failure, and Retry beside Open logs for crash give-up. Command locks disable its
-  primary action; start failures offer no child logs.
+  primary action; start failures offer no child logs. It grows and fades in and out (`PregoMotion.standard`, none under reduced motion),
+  here and under Sesori's kept chat, so the page above eases instead of jumping.
 - The connection pill floats over the page's top-end corner under the toolbar band without changing the page's
   bounds, appears after the shared grace period, keeps Reconnect until a reconnect starts, and fades out on recovery
   (at once under reduced motion); departing content takes no input or announcements. Intentional Off, and this

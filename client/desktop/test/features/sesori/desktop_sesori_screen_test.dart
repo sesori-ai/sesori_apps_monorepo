@@ -486,6 +486,53 @@ void main() {
     expect(find.byType(DesktopBridgeRecoveryCard), findsOneWidget);
   });
 
+  testWidgets("recovery docks under a kept chat by growing in, so the chat eases rather than jumps", (tester) async {
+    whenListen(
+      projectList,
+      const Stream<ProjectListState>.empty(),
+      initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+    );
+    final bridgeStates = StreamController<BridgeControlState>();
+    addTearDown(bridgeStates.close);
+    whenListen(bridgeControl, bridgeStates.stream, initialState: _bridgeControlState);
+    await pumpPage(tester, extraProviders: recoveryProviders());
+    final before = tester.getSize(chat).height;
+
+    // The crash retries give up: the card has something to say.
+    bridgeStates.add(
+      const BridgeControlState(
+        trayAvailability: SystemTrayAvailability.available,
+        activity: BridgeControlActivity.idle,
+        statusLabel: "Bridge: Stopped after repeated crashes",
+        statusDetail: null,
+        processState: BridgeProcessCrashGiveUp(exitCode: 1, crashCount: 6),
+        desiredState: BridgeProcessDesiredState.on,
+        toggleTarget: BridgeProcessDesiredState.off,
+        launchAtLoginEnabled: false,
+        controlStatus: BridgeControlStatus.offline,
+        updateState: DesktopUpdateManagedBySystem(),
+      ),
+    );
+    final dock = find.descendant(of: find.byType(DesktopBridgeRecoveryCard), matching: find.byType(AnimatedSize)).first;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final firstFrame = tester.getSize(chat).height;
+    await tester.pump(const Duration(milliseconds: 60));
+    final midway = tester.getSize(chat).height;
+    final dockMidway = tester.getSize(dock).height;
+    await tester.pumpAndSettle();
+    final after = tester.getSize(chat).height;
+    final dockFull = tester.getSize(dock).height;
+
+    expect(find.byKey(const Key("desktop-bridge-recovery")), findsOneWidget);
+    expect(after, lessThan(before - 40));
+    // Neither a jump on the first frame nor a stall: the dock grows and the
+    // chat shrinks a bit at a time.
+    expect(before - firstFrame, lessThan((before - after) / 2));
+    expect(dockMidway, allOf(greaterThan(0), lessThan(dockFull)));
+    expect(midway, allOf(lessThan(before), greaterThan(after)));
+  });
+
   testWidgets("asks for Full Disk Access under the connected chat, below the page rather than over it", (
     tester,
   ) async {
