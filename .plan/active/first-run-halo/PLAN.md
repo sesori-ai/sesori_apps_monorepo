@@ -99,7 +99,9 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    its curve onto the token. Catalog entries and tests. `module_prego` only.
 3. 🌱 **Chips C.** One tune control in the composer opens a sheet with a Model
    row, plus a Mode row only for non-Sesori sessions with more than one
-   selectable agent. Sesori's chat never shows Mode. Files:
+   selectable agent. Sesori's chat never shows Mode: `SessionDetailCubit`
+   resolves the selectable agents (empty for the Sesori chat), so the widget
+   only renders what it gets. Files:
    `module_app_ui/.../session_detail/widgets/agent_model_buttons.dart` and the
    composer row it sits in. Independent of LSTC, but rebase if
    `session_detail_body.dart` conflicts. Updates
@@ -112,7 +114,11 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    address it sent to, for the inline confirmation. A send client for the
    email provider already used for webhooks (Resend), behind the existing
    config pattern; no drip, no list. Adds `desktop_link_emailed` to the auth
-   server's closed analytics schema. Tests with a fake sender. Deploying and
+   server's closed analytics schema. The account email is not on the client
+   today (`AuthUser` in `sesori_shared` has id, provider, provider user id and
+   an optional username), so this step also returns the account's email as an
+   optional field on the existing signed-in user response, and `AuthUser`
+   gains an optional `email` (old servers omit it). Tests with a fake sender. Deploying and
    adding the provider's API key and sending domain to the production env is
    the owner's job; the client step only ships after that deploy.
 5. 🌿 **Splash and sign-in in Halo (after LSTC).** Halo field plus presence
@@ -125,16 +131,23 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    haptic) when the computer connects, then the next screen. A1 tools restyled
    (share sheet primary, copy link to `sesori.com/desktop/`, Windows line,
    terminal commands, why and help). A4: "Signed in as ‹email› with
-   ‹provider›" from the auth state, and the "Still waiting?" checklist after
-   about 2 minutes of waiting (one timer in the view). Files: the onboarding
+   ‹provider›" from `AuthUser` (through the module_core cubit that already
+   exposes it, never a `module_auth` type in the shell); without an email
+   (server not yet deployed) it reads "Signed in with ‹provider›". The
+   "Still waiting?" checklist appears after about 2 minutes of waiting (one
+   timer in the view). Arrival is driven by the existing home state after LSTC
+   (the never-paired surface turning into the first-run surface), with no new
+   listener in the view. Files: the onboarding
    folder as it is after LSTC, `bridge_install.dart`, l10n. Updates
    `account-and-onboarding.md`.
 7. 🌿 **"Email me the link" (after steps 4 deployed and 6).** Secondary action
    on the connect screen; inline confirmation names the address; a refused or
-   capped send says why (no swallowed tap). Auth API → repository → the
-   existing project-inventory service that already reports
-   `desktop_link_shared`; new closed `ProductAnalyticsEvent.desktopLinkEmailed`
-   reported on the server's success, not on tap.
+   capped send says why (no swallowed tap). `DesktopLinkEmailApi` (on
+   `AuthenticatedHttpApiClient`) → `DesktopLinkEmailRepository` → a small
+   `DesktopLinkEmailService` that sends and, on the server's success, reports
+   the new closed `ProductAnalyticsEvent.desktopLinkEmailed` through
+   `ProductAnalyticsService`. The connect view's cubit calls the service; the
+   project-inventory service keeps only its existing link events.
 8. ⚙️ **Meet Sesori picker and getting ready in Halo (after LSTC).** Ready AIs
    first with `PregoBrandLogo`; not-installed ones folded into "N more you can
    add"; the no-AI-ready state shows the two side-by-side suggestions (best
@@ -145,8 +158,11 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    `docs/regression/sesori-home-and-first-run.md`.
 9. 🌿 **Hand-off into the chat (after LSTC).** When the first chat opens, the
    field settles into the chat's own surface colour and the presence fades,
-   so the chat appears without a flash in either theme. No first message is
-   rendered by first-run code (the opening seam above).
+   so the chat appears without a flash in either theme. Owner: the first-run
+   surface in the home screen hosts the field above both the first-run view
+   and the chat, and the trigger is the existing home state switching from
+   first run to chat (no new stream). No first message is rendered by
+   first-run code (the opening seam above).
 10. 🌱 **Verify and retire.** Run the matrix below, record it in the tracker,
     reconcile the regression docs, and move the plan to
     `.plan/completed/first-run-halo/`.
@@ -193,7 +209,17 @@ simulator recording for anything that moves.
   if nothing else uses it after the restyle.
 - Step 8 removes the old picker's alphabetical ordering and the bare spinner.
 - Step 9 removes nothing; launch-to-chat states belong to LSTC.
-- No wire or persisted contract changes in the client; the auth route is new.
+- No client-bridge wire or persisted contract changes. Step 4 adds one auth
+  route and an optional `email` on the auth server's user response and
+  `AuthUser`.
+
+## Plan review
+
+Reviewed with `architecture-plan-review` (sub-agent): five findings, all
+applied as plan text (account email source for A4, owner of the email send,
+hand-off owner and trigger, arrival state source, where the Mode decision
+lives). No locked decision changed. The step 1 implementation review approved
+with no findings.
 
 ## Risks
 
