@@ -8,7 +8,8 @@ const Duration _foldDuration = Duration(milliseconds: 200);
 /// The product name is a brand, not copy, so it is not localized.
 const String _productName = "Sesori";
 
-/// The sign-in window's brand side: the aurora, the logo and a one-line pitch.
+/// The sign-in window's brand side: the Halo field, Sesori's presence, the
+/// name and its one-line pitch.
 ///
 /// When [isVisible] turns false the panel fades while its width eases to
 /// nothing, anchored at its trailing edge so the artwork slides out towards
@@ -44,57 +45,20 @@ class const LoginBrandPanel({
 }
 
 class const _BrandArtwork() extends StatelessWidget {
+  /// Where the ring's centre sits in the panel.
+  static const _presenceAt = Alignment(0, -0.3);
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
-    // The artwork is dark at the bottom in both themes, behind a scrim, so the
-    // copy stays white whatever the theme.
-    const onArtwork = Color(0xFFFFFFFF);
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Two thirds saturation, a little darker: art for the first minute, not a poster.
-        const ColorFiltered(
-          colorFilter: ColorFilter.matrix([
-            0.47,
-            0.27,
-            0.03,
-            0,
-            0,
-            0.08,
-            0.66,
-            0.03,
-            0,
-            0,
-            0.08,
-            0.27,
-            0.42,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-          ]),
-          child: SesoriBackgroundWidget(),
-        ),
+        const PregoHaloField(arrived: false, settled: false, presenceAt: _presenceAt),
         const Align(
-          alignment: Alignment.bottomCenter,
-          child: FractionallySizedBox(
-            heightFactor: 0.7,
-            widthFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [Color(0xCC000000), Color(0x00000000)],
-                ),
-              ),
-            ),
-          ),
+          alignment: _presenceAt,
+          child: PregoPresence(phase: .resting, diameter: 112),
         ),
         PositionedDirectional(
           start: 64,
@@ -104,15 +68,22 @@ class const _BrandArtwork() extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The artwork carries its own inset; this puts its edge on the words'.
-              Transform.translate(offset: const Offset(-8, 16), child: const SesoriLogo(squareSize: 64)),
-              Text(_productName, style: prego.textTheme.displayMd.bold.copyWith(color: onArtwork)),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: 320,
+              PregoStagger(
+                beat: .headline,
                 child: Text(
-                  context.loc.desktopLoginTagline,
-                  style: prego.textTheme.textLg.regular.copyWith(color: onArtwork.withValues(alpha: 0.82)),
+                  _productName,
+                  style: prego.textTheme.displayMd.medium.copyWith(
+                    color: prego.colors.textPrimary,
+                    letterSpacing: -1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              PregoStagger(
+                beat: .body,
+                child: Text(
+                  context.loc.sesoriTagline,
+                  style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textSecondary),
                 ),
               ),
             ],

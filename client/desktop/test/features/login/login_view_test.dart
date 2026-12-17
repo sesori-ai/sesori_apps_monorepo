@@ -31,7 +31,7 @@ class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockInstallationAnalyticsService() extends Mock implements InstallationAnalyticsService;
 
-const _tagline = "Runs long-lived agents on your computer, gives them duties and brings you only what needs you.";
+const _tagline = "Your agents, in one conversation";
 const _legal = "By signing in, you accept our Terms of Use and Privacy Policy.";
 const _providerLabels = ["Continue with GitHub", "Continue with Apple", "Continue with Google"];
 const _authUrl = "https://auth.example.com/github";
@@ -108,12 +108,9 @@ void main() {
         expect(button(tester, label).onPressed, isNotNull, reason: label);
       }
       expect(find.text(_legal, findRichText: true), findsOneWidget);
-      // The brand panel carries the logo, so the column does not repeat it.
-      expect(find.byType(SesoriLogo), findsOneWidget);
-      expect(
-        find.descendant(of: find.byType(LoginBrandPanel), matching: find.byType(SesoriLogo)),
-        findsOneWidget,
-      );
+      // The brand panel carries Sesori's presence, so the column shows no logo.
+      expect(find.descendant(of: find.byType(LoginBrandPanel), matching: find.byType(PregoPresence)), findsOneWidget);
+      expect(find.byType(SesoriLogo), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -436,7 +433,9 @@ void main() {
           home: const LoginScreen(),
         ),
       );
-      await tester.pumpAndSettle();
+      // The brand panel's presence breathes for as long as it is shown, so
+      // the screen never settles; a second covers the stored-provider read.
+      await tester.pump(const Duration(seconds: 1));
 
       expect(lastUsedIn("Continue with Google"), findsOneWidget);
       expect(find.text("Last used"), findsOneWidget);

@@ -4186,17 +4186,29 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get sessionListDeleteConfirmCancel;
 
-  /// No description provided for @loginTitle.
+  /// Small label above the phone sign-in headline; shown in capitals.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to'**
-  String get loginTitle;
+  /// **'Welcome to Sesori'**
+  String get loginLabel;
 
-  /// No description provided for @loginSubtitle.
+  /// First line of the phone sign-in's two-tone headline, in full colour.
   ///
   /// In en, this message translates to:
-  /// **'Sesori'**
-  String get loginSubtitle;
+  /// **'Your computer\'s AI,'**
+  String get loginHeadlineLead;
+
+  /// Second line of the phone sign-in's two-tone headline, in a softer colour.
+  ///
+  /// In en, this message translates to:
+  /// **'in your pocket.'**
+  String get loginHeadlineTail;
+
+  /// Phone sign-in text under the headline: says plainly that Sesori needs the user's computer and an AI tool, and that connecting it comes next.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori runs AI agents on your Mac, Linux or Windows computer, using Claude Code, Codex or another AI tool you have. You\'ll connect it next.'**
+  String get loginBody;
 
   /// No description provided for @loginAgreementText.
   ///
@@ -4342,11 +4354,11 @@ abstract class AppLocalizations {
   /// **'Other ways to sign in'**
   String get loginOtherWaysToSignIn;
 
-  /// One-line pitch on the desktop sign-in window's brand panel.
+  /// Sesori's one-line pitch, under the name on the phone splash (in capitals) and on the desktop sign-in window's brand panel.
   ///
   /// In en, this message translates to:
-  /// **'Runs long-lived agents on your computer, gives them duties and brings you only what needs you.'**
-  String get desktopLoginTagline;
+  /// **'Your agents, in one conversation'**
+  String get sesoriTagline;
 
   /// No description provided for @desktopLoginTitle.
   ///

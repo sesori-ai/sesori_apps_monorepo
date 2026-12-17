@@ -1854,8 +1854,14 @@
   "sessionListPinned": "Pinned",
   "@sessionListPinned": {"description": "Heading above the pinned sessions at the top of the session list, and the spoken label of the pin mark after a pinned session's title."},
   "sessionListDeleteConfirmCancel": "Cancel",
-  "loginTitle": "Welcome to",
-  "loginSubtitle": "Sesori",
+  "loginLabel": "Welcome to Sesori",
+  "@loginLabel": {"description": "Small label above the phone sign-in headline; shown in capitals."},
+  "loginHeadlineLead": "Your computer's AI,",
+  "@loginHeadlineLead": {"description": "First line of the phone sign-in's two-tone headline, in full colour."},
+  "loginHeadlineTail": "in your pocket.",
+  "@loginHeadlineTail": {"description": "Second line of the phone sign-in's two-tone headline, in a softer colour."},
+  "loginBody": "Sesori runs AI agents on your Mac, Linux or Windows computer, using Claude Code, Codex or another AI tool you have. You'll connect it next.",
+  "@loginBody": {"description": "Phone sign-in text under the headline: says plainly that Sesori needs the user's computer and an AI tool, and that connecting it comes next."},
   "loginAgreementText": "By signing in, you accept our [Terms of Use](https://sesori.com/terms) and [Privacy Policy](https://sesori.com/privacy).",
   "loginWithGithub": "Sign in with GitHub",
   "appleIdTokenMissing": "Apple Sign-In failed. Please try again.",
@@ -1895,9 +1901,9 @@
   "@loginOtherWaysToSignIn": {
     "description": "Link under the email sign-in form that returns to the provider buttons."
   },
-  "desktopLoginTagline": "Runs long-lived agents on your computer, gives them duties and brings you only what needs you.",
-  "@desktopLoginTagline": {
-    "description": "One-line pitch on the desktop sign-in window's brand panel."
+  "sesoriTagline": "Your agents, in one conversation",
+  "@sesoriTagline": {
+    "description": "Sesori's one-line pitch, under the name on the phone splash (in capitals) and on the desktop sign-in window's brand panel."
   },
   "desktopLoginTitle": "Sign in",
   "desktopLoginSubtitle": "Use the same account as on your phone.",

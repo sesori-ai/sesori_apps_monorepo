@@ -2,6 +2,7 @@ import "catalog_scenarios.dart";
 import "detent_sheet_scenario.dart";
 import "halo_field_scenario.dart";
 import "presence_scenario.dart";
+import "stagger_scenario.dart";
 
 const catalogManifestPath = "web/catalog_manifest.json";
 const catalogScenarioSourcePath = "client/design_catalog/lib/src/catalog_scenarios.dart";
@@ -9,6 +10,7 @@ const catalogComponentSourcePath = "client/module_prego/lib/components/buttons/p
 const catalogDetentSheetSourcePath = "client/module_prego/lib/components/surfaces/prego_detent_sheet.dart";
 const catalogPresenceSourcePath = "client/module_prego/lib/components/presence/prego_presence.dart";
 const catalogHaloFieldSourcePath = "client/module_prego/lib/components/surfaces/prego_halo_field.dart";
+const catalogStaggerSourcePath = "client/module_prego/lib/motion/prego_stagger.dart";
 
 /// Agent-readable design graph generated from the same registry as Widgetbook.
 Map<String, Object?> buildCatalogManifest() => {
@@ -55,6 +57,15 @@ Map<String, Object?> buildCatalogManifest() => {
       "scenarioCount": 1,
       "scenarios": [
         {"id": "halo-field-arrival-hand-off", "name": haloFieldUseCaseName, "description": haloFieldUseCaseDescription},
+      ],
+    },
+    {
+      "id": "prego-stagger",
+      "name": "PregoStagger",
+      "source": catalogStaggerSourcePath,
+      "scenarioCount": 1,
+      "scenarios": [
+        {"id": "stagger-paced-entrance", "name": staggerUseCaseName, "description": staggerUseCaseDescription},
       ],
     },
   ],

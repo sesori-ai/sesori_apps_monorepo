@@ -75,6 +75,7 @@ export 'motion/prego_desktop_scroll_behavior.dart';
 export 'motion/prego_motion.dart';
 export 'motion/prego_pointer_motion.dart';
 export 'motion/prego_reduced_motion.dart';
+export 'motion/prego_stagger.dart';
 export 'theme/prego_glass.dart';
 export 'theme/prego_theme.dart';
 export 'utils/prego_system_date_patterns.dart';

@@ -2471,10 +2471,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListDeleteConfirmCancel => 'Cancel';
 
   @override
-  String get loginTitle => 'Welcome to';
+  String get loginLabel => 'Welcome to Sesori';
 
   @override
-  String get loginSubtitle => 'Sesori';
+  String get loginHeadlineLead => 'Your computer\'s AI,';
+
+  @override
+  String get loginHeadlineTail => 'in your pocket.';
+
+  @override
+  String get loginBody =>
+      'Sesori runs AI agents on your Mac, Linux or Windows computer, using Claude Code, Codex or another AI tool you have. You\'ll connect it next.';
 
   @override
   String get loginAgreementText =>
@@ -2550,8 +2557,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginOtherWaysToSignIn => 'Other ways to sign in';
 
   @override
-  String get desktopLoginTagline =>
-      'Runs long-lived agents on your computer, gives them duties and brings you only what needs you.';
+  String get sesoriTagline => 'Your agents, in one conversation';
 
   @override
   String get desktopLoginTitle => 'Sign in';

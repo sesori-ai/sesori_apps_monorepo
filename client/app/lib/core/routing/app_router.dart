@@ -243,11 +243,10 @@ Widget _sessionPaneTransitions(
 /// Fade-only page transition for every navigation into the login screen.
 ///
 /// When coming from the splash screen, the splash stays visible underneath
-/// while the login screen — which shares the same background — fades in on
-/// top. The splash title appears to dissolve, the login text and buttons
-/// fade in, and the [SesoriLogo] hero glides from the screen center to its
-/// login position. Other entry points (logout, session expiry) get the same
-/// fade without a hero flight.
+/// while the login screen — which shares the same Halo field — fades in on
+/// top. The splash name appears to dissolve while the login's text and
+/// buttons enter in Halo's paced order. Other entry points (logout, session
+/// expiry) get the same fade.
 Page<void> _loginTransitionPage({
   required BuildContext context,
   required GoRouterState state,

@@ -18,6 +18,7 @@ import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 import "../../core/widgets/legal_document_sheet.dart";
 import "email_login_sheet.dart";
+import "login_intro.dart";
 import "login_provider_buttons.dart";
 import "login_waiting_line.dart";
 
@@ -172,127 +173,123 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
         },
         child: Stack(
           children: [
-            const Positioned.fill(child: SesoriBackgroundWidget()),
+            Positioned.fill(
+              child: PregoHaloField(
+                arrived: false,
+                settled: false,
+                presenceAt: LoginIntro.presenceAt(context: context),
+              ),
+            ),
             LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Column(
-                      mainAxisSize: .min,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Material(
-                          type: MaterialType.transparency,
-                          child: Column(
-                            mainAxisSize: .min,
-                            children: [
-                              const Hero(tag: SesoriLogo.heroTag, child: SesoriLogo()),
-                              Text(
-                                loc.loginTitle,
-                                style: prego.textTheme.textSm.regular,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                loc.loginSubtitle,
-                                style: prego.textTheme.displaySm.bold,
-                              ),
-                            ],
-                          ),
+                    child: SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          LoginIntro.sideInset,
+                          LoginIntro.topInset,
+                          LoginIntro.sideInset,
+                          24,
                         ),
-                        SafeArea(
-                          top: false,
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(32, 86, 32, 24),
-                            child: Column(
-                              mainAxisSize: .min,
-                              children: [
-                                const SizedBox(height: 24),
-                                LoginProviderButtons(
-                                  isLoading: isLoading,
-                                  loadingOption: _pendingOption,
-                                  showApple: defaultTargetPlatform == TargetPlatform.iOS,
-                                  onGithubSelected: () => _loginWithProvider(
-                                    option: LoginOption.github,
-                                    provider: AuthProvider.github,
-                                  ),
-                                  onAppleSelected: _loginWithApple,
-                                  onGoogleSelected: () => _loginWithProvider(
-                                    option: LoginOption.google,
-                                    provider: AuthProvider.google,
-                                  ),
-                                  onShowEmailForm: _showEmailLogin,
-                                ),
-                                switch (state) {
-                                  LoginAuthenticating() => Padding(
-                                    padding: const EdgeInsetsDirectional.only(top: 16),
-                                    child: Text(
-                                      loc.loginAuthenticating,
-                                      style: prego.textTheme.textSm.regular.copyWith(
-                                        color: prego.colors.textSecondary,
-                                      ),
-                                      textAlign: TextAlign.center,
+                        child: Column(
+                          mainAxisSize: .min,
+                          mainAxisAlignment: .spaceBetween,
+                          crossAxisAlignment: .stretch,
+                          children: [
+                            const LoginIntro(),
+                            PregoStagger(
+                              beat: .actions,
+                              child: Column(
+                                mainAxisSize: .min,
+                                children: [
+                                  LoginProviderButtons(
+                                    isLoading: isLoading,
+                                    loadingOption: _pendingOption,
+                                    showApple: defaultTargetPlatform == TargetPlatform.iOS,
+                                    onGithubSelected: () => _loginWithProvider(
+                                      option: LoginOption.github,
+                                      provider: AuthProvider.github,
                                     ),
-                                  ),
-                                  LoginPolling(:final handoff) => LoginWaitingLine(browser: handoff.browser),
-                                  LoginTimeout() => Padding(
-                                    padding: const EdgeInsetsDirectional.only(top: 16),
-                                    child: Text(
-                                      loc.loginTimeout,
-                                      style: prego.textTheme.textSm.regular.copyWith(
-                                        color: prego.colors.textSecondary,
-                                      ),
-                                      textAlign: TextAlign.center,
+                                    onAppleSelected: _loginWithApple,
+                                    onGoogleSelected: () => _loginWithProvider(
+                                      option: LoginOption.google,
+                                      provider: AuthProvider.google,
                                     ),
+                                    onShowEmailForm: _showEmailLogin,
                                   ),
-                                  LoginIdle() => const SizedBox.shrink(),
-                                  LoginFailed() => const SizedBox.shrink(),
-                                  LoginSuccess() => const SizedBox.shrink(),
-                                },
-                                switch (state) {
-                                  LoginFailed() => const SizedBox.shrink(),
-                                  LoginTimeout() => Padding(
-                                    padding: const EdgeInsetsDirectional.only(top: 24),
-                                    child: Card(
-                                      color: prego.colors.bgErrorPrimary,
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(16),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              TablerRegular.alert_circle,
-                                              color: prego.colors.fgErrorPrimary,
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Text(
-                                                loc.loginTimeout,
-                                                style: prego.textTheme.textSm.regular.copyWith(
-                                                  color: prego.colors.fgErrorPrimary,
+                                  switch (state) {
+                                    LoginAuthenticating() => Padding(
+                                      padding: const EdgeInsetsDirectional.only(top: 16),
+                                      child: Text(
+                                        loc.loginAuthenticating,
+                                        style: prego.textTheme.textSm.regular.copyWith(
+                                          color: prego.colors.textSecondary,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                    LoginPolling(:final handoff) => LoginWaitingLine(browser: handoff.browser),
+                                    LoginTimeout() => Padding(
+                                      padding: const EdgeInsetsDirectional.only(top: 16),
+                                      child: Text(
+                                        loc.loginTimeout,
+                                        style: prego.textTheme.textSm.regular.copyWith(
+                                          color: prego.colors.textSecondary,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                    LoginIdle() => const SizedBox.shrink(),
+                                    LoginFailed() => const SizedBox.shrink(),
+                                    LoginSuccess() => const SizedBox.shrink(),
+                                  },
+                                  switch (state) {
+                                    LoginFailed() => const SizedBox.shrink(),
+                                    LoginTimeout() => Padding(
+                                      padding: const EdgeInsetsDirectional.only(top: 24),
+                                      child: Card(
+                                        color: prego.colors.bgErrorPrimary,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                TablerRegular.alert_circle,
+                                                color: prego.colors.fgErrorPrimary,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Text(
+                                                  loc.loginTimeout,
+                                                  style: prego.textTheme.textSm.regular.copyWith(
+                                                    color: prego.colors.fgErrorPrimary,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
+                                    LoginIdle() => const SizedBox.shrink(),
+                                    LoginAuthenticating() => const SizedBox.shrink(),
+                                    LoginPolling() => const SizedBox.shrink(),
+                                    LoginSuccess() => const SizedBox.shrink(),
+                                  },
+                                  const SizedBox(height: 22),
+                                  MarkdownBody(
+                                    data: loc.loginAgreementText,
+                                    onTapLink: _handleAgreementLinkTap,
+                                    styleSheet: buildAgreementMarkdownStyleSheet(prego: prego),
                                   ),
-                                  LoginIdle() => const SizedBox.shrink(),
-                                  LoginAuthenticating() => const SizedBox.shrink(),
-                                  LoginPolling() => const SizedBox.shrink(),
-                                  LoginSuccess() => const SizedBox.shrink(),
-                                },
-                                const SizedBox(height: 22),
-                                MarkdownBody(
-                                  data: loc.loginAgreementText,
-                                  onTapLink: _handleAgreementLinkTap,
-                                  styleSheet: buildAgreementMarkdownStyleSheet(prego: prego),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 );
