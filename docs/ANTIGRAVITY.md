@@ -58,7 +58,11 @@ Sesori account login pairs your devices; Antigravity login is a separate Google 
 
 1. Start login from Antigravity's harness settings in a mobile or desktop client.
 2. The bridge runs `antigravity acp --login --gemini-dir <stateDir>/profile`. The CLI prints a Google sign-in URL
-   (`accounts.google.com`, redirecting to `antigravity.google/oauth-callback`) and waits for a code on stdin.
+   (`accounts.google.com`, redirecting to `antigravity.google/oauth-callback`) and waits for a code on stdin. On its
+   own the CLI also opens that URL in the bridge host's browser; the bridge sets `SSH_CONNECTION` for this process
+   only, which makes the CLI take its SSH path and just print the URL. (`antigravity login --no-browser` does the
+   same but rejects `--gemini-dir`, so it can't sign in the isolated profile.) A browser opens only where the user
+   taps "Open Browser".
 3. Sesori shows that URL in the same pasted-code sheet as the Claude setup-token login (wire type `pastedCode`, which
    predates app 1.16.0, so no app update is needed). Sign in with your personal Google account in any browser.
 4. Paste the authorization code shown after approval into Sesori. The bridge writes it to the CLI's stdin. (The CLI
