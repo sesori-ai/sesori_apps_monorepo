@@ -105,6 +105,10 @@ void main() {
     tester.view.physicalSize = const Size(393, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [GoRoute(path: "/", builder: (_, _) => testHome())],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -113,11 +117,11 @@ void main() {
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
           ),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
+          routerConfig: router,
           theme: ThemeData(extensions: [PregoDesignSystem.light]),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: testHome(),
         ),
       ),
     );
@@ -145,6 +149,39 @@ void main() {
         "Computer: Macbook-Pro.local, offline",
       );
     });
+  });
+
+  testWidgets("the How to start it sheet follows the computer as it changes while open", (tester) async {
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer(
+      (_) async => [_bridge(id: "a", name: "Macbook-Pro.local", kind: BridgeKind.desktop)],
+    );
+    await pumpScreen(tester);
+    expect(find.text("Open Sesori Desktop on Macbook-Pro.local."), findsOneWidget);
+
+    final renamed = [_bridge(id: "a", name: "Studio Mac", kind: BridgeKind.desktop)];
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => renamed);
+    mockRegisteredBridgesService.emitBridges(bridges: renamed);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Open Sesori Desktop on Macbook-Pro.local."), findsNothing);
+    expect(find.text("Open Sesori Desktop on Studio Mac."), findsOneWidget);
+  });
+
+  testWidgets("the How to start it sheet closes once the computer is back", (tester) async {
+    await pumpScreen(tester);
+
+    statusController.add(
+      const ConnectionStatus.connected(
+        config: _connectionConfig,
+        health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
+      ),
+    );
+    // The chat shimmers while it loads, so this pumps rather than settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("Why is this needed?"), findsNothing);
   });
 
   group("other computers", () {
@@ -178,6 +215,9 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => dispatcher.switchTo(bridgeId: "b", source: ComputerSwitchSource.offlineScreen)).called(1);
+      // The old computer's instructions leave with it rather than cover the
+      // new one's chat.
+      expect(find.text("Why is this needed?"), findsNothing);
     });
 
     testWidgets("says when none is online", (tester) async {

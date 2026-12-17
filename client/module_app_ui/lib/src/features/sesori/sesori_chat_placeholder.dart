@@ -44,15 +44,21 @@ class const SesoriChatPlaceholder({
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: transcriptWidth),
-                  child: PregoShimmer(
-                    appearDelay: appearDelay,
-                    leaving: !showsRows,
-                    semanticLabel: context.loc.sesoriChatPlaceholderSemantics,
-                    child: const _Rows(),
+              // A short page, such as a phone in landscape, shows the rows'
+              // bottom and clips the rest, as a scrolled transcript would.
+              ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.bottomCenter,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: transcriptWidth),
+                    child: PregoShimmer(
+                      appearDelay: appearDelay,
+                      leaving: !showsRows,
+                      semanticLabel: context.loc.sesoriChatPlaceholderSemantics,
+                      child: const _Rows(),
+                    ),
                   ),
                 ),
               ),

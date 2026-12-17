@@ -109,6 +109,12 @@ const _pullRequest = SesoriPullRequest(
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late StreamController<ProjectListState> projectStates;
+  late _MockComputerSwitcherCubit computers;
+  late _MockBridgeIdentityCubit identity;
+  late _MockProfileSwitcherCubit switcher;
+
+  /// The computers the home switched to, by id.
+  late List<String> switchedTo;
   late StreamController<SesoriHomeState> homeStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
@@ -127,7 +133,7 @@ void main() {
       homeStates.stream,
       initialState: const SesoriHomeState.chat(profile: _profile, counts: null),
     );
-    final switcher = _MockProfileSwitcherCubit();
+    switcher = _MockProfileSwitcherCubit();
     whenListen(
       switcher,
       const Stream<ProfileSwitcherState>.empty(),
@@ -145,13 +151,14 @@ void main() {
       pullRequestStates.stream,
       initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
     );
-    final identity = _MockBridgeIdentityCubit();
+    identity = _MockBridgeIdentityCubit();
     whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
     projects = _MockProjectListCubit();
     projectStates = StreamController<ProjectListState>();
     addTearDown(projectStates.close);
     whenListen(projects, projectStates.stream, initialState: const ProjectListState.loading());
-    final computers = _MockComputerSwitcherCubit();
+    computers = _MockComputerSwitcherCubit();
+    switchedTo = [];
     whenListen(
       computers,
       const Stream<ComputerSwitcherState>.empty(),
@@ -187,7 +194,7 @@ void main() {
                   ),
                 ),
               ),
-              onSwitchComputer: ({required bridgeId, required source}) {},
+              onSwitchComputer: ({required bridgeId, required source}) => switchedTo.add(bridgeId),
               onManageComputers: ({required context}) {},
             ),
           ),
@@ -247,6 +254,82 @@ void main() {
       expect(find.text("settings-route"), findsOneWidget);
     });
   }
+
+  for (final (name, offline, homeState) in [
+    ("loads", false, const SesoriHomeState.loading()),
+    ("is offline", true, const SesoriHomeState.loading()),
+    ("failed to load", false, const SesoriHomeState.loadFailed()),
+  ]) {
+    testWidgets("while Sesori's chat $name, another computer and Settings are a tap away", (tester) async {
+      BridgeSummary computer({required String id, required String name}) => BridgeSummary(
+        id: id,
+        name: name,
+        hostname: name,
+        platform: BridgePlatform.macos,
+        status: BridgeRegistrationStatus.active,
+        addedAt: DateTime.utc(2026),
+        lastSeenAt: null,
+        kind: null,
+        identityKey: null,
+      );
+      final studio = computer(id: "studio", name: "Studio Mac");
+      whenListen(
+        identity,
+        const Stream<BridgeIdentityState>.empty(),
+        initialState: BridgeIdentityState.named(bridge: studio),
+      );
+      whenListen(
+        computers,
+        const Stream<ComputerSwitcherState>.empty(),
+        initialState: ComputerSwitcherState(
+          computers: [
+            studio,
+            computer(id: "laptop", name: "Laptop"),
+          ],
+          targetId: "studio",
+          localId: null,
+          waitingCounts: const {},
+        ),
+      );
+      whenListen(home, homeStates.stream, initialState: homeState);
+      await tester.pumpWidget(app);
+      if (offline) projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SesoriChatPlaceholder), findsOneWidget);
+
+      await tester.tap(find.byType(HomeComputerButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text("Laptop"));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(switchedTo, ["laptop"]);
+
+      await tester.tap(find.byKey(const Key("sesori-header-settings")));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("settings-route"), findsOneWidget);
+    });
+  }
+
+  testWidgets("a phone in landscape fits the placeholder, clipping rows rather than overflowing", (tester) async {
+    tester.view.physicalSize = const Size(740, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await launch(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    final composer = tester.getRect(find.byKey(SesoriChatPlaceholder.composerKey));
+    expect(composer.bottom, lessThanOrEqualTo(360));
+    // The rows keep to the transcript: what does not fit is clipped, not drawn
+    // over the header.
+    final transcript = find.ancestor(of: find.byType(PregoSkeletonBar).first, matching: find.byType(ClipRect));
+    expect(transcript, findsWidgets);
+    expect(tester.getRect(transcript.first).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(find.byType(PregoSkeletonBar).last).bottom, lessThanOrEqualTo(composer.top));
+  });
 
   testWidgets("a launch opens the chat's shape on its first frame, with no waiting page", (tester) async {
     await launch(tester);
@@ -328,6 +411,12 @@ void main() {
   });
 
   testWidgets("while the computer is offline, taps that need it say so", (tester) async {
+    // A cold start: the profiles are not known yet.
+    whenListen(
+      switcher,
+      const Stream<ProfileSwitcherState>.empty(),
+      initialState: const ProfileSwitcherState.unavailable(),
+    );
     await launch(tester);
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
     await tester.pump();
@@ -352,6 +441,12 @@ void main() {
     expect(find.text(note), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
+
+    // The profiles open as ever, saying where they are.
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("sesori-profiles-unavailable")), findsOneWidget);
+    expect(find.byKey(const ValueKey("sesori-profile-new")), findsOneWidget);
   });
 
   testWidgets("an offline computer's status stays centred beside a one-sided safe area", (tester) async {

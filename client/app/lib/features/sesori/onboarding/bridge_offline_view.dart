@@ -148,12 +148,16 @@ class const _StartBridgeInstructions({required final BridgeSummary? bridge}) ext
   }
 }
 
-/// Opens how to bring the offline computer [bridge] back, from Sesori's chat:
-/// how to start its bridge, the account's other online computers, and help.
-Future<void> showComputerOfflineHelp({required BuildContext context, required BridgeSummary? bridge}) {
+/// Opens how to bring the offline computer back, from Sesori's chat: how to
+/// start its bridge, the account's other online computers, and help. It
+/// closes once it no longer applies: when another computer is picked from it,
+/// or when the computer stops being offline (it came back, or the app moved
+/// to another one).
+Future<void> showComputerOfflineHelp({required BuildContext context}) {
   // The sheet's route may sit above the home's providers.
   final projects = context.read<ProjectListCubit>();
   final computers = context.read<ComputerSwitcherCubit>();
+  final identity = context.read<BridgeIdentityCubit>();
   return showPregoModal<void>(
     context: context,
     title: context.loc.sesoriComputerOfflineHowToStart,
@@ -161,15 +165,40 @@ Future<void> showComputerOfflineHelp({required BuildContext context, required Br
       providers: [
         BlocProvider<ProjectListCubit>.value(value: projects),
         BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+        BlocProvider<BridgeIdentityCubit>.value(value: identity),
       ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          BridgeOfflineView(bridge: bridge, onSwitchComputer: switchComputer),
-          // The fix is the command above, so help stays a quiet link.
-          const _NeedHelpFooter(surface: OnboardingSurface.bridgeOffline),
-        ],
+      child: Builder(
+        builder: (context) {
+          // Only while this sheet is the route on top, so the pop closes it
+          // and not a page opened from it.
+          void close() {
+            if (ModalRoute.of(context)?.isCurrent ?? false) context.pop();
+          }
+
+          return BlocListener<ProjectListCubit, ProjectListState>(
+            listenWhen: (_, state) => state is! ProjectListBridgeDisconnected,
+            listener: (_, _) => close(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BridgeOfflineView(
+                  // The name resolves while the sheet is open, too.
+                  bridge: switch (context.watch<BridgeIdentityCubit>().state) {
+                    BridgeIdentityNamed(:final bridge) => bridge,
+                    BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
+                  },
+                  onSwitchComputer: ({required bridgeId, required source}) {
+                    close();
+                    switchComputer(bridgeId: bridgeId, source: source);
+                  },
+                ),
+                // The fix is the command above, so help stays a quiet link.
+                const _NeedHelpFooter(surface: OnboardingSurface.bridgeOffline),
+              ],
+            ),
+          );
+        },
       ),
     ),
   );

@@ -42,6 +42,16 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Until the computer answers, the sheet says where its profiles are.
+          if (state is ProfileSwitcherUnavailable)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.lg, 0, PregoSpacing.lg, PregoSpacing.md),
+              child: Text(
+                loc.sesoriProfilesUnavailable,
+                key: const ValueKey("sesori-profiles-unavailable"),
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+              ),
+            ),
           PregoGroupedRows(
             children: [
               for (final profile in profiles)

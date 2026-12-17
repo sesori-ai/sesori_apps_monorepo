@@ -153,6 +153,12 @@ class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements Sesor
 Widget testHome() {
   final home = _MockSesoriHomeCubit();
   whenListen(home, const Stream<SesoriHomeState>.empty(), initialState: const SesoriHomeState.loading());
+  final switcher = _MockProfileSwitcherCubit();
+  whenListen(
+    switcher,
+    const Stream<ProfileSwitcherState>.empty(),
+    initialState: const ProfileSwitcherState.unavailable(),
+  );
   return SessionScope(
     createProjectInventory: getIt.call<ProjectInventoryService>,
     sessionLaunchService: idleSessionLaunchService(),
@@ -160,6 +166,7 @@ Widget testHome() {
     child: MultiBlocProvider(
       providers: [
         BlocProvider<SesoriHomeCubit>.value(value: home),
+        BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider(
           create: (_) => BridgeIdentityCubit(
@@ -186,6 +193,8 @@ Widget testHome() {
     ),
   );
 }
+
+class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
 
 class MockFirebaseCrashlytics() extends Mock implements FirebaseCrashlytics;
 

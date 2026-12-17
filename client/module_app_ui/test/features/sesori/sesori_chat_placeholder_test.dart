@@ -32,9 +32,22 @@ void main() {
     final composer = find.byKey(SesoriChatPlaceholder.composerKey);
     expect(composer, findsOneWidget);
     expect(find.text("Ask anything..."), findsOneWidget);
+    final gap = tester.getTopLeft(composer).dy - tester.getBottomLeft(find.byType(PregoSkeletonBar).last).dy;
+    // The rows sit just above the composer, as a transcript's last turn does.
+    expect(gap, inExclusiveRange(0, 80));
+  });
+
+  testWidgets("a short page clips the rows from the top instead of overflowing", (tester) async {
+    tester.view.physicalSize = const Size(740, 200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(status: null));
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.byType(PregoSkeletonBar).first).dy, lessThan(0));
     expect(
-      tester.getTopLeft(composer).dy,
-      greaterThan(tester.getBottomLeft(find.byType(PregoSkeletonBar).last).dy),
+      tester.getBottomLeft(find.byType(PregoSkeletonBar).last).dy,
+      lessThan(tester.getTopLeft(find.byKey(SesoriChatPlaceholder.composerKey)).dy),
     );
   });
 

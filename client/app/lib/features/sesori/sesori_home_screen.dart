@@ -226,6 +226,15 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   if (!cubit.isClosed) await cubit.refresh();
 }
 
+/// The profile sheet; New profile opens its own page once the sheet is away.
+Future<void> _openProfiles({required BuildContext context}) => showSesoriProfileSheet(
+  context: context,
+  cubit: context.read<ProfileSwitcherCubit>(),
+  onNewProfile: () {
+    if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
+  },
+);
+
 /// The computer switcher and Settings, over every home that is not the chat.
 class const _HomeHeader({
   required final ComputerSwitchCallback onSwitchComputer,
@@ -307,8 +316,9 @@ class const _PendingChatShell({
         children: [
           SesoriHomeHeader(
             profileName: null,
-            othersWaiting: false,
-            onProfiles: explain,
+            othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
+            // The profiles stay a tap away, saying so until the computer answers.
+            onProfiles: () => unawaited(_openProfiles(context: context)),
             onAgents: explain,
             onCalendar: explain,
             onSwitchComputer: onSwitchComputer,
@@ -427,7 +437,7 @@ class _OfflineStatusState() extends State<_OfflineStatus> {
           hierarchy: PregoButtonsSolidHierarchy.tertiary,
           size: PregoButtonsSolidSize.sm,
           fullWidth: false,
-          onPressed: () => unawaited(showComputerOfflineHelp(context: context, bridge: bridge)),
+          onPressed: () => unawaited(showComputerOfflineHelp(context: context)),
         ),
       ],
     );
@@ -665,15 +675,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
             SesoriHomeHeader(
               profileName: profile.name,
               othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
-              onProfiles: () => unawaited(
-                showSesoriProfileSheet(
-                  context: context,
-                  cubit: context.read<ProfileSwitcherCubit>(),
-                  onNewProfile: () {
-                    if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
-                  },
-                ),
-              ),
+              onProfiles: () => unawaited(_openProfiles(context: context)),
               onAgents: () => unawaited(_openAgents()),
               onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
               onSwitchComputer: widget.onSwitchComputer,

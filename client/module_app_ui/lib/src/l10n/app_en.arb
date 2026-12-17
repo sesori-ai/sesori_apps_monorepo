@@ -3426,6 +3426,10 @@
   "@sesoriConnecting": {"description": "Said when something in Sesori's chat that needs the computer is tapped before the computer has answered."},
   "sesoriChatPlaceholderSemantics": "Loading Sesori's chat",
   "@sesoriChatPlaceholderSemantics": {"description": "Screen-reader label for the shimmering rows that stand in for Sesori's chat until it loads."},
+  "sesoriProfilesUnavailable": "Your profiles show here once your computer connects.",
+  "@sesoriProfilesUnavailable": {
+    "description": "Line in the profile switcher (phone sheet, desktop menu) while the computer has not answered yet or is offline, so the profiles are not known."
+  },
   "sesoriChatLoadingNote": "Sesori's chat is still loading.",
   "@sesoriChatLoadingNote": {"description": "Said when the composer is tapped while Sesori's chat is still loading."},
   "sesoriComputerOfflineNote": "Your computer is offline. This works again once it's back.",

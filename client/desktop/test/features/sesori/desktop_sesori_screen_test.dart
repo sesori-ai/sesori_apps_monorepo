@@ -351,6 +351,12 @@ void main() {
     expect(placeholder, findsOneWidget);
     expect(find.byKey(SesoriChatPlaceholder.composerKey), findsOneWidget);
     expect(find.text("Waiting for your computer…"), findsNothing);
+    // Once the saved layout is back, the panel sits beside the placeholder
+    // as it does beside the live chat.
+    await tester.pump(const Duration(seconds: 1));
+    final composerX = tester.getCenter(find.byKey(SesoriChatPlaceholder.composerKey)).dx;
+    expect(composerX, lessThan(600));
+    final panelLeft = tester.getTopLeft(panel).dx;
 
     homeStates.add(const SesoriHomeState.chat(profile: profile, counts: null));
     await tester.pump();
@@ -362,6 +368,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(placeholder, findsNothing);
     expect(chat, findsOneWidget);
+    // The live chat's column, where its composer centres, is where the
+    // placeholder's was, and the panel has not moved.
+    expect(tester.getCenter(chat).dx, composerX);
+    expect(tester.getTopLeft(panel).dx, panelLeft);
   });
 
   testWidgets("a composer tap before the computer answers says what it waits for", (tester) async {
@@ -395,6 +405,56 @@ void main() {
     expect(find.text("Your computer is offline. This works again once it's back."), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
+
+  for (final (name, offline, note) in [
+    ("while Sesori loads", false, "Waiting for your computer…"),
+    ("with the computer offline", true, "Your computer is offline. This works again once it's back."),
+  ]) {
+    testWidgets("$name, the profile menu, the panel and its toggle keep their places, and what waits says why", (
+      tester,
+    ) async {
+      // A cold start: the profiles are not known yet.
+      whenListen(
+        switcher,
+        const Stream<ProfileSwitcherState>.empty(),
+        initialState: const ProfileSwitcherState.unavailable(),
+      );
+      whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+      if (offline) {
+        whenListen(
+          projectList,
+          const Stream<ProjectListState>.empty(),
+          initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+        );
+      }
+      await pumpPage(tester, extraProviders: recoveryProviders(), settle: false);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(placeholder, findsOneWidget);
+      expect(panel, findsOneWidget);
+      expect(toggle, findsOneWidget);
+
+      // The profile menu opens, saying where the profiles are, with New profile.
+      await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Your profiles show here once your computer connects."), findsOneWidget);
+      expect(find.byKey(const ValueKey("desktop-sesori-profile-new")), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+      await tester.pump();
+      expect(find.text(note), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      // The toggle works as ever.
+      await tester.tap(toggle);
+      await tester.pump(const Duration(seconds: 1));
+      verify(
+        () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 400, hidden: true)),
+      ).called(1);
+    });
+  }
 
   testWidgets("once Sesori's chat has loaded, a lost computer keeps the chat, with recovery docked under it", (
     tester,

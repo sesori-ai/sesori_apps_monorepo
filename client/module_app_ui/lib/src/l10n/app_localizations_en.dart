@@ -5448,6 +5448,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriChatPlaceholderSemantics => 'Loading Sesori\'s chat';
 
   @override
+  String get sesoriProfilesUnavailable => 'Your profiles show here once your computer connects.';
+
+  @override
   String get sesoriChatLoadingNote => 'Sesori\'s chat is still loading.';
 
   @override

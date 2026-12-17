@@ -187,53 +187,66 @@ class const DesktopSesoriView({
 
     // The chat opens at once, in its placeholder until the computer answers;
     // an offline computer says so in place of the placeholder's rows.
-    Widget pendingChat({required SesoriChatPendingReason reason}) => SesoriChatPlaceholder(
+    String noteFor({required SesoriChatPendingReason reason}) => switch (reason) {
+      SesoriChatPendingReason.connecting => loc.sesoriConnecting,
+      SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
+      SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
+    };
+    // This computer's own bridge is set up by the supervised recovery, so a
+    // computer never paired is offline like any other here.
+    final pendingReason = switch (surface) {
+      SesoriHomeSurfacePendingChat(:final reason) => reason,
+      SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
+      SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
+    };
+    Widget pendingChat({required SesoriChatPendingReason reason}) => _ChatWithPanel(
       key: const ValueKey("pendingChat"),
-      blockedNote: switch (reason) {
-        SesoriChatPendingReason.connecting => loc.sesoriConnecting,
-        SesoriChatPendingReason.offline => loc.sesoriComputerOfflineNote,
-        SesoriChatPendingReason.loadFailed => loc.sesoriLoadFailed,
-      },
-      status: switch (reason) {
-        SesoriChatPendingReason.connecting => null,
-        SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
-          key: const ValueKey("offline"),
-          onOpenAccountSettings: onOpenAccountSettings,
-        ),
-        SesoriChatPendingReason.loadFailed => SesoriStatusView(
-          key: const ValueKey("failed"),
-          leading: null,
-          title: loc.sesoriLoadFailed,
-          body: null,
-          actions: [
-            PregoButtonsSolid(
-              label: loc.sesoriRetry,
-              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-              size: PregoButtonsSolidSize.md,
-              onPressed: () {
-                unawaited(context.read<SesoriHomeCubit>().refresh());
-                // The same outage may have failed the project list too.
-                unawaited(context.read<ProjectListCubit>().refreshIfFailed());
-              },
-            ),
-          ],
-        ),
-      },
-      // A load shimmers on; a status saying what is wrong takes its place.
-      showsRows: switch (reason) {
-        SesoriChatPendingReason.connecting => true,
-        SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
-        SesoriChatPendingReason.loadFailed => false,
-      },
-      transcriptWidth: desktopTranscriptWidth,
-      composerWidth: desktopComposerWidth,
-      appearDelay: PregoShimmer.defaultAppearDelay,
+      // The panel keeps its place and tabs, which say why they wait.
+      panel: TopBarLeadingClearance.remove(
+        child: DesktopSesoriPendingPanel(note: noteFor(reason: reason)),
+      ),
+      onLayout: ({required autoHidden}) {},
+      chat: SesoriChatPlaceholder(
+        blockedNote: noteFor(reason: reason),
+        status: switch (reason) {
+          SesoriChatPendingReason.connecting => null,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus(
+            key: const ValueKey("offline"),
+            onOpenAccountSettings: onOpenAccountSettings,
+          ),
+          SesoriChatPendingReason.loadFailed => SesoriStatusView(
+            key: const ValueKey("failed"),
+            leading: null,
+            title: loc.sesoriLoadFailed,
+            body: null,
+            actions: [
+              PregoButtonsSolid(
+                label: loc.sesoriRetry,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.md,
+                onPressed: () {
+                  unawaited(context.read<SesoriHomeCubit>().refresh());
+                  // The same outage may have failed the project list too.
+                  unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+                },
+              ),
+            ],
+          ),
+        },
+        // A load shimmers on; a status saying what is wrong takes its place.
+        showsRows: switch (reason) {
+          SesoriChatPendingReason.connecting => true,
+          SesoriChatPendingReason.offline => DesktopDisconnectedStatus.startsThisComputer(context: context),
+          SesoriChatPendingReason.loadFailed => false,
+        },
+        transcriptWidth: desktopTranscriptWidth,
+        composerWidth: desktopComposerWidth,
+        appearDelay: PregoShimmer.defaultAppearDelay,
+      ),
     );
 
     final Widget body = switch (surface) {
       SesoriHomeSurfacePendingChat(:final reason) => pendingChat(reason: reason),
-      // This computer's own bridge is set up by the supervised recovery, so a
-      // computer never paired is offline like any other here.
       SesoriHomeSurfaceConnectSetup() => pendingChat(reason: SesoriChatPendingReason.offline),
       SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
@@ -293,7 +306,10 @@ class const DesktopSesoriView({
 
           return CallbackShortcuts(
             bindings: {
-              if (chatState != null) ...{_panelShortcut: togglePanel, _panelShortcutWithAlt: togglePanel},
+              if (chatState != null || pendingReason != null) ...{
+                _panelShortcut: togglePanel,
+                _panelShortcutWithAlt: togglePanel,
+              },
             },
             child: Column(
               children: [
@@ -305,18 +321,26 @@ class const DesktopSesoriView({
                     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                     bar: _SesoriToolbar(
                       title: switcher(
-                        child: switch (chatState) {
-                          SesoriHomeSurfaceChat(:final profile) => _ProfileSwitcher(
+                        child: switch ((chatState, pendingReason)) {
+                          (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
                             key: const ValueKey("profile"),
-                            profile: profile,
+                            name: profile.name,
+                            openProfileId: profile.id,
                             onNewProfile: onNewProfile,
                           ),
-                          null => const _PlainTitle(key: ValueKey("plain")),
+                          // The switcher keeps its place and its menu until the chat loads.
+                          (null, _?) => _ProfileSwitcher(
+                            key: const ValueKey("pendingProfile"),
+                            name: sesoriName,
+                            openProfileId: null,
+                            onNewProfile: onNewProfile,
+                          ),
+                          (null, null) => const _PlainTitle(key: ValueKey("plain")),
                         },
                       ),
                       trailing: switcher(
-                        child: switch (chatState) {
-                          SesoriHomeSurfaceChat(:final counts) => _PanelToggle(
+                        child: switch ((chatState, pendingReason)) {
+                          (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
                             key: const ValueKey("toggle"),
                             autoHidden: autoHidden,
                             waiting: switch (counts) {
@@ -325,7 +349,13 @@ class const DesktopSesoriView({
                             },
                             onPressed: togglePanel,
                           ),
-                          null => const SizedBox.shrink(),
+                          (null, _?) => _PanelToggle(
+                            key: const ValueKey("toggle"),
+                            autoHidden: autoHidden,
+                            waiting: false,
+                            onPressed: togglePanel,
+                          ),
+                          (null, null) => const SizedBox.shrink(),
                         },
                       ),
                     ),
@@ -620,7 +650,6 @@ class _SesoriChatState() extends State<_SesoriChat> {
     final loc = context.loc;
     final profile = widget.profile;
     final orchestrator = profile.orchestrator;
-    final panelCubit = context.read<DesktopSidePanelCubit>();
     // A profile switch cross-fades to the other chat rather than cutting to it.
     final chat = FocusScope(
       node: _chatFocus,
@@ -687,9 +716,32 @@ class _SesoriChatState() extends State<_SesoriChat> {
         content: widget.panelContent,
       ),
     );
+    return _ChatWithPanel(
+      chat: chat,
+      panel: panel,
+      onLayout: ({required autoHidden}) => _panelAutoHidden = autoHidden,
+    );
+  }
+}
+
+/// Sesori's chat with its side panel beside it, resizable and hideable, as
+/// the live chat and its placeholder share it.
+class const _ChatWithPanel({
+  super.key,
+  required final Widget chat,
+  required final Widget panel,
+
+  /// Told on each layout whether the page is too narrow for the panel.
+  required final void Function({required bool autoHidden}) onLayout,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final panelCubit = context.read<DesktopSidePanelCubit>();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final autoHidden = _panelAutoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
+        final autoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
+        onLayout(autoHidden: autoHidden);
         bool hidden(BuildContext context) =>
             context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
         // Only the animation follows a toggle: the chat and the panel are not
@@ -915,61 +967,40 @@ class const _PlainTitle({super.key}) extends StatelessWidget {
 /// what waits in each, then New profile. A dot says another profile waits.
 class const _ProfileSwitcher({
   super.key,
-  required final SesoriProfileSummary profile,
+  required final String name,
+
+  /// The open profile, once its chat has loaded.
+  required final String? openProfileId,
   required final VoidCallback onNewProfile,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final prego = context.prego;
     final loc = context.loc;
     final othersWaiting = context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting);
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
-      triggerBuilder: (context, toggle) => SelectionContainer.disabled(
-        child: Semantics(
-          header: true,
-          child: Tooltip(
-            message: loc.sesoriProfilesTitle,
-            child: InkWell(
-              key: const Key("desktop-sesori-profile-switcher"),
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: toggle,
-              borderRadius: BorderRadius.circular(PregoRadius.sm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: PregoSpacing.xs,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        profile.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-                      ),
-                    ),
-                    Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                    AnimatedOpacity(
-                      opacity: othersWaiting ? 1 : 0,
-                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                      child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      triggerBuilder: (context, toggle) =>
+          _ProfileSwitcherFace(name: name, othersWaiting: othersWaiting, onTap: toggle),
       entriesBuilder: () {
         final state = context.read<ProfileSwitcherCubit>().state;
         final (profiles, openProfileId) = switch (state) {
           ProfileSwitcherReady(:final profiles, :final openProfileId) => (profiles, openProfileId),
-          ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], profile.id),
+          ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], this.openProfileId),
         };
         return [
+          // Until the computer answers, the menu says where its profiles are.
+          if (state is ProfileSwitcherUnavailable)
+            PregoMenuCustom(
+              height: 40,
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.sm),
+                child: Text(
+                  loc.sesoriProfilesUnavailable,
+                  style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+                ),
+              ),
+            ),
           for (final other in profiles)
             PregoMenuItem(
               key: ValueKey("desktop-sesori-profile-${other.id}"),
@@ -986,7 +1017,7 @@ class const _ProfileSwitcher({
                 }
               },
             ),
-          if (profiles.isNotEmpty) const PregoMenuDivider(),
+          if (profiles.isNotEmpty || state is ProfileSwitcherUnavailable) const PregoMenuDivider(),
           PregoMenuItem(
             key: const ValueKey("desktop-sesori-profile-new"),
             leadingIcon: TablerRegular.plus,
@@ -998,6 +1029,56 @@ class const _ProfileSwitcher({
           ),
         ];
       },
+    );
+  }
+}
+
+/// The profile switcher's face: the profile's name and a chevron, with a dot
+/// while another profile waits.
+class const _ProfileSwitcherFace({
+  required final String name,
+  required final bool othersWaiting,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return SelectionContainer.disabled(
+      child: Semantics(
+        header: true,
+        child: Tooltip(
+          message: context.loc.sesoriProfilesTitle,
+          child: InkWell(
+            key: const Key("desktop-sesori-profile-switcher"),
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(PregoRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PregoSpacing.xs,
+                children: [
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                  Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                  AnimatedOpacity(
+                    opacity: othersWaiting ? 1 : 0,
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                    child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

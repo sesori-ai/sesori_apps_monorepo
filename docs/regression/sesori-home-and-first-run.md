@@ -30,14 +30,18 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   (`SesoriHomeSurface`). Until Sesori loads, the chat shows in place (`SesoriChatPlaceholder`): the header (titled
   Sesori), the tab bar on the phone and the composer keep their shape from the first frame, and shimmer rows fill the
   transcript; the live chat cross-fades in over them without moving the header, tab bar or composer. Taps on the
-  composer, the tabs or the header's Profiles, Agents and Calendar answer "Sesori's chat is still loading.". The
-  connection banner shows its usual states over the placeholder.
+  composer, the tabs or the header's Agents and Calendar answer "Sesori's chat is still loading.". Profiles opens the
+  profile sheet as ever; until the computer has listed them it says "Your profiles show here once your computer
+  connects." above New profile. The computer switcher and Settings (and so sign-out) work from the first frame. A
+  short landscape page clips the rows from the top rather than overflowing. The connection banner shows its usual
+  states over the placeholder.
 - A registered computer that is offline shows in the same chat shape: the rows fade out and a centred status names the
   computer ("<name> is offline", last seen when known) with "Sesori's chat picks up here once it's back.", Try again
   (reconnects; spins and takes no second tap while it runs) and How to start it, a sheet with the start instructions,
   other online computers and help (see [bridge-connectivity.md](bridge-connectivity.md)). Taps on the composer, tabs
-  and header answer "Your computer is offline. This works again once it's back.". The desktop shows its lost-bridge
-  status there instead (see [desktop-cockpit-shell.md](desktop-cockpit-shell.md)).
+  and the header's Agents and Calendar answer "Your computer is offline. This works again once it's back.". The
+  How to start it sheet closes when another computer is picked from it or the computer stops being offline. The
+  desktop shows its lost-bridge status there instead (see [desktop-cockpit-shell.md](desktop-cockpit-shell.md)).
 - A chat already loaded stays when the computer goes offline; the connection banner (the desktop's pill and docked
   recovery card) says so. Reconnecting to the same computer keeps what it showed; another computer, or none, starts
   over in the placeholder.

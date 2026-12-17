@@ -9226,6 +9226,12 @@ abstract class AppLocalizations {
   /// **'Loading Sesori\'s chat'**
   String get sesoriChatPlaceholderSemantics;
 
+  /// Line in the profile switcher (phone sheet, desktop menu) while the computer has not answered yet or is offline, so the profiles are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profiles show here once your computer connects.'**
+  String get sesoriProfilesUnavailable;
+
   /// Said when the composer is tapped while Sesori's chat is still loading.
   ///
   /// In en, this message translates to:

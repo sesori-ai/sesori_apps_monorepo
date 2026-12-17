@@ -531,6 +531,33 @@ void main() {
       verify(() => switches.switchTo(bridgeId: gpu.id, source: ComputerSwitchSource.menu)).called(1);
     });
 
+    testWidgets("with the viewed computer offline, its menu still switches and Settings still opens", (tester) async {
+      seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
+      whenListen(
+        overlay,
+        const Stream<ConnectionOverlayState>.empty(),
+        initialState: const ConnectionOverlayState.bridgeOffline(),
+      );
+      var settingsOpens = 0;
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(onOpenSettings: () => settingsOpens++),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(settingsButton);
+      await tester.pumpAndSettle();
+      expect(settingsOpens, 1);
+
+      await tester.tap(computerButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("This computer"));
+      await tester.pumpAndSettle();
+      verify(() => switches.switchTo(bridgeId: local.id, source: ComputerSwitchSource.menu)).called(1);
+    });
+
     testWidgets("its menu names this computer as such", (tester) async {
       seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
       await tester.pumpWidget(app(state: running));
