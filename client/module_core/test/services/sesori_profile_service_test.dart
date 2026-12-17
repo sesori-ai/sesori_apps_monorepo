@@ -18,8 +18,14 @@ class _MemoryPersister() extends Fake implements PersisterRepository {
   /// When set, writes land only once it completes, like a slow disk.
   Completer<void>? writeGate;
 
+  /// When true, reads fail, like a broken disk.
+  bool readsFail = false;
+
   @override
-  Future<String?> readString({required StringPersistenceKey key}) async => values[key.storageKey];
+  Future<String?> readString({required StringPersistenceKey key}) async {
+    if (readsFail) throw StateError("disk read failed");
+    return values[key.storageKey];
+  }
 
   @override
   Future<void> writeString({required StringPersistenceKey key, required String value}) async {
@@ -161,6 +167,22 @@ void main() {
           ["a1", "a2", "a3"],
         ),
       );
+    });
+
+    test("keeps the restored open profile when storage fails during the reload", () async {
+      await OpenSesoriProfileStore(persister: persister).write(bridgeId: "computer-a", profileId: "a2");
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      expect(service.selection.value?.profileId, "a2");
+
+      persister.readsFail = true;
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+
+      expect(service.computer.value, _listing(profileIds: ["a1", "a2", "a3"]));
+      expect(service.selection.value?.profileId, "a2");
     });
 
     test("does not reload on other events", () async {

@@ -270,13 +270,18 @@ class SesoriProfileService({
   /// answer has superseded [generation] meanwhile.
   Future<void> _apply({required String bridgeId, required SesoriState sesori, required int generation}) async {
     final profiles = sesori.profiles;
-    final storedId = _chosenProfileIds.containsKey(bridgeId) ? null : await _openProfileStore.read(bridgeId: bridgeId);
+    // A reload of the computer on screen keeps the profile open there.
+    final shown = _computer.value;
+    final shownId = shown is SesoriComputerReady && shown.bridgeId == bridgeId ? shown.openProfile.id : null;
+    final storedId = _chosenProfileIds.containsKey(bridgeId) || shownId != null
+        ? null
+        : await _openProfileStore.read(bridgeId: bridgeId);
     if (generation != _generation) return;
     final add = _add;
     final kept = add == null ? null : _settle(add: add, bridgeId: bridgeId, profiles: profiles, generation: generation);
     // A choice made in this run wins over the stored one, whose write may
     // still be in flight.
-    final openId = _chosenProfileIds[bridgeId] ?? storedId;
+    final openId = _chosenProfileIds[bridgeId] ?? shownId ?? storedId;
     final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
     _publish(
       state: switch (openProfile) {
