@@ -117,7 +117,7 @@ Decided, from the rules above:
   agent's notice waits for its resume, as today.
 - **History:** the new conversation opens with a "Moved to Codex" card (the existing notice card) that links to the
   earlier conversation, opened read-only. Inline continuous history across the chain is a later phase.
-- **Other devices:** a small invalidation SSE (`sesori.changed`) makes every connected app reload `GET /sesori`, so a
+- **Other devices:** the existing `sesori.profiles.changed` SSE (#3404) makes every connected app reload `GET /sesori`, so a
   desktop showing Sesori's chat follows the new session instead of typing into the old one.
 
 Uniform across harnesses: the compress session uses only "start a session, send a prompt, read the final text",
@@ -175,12 +175,15 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
   the orchestrator's notice, so the app can render the card in step 8. An agent's notice gets it in memory from the
   move; one sent after a bridge restart or a resume goes without the detail (no card), since the pending notice
   column stores only the kind. The app's notice switch maps it to nothing until step 8.
-- `GET /sesori` already returns the new `orchestrator.sessionId`; emit the invalidation-only SSE `sesori.changed`
-  after an orchestrator move only. The bridge step adds only the event and the app's exhaustive-switch arms;
-  `SesoriProfileService` refreshing on it is client work and moves to step 6. (Other devices also miss a profile
-  added elsewhere until they reload; that is a separate finding, reported to the user, not built here.)
-- `GET /sesori` sends `supportsOrchestratorHarness` (COMPATIBILITY default false) so the app
-  hides nothing but answers the tap on an older bridge with "Update Sesori on this computer to switch".
+- `GET /sesori` already returns the new `orchestrator.sessionId`. The other-device signal and the
+  `supportsOrchestratorHarness` capability move to step 6, with their consumers (#3405 review: no wire field
+  without a consumer). Step 6 reuses #3404's `sesori.profiles.changed` reload path, emitted after an orchestrator
+  move, rather than a new event, and adds the capability (COMPATIBILITY default false) so the app answers the tap on
+  an older bridge with "Update Sesori on this computer to switch".
+- The move is persisted first and published after: the profile row takes the account the new session ended up on
+  (none when that account was removed while the harness created it), and the in-memory roles and the session-move
+  event follow only once the transaction committed. A message to Sesori already on its way to the old session is
+  not sent to the new one too; only one that did not go out is redelivered there.
 - Tests: service tests for the orchestrator move (profile row, roster row, account, refusal on busy turn, same
   harness, unknown account), handler tests for the new body field, drift-free (no schema change).
 
@@ -237,8 +240,9 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
 - The "Sesori's AI" row becomes a chevron row with the `Claude Code · Opus 5.5 · High` value, opening the sheet;
   the `ponytail` comment goes.
 - Desktop Settings gets a "Sesori · <profile>" section with this row.
-- After a switch, `SesoriProfileService.refresh()` runs at once, and it also refreshes on the `sesori.changed` SSE
-  (step 2 emits it) so other devices follow; the chat follows the new session.
+- After a switch, `SesoriProfileService.refresh()` runs at once. The bridge emits #3404's `sesori.profiles.changed`
+  after an orchestrator move, so other devices reload too, and `GET /sesori` gains `supportsOrchestratorHarness`;
+  the chat follows the new session.
 
 ### Step 7: Check-ins and Skills in desktop Settings (client)
 
@@ -274,7 +278,7 @@ slot per `sesori-local-testing`) against a local sandboxed bridge with models pi
 | iOS sim, compress failure (forced) | Notice says the conversation could not be summarised; agent carries on from its brief |
 | iOS sim, same harness | Model, effort, account picks apply from the next turn, no new session |
 | iOS sim, bridge restart during a move | The move either fully happened or not; an agent's notice still arrives (without summary); Sesori answers the next message |
-| iOS sim, two clients | A second client (second simulator) follows the orchestrator's new session through `sesori.changed` |
+| iOS sim, two clients | A second client (second simulator) follows the orchestrator's new session through `sesori.profiles.changed` |
 | Bridge unit and handler tests | Steps 2 and 3 as listed |
 
 Desktop is covered by widget tests for the Settings row; it shares the sheet, so no separate desktop run.
@@ -282,7 +286,7 @@ Desktop is covered by widget tests for the Settings row; it shares the sheet, so
 ## Complexity budget
 
 - New persistent: none (profile columns and the pending opening notice exist). Wire: `SetAgentHarnessRequest.accountId`,
-  `SesoriNotice.harnessChanged`, SSE `sesori.changed`, one capability flag.
+  `SesoriNotice.harnessChanged`, one capability flag (step 6), the existing `sesori.profiles.changed` reused.
 - New in-memory: one unawaited compress job per move, outside the move lock, holding the summary until the notice is
   built; a throwaway hidden session per job (created, prompted, deleted in every path).
 - Changed seams: `moveSession` keeps the member's role and takes a nullable notice; the `toSesori` delivery build

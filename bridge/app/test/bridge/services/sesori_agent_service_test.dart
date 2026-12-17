@@ -631,7 +631,7 @@ void main() {
 
   group("moving Sesori to another harness", () {
     late SesoriAgent orchestrator;
-    late List<void> sesoriChanges;
+    late List<({String from, String to})> moves;
 
     Future<RelayResponse> post({
       required String agentId,
@@ -660,15 +660,15 @@ void main() {
       expect((stayed?.pluginId, stayed?.sessionId), ("fake", "orchestrator-a"));
       final profile = await profiles.profileById(id: profileA);
       expect((profile?.orchestratorPluginId, profile?.orchestratorAccountId), ("fake", null));
-      expect(sesoriChanges, isEmpty);
+      expect(moves, isEmpty);
     }
 
     setUp(() async {
       orchestrator = await agents.agentForSession(sessionId: "orchestrator-a") ?? fail("profile A has no Sesori");
       await accounts.add(accountId: "elsewhere", pluginId: "other", label: "Elsewhere");
       await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
-      sesoriChanges = [];
-      final subscription = service.sesoriChanges.listen(sesoriChanges.add);
+      moves = [];
+      final subscription = agents.sessionMoves.listen(moves.add);
       addTearDown(subscription.cancel);
     });
 
@@ -710,7 +710,7 @@ void main() {
         notice.notice.detail,
         const SesoriNotice.harnessChanged(pluginId: "other", harnessName: "other", previousSessionId: "orchestrator-a"),
       );
-      expect(sesoriChanges, hasLength(1));
+      expect(moves, [(from: "orchestrator-a", to: newSessionId)]);
     });
 
     test("sends the messages its agents queued for the old session to the new one", () async {
@@ -781,6 +781,66 @@ void main() {
       expect(continuations.cancelledSessions, isEmpty);
       expect(creation.created, isEmpty);
       await expectUnmoved();
+    });
+
+    test("an account removed while the session is created leaves Sesori on the computer's login", () async {
+      creation.whileCreating = () => accounts.delete(accountId: "elsewhere");
+
+      expect((await post(agentId: orchestrator.id, pluginId: "other", accountId: "elsewhere")).status, 200);
+      final moved = await agents.agentById(agentId: orchestrator.id) ?? fail("Sesori left the roster");
+      expect(moved.pluginId, "other");
+      final profile = await profiles.profileById(id: profileA);
+      expect((profile?.orchestratorPluginId, profile?.orchestratorAccountId), ("other", null));
+      expect(agents.roleOfSession(sessionId: moved.sessionId), SesoriAgentRole.orchestrator);
+    });
+
+    test("a move that fails to store leaves the roles and watches where they were", () async {
+      // The transaction that stores the session fails after the move was written into it.
+      creation.afterRegister = () async => throw StateError("disk full");
+
+      await expectLater(
+        service.changeHarnessForUser(
+          agentId: orchestrator.id,
+          pluginId: "other",
+          accountId: null,
+          model: null,
+          variant: null,
+        ),
+        throwsA(anything),
+      );
+      expect(agents.roleOfSession(sessionId: "orchestrator-a"), SesoriAgentRole.orchestrator);
+      expect(agents.isPivotSession(sessionId: "agent-session-1"), isFalse);
+      await expectUnmoved();
+    });
+
+    test("an agent message already on its way to the old session is not sent to the new one too", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final held = Completer<void>();
+      // Held after its notice is built, as one waiting for the old session's turn to end.
+      notices.hold = held.future;
+      await messages.messageSesori(
+        caller: SesoriToolCaller(sessionId: agent.sessionId),
+        text: "The fix is out.",
+      );
+      await pumpEventQueue();
+
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await pumpEventQueue();
+      notices.hold = null;
+      held.complete();
+      await pumpEventQueue();
+
+      final toSesori = [
+        for (final delivery in notices.delivered)
+          if (delivery.notice.detail is SesoriNoticeAgentMessage) delivery.sessionId,
+      ];
+      expect(toSesori, ["orchestrator-a"]);
     });
 
     test("POST /agents/:id/model sets Sesori's model and effort on its session", () async {
@@ -3045,6 +3105,12 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
   final List<String?> inFoldersOf = [];
   final List<String?> accountIds = [];
 
+  /// Runs while the harness creates the session, before its account is set.
+  Future<void> Function()? whileCreating;
+
+  /// Runs in the session's transaction after what Sesori records about it.
+  Future<void> Function()? afterRegister;
+
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
@@ -3075,7 +3141,13 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
         agent: null,
         agentModel: null,
       );
+      await whileCreating?.call();
+      // As the session repository does: an account removed meanwhile leaves the session on the computer's login.
+      if (accountId != null && await db.sessionDao.harnessAccountExists(accountId: accountId)) {
+        await db.sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+      }
       await register(sessionId: sessionId);
+      await afterRegister?.call();
     });
     return Session(
       approvalOverride: null,

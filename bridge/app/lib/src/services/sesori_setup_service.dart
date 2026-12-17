@@ -169,7 +169,6 @@ class SesoriSetupService({
           if (profile.archivedAt == null) await _summary(profile: profile, orchestrator: orchestrators[profile.id]),
       ],
       eligibleHarnesses: eligibleHarnesses(),
-      supportsOrchestratorHarness: true,
     );
   }
 

@@ -131,7 +131,6 @@ void main() {
           eligibleHarnesses: [
             SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
           ],
-          supportsOrchestratorHarness: true,
         ),
       );
 

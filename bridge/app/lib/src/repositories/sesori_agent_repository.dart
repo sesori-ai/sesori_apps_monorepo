@@ -149,8 +149,10 @@ class SesoriAgentRepository._({
   /// [sessionId] on [pluginId], with its wake-ups, work list, pull request
   /// watches and pages; it keeps its role. An agent's next opening notice
   /// tells it so; an orchestrator has no opening notice, so its caller sends
-  /// its own. Its old session is no longer Sesori's. Each image path in its
-  /// pages becomes what [movedImagePath] maps it to.
+  /// its own. Each image path in its pages becomes what [movedImagePath] maps
+  /// it to. It writes only the database, so it may run in a transaction that
+  /// rolls back: once that commits, [publishSessionMove] makes the old session
+  /// no longer Sesori's.
   Future<void> moveSession({
     required SesoriAgent agent,
     required String sessionId,
@@ -169,6 +171,11 @@ class SesoriAgentRepository._({
       // A page names its sessions inside its JSON too, which its lookups check.
       movePage: ({required page}) => page.movedSession(to: sessionId, movedImagePath: movedImagePath),
     );
+  }
+
+  /// Records in memory, and announces, the move of [agent] to [sessionId]
+  /// that [moveSession] stored.
+  void publishSessionMove({required SesoriAgent agent, required String sessionId}) {
     _rolesBySession
       ..remove(agent.sessionId)
       ..[sessionId] = agent.role;

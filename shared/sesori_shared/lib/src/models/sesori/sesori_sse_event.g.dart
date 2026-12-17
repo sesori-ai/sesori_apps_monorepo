@@ -117,12 +117,6 @@ Map<String, dynamic> _$SesoriWorkListChangedToJson(
   SesoriWorkListChanged instance,
 ) => <String, dynamic>{'agentId': instance.agentId, 'type': instance.$type};
 
-SesoriChanged _$SesoriChangedFromJson(Map json) =>
-    SesoriChanged($type: json['type'] as String?);
-
-Map<String, dynamic> _$SesoriChangedToJson(SesoriChanged instance) =>
-    <String, dynamic>{'type': instance.$type};
-
 SesoriInboxCounts _$SesoriInboxCountsFromJson(Map json) => SesoriInboxCounts(
   profileId: json['profileId'] as String,
   questions: (json['questions'] as num).toInt(),

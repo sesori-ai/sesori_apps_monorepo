@@ -83,12 +83,6 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   @FreezedUnionValue("workList.changed")
   const factory workListChanged({required String agentId}) = SesoriWorkListChanged;
 
-  /// Invalidation only: what `GET /sesori` answers changed in a way another
-  /// app would otherwise miss, such as Sesori moving to a new conversation on
-  /// another harness, so apps refetch it.
-  @FreezedUnionValue("sesori.changed")
-  const factory sesoriChanged() = SesoriChanged;
-
   /// How many question pages and To-dos wait for the user in one Sesori
   /// profile, sent whenever one is filed, settled, changed, read, marked
   /// unread, snoozed or back from a snooze. Open inbox screens refetch

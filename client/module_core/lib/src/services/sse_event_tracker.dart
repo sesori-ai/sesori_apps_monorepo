@@ -110,7 +110,6 @@ class SseEventTracker(
             SesoriScheduledTasksChanged() ||
             SesoriPullRequestWatchesChanged() ||
             SesoriWorkListChanged() ||
-            SesoriChanged() ||
             SesoriInboxCounts() ||
             SesoriProfilesChanged() ||
             SesoriDesktopUpdateChanged() ||

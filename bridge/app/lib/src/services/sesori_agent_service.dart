@@ -235,12 +235,6 @@ class SesoriAgentService({
   /// time.
   final Set<String> _moving = {};
 
-  final StreamController<void> _sesoriChanges = StreamController.broadcast();
-
-  /// Fires after an orchestrator moved to a new session, which `GET /sesori`
-  /// answers.
-  Stream<void> get sesoriChanges => _sesoriChanges.stream;
-
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can, and the
   /// accounts added for it.
@@ -759,26 +753,31 @@ class SesoriAgentService({
           to: sessionId,
         );
         try {
+          if (agent.role == SesoriAgentRole.orchestrator) {
+            // So a recreated orchestrator starts where this one moved, on the
+            // account the session got: none once that account was removed
+            // while the harness created it.
+            await _profiles.setOrchestratorHarness(
+              profileId: agent.profileId,
+              pluginId: pluginId,
+              accountId: (await _sessions.getCatalogSession(sessionId: sessionId))?.accountId,
+            );
+          }
           await _agents.moveSession(
             agent: agent,
             sessionId: sessionId,
             pluginId: pluginId,
             movedImagePath: ({required path}) => images[path] ?? path,
           );
-          if (agent.role == SesoriAgentRole.orchestrator) {
-            // So a recreated orchestrator starts where this one moved.
-            await _profiles.setOrchestratorHarness(
-              profileId: agent.profileId,
-              pluginId: pluginId,
-              accountId: accountId,
-            );
-          }
         } on Object {
           await _pageImages.moveBack(moved: images);
           rethrow;
         }
       },
     );
+    // Only once the move committed: a rolled-back one leaves the roles and
+    // pull request watches where they were.
+    _agents.publishSessionMove(agent: agent, sessionId: session.id);
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     await _letGoOfOldSession(agent: agent);
     final moved =
@@ -803,7 +802,6 @@ class SesoriAgentService({
         for (final member in await _agentsOf(profileId: moved.profileId)) {
           unawaited(_messages.resumePending(agentId: member.id));
         }
-        _sesoriChanges.add(null);
     }
     return moved;
   }
