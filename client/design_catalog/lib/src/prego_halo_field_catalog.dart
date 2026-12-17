@@ -37,6 +37,9 @@ class const HaloFieldPreview({super.key, required final bool arrived, required f
           duration: PregoMotion.gentle,
           switchInCurve: PregoMotion.standardCurve,
           switchOutCurve: PregoMotion.standardCurve,
+          // The default transition keys both children alike, which drops the
+          // outgoing ring at once; an unkeyed fade keeps it for the exit.
+          transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
           child: settled
               ? const SizedBox.square(dimension: _presenceDiameter)
               : PregoPresence(phase: arrived ? .arrived : .waiting, diameter: _presenceDiameter),

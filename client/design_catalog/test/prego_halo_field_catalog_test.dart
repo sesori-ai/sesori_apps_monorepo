@@ -22,7 +22,7 @@ void main() {
     }
   });
 
-  testWidgets("once settled, neither the field nor the ring asks for frames", (tester) async {
+  testWidgets("settling fades the ring out, then neither the field nor the ring asks for frames", (tester) async {
     material.Widget preview({required bool settled}) => material.MaterialApp(
       theme: pregoCatalogDarkTheme,
       home: HaloFieldPreview(arrived: true, settled: settled),
@@ -32,6 +32,12 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
 
     await tester.pumpWidget(preview(settled: true));
+    await tester.pump(const Duration(milliseconds: 300));
+    final fadingRing = find
+        .ancestor(of: find.byType(PregoPresence), matching: find.byType(material.FadeTransition))
+        .first;
+    expect(tester.widget<material.FadeTransition>(fadingRing).opacity.value, inExclusiveRange(0, 1));
+
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.byType(PregoPresence), findsNothing);
