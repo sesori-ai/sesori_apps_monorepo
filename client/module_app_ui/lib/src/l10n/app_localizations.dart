@@ -8044,6 +8044,12 @@ abstract class AppLocalizations {
   /// **'{harness} can\'t run it now. Check it in Settings > Harnesses.'**
   String sesoriAiSwitchUnavailable(String harness);
 
+  /// Toast answering a tap on the AI sheet's switch button while the picked harness's models still load.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading {harness} models…'**
+  String sesoriAiSwitchLoading(String harness);
+
   /// Toast answering a tap on another harness in the AI sheet when the computer's Sesori cannot switch it.
   ///
   /// In en, this message translates to:

@@ -4715,6 +4715,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriAiSwitchLoading(String harness) {
+    return 'Loading $harness models…';
+  }
+
+  @override
   String get sesoriAiSwitchOlderBridge => 'Update Sesori on this computer to switch harnesses.';
 
   @override

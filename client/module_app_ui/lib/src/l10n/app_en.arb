@@ -3117,6 +3117,8 @@
   "@sesoriAiSwitchRefused": {"description": "Why a harness switch failed: the computer refused it for now."},
   "sesoriAiSwitchUnavailable": "{harness} can't run it now. Check it in Settings > Harnesses.",
   "@sesoriAiSwitchUnavailable": {"description": "Why a harness switch failed: the harness cannot start it, or does not offer the picked model or effort.", "placeholders": {"harness": {"type": "String"}}},
+  "sesoriAiSwitchLoading": "Loading {harness} models…",
+  "@sesoriAiSwitchLoading": {"description": "Toast answering a tap on the AI sheet's switch button while the picked harness's models still load.", "placeholders": {"harness": {"type": "String"}}},
   "sesoriAiSwitchOlderBridge": "Update Sesori on this computer to switch harnesses.",
   "@sesoriAiSwitchOlderBridge": {"description": "Toast answering a tap on another harness in the AI sheet when the computer's Sesori cannot switch it."},
   "sesoriAgentStopFailed": "Could not stop the agent. Reconnect and try again.",

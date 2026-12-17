@@ -59,6 +59,7 @@ Future<_Calls> _open(
   bool busy = false,
   bool canSwitch = true,
   Future<AgentHarnessSwitchOutcome> Function() switchOutcome = _done,
+  Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
 }) async {
   // A phone's height, so the sheet's footer is on screen.
   tester.view
@@ -71,41 +72,54 @@ Future<_Calls> _open(
       theme: buildPregoThemeData(brightness: Brightness.light),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      // The sheet opens from a page pushed over a base page, so a stray pop
+      // of that page shows.
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () => showSesoriAiSheet(
-              context: context,
-              name: "Sesori",
-              harnesses: _harnesses,
-              current: current,
-              busy: busy,
-              loadModels: ({required pluginId}) async {
-                calls.loaded.add(pluginId);
-                return _providers[pluginId];
-              },
-              accountsOf: ({required pluginId}) => pluginId == "claude" ? const [_work] : const [],
-              setModel: ({required model}) async {
-                calls.models.add(model);
-                return true;
-              },
-              setAccount: ({required accountId}) async {
-                calls.accounts.add(accountId);
-                return AgentAccountSwitchOutcome.done;
-              },
-              switchHarness: canSwitch
-                  ? ({required pluginId, required model, required accountId}) {
-                      calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
-                      return switchOutcome();
-                    }
-                  : null,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => Scaffold(
+                  body: TextButton(
+                    onPressed: () => showSesoriAiSheet(
+                      context: context,
+                      name: "Sesori",
+                      harnesses: _harnesses,
+                      current: current,
+                      busy: busy,
+                      loadModels: ({required pluginId}) {
+                        calls.loaded.add(pluginId);
+                        return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
+                      },
+                      accountsOf: ({required pluginId}) => pluginId == "claude" ? const [_work] : const [],
+                      setModel: ({required model}) async {
+                        calls.models.add(model);
+                        return true;
+                      },
+                      setAccount: ({required accountId}) async {
+                        calls.accounts.add(accountId);
+                        return AgentAccountSwitchOutcome.done;
+                      },
+                      switchHarness: canSwitch
+                          ? ({required pluginId, required model, required accountId}) {
+                              calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
+                              return switchOutcome();
+                            }
+                          : null,
+                    ),
+                    child: const Text("open"),
+                  ),
+                ),
+              ),
             ),
-            child: const Text("open"),
+            child: const Text("base"),
           ),
         ),
       ),
     ),
   );
+  await tester.tap(find.text("base"));
+  await tester.pumpAndSettle();
   await tester.tap(find.text("open"));
   await tester.pumpAndSettle();
   return calls;
@@ -261,6 +275,55 @@ void main() {
 
     expect(calls.accounts, ["acc-work"]);
     expect(find.text("Uses Claude Code (Work) from its next turn"), findsOneWidget);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  testWidgets("a switch that lands after the sheet was dismissed leaves the page under it", (tester) async {
+    final pending = Completer<AgentHarnessSwitchOutcome>();
+    await _open(tester, switchOutcome: () => pending.future);
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+    await tester.pumpAndSettle();
+    await tester.tap(_switchButton);
+    await tester.pump();
+
+    // ignore: no_slop_linter/avoid_navigator_of, dismisses the sheet as a swipe would
+    Navigator.of(tester.element(_switchButton)).pop();
+    await tester.pump(const Duration(milliseconds: 50));
+    pending.complete(AgentHarnessSwitchOutcome.done);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+
+    expect(find.text("Sesori's AI"), findsNothing);
+    expect(find.text("open"), findsOneWidget);
+  });
+
+  testWidgets("a switch tapped while the harness's models load answers so and sends nothing", (tester) async {
+    final catalog = Completer<List<ProviderInfo>?>();
+    final calls = await _open(
+      tester,
+      loadModels: ({required pluginId}) async => pluginId == "claude" ? catalog.future : _providers[pluginId],
+    );
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+    // The footer grows in; the spinner keeps the sheet from settling.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await tester.tap(_switchButton);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("Loading Claude Code models…"), findsOneWidget);
+    expect(calls.switches, isEmpty);
+
+    catalog.complete(_providers["claude"]);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    await tester.tap(_switchButton);
+    await tester.pumpAndSettle();
+    expect(calls.switches, [
+      (
+        pluginId: "claude",
+        model: const AgentModel(providerID: "anthropic", modelID: "opus", variant: "high"),
+        accountId: null,
+      ),
+    ]);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 }

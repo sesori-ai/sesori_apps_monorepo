@@ -266,8 +266,14 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
     final presenter = PregoPopupAlertPresenter.of(context);
     // ignore: no_slop_linter/avoid_navigator_of, pops the sheet showSesoriAiSheet pushed
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     final loc = context.loc;
     final harness = _nameOf(pluginId: _pluginId);
+    // The switch takes the model and effort picked from the catalog, so it
+    // waits for it; a failed load switches on the harness's default.
+    if (_models[_pluginId] is _ModelsLoading) {
+      return _say(title: loc.sesoriAiSwitchLoading(harness), message: null);
+    }
     setState(() => _switching = true);
     final outcome = await switchHarness(pluginId: _pluginId, model: _targetModel, accountId: _targetAccountId);
     if (mounted) setState(() => _switching = false);
@@ -279,8 +285,9 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
       AgentHarnessSwitchOutcome.failed => loc.sesoriAgentAccountFailed,
     };
     if (reason == null) {
-      // The sheet may have been dismissed while the switch ran.
-      if (mounted) navigator.pop();
+      // The sheet may have been dismissed while the switch ran: pop only
+      // while it is still the top route, never the page under it.
+      if (route != null && route.isCurrent) navigator.pop();
       presenter.show(
         title: loc.sesoriAgentMoved(widget.name, harness),
         variant: PregoPopupAlertsNotificationsVariant.success,
