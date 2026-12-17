@@ -362,5 +362,5 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
   /// The agents the composer's Mode choice offers: none in Sesori's own chat,
   /// which always runs as the harness's default agent, else every available
   /// one.
-  List<AgentInfo> get selectableAgents => isOrchestratorChat ? const [] : availableAgents;
+  List<AgentInfo> get modeChoices => isOrchestratorChat ? const [] : availableAgents;
 }

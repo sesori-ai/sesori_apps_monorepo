@@ -139,7 +139,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         (SesoriChatActions.maybeOf(context)?.composerTakesKeyboard ?? false),
     initialSelection: null,
     optionsReadOnly: false,
-    agents: state.selectableAgents,
+    agents: state.modeChoices,
     selectedAgent: state.selectedAgent,
     providers: state.availableProviders,
     selectedAgentModel: state.selectedAgentModel,

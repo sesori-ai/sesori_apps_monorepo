@@ -266,7 +266,7 @@ void main() {
       });
     });
 
-    group("selectable agents", () {
+    group("mode choices", () {
       Future<SessionDetailLoaded> loaded({required bool isOrchestratorChat}) async {
         final agents = MockSesoriAgentsService();
         when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(null));
@@ -284,14 +284,14 @@ void main() {
         final state = await loaded(isOrchestratorChat: true);
 
         expect(state.availableAgents, isNotEmpty);
-        expect(state.selectableAgents, isEmpty);
+        expect(state.modeChoices, isEmpty);
       });
 
       test("any other session offers every available agent", () async {
         final state = await loaded(isOrchestratorChat: false);
 
         expect(state.availableAgents, isNotEmpty);
-        expect(state.selectableAgents, state.availableAgents);
+        expect(state.modeChoices, state.availableAgents);
       });
     });
 
