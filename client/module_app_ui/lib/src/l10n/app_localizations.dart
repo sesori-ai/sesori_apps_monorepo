@@ -8986,6 +8986,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach your computer. Try again.'**
   String get sesoriInboxItemChangeFailed;
 
+  /// The user changed an Inbox item again while their last change to it was still being saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saving your last change to this. Try again in a moment.'**
+  String get sesoriInboxItemChangeBusy;
+
+  /// The user picked a menu action on an Inbox item that was answered or closed meanwhile, such as on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This is no longer waiting in your Inbox.'**
+  String get sesoriInboxItemGone;
+
   /// Heading over the approvals pinned on top of the Inbox.
   ///
   /// In en, this message translates to:

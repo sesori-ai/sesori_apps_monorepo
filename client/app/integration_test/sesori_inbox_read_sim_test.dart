@@ -19,8 +19,13 @@ const _todo = String.fromEnvironment("SESORI_TEST_TODO", defaultValue: "uir-todo
 const _page = String.fromEnvironment("SESORI_TEST_PAGE", defaultValue: "uir-page-1");
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
-      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized()
+    ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive
+    // A menu's route cancels the finger that opened it. That cancel comes from
+    // the framework, which a live binding counts as a device event and, by
+    // default, keeps from the app; the long-press then waits for that finger
+    // forever and the row's menu never opens again.
+    ..shouldPropagateDevicePointerEvents = true;
 
   testWidgets(
     "reads a To-do on open, marks it unread, snoozes it and sees it come back",
@@ -64,6 +69,14 @@ void main() {
       await tester.tap(markUnread);
       await _pumpUntil(tester, () => !_shows(markUnread) && unread(), "the To-do unread again");
       await _step("marked-unread");
+
+      // The same row's menu opens again after it was used.
+      await _hold(tester, row);
+      final tomorrow = find.byKey(const Key("sesori-inbox-snooze-tomorrow"));
+      await _pumpUntil(tester, () => _shows(tomorrow), "the row's menu again");
+      await _step("menu-again");
+      await tester.tapAt(const Offset(5, 400));
+      await _pumpUntil(tester, () => !_shows(tomorrow), "the menu closed");
 
       // The urgent page sits first, in view, so its snooze needs no scrolling.
       final page = find.byKey(const Key("sesori-question-$_page"));

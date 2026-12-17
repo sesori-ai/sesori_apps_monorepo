@@ -308,13 +308,13 @@ void main() {
     });
 
     setUp(() {
-      when(() => cubit.markUnread(item: any(named: "item"))).thenAnswer((_) async => true);
+      when(() => cubit.markUnread(item: any(named: "item"))).thenAnswer((_) async => InboxItemChangeResult.sent);
       when(
         () => cubit.snooze(
           item: any(named: "item"),
           choice: any(named: "choice"),
         ),
-      ).thenAnswer((_) async => true);
+      ).thenAnswer((_) async => InboxItemChangeResult.sent);
     });
 
     testWidgets("a long-press on a read row offers Mark as unread and the reminder times", (tester) async {
@@ -392,21 +392,55 @@ void main() {
       expect(find.byKey(const Key("sesori-inbox-snooze-tomorrow")), findsNothing);
     });
 
-    testWidgets("a snooze the bridge did not take says so", (tester) async {
+    for (final (result, message) in [
+      (InboxItemChangeResult.failed, "Couldn't reach your computer. Try again."),
+      (InboxItemChangeResult.busy, "Still saving your last change to this. Try again in a moment."),
+      (InboxItemChangeResult.gone, "This is no longer waiting in your Inbox."),
+    ]) {
+      testWidgets("a snooze that was not made says why: ${result.name}", (tester) async {
+        when(
+          () => cubit.snooze(
+            item: any(named: "item"),
+            choice: any(named: "choice"),
+          ),
+        ).thenAnswer((_) async => result);
+        when(() => cubit.state).thenReturn(loaded(open: [read], tracksRead: true));
+        await pump(tester, child: view);
+
+        await tester.longPress(find.text("Read one"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("sesori-inbox-snooze-inAnHour")));
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets("a row another device settles while its menu is open says so on a tap", (tester) async {
+      final states = StreamController<InboxState>.broadcast();
+      addTearDown(states.close);
+      InboxState current = loaded(open: [_dns, read], tracksRead: true);
+      when(() => cubit.state).thenAnswer((_) => current);
+      when(() => cubit.stream).thenAnswer((_) => states.stream);
       when(
         () => cubit.snooze(
           item: any(named: "item"),
           choice: any(named: "choice"),
         ),
-      ).thenAnswer((_) async => false);
-      when(() => cubit.state).thenReturn(loaded(open: [read], tracksRead: true));
+      ).thenAnswer((_) async => InboxItemChangeResult.gone);
       await pump(tester, child: view);
 
       await tester.longPress(find.text("Read one"));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key("sesori-inbox-snooze-inAnHour")));
+      current = loaded(open: [_dns], tracksRead: true);
+      states.add(current);
       await tester.pumpAndSettle();
-      expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
+      expect(find.byKey(const Key("sesori-todo-read")), findsNothing, reason: "the row is gone under the menu");
+
+      await tester.tap(find.byKey(const Key("sesori-inbox-snooze-tomorrow")));
+      await tester.pumpAndSettle();
+      expect(find.text("This is no longer waiting in your Inbox."), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
@@ -696,14 +730,14 @@ void main() {
     );
     Widget view() =>
         SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
-    when(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).thenAnswer((_) async {});
+    when(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).thenAnswer((_) async {});
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
     await pump(tester, child: view());
 
     expect(find.byKey(const Key("sesori-answered-logo")), findsOneWidget);
     expect(find.text("Hide"), findsOneWidget);
     await tester.tap(find.text("Show older"));
-    verify(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).called(1);
+    verify(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).called(1);
 
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.failed(cursor: "older")));
     await pump(tester, child: view());

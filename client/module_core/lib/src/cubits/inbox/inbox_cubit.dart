@@ -43,6 +43,9 @@ class InboxCubit({
   /// The profile shown, or null while the computer has no open profile.
   SesoriProfileSelection? _profile;
 
+  /// The items with a read or snooze change on its way to the bridge.
+  final Set<(SesoriInboxItemKind, String)> _changingItems = {};
+
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
@@ -96,7 +99,7 @@ class InboxCubit({
   }
 
   /// Loads the next slice of [section]'s settled items, below the ones shown.
-  Future<void> showOlder({required InboxSettledSection section}) async {
+  Future<void> showOlder({required InboxPagedSection section}) async {
     final profile = _profile;
     final current = state;
     if (profile == null || current is! InboxLoaded) return;
@@ -116,7 +119,7 @@ class InboxCubit({
     // The slice, added to the list it continues; null when it failed.
     InboxLoaded Function(InboxLoaded loaded)? append;
     switch (section) {
-      case InboxSettledSection.answeredPages:
+      case InboxPagedSection.answeredPages:
         switch (await _inboxRepository.loadOlderPages(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
@@ -130,9 +133,7 @@ class InboxCubit({
           case ErrorResponse(:final error):
             logw("Could not load older settled pages of Sesori profile $profileId", error);
         }
-      case InboxSettledSection.snoozed:
-        return;
-      case InboxSettledSection.closedTodos:
+      case InboxPagedSection.closedTodos:
         switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
@@ -481,9 +482,8 @@ class InboxCubit({
   }
 
   /// The user marked [item] unread: here at once, and on every surface once
-  /// the bridge has it. False when the bridge did not take it; the list then
-  /// shows what the bridge has.
-  Future<bool> markUnread({required InboxOpenItem item}) => _changeItem(
+  /// the bridge has it.
+  Future<InboxItemChangeResult> markUnread({required InboxOpenItem item}) => _changeItem(
     item: item,
     changePage: (page) => page.copyWith(readAt: null),
     changeTodo: (todo) => todo.copyWith(readAt: null),
@@ -492,8 +492,8 @@ class InboxCubit({
   );
 
   /// The user put [item] away until [choice]'s time, when the bridge brings
-  /// it back unread. False when the bridge did not take it.
-  Future<bool> snooze({required InboxOpenItem item, required InboxSnoozeChoice choice}) {
+  /// it back unread.
+  Future<InboxItemChangeResult> snooze({required InboxOpenItem item, required InboxSnoozeChoice choice}) {
     final until = choice.until(now: _clock());
     return _changeItem(
       item: item,
@@ -504,31 +504,45 @@ class InboxCubit({
     );
   }
 
-  /// Shows [item] changed at once, then sends the change. A failed send
+  /// Shows the item changed at once, then sends the change. A failed send
   /// puts the item back as it was, unless it changed again since or another
-  /// profile shows, and reloads what the bridge has.
-  Future<bool> _changeItem({
+  /// profile shows, and reloads what the bridge has. An item no longer
+  /// waiting, or with a change still on its way, is left alone.
+  Future<InboxItemChangeResult> _changeItem({
     required InboxOpenItem item,
     required SesoriInboxPage Function(SesoriInboxPage page) changePage,
     required SesoriInboxTodo Function(SesoriInboxTodo todo) changeTodo,
     required Future<ApiResponse<SuccessEmptyResponse>> Function() send,
     required String action,
   }) async {
-    final profileId = _profile?.profileId;
-    final changed = switch (item) {
-      InboxOpenPage(:final page) => InboxOpenPage(page: changePage(page)),
-      InboxOpenTodo(:final todo) => InboxOpenTodo(todo: changeTodo(todo)),
+    final shown = switch (state) {
+      final InboxLoaded loaded => loaded.waitingItem(kind: item.kind, id: item.id),
+      InboxLoading() || InboxLoadFailed() => null,
     };
-    _replaceItem(from: item, to: changed);
-    switch (await send()) {
-      case SuccessResponse():
-        return true;
-      case ErrorResponse(:final error):
-        logw("Could not $action", error);
-        if (isClosed) return false;
-        if (_profile?.profileId == profileId) _replaceItem(from: changed, to: item);
-        unawaited(_load());
-        return false;
+    if (shown == null) return InboxItemChangeResult.gone;
+    // ponytail: one change per item at a time, so two failed changes can't
+    // roll back over each other; queue them if users hit this.
+    final key = (item.kind, item.id);
+    if (!_changingItems.add(key)) return InboxItemChangeResult.busy;
+    try {
+      final profileId = _profile?.profileId;
+      final changed = switch (shown) {
+        InboxOpenPage(:final page) => InboxOpenPage(page: changePage(page)),
+        InboxOpenTodo(:final todo) => InboxOpenTodo(todo: changeTodo(todo)),
+      };
+      _replaceItem(from: shown, to: changed);
+      switch (await send()) {
+        case SuccessResponse():
+          return InboxItemChangeResult.sent;
+        case ErrorResponse(:final error):
+          logw("Could not $action", error);
+          if (isClosed) return InboxItemChangeResult.failed;
+          if (_profile?.profileId == profileId) _replaceItem(from: changed, to: shown);
+          unawaited(_load());
+          return InboxItemChangeResult.failed;
+      }
+    } finally {
+      _changingItems.remove(key);
     }
   }
 
@@ -689,21 +703,18 @@ int? _pageSettledAt({required SesoriInboxPageState state}) => switch (state) {
   SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
 };
 
-InboxOlder _olderOf({required InboxLoaded loaded, required InboxSettledSection section}) => switch (section) {
-  InboxSettledSection.answeredPages => loaded.olderPages,
-  InboxSettledSection.closedTodos => loaded.olderTodos,
-  // Every snoozed item comes with the waiting ones.
-  InboxSettledSection.snoozed => const InboxOlder.none(),
+InboxOlder _olderOf({required InboxLoaded loaded, required InboxPagedSection section}) => switch (section) {
+  InboxPagedSection.answeredPages => loaded.olderPages,
+  InboxPagedSection.closedTodos => loaded.olderTodos,
 };
 
 InboxLoaded _withOlder({
   required InboxLoaded loaded,
-  required InboxSettledSection section,
+  required InboxPagedSection section,
   required InboxOlder older,
 }) => switch (section) {
-  InboxSettledSection.answeredPages => loaded.copyWith(olderPages: older),
-  InboxSettledSection.closedTodos => loaded.copyWith(olderTodos: older),
-  InboxSettledSection.snoozed => loaded,
+  InboxPagedSection.answeredPages => loaded.copyWith(olderPages: older),
+  InboxPagedSection.closedTodos => loaded.copyWith(olderTodos: older),
 };
 
 /// When a To-do in [state] was settled, or null while it is open or its

@@ -422,7 +422,7 @@ class const _InboxItems({
             onTap: () => onOpenPage(page: page),
           ),
         ),
-        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.answeredPages),
+        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.answeredPages),
         _ClosedHeadingEntry(:final count, :final expanded) => _SettledHeading(
           heading: loc.sesoriTodosHistory(count),
           section: InboxSettledSection.closedTodos,
@@ -438,7 +438,7 @@ class const _InboxItems({
             onTap: () => onOpenTodo(todo: todo),
           ),
         ),
-        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.closedTodos),
+        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.closedTodos),
       },
     );
   }
@@ -531,7 +531,7 @@ class const _SettledRow({
 
 /// Below a settled list that continues: Show older loads the next slice, with
 /// a spinner while it comes and Try again after it failed.
-class const _ShowOlder({required final InboxOlder older, required final InboxSettledSection section})
+class const _ShowOlder({required final InboxOlder older, required final InboxPagedSection section})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

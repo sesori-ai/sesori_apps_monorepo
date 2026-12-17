@@ -36,6 +36,9 @@ class const SesoriInboxItemMenu({
   List<PregoMenuEntry> _entries({required BuildContext context}) {
     final loc = context.loc;
     final cubit = context.read<InboxCubit>();
+    // Taken while the row is up: the menu outlives a row another device
+    // settles while it is open, and the cubit then turns the tap away.
+    final presenter = PregoPopupAlertPresenter.of(context);
     final now = DateTime.now();
     final time = _clockTime();
     return [
@@ -49,7 +52,8 @@ class const SesoriInboxItemMenu({
           isSelected: false,
           shortcutLabel: null,
           onTap: () => _send(
-            context: context,
+            loc: loc,
+            presenter: presenter,
             change: cubit.markUnread(item: item),
           ),
         ),
@@ -76,20 +80,29 @@ class const SesoriInboxItemMenu({
           isSelected: false,
           shortcutLabel: null,
           onTap: () => _send(
-            context: context,
+            loc: loc,
+            presenter: presenter,
             change: cubit.snooze(item: item, choice: choice),
           ),
         ),
     ];
   }
 
-  /// Says so when the bridge did not take the change; the row is back as it was.
-  void _send({required BuildContext context, required Future<bool> change}) {
-    final presenter = PregoPopupAlertPresenter.of(context);
-    final failed = context.loc.sesoriInboxItemChangeFailed;
+  /// Answers a change that was not made: the row shows as before.
+  void _send({
+    required AppLocalizations loc,
+    required PregoPopupAlertPresenter presenter,
+    required Future<InboxItemChangeResult> change,
+  }) {
     unawaited(
-      change.then((sent) {
-        if (!sent) presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+      change.then((result) {
+        final message = switch (result) {
+          InboxItemChangeResult.sent => null,
+          InboxItemChangeResult.failed => loc.sesoriInboxItemChangeFailed,
+          InboxItemChangeResult.busy => loc.sesoriInboxItemChangeBusy,
+          InboxItemChangeResult.gone => loc.sesoriInboxItemGone,
+        };
+        if (message != null) presenter.show(title: message, variant: PregoPopupAlertsNotificationsVariant.error);
       }),
     );
   }

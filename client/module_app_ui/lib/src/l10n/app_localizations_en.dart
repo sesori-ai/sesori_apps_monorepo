@@ -5325,6 +5325,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxItemChangeFailed => 'Couldn\'t reach your computer. Try again.';
 
   @override
+  String get sesoriInboxItemChangeBusy => 'Still saving your last change to this. Try again in a moment.';
+
+  @override
+  String get sesoriInboxItemGone => 'This is no longer waiting in your Inbox.';
+
+  @override
   String get sesoriApprovalsHeading => 'Waiting for your approval';
 
   @override

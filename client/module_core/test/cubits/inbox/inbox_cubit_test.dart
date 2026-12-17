@@ -921,7 +921,7 @@ void main() {
       await pumpEventQueue();
       final page = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "normal-old");
 
-      expect(await cubit.markUnread(item: page), isTrue);
+      expect(await cubit.markUnread(item: page), InboxItemChangeResult.sent);
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "normal-old")), isTrue);
       verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.page, id: "normal-old", read: false)).called(1);
@@ -932,7 +932,7 @@ void main() {
       await pumpEventQueue();
       final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
 
-      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.tomorrow), isTrue);
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.tomorrow), InboxItemChangeResult.sent);
       final loaded = cubit.state as InboxLoaded;
       expect(ids(loaded.openItems), ["high", "normal-old"]);
       expect(ids(loaded.snoozedItems), ["snoozed", "read"]);
@@ -953,9 +953,42 @@ void main() {
       await pumpEventQueue();
       final item = (cubit.state as InboxLoaded).openItems.first;
 
-      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), isFalse);
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.failed);
       await pumpEventQueue();
       expect(ids((cubit.state as InboxLoaded).openItems), ["high", "normal-old", "read"]);
+    });
+
+    test("a second change to an item waits for the first to settle, and a gone item is left alone", () async {
+      final pending = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) => pending.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      final first = cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour);
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
+      verifyNever(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      );
+      pending.complete(ApiResponse.success(const SuccessEmptyResponse()));
+      expect(await first, InboxItemChangeResult.sent);
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.sent);
+
+      final gone = InboxOpenTodo(todo: _high);
+      inboxes["main"] = completeInbox(pages: [readPage], todos: [read, snoozed]).copyWith(unread: 1);
+      await cubit.refresh();
+      expect(await cubit.markUnread(item: gone), InboxItemChangeResult.gone);
+      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
     });
 
     test("a failed mark unread with a failed reload shows the item read again", () async {
@@ -973,7 +1006,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
 
-      expect(await cubit.markUnread(item: item), isFalse);
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.failed);
       await pumpEventQueue();
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "read")), isFalse);
@@ -1064,7 +1097,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+      unawaited(cubit.showOlder(section: InboxPagedSection.answeredPages));
       expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.loading(cursor: "pages-1"));
       pages.complete(ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)));
       await pumpEventQueue();
@@ -1072,7 +1105,7 @@ void main() {
       expect(loaded.answeredPages, [_answered, older]);
       expect(loaded.olderPages, const InboxOlder.none());
 
-      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      await cubit.showOlder(section: InboxPagedSection.closedTodos);
       loaded = cubit.state as InboxLoaded;
       expect(loaded.settledTodos, [_settled]);
       expect(loaded.olderTodos, const InboxOlder.failed(cursor: "todos-1"));
@@ -1080,7 +1113,7 @@ void main() {
       when(() => inboxRepository.loadOlderTodos(profileId: "main", before: "todos-1")).thenAnswer(
         (_) async => ApiResponse.success(SesoriInboxSettledTodos(todos: [oldest], older: "todos-2")),
       );
-      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      await cubit.showOlder(section: InboxPagedSection.closedTodos);
       loaded = cubit.state as InboxLoaded;
       expect(loaded.settledTodos, [_settled, oldest]);
       expect(loaded.olderTodos, const InboxOlder.available(cursor: "todos-2"));
@@ -1092,7 +1125,7 @@ void main() {
       );
       final cubit = createCubit();
       await pumpEventQueue();
-      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      await cubit.showOlder(section: InboxPagedSection.answeredPages);
 
       final justSettled = _normalOld.copyWith(
         state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 9),
@@ -1129,7 +1162,7 @@ void main() {
       );
       final cubit = createCubit();
       await pumpEventQueue();
-      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      await cubit.showOlder(section: InboxPagedSection.answeredPages);
       expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.none());
 
       // More than a slice settled while away: the newest slice no longer reaches the shown ones.
@@ -1190,7 +1223,7 @@ void main() {
       ).thenAnswer((_) => pages.future);
       final cubit = createCubit();
       await pumpEventQueue();
-      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+      unawaited(cubit.showOlder(section: InboxPagedSection.answeredPages));
 
       computer.add(_ready(profile: _work));
       await pumpEventQueue();

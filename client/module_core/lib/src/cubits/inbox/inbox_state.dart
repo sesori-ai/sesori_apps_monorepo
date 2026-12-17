@@ -59,6 +59,20 @@ extension InboxLoadedTodos on InboxLoaded {
   /// back from a snooze.
   bool isUnread({required InboxOpenItem item}) => tracksRead && item.readAt == null && item.snoozedUntil == null;
 
+  /// The waiting page or To-do [id] as shown, or null when it no longer
+  /// waits. Approvals count: they wait too.
+  InboxOpenItem? waitingItem({required SesoriInboxItemKind kind, required String id}) => switch (kind) {
+    SesoriInboxItemKind.page => [
+      for (final page in waitingPages)
+        if (page.page.id == id) InboxOpenPage(page: page),
+    ].firstOrNull,
+    SesoriInboxItemKind.todo => [
+      for (final todo in openTodos)
+        if (todo.id == id) InboxOpenTodo(todo: todo),
+    ].firstOrNull,
+    SesoriInboxItemKind.unknown => null,
+  };
+
   /// The To-do [id], open or recently settled, or null when neither list has it.
   SesoriInboxTodo? todoById({required String id}) =>
       [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
@@ -201,4 +215,19 @@ enum TodoRefineResult() {
   /// The computer could not be reached, or answered in a way this app
   /// doesn't know; the To-do is marked failed.
   failed,
+}
+
+/// How a read or snooze change from the Inbox went.
+enum InboxItemChangeResult() {
+  /// The bridge took it.
+  sent,
+
+  /// The bridge could not be reached or refused it; the item shows as before.
+  failed,
+
+  /// Another change to the item is still on its way; this one was not sent.
+  busy,
+
+  /// The item no longer waits, such as after another device settled it.
+  gone,
 }
