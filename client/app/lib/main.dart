@@ -45,6 +45,16 @@ void _configureFirebaseSdk({
 
   if (supportsCrashlytics) {
     final crashlytics = getIt<FirebaseCrashlytics>();
+    if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
+      // The debug manifest flag only covers a fresh install: Android Crashlytics prefers the
+      // collection value it stored earlier (FlutterFire wrote `true` on older debug builds), so
+      // overwrite it here to keep Crashlytics and Firebase Sessions off for upgraded installs too.
+      unawaited(
+        crashlytics.setCrashlyticsCollectionEnabled(false).catchError((Object error, StackTrace stackTrace) {
+          logw("Failed to turn off Crashlytics collection for a debug build", error, stackTrace);
+        }),
+      );
+    }
     FlutterError.onError = (details) {
       unawaited(crashlytics.recordFlutterFatalError(details));
     };
