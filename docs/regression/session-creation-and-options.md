@@ -165,7 +165,8 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   and a Mode row naming the selected agent. The Mode row shows only outside Sesori's chat and only when the harness
   lists more than one selectable agent (Claude, Codex, Copilot, Cursor and OMP list only their default mode; OpenCode
   lists its real agents); `SessionDetailCubit` offers no selectable agents in a Sesori profile's orchestrator chat,
-  which runs as the harness's default agent. The Mode row opens the agent list from the tune control, and its pick
+  which runs as the harness's default agent, and none until Sesori's profiles tell which chat this is, so Sesori's chat
+  never flashes Mode while they load. The Mode row opens the agent list from the tune control, and its pick
   applies to the next prompt. The control's screen-reader label is "Model and mode", or "Model" with no Mode row.
   While a launch's options are still committed (before its session loads), a tap on the tune control says so instead
   of opening the menu. A released mode name such as Plan that still arrives is honoured by the plugin.

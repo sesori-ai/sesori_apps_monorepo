@@ -52,6 +52,7 @@ import "../services/file_reference_open_service.dart";
 import "../services/founder_call_service.dart";
 import "../services/message_composer_restore_service.dart";
 import "../services/models/catalog_rescan_state.dart";
+import "../services/models/sesori_chat_match.dart";
 import "../services/models/session_activity_info.dart";
 import "../services/new_session_selection_tracker.dart";
 import "../services/plugin_management_service.dart";
@@ -163,7 +164,9 @@ class MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
 MockSesoriAgentsService stubbedSesoriAgentsService() {
   final mock = MockSesoriAgentsService();
   when(() => mock.accountSwitchAgentOf(sessionId: any(named: "sessionId"))).thenAnswer((_) => Stream.value(null));
-  when(() => mock.isOrchestratorChat(sessionId: any(named: "sessionId"))).thenAnswer((_) => Stream.value(false));
+  when(
+    () => mock.sesoriChatMatch(sessionId: any(named: "sessionId")),
+  ).thenAnswer((_) => Stream.value(SesoriChatMatch.otherSession));
   return mock;
 }
 

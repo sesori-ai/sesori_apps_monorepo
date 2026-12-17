@@ -230,6 +230,8 @@ SessionDetailLoaded _loadedState({
     isRefreshing: false,
     cannotContinueMessage: null,
     namesCommandInvocations: false,
+    // A regular session, as Sesori's profiles tell once they load.
+    sesoriChatMatch: SesoriChatMatch.otherSession,
   );
 }
 
@@ -1691,6 +1693,44 @@ void main() {
       ),
     ).called(1);
     expect(find.byType(ModelPicker), findsNothing);
+  });
+
+  testWidgets("the options menu has no Mode row until Sesori's profiles tell this is not Sesori's chat", (
+    tester,
+  ) async {
+    final unknown = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
+      availableAgents: [
+        testAgentInfo(),
+        testAgentInfo().copyWith(name: "planner"),
+      ],
+      sesoriChatMatch: SesoriChatMatch.unknown,
+    );
+    final known = unknown.copyWith(sesoriChatMatch: SesoriChatMatch.otherSession);
+    final controller = StreamController<SessionDetailState>.broadcast();
+    addTearDown(controller.close);
+    when(() => cubit.state).thenReturn(unknown);
+    when(() => cubit.stream).thenAnswer((_) => controller.stream);
+    final tune = find.byIcon(TablerRegular.adjustments_horizontal);
+    final modelRow = find.byKey(AgentModelButtons.modelRowKey);
+    final modeRow = find.byKey(AgentModelButtons.modeRowKey);
+
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    await tester.tap(tune);
+    await tester.pumpAndSettle();
+    expect(modelRow, findsOneWidget);
+    expect(modeRow, findsNothing);
+    Navigator.of(tester.element(modelRow)).pop();
+    await tester.pumpAndSettle();
+
+    when(() => cubit.state).thenReturn(known);
+    controller.add(known);
+    await tester.pumpAndSettle();
+    await tester.tap(tune);
+    await tester.pumpAndSettle();
+
+    expect(modelRow, findsOneWidget);
+    expect(modeRow, findsOneWidget);
   });
 
   testWidgets("a level the cubit applies updates the options' Model row", (tester) async {

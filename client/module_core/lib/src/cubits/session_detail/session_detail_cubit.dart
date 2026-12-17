@@ -49,6 +49,7 @@ import "../../services/feedback_prompt_service.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/message_composer_restore_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
+import "../../services/models/sesori_chat_match.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/plugin_management_service.dart";
 import "../../services/product_analytics_service.dart";
@@ -179,7 +180,7 @@ class SessionDetailCubit(
 
   /// Whether this is a Sesori profile's orchestrator chat, whose composer
   /// offers no Mode choice.
-  bool _isOrchestratorChat = false;
+  SesoriChatMatch _sesoriChatMatch = SesoriChatMatch.unknown;
 
   /// Set while an account switch awaits the bridge.
   bool _switchingAccount = false;
@@ -379,7 +380,7 @@ class SessionDetailCubit(
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
       ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
       ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent))
-      ..add(_agentsService.isOrchestratorChat(sessionId: _sessionId).listen(_onOrchestratorChat));
+      ..add(_agentsService.sesoriChatMatch(sessionId: _sessionId).listen(_onSesoriChatMatch));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
   }
@@ -390,9 +391,9 @@ class SessionDetailCubit(
     if (state case final SessionDetailLoaded current) emit(current);
   }
 
-  void _onOrchestratorChat(bool isOrchestratorChat) {
-    if (isClosed || isOrchestratorChat == _isOrchestratorChat) return;
-    _isOrchestratorChat = isOrchestratorChat;
+  void _onSesoriChatMatch(SesoriChatMatch match) {
+    if (isClosed || match == _sesoriChatMatch) return;
+    _sesoriChatMatch = match;
     if (state case final SessionDetailLoaded current) emit(current);
   }
 
@@ -448,13 +449,13 @@ class SessionDetailCubit(
           account: _accountOf(session: next.session),
           accountChoices: _accountChoices(session: next.session),
           computerAccountEmail: _computerAccountEmail(session: next.session),
-          isOrchestratorChat: _isOrchestratorChat,
+          sesoriChatMatch: _sesoriChatMatch,
         ),
       SessionDetailLoaded(:final session) => next.copyWith(
         account: _accountOf(session: session),
         accountChoices: _accountChoices(session: session),
         computerAccountEmail: _computerAccountEmail(session: session),
-        isOrchestratorChat: _isOrchestratorChat,
+        sesoriChatMatch: _sesoriChatMatch,
       ),
       _ => next,
     };
