@@ -70,8 +70,11 @@ class const SesoriChatPlaceholder({
             ],
           ),
         ),
+        // Side insets are left to the page, as the live composer leaves them.
         SafeArea(
           top: false,
+          left: false,
+          right: false,
           minimum: const EdgeInsets.only(bottom: PregoSpacing.lg),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: composerWidth),
