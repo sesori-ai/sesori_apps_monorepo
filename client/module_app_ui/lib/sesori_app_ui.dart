@@ -19,6 +19,7 @@ export "src/features/sesori/sesori_agent_links.dart";
 export "src/features/sesori/sesori_agent_parts.dart" show sesoriName;
 export "src/features/sesori/sesori_agent_view.dart";
 export "src/features/sesori/sesori_agents_view.dart";
+export "src/features/sesori/sesori_ai_sheet.dart" show SesoriAiCurrent, SesoriHarnessSwitch, showSesoriAiSheet;
 export "src/features/sesori/sesori_calendar_view.dart";
 export "src/features/sesori/sesori_chat_actions.dart";
 export "src/features/sesori/sesori_chat_placeholder.dart";

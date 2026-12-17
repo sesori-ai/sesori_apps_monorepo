@@ -44,7 +44,23 @@ Future<void> switchSesoriAccount({
   );
   // The current account needs no switch: the chooser just closes.
   if (picked == null || picked.account?.id == currentAccountId) return;
-  final reason = switch (await setAccount(accountId: picked.account?.id)) {
+  showSesoriAccountSwitchOutcome(
+    presenter: presenter,
+    loc: loc,
+    outcome: await setAccount(accountId: picked.account?.id),
+    accountText: sesoriAccountText(loc: loc, pluginId: pluginId, account: picked.account),
+  );
+}
+
+/// Says through [presenter] how a switch to the account named [accountText]
+/// went: that it took, or why it did not.
+void showSesoriAccountSwitchOutcome({
+  required PregoPopupAlertPresenter presenter,
+  required AppLocalizations loc,
+  required AgentAccountSwitchOutcome outcome,
+  required String accountText,
+}) {
+  final reason = switch (outcome) {
     AgentAccountSwitchOutcome.done => null,
     AgentAccountSwitchOutcome.busy => loc.sesoriAgentAccountBusy,
     AgentAccountSwitchOutcome.notFound => loc.sesoriAgentAccountNotFound,
@@ -56,9 +72,7 @@ Future<void> switchSesoriAccount({
   };
   if (reason == null) {
     presenter.show(
-      title: loc.sesoriAgentAccountSet(
-        sesoriAccountText(loc: loc, pluginId: pluginId, account: picked.account),
-      ),
+      title: loc.sesoriAgentAccountSet(accountText),
       variant: PregoPopupAlertsNotificationsVariant.success,
     );
     return;
