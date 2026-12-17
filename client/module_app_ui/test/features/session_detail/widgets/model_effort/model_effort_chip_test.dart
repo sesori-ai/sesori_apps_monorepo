@@ -1,4 +1,4 @@
-import "package:flutter/services.dart" show LogicalKeyboardKey, SystemChannels;
+import "package:flutter/services.dart" show SystemChannels;
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -120,14 +120,25 @@ List<String> _recordHaptics(WidgetTester tester) {
 }
 
 const _openHaptic = "HapticFeedbackType.lightImpact";
-const _slideHaptic = "HapticFeedbackType.selectionClick";
 
-/// The geometry the picker lays out over the whole screen from the chip.
+/// The composer's tune control, which the options menu and the orbits open from.
+final _tune = find.byIcon(TablerRegular.adjustments_horizontal);
+
+/// Opens the orbits through the options menu's Model row.
+Future<void> _openOrbits(WidgetTester tester) async {
+  await tester.tap(_tune);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(AgentModelButtons.modelRowKey));
+  await tester.pumpAndSettle();
+}
+
+/// The geometry the picker lays out over the whole screen from the tune
+/// control.
 OrbitGeometry _geometry(WidgetTester tester, {required ModelOrbits orbits}) {
-  final chip = tester.getRect(find.byType(ModelEffortChip));
+  final tune = tester.getRect(find.bySemanticsLabel("Model"));
   return OrbitGeometry(
     orbits: orbits,
-    origin: Offset(chip.left + chip.height / 2, chip.center.dy),
+    origin: Offset(tune.left + tune.height / 2, tune.center.dy),
     size: _screen,
     fastToggleRect: null,
     accountRect: null,
@@ -141,331 +152,222 @@ void main() {
   final chip = find.byType(ModelEffortChip);
   final picker = find.byType(OrbitsPicker);
 
-  testWidgets("an orbit catalog on touch shows the chip in place of the model, effort and fast pills", (tester) async {
-    await _pump(tester, orbits: orbits);
+  group("from the options menu", () {
+    testWidgets("an orbit catalog on touch opens the orbits from the Model row, and a tap picks", (tester) async {
+      final picks = await _pump(tester, orbits: orbits);
+      final geometry = _geometry(tester, orbits: orbits);
 
-    expect(chip, findsOneWidget);
-    expect(find.byType(PregoPickerButton), findsNothing);
-    // As tall as the row's other touch pills, so the row does not jump.
-    expect(tester.getSize(chip).height, 36);
+      await _openOrbits(tester);
+      expect(picker, findsOneWidget);
+
+      await tester.tapAt(geometry.dotCenter(ringIndex: 2, levelIndex: 0));
+      await tester.pumpAndSettle();
+
+      expect(picks, [(providerID: "anthropic", modelID: "sonnet", variant: const SessionVariant(id: "low"))]);
+      expect(picker, findsNothing);
+    });
+
+    testWidgets("the orbits answer with one haptic as they open", (tester) async {
+      await _pump(tester, orbits: orbits);
+      final haptics = _recordHaptics(tester);
+
+      await _openOrbits(tester);
+
+      expect(picker, findsOneWidget);
+      expect(haptics, [_openHaptic]);
+    });
+
+    testWidgets("a press on the open orbits slides to a level and picks on release", (tester) async {
+      final picks = await _pump(tester, orbits: orbits);
+      final geometry = _geometry(tester, orbits: orbits);
+      await _openOrbits(tester);
+
+      final gesture = await tester.startGesture(geometry.dotCenter(ringIndex: 2, levelIndex: 1));
+      await tester.pump();
+      await gesture.moveTo(geometry.dotCenter(ringIndex: 0, levelIndex: 3));
+      await tester.pump();
+      expect(picks, isEmpty);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(picks, [(providerID: "anthropic", modelID: "fable", variant: const SessionVariant(id: "xhigh"))]);
+      expect(picker, findsNothing);
+    });
+
+    testWidgets("under a pointer the Model row opens the model list, never the orbits", (tester) async {
+      await _pump(tester, orbits: orbits, mode: PregoInteractionMode.pointer);
+
+      await _openOrbits(tester);
+
+      expect(picker, findsNothing);
+      expect(find.byType(ModelPicker), findsOneWidget);
+    });
+
+    testWidgets("All models closes the orbits and opens the model list", (tester) async {
+      await _pump(tester, orbits: orbits);
+      final geometry = _geometry(tester, orbits: orbits);
+
+      await _openOrbits(tester);
+      await tester.tapAt(geometry.allModelsCenter);
+      await tester.pumpAndSettle();
+
+      expect(picker, findsNothing);
+      expect(find.byType(ModelPicker), findsOneWidget);
+      // Every model, not one per family.
+      expect(find.descendant(of: find.byType(ModelPicker), matching: find.text("Opus 4.1")), findsOneWidget);
+    });
+
+    testWidgets("All models sets the effort too: a level commits model and level and closes", (tester) async {
+      final picks = await _pump(tester, orbits: orbits);
+      final geometry = _geometry(tester, orbits: orbits);
+      await _openOrbits(tester);
+      await tester.tapAt(geometry.allModelsCenter);
+      await tester.pumpAndSettle();
+
+      final strip = find.byType(ModelLevelStrip);
+      expect(strip, findsOneWidget);
+      await tester.tap(find.descendant(of: strip, matching: find.text("Low")));
+      await tester.pumpAndSettle();
+
+      expect(picks, [(providerID: "anthropic", modelID: "opus", variant: const SessionVariant(id: "low"))]);
+      expect(find.byType(ModelPicker), findsNothing);
+    });
+
+    testWidgets("a catalog without orbits lists one model per family until a search", (tester) async {
+      await _pump(tester, orbits: null);
+
+      await _openOrbits(tester);
+
+      expect(picker, findsNothing);
+      expect(find.byType(ModelPicker), findsOneWidget);
+      expect(find.descendant(of: find.byType(ModelPicker), matching: find.text("Opus 4.1")), findsNothing);
+    });
+
+    testWidgets("an orbit catalog keeps the fast-mode pill in the strip", (tester) async {
+      await _pump(tester, orbits: orbits, fastModeControl: FastModeControl.on);
+
+      expect(find.bySemanticsLabel("Fast mode"), findsOneWidget);
+      expect(chip, findsNothing);
+    });
   });
 
-  testWidgets("the chip leads the row and everything else on it sits at the end", (tester) async {
-    const status = Key("status");
-    await _pump(
-      tester,
-      // A short label: the test font draws every glyph a full em wide.
-      orbits: orbits.copyWith(current: haiku, currentLevel: null),
-      agents: const [
-        AgentInfo(name: "build", description: null, model: null, mode: AgentMode.all),
-        AgentInfo(name: "plan", description: null, model: null, mode: AgentMode.all),
-      ],
-      trailing: const [SizedBox.square(key: status, dimension: 36)],
-    );
-    final row = tester.getRect(find.byType(AgentModelButtons));
-    final agent = tester.getRect(find.byType(PregoPickerButton));
-
-    expect(tester.getRect(chip).left, row.left);
-    expect(tester.getRect(find.byKey(status)).right, row.right);
-    expect(agent.right, tester.getRect(find.byKey(status)).left - 8);
-    // The agent pill hugs its label, leaving the gap after the chip open.
-    expect(agent.left - tester.getRect(chip).right, greaterThan(40));
-  });
-
-  testWidgets("under a pointer an orbit catalog reads model and level in one pill", (tester) async {
-    await _pump(tester, orbits: orbits, mode: PregoInteractionMode.pointer);
-
-    expect(chip, findsNothing);
-    expect(find.byType(PregoPickerButton), findsOneWidget);
-    expect(find.widgetWithText(PregoPickerButton, "Opus 5.5 · High"), findsOneWidget);
-  });
-
-  testWidgets("a catalog without orbits gets the same chip on touch, beside its fast pill", (tester) async {
-    await _pump(tester, orbits: null);
-
-    expect(chip, findsOneWidget);
-    expect(find.descendant(of: chip, matching: find.text(" · High")), findsOneWidget);
-    expect(find.byType(PregoPickerButton), findsNothing);
-    expect(find.bySemanticsLabel("Fast mode"), findsOneWidget);
-  });
-
-  testWidgets("read-only keeps the chip in place without opening the picker", (tester) async {
-    await _pump(tester, orbits: orbits);
-    final live = tester.getRect(chip);
-
-    await _pump(tester, orbits: orbits, readOnly: true);
-    expect(tester.getRect(chip), live);
-
-    await tester.tap(chip, warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(picker, findsNothing);
-  });
-
-  testWidgets("one press on the chip slides on into the picker and picks model and effort", (tester) async {
-    final picks = await _pump(tester, orbits: orbits);
-    final geometry = _geometry(tester, orbits: orbits);
-
-    final gesture = await tester.startGesture(tester.getRect(chip).centerLeft + const Offset(18, 0));
-    await tester.pumpAndSettle();
-    expect(picker, findsOneWidget);
-
-    await gesture.moveTo(geometry.dotCenter(ringIndex: 2, levelIndex: 1));
-    await tester.pump();
-    await gesture.moveTo(geometry.dotCenter(ringIndex: 0, levelIndex: 3));
-    await tester.pump();
-    expect(picks, isEmpty);
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    expect(picks, [(providerID: "anthropic", modelID: "fable", variant: const SessionVariant(id: "xhigh"))]);
-    expect(picker, findsNothing);
-  });
-
-  testWidgets("a press on the chip answers with one haptic as the picker opens", (tester) async {
-    // A long name stretches the chip into the innermost ring's last patch, so
-    // a press on its far end lands on a dot without having slid there.
-    final long = opus.copyWith(name: "Opus 5.5 with the 1M context window");
-    final wide = orbits.copyWith(rings: [fable, long, sonnet, haiku], current: long);
-    await _pump(tester, orbits: wide);
-    final haptics = _recordHaptics(tester);
-    final geometry = _geometry(tester, orbits: wide);
-
-    final end = tester.getRect(chip).topLeft + const Offset(160, 4);
-    expect(tester.getRect(chip).contains(end), isTrue);
-    expect(geometry.hitTest(end), isNotNull);
-    final gesture = await tester.startGesture(end);
-    await tester.pumpAndSettle();
-
-    expect(picker, findsOneWidget);
-    expect(haptics, [_openHaptic]);
-
-    await gesture.moveTo(geometry.dotCenter(ringIndex: 0, levelIndex: 3));
-    await tester.pump();
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    // A selection tick on reaching the dot, and a firmer one as it picks.
-    expect(haptics, [_openHaptic, _slideHaptic, _openHaptic]);
-  });
-
-  testWidgets("a key or a screen reader opening the chip answers with a haptic too", (tester) async {
-    await _pump(tester, orbits: orbits);
-    final haptics = _recordHaptics(tester);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(haptics, [_openHaptic]);
-
-    Navigator.of(tester.element(picker)).pop();
-    await tester.pumpAndSettle();
-    final semantics = tester.ensureSemantics();
-    tester.semantics.tap(find.semantics.byLabel(RegExp("Opus 5.5")));
-    await tester.pumpAndSettle();
-    semantics.dispose();
-
-    expect(picker, findsOneWidget);
-    expect(haptics, [_openHaptic, _openHaptic]);
-  });
-
-  testWidgets("a press slid off the rings and released cancels", (tester) async {
-    final picks = await _pump(tester, orbits: orbits);
-
-    final gesture = await tester.startGesture(tester.getCenter(chip));
-    await tester.pumpAndSettle();
-    await gesture.moveTo(const Offset(380, 20));
-    await tester.pump();
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    expect(picks, isEmpty);
-    expect(picker, findsNothing);
-  });
-
-  testWidgets("a tap on the chip opens the picker and leaves it open for a tap", (tester) async {
-    final picks = await _pump(tester, orbits: orbits);
-    final geometry = _geometry(tester, orbits: orbits);
-
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-    expect(picker, findsOneWidget);
-
-    await tester.tapAt(geometry.dotCenter(ringIndex: 2, levelIndex: 0));
-    await tester.pumpAndSettle();
-
-    expect(picks, [(providerID: "anthropic", modelID: "sonnet", variant: const SessionVariant(id: "low"))]);
-    expect(picker, findsNothing);
-  });
-
-  testWidgets("a hardware keyboard focuses the chip and Enter opens the picker", (tester) async {
-    await _pump(tester, orbits: orbits);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-
-    expect(picker, findsOneWidget);
-  });
-
-  testWidgets("All models closes the orbits and opens the model list", (tester) async {
-    await _pump(tester, orbits: orbits);
-    final geometry = _geometry(tester, orbits: orbits);
-
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-    await tester.tapAt(geometry.allModelsCenter);
-    await tester.pumpAndSettle();
-
-    expect(picker, findsNothing);
-    expect(find.byType(ModelPicker), findsOneWidget);
-    // Every model, not one per family.
-    expect(find.descendant(of: find.byType(ModelPicker), matching: find.text("Opus 4.1")), findsOneWidget);
-  });
-
-  testWidgets("All models sets the effort too: a level commits model and level and closes", (tester) async {
-    final picks = await _pump(tester, orbits: orbits);
-    final geometry = _geometry(tester, orbits: orbits);
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-    await tester.tapAt(geometry.allModelsCenter);
-    await tester.pumpAndSettle();
-
-    final strip = find.byType(ModelLevelStrip);
-    expect(strip, findsOneWidget);
-    await tester.tap(find.descendant(of: strip, matching: find.text("Low")));
-    await tester.pumpAndSettle();
-
-    expect(picks, [(providerID: "anthropic", modelID: "opus", variant: const SessionVariant(id: "low"))]);
-    expect(find.byType(ModelPicker), findsNothing);
-  });
-
-  testWidgets("the chip's list keeps one model per family until a search", (tester) async {
-    await _pump(tester, orbits: null);
-
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ModelPicker), findsOneWidget);
-    expect(find.descendant(of: find.byType(ModelPicker), matching: find.text("Opus 4.1")), findsNothing);
-  });
-
-  testWidgets("the chip reads the model and level, with a bolt only while fast", (tester) async {
-    final bolt = find.descendant(of: chip, matching: find.byIcon(TablerRegular.bolt));
-    final caret = find.descendant(of: chip, matching: find.byIcon(TablerRegular.selector));
-    await _pump(tester, orbits: orbits);
-
-    expect(find.descendant(of: chip, matching: find.text("Opus 5.5")), findsOneWidget);
-    expect(find.descendant(of: chip, matching: find.text(" · High")), findsOneWidget);
-    expect(bolt, findsNothing);
-    expect(caret, findsOneWidget);
-
-    await _pump(tester, orbits: orbits, fastModeControl: FastModeControl.on);
-    expect(bolt, findsOneWidget);
-
-    await _pump(tester, orbits: orbits.copyWith(current: haiku, currentLevel: null));
-    expect(find.descendant(of: chip, matching: find.text("Haiku 4.5")), findsOneWidget);
-    expect(find.descendant(of: chip, matching: find.textContaining("·")), findsNothing);
-
-    await _pump(tester, orbits: orbits.copyWith(currentLevel: EffortLevel.off));
-    expect(find.descendant(of: chip, matching: find.text(" · Off")), findsOneWidget);
-  });
-
-  testWidgets("read-only hides the caret in place", (tester) async {
-    double caretOpacity() =>
-        tester.widget<AnimatedOpacity>(find.descendant(of: chip, matching: find.byType(AnimatedOpacity))).opacity;
-    await _pump(tester, orbits: orbits);
-    expect(caretOpacity(), 1);
-
-    await _pump(tester, orbits: orbits, readOnly: true);
-    expect(caretOpacity(), 0);
-  });
-
-  testWidgets("the largest reader text on a narrow phone cuts both texts without overflowing", (tester) async {
-    const status = Key("status");
-    await _pump(
-      tester,
-      orbits: orbits.copyWith(currentLevel: EffortLevel.medium),
-      fastModeControl: FastModeControl.on,
-      screen: const Size(320, 700),
-      textScale: 3,
-      agents: const [
-        AgentInfo(name: "build", description: null, model: null, mode: AgentMode.all),
-        AgentInfo(name: "plan", description: null, model: null, mode: AgentMode.all),
-      ],
-      trailing: const [SizedBox.square(key: status, dimension: 36)],
-    );
-
-    expect(tester.takeException(), isNull);
-    final name = tester.getRect(find.descendant(of: chip, matching: find.text("Opus 5.5")));
-    final level = tester.getRect(find.descendant(of: chip, matching: find.text(" · Medium")));
-    // Both keep a share of the pill, and the pill stays clear of the agent pill.
-    expect(name.width, greaterThan(0));
-    expect(level.width, greaterThan(0));
-    expect(level.left, greaterThanOrEqualTo(name.right));
-    expect(tester.getRect(chip).right, lessThanOrEqualTo(tester.getRect(find.byType(PregoPickerButton)).left));
-  });
-
-  testWidgets("a cut label stays inside the chip while a change cross-fades", (tester) async {
-    Future<void> pumpChip(EffortLevel level) => tester.pumpWidget(
+  group("the chip", () {
+    Future<void> pumpChip(
+      WidgetTester tester, {
+      required String name,
+      required EffortLevel? level,
+      bool fast = false,
+      bool showsCaret = true,
+      double maxWidth = 393,
+      double textScale = 1,
+    }) => tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
-        home: Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: ModelEffortChip(
-              name: orbits.current.name,
-              level: level.wireId,
-              fast: false,
-              showsCaret: true,
-              surfaceStyle: PregoComposerSurfaceStyle.subtle,
+        home: MediaQuery(
+          data: MediaQueryData(size: const Size(393, 700), textScaler: TextScaler.linear(textScale)),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: ModelEffortChip(
+                name: name,
+                level: level?.wireId,
+                fast: fast,
+                showsCaret: showsCaret,
+                surfaceStyle: PregoComposerSurfaceStyle.subtle,
+              ),
             ),
           ),
         ),
       ),
     );
-    await pumpChip(EffortLevel.medium);
-    await pumpChip(EffortLevel.low);
-    await tester.pump(const Duration(milliseconds: 110));
 
-    final caret = tester.getRect(find.descendant(of: chip, matching: find.byIcon(TablerRegular.selector)));
-    final labels = find.descendant(of: chip, matching: find.byWidgetPredicate((widget) => widget is Text));
-    // The outgoing and the incoming face are both on screen.
-    expect(labels, findsNWidgets(4));
-    for (final label in labels.evaluate()) {
-      final rect = tester.getRect(find.byWidget(label.widget));
-      expect(rect.left, greaterThanOrEqualTo(tester.getRect(chip).left));
-      expect(rect.right, lessThanOrEqualTo(caret.left));
-    }
-  });
+    testWidgets("reads the model and level, with a bolt only while fast", (tester) async {
+      final bolt = find.descendant(of: chip, matching: find.byIcon(TablerRegular.bolt));
+      final caret = find.descendant(of: chip, matching: find.byIcon(TablerRegular.selector));
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high);
 
-  testWidgets("larger reader text grows the chip, at the pills' height", (tester) async {
-    await _pump(tester, orbits: orbits);
-    final standard = tester.getSize(chip).width;
+      expect(find.descendant(of: chip, matching: find.text("Opus 5.5")), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.text(" · High")), findsOneWidget);
+      expect(bolt, findsNothing);
+      expect(caret, findsOneWidget);
 
-    await _pump(tester, orbits: orbits, textScale: 1.3);
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high, fast: true);
+      expect(bolt, findsOneWidget);
 
-    expect(tester.getSize(chip).width, greaterThan(standard));
-    expect(tester.getSize(chip).height, 36);
-  });
+      await pumpChip(tester, name: "Haiku 4.5", level: null);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: chip, matching: find.text("Haiku 4.5")), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.textContaining("·")), findsNothing);
 
-  testWidgets("a new model eases the pill to its width rather than snapping", (tester) async {
-    await _pump(tester, orbits: orbits);
-    final before = tester.getSize(chip).width;
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.off);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: chip, matching: find.text(" · Off")), findsOneWidget);
+    });
 
-    await _pump(
-      tester,
-      orbits: orbits.copyWith(current: sonnet, currentLevel: EffortLevel.low),
-      settle: false,
-    );
-    await tester.pump(const Duration(milliseconds: 110));
-    final midway = tester.getSize(chip).width;
-    await tester.pumpAndSettle();
-    final after = tester.getSize(chip).width;
+    testWidgets("hides its caret in place", (tester) async {
+      double caretOpacity() =>
+          tester.widget<AnimatedOpacity>(find.descendant(of: chip, matching: find.byType(AnimatedOpacity))).opacity;
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high);
+      expect(caretOpacity(), 1);
 
-    expect(after, greaterThan(before));
-    expect(midway, inExclusiveRange(before, after));
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high, showsCaret: false);
+      await tester.pumpAndSettle();
+      expect(caretOpacity(), 0);
+    });
+
+    testWidgets("the largest reader text cuts both texts without overflowing", (tester) async {
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.medium, fast: true, maxWidth: 180, textScale: 3);
+
+      expect(tester.takeException(), isNull);
+      final name = tester.getRect(find.descendant(of: chip, matching: find.text("Opus 5.5")));
+      final level = tester.getRect(find.descendant(of: chip, matching: find.text(" · Medium")));
+      // Both keep a share of the pill.
+      expect(name.width, greaterThan(0));
+      expect(level.width, greaterThan(0));
+      expect(level.left, greaterThanOrEqualTo(name.right));
+      expect(tester.getRect(chip).right, lessThanOrEqualTo(180));
+    });
+
+    testWidgets("a cut label stays inside the chip while a change cross-fades", (tester) async {
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.medium, maxWidth: 150);
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.low, maxWidth: 150);
+      await tester.pump(const Duration(milliseconds: 110));
+
+      final caret = tester.getRect(find.descendant(of: chip, matching: find.byIcon(TablerRegular.selector)));
+      final labels = find.descendant(of: chip, matching: find.byWidgetPredicate((widget) => widget is Text));
+      // The outgoing and the incoming face are both on screen.
+      expect(labels, findsNWidgets(4));
+      for (final label in labels.evaluate()) {
+        final rect = tester.getRect(find.byWidget(label.widget));
+        expect(rect.left, greaterThanOrEqualTo(tester.getRect(chip).left));
+        expect(rect.right, lessThanOrEqualTo(caret.left));
+      }
+    });
+
+    testWidgets("larger reader text grows the chip, at the pills' height", (tester) async {
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high);
+      final standard = tester.getSize(chip).width;
+
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high, textScale: 1.3);
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(chip).width, greaterThan(standard));
+      expect(tester.getSize(chip).height, 36);
+    });
+
+    testWidgets("a new model eases the pill to its width rather than snapping", (tester) async {
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high);
+      final before = tester.getSize(chip).width;
+
+      await pumpChip(tester, name: "Sonnet 5", level: EffortLevel.medium);
+      await tester.pump(const Duration(milliseconds: 110));
+      final midway = tester.getSize(chip).width;
+      await tester.pumpAndSettle();
+      final after = tester.getSize(chip).width;
+
+      expect(after, greaterThan(before));
+      expect(midway, inExclusiveRange(before, after));
+    });
   });
 }

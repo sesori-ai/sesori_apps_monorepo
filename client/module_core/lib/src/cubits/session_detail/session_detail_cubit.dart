@@ -49,6 +49,7 @@ import "../../services/feedback_prompt_service.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/message_composer_restore_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
+import "../../services/models/sesori_chat_match.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/plugin_management_service.dart";
 import "../../services/product_analytics_service.dart";
@@ -176,6 +177,10 @@ class SessionDetailCubit(
   /// The orchestrator's agent id when this is its chat on a bridge that can
   /// switch its account; null for any other session or until that is known.
   String? _accountAgentId;
+
+  /// Whether this is a Sesori profile's orchestrator chat, whose composer
+  /// offers no Mode choice.
+  SesoriChatMatch _sesoriChatMatch = SesoriChatMatch.unknown;
 
   /// Set while an account switch awaits the bridge.
   bool _switchingAccount = false;
@@ -374,7 +379,8 @@ class SessionDetailCubit(
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
       ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
-      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent));
+      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent))
+      ..add(_agentsService.sesoriChatMatch(sessionId: _sessionId).listen(_onSesoriChatMatch));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
   }
@@ -382,6 +388,12 @@ class SessionDetailCubit(
   void _onAccountSwitchAgent(String? agentId) {
     if (isClosed || agentId == _accountAgentId) return;
     _accountAgentId = agentId;
+    if (state case final SessionDetailLoaded current) emit(current);
+  }
+
+  void _onSesoriChatMatch(SesoriChatMatch match) {
+    if (isClosed || match == _sesoriChatMatch) return;
+    _sesoriChatMatch = match;
     if (state case final SessionDetailLoaded current) emit(current);
   }
 
@@ -422,8 +434,8 @@ class SessionDetailCubit(
   /// shows what replaces the launch's first message drops its bubble here, so
   /// no emission site can keep it past its replacement. Every state leaves
   /// with the shape of each user turn it renders, and a loaded one with the
-  /// added account its session runs on and the added accounts it can switch
-  /// to.
+  /// added account its session runs on, the added accounts it can switch to,
+  /// and whether it is Sesori's own chat.
   @override
   void emit(SessionDetailState next) {
     if (next case SessionDetailLoaded(:final namesCommandInvocations)) {
@@ -437,11 +449,13 @@ class SessionDetailCubit(
           account: _accountOf(session: next.session),
           accountChoices: _accountChoices(session: next.session),
           computerAccountEmail: _computerAccountEmail(session: next.session),
+          sesoriChatMatch: _sesoriChatMatch,
         ),
       SessionDetailLoaded(:final session) => next.copyWith(
         account: _accountOf(session: session),
         accountChoices: _accountChoices(session: session),
         computerAccountEmail: _computerAccountEmail(session: session),
+        sesoriChatMatch: _sesoriChatMatch,
       ),
       _ => next,
     };

@@ -12,6 +12,7 @@ import "../../foundation/models/session_options/model_orbits.dart";
 import "../../foundation/models/side_question_availability.dart";
 import "../../services/fast_mode_toggle_calculator.dart";
 import "../../services/model_orbits_calculator.dart";
+import "../../services/models/sesori_chat_match.dart";
 import "../../services/session_approval_calculator.dart";
 import "../../services/session_selection_calculator.dart";
 import "interrupted_turn.dart";
@@ -227,6 +228,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// The email of the computer's own login among [accountChoices]' harness,
     /// when it keeps one.
     String? computerAccountEmail,
+
+    /// Whether this is a Sesori profile's orchestrator chat, as the cubit
+    /// last learned from Sesori's profiles.
+    @Default(SesoriChatMatch.unknown) SesoriChatMatch sesoriChatMatch,
   }) = SessionDetailLoaded;
 
   /// The harness is blocked *and* the bridge's store holds nothing for this
@@ -354,4 +359,12 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
   /// The selected model and effort as orbits, or null when the catalog is not
   /// orbit-shaped.
   ModelOrbits? get modelOrbits => _orbits.orbits(providers: availableProviders, selected: selectedAgentModel);
+
+  /// The agents the composer's Mode choice offers: none in Sesori's own chat,
+  /// which always runs as the harness's default agent, nor until Sesori's
+  /// profiles tell whether this is that chat; else every available one.
+  List<AgentInfo> get modeChoices => switch (sesoriChatMatch) {
+    SesoriChatMatch.otherSession => availableAgents,
+    SesoriChatMatch.sesoriChat || SesoriChatMatch.unknown => const [],
+  };
 }

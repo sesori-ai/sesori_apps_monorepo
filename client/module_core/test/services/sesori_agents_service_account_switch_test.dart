@@ -77,4 +77,19 @@ void main() {
 
     expect(agentIds, [null, "sesori"]);
   });
+
+  test("tells the orchestrator's chat apart once Sesori's profiles load, and is unknown until then", () async {
+    final chat = <SesoriChatMatch>[];
+    final other = <SesoriChatMatch>[];
+    final chatSubscription = service.sesoriChatMatch(sessionId: "sesori-session").listen(chat.add);
+    final otherSubscription = service.sesoriChatMatch(sessionId: "agent-session").listen(other.add);
+    addTearDown(chatSubscription.cancel);
+    addTearDown(otherSubscription.cancel);
+    await pumpEventQueue();
+    computer.add(readyComputer(profile: mainProfile));
+    await pumpEventQueue();
+
+    expect(chat, [SesoriChatMatch.unknown, SesoriChatMatch.sesoriChat]);
+    expect(other, [SesoriChatMatch.unknown, SesoriChatMatch.otherSession]);
+  });
 }

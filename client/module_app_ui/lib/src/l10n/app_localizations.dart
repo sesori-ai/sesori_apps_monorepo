@@ -3934,11 +3934,29 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get sessionDetailRemoveQueued;
 
-  /// No description provided for @sessionDetailPickerAgent.
+  /// No description provided for @sessionDetailOptionsModel.
   ///
   /// In en, this message translates to:
-  /// **'Agent'**
-  String get sessionDetailPickerAgent;
+  /// **'Model'**
+  String get sessionDetailOptionsModel;
+
+  /// No description provided for @sessionDetailOptionsMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get sessionDetailOptionsMode;
+
+  /// No description provided for @sessionDetailOptionsModelAndMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Model and mode'**
+  String get sessionDetailOptionsModelAndMode;
+
+  /// No description provided for @sessionDetailOptionsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change these once the session has started.'**
+  String get sessionDetailOptionsLocked;
 
   /// No description provided for @sessionDetailPickerVariant.
   ///

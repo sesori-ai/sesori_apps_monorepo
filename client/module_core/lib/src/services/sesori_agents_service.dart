@@ -1,3 +1,4 @@
+import "package:collection/collection.dart";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -15,6 +16,7 @@ import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "../repositories/session_repository.dart";
 import "models/sesori_agent_loads.dart";
+import "models/sesori_chat_match.dart";
 import "models/sesori_computer_state.dart";
 import "models/sesori_pull_request.dart";
 import "plugin_management_service.dart";
@@ -202,15 +204,8 @@ class SesoriAgentsService({
   /// session, and when the bridge cannot or its agents fail to load.
   Stream<String?> accountSwitchAgentOf({required String sessionId}) =>
       Rx.combineLatest2(
-        _profileService.computer.map(
-          (computer) => switch (computer) {
-            SesoriComputerReady(:final sesori) =>
-              sesori.profiles
-                  .where((profile) => profile.orchestrator?.sessionId == sessionId)
-                  .map((profile) => (profileId: profile.id, agentId: profile.orchestrator?.agentId))
-                  .firstOrNull,
-            _ => null,
-          },
+        _orchestratorOf(sessionId: sessionId).map(
+          (profile) => profile == null ? null : (profileId: profile.id, agentId: profile.orchestrator?.agentId),
         ),
         _connectionService.status.map((status) => status is ConnectionConnected),
         (orchestrator, connected) => (orchestrator: orchestrator, connected: connected),
@@ -224,6 +219,33 @@ class SesoriAgentsService({
           _ => Stream.value(null),
         },
       );
+
+  /// Whether [sessionId] is a Sesori profile's orchestrator chat, following
+  /// Sesori's profiles as they load: unknown until they have loaded, and on a
+  /// computer whose Sesori could not load.
+  Stream<SesoriChatMatch> sesoriChatMatch({required String sessionId}) => _profileService.computer
+      .map(
+        (computer) => switch (computer) {
+          SesoriComputerReady(:final sesori) =>
+            sesori.profiles.any((profile) => profile.orchestrator?.sessionId == sessionId)
+                ? SesoriChatMatch.sesoriChat
+                : SesoriChatMatch.otherSession,
+          // A computer without Sesori has no Sesori chat.
+          SesoriComputerBridgeOutdated() || SesoriComputerNotSetUp() => SesoriChatMatch.otherSession,
+          SesoriComputerPending() || SesoriComputerLoadFailed() => SesoriChatMatch.unknown,
+        },
+      )
+      .distinct();
+
+  /// The profile whose orchestrator chat is [sessionId], or null.
+  Stream<SesoriProfileSummary?> _orchestratorOf({required String sessionId}) => _profileService.computer.map(
+    (computer) => switch (computer) {
+      SesoriComputerReady(:final sesori) => sesori.profiles.firstWhereOrNull(
+        (profile) => profile.orchestrator?.sessionId == sessionId,
+      ),
+      _ => null,
+    },
+  );
 
   Future<String?> _accountSwitchAgent({required String profileId, required String agentId}) async {
     switch (await _agentsRepository.loadAgentList(profileId: profileId)) {

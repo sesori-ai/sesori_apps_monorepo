@@ -159,10 +159,17 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 
 ### Composer options
 
-- The session composer, in Sesori's chat and every session page on phone and desktop, holds one strip above the input:
-  the agent pill, shown only when the harness lists more than one selectable agent (Claude, Codex, Copilot, Cursor and
-  OMP list only their default mode; OpenCode lists its real agents), the model and effort control, the fast-mode
-  control, and trailing status chips. A released mode name such as Plan that still arrives is honoured by the plugin.
+- The session composer, in Sesori's chat and every session page on phone and desktop, holds one strip above the input
+  (under a pointer, in the composer's action row): one small tune control, the fast-mode pill, and status chips, which
+  sit at the strip's end on touch. The tune control opens an options menu above it with a Model row (`Model · Level`)
+  and a Mode row naming the selected agent. The Mode row shows only outside Sesori's chat and only when the harness
+  lists more than one selectable agent (Claude, Codex, Copilot, Cursor and OMP list only their default mode; OpenCode
+  lists its real agents); `SessionDetailCubit` offers no selectable agents in a Sesori profile's orchestrator chat,
+  which runs as the harness's default agent, and none until Sesori's profiles tell which chat this is, so Sesori's chat
+  never flashes Mode while they load. The Mode row opens the agent list from the tune control, and its pick
+  applies to the next prompt. The control's screen-reader label is "Model and mode", or "Model" with no Mode row.
+  While a launch's options are still committed (before its session loads), a tap on the tune control says so instead
+  of opening the menu. A released mode name such as Plan that still arrives is honoured by the plugin.
 - Status chips: on a 1.x session page the approval chip, YOLO under a bridge-wide YOLO setting on a bridge without
   per-session override (it opens settings), otherwise the session's approval mode (see
   [Permission auto-approval](permission-auto-approval.md)); Sesori's chat shows no approval chip on phone or desktop,
@@ -172,15 +179,15 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 - A session with sub-agents shows a pill at the strip's trailing edge: a spinner and the running count while any
   works, then the sub-agent glyph and the total. Tapping it opens the sub-agent list, running first, above the pill
   (below with more room there) without changing the composer's height. Its label reads "N sub-agents, M working".
-- Pills keep their label's end behind a leading ellipsis ("…Opus 5"), and screen readers hear the whole name. Under a
-  pointer they size to their labels; on touch they share the width, and a pill too narrow for a readable label shows its
-  glyph with the name as tooltip. Under a pointer the attach and command buttons are always visible and the box grows
-  with the draft up to a third of the window.
+- The tune control and the fast-mode pill are squares, 36 pt on touch and 28 pt under a pointer, with their names as
+  tooltips. Under a pointer the attach and command buttons are always visible and the box grows with the draft up to a
+  third of the window.
 - A session that cannot prompt (a sub-agent's page, an archived session) shows what it ran with in the composer's
-  place: the same agent pill and model control with no caret, press feedback or picker; screen readers hear values. The
+  place: an agent pill (only with more than one selectable agent, never in Sesori's chat) and the model control with
+  no caret, press feedback or picker; screen readers hear values. The
   bridge's prompt defaults decide them, else the newest reply's agent and model; an unknown value is left out, never
   guessed. An archived session's options come from the cache only.
-- The model and command pickers open as popovers anchored to their button, inside the window edge and no taller than
+- The model list and command picker open as popovers anchored to their button (the model list to the tune control), inside the window edge and no taller than
   380 px, each with a search field matching names, descriptions and hints (a query typed while loading included). The
   model list groups models under provider headings, shows each family's representative plus the selected model until
   a search, and checks the selection, following changes while open. The command picker shows source tags, wraps long
@@ -189,9 +196,9 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 
 ### Fast mode
 
-- A model advertises fast mode through `ProviderModel.fastMode`. The composer shows the ⚡ pill next to the model and
-  effort control only when that support is available or unavailable; an absent or unknown value shows nothing. On a
-  touch composer with an orbit-eligible catalog the chip's bolt and the picker's toggle take the pill's place.
+- A model advertises fast mode through `ProviderModel.fastMode`. The composer shows the ⚡ pill beside the tune control
+  only when that support is available or unavailable; an absent or unknown value shows nothing. The orbits picker also
+  carries its own fast toggle.
 - Available: the bolt is yellow while on, in both themes, and neutral while off. Prompts and commands carry the choice
   as `fastMode`; a model without available fast mode always sends `false`.
 - Unavailable: the pill is dimmed, and a tap changes nothing and shows the error popup with the closed reason (extra
@@ -209,10 +216,10 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 
 ### Model and effort control, model list and orbits picker
 
-- Every harness shows the model and its effort as one control that picks both: the chip on the touch composer, and
-  under a pointer (desktop, an iPad driven by a pointer) one pill reading `Model · Level` that hugs its label. A model
-  without effort shows only its name. On an orbit-eligible touch composer the chip opens the orbits picker; otherwise,
-  and always under a pointer, it opens the model list.
+- Every harness shows the model and its effort as one choice that picks both: the options menu's Model row reads
+  `Model · Level`, or only the name for a model without effort. On an orbit-eligible touch composer the row opens the
+  orbits picker; otherwise, and always under a pointer (desktop, an iPad driven by a pointer), it opens the model list.
+  A session that cannot prompt shows the read-only chip (touch) or pill (pointer) described above.
 - The model list stays a plain list; only the selected row grows a segmented strip of exactly the levels the harness
   reports, lowest on the left, or "No effort setting". Tapping another row selects that model by the switch rule, keeps
   the list open and moves the strip (the old folds as the new unfolds, about 0.25 s, no scroll); tapping the selected
@@ -221,15 +228,11 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 - Eligibility comes from the catalog alone: exactly one provider has available models, every reported effort (ignoring
   `none`) is on the ladder `off, minimal, low, medium, high, xhigh, max, ultra`, at least one model reports a level, and
   a model is selected. One off-ladder name (`mid`, `highest`, Oh My Pi's `auto`) makes the catalog ineligible.
-- On the touch composer the chip leads the strip and the agent pill and status chips sit at its end. An eligible
-  catalog folds the ⚡ pill into the chip's bolt; an ineligible one keeps the ⚡ pill beside it.
-- The chip matches the agent pill (height, surface, border, shadow, font, caret) and hugs its text: the name in full
-  ink, then `· <Level>` in the tertiary colour, and a small bolt while fast. Under large text the level takes at most
-  half the room and the name keeps its end behind a leading ellipsis; nothing overflows. A change cross-fades the text
-  and eases the width. It is one control: Tab focuses it with a ring, Enter or Space opens the picker, and a screen
-  reader reads it as a button naming model and level. Pressing it leaves an open keyboard up; a chip that opens the
-  model list dismisses it.
-- The orbits picker opens over a near-opaque scrim, its rings centred on the chip's leading end: one ring per ring
+- The read-only chip matches the agent pill (height, surface, border, shadow, font) and hugs its text: the name in full
+  ink, then `· <Level>` in the tertiary colour. Under large text the level takes at most half the room and the name
+  keeps its end behind a leading ellipsis; nothing overflows. Opening the model list dismisses the keyboard.
+- The orbits picker opens from the Model row with a light haptic, over a near-opaque scrim, its rings centred on the
+  tune control's leading end: one ring per ring
   model, outermost first in catalog order, with the name along the arc, and one ray per ladder level any ring offers.
   The strongest level sits near the vertical, right after the name, the weakest near the horizontal; five levels fan
   from 10° to 82°, about 47 pt apart on the innermost ring. The choice is an ink ring with a centre dot; a trail runs
@@ -239,19 +242,17 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 - The rings are the latest model of each family, up to four, in order of first appearance, the same representatives
   the model list shows; the selected model joins when absent, taking the fourth's place if needed. A catalog without
   families (Claude Code today) gets its first four models.
-- Press, slide and release: the picker opens as the finger lands, with a light haptic, and the same finger slides in.
-  While it is down the picker previews exactly the selected state at the dot under it, with its level word in a small
+- Press, slide and release on the open picker: while a finger is down the picker previews exactly the selected state at the dot under it, with its level word in a small
   pill above the finger, and a selection haptic on each new patch. Releasing on a level dot picks model and level in
   one change; on a ring's name it picks the model by the switch rule; anywhere else it closes with no change and no
   haptic. A second finger is ignored. Names are picked along their arc and their drawn letters (at least about 44 pt).
-- Tap: a tap opens the picker and leaves it open; a tap on a dot or name then picks as a release would, and a tap on
-  empty space closes it. Keyboard and screen-reader opening play the same haptic. A model without levels has one dot,
-  picked from anywhere on its ring.
+- Tap: a tap on a dot or name picks as a release would, and a tap on empty space closes it. A model without levels has
+  one dot, picked from anywhere on its ring.
 - The fast toggle in the bottom-right corner shows when the current or any ring model has fast mode, answers only a
   press that starts on it, and follows the ⚡ pill's flow; on a model without fast mode a tap says "`<model>` has no
   fast mode."
 - "All N models" shows only when the catalog has more available models than rings; it closes the orbits and opens the
-  model list at the chip, dismissing the keyboard, listing every available model, where a level sets the effort too.
+  model list at the tune control, dismissing the keyboard, listing every available model, where a level sets the effort too.
 - Each dot, name, the "All N models" pill and the fast toggle is a labelled button; the OFF dot reads "`<model>`,
   effort off".
 
@@ -274,7 +275,7 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 |---|---|---|---|---|
 | L1 Smoke | Headless bridge | Representative | Release-target bridge host | Sesori setup starts a project-less orchestrator in its own scratch folder, in YOLO and on the roster; a `/session/create` with a first prompt returns a queryable session with a working directory. |
 | L2 Routine | Automated; headless bridge | Representative | Release-target bridge host | Bridge tests `session_creation_service_test` (Sesori's own sessions: no prompt, registered with the row, none stored when registering fails, catalog project on its model; scratch folder ignoring a worktree request), `sesori_agent_service_test`, `sesori_setup_service_test`, `create_session_handler_test`, `session_options_service_test`, and in the Cursor plugin `cursor_workspace_trust_service_test` and `cursor_session_options_service_test`. Headless: options return agents, models, commands and the remembered plugin selection; refresh discovers; cache-only reports unavailable without discovering; a stale cache is served and reported stale; a committed snapshot emits `session.options_updated` with the right scope; a dedicated worktree is a `color-animal` detached HEAD at the base tip; metadata never gates the response; Hermes discovery cleanup and Pi startup dialog fixtures. Client tests: `agent_model_buttons_test`, `model_effort/`, `model_orbits_calculator_test`, `fast_mode_toggle_calculator_test`, `default_model_selector_test`, read-only pills in `session_detail_body_test`. |
-| L3 Release | Client end to end; live plugin | Every supporting production plugin | Headless iOS simulator; macOS desktop for the pointer layout | In Sesori's chat: the chosen agent (OpenCode), model, effort and fast mode apply to the next prompt; on an orbit-eligible catalog (at least Claude Code and Codex) a press-slide-release and a tap-then-tap pick model and level, a release outside changes nothing, the fast toggle confirms a warm-cache switch, "All N models" opens the full list; an ineligible harness (Oh My Pi, Hermes) opens the model list and its strip's level runs; Codex shows the newest model of each family; a stale cache refreshes in the background with no loading state; an options change for the same plugin and project updates an open chat; a sub-agent's page shows read-only pills. On macOS the pointer pill and popovers with keyboard highlight. `create_agent` with and without `folder` and with a model starts the agent in that project or its own scratch folder; v1.16-style `/session/create` with a dedicated worktree and a slash-command start. Copilot, Grok, DeepSeek and Antigravity use only advertised values and reject a stale tuple. Cursor in an isolated HOME: the first session in an untrusted project and in a dedicated worktree starts, history and resume work after the marker is removed, and home or its parent is refused. |
+| L3 Release | Client end to end; live plugin | Every supporting production plugin | Headless iOS simulator; macOS desktop for the pointer layout | In Sesori's chat on OpenCode: the options menu has a Model row and no Mode row, and model, effort and fast mode apply to the next prompt; in an OpenCode agent session the Mode row picks the agent for the next prompt; on an orbit-eligible catalog (at least Claude Code and Codex) the Model row opens the orbits, and a press-slide-release and a tap pick model and level, a release outside changes nothing, the fast toggle confirms a warm-cache switch, "All N models" opens the full list; an ineligible harness (Oh My Pi, Hermes) opens the model list and its strip's level runs; Codex shows the newest model of each family; a stale cache refreshes in the background with no loading state; an options change for the same plugin and project updates an open chat; a sub-agent's page shows read-only pills. On macOS the tune control, its menu and the model list popover with keyboard highlight. `create_agent` with and without `folder` and with a model starts the agent in that project or its own scratch folder; v1.16-style `/session/create` with a dedicated worktree and a slash-command start. Copilot, Grok, DeepSeek and Antigravity use only advertised values and reject a stale tuple. Cursor in an isolated HOME: the first session in an untrusted project and in a dedicated worktree starts, history and resume work after the marker is removed, and home or its parent is refused. |
 | L4 Extended | Live plugin; headless bridge | Every supporting production plugin | Release-target bridge host | Occupied worktree paths and suffix exhaustion; non-Git, empty repository, worktree, metadata, plugin rename and persistence failures keep a usable session; rename or deletion beats a late title; failure with and without a retained cache; concurrent option requests coalesce; automatic refresh leaves a stopped plugin stopped; a moved project invalidates its options; an orchestrator recreated at bridge start after its session went. |
 | L5 Full | Headless bridge; packaged or external | Every supporting production plugin | Release-target bridge host | Cache expiry and an undecodable entry recover; creation refused for a non-routable plugin and an unknown project; attachment creation only where declared; a released v1.16 app's New session against the current bridge. |
 
@@ -285,7 +286,7 @@ new folder, an existing project folder, no folder and a model the harness lacks,
 without a dedicated worktree or a slash command. Vary warm cache versus fresh discovery and a cache from before the
 bridge restarted. For the composer, vary catalogs with fewer and more models than rings, a selected model outside the
 rings, models without levels, mixed fast-mode support, Pi's `off`, Oh My Pi's `auto`, a second provider, the largest
-text size, reduced motion, light and dark, a landscape phone, the keyboard up while pressing the chip, and a fast slide
+text size, reduced motion, light and dark, a landscape phone, the keyboard up while opening the options menu, Sesori's chat against an OpenCode agent session, and a fast slide
 across several patches. For pickers, vary long names, every command source, no-match searches and a trigger near the
 window edge on desktop. For per-harness catalogs, vary default versus explicit tuples, a model change whose reasoning
 catalog differs, malformed optional entries, refresh failure with a last-good catalog and authentication failure.
@@ -307,11 +308,13 @@ catalog differs, malformed optional entries, refresh failure with a last-good ca
 - Read-only pills open a picker, show a caret, guess an effort or make the harness discover.
 - The ⚡ pill shows for a model without fast mode, hides for an unavailable one, sends `fastMode: true` where it cannot
   run, switches without confirmation on a warm cache, or loses the choice on reopen.
-- Model and effort show as two controls, an ineligible catalog or the pointer layout opens the orbits, a pick arrives
+- Sesori's chat shows a Mode row, a harness with one selectable agent shows one, the composer shows a model or agent
+  pill beside the tune control, or a tap on a read-only tune control does nothing.
+- Model and effort show as two choices, an ineligible catalog or the pointer layout opens the orbits, a pick arrives
   as two changes, or the prompt runs another level than picked.
 - The model list's strip shows unreported levels or another order, scrolls the list as it moves, closes on a tap on
   another model, or stays open after a level.
-- The orbits need a second press, pick on a release outside, close on the first tap, change speed after a slide ending
+- The orbits pick on a release outside, close on the first tap, change speed after a slide ending
   on the fast toggle, omit the selected model, show two models of a family or more than four rings, draw the weakest
   level beside the name, or overflow a small or landscape phone.
 - A per-harness catalog interprets an opaque id, invents an option, validates effort against another model, creates a

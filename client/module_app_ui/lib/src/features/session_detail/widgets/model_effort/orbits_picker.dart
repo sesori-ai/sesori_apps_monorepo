@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:math" as math;
 
-import "package:flutter/gestures.dart" show kTouchSlop;
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart"
@@ -16,17 +15,14 @@ import "orbit_geometry.dart";
 import "orbits_painter.dart";
 
 /// Opens the orbits picker over the screen, its rings centred on the leading
-/// end of the chip at [anchorRect] (global coordinates), half the chip's
-/// height in from its start.
+/// end of the control at [anchorRect] (global coordinates), half the
+/// control's height in from its start.
 ///
 /// One press, slide and release picks a model and its effort together, and so
 /// does one tap. Releasing anywhere else closes the picker without a change.
-/// A press that began on the chip arrives as [handoff], so the same finger
-/// slides on into the picker without a second press.
 Future<void> showOrbitsPicker({
   required BuildContext context,
   required Rect anchorRect,
-  required OrbitsPointerHandoff? handoff,
   required ModelOrbits orbits,
   required void Function({required String providerID, required String modelID, required SessionVariant? variant})
   onModelSelected,
@@ -48,7 +44,6 @@ Future<void> showOrbitsPicker({
       builder: (context, animation) => OrbitsPicker(
         animation: animation,
         anchorRect: localAnchor,
-        handoff: handoff,
         orbits: orbits,
         onModelSelected: onModelSelected,
         onShowAllModels: onShowAllModels,
@@ -61,7 +56,7 @@ Future<void> showOrbitsPicker({
   );
 }
 
-/// Plays [play], one of [HapticFeedback]'s patterns, for the model and effort chip
+/// Plays [play], one of [HapticFeedback]'s patterns, for the options menu
 /// and the orbits picker. A platform failure is logged, never thrown at the
 /// gesture.
 Future<void> playOrbitsHaptic({required Future<void> Function() play}) async {
@@ -77,14 +72,14 @@ final class _OrbitsPickerRoute({
   required final String label,
   required final Widget Function(BuildContext context, Animation<double> animation) builder,
 }) extends PopupRoute<void> {
-  // Focus stays where it was, so an open keyboard stays up and the chip does
+  // Focus stays where it was, so an open keyboard stays up and the control does
   // not slide away from under the finger.
   this : super(requestFocus: false);
 
   @override
   String get barrierLabel => label;
 
-  // The picker paints its own scrim, which leaves the chip clear.
+  // The picker paints its own scrim, which leaves the control clear.
   @override
   Color? get barrierColor => null;
 
@@ -105,59 +100,6 @@ final class _OrbitsPickerRoute({
   );
 }
 
-/// Where a finger that pressed the chip is now.
-sealed class const OrbitsHandoffPhase();
-
-final class const OrbitsHandoffPressing({required final Offset position}) extends OrbitsHandoffPhase;
-
-final class const OrbitsHandoffReleased({required final Offset position}) extends OrbitsHandoffPhase;
-
-final class const OrbitsHandoffCancelled() extends OrbitsHandoffPhase;
-
-/// A press that began on the chip, carried into the picker. The chip keeps
-/// receiving that finger's events after the picker opens over it, so it
-/// reports them here (global coordinates) and the picker follows the same
-/// finger without a second press.
-final class OrbitsPointerHandoff({required final int pointer, required final Offset start}) {
-  OrbitsHandoffPhase _phase = OrbitsHandoffPressing(position: start);
-  VoidCallback? _follower;
-  bool _travelled = false;
-
-  /// Where the finger is now.
-  OrbitsHandoffPhase get phase => _phase;
-
-  /// Whether the finger has ever moved past touch slop from [start]. A
-  /// release before that was a tap, which leaves the picker open for a
-  /// second one. Tracked here, because the picker may attach after the
-  /// finger has already moved.
-  bool get travelled => _travelled;
-
-  /// Calls [follower] whenever the finger moves, lifts or is cancelled; null
-  /// stops following.
-  void follow({required VoidCallback? follower}) => _follower = follower;
-
-  void move({required Offset position}) {
-    _track(position);
-    _report(OrbitsHandoffPressing(position: position));
-  }
-
-  void release({required Offset position}) {
-    _track(position);
-    _report(OrbitsHandoffReleased(position: position));
-  }
-
-  void _track(Offset position) {
-    if ((position - start).distance > kTouchSlop) _travelled = true;
-  }
-
-  void cancel() => _report(const OrbitsHandoffCancelled());
-
-  void _report(OrbitsHandoffPhase phase) {
-    _phase = phase;
-    _follower?.call();
-  }
-}
-
 /// The orbits picker: one ring per model, effort as the angle along the ring,
 /// fast mode in the corner. Shown by [showOrbitsPicker].
 class const OrbitsPicker({
@@ -166,11 +108,8 @@ class const OrbitsPicker({
   /// The route's animation, which drives the ripple entry.
   required final Animation<double> animation,
 
-  /// The chip the picker opened from, in the picker's coordinates.
+  /// The control the picker opened from, in the picker's coordinates.
   required final Rect anchorRect,
-
-  /// The press on the chip that opened the picker, if a finger did.
-  required final OrbitsPointerHandoff? handoff,
   required final ModelOrbits orbits,
   required final void Function({required String providerID, required String modelID, required SessionVariant? variant})
   onModelSelected,
@@ -213,21 +152,6 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
       widget.fastModeControl != FastModeControl.hidden || widget.orbits.rings.any((ring) => ring.hasFastMode);
 
   @override
-  void initState() {
-    super.initState();
-    final handoff = widget.handoff;
-    if (handoff == null) return;
-    // The finger that opened the picker is already down. Its events keep going
-    // to the chip, which reports them through the handoff; the picker can
-    // follow them once it has a size.
-    _pointer = handoff.pointer;
-    handoff.follow(follower: _followHandoff);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _followHandoff();
-    });
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final prego = context.prego;
@@ -246,7 +170,6 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
 
   @override
   void dispose() {
-    widget.handoff?.follow(follower: null);
     _hotFade.dispose();
     _labels?.dispose();
     super.dispose();
@@ -266,7 +189,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
             _fastToggleSize.height,
           )
         : null,
-    // Top corner, away from the rings that rise from the bottom-left chip.
+    // Top corner, away from the rings that rise from the bottom-left control.
     accountRect: widget.account == null
         ? null
         : Rect.fromLTWH(
@@ -344,34 +267,6 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
     _release(
       target: _hitTest(geometry: geometry, position: event.localPosition),
     );
-  }
-
-  void _followHandoff() {
-    final handoff = widget.handoff;
-    final box = context.findRenderObject();
-    final labels = _labels;
-    if (handoff == null || handoff.pointer != _pointer || box is! RenderBox || !box.hasSize || labels == null) {
-      return;
-    }
-    final geometry = _geometry(size: box.size, labels: labels);
-    OrbitTarget? targetAt(Offset position) => _hitTest(geometry: geometry, position: box.globalToLocal(position));
-
-    switch (handoff.phase) {
-      case OrbitsHandoffPressing(:final position):
-        // The chip already answered the press, so a finger that has not
-        // moved yet gets no second haptic for where it landed.
-        _setHot(target: targetAt(position), haptic: handoff.travelled);
-      case OrbitsHandoffReleased(:final position):
-        final target = targetAt(position);
-        // A tap on the chip opens the picker and leaves it open.
-        if (handoff.travelled) {
-          _release(target: target);
-        } else {
-          _endGesture();
-        }
-      case OrbitsHandoffCancelled():
-        _endGesture();
-    }
   }
 
   void _release({required OrbitTarget? target}) {

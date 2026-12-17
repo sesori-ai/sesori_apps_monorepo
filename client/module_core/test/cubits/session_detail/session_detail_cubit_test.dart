@@ -38,6 +38,7 @@ import "package:sesori_dart_core/src/services/bridge_settings_service.dart";
 import "package:sesori_dart_core/src/services/fast_mode_toggle_calculator.dart";
 import "package:sesori_dart_core/src/services/file_reference_open_service.dart";
 import "package:sesori_dart_core/src/services/models/file_reference_open_outcome.dart";
+import "package:sesori_dart_core/src/services/models/sesori_chat_match.dart";
 import "package:sesori_dart_core/src/services/models/session_activity_info.dart";
 import "package:sesori_dart_core/src/services/plugin_management_service.dart";
 import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
@@ -207,6 +208,9 @@ void main() {
       MockSesoriAgentsService orchestratorAgents({required String? agentId}) {
         final agents = MockSesoriAgentsService();
         when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(agentId));
+        when(() => agents.sesoriChatMatch(sessionId: sessionId)).thenAnswer(
+          (_) => Stream.value(agentId == null ? SesoriChatMatch.otherSession : SesoriChatMatch.sesoriChat),
+        );
         return agents;
       }
 
@@ -262,6 +266,53 @@ void main() {
         await pumpEventQueue();
 
         expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.accountChoices, "accountChoices", isEmpty));
+      });
+    });
+
+    group("mode choices", () {
+      Future<SessionDetailLoaded> loaded({required Stream<SesoriChatMatch> match}) async {
+        final agents = MockSesoriAgentsService();
+        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(null));
+        when(() => agents.sesoriChatMatch(sessionId: sessionId)).thenAnswer((_) => match);
+        final cubit = buildCubit(agentsService: agents);
+        addTearDown(cubit.close);
+        await awaitState(cubit: cubit, predicate: (state) => state is SessionDetailLoaded, description: "loaded");
+        await pumpEventQueue();
+        return cubit.state as SessionDetailLoaded;
+      }
+
+      test("Sesori's chat offers no agent to choose", () async {
+        final state = await loaded(match: Stream.value(SesoriChatMatch.sesoriChat));
+
+        expect(state.availableAgents, isNotEmpty);
+        expect(state.modeChoices, isEmpty);
+      });
+
+      test("any other session offers every available agent", () async {
+        final state = await loaded(match: Stream.value(SesoriChatMatch.otherSession));
+
+        expect(state.availableAgents, isNotEmpty);
+        expect(state.modeChoices, state.availableAgents);
+      });
+
+      test("offers none until Sesori's profiles tell which chat this is, then every agent", () async {
+        final match = StreamController<SesoriChatMatch>();
+        addTearDown(match.close);
+        final agents = MockSesoriAgentsService();
+        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(null));
+        when(() => agents.sesoriChatMatch(sessionId: sessionId)).thenAnswer((_) => match.stream);
+        final cubit = buildCubit(agentsService: agents);
+        addTearDown(cubit.close);
+        await awaitState(cubit: cubit, predicate: (state) => state is SessionDetailLoaded, description: "loaded");
+        await pumpEventQueue();
+        expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.modeChoices, "modeChoices", isEmpty));
+
+        match.add(SesoriChatMatch.otherSession);
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.modeChoices.isNotEmpty,
+          description: "loaded with mode choices",
+        );
       });
     });
 
