@@ -217,6 +217,41 @@ void main() {
     expect((cubit.state as CalendarLoaded).owner, isNull);
   });
 
+  test(
+    "leaves retired agents out, shows everyone's duties once the chosen one retires, and keeps it on a rename",
+    () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
+
+      // A rename keeps the agent chosen.
+      when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async => ApiResponse.success([
+          agentSummary(id: "seo", pause: null),
+          agentSummary(id: "billing", pause: null).copyWith(name: "Payments"),
+        ]),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      final renamed = cubit.state as CalendarLoaded;
+      expect(renamed.owner, const CalendarOwner.agent(agentId: "billing"));
+      expect(renamed.agentNames, const {"seo": "SEO", "billing": "Payments"});
+
+      // The bridge keeps a retired agent's row, with retiredAt set.
+      when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async => ApiResponse.success([
+          agentSummary(id: "seo", pause: null),
+          agentSummary(id: "billing", pause: null).copyWith(retiredAt: 1),
+        ]),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      final retired = cubit.state as CalendarLoaded;
+      expect(retired.owner, isNull);
+      expect(retired.agentNames, const {"seo": "SEO"});
+    },
+  );
+
   test("shows a failed first load until a refresh succeeds", () async {
     when(
       () => agentsRepository.listAgents(profileId: any(named: "profileId")),

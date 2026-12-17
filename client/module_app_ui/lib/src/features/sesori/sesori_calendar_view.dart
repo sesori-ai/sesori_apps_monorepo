@@ -124,6 +124,9 @@ class const _OwnerChips({required final CalendarLoaded loaded, required final Ca
   }
 }
 
+/// The least height a chip answers taps in, the platforms' minimum touch target.
+const double _chipTapHeight = 44;
+
 class const _FilterChip({
   super.key,
   required final String text,
@@ -140,24 +143,42 @@ class const _FilterChip({
       child: Semantics(
         selected: isSelected,
         button: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
+        // The tap target is taller than the chip, so a tap just above or
+        // below it still lands.
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: onTap,
-            borderRadius: BorderRadius.circular(PregoRadius.full),
-            child: AnimatedContainer(
-              duration: duration,
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.sm),
-              decoration: BoxDecoration(
-                color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
-                borderRadius: BorderRadius.circular(PregoRadius.full),
-                border: Border.all(color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary),
-              ),
-              child: AnimatedDefaultTextStyle(
-                duration: duration,
-                style: prego.textTheme.textSm.medium.copyWith(color: foreground),
-                child: Text(text),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _chipTapHeight),
+              child: Align(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(PregoRadius.full),
+                    child: AnimatedContainer(
+                      duration: duration,
+                      padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
+                        borderRadius: BorderRadius.circular(PregoRadius.full),
+                        border: Border.all(
+                          color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
+                        ),
+                      ),
+                      child: AnimatedDefaultTextStyle(
+                        duration: duration,
+                        style: prego.textTheme.textSm.medium.copyWith(color: foreground),
+                        child: Text(text),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

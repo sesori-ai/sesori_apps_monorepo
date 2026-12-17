@@ -1195,6 +1195,21 @@ void main() {
     verify(() => cubit.selectOwner(owner: null)).called(1);
   });
 
+  testWidgets("a Calendar chip answers a tap 21 pt above or below its centre", (tester) async {
+    final cubit = _MockCalendarCubit();
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(days: const [], checks: [_uptime], agentNames: const {"seo": "SEO"}, owner: null),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    final chip = find.byKey(const Key("sesori-calendar-owner-seo"));
+    expect(tester.getSize(chip).height, greaterThanOrEqualTo(44));
+    await tester.tapAt(tester.getCenter(chip) + const Offset(0, 21));
+    await tester.tapAt(tester.getCenter(chip) - const Offset(0, 21));
+    verify(() => cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "seo"))).called(2);
+  });
+
   testWidgets("Calendar shows no owner chips while every duty is Sesori's", (tester) async {
     final cubit = _MockCalendarCubit();
     when(() => cubit.state).thenReturn(
