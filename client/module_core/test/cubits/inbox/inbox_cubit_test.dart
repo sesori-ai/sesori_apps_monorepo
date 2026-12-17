@@ -1012,6 +1012,25 @@ void main() {
       expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "read")), isFalse);
     });
 
+    test("Mark as unread waits for the read of opening the item, while a snooze goes ahead", () async {
+      final read = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) => read.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final reading = cubit.markTodoRead(todoId: "high");
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "high");
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
+      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.sent);
+
+      read.complete(ApiResponse.success(const SuccessEmptyResponse()));
+      await reading;
+      expect(await cubit.markUnread(item: item), InboxItemChangeResult.sent);
+    });
+
     // Opening the To-do reads it outside the one-change guard, so a snooze
     // can overlap that read; each failure must undo only its own field.
     for (final (name, readSettlesFirst, readFails) in [

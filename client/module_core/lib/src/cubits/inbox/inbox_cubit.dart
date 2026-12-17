@@ -46,6 +46,11 @@ class InboxCubit({
   /// The items with a read or snooze change on its way to the bridge.
   final Set<(SesoriInboxItemKind, String)> _changingItems = {};
 
+  /// The To-dos whose read on opening is on its way. Mark as unread waits for
+  /// it, so the read's rollback can't restore a stamp the user replaced; a
+  /// snooze sets another field and goes ahead.
+  final Set<String> _readingTodos = {};
+
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
@@ -453,9 +458,10 @@ class InboxCubit({
     final profileId = _profile?.profileId;
     final readAt = DateTime.now().millisecondsSinceEpoch;
     _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: null, to: readAt);
-    if (await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true) case ErrorResponse(
-      :final error,
-    )) {
+    _readingTodos.add(todoId);
+    final response = await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true);
+    _readingTodos.remove(todoId);
+    if (response case ErrorResponse(:final error)) {
       logw("Could not mark To-do $todoId read", error);
       if (isClosed) return;
       // Shows it unread again, as the bridge still has it, even when the
@@ -470,13 +476,16 @@ class InboxCubit({
 
   /// The user marked [item] unread: here at once, and on every surface once
   /// the bridge has it.
-  Future<InboxItemChangeResult> markUnread({required InboxOpenItem item}) => _changeItem(
-    item: item,
-    field: _ItemField.readAt,
-    to: null,
-    send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
-    action: "mark ${item.kind.name} ${item.id} unread",
-  );
+  Future<InboxItemChangeResult> markUnread({required InboxOpenItem item}) async {
+    if (item.kind == SesoriInboxItemKind.todo && _readingTodos.contains(item.id)) return InboxItemChangeResult.busy;
+    return await _changeItem(
+      item: item,
+      field: _ItemField.readAt,
+      to: null,
+      send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
+      action: "mark ${item.kind.name} ${item.id} unread",
+    );
+  }
 
   /// The user put [item] away until [choice]'s time, when the bridge brings
   /// it back unread.
