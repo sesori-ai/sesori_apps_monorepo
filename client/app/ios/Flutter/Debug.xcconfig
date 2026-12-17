@@ -1,1 +1,5 @@
 #include "Generated.xcconfig"
+
+// Debug builds (every simulator run, SESORI_TEST_MODE runs) keep Crashlytics off,
+// which also stops Firebase Sessions from reporting to production Firebase.
+SESORI_CRASHLYTICS_COLLECTION_ENABLED = NO

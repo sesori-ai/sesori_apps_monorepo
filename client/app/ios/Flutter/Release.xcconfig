@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+// Release and profile builds report crashes and sessions.
+SESORI_CRASHLYTICS_COLLECTION_ENABLED = YES
