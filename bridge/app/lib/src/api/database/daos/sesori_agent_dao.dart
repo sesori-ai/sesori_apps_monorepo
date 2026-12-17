@@ -64,14 +64,14 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   /// Moves the agent [id] from session [from] to session [to] on [pluginId],
   /// with what is kept per session for it: its wake-ups, its tool groups'
   /// records (work list, pull request watches) and its family's pages, each
-  /// page's JSON rewritten by [movePage]. One transaction, and it asks Sesori's next
-  /// notice to tell it so.
+  /// page's JSON rewritten by [movePage]. One transaction, and it sets the
+  /// opening notice it waits for to [notice].
   Future<void> moveSession({
     required String id,
     required String from,
     required String to,
     required String pluginId,
-    required SesoriOpeningNoticeKind notice,
+    required SesoriOpeningNoticeKind? notice,
     required PendingPage Function({required PendingPage page}) movePage,
   }) => transaction(() async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(

@@ -106,6 +106,7 @@ _SetAgentHarnessRequest _$SetAgentHarnessRequestFromJson(Map json) =>
           : AgentModel.fromJson(
               Map<String, dynamic>.from(json['model'] as Map),
             ),
+      accountId: json['accountId'] as String?,
     );
 
 Map<String, dynamic> _$SetAgentHarnessRequestToJson(
@@ -113,6 +114,7 @@ Map<String, dynamic> _$SetAgentHarnessRequestToJson(
 ) => <String, dynamic>{
   'pluginId': instance.pluginId,
   'model': ?instance.model?.toJson(),
+  'accountId': ?instance.accountId,
 };
 
 _SetAgentAccountRequest _$SetAgentAccountRequestFromJson(Map json) =>

@@ -308,7 +308,7 @@ class SesoriAgentService({
     await _learning.seedInstructions(member: agent, text: member.instructions);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
-    await _deliverOpeningNotice(agent: agent);
+    await _deliverOpeningNotice(agent: agent, harnessChange: null);
     return agent;
   }
 
@@ -357,7 +357,7 @@ class SesoriAgentService({
     );
     // What it was waiting on before it ran in YOLO.
     await _autoApproval.approvePending();
-    unawaited(_deliverOpeningNotice(agent: agent));
+    unawaited(_deliverOpeningNotice(agent: agent, harnessChange: null));
     return agent;
   }
 
@@ -377,7 +377,9 @@ class SesoriAgentService({
       }
       await Future.wait([
         for (final agent in agents)
-          if (agent.pause == null) _deliverOpeningNotice(agent: agent),
+          // A harness change told after a restart or a resume no longer knows
+          // the session it left.
+          if (agent.pause == null) _deliverOpeningNotice(agent: agent, harnessChange: null),
       ]);
     } on Object catch (error, stackTrace) {
       Log.w(
@@ -405,12 +407,17 @@ class SesoriAgentService({
   /// told already or is paused, then sends the messages that waited for it.
   /// The agent's row records the notice until it is sent, so a bridge
   /// restart sends it again, and a dropped send is tried again while it
-  /// waits. Completes once the delivery ends; never throws.
-  Future<void> _deliverOpeningNotice({required SesoriAgent agent}) async {
+  /// waits. A [harnessChange] it was just moved by rides along with a
+  /// harness-changed notice. Completes once the delivery ends; never throws.
+  Future<void> _deliverOpeningNotice({required SesoriAgent agent, required SesoriNotice? harnessChange}) async {
     // One wait for the release across every try, so the cap bounds it all.
     final releaseWait = _OpeningNoticeReleaseWait(since: _clock.now());
     for (var attempt = 0; ; attempt++) {
-      final outcome = await _deliverOpeningNoticeOnce(agent: agent, releaseWait: releaseWait);
+      final outcome = await _deliverOpeningNoticeOnce(
+        agent: agent,
+        releaseWait: releaseWait,
+        harnessChange: harnessChange,
+      );
       Log.i("Opening notice of agent ${agent.id}: ${outcome.name}");
       switch (outcome) {
         case SessionNoticeOutcome.sent:
@@ -455,6 +462,7 @@ class SesoriAgentService({
   Future<SessionNoticeOutcome> _deliverOpeningNoticeOnce({
     required SesoriAgent agent,
     required _OpeningNoticeReleaseWait releaseWait,
+    required SesoriNotice? harnessChange,
   }) async {
     var releaseLater = false;
     final outcome = await _notices.deliverDraft(
@@ -490,7 +498,7 @@ class SesoriAgentService({
                     "duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, then go on "
                     "with your open work; message_sesori reaches Sesori.",
                 reference: null,
-                detail: null,
+                detail: harnessChange,
               ),
             );
           case SesoriOpeningNotice.takenOver:
@@ -649,7 +657,8 @@ class SesoriAgentService({
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
     if (pluginId != null && pluginId != agent.pluginId) {
       return (
-        agent: await _changeHarness(agent: agent, pluginId: pluginId, model: model, variant: variant),
+        // The orchestrator picks no account, so the agent runs on the computer's own login there.
+        agent: await _changeHarness(agent: agent, pluginId: pluginId, accountId: null, model: model, variant: variant),
         moved: true,
       );
     }
@@ -658,31 +667,38 @@ class SesoriAgentService({
     return (agent: agent, moved: false);
   }
 
-  /// Moves the agent [agentId] to a new session on the harness [pluginId],
-  /// for the user, from the app: see [_changeHarness]. Null when no agent on
-  /// a roster has that id.
+  /// Moves the agent or orchestrator [agentId] to a new session on the
+  /// harness [pluginId] and its added account [accountId], or the computer's
+  /// own login when it is null, for the user, from the app: see
+  /// [_changeHarness]. Null when no agent or orchestrator on a roster has
+  /// that id.
   Future<SesoriAgent?> changeHarnessForUser({
     required String agentId,
     required String pluginId,
+    required String? accountId,
     required PromptModel? model,
     required SessionVariant? variant,
   }) async {
-    final agent = await _rosterAgent(agentId: agentId);
+    final agent = await _memberForUser(agentId: agentId);
     if (agent == null) return null;
     if (pluginId == agent.pluginId) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
-    return await _changeHarness(agent: agent, pluginId: pluginId, model: model, variant: variant);
+    return await _changeHarness(agent: agent, pluginId: pluginId, accountId: accountId, model: model, variant: variant);
   }
 
-  /// Moves [agent] to a new conversation on the harness [pluginId], in the
-  /// same project, on [model] and [variant] checked against that harness, or
-  /// its default model when [model] is null. Its running turn stops first.
-  /// Its name, instructions, skills, duties and worktrees stay its own, and
-  /// its work list, wake-ups, pull request watches and pages move along. Its
-  /// old session stays as a plain session, the history of what it did there.
-  /// A notice then tells it to read its brief and go on with its work.
+  /// Moves [agent], an agent or an orchestrator, to a new conversation on
+  /// the harness [pluginId] and its account [accountId], in the same
+  /// project, on [model] and [variant] checked against that harness, or its
+  /// default model when [model] is null. Its running turn stops first. Its
+  /// name, instructions, skills, duties and worktrees stay its own, and its
+  /// work list, wake-ups, pull request watches and pages move along; an
+  /// orchestrator's profile keeps the harness and account for when it is
+  /// recreated. Its old session stays as a plain session, the history of
+  /// what it did there. A notice then tells it to read its brief and go on
+  /// with its work.
   Future<SesoriAgent> _changeHarness({
     required SesoriAgent agent,
     required String pluginId,
+    required String? accountId,
     required PromptModel? model,
     required SessionVariant? variant,
   }) async {
@@ -693,7 +709,7 @@ class SesoriAgentService({
       if (current.pluginId == pluginId) {
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
       }
-      return await _moveAgent(agent: current, pluginId: pluginId, model: model, variant: variant);
+      return await _moveAgent(agent: current, pluginId: pluginId, accountId: accountId, model: model, variant: variant);
     } finally {
       _moving.remove(agent.id);
     }
@@ -702,10 +718,13 @@ class SesoriAgentService({
   Future<SesoriAgent> _moveAgent({
     required SesoriAgent agent,
     required String pluginId,
+    required String? accountId,
     required PromptModel? model,
     required SessionVariant? variant,
   }) async {
-    await _requireHarness(pluginId: pluginId);
+    final harness = await _requireHarness(pluginId: pluginId);
+    // Before anything stops or moves.
+    if (accountId != null) await _harnessAccounts.requireAccount(pluginId: pluginId, accountId: accountId);
     final projectId = (await _sessions.getCatalogSession(sessionId: agent.sessionId))?.projectID;
     final selection = model == null
         ? null
@@ -716,9 +735,7 @@ class SesoriAgentService({
     }
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
-      // An account belongs to one harness, so the moved agent runs on the
-      // computer's own login.
-      accountId: null,
+      accountId: accountId,
       projectId: projectId,
       model: model,
       // Its unfinished work stays where it is: its worktree or scratch folder.
@@ -736,6 +753,16 @@ class SesoriAgentService({
           to: sessionId,
         );
         try {
+          if (agent.role == SesoriAgentRole.orchestrator) {
+            // So a recreated orchestrator starts where this one moved, on the
+            // account the session got: none once that account was removed
+            // while the harness created it.
+            await _profiles.setOrchestratorHarness(
+              profileId: agent.profileId,
+              pluginId: pluginId,
+              accountId: (await _sessions.getCatalogSession(sessionId: sessionId))?.accountId,
+            );
+          }
           await _agents.moveSession(
             agent: agent,
             sessionId: sessionId,
@@ -748,17 +775,60 @@ class SesoriAgentService({
         }
       },
     );
+    // Only once the move committed: a rolled-back one leaves the roles and
+    // pull request watches where they were.
+    _agents.publishSessionMove(agent: agent, sessionId: session.id);
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     await _letGoOfOldSession(agent: agent);
     final moved =
         await _agents.agentById(agentId: agent.id) ??
         (throw StateError("Agent ${agent.id} left the roster while it moved to $pluginId"));
     Log.i(
-      "Moved agent ${agent.id} from ${agent.pluginId} session ${agent.sessionId} to $pluginId session ${session.id}",
+      "Moved ${agent.role.name} ${agent.id} from ${agent.pluginId} session ${agent.sessionId} to $pluginId "
+      "session ${session.id}",
     );
-    // A paused agent's notice waits for its resume, which sends it.
-    if (moved.pause == null) unawaited(_deliverOpeningNotice(agent: moved));
+    final harnessChange = SesoriNotice.harnessChanged(
+      pluginId: pluginId,
+      harnessName: harness.name,
+      previousSessionId: agent.sessionId,
+    );
+    switch (moved.role) {
+      case SesoriAgentRole.agent:
+        // A paused agent's notice waits for its resume, which sends it.
+        if (moved.pause == null) unawaited(_deliverOpeningNotice(agent: moved, harnessChange: harnessChange));
+      case SesoriAgentRole.orchestrator:
+        unawaited(_tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessChange: harnessChange));
+        // Messages its agents sent to the old session go to the new one.
+        for (final member in await _agentsOf(profileId: moved.profileId)) {
+          unawaited(_messages.resumePending(agentId: member.id));
+        }
+    }
     return moved;
+  }
+
+  /// Tells [orchestrator], just moved to a new session on [harnessName], who
+  /// it is. Its roster row holds no opening notice, so a bridge restart
+  /// before this goes out loses it: Sesori reads its brief at the start of
+  /// every conversation anyway. Never throws.
+  Future<void> _tellOrchestratorMoved({
+    required SesoriAgent orchestrator,
+    required String harnessName,
+    required SesoriNotice harnessChange,
+  }) async {
+    await _send(
+      sessionId: orchestrator.sessionId,
+      notice: SessionNotice(
+        summary: "Sesori moved to a new conversation on $harnessName",
+        guidance:
+            "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
+            "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
+            "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
+            "your open work.",
+        reference: null,
+        detail: harnessChange,
+      ),
+      what: "move notice of orchestrator ${orchestrator.id}",
+    );
   }
 
   /// Lets go of the harness process of [agent]'s session it just left, which
@@ -774,14 +844,16 @@ class SesoriAgentService({
     }
   }
 
-  /// Sets the model and effort of the agent [agentId] for the user, from the
-  /// app, as [setAgentModel] does. Null when no agent on a roster has that id.
+  /// Sets the model and effort of the agent or orchestrator [agentId] for
+  /// the user, from the app, as [setAgentModel] does: the stored selection the
+  /// orchestrator's composer writes too. Null when no agent or orchestrator
+  /// on a roster has that id.
   Future<SessionPromptDefaults?> setModelForUser({
     required String agentId,
     required PromptModel model,
     required SessionVariant? variant,
   }) async {
-    final agent = await _rosterAgent(agentId: agentId);
+    final agent = await _memberForUser(agentId: agentId);
     if (agent == null) return null;
     return await _selectModel(agent: agent, model: model, variant: variant);
   }
@@ -798,8 +870,7 @@ class SesoriAgentService({
     // or another switch never interleaves with it.
     if (!_moving.add(agentId)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
     try {
-      // Unlike the other routes, the orchestrator is accepted too.
-      final agent = await _agents.agentById(agentId: agentId);
+      final agent = await _memberForUser(agentId: agentId);
       if (agent == null) return null;
       if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
       final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
@@ -875,6 +946,10 @@ class SesoriAgentService({
 
   /// The reason a pause from the app carries, since the user gives none.
   static const _pausedFromApp = "Paused from the app";
+
+  /// The agent or orchestrator [agentId], for the app's routes that act on
+  /// either; null once it is retired.
+  Future<SesoriAgent?> _memberForUser({required String agentId}) => _agents.agentById(agentId: agentId);
 
   Future<SesoriAgent?> _rosterAgent({required String agentId}) async => switch (await _agents.agentById(
     agentId: agentId,
@@ -1524,8 +1599,8 @@ class SesoriAgentService({
     );
   }
 
-  /// Refuses a harness that cannot run an agent now.
-  Future<void> _requireHarness({required String pluginId}) async {
+  /// The harness [pluginId], once it can run an agent now.
+  Future<SesoriEligibleHarness> _requireHarness({required String pluginId}) async {
     final harness = _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
     if (harness == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
     if (_setup.harnessStartBlocker(pluginId: pluginId) case final blocker?) {
@@ -1537,6 +1612,7 @@ class SesoriAgentService({
     if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
     }
+    return harness;
   }
 
   /// The catalog project of [folder], opened when it is not listed yet.

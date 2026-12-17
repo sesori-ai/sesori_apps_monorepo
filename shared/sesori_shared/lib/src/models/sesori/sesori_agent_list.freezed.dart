@@ -698,7 +698,9 @@ $AgentModelCopyWith<$Res> get model {
 /// @nodoc
 mixin _$SetAgentHarnessRequest {
 
- String get pluginId; AgentModel? get model;
+ String get pluginId; AgentModel? get model;/// Older apps leave it out, which keeps their move on the computer's own
+/// login, as before.
+ String? get accountId;
 /// Create a copy of SetAgentHarnessRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -712,20 +714,20 @@ $SetAgentHarnessRequestCopyWith<SetAgentHarnessRequest> get copyWith => _$SetAge
 @override
 bool operator ==(Object other) {
   final _this = this as SetAgentHarnessRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentHarnessRequest&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.model, _this.model) || other.model == _this.model));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentHarnessRequest&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SetAgentHarnessRequest;
-  return Object.hash(runtimeType,_this.pluginId,_this.model);
+  return Object.hash(runtimeType,_this.pluginId,_this.model,_this.accountId);
 }
 
 @override
 String toString() {
   final _this = this as SetAgentHarnessRequest;
-  return 'SetAgentHarnessRequest(pluginId: ${_this.pluginId}, model: ${_this.model})';
+  return 'SetAgentHarnessRequest(pluginId: ${_this.pluginId}, model: ${_this.model}, accountId: ${_this.accountId})';
 }
 
 
@@ -736,7 +738,7 @@ abstract mixin class $SetAgentHarnessRequestCopyWith<$Res>  {
   factory $SetAgentHarnessRequestCopyWith(SetAgentHarnessRequest value, $Res Function(SetAgentHarnessRequest) _then) = _$SetAgentHarnessRequestCopyWithImpl;
 @useResult
 $Res call({
- String pluginId, AgentModel? model
+ String pluginId, AgentModel? model, String? accountId
 });
 
 
@@ -753,11 +755,12 @@ class _$SetAgentHarnessRequestCopyWithImpl<$Res>
 
 /// Create a copy of SetAgentHarnessRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? model = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,}) {
   return _then(SetAgentHarnessRequest(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
-as AgentModel?,
+as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of SetAgentHarnessRequest
@@ -781,11 +784,14 @@ $AgentModelCopyWith<$Res>? get model {
 @JsonSerializable()
 
 class _SetAgentHarnessRequest implements SetAgentHarnessRequest {
-  const _SetAgentHarnessRequest({required this.pluginId, required this.model});
+  const _SetAgentHarnessRequest({required this.pluginId, required this.model, required this.accountId});
   factory _SetAgentHarnessRequest.fromJson(Map<String, dynamic> json) => _$SetAgentHarnessRequestFromJson(json);
 
 @override final  String pluginId;
 @override final  AgentModel? model;
+/// Older apps leave it out, which keeps their move on the computer's own
+/// login, as before.
+@override final  String? accountId;
 
 /// Create a copy of SetAgentHarnessRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -800,18 +806,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentHarnessRequest&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.model, model) || other.model == model));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentHarnessRequest&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.model, model) || other.model == model)&&(identical(other.accountId, accountId) || other.accountId == accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pluginId,model);
+    return Object.hash(runtimeType,pluginId,model,accountId);
 }
 
 @override
 String toString() {
-    return 'SetAgentHarnessRequest(pluginId: $pluginId, model: $model)';
+    return 'SetAgentHarnessRequest(pluginId: $pluginId, model: $model, accountId: $accountId)';
 }
 
 
@@ -822,7 +828,7 @@ abstract mixin class _$SetAgentHarnessRequestCopyWith<$Res> implements $SetAgent
   factory _$SetAgentHarnessRequestCopyWith(_SetAgentHarnessRequest value, $Res Function(_SetAgentHarnessRequest) _then) = __$SetAgentHarnessRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String pluginId, AgentModel? model
+ String pluginId, AgentModel? model, String? accountId
 });
 
 
@@ -839,11 +845,12 @@ class __$SetAgentHarnessRequestCopyWithImpl<$Res>
 
 /// Create a copy of SetAgentHarnessRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? model = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,}) {
   return _then(_SetAgentHarnessRequest(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
-as AgentModel?,
+as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

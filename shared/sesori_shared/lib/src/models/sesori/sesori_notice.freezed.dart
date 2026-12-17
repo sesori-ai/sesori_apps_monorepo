@@ -52,6 +52,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeSesoriRestarted.fromJson(
             json
           );
+                case 'harnessChanged':
+          return SesoriNoticeHarnessChanged.fromJson(
+            json
+          );
                 case 'questionGuidance':
           return SesoriNoticeQuestionGuidance.fromJson(
             json
@@ -842,6 +846,85 @@ class _$SesoriNoticeSesoriRestartedCopyWithImpl<$Res>
   return _then(SesoriNoticeSesoriRestarted(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeHarnessChanged implements SesoriNotice {
+  const SesoriNoticeHarnessChanged({required this.pluginId, required this.harnessName, required this.previousSessionId,  String? $type}): $type = $type ?? 'harnessChanged';
+  factory SesoriNoticeHarnessChanged.fromJson(Map<String, dynamic> json) => _$SesoriNoticeHarnessChangedFromJson(json);
+
+ final  String pluginId;
+ final  String harnessName;
+ final  String previousSessionId;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeHarnessChangedCopyWith<SesoriNoticeHarnessChanged> get copyWith => _$SesoriNoticeHarnessChangedCopyWithImpl<SesoriNoticeHarnessChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeHarnessChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeHarnessChanged&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.harnessName, harnessName) || other.harnessName == harnessName)&&(identical(other.previousSessionId, previousSessionId) || other.previousSessionId == previousSessionId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId,harnessName,previousSessionId);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.harnessChanged(pluginId: $pluginId, harnessName: $harnessName, previousSessionId: $previousSessionId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeHarnessChangedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeHarnessChangedCopyWith(SesoriNoticeHarnessChanged value, $Res Function(SesoriNoticeHarnessChanged) _then) = _$SesoriNoticeHarnessChangedCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId, String harnessName, String previousSessionId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeHarnessChangedCopyWithImpl<$Res>
+    implements $SesoriNoticeHarnessChangedCopyWith<$Res> {
+  _$SesoriNoticeHarnessChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeHarnessChanged _self;
+  final $Res Function(SesoriNoticeHarnessChanged) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? harnessName = null,Object? previousSessionId = null,}) {
+  return _then(SesoriNoticeHarnessChanged(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
+as String,previousSessionId: null == previousSessionId ? _self.previousSessionId : previousSessionId // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

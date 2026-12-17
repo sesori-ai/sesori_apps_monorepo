@@ -623,6 +623,7 @@ void main() {
       pluginId: "fake",
       movedImagePath: ({required path}) => path,
     );
+    agents.publishSessionMove(agent: seo, sessionId: "seo-2");
     turnEnds.complete();
     expect(await reply, isA<SesoriToolSuccess>());
     await pumpEventQueue();
@@ -647,6 +648,7 @@ void main() {
       pluginId: "fake",
       movedImagePath: ({required path}) => path,
     );
+    agents.publishSessionMove(agent: seo, sessionId: "seo-2");
     // Its opening notice in the new session went out first.
     await agents.markOpeningNoticeSent(agentId: seo.id);
     turnEnds.complete();
@@ -685,7 +687,6 @@ void main() {
     expect(await conversationOf(agent: seo), hasLength(SesoriMessageRepository.maxMessages + 2));
 
     await repository.markSent(
-      agentSessionId: "seo",
       messages: await repository.messagesOf(agentSessionId: "seo"),
     );
     await add(index: SesoriMessageRepository.maxMessages + 2);

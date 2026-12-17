@@ -55,7 +55,7 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
   }) => _client.post(
     "${_agentPath(agentId: agentId)}/harness",
     fromJson: SesoriAgentSummary.fromJson,
-    body: SetAgentHarnessRequest(pluginId: pluginId, model: model),
+    body: SetAgentHarnessRequest(pluginId: pluginId, model: model, accountId: null),
     timeout: _harnessMoveTimeout,
   );
 

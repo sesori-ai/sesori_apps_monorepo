@@ -31,8 +31,11 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   `POST /agents/:id/model` later replace the agent session's remembered model and effort the same way.
 - Each Sesori session runs on one harness login. The orchestrator starts on the profile's remembered account (the
   computer's login unless set). `create_agent` takes an optional `account`, an id that `list_harnesses` lists, and
-  otherwise uses the computer's login. Moving an agent to another harness puts it on that harness's computer login. See
-  [harness accounts](harness-accounts.md).
+  otherwise uses the computer's login. Moving an agent or the orchestrator to another harness puts it on the account
+  the request names, or on that harness's computer login when it names none. See [harness accounts](harness-accounts.md).
+- Moving the orchestrator to another harness keeps its role on the new session and gives it no pending opening notice;
+  agents' unsent messages to Sesori go to the new session, and a message already being sent reaches exactly one
+  session. The same holds for an agent's unsent messages when the agent moves.
 - `create_agent_from_session` creates nothing: the outside session keeps its harness, folder, model and history and
   gains the roster row and YOLO override together under its session lock.
 - A project-less session runs in its own new folder `~/.sesori/scratch/<YYYY-MM-DD>-<random>` (the root is created when

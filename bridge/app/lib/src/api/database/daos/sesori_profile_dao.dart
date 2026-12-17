@@ -32,6 +32,16 @@ class SesoriProfileDao({required AppDatabase database})
     );
   }
 
+  Future<void> setOrchestratorHarness({
+    required String id,
+    required String pluginId,
+    required String? accountId,
+  }) async {
+    await (update(sesoriProfilesTable)..where((row) => row.id.equals(id))).write(
+      SesoriProfilesTableCompanion(orchestratorPluginId: Value(pluginId), orchestratorAccountId: Value(accountId)),
+    );
+  }
+
   Future<bool> hasProfiles() async {
     final query = selectOnly(sesoriProfilesTable)
       ..addColumns([sesoriProfilesTable.id])

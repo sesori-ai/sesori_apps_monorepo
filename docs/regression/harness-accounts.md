@@ -90,7 +90,15 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - An unknown account returns "That harness has no such account. Find account ids with list_harnesses." and creates no
     agent.
   - `list_harnesses` lists each harness's accounts as `; accounts: Work (account: work), ...`.
-  - Moving an agent to another harness puts it on that harness's computer login.
+- Harness moves (`POST /agents/:id/harness`, for an agent or the orchestrator):
+  - The request takes an optional `accountId` on the destination harness. With one, the new session runs on that
+    account; without one (`null` or omitted, as older apps and `set_agent_model` send), on the destination harness's
+    computer login.
+  - An account the destination harness doesn't have returns 404 and moves nothing.
+  - An account removed while the new session is created leaves the session on the computer's login, and the move
+    still completes.
+  - Moving the orchestrator stores its new harness and the session's resolved account on the profile in the same
+    transaction as the move, so a recreated orchestrator keeps them.
 - Labels: a session on an added account shows "Codex (Work)":
   - in the phone session header subtitle;
   - in the desktop title detail;

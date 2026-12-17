@@ -73,6 +73,15 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// [harnessName], plugin [pluginId], keeping its profile.
   const factory sesoriRestarted({required String pluginId, required String harnessName}) = SesoriNoticeSesoriRestarted;
 
+  /// Sesori or one of its agents moved to this new conversation on the
+  /// harness [harnessName], plugin [pluginId]; its earlier conversation stays
+  /// as the session [previousSessionId].
+  const factory harnessChanged({
+    required String pluginId,
+    required String harnessName,
+    required String previousSessionId,
+  }) = SesoriNoticeHarnessChanged;
+
   /// An agent asked the user a question of its own, which Sesori refused:
   /// agents ask through Sesori.
   const factory questionGuidance() = SesoriNoticeQuestionGuidance;
