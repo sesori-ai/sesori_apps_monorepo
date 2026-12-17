@@ -462,6 +462,38 @@ void main() {
     });
   }
 
+  testWidgets("a profile menu opened offline lets New profile through once the computer is back", (tester) async {
+    whenListen(
+      switcher,
+      const Stream<ProfileSwitcherState>.empty(),
+      initialState: const ProfileSwitcherState.unavailable(),
+    );
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    final projectStates = StreamController<ProjectListState>.broadcast();
+    addTearDown(projectStates.close);
+    whenListen(
+      projectList,
+      projectStates.stream,
+      initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+    );
+    await pumpPage(tester, extraProviders: recoveryProviders(), settle: false, asOnDesktop: true);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));
+    await tester.pump(const Duration(seconds: 1));
+
+    // The computer comes back and Sesori's chat loads under the open menu.
+    projectStates.add(const ProjectListState.loaded(projects: []));
+    homeStates.add(const SesoriHomeState.chat(profile: profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(const ValueKey("desktop-sesori-profile-new")));
+    await tester.pump();
+    expect(find.text("Your computer is offline. This works again once it's back."), findsNothing);
+    expect(newProfileOpens, 1);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets("once Sesori's chat is live, the profile menu's New profile opens it", (tester) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));

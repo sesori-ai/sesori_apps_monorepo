@@ -194,11 +194,27 @@ class const DesktopSesoriView({
     };
     // This computer's own bridge is set up by the supervised recovery, so a
     // computer never paired is offline like any other here.
-    final pendingReason = switch (surface) {
+    SesoriChatPendingReason? pendingReasonOf({required SesoriHomeSurface surface}) => switch (surface) {
       SesoriHomeSurfacePendingChat(:final reason) => reason,
       SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
       SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
     };
+    final pendingReason = pendingReasonOf(surface: surface);
+    // New profile reads the page's state when tapped, not when its menu
+    // opened, so a menu left open across a reconnect lets it through.
+    void newProfile() {
+      final current = SesoriHomeSurface.of(
+        home: context.read<SesoriHomeCubit>().state,
+        projects: context.read<ProjectListCubit>().state,
+      );
+      switch (pendingReasonOf(surface: current)) {
+        case final reason?:
+          PregoPopupAlertPresenter.of(context).show(title: noteFor(reason: reason));
+        case null:
+          onNewProfile();
+      }
+    }
+
     Widget pendingChat({required SesoriChatPendingReason reason}) => _ChatWithPanel(
       key: const ValueKey("pendingChat"),
       // The panel keeps its place and tabs, which say why they wait.
@@ -326,16 +342,15 @@ class const DesktopSesoriView({
                             key: const ValueKey("profile"),
                             name: profile.name,
                             openProfileId: profile.id,
-                            onNewProfile: onNewProfile,
+                            onNewProfile: newProfile,
                           ),
                           // The switcher keeps its place and its menu until the chat loads;
                           // New profile says why it waits.
-                          (null, final reason?) => _ProfileSwitcher(
+                          (null, _?) => _ProfileSwitcher(
                             key: const ValueKey("pendingProfile"),
                             name: sesoriName,
                             openProfileId: null,
-                            onNewProfile: () =>
-                                PregoPopupAlertPresenter.of(context).show(title: noteFor(reason: reason)),
+                            onNewProfile: newProfile,
                           ),
                           (null, null) => const _PlainTitle(key: ValueKey("plain")),
                         },
