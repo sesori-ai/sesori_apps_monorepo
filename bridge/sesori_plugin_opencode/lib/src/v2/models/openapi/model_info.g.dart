@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
+// Source: anomalyco/opencode@v2.6.1 (a16cfc2336b4e7a1f9ce2f0f9b218eb35c22a222)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -8,6 +8,7 @@ import 'model_capabilities.g.dart';
 import 'model_compatibility.g.dart';
 import 'model_cost.g.dart';
 import 'model_promotion.g.dart';
+import 'model_realtime.g.dart';
 import 'model_settings.g.dart';
 import 'model_speed.g.dart';
 import 'model_variant.g.dart';
@@ -24,6 +25,7 @@ class ModelInfo {
     required this.name,
     required this.compatibility,
     required this.package,
+    required this.realtime,
     required this.settings,
     required this.headers,
     required this.body,
@@ -48,6 +50,7 @@ class ModelInfo {
       name: json["name"] as String,
       compatibility: json["compatibility"] == null ? null : ModelCompatibility.fromJson(json["compatibility"] as Map<String, dynamic>),
       package: json["package"] as String?,
+      realtime: json["realtime"] == null ? null : ModelRealtime.fromJson(json["realtime"] as Map<String, dynamic>),
       settings: json["settings"] == null ? null : ModelSettings.fromJson(json["settings"] as Map<String, dynamic>),
       headers: (json["headers"] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
       body: json["body"] as Map<String, dynamic>?,
@@ -73,6 +76,7 @@ class ModelInfo {
       "name": name,
       "compatibility": ?compatibility?.toJson(),
       "package": ?package,
+      "realtime": ?realtime?.toJson(),
       "settings": ?settings?.toJson(),
       "headers": ?headers,
       "body": ?body,
@@ -99,6 +103,7 @@ class ModelInfo {
     String? name,
     ModelCompatibility? compatibility,
     String? package,
+    ModelRealtime? realtime,
     ModelSettings? settings,
     Map<String, String>? headers,
     Map<String, dynamic>? body,
@@ -121,6 +126,7 @@ class ModelInfo {
       name: name ?? this.name,
       compatibility: compatibility ?? this.compatibility,
       package: package ?? this.package,
+      realtime: realtime ?? this.realtime,
       settings: settings ?? this.settings,
       headers: headers ?? this.headers,
       body: body ?? this.body,
@@ -148,6 +154,7 @@ class ModelInfo {
           other.name == name &&
           other.compatibility == compatibility &&
           other.package == package &&
+          other.realtime == realtime &&
           other.settings == settings &&
           const DeepCollectionEquality().equals(other.headers, headers) &&
           const DeepCollectionEquality().equals(other.body, body) &&
@@ -161,7 +168,7 @@ class ModelInfo {
           other.limit == limit);
 
   @override
-  int get hashCode => Object.hash(id, modelID, providerID, canonical, type, family, name, compatibility, package, settings, const DeepCollectionEquality().hash(headers), const DeepCollectionEquality().hash(body), capabilities, const DeepCollectionEquality().hash(variants), experimental, time, const DeepCollectionEquality().hash(cost), status, enabled, limit);
+  int get hashCode => Object.hashAll([id, modelID, providerID, canonical, type, family, name, compatibility, package, realtime, settings, const DeepCollectionEquality().hash(headers), const DeepCollectionEquality().hash(body), capabilities, const DeepCollectionEquality().hash(variants), experimental, time, const DeepCollectionEquality().hash(cost), status, enabled, limit]);
 
   final String id;
   final String modelID;
@@ -172,6 +179,7 @@ class ModelInfo {
   final String name;
   final ModelCompatibility? compatibility;
   final String? package;
+  final ModelRealtime? realtime;
   final ModelSettings? settings;
   final Map<String, String>? headers;
   final Map<String, dynamic>? body;
@@ -190,12 +198,14 @@ class ModelInfoExperimental {
   const ModelInfoExperimental({
     required this.speed,
     required this.promotion,
+    required this.defaultVariant,
   });
 
   factory ModelInfoExperimental.fromJson(Map<String, dynamic> json) {
     return ModelInfoExperimental(
       speed: json["speed"] == null ? null : ModelSpeed.fromJson(json["speed"] as Map<String, dynamic>),
       promotion: json["promotion"] == null ? null : ModelPromotion.fromJson(json["promotion"] as Map<String, dynamic>),
+      defaultVariant: json["defaultVariant"] as String?,
     );
   }
 
@@ -203,6 +213,7 @@ class ModelInfoExperimental {
     return <String, dynamic>{
       "speed": ?speed?.toJson(),
       "promotion": ?promotion?.toJson(),
+      "defaultVariant": ?defaultVariant,
     };
   }
 
@@ -211,10 +222,12 @@ class ModelInfoExperimental {
   ModelInfoExperimental copyWith({
     ModelSpeed? speed,
     ModelPromotion? promotion,
+    String? defaultVariant,
   }) {
     return ModelInfoExperimental(
       speed: speed ?? this.speed,
       promotion: promotion ?? this.promotion,
+      defaultVariant: defaultVariant ?? this.defaultVariant,
     );
   }
 
@@ -223,13 +236,15 @@ class ModelInfoExperimental {
       identical(this, other) ||
       (other is ModelInfoExperimental &&
           other.speed == speed &&
-          other.promotion == promotion);
+          other.promotion == promotion &&
+          other.defaultVariant == defaultVariant);
 
   @override
-  int get hashCode => Object.hash(speed, promotion);
+  int get hashCode => Object.hash(speed, promotion, defaultVariant);
 
   final ModelSpeed? speed;
   final ModelPromotion? promotion;
+  final String? defaultVariant;
 }
 
 @immutable
