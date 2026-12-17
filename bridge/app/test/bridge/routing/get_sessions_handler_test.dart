@@ -2,8 +2,8 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
-import "package:sesori_bridge/src/repositories/hidden_session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/trackers/hidden_session_tracker.dart";
 import "package:sesori_bridge/src/routing/get_sessions_handler.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -20,10 +20,10 @@ void main() {
     late FakeSessionRepository sessionRepository;
     late AppDatabase db;
     late GetSessionsHandler handler;
-    late HiddenSessionRepository hidden;
+    late HiddenSessionTracker hidden;
 
     setUp(() {
-      hidden = HiddenSessionRepository();
+      hidden = HiddenSessionTracker();
       plugin = FakeBridgePlugin();
       sessionDao = FakeSessionDao();
       db = createTestDatabase();
@@ -76,7 +76,7 @@ void main() {
       final realHandler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: realRepository,
-        hidden: HiddenSessionRepository(),
+        hidden: HiddenSessionTracker(),
       );
 
       final response = await realHandler.routeForTest(
@@ -687,7 +687,7 @@ void main() {
       final realHandler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: realRepository,
-        hidden: HiddenSessionRepository(),
+        hidden: HiddenSessionTracker(),
       );
       await db.projectsDao.insertProjectsIfMissing(projectIds: ["p1"]);
       await db.sessionDao.insertSession(

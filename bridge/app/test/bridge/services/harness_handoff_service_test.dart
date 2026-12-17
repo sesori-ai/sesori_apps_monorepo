@@ -2,13 +2,13 @@ import "dart:async";
 import "dart:convert";
 
 import "package:clock/clock.dart";
-import "package:sesori_bridge/src/repositories/hidden_session_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/session_transcript_markdown_builder.dart";
 import "package:sesori_bridge/src/repositories/models/history_window.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/hidden_session_tracker.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/services/chat_history_service.dart";
 import "package:sesori_bridge/src/services/harness_handoff_service.dart";
@@ -30,7 +30,7 @@ void main() {
   late _Deletion deletion;
   late _Events events;
   late _Transcripts transcripts;
-  late HiddenSessionRepository hidden;
+  late HiddenSessionTracker hidden;
 
   setUp(() {
     history = _History();
@@ -39,7 +39,7 @@ void main() {
     deletion = _Deletion();
     events = _Events();
     transcripts = _Transcripts();
-    hidden = HiddenSessionRepository();
+    hidden = HiddenSessionTracker();
     history.messages["old"] = [
       _message(id: "u1", sessionId: "old", text: "Fix the login bug", user: true),
       _message(id: "a1", sessionId: "old", text: "Fixed in auth.dart", user: false),
@@ -103,7 +103,12 @@ void main() {
     expect(hidden.isHidden(sessionId: "throwaway-1"), isFalse);
     expect(
       logs.text,
-      allOf(contains("Summarised session old"), isNot(contains("login bug")), isNot(contains("auth.dart"))),
+      allOf(
+        contains("Summarised session old"),
+        contains("Deleted the summary session throwaway-1"),
+        isNot(contains("login bug")),
+        isNot(contains("auth.dart")),
+      ),
     );
   });
 

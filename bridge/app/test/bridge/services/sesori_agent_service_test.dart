@@ -716,9 +716,11 @@ void main() {
       expect(moves, [(from: "orchestrator-a", to: newSessionId)]);
     });
 
-    test("sends the messages its agents queued for the old session to the new one", () async {
+    test("sends the messages its agents queued for the old session to the new one, after its move notice", () async {
       final agent = await createAgent(name: "Reviewer");
       final held = Completer<void>();
+      final summarized = Completer<void>();
+      handoffs.hold = summarized.future;
       notices.holdBeforeBuild = held.future;
       await messages.messageSesori(
         caller: SesoriToolCaller(sessionId: agent.sessionId),
@@ -735,12 +737,20 @@ void main() {
       notices.holdBeforeBuild = null;
       held.complete();
       await pumpEventQueue();
+      // Nothing reaches the new session before the notice that explains the move.
+      expect(notices.delivered.where((delivery) => delivery.notice.detail is SesoriNoticeAgentMessage), isEmpty);
+      summarized.complete();
+      await pumpEventQueue();
 
+      final toNewSession = [
+        for (final delivery in notices.delivered)
+          if (delivery.sessionId == moved?.sessionId) delivery.notice.detail,
+      ];
+      expect(toNewSession, [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
       final toSesori = [
         for (final delivery in notices.delivered)
           if (delivery.notice.detail is SesoriNoticeAgentMessage) delivery,
       ];
-      expect(toSesori.single.sessionId, moved?.sessionId);
       expect(toSesori.single.notice.summary, "The fix is out.");
     });
 

@@ -1,7 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/hidden_session_repository.dart";
 import "../repositories/session_repository.dart";
+import "../repositories/trackers/hidden_session_tracker.dart";
 import "../services/session_view_service.dart";
 import "request_handler.dart";
 
@@ -12,7 +12,7 @@ import "request_handler.dart";
 class GetSessionsHandler({
   required final SessionRepository _sessionRepository,
   required final SessionViewService _sessionViews,
-  required final HiddenSessionRepository _hidden,
+  required final HiddenSessionTracker _hidden,
 }) extends BodyRequestHandler<SessionListRequest, SessionListResponse> {
   this
     : super(
@@ -36,6 +36,7 @@ class GetSessionsHandler({
             start: body.start,
             limit: body.limit,
           ))
+            // ponytail: filtered after paging, so a page holding a hidden session is one short; it lives minutes.
             if (!_hidden.isHidden(sessionId: session.id)) session,
         ],
       ),

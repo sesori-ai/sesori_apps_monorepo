@@ -210,7 +210,7 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
 - As built (step 3 PR):
   - The old transcript is read from the bridge's store only (`storedOnly`), with no gap fill from the old plugin: the
     point of a move is often that the old harness is signed out or out of quota, and asking it could hang the switch.
-  - Hidden means an in-memory `HiddenSessionRepository`: no session kind, flag or column. The throwaway session is
+  - Hidden means an in-memory `HiddenSessionTracker`: no session kind, flag or column. The throwaway session is
     hidden before it is stored, left out of `GET /sessions`, the projects summary and SSE, and revealed once
     deleted. A bridge crash mid-summary leaves it as an ordinary visible scratch session after the restart. Accepted:
     rare, and the user can delete it.

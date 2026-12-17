@@ -814,6 +814,9 @@ class SesoriAgentService({
         model: model,
       ),
     );
+    // ponytail: a second move while this summary runs still sends this
+    // notice, to this move's session. Rare; check the member's current
+    // session first if it shows up.
     switch (moved.role) {
       case SesoriAgentRole.agent:
         // A paused agent's notice waits for its resume, which sends it
@@ -823,14 +826,15 @@ class SesoriAgentService({
         }
       case SesoriAgentRole.orchestrator:
         unawaited(
-          handOff().then(
-            (move) => _tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessMove: move),
-          ),
+          handOff().then((move) async {
+            await _tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessMove: move);
+            // Messages its agents sent to the old session go to the new one,
+            // after the notice that explains the move.
+            for (final member in await _agentsOf(profileId: moved.profileId)) {
+              unawaited(_messages.resumePending(agentId: member.id));
+            }
+          }),
         );
-        // Messages its agents sent to the old session go to the new one.
-        for (final member in await _agentsOf(profileId: moved.profileId)) {
-          unawaited(_messages.resumePending(agentId: member.id));
-        }
     }
     return moved;
   }

@@ -6,13 +6,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show BridgeSseSessionError, BridgeSseSessionIdle, Log;
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/hidden_session_repository.dart";
 import "../repositories/mappers/session_transcript_markdown_builder.dart";
 import "../repositories/models/history_window.dart";
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/prompt_upload_repository.dart";
 import "../repositories/session_repository.dart";
+import "../repositories/trackers/hidden_session_tracker.dart";
 import "chat_history_service.dart";
+import "session_cleanup_result.dart";
 import "session_creation_service.dart";
 import "session_deletion_service.dart";
 import "session_event_dispatcher.dart";
@@ -49,7 +50,7 @@ class HarnessHandoffService({
   required final SessionEventDispatcher _events,
   required final PromptUploadRepository _transcripts,
   required final SessionTranscriptMarkdownBuilder _markdown,
-  required final HiddenSessionRepository _hidden,
+  required final HiddenSessionTracker _hidden,
   required final Clock _clock,
 
   /// How long the summary may take, from the throwaway session's creation to
@@ -212,8 +213,9 @@ class HarnessHandoffService({
             break;
         }
       },
-      // The dispatcher's own consumers report source errors.
-      onError: (Object _) {},
+      // A source error ends no turn; the orchestrator's own subscription
+      // logs it as a warning.
+      onError: (Object error) => Log.v("Summary watch of session $sessionId saw a source error: $error"),
     );
     // The turn can fail while its prompt is still being sent, before anyone
     // awaits it; later listeners still get the error.
@@ -249,8 +251,9 @@ class HarnessHandoffService({
   }
 
   Future<void> _delete({required String sessionId}) async {
+    final CleanupResult result;
     try {
-      await _deletion.deleteSession(
+      result = await _deletion.deleteSession(
         sessionId: sessionId,
         deleteWorktree: true,
         force: true,
@@ -260,7 +263,13 @@ class HarnessHandoffService({
       Log.w("Could not delete the summary session $sessionId; it stays hidden until a restart", error, stackTrace);
       return;
     }
-    _hidden.reveal(sessionId: sessionId);
+    switch (result) {
+      case CleanupSuccess():
+        Log.i("Deleted the summary session $sessionId");
+        _hidden.reveal(sessionId: sessionId);
+      case CleanupRejected(:final rejection):
+        Log.w("Could not delete the summary session $sessionId ($rejection); it stays hidden until a restart");
+    }
   }
 
   /// The fixed instruction, with [transcript] inline: its newest

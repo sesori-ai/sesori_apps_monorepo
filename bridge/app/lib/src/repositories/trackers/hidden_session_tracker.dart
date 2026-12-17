@@ -2,7 +2,7 @@
 /// SSE, project activity and pushes leave them out. Held only in this
 /// process: one a crash leaves behind shows as a plain session after a
 /// restart.
-class HiddenSessionRepository() {
+class HiddenSessionTracker() {
   final Set<String> _hidden = <String>{};
 
   void hide({required String sessionId}) => _hidden.add(sessionId);

@@ -2,9 +2,9 @@ import "dart:async";
 import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
-import "package:sesori_bridge/src/repositories/hidden_session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/trackers/hidden_session_tracker.dart";
 import "package:sesori_bridge/src/routing/get_child_sessions_handler.dart";
 import "package:sesori_bridge/src/routing/get_session_handler.dart";
 import "package:sesori_bridge/src/routing/get_sessions_handler.dart";
@@ -76,7 +76,7 @@ void main() {
       final sessionsHandler = GetSessionsHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionRepository: repository,
-        hidden: HiddenSessionRepository(),
+        hidden: HiddenSessionTracker(),
       );
       final detailHandler = GetSessionHandler(
         sessionViews: const PassThroughSessionViews(),

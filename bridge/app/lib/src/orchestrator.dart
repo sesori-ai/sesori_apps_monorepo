@@ -111,7 +111,6 @@ import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/harness_account_repository.dart";
 import "repositories/health_repository.dart";
-import "repositories/hidden_session_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
@@ -160,6 +159,7 @@ import "repositories/session_unseen_repository.dart";
 import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
+import "repositories/trackers/hidden_session_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
@@ -578,7 +578,7 @@ class Orchestrator({
       filesystemApi: const FilesystemApi(),
       uploadsRoot: sesoriTranscriptsDirectory(),
     );
-    final hiddenSessions = HiddenSessionRepository();
+    final hiddenSessions = HiddenSessionTracker();
     // The same for the images agents send on pages: an answered page reopens
     // with its images for as long as its session exists.
     final pageImageRepository = PromptUploadRepository(
@@ -1887,7 +1887,7 @@ class OrchestratorSession._({
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriAgentService _sesoriAgentService,
-  required final HiddenSessionRepository _hiddenSessions,
+  required final HiddenSessionTracker _hiddenSessions,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
   required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
@@ -3303,18 +3303,59 @@ class OrchestratorSession._({
     }
   }
 
-  /// The session [event] would show to the user, for the events that can
-  /// make a hidden session appear: in a list, as activity or as a push.
+  /// The session [event] belongs to, for every session-scoped event, so
+  /// nothing of a hidden session reaches an app, a list or a push. Exhaustive,
+  /// so a new event type needs a decision here.
   static String? _hiddenSessionOf({required SesoriSseEvent event}) => switch (event) {
     SesoriSessionCreated(:final info) ||
     SesoriSessionUpdated(:final info) ||
     SesoriSessionDeleted(:final info) => info.id,
-    SesoriSessionStatus(:final sessionID) ||
-    SesoriMessagePartDelta(:final sessionID) ||
-    SesoriPermissionAsked(:final sessionID) ||
-    SesoriQuestionAsked(:final sessionID) => sessionID,
     SesoriMessageUpdated(:final info) => info.sessionID,
-    _ => null,
+    SesoriMessagePartUpdated(:final part) => part.sessionID,
+    SesoriSessionUnseenChanged(:final sessionId) => sessionId,
+    SesoriSessionError(:final sessionID) => sessionID,
+    SesoriSessionCompacted(:final sessionID) ||
+    SesoriSessionHistoryRefreshed(:final sessionID) ||
+    SesoriSessionPromptSettled(:final sessionID) ||
+    SesoriSessionPromptDefaultsChanged(:final sessionID) ||
+    SesoriSessionEditsAutoAccepted(:final sessionID) ||
+    SesoriSessionStatus(:final sessionID) ||
+    SesoriCommandExecuted(:final sessionID) ||
+    SesoriSessionQueuedPrompts(:final sessionID) ||
+    SesoriMessageRemoved(:final sessionID) ||
+    SesoriMessagePartDelta(:final sessionID) ||
+    SesoriMessagePartRemoved(:final sessionID) ||
+    SesoriPermissionAsked(:final sessionID) ||
+    SesoriPermissionReplied(:final sessionID) ||
+    SesoriQuestionAsked(:final sessionID) ||
+    SesoriQuestionReplied(:final sessionID) ||
+    SesoriQuestionRejected(:final sessionID) ||
+    SesoriTodoUpdated(:final sessionID) => sessionID,
+    SesoriServerConnected() ||
+    SesoriServerHeartbeat() ||
+    SesoriServerInstanceDisposed() ||
+    SesoriGlobalDisposed() ||
+    SesoriCatalogImportProgress() ||
+    SesoriPluginManagementChanged() ||
+    SesoriMcpInventoryChanged() ||
+    SesoriMcpAuthenticationChanged() ||
+    SesoriScheduledTasksChanged() ||
+    SesoriPullRequestWatchesChanged() ||
+    SesoriWorkListChanged() ||
+    SesoriInboxCounts() ||
+    SesoriProfilesChanged() ||
+    SesoriDesktopUpdateChanged() ||
+    SesoriPluginInstallProgress() ||
+    SesoriWeeklyAllowanceChanged() ||
+    SesoriPluginAuthenticationProgress() ||
+    SesoriSessionOptionsUpdated() ||
+    SesoriPermissionUpdated() ||
+    SesoriProjectsSummary() ||
+    SesoriProjectUpdated() ||
+    SesoriVcsBranchUpdated() ||
+    SesoriFileEdited() ||
+    SesoriInstallationUpdateAvailable() ||
+    SesoriTuiToastShow() => null,
   };
 
   /// Delivers an event of an agent's approval or page, then the projects
