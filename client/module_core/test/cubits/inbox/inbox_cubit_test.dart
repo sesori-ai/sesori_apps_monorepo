@@ -120,7 +120,7 @@ void main() {
   late _MockInboxSectionsStore sectionsStore;
   late MockFileReferenceOpenService fileOpener;
 
-  InboxCubit createCubit() {
+  InboxCubit createCubit({ClockProvider clock = const ClockProvider()}) {
     final cubit = InboxCubit(
       profileService: profileService,
       inboxRepository: inboxRepository,
@@ -128,6 +128,7 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
       fileReferenceOpener: fileOpener,
+      clock: clock,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -138,6 +139,7 @@ void main() {
     registerFallbackValue(const SesoriTodoOutcome.done(note: null));
     registerFallbackValue(InboxSettledSection.answeredPages);
     registerFallbackValue(SesoriInboxItemKind.todo);
+    registerFallbackValue(DateTime(2000));
   });
 
   List<ProductAnalyticsEvent> reported() => verify(
@@ -878,6 +880,106 @@ void main() {
     });
   });
 
+  group("mark unread and snooze", () {
+    final read = _todo(id: "read", priority: SesoriInboxPriority.normal, createdAt: 4).copyWith(readAt: 9);
+    final snoozed = _todo(id: "snoozed", priority: SesoriInboxPriority.high, createdAt: 5).copyWith(snoozedUntil: 50);
+    final readPage = _normalOld.copyWith(readAt: 9);
+    // A Wednesday.
+    final now = DateTime(2026, 12, 16, 14, 30);
+
+    setUp(() {
+      inboxes["main"] = completeInbox(pages: [readPage], todos: [_high, read, snoozed]).copyWith(unread: 1);
+      when(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    });
+
+    List<String> ids(List<InboxOpenItem> items) => [for (final item in items) item.id];
+
+    test("snoozed items leave the priority groups for the Snoozed list and never show unread", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(ids(loaded.openItems), ["high", "normal-old", "read"]);
+      expect(ids(loaded.snoozedItems), ["snoozed"]);
+      expect(loaded.isUnread(item: loaded.snoozedItems.single), isFalse);
+    });
+
+    test("mark unread shows the item unread at once and tells the bridge", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final page = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "normal-old");
+
+      expect(await cubit.markUnread(item: page), isTrue);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "normal-old")), isTrue);
+      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.page, id: "normal-old", read: false)).called(1);
+    });
+
+    test("snoozing moves the item to the Snoozed list until the chosen local time", () async {
+      final cubit = createCubit(clock: _FixedClock(now: now));
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.tomorrow), isTrue);
+      final loaded = cubit.state as InboxLoaded;
+      expect(ids(loaded.openItems), ["high", "normal-old"]);
+      expect(ids(loaded.snoozedItems), ["snoozed", "read"]);
+      verify(
+        () => inboxRepository.snooze(kind: SesoriInboxItemKind.todo, id: "read", until: DateTime(2026, 12, 17, 9)),
+      ).called(1);
+    });
+
+    test("a failed snooze reloads, so the item waits again as the bridge has it", () async {
+      when(
+        () => inboxRepository.snooze(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          until: any(named: "until"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final item = (cubit.state as InboxLoaded).openItems.first;
+
+      expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), isFalse);
+      await pumpEventQueue();
+      expect(ids((cubit.state as InboxLoaded).openItems), ["high", "normal-old", "read"]);
+    });
+
+    test("a failed mark unread with a failed reload shows the item read again", () async {
+      when(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => inboxRepository.loadInbox(profileId: any(named: "profileId")),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "read");
+
+      expect(await cubit.markUnread(item: item), isFalse);
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "read")), isFalse);
+    });
+  });
+
   group("settled lists", () {
     final older = _page(
       id: "older",
@@ -1110,4 +1212,9 @@ void main() {
       verify(() => fileOpener.open(reference: reference)).called(1);
     });
   });
+}
+
+class _FixedClock({required final DateTime now}) extends ClockProvider {
+  @override
+  DateTime call() => now;
 }

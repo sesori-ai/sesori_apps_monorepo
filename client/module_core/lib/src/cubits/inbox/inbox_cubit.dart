@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -19,6 +20,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
+import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
 
 /// The open profile's Questions and To-dos. It loads them again whenever the
@@ -32,6 +34,7 @@ class InboxCubit({
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
   required final FileReferenceOpenService _fileReferenceOpener,
+  @visibleForTesting final ClockProvider _clock = const ClockProvider(),
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -127,6 +130,8 @@ class InboxCubit({
           case ErrorResponse(:final error):
             logw("Could not load older settled pages of Sesori profile $profileId", error);
         }
+      case InboxSettledSection.snoozed:
+        return;
       case InboxSettledSection.closedTodos:
         switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
@@ -475,6 +480,71 @@ class InboxCubit({
     }
   }
 
+  /// The user marked [item] unread: here at once, and on every surface once
+  /// the bridge has it. False when the bridge did not take it; the list then
+  /// shows what the bridge has.
+  Future<bool> markUnread({required InboxOpenItem item}) => _changeItem(
+    item: item,
+    changePage: (page) => page.copyWith(readAt: null),
+    changeTodo: (todo) => todo.copyWith(readAt: null),
+    send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
+    action: "mark ${item.kind.name} ${item.id} unread",
+  );
+
+  /// The user put [item] away until [choice]'s time, when the bridge brings
+  /// it back unread. False when the bridge did not take it.
+  Future<bool> snooze({required InboxOpenItem item, required InboxSnoozeChoice choice}) {
+    final until = choice.until(now: _clock());
+    return _changeItem(
+      item: item,
+      changePage: (page) => page.copyWith(snoozedUntil: until.millisecondsSinceEpoch),
+      changeTodo: (todo) => todo.copyWith(snoozedUntil: until.millisecondsSinceEpoch),
+      send: () => _inboxRepository.snooze(kind: item.kind, id: item.id, until: until),
+      action: "snooze ${item.kind.name} ${item.id} until $until",
+    );
+  }
+
+  /// Shows [item] changed at once, then sends the change. A failed send
+  /// puts the item back as it was, unless it changed again since or another
+  /// profile shows, and reloads what the bridge has.
+  Future<bool> _changeItem({
+    required InboxOpenItem item,
+    required SesoriInboxPage Function(SesoriInboxPage page) changePage,
+    required SesoriInboxTodo Function(SesoriInboxTodo todo) changeTodo,
+    required Future<ApiResponse<SuccessEmptyResponse>> Function() send,
+    required String action,
+  }) async {
+    final profileId = _profile?.profileId;
+    final changed = switch (item) {
+      InboxOpenPage(:final page) => InboxOpenPage(page: changePage(page)),
+      InboxOpenTodo(:final todo) => InboxOpenTodo(todo: changeTodo(todo)),
+    };
+    _replaceItem(from: item, to: changed);
+    switch (await send()) {
+      case SuccessResponse():
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not $action", error);
+        if (isClosed) return false;
+        if (_profile?.profileId == profileId) _replaceItem(from: changed, to: item);
+        unawaited(_load());
+        return false;
+    }
+  }
+
+  /// Shows [to] in place of [from], while the lists still hold [from].
+  void _replaceItem({required InboxOpenItem from, required InboxOpenItem to}) => _update(
+    change: (loaded) => switch ((from, to)) {
+      (InboxOpenPage(page: final old), InboxOpenPage(:final page)) => loaded.copyWith(
+        waitingPages: [for (final shown in loaded.waitingPages) shown == old ? page : shown],
+      ),
+      (InboxOpenTodo(todo: final old), InboxOpenTodo(:final todo)) => loaded.copyWith(
+        openTodos: [for (final shown in loaded.openTodos) shown == old ? todo : shown],
+      ),
+      _ => loaded,
+    },
+  );
+
   /// Opens the file [raw] names in a Question's or To-do's Markdown, which
   /// must be an absolute path: the lists have no directory to resolve a
   /// relative one against. Returns how it opened, or `null` when [raw] is not
@@ -622,6 +692,8 @@ int? _pageSettledAt({required SesoriInboxPageState state}) => switch (state) {
 InboxOlder _olderOf({required InboxLoaded loaded, required InboxSettledSection section}) => switch (section) {
   InboxSettledSection.answeredPages => loaded.olderPages,
   InboxSettledSection.closedTodos => loaded.olderTodos,
+  // Every snoozed item comes with the waiting ones.
+  InboxSettledSection.snoozed => const InboxOlder.none(),
 };
 
 InboxLoaded _withOlder({
@@ -631,6 +703,7 @@ InboxLoaded _withOlder({
 }) => switch (section) {
   InboxSettledSection.answeredPages => loaded.copyWith(olderPages: older),
   InboxSettledSection.closedTodos => loaded.copyWith(olderTodos: older),
+  InboxSettledSection.snoozed => loaded,
 };
 
 /// When a To-do in [state] was settled, or null while it is open or its

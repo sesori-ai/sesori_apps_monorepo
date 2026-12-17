@@ -1,0 +1,117 @@
+import "dart:async";
+import "dart:ui" as ui;
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:intl/intl.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+
+/// Gives a waiting Inbox row its menu, on a long-press or a secondary click:
+/// Mark as unread for a read item, then the times to be reminded of it. A
+/// bridge that keeps no read state can do neither, so its rows get no menu.
+class const SesoriInboxItemMenu({
+  super.key,
+  required final InboxOpenItem item,
+  required final bool tracksRead,
+  required final Widget child,
+}) extends StatelessWidget {
+  static const double _menuWidth = 260;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!tracksRead) return child;
+    return PregoContextMenu(
+      menuWidth: _menuWidth,
+      spotlight: PregoMenuSpotlight.listRow,
+      onOpenChanged: null,
+      entriesBuilder: () => _entries(context: context),
+      builder: (context, _) => child,
+    );
+  }
+
+  List<PregoMenuEntry> _entries({required BuildContext context}) {
+    final loc = context.loc;
+    final cubit = context.read<InboxCubit>();
+    final now = DateTime.now();
+    final time = _clockTime();
+    return [
+      // A snoozed item comes back unread anyway.
+      if (item.readAt != null && item.snoozedUntil == null)
+        PregoMenuItem(
+          key: const Key("sesori-inbox-mark-unread"),
+          leadingIcon: TablerRegular.mail,
+          title: loc.sesoriInboxMarkUnread,
+          subtitle: null,
+          isSelected: false,
+          shortcutLabel: null,
+          onTap: () => _send(
+            context: context,
+            change: cubit.markUnread(item: item),
+          ),
+        ),
+      PregoMenuLabel(text: loc.sesoriInboxRemindMe),
+      for (final choice in InboxSnoozeChoice.values)
+        PregoMenuItem(
+          key: Key("sesori-inbox-snooze-${choice.name}"),
+          leadingIcon: switch (choice) {
+            InboxSnoozeChoice.inAnHour => TablerRegular.clock,
+            InboxSnoozeChoice.tomorrow => TablerRegular.sun,
+            InboxSnoozeChoice.nextWeek => TablerRegular.calendar,
+          },
+          title: switch (choice) {
+            InboxSnoozeChoice.inAnHour => loc.sesoriInboxRemindInAnHour,
+            InboxSnoozeChoice.tomorrow => loc.sesoriInboxRemindTomorrow,
+            InboxSnoozeChoice.nextWeek => loc.sesoriInboxRemindNextWeek,
+          },
+          subtitle: switch (choice) {
+            InboxSnoozeChoice.nextWeek =>
+              "${DateFormat.E(loc.localeName).format(choice.until(now: now))} "
+                  "${time.format(choice.until(now: now))}",
+            InboxSnoozeChoice.inAnHour || InboxSnoozeChoice.tomorrow => time.format(choice.until(now: now)),
+          },
+          isSelected: false,
+          shortcutLabel: null,
+          onTap: () => _send(
+            context: context,
+            change: cubit.snooze(item: item, choice: choice),
+          ),
+        ),
+    ];
+  }
+
+  /// Says so when the bridge did not take the change; the row is back as it was.
+  void _send({required BuildContext context, required Future<bool> change}) {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final failed = context.loc.sesoriInboxItemChangeFailed;
+    unawaited(
+      change.then((sent) {
+        if (!sent) presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+      }),
+    );
+  }
+}
+
+/// When a snoozed item comes back: at a time today, tomorrow, on a weekday
+/// this week, or on a date.
+String sesoriInboxBackLabel({required int snoozedUntil, required DateTime now, required AppLocalizations loc}) {
+  final until = DateTime.fromMillisecondsSinceEpoch(snoozedUntil);
+  final time = _clockTime().format(until);
+  // Rounded, as a day across a DST change is 23 or 25 hours.
+  final days =
+      (DateTime(until.year, until.month, until.day).difference(DateTime(now.year, now.month, now.day)).inHours / 24)
+          .round();
+  return switch (days) {
+    <= 0 => loc.sesoriInboxBackToday(time),
+    1 => loc.sesoriInboxBackTomorrow(time),
+    < 7 => loc.sesoriInboxBackOn(DateFormat.E(loc.localeName).format(until), time),
+    _ => loc.sesoriInboxBackOn(DateFormat.MMMd(loc.localeName).format(until), time),
+  };
+}
+
+/// The device clock style (24-hour or not), as the rest of the app shows times.
+DateFormat _clockTime() =>
+    DateFormat(PregoSystemDatePatterns.patterns["jm"] ?? "jm", ui.PlatformDispatcher.instance.locale.toString());
