@@ -68,7 +68,29 @@ class SesoriAiCubit({
       ) {
     _confirmedModel = current.model;
     _confirmedAccountId = current.accountId;
+    // Opened while an earlier sheet's writes are still under way: show their
+    // picks until they land, then what the computer took.
+    if (_writes.pendingModel case (:final model)) {
+      emit(state.copyWith(model: model));
+      unawaited(_followModel());
+    }
+    if (_writes.pendingAccount case (:final accountId)) {
+      emit(state.copyWith(accountId: accountId, accountPending: true));
+      unawaited(_followAccount());
+    }
     unawaited(_load(pluginId: current.pluginId));
+  }
+
+  Future<void> _followModel() async {
+    final stored = await _writes.settledModel(current: _confirmedModel);
+    _confirmedModel = stored;
+    if (!isClosed) emit(state.copyWith(model: stored));
+  }
+
+  Future<void> _followAccount() async {
+    final stored = await _writes.settledAccount(current: _confirmedAccountId);
+    _confirmedAccountId = stored;
+    if (!isClosed) emit(state.copyWith(accountId: stored, accountPending: false));
   }
 
   Future<void> _load({required String pluginId}) async {
@@ -174,7 +196,11 @@ class SesoriAiCubit({
       emit(state.copyWith(targetAccountId: accountId));
       return const SesoriAiAccountKept();
     }
-    if (accountId == state.accountId) return const SesoriAiAccountKept();
+    // The queue knows whether this changes anything: a pick still pending,
+    // perhaps from an earlier sheet, counts, not only what this sheet saw.
+    if (!_writes.changesAccount(accountId: accountId, current: _confirmedAccountId)) {
+      return const SesoriAiAccountKept();
+    }
     emit(state.copyWith(accountId: accountId, accountPending: true));
     final written = await _writes.writeAccount(accountId: accountId, current: _confirmedAccountId, write: _setAccount);
     if (written == null) return const SesoriAiAccountKept();

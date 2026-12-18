@@ -63,6 +63,9 @@ class _Fixture() {
   final List<String?> accountSaves = [];
   final List<Completer<AgentAccountSwitchOutcome>> pendingAccounts = [];
   bool holdAccounts = false;
+
+  /// The account the computer runs on after the writes that landed.
+  String? storedAccount;
   Completer<List<ProviderInfo>?>? pendingClaude;
 
   /// The agent's write queue, shared by every cubit this fixture builds, as
@@ -86,12 +89,16 @@ class _Fixture() {
       if (saved) stored = model;
       return saved;
     },
-    setAccount: ({required accountId}) {
+    setAccount: ({required accountId}) async {
       accountSaves.add(accountId);
-      if (!holdAccounts) return Future.value(AgentAccountSwitchOutcome.done);
-      final pending = Completer<AgentAccountSwitchOutcome>();
-      pendingAccounts.add(pending);
-      return pending.future;
+      var outcome = AgentAccountSwitchOutcome.done;
+      if (holdAccounts) {
+        final pending = Completer<AgentAccountSwitchOutcome>();
+        pendingAccounts.add(pending);
+        outcome = await pending.future;
+      }
+      if (outcome == AgentAccountSwitchOutcome.done) storedAccount = accountId;
+      return outcome;
     },
     switchHarness: canSwitch
         ? ({required pluginId, required model, required accountId}) {
@@ -435,4 +442,39 @@ void main() {
     expect(second.state.model, cHigh);
     await second.close();
   });
+
+  for (final (label, outcome, saves) in [
+    ("lands", AgentAccountSwitchOutcome.done, <String?>["work", null]),
+    ("fails", AgentAccountSwitchOutcome.failed, <String?>["work"]),
+  ]) {
+    test("the reviewer's case: a reopened sheet takes back a held switch to Work, which then $label", () async {
+      final fixture = _Fixture()..holdAccounts = true;
+      // On the computer's login, Work picked and held, the sheet closed.
+      final first = fixture.build();
+      await _settle();
+      unawaited(first.pickAccount(accountId: "work"));
+      await _settle();
+      await first.close();
+
+      // Reopened: it shows Work pending, and takes the computer's login back.
+      final second = fixture.build();
+      await _settle();
+      expect((second.state.accountId, second.state.accountPending), ("work", true));
+      final back = second.pickAccount(accountId: null);
+      await _settle();
+      expect((second.state.accountId, second.state.accountPending), (null, true));
+      expect(fixture.accountSaves, ["work"], reason: "it waits for Work's write");
+
+      fixture.pendingAccounts[0].complete(outcome);
+      await _settle();
+      if (fixture.pendingAccounts case [_, final computer]) computer.complete(AgentAccountSwitchOutcome.done);
+      await back;
+      await _settle();
+
+      expect(fixture.accountSaves, saves);
+      expect(fixture.storedAccount, isNull, reason: "the computer ends on its own login");
+      expect((second.state.accountId, second.state.accountPending), (null, false));
+      await second.close();
+    });
+  }
 }
