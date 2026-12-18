@@ -550,6 +550,29 @@ class InboxService({
     return todo;
   }
 
+  /// Files an alert the bridge itself raises, such as a disk about to fill,
+  /// as an urgent ordinary To-do for Sesori in [profileId]: [title] with
+  /// [details]. Not a notification To-do, so it stays out of notify_user's
+  /// urgent cap. It sends no inbox push, since the caller pushes the alert.
+  Future<Todo> fileBridgeAlertTodo({
+    required String profileId,
+    required String title,
+    required String details,
+  }) async {
+    final todo = await _todos.add(
+      profileId: profileId,
+      title: title,
+      details: details,
+      summary: null,
+      priority: SesoriInboxPriority.urgent,
+      forAgentId: null,
+      kind: const TodoOrdinary(),
+    );
+    Log.i("The bridge filed alert To-do ${todo.id}");
+    await _emitCounts(profileId: todo.profileId);
+    return todo;
+  }
+
   /// Files the notification [sender] sent the user's phone as a To-do in its
   /// profile, so a dismissed push is not lost: [title] with [body] as its
   /// details and [reason] kept for the app to show. Urgent ones are urgent

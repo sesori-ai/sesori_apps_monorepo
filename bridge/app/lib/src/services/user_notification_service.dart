@@ -84,35 +84,7 @@ class UserNotificationService({
       _ => null,
     };
     if (tooLong != null) return UserNotificationRefused(reason: tooLong);
-    return await _send(sender: sender, kind: kind, title: title, body: body, reason: reason, capUrgent: true);
-  }
 
-  /// Files and pushes an urgent notification the bridge itself raises, such
-  /// as a disk about to fill, in [sender]'s name. The text is the bridge's
-  /// own, and the urgent cap is left out, so the alert neither waits on nor
-  /// is refused by the sender's own recent urgent notification.
-  Future<UserNotificationResult> notifyFromBridge({
-    required SesoriAgent sender,
-    required String title,
-    required String body,
-    required String reason,
-  }) => _send(
-    sender: sender,
-    kind: SesoriNotificationKind.urgent,
-    title: title,
-    body: body,
-    reason: reason,
-    capUrgent: false,
-  );
-
-  Future<UserNotificationResult> _send({
-    required SesoriAgent sender,
-    required SesoriNotificationKind kind,
-    required String title,
-    required String body,
-    required String reason,
-    required bool capUrgent,
-  }) async {
     final agentId = switch (sender.role) {
       SesoriAgentRole.agent => sender.id,
       SesoriAgentRole.orchestrator => null,
@@ -120,8 +92,7 @@ class UserNotificationService({
     final todo = await _filing.use(
       key: sender.profileId,
       operation: () async {
-        if (capUrgent &&
-            kind == SesoriNotificationKind.urgent &&
+        if (kind == SesoriNotificationKind.urgent &&
             await _todos.hasUrgentNotificationWithin(
               profileId: sender.profileId,
               forAgentId: agentId,
@@ -156,5 +127,30 @@ class UserNotificationService({
       PushNotDelivered(:final reason) => "${sender.name}'s notification ${todo.id} was not delivered: ${reason.name}",
     });
     return UserNotificationFiled(outcome: outcome);
+  }
+
+  /// Files and pushes an urgent alert the bridge itself raises, such as a
+  /// disk about to fill, as Sesori in [profileId]. Its To-do is an ordinary
+  /// one, so the alert neither waits on nor counts toward notify_user's
+  /// urgent cap. Completes once the auth server answered.
+  Future<PushSendOutcome> notifyFromBridge({
+    required String profileId,
+    required String title,
+    required String body,
+  }) async {
+    final todo = await _inbox.fileBridgeAlertTodo(profileId: profileId, title: title, details: body);
+    final outcome = await _push.sendAgentNotification(
+      todoId: todo.id,
+      kind: SesoriNotificationKind.urgent,
+      agentId: null,
+      senderName: "Sesori",
+      title: title,
+      body: body,
+    );
+    Log.i(switch (outcome) {
+      PushSent(:final devices) => "Bridge alert ${todo.id} went to $devices devices",
+      PushNotDelivered(:final reason) => "Bridge alert ${todo.id} was not delivered: ${reason.name}",
+    });
+    return outcome;
   }
 }

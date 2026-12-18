@@ -1353,7 +1353,7 @@ class Orchestrator({
     final lowDiskSpaceTimer = LowDiskSpaceTimerListener(
       service: LowDiskSpaceService(
         disk: DiskSpaceRepository(
-          api: DiskSpaceApi(
+          api: DiskSpaceApi.forPlatform(
             processRunner: _processRunner,
             platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
           ),

@@ -340,20 +340,26 @@ void main() {
       expect(push.sent, hasLength(4));
     });
 
-    test("the bridge's own urgent alert skips the sender's urgent cap", () async {
-      await notifyUser(sessionId: "orchestrator-a");
-
-      final result = await notifications.notifyFromBridge(
-        sender: sesori,
+    test("a bridge alert leaves Sesori's urgent window untouched, before or after its own notification", () async {
+      Future<PushSendOutcome> alert() => notifications.notifyFromBridge(
+        profileId: sesori.profileId,
         title: "Disk almost full",
         body: "Only 0.5 GiB free.",
-        reason: "Free disk space fell below 1 GiB.",
       );
 
-      expect(result, isA<UserNotificationFiled>());
-      expect(push.sent, hasLength(2));
-      expect(push.sent.last.kind, SesoriNotificationKind.urgent);
-      expect(push.sent.last.senderName, "Sesori");
+      expect(await alert(), isA<PushSent>());
+      expect(await notifyUser(sessionId: "orchestrator-a"), isA<SesoriToolSuccess>());
+      now = now.add(const Duration(minutes: 5));
+      expect(await alert(), isA<PushSent>());
+      // Ten minutes after Sesori's own notification, though only six after the alert.
+      now = now.add(const Duration(minutes: 6));
+      expect(await notifyUser(sessionId: "orchestrator-a", title: "Still down"), isA<SesoriToolSuccess>());
+
+      expect([for (final sent in push.sent) sent.senderName], everyElement("Sesori"));
+      expect(push.sent, hasLength(4));
+      final alertTodo = await todos.find(id: push.sent.first.todoId);
+      expect(alertTodo?.priority, SesoriInboxPriority.urgent);
+      expect(alertTodo?.kind, isA<TodoOrdinary>());
     });
 
     test("refuses a title that is too long and a caller outside Sesori, without filing", () async {

@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../push/push_send_outcome.dart";
 import "../repositories/disk_space_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
@@ -29,79 +30,107 @@ class LowDiskSpaceService({
   static const int criticalBelowBytes = 1 * _gibibyte;
   static const int rearmMarginBytes = _gibibyte ~/ 2;
 
-  bool _lowSent = false;
-  bool _criticalSent = false;
+  /// The warning sent for the current fall below each line, or null while
+  /// that line is armed. A critical warning also takes the low line, so a
+  /// queued low warning is dropped once it is superseded.
+  _SentWarning? _low;
+  _SentWarning? _critical;
 
   /// Reads the free space once and sends the warnings a fall below a line
   /// calls for. Never throws.
   Future<void> check() async {
     try {
       final free = await _disk.homeFreeBytes();
-      if (_lowSent && free >= warnBelowBytes + rearmMarginBytes) _lowSent = false;
-      if (_criticalSent && free >= criticalBelowBytes + rearmMarginBytes) _criticalSent = false;
-      if (!_criticalSent && free < criticalBelowBytes) {
-        // A fall straight past both lines sends only the critical warning.
-        _criticalSent = true;
-        _lowSent = true;
-        await _warn(level: DiskSpaceLevel.critical, free: free);
-      } else if (!_lowSent && free < warnBelowBytes) {
-        _lowSent = true;
-        await _warn(level: DiskSpaceLevel.low, free: free);
+      if (_low != null && free >= warnBelowBytes + rearmMarginBytes) _low = null;
+      if (_critical != null && free >= criticalBelowBytes + rearmMarginBytes) _critical = null;
+      // A fall straight past both lines sends only the critical warning.
+      final DiskSpaceLevel level;
+      if (_critical == null && free < criticalBelowBytes) {
+        level = DiskSpaceLevel.critical;
+      } else if (_low == null && free < warnBelowBytes) {
+        level = DiskSpaceLevel.low;
+      } else {
+        return;
+      }
+      final gib = (free / _gibibyte).toStringAsFixed(1);
+      Log.w("Only $gib GiB free on the disk holding ${_disk.homePath}");
+      final orchestrators = <SesoriAgent>[
+        for (final profile in await _profiles.listProfiles())
+          if (profile.archivedAt == null) ?await _agents.orchestratorOf(profileId: profile.id),
+      ];
+      final first = orchestrators.firstOrNull;
+      // Left armed, so a later check warns once Sesori has an orchestrator.
+      if (first == null) return;
+      final warning = _SentWarning(level: level);
+      _low = warning;
+      if (level == DiskSpaceLevel.critical) _critical = warning;
+      final phone = switch (level) {
+        DiskSpaceLevel.low => null,
+        DiskSpaceLevel.critical => await _notifications.notifyFromBridge(
+          profileId: first.profileId,
+          title: "Disk almost full",
+          body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
+        ),
+      };
+      for (final orchestrator in orchestrators) {
+        unawaited(_tell(orchestrator: orchestrator, warning: warning, gib: gib, phone: phone));
       }
     } on Object catch (error, stackTrace) {
       Log.w("Could not check the free disk space of ${_disk.homePath}", error, stackTrace);
     }
   }
 
-  Future<void> _warn({required DiskSpaceLevel level, required int free}) async {
-    final gib = (free / _gibibyte).toStringAsFixed(1);
-    Log.w("Only $gib GiB free on the disk holding ${_disk.homePath}");
-    final orchestrators = <SesoriAgent>[
-      for (final profile in await _profiles.listProfiles())
-        if (profile.archivedAt == null) ?await _agents.orchestratorOf(profileId: profile.id),
-    ];
-    for (final orchestrator in orchestrators) {
-      unawaited(_tell(orchestrator: orchestrator, level: level, gib: gib));
-    }
-    final first = orchestrators.firstOrNull;
-    if (level == DiskSpaceLevel.critical && first != null) {
-      final result = await _notifications.notifyFromBridge(
-        sender: first,
-        title: "Disk almost full",
-        body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
-        reason: "Free disk space fell below 1 GiB.",
-      );
-      if (result is UserNotificationRefused) Log.w("Low disk notification was refused: ${result.reason}");
-    }
-  }
+  /// Whether [warning] still stands: its line has not re-armed since, nor has
+  /// a critical warning superseded it.
+  bool _stands({required _SentWarning warning}) => switch (warning.level) {
+    DiskSpaceLevel.low => identical(_low, warning),
+    DiskSpaceLevel.critical => identical(_critical, warning),
+  };
 
-  Future<void> _tell({required SesoriAgent orchestrator, required DiskSpaceLevel level, required String gib}) async {
+  Future<void> _tell({
+    required SesoriAgent orchestrator,
+    required _SentWarning warning,
+    required String gib,
+    required PushSendOutcome? phone,
+  }) async {
+    final phoneText = switch (phone) {
+      null => "",
+      PushSent() => " Sesori told the user's phone.",
+      PushNotDelivered(:final reason) =>
+        " Sesori's phone alert reached no device (${reason.name}); it waits as an urgent To-do in the Sesori app.",
+    };
     final outcome = await _notices.deliver(
       sessionId: orchestrator.sessionId,
       timing: SessionNoticeTiming.afterTurn,
-      build: () => SessionNotice(
-        summary: switch (level) {
-          DiskSpaceLevel.low => "Disk space low · $gib GiB free",
-          DiskSpaceLevel.critical => "Disk almost full · $gib GiB free",
-        },
-        guidance: switch (level) {
-          DiskSpaceLevel.low =>
-            "The disk holding the user's home folder has only $gib GiB free, under Sesori's 5 GiB warning line. "
-                "Builds and agents fail once it is full. Free space: remove build outputs, caches and worktrees no "
-                "longer needed, and avoid starting large builds until there is room again.",
-          DiskSpaceLevel.critical =>
-            "The disk holding the user's home folder has only $gib GiB free, under Sesori's 1 GiB critical line, and "
-                "Sesori told the user's phone. Builds and agents are about to fail. Free space now: remove build "
-                "outputs, caches and worktrees no longer needed, and hold off new builds until there is room again.",
-        },
-        reference: null,
-        detail: null,
-      ),
+      // Dropped when space recovered, or the fall went critical, meanwhile.
+      build: () => !_stands(warning: warning)
+          ? null
+          : SessionNotice(
+              summary: switch (warning.level) {
+                DiskSpaceLevel.low => "Disk space low · $gib GiB free",
+                DiskSpaceLevel.critical => "Disk almost full · $gib GiB free",
+              },
+              guidance: switch (warning.level) {
+                DiskSpaceLevel.low =>
+                  "The disk holding the user's home folder has only $gib GiB free, under Sesori's 5 GiB warning "
+                      "line. Builds and agents fail once it is full. Free space: remove build outputs, caches and "
+                      "worktrees no longer needed, and avoid starting large builds until there is room again.",
+                DiskSpaceLevel.critical =>
+                  "The disk holding the user's home folder has only $gib GiB free, under Sesori's 1 GiB critical "
+                      "line.$phoneText Builds and agents are about to fail. Free space now: remove build outputs, "
+                      "caches and worktrees no longer needed, and hold off new builds until there is room again.",
+              },
+              reference: null,
+              detail: null,
+            ),
       onSent: null,
     );
     Log.i("Low disk notice of orchestrator ${orchestrator.id}: ${outcome.name}");
   }
 }
+
+/// One warning sent for a fall below the [level] line.
+final class _SentWarning({required final DiskSpaceLevel level});
 
 /// How far free disk space has fallen.
 enum DiskSpaceLevel() {
