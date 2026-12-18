@@ -47,8 +47,9 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
   );
 
   /// Sets whether later runs with the secret go ahead without asking. The
-  /// list shows the new permission only once the bridge took it. False when
-  /// the bridge could not be reached.
+  /// list shows the new permission once the bridge took it, or after a failed
+  /// try whatever the bridge then holds. False when the change wasn't
+  /// confirmed.
   Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) => _change(
     secretId: secretId,
     change: SecretChange.permission,
@@ -82,6 +83,9 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
         ),
       );
     }
+    // An unconfirmed change may still have reached the bridge, as when only
+    // its reply was lost: show what the bridge holds, not what was asked.
+    if (!sent) await refresh();
     return sent;
   }
 }

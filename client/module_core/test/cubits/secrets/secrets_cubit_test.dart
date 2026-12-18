@@ -132,6 +132,28 @@ void main() {
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
   });
 
+  test("a permission the bridge took but never confirmed shows as the bridge holds it", () async {
+    when(
+      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+    ).thenAnswer((_) async {
+      // The bridge applied it, then the reply was lost.
+      when(() => api.list()).thenAnswer(
+        (_) async => ApiResponse.success(SesoriSecretList(secrets: [_token, _login.copyWith(alwaysAllowed: true)])),
+      );
+      return ApiResponse.error(ApiError.generic());
+    });
+    final cubit = await create();
+
+    expect(await cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true), isFalse);
+    expect(
+      cubit.state,
+      isA<SecretsReady>().having((s) => s.pending, "pending", isEmpty).having((s) => s.secrets, "secrets", [
+        _token,
+        _login.copyWith(alwaysAllowed: true),
+      ]),
+    );
+  });
+
   test("a list read before a removal landed doesn't bring the row back", () async {
     when(
       () => api.remove(request: const RemoveSecretRequest(secretId: "s1")),
