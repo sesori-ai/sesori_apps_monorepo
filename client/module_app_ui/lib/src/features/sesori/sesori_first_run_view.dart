@@ -51,7 +51,7 @@ class const SesoriFirstRunView({
     final prego = context.prego;
     final loc = context.loc;
     final computer = computerName ?? loc.sesoriFirstRunYourComputer;
-    final choice = _Choice.of(harnesses: harnesses);
+    final choice = SesoriFirstRunChoice.of(harnesses: harnesses);
     String nameOf({required String pluginId}) =>
         harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull?.name ??
         PregoBrandLogo.displayNameFor(pluginId);
@@ -65,22 +65,22 @@ class const SesoriFirstRunView({
     };
     final (found, offer) = switch ((settingUp, choice)) {
       (final harness?, _) => (loc.sesoriFirstRunGettingReady(harness, computer), loc.sesoriFirstRunGettingReadyNote),
-      (null, _NothingReady(signedOut: null)) => (
+      (null, SesoriFirstRunNothingReady(signedOut: null)) => (
         switch (computerName) {
           final name? => loc.sesoriFirstRunNothingFound(name),
           null => loc.sesoriFirstRunNothingFoundUnnamed,
         },
         loc.sesoriFirstRunNothingOffer,
       ),
-      (null, _NothingReady(signedOut: final harness?)) => (
+      (null, SesoriFirstRunNothingReady(signedOut: final harness?)) => (
         loc.sesoriFirstRunSignedOutFound(harness.name, computer),
         loc.sesoriFirstRunSignedOutOffer,
       ),
-      (null, _OneReady(:final ready)) => (
+      (null, SesoriFirstRunOneReady(:final ready)) => (
         loc.sesoriFirstRunOneReadyFound(ready.name, computer),
         loc.sesoriFirstRunOneReadyOffer,
       ),
-      (null, _SeveralReady(:final ready)) => (
+      (null, SesoriFirstRunSeveralReady(:final ready)) => (
         loc.sesoriFirstRunSeveralReadyFound(ready.length, computer),
         loc.sesoriFirstRunSeveralReadyOffer,
       ),
@@ -93,20 +93,20 @@ class const SesoriFirstRunView({
     );
     final Widget choices = switch ((settingUp, choice)) {
       (_?, _) => const SizedBox(key: ValueKey("gettingReady"), width: double.infinity),
-      (null, _NothingReady(:final signedOut)) => _NothingReadyChoices(
+      (null, SesoriFirstRunNothingReady(:final signedOut)) => _NothingReadyChoices(
         key: ValueKey("nothing-${signedOut?.pluginId}"),
         signedOut: signedOut,
         computer: computer,
         others: others,
         onOpenHarnessSettings: onOpenHarnessSettings,
       ),
-      (null, _OneReady(:final ready)) => _OneReadyChoice(
+      (null, SesoriFirstRunOneReady(:final ready)) => _OneReadyChoice(
         key: const ValueKey("one"),
         ready: ready,
         others: others,
         onUse: onUse,
       ),
-      (null, _SeveralReady(:final ready)) => _SeveralReadyChoice(
+      (null, SesoriFirstRunSeveralReady(:final ready)) => _SeveralReadyChoice(
         key: const ValueKey("several"),
         ready: ready,
         others: others,
@@ -205,61 +205,6 @@ class const SesoriFirstRunView({
     );
   }
 }
-
-/// What the computer offers Sesori to run on, and which tools sit behind
-/// "Other options" ([others]), in pick order: Claude Code, Codex, OpenCode,
-/// then the rest as the bridge lists them.
-sealed class const _Choice({required final List<SesoriEligibleHarness> others}) {
-  factory of({required List<SesoriEligibleHarness> harnesses}) {
-    final ordered = [
-      for (var rank = 0; rank <= _otherRank; rank++) ...harnesses.where((harness) => _rankOf(harness) == rank),
-    ];
-    final ready = ordered.where((harness) => harness.available).toList();
-    final unavailable = ordered.where((harness) => !harness.available).toList();
-    if (ready.length > 1) return _SeveralReady(ready: ready, others: unavailable);
-    if (ready.singleOrNull case final single?) return _OneReady(ready: single, others: unavailable);
-    // OpenCode keeps its own card, so a signed-out OpenCode is not "found".
-    final signedOut = unavailable
-        .where(
-          (harness) =>
-              harness.unavailableReason == SesoriHarnessUnavailableReason.signInRequired && !_isOpenCode(harness),
-        )
-        .firstOrNull;
-    return _NothingReady(
-      signedOut: signedOut,
-      others: [
-        for (final harness in unavailable)
-          // The cards above already offer these.
-          if (harness != signedOut && !_isOpenCode(harness) && (signedOut != null || !_isBest(harness))) harness,
-      ],
-    );
-  }
-}
-
-/// No tool is ready. [signedOut] is the best tool that is installed but
-/// signed out, if any: it takes the best pick's card.
-final class const _NothingReady({
-  required final SesoriEligibleHarness? signedOut,
-  required super.others,
-}) extends _Choice;
-
-final class const _OneReady({required final SesoriEligibleHarness ready, required super.others}) extends _Choice;
-
-final class const _SeveralReady({required final List<SesoriEligibleHarness> ready, required super.others})
-    extends _Choice;
-
-const _otherRank = 3;
-
-int _rankOf(SesoriEligibleHarness harness) => switch (harness.pluginId) {
-  final id when id == Harness.claude.name => 0,
-  final id when id == Harness.codex.name => 1,
-  final id when id == Harness.opencode.name => 2,
-  _ => _otherRank,
-};
-
-bool _isBest(SesoriEligibleHarness harness) => _rankOf(harness) < 2;
-
-bool _isOpenCode(SesoriEligibleHarness harness) => harness.pluginId == Harness.opencode.name;
 
 /// What [harness] runs on, in the user's terms, when Sesori knows it.
 String? _planOf({required AppLocalizations loc, required SesoriEligibleHarness harness}) => switch (harness.pluginId) {
@@ -710,7 +655,7 @@ class _SeveralReadyChoiceState() extends State<_SeveralReadyChoice> {
                 _PickRow(
                   harness: harness,
                   selected: harness == selected,
-                  best: index == 0 && _isBest(harness),
+                  best: index == 0 && SesoriFirstRunChoice.isBest(harness),
                   onTap: () => setState(() => _picked = harness.pluginId),
                 ),
               ],
@@ -918,7 +863,7 @@ class const _OtherToolsList({required final List<SesoriEligibleHarness> harnesse
                       Text(
                         switch (harness.unavailableReason) {
                           SesoriHarnessUnavailableReason.signInRequired => loc.sesoriFirstRunInstalledNeedsSignIn,
-                          _ when _isOpenCode(harness) => loc.sesoriFirstRunFreeModelsStatus(
+                          _ when SesoriFirstRunChoice.isOpenCode(harness) => loc.sesoriFirstRunFreeModelsStatus(
                             sesoriHarnessUnavailableText(loc: loc, harness: harness),
                           ),
                           _ => sesoriHarnessUnavailableText(loc: loc, harness: harness),

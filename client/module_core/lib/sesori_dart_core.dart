@@ -147,6 +147,7 @@ export "src/cubits/profile_switcher/profile_switcher_state.dart";
 export "src/cubits/project_inventory/project_list_cubit.dart";
 export "src/cubits/secrets/secrets_cubit.dart";
 export "src/cubits/secrets/secrets_state.dart";
+export "src/cubits/sesori_home/sesori_first_run_choice.dart";
 export "src/cubits/sesori_home/sesori_home_cubit.dart";
 export "src/cubits/sesori_home/sesori_home_state.dart";
 export "src/cubits/sesori_home/sesori_home_surface.dart";
