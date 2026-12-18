@@ -493,7 +493,7 @@ void main() {
     verifyNever(() => cubit.setAccount(accountId: any(named: "accountId")));
     expect(
       find.text(
-        "SEO continues in a new conversation on Claude Code, with a summary of this one. Its running turn stops.",
+        "SEO continues in a new conversation on Claude Code, with this one handed over. Its running turn stops.",
       ),
       findsOneWidget,
     );
@@ -529,7 +529,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
     await tester.pumpAndSettle();
-    const note = "SEO continues in a new conversation on Claude Code, with a summary of this one.";
+    const note = "SEO continues in a new conversation on Claude Code, with this one handed over.";
     expect(find.text(note), findsOneWidget);
 
     states.add(loaded.copyWith(activity: const SesoriAgentActivity.working(backgroundTasks: 0)));

@@ -122,6 +122,23 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
   /// Lists every model of the shown harness, not one per family.
   bool _everyModel = false;
 
+  /// Whether a turn runs now. Followed for the sheet's whole life, whichever
+  /// harness it shows, so the switch footer is right whenever it appears.
+  late bool _busy = widget.busy.value;
+  late final StreamSubscription<bool> _busyChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _busyChanges = widget.busy.listen((busy) => setState(() => _busy = busy));
+  }
+
+  @override
+  void dispose() {
+    unawaited(_busyChanges.cancel());
+    super.dispose();
+  }
+
   String _nameOf({required String pluginId}) =>
       widget.harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull?.name ??
       PregoBrandLogo.displayNameFor(pluginId);
@@ -402,18 +419,14 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
           curve: Curves.easeInOut,
           alignment: AlignmentDirectional.topCenter,
           child: state.onOther
-              ? StreamBuilder<bool>(
-                  stream: widget.busy,
-                  initialData: widget.busy.value,
-                  builder: (context, busy) => _SwitchFooter(
-                    note: [
-                      loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
-                      if (busy.data ?? false) loc.sesoriAiSwitchTurnStops,
-                    ].join(" "),
-                    label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
-                    switching: state.switching,
-                    onSwitch: () => unawaited(_switch()),
-                  ),
+              ? _SwitchFooter(
+                  note: [
+                    loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
+                    if (_busy) loc.sesoriAiSwitchTurnStops,
+                  ].join(" "),
+                  label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
+                  switching: state.switching,
+                  onSwitch: () => unawaited(_switch()),
                 )
               : const SizedBox(width: double.infinity, height: PregoSpacing.md),
         ),

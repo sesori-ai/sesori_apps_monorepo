@@ -153,22 +153,50 @@ void main() {
     expect(find.text("Sesori's AI"), findsNothing);
   });
 
-  testWidgets("the switch footer follows a turn that starts or ends while the sheet is open", (tester) async {
-    final busy = BehaviorSubject.seeded(false);
-    addTearDown(busy.close);
-    await _open(tester, busyChanges: busy);
-    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
-    await tester.pumpAndSettle();
-    const note = "Sesori continues in a new conversation on Claude Code, with a summary of this one.";
-    expect(find.text(note), findsOneWidget);
+  group("the switch footer follows the running turn for the sheet's whole life", () {
+    const note = "Sesori continues in a new conversation on Claude Code, with this one handed over.";
+    const warned = "$note Its running turn stops.";
 
-    busy.add(true);
-    await tester.pumpAndSettle();
-    expect(find.text("$note Its running turn stops."), findsOneWidget);
+    // As the agent page passes it: shared from its cubit, dropped once no one listens.
+    ({StreamController<bool> turns, ValueStream<bool> busy}) activity() {
+      final turns = StreamController<bool>.broadcast();
+      return (turns: turns, busy: turns.stream.shareValueSeeded(false));
+    }
 
-    busy.add(false);
-    await tester.pumpAndSettle();
-    expect(find.text(note), findsOneWidget);
+    Future<void> pick(WidgetTester tester, String pluginId) async {
+      await tester.tap(find.byKey(Key("sesori-ai-harness-$pluginId")));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("a turn that starts before another harness is picked", (tester) async {
+      final (:turns, :busy) = activity();
+      addTearDown(turns.close);
+      await _open(tester, busyChanges: busy);
+
+      turns.add(true);
+      await tester.pumpAndSettle();
+      await pick(tester, "claude");
+      expect(find.text(warned), findsOneWidget);
+
+      turns.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets("a turn that starts after a round trip back to the current harness", (tester) async {
+      final (:turns, :busy) = activity();
+      addTearDown(turns.close);
+      await _open(tester, busyChanges: busy);
+
+      await pick(tester, "claude");
+      expect(find.text(note), findsOneWidget);
+      await pick(tester, "codex");
+      await pick(tester, "claude");
+
+      turns.add(true);
+      await tester.pumpAndSettle();
+      expect(find.text(warned), findsOneWidget);
+    });
   });
 
   testWidgets("another harness applies nothing on tap and switches with its model, effort and account", (
