@@ -1,3 +1,6 @@
+import "dart:async";
+
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -203,7 +206,8 @@ class _SecretController() extends TextEditingController {
 
 /// One masked or plain field. A masked, editable one has an eye that shows
 /// the value while the user checks it. A [multiline] one grows up to six
-/// lines and keeps the line breaks of a paste.
+/// lines, keeps the line breaks of a paste, and has a clear button while it
+/// holds a value.
 class const _SecretInput({
   super.key,
   required final _SecretController controller,
@@ -225,6 +229,23 @@ class _SecretInputState() extends State<_SecretInput> {
   void didUpdateWidget(_SecretInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) _shown = false;
+  }
+
+  /// While masked, a paste replaces the whole value: a secret is pasted whole,
+  /// and a masked field holds no selection to paste over.
+  Future<void> _pasteWhole() async {
+    final pasted = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (pasted == null || pasted.isEmpty || !mounted) return;
+    widget.controller.value = TextEditingValue(
+      text: pasted,
+      selection: TextSelection.collapsed(offset: pasted.length),
+    );
+    widget.onChanged();
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged();
   }
 
   @override
@@ -249,12 +270,21 @@ class _SecretInputState() extends State<_SecretInput> {
       maxLines: widget.multiline ? 6 : 1,
       style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
       decoration: InputDecoration(hintText: widget.hint, border: InputBorder.none, isCollapsed: true),
-      // A masked field can't hold a selection, so its menu offers paste only.
+      // A masked field can't hold a selection, so its menu offers paste
+      // only, and that paste replaces the whole value.
       contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
         anchors: state.contextMenuAnchors,
         buttonItems: [
           for (final item in state.contextMenuButtonItems)
-            if (!masked || item.type == ContextMenuButtonType.paste) item,
+            if (!masked)
+              item
+            else if (item.type == ContextMenuButtonType.paste)
+              item.copyWith(
+                onPressed: () {
+                  state.hideToolbar();
+                  unawaited(_pasteWhole());
+                },
+              ),
         ],
       ),
       onChanged: (_) => widget.onChanged(),
@@ -274,9 +304,29 @@ class _SecretInputState() extends State<_SecretInput> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 // A secret is typed fresh each time: no autocorrect,
                 // suggestions, autofill or clipboard history hints.
-                child: field,
+                child: Actions(
+                  actions: {
+                    if (masked) PasteTextIntent: CallbackAction<PasteTextIntent>(onInvoke: (_) => _pasteWhole()),
+                  },
+                  child: field,
+                ),
               ),
             ),
+            if (widget.multiline && widget.enabled)
+              ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) => widget.controller.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : PregoButtonsSolid.iconOnly(
+                        key: const Key("question-page-secret-clear"),
+                        leadingIcon: TablerRegular.x,
+                        semanticLabel: loc.questionPageSecretClear,
+                        showsTooltip: true,
+                        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                        size: PregoButtonsSolidSize.sm,
+                        onPressed: _clear,
+                      ),
+              ),
             if (widget.obscures && widget.enabled)
               PregoButtonsSolid.iconOnly(
                 key: const Key("question-page-secret-eye"),

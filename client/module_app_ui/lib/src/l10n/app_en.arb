@@ -2950,6 +2950,7 @@
   "questionPageSecretPassword": "Password",
   "questionPageSecretShow": "Show",
   "questionPageSecretHide": "Hide",
+  "questionPageSecretClear": "Clear",
   "questionPageSecretEphemeralHelper": "Goes only to your computer and is kept in its memory for a day at most. Never saved or shown in the chat.",
   "questionPageSecretPersistentHelper": "Goes only to your computer and is stored encrypted there. Never shown in the chat.",
   "questionPageSecretHelper": "Goes only to your computer. Never shown in the chat.",
