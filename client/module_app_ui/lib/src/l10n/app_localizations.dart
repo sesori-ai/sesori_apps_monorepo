@@ -10156,23 +10156,65 @@ abstract class AppLocalizations {
   /// **'{harness} ({account})'**
   String harnessAccountName(String harness, String account);
 
-  /// Row in a harness's accounts that reopens the sign-in still open, naming the login it signs in: an account's name, harnessAccountsNewAccount or harnessAccountsComputerLogin.
+  /// Setup row of a harness that needs its own login, reopening the sign-in still open and naming the login it signs in: an account's name, harnessAccountsNewAccount or harnessAccountsComputerLogin.
   ///
   /// In en, this message translates to:
-  /// **'Continue sign-in: {target}'**
-  String harnessAccountsContinueSignIn(String target);
+  /// **'Finish sign-in: {target}'**
+  String harnessAccountsFinishSignInFor(String target);
 
-  /// Row in a harness's accounts that reopens the sign-in still open, when the app no longer knows which login it signs in, such as after the settings were reopened.
+  /// Button on the row of the login whose sign-in is still open, reopening that sign-in. Also the row that reopens it when the app no longer knows which login it signs in, such as after the settings were reopened.
   ///
   /// In en, this message translates to:
-  /// **'Continue sign-in'**
-  String get harnessAccountsContinueSignInUnnamed;
+  /// **'Finish sign-in'**
+  String get harnessAccountsFinishSignIn;
 
-  /// Fills harnessAccountsContinueSignIn for an account being added without a name.
+  /// Fills harnessAccountsFinishSignInFor for an account being added without a name.
   ///
   /// In en, this message translates to:
   /// **'new account'**
   String get harnessAccountsNewAccount;
+
+  /// Name of the row that stands in for an account being added without a name, until its sign-in completes.
+  ///
+  /// In en, this message translates to:
+  /// **'New account'**
+  String get harnessAccountsNewAccountTitle;
+
+  /// Item of the '⋯' menu of the login whose sign-in is still open. Cancels that sign-in; a login that was already signed in keeps its old sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel sign-in'**
+  String get harnessAccountsCancelSignIn;
+
+  /// Item of an added account's '⋯' menu that opens a sheet to change its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get harnessAccountsRename;
+
+  /// No description provided for @harnessAccountsRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename account'**
+  String get harnessAccountsRenameTitle;
+
+  /// Button of the rename account sheet that saves the new name.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get harnessAccountsRenameSave;
+
+  /// No description provided for @harnessAccountsRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t rename the account. Try again.'**
+  String get harnessAccountsRenameFailed;
+
+  /// Toast answering Rename on an account that is being added, which has no name to change until its sign-in completes.
+  ///
+  /// In en, this message translates to:
+  /// **'You can rename it once its sign-in finishes.'**
+  String get harnessAccountsRenameAfterSignIn;
 
   /// Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open, and on Restart, Check setup, Idle timeout or an account's Remove while this harness's sign-in is.
   ///

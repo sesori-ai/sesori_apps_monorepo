@@ -1468,6 +1468,7 @@ class Orchestrator({
         PostHarnessAccountHandler(harnessAccountService: harnessAccountService),
         PostHarnessAccountAuthenticationHandler(harnessAccountService: harnessAccountService),
         DeleteHarnessAccountHandler(harnessAccountService: harnessAccountService),
+        PatchHarnessAccountHandler(harnessAccountService: harnessAccountService),
         GetHarnessAccountSessionCountHandler(harnessAccountService: harnessAccountService),
         PatchPluginIdleTimeoutHandler(lifecycleService: _pluginLifecycleService),
         GetBridgeSettingsHandler(

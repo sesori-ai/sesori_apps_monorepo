@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -1349,30 +1351,261 @@ void main() {
       expect(find.byKey(const Key("harness_account_remove_confirm")), findsOneWidget);
     });
 
-    testWidgets("a dismissed account sign-in reopens from the accounts section", (tester) async {
-      phone(tester: tester);
-      publish(plugins: [codex]);
+    /// Opens a device-code sign-in for [target] on Codex, as if its sheet was
+    /// dismissed, then shows Codex's settings.
+    Future<void> openSignIn({
+      required WidgetTester tester,
+      required PluginAuthenticationTarget target,
+      required List<PluginManagementMetadata> plugins,
+    }) async {
+      publish(plugins: plugins);
       final challenge = PluginAuthenticationDeviceCodeChallenge(
         verificationUri: Uri.parse("https://auth.example/device"),
         userCode: "ABCD-EFGH",
       );
       authenticationChallenges.add({Harness.codex.name: challenge});
-      const target = PluginAuthenticationTarget.existingAccount(accountId: "work");
       when(
         () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      when(
+        () => service.cancelAuthentication(pluginId: Harness.codex.name),
+      ).thenAnswer((_) async => const PluginAuthenticationCancelResult.success());
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
         await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
       });
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
+    }
 
-      expect(find.text("Add account"), findsNothing);
-      expect(find.text("Continue sign-in: Work"), findsOneWidget);
-      await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+    testWidgets("an open account sign-in puts Finish sign-in on the account's row", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+        plugins: [codex],
+      );
+
+      final row = find.byKey(const Key("harness_account_work"));
+      expect(find.descendant(of: row, matching: find.text("Finish sign-in")), findsOneWidget);
+      expect(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")), findsNothing);
+      expect(addAccount, findsOneWidget);
+      await tester.tap(find.byKey(const Key("harness_finish_sign_in_work")));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
+    testWidgets("the signing-in account's ⋯ menu offers Rename and Cancel sign-in", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+        plugins: [codex],
+      );
+      when(
+        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+      ).thenAnswer((_) async => null);
+
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_rename_work")), findsOneWidget);
+      expect(find.byKey(const Key("harness_cancel_sign_in_work")), findsOneWidget);
+      expect(find.byKey(const Key("harness_account_sign_in_work")), findsNothing);
+      expect(find.byKey(const Key("harness_account_remove_work")), findsNothing);
+
+      await tester.tap(find.byKey(const Key("harness_rename_work")));
+      await tester.pumpAndSettle();
+      expect(find.text("Rename account"), findsOneWidget);
+      await tester.enterText(find.byKey(const Key("harness_account_name_field")), " Office ");
+      await tester.tap(find.byKey(const Key("harness_account_rename_save")));
+      await tester.pumpAndSettle();
+      verify(
+        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+      ).called(1);
+
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_cancel_sign_in_work")));
+      await tester.pumpAndSettle();
+      verify(() => service.cancelAuthentication(pluginId: Harness.codex.name)).called(1);
+    });
+
+    /// Hovers a mouse at [location] and expects the click cursor there.
+    Future<void> expectClickCursorAt({required WidgetTester tester, required Offset location}) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: location);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    }
+
+    testWidgets("Finish sign-in answers taps and shows the click cursor across a 44 pt target", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+        plugins: [codex],
+      );
+
+      final target = find.byKey(const Key("harness_finish_sign_in_target_work"));
+      final size = tester.getSize(target);
+      expect(size.height, greaterThanOrEqualTo(44));
+      // Near the target's edge, outside the compact button, a mouse still
+      // shows the click cursor and a tap still opens the sheet.
+      final edge = tester.getCenter(target) + Offset(0, size.height / 2 - 1);
+      await expectClickCursorAt(tester: tester, location: edge);
+      await tester.tapAt(edge);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
+    for (final (row, actionsKey, menuItemKey) in [
+      ("the computer's login", "harness_computer_login_actions_codex", "harness_computer_login_sign_in_codex"),
+      ("the signing-in account", "harness_account_actions_work", "harness_rename_work"),
+      ("another account", "harness_account_actions_home", "harness_account_sign_in_home"),
+    ]) {
+      testWidgets("the ⋯ button of $row answers taps and shows the click cursor across a 44 pt target", (tester) async {
+        phone(tester: tester);
+        await openSignIn(
+          tester: tester,
+          target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+          plugins: [
+            codex.copyWith(
+              managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.signInAgain},
+              accounts: const [
+                HarnessAccountSummary(id: "work", label: "Work", email: null),
+                HarnessAccountSummary(id: "home", label: "Home", email: null),
+              ],
+            ),
+          ],
+        );
+
+        // The padded tap area wraps the compact button.
+        final target = find.ancestor(of: find.byKey(Key(actionsKey)), matching: find.byType(GestureDetector)).first;
+        final size = tester.getSize(target);
+        expect(size.width, inInclusiveRange(44, 48));
+        expect(size.height, inInclusiveRange(44, 48));
+        // Near the target's edge, outside the compact button, a mouse still
+        // shows the click cursor and a tap still opens the menu.
+        final edge = tester.getCenter(target) + Offset(0, size.height / 2 - 1);
+        await expectClickCursorAt(tester: tester, location: edge);
+        await tester.tapAt(edge);
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key(menuItemKey)), findsOneWidget);
+      });
+    }
+
+    for (final (name, failure, message) in [
+      (
+        "unconfirmed",
+        const PluginAuthenticationFailure.uncertain(),
+        "Cancellation was sent, but the response was lost. Waiting for the bridge to confirm…",
+      ),
+      ("failed", const PluginAuthenticationFailure.notFound(), "The harness is no longer registered on this bridge."),
+    ]) {
+      testWidgets("an $name Cancel sign-in from the row says why and reloads from the bridge", (tester) async {
+        phone(tester: tester);
+        await openSignIn(
+          tester: tester,
+          target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+          plugins: [codex],
+        );
+        when(
+          () => service.cancelAuthentication(pluginId: Harness.codex.name),
+        ).thenAnswer((_) async => PluginAuthenticationCancelResult.failed(failure: failure));
+        when(() => service.refresh()).thenAnswer((_) async {});
+
+        await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("harness_cancel_sign_in_work")));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(of: find.byType(PregoPopupAlertsNotifications), matching: find.text(message)),
+          findsOneWidget,
+        );
+        verify(() => service.refresh()).called(1);
+      });
+    }
+
+    testWidgets("a new account's open sign-in gets its own row until the account is added", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.newAccount(label: "Side"),
+        plugins: [codex],
+      );
+
+      final row = find.byKey(Key("harness_account_pending_${Harness.codex.name}"));
+      expect(find.descendant(of: row, matching: find.text("Side")), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text("Finish sign-in")), findsOneWidget);
+
+      // It has no name to change yet, and the tap says so.
+      await tester.tap(find.byKey(Key("harness_account_pending_actions_${Harness.codex.name}")));
+      await tester.pumpAndSettle();
+      await expectHold(
+        tester: tester,
+        tap: find.byKey(Key("harness_rename_pending_${Harness.codex.name}")),
+        reason: "You can rename it once its sign-in finishes.",
+      );
+      expect(find.byKey(const Key("harness_account_name_field")), findsNothing);
+
+      await tester.tap(find.byKey(Key("harness_account_pending_actions_${Harness.codex.name}")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key("harness_cancel_sign_in_pending_${Harness.codex.name}")));
+      await tester.pumpAndSettle();
+      verify(() => service.cancelAuthentication(pluginId: Harness.codex.name)).called(1);
+    });
+
+    testWidgets("Add account says why while this harness's sign-in is open", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.newAccount(label: null),
+        plugins: [codex],
+      );
+
+      expect(find.text("New account"), findsOneWidget);
+      await expectHold(tester: tester, tap: addAccount, reason: "Finish or cancel the current sign-in first.");
+      expect(find.byKey(const Key("harness_account_name_field")), findsNothing);
+    });
+
+    testWidgets("Rename renames an added account and keeps an empty or unchanged name", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      when(
+        () => service.renameAccount(
+          pluginId: any(named: "pluginId"),
+          accountId: any(named: "accountId"),
+          label: any(named: "label"),
+        ),
+      ).thenAnswer((_) async => null);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      Future<void> rename(String name) async {
+        await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("harness_rename_work")));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key("harness_account_name_field")), name);
+        await tester.tap(find.byKey(const Key("harness_account_rename_save")));
+        await tester.pumpAndSettle();
+      }
+
+      await rename("   ");
+      await rename("Work");
+      verifyNever(
+        () => service.renameAccount(
+          pluginId: any(named: "pluginId"),
+          accountId: any(named: "accountId"),
+          label: any(named: "label"),
+        ),
+      );
+      await rename("Office");
+      verify(
+        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+      ).called(1);
     });
 
     testWidgets("a dismissed computer sign-in names the computer's login on its row", (tester) async {
@@ -1404,7 +1637,7 @@ void main() {
       expect(find.text("View sign-in"), findsNothing);
       final login = find.byKey(Key("harness_authentication_${Harness.codex.name}"));
       expect(
-        find.descendant(of: login, matching: find.text("Continue sign-in: This computer's login")),
+        find.descendant(of: login, matching: find.text("Finish sign-in: This computer's login")),
         findsOneWidget,
       );
       await tester.tap(login);
@@ -1618,7 +1851,7 @@ void main() {
         });
         await tester.pumpWidget(app(detailId: Harness.codex.name));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+        await tester.tap(find.byKey(Key("harness_finish_sign_in_computer_${Harness.codex.name}")));
         await tester.pumpAndSettle();
 
         await tester.runAsync(() async {

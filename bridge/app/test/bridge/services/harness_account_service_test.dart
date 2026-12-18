@@ -175,6 +175,28 @@ void main() {
     expect(await dao.getAccount(id: "home"), isNotNull);
   });
 
+  test("PATCH renames an account, trims its name and refuses an empty or unknown one", () async {
+    final handler = PatchHarnessAccountHandler(harnessAccountService: service);
+    expect(handler.canHandle(makeRequest("PATCH", "/plugin/codex/accounts/work")), isTrue);
+    expect(handler.canHandle(makeRequest("DELETE", "/plugin/codex/accounts/work")), isFalse);
+
+    final renamed = await handler.routeForTest(
+      makeRequest("PATCH", "/plugin/codex/accounts/work", body: jsonEncode({"label": "  Office  "})),
+    );
+    final empty = await handler.routeForTest(
+      makeRequest("PATCH", "/plugin/codex/accounts/work", body: jsonEncode({"label": "   "})),
+    );
+    final otherHarness = await handler.routeForTest(
+      makeRequest("PATCH", "/plugin/codex/accounts/team", body: jsonEncode({"label": "Office"})),
+    );
+
+    expect(renamed.status, 200);
+    expect((await dao.getAccount(id: "work"))?.label, "Office");
+    expect(empty.status, 400);
+    expect(otherHarness.status, 404);
+    expect((await dao.getAccount(id: "team"))?.label, isNot("Office"));
+  });
+
   group("adding an account", () {
     Future<PluginAccountSignInTarget> startAdd({required String? label}) async {
       await service.addAccount(pluginId: "codex", label: label);

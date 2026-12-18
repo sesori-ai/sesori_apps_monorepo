@@ -6010,15 +6010,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String harnessAccountsContinueSignIn(String target) {
-    return 'Continue sign-in: $target';
+  String harnessAccountsFinishSignInFor(String target) {
+    return 'Finish sign-in: $target';
   }
 
   @override
-  String get harnessAccountsContinueSignInUnnamed => 'Continue sign-in';
+  String get harnessAccountsFinishSignIn => 'Finish sign-in';
 
   @override
   String get harnessAccountsNewAccount => 'new account';
+
+  @override
+  String get harnessAccountsNewAccountTitle => 'New account';
+
+  @override
+  String get harnessAccountsCancelSignIn => 'Cancel sign-in';
+
+  @override
+  String get harnessAccountsRename => 'Rename';
+
+  @override
+  String get harnessAccountsRenameTitle => 'Rename account';
+
+  @override
+  String get harnessAccountsRenameSave => 'Save';
+
+  @override
+  String get harnessAccountsRenameFailed => 'Couldn\'t rename the account. Try again.';
+
+  @override
+  String get harnessAccountsRenameAfterSignIn => 'You can rename it once its sign-in finishes.';
 
   @override
   String get harnessAccountsFinishSignInFirst => 'Finish or cancel the current sign-in first.';

@@ -938,6 +938,50 @@ Map<String, dynamic> toJson() {
 
 
 
+
+/// @nodoc
+mixin _$RenameHarnessAccountRequest {
+
+ String get label;
+
+  /// Serializes this RenameHarnessAccountRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _RenameHarnessAccountRequest implements RenameHarnessAccountRequest {
+  const _RenameHarnessAccountRequest({required this.label});
+  factory _RenameHarnessAccountRequest.fromJson(Map<String, dynamic> json) => _$RenameHarnessAccountRequestFromJson(json);
+
+@override final  String label;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RenameHarnessAccountRequestToJson(this, );
+}
+
+
+
+
+
+}
+
+
+
+
 PluginAuthenticationChallengeResponse _$PluginAuthenticationChallengeResponseFromJson(
   Map<String, dynamic> json
 ) {
