@@ -4,6 +4,7 @@ import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -218,8 +219,12 @@ void main() {
       ),
     );
     final buttons = find.byType(PregoButtonsSolid);
-    expect(tester.getSize(buttons.first).height, 30);
-    expect(tester.getSize(buttons.last), const Size(30, 30));
+    // The visible button is 30px; PregoTappable gives it a 44pt hit area around it.
+    Size drawn(Finder button) => tester.getSize(find.descendant(of: button, matching: find.byType(DecoratedBox)).first);
+    expect(drawn(buttons.first).height, 30);
+    expect(drawn(buttons.last), const Size(30, 30));
+    expect(tester.getSize(buttons.first).height, PregoTappable.minHitSize);
+    expect(tester.getSize(buttons.last), const Size.square(PregoTappable.minHitSize));
     expect(
       tester.widget<Text>(find.text("Retry")).style?.fontSize,
       PregoDesignSystem.light.textTheme.textXs.medium.fontSize,

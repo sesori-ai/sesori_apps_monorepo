@@ -143,21 +143,27 @@ class const _RemoveBadge({
         child: Tooltip(
           message: label,
           excludeFromSemantics: true,
-          child: PregoTappable(
-            onTap: onRemove,
-            borderRadius: radius,
-            // Just past the badge, so the rest of the tile stays the tile's.
-            containerBuilder: (child) => SizedBox.square(dimension: _targetSize, child: child),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(top: 3, end: 4),
-              child: Align(
-                alignment: AlignmentDirectional.topEnd,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(color: prego.colors.bgSurface5, shape: BoxShape.circle),
-                  // Fits the 14pt badge; smaller than any icon token.
-                  child: Icon(TablerRegular.x, size: 10, color: prego.colors.textPrimary),
+          // Just past the badge, so the rest of the tile stays the tile's. The
+          // one tappable held under PregoTappable's 44pt minimum: a 44pt area
+          // here would take the tile's centre, which opens the image, and the
+          // strip has no room past the tile to reach into.
+          child: SizedBox.square(
+            dimension: _targetSize,
+            child: PregoTappable(
+              onTap: onRemove,
+              borderRadius: radius,
+              containerBuilder: (child) => child,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: 3, end: 4),
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(color: prego.colors.bgSurface5, shape: BoxShape.circle),
+                    // Fits the 14pt badge; smaller than any icon token.
+                    child: Icon(TablerRegular.x, size: 10, color: prego.colors.textPrimary),
+                  ),
                 ),
               ),
             ),

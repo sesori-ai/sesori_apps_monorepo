@@ -1,3 +1,5 @@
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -38,6 +40,14 @@ double _scale({required WidgetTester tester}) {
   );
   return transform.transform.entry(0, 0);
 }
+
+/// The tap handlers wired anywhere in the tappable [of] finds.
+List<Object> _tapHandlers({required WidgetTester tester, required Finder of}) => [
+  for (final detector in tester.widgetList<GestureDetector>(
+    find.descendant(of: of, matching: find.byType(GestureDetector)),
+  ))
+    ...[detector.onTap, detector.onTapDown, detector.onTapUp].nonNulls,
+];
 
 Color _pressColor({required WidgetTester tester}) =>
     tester.widget<ColoredBox>(find.byKey(const ValueKey("press-fill"))).color;
@@ -165,7 +175,7 @@ void main() {
   testWidgets("non-iOS disabled controls stay static and enabled taps activate", (tester) async {
     await tester.pumpWidget(_harness(child: _button(onTap: null)));
     expect(find.text("Disabled"), findsOneWidget);
-    expect(find.descendant(of: find.byType(PregoTappable), matching: find.byType(GestureDetector)), findsNothing);
+    expect(_tapHandlers(tester: tester, of: find.byType(PregoTappable)), isEmpty);
     expect(find.descendant(of: find.byType(PregoTappable), matching: find.byType(Transform)), findsNothing);
 
     var calls = 0;
@@ -175,4 +185,119 @@ void main() {
     expect(calls, 1);
     expect(find.descendant(of: find.byType(PregoTappable), matching: find.byType(Transform)), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.macOS}));
+
+  Widget small({required VoidCallback? onTap}) => PregoTappable(
+    key: const ValueKey("small"),
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(4),
+    containerBuilder: (child) => child,
+    child: const SizedBox(key: ValueKey("small-content"), width: 60, height: 20),
+  );
+
+  testWidgets("a small tappable gets a 44 pt hit area with the click cursor, and taps once", (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_harness(child: small(onTap: () => calls++)));
+    await tester.pumpAndSettle();
+
+    final area = tester.getRect(find.byKey(const ValueKey("small")));
+    expect(area.size, const Size(60, 44));
+    // The control keeps its own size, centred in the area.
+    expect(tester.getRect(find.byKey(const ValueKey("small-content"))).center, area.center);
+
+    // The margin above the control as drawn.
+    final margin = area.topCenter + const Offset(0, 2);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 1);
+    await mouse.addPointer(location: margin);
+    await tester.pump();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    await mouse.removePointer();
+
+    await tester.tapAt(margin);
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    await tester.tapAt(area.center);
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android, TargetPlatform.macOS}));
+
+  testWidgets("a disabled small tappable keeps the area but takes no tap", (tester) async {
+    await tester.pumpWidget(_harness(child: small(onTap: null)));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byKey(const ValueKey("small"))), const Size(60, 44));
+    expect(_tapHandlers(tester: tester, of: find.byKey(const ValueKey("small"))), isEmpty);
+    await tester.tapAt(tester.getRect(find.byKey(const ValueKey("small"))).topCenter + const Offset(0, 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets("tight constraints pass through, so a stretched tappable still fills them", (tester) async {
+    await tester.pumpWidget(
+      _harness(
+        child: SizedBox(
+          width: 200,
+          height: 30,
+          child: PregoTappable(
+            key: const ValueKey("tight"),
+            onTap: () {},
+            borderRadius: BorderRadius.zero,
+            containerBuilder: (child) => child,
+            child: const SizedBox.expand(key: ValueKey("tight-content")),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byKey(const ValueKey("tight-content"))), const Size(200, 30));
+  });
+
+  testWidgets("overhanging tappables keep their pitch and split the gap between them", (tester) async {
+    final taps = <String>[];
+    Widget action(String name) => PregoHitAreaOverhang(
+      width: 32,
+      reachStart: 4,
+      reachEnd: 4,
+      child: PregoTappable(
+        key: ValueKey(name),
+        onTap: () => taps.add(name),
+        borderRadius: BorderRadius.circular(4),
+        containerBuilder: (child) => child,
+        child: const SizedBox.square(dimension: 32),
+      ),
+    );
+    await tester.pumpWidget(
+      _harness(
+        child: Row(
+          key: const ValueKey("row"),
+          mainAxisSize: MainAxisSize.min,
+          children: [action("first"), const SizedBox(width: 8), action("second")],
+        ),
+      ),
+    );
+
+    final row = tester.getRect(find.byKey(const ValueKey("row")));
+    // Two 32pt slots and the 8pt gap, as designed.
+    expect(row.width, 72);
+    expect(tester.getSize(find.byKey(const ValueKey("first"))), const Size.square(PregoTappable.minHitSize));
+
+    // Each area reaches only half the 8pt gap, so the nearer button takes the tap.
+    await tester.tapAt(row.centerLeft + const Offset(35, 0));
+    await tester.tapAt(row.centerLeft + const Offset(37, 0));
+    await tester.pumpAndSettle();
+    expect(taps, ["first", "second"]);
+  });
+
+  testWidgets("a press in the margin gets the same press feedback as one on the control", (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_harness(child: small(onTap: () => calls++)));
+    await tester.pumpAndSettle();
+
+    final margin = tester.getRect(find.byKey(const ValueKey("small"))).topCenter + const Offset(0, 2);
+    final gesture = await tester.startGesture(margin);
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_scale(tester: tester), greaterThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

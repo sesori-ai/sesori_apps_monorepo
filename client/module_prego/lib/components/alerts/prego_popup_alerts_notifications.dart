@@ -96,11 +96,14 @@ class const PregoPopupAlertsNotifications({
               // When large text leaves no room, the actions wrap below.
               if (message == null && _hasActions)
                 Padding(
+                  // The actions and close button take a 44pt row, so the
+                  // vertical padding and the close button's edge come in by
+                  // its extra 4pt each side to keep the designed spacing.
                   padding: EdgeInsetsDirectional.fromSTEB(
                     PregoSpacing.xl,
-                    PregoSpacing.lg,
-                    onClose == null ? PregoSpacing.lg : PregoSpacing.sm,
-                    PregoSpacing.lg,
+                    PregoSpacing.md,
+                    onClose == null ? PregoSpacing.lg : PregoSpacing.xxs,
+                    PregoSpacing.md,
                   ),
                   child: Wrap(
                     // Under a pointer, actions that wrap onto their own line keep to the trailing edge.
@@ -121,10 +124,7 @@ class const PregoPopupAlertsNotifications({
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildActions(),
-                          if (onClose case final onClose?) ...[
-                            const SizedBox(width: PregoSpacing.xs),
-                            _CloseButton(onPressed: onClose),
-                          ],
+                          if (onClose case final onClose?) _CloseButton(onPressed: onClose),
                         ],
                       ),
                     ],
@@ -149,9 +149,10 @@ class const PregoPopupAlertsNotifications({
                   ),
                 ),
                 if (onClose case final onClose?)
+                  // 4pt off the corner, so the glyph sits 16pt in.
                   PositionedDirectional(
-                    top: PregoSpacing.md,
-                    end: PregoSpacing.md,
+                    top: PregoSpacing.xs,
+                    end: PregoSpacing.xs,
                     child: _CloseButton(onPressed: onClose),
                   ),
               ],
@@ -562,7 +563,7 @@ class const _CloseButton({required final VoidCallback onPressed}) extends Statel
         // covers the whole 44pt tap target rather than only the glyph.
         containerBuilder: (child) => child,
         child: Padding(
-          padding: const EdgeInsetsDirectional.all(PregoSpacing.md),
+          padding: const EdgeInsetsDirectional.all(PregoSpacing.lg),
           child: Icon(
             TablerRegular.x,
             size: PregoPopupAlertsNotifications._closeIconSize,

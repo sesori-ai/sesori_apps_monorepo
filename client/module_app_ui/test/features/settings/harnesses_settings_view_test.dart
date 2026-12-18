@@ -1447,7 +1447,7 @@ void main() {
         plugins: [codex],
       );
 
-      final target = find.byKey(const Key("harness_finish_sign_in_target_work"));
+      final target = find.byKey(const Key("harness_finish_sign_in_work"));
       final size = tester.getSize(target);
       expect(size.height, greaterThanOrEqualTo(44));
       // Near the target's edge, outside the compact button, a mouse still
@@ -1480,11 +1480,10 @@ void main() {
           ],
         );
 
-        // The padded tap area wraps the compact button.
-        final target = find.ancestor(of: find.byKey(Key(actionsKey)), matching: find.byType(GestureDetector)).first;
+        // PregoTappable's 44 pt hit area wraps the compact button.
+        final target = find.byKey(Key(actionsKey));
         final size = tester.getSize(target);
-        expect(size.width, inInclusiveRange(44, 48));
-        expect(size.height, inInclusiveRange(44, 48));
+        expect(size, const Size.square(44));
         // Near the target's edge, outside the compact button, a mouse still
         // shows the click cursor and a tap still opens the menu.
         final edge = tester.getCenter(target) + Offset(0, size.height / 2 - 1);

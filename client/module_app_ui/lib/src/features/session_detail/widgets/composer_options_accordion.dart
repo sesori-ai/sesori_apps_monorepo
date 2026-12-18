@@ -231,8 +231,36 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
     final isOpen = _isOpen || _isOpenByDefault || actionCount == 1;
     _reportOpen(isOpen: isOpen);
 
+    final actions = [
+      if (isOpen) ...[
+        if (widget.showAttachImage) _buildAttachAction(),
+        if (onSlashCommandsTap != null)
+          _AccordionIconButton(
+            icon: TablerRegular.slash,
+            tooltip: loc.sessionDetailCommandPickerTitle,
+            onTap: widget.actionsEnabled
+                ? () {
+                    _collapse();
+                    onSlashCommandsTap();
+                  }
+                : null,
+          ),
+        if (sideQuestion != null) _buildSideQuestionAction(sideQuestion: sideQuestion),
+      ] else
+        _AccordionIconButton(
+          icon: TablerRegular.chevron_right,
+          tooltip: loc.sessionDetailMoreActions,
+          onTap: () => setState(() => _isOpen = true),
+        ),
+    ];
+
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
+    final startInset = ComposerOptionsAccordion._startInset(
+      pointer: pointer,
+      showAttachImage: widget.showAttachImage,
+      actionCount: isOpen ? actionCount : 1,
+    );
     return DecoratedBox(
       // Under a pointer the actions are plain glyphs on the composer itself.
       decoration: pointer
@@ -247,44 +275,29 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
         child: SizedBox(
           height: pointer ? 32 : 44,
           child: _easeWidth(
-            child: Padding(
-              // Keep a single button centred in a 44pt circle, including
-              // command-only harnesses. Expansion remains anchored to the
-              // trailing edge.
-              padding: EdgeInsetsDirectional.only(
-                start: ComposerOptionsAccordion._startInset(
-                  pointer: pointer,
-                  showAttachImage: widget.showAttachImage,
-                  actionCount: isOpen ? actionCount : 1,
-                ),
-                end: PregoSpacing.sm,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PregoSpacing.md,
-                children: [
-                  if (isOpen) ...[
-                    if (widget.showAttachImage) _buildAttachAction(),
-                    if (onSlashCommandsTap != null)
-                      _AccordionIconButton(
-                        icon: TablerRegular.slash,
-                        tooltip: loc.sessionDetailCommandPickerTitle,
-                        onTap: widget.actionsEnabled
-                            ? () {
-                                _collapse();
-                                onSlashCommandsTap();
-                              }
-                            : null,
-                      ),
-                    if (sideQuestion != null) _buildSideQuestionAction(sideQuestion: sideQuestion),
-                  ] else
-                    _AccordionIconButton(
-                      icon: TablerRegular.chevron_right,
-                      tooltip: loc.sessionDetailMoreActions,
-                      onTap: () => setState(() => _isOpen = true),
-                    ),
+            // Each 32pt button keeps its 44pt hit area, reaching into the gaps
+            // and insets around it, so the row holds Figma's spacing and
+            // gives the gaps to the buttons beside them.
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Keep a single button centred in a 44pt circle, including
+                // command-only harnesses. Expansion remains anchored to the
+                // trailing edge.
+                SizedBox(width: startInset),
+                for (final (index, action) in actions.indexed) ...[
+                  if (index > 0) const SizedBox(width: PregoSpacing.md),
+                  // Each area takes half the gap to a neighbour, so the nearer
+                  // button wins, and all of the pill's inset at either end.
+                  PregoHitAreaOverhang(
+                    width: ComposerOptionsAccordion._iconButtonSize,
+                    reachStart: index == 0 ? startInset : PregoSpacing.md / 2,
+                    reachEnd: index == actions.length - 1 ? PregoSpacing.sm : PregoSpacing.md / 2,
+                    child: action,
+                  ),
                 ],
-              ),
+                const SizedBox(width: PregoSpacing.sm),
+              ],
             ),
           ),
         ),
