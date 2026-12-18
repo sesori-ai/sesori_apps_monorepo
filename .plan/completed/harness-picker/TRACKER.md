@@ -46,5 +46,33 @@ headless, driven by an untracked integration test. Shots are on `pr-media` under
   built-in `opencode` provider. The config provider shows up about 3 s later; a probe saw this 3 times out of 3.
   `OpenCodeV2Repository.getProviders` assumes the model route waits for the folder to load. `_validateModel` then
   refuses the model.
-- Not fixed here. The fix needs a choice: wait for the folder to load before validating, or validate before stopping
-  the turn.
+- Fixed in the follow-up PR "Moving to OpenCode checks the model before stopping the turn, and waits for a new
+  folder's models", which does both. The move checks the model in the agent's own folder, read live from the harness,
+  before the turn stops. The pre-check used to read the catalog project's cached options, a different folder from
+  the one the new session runs in. OpenCode's model list is asked again, up to about 5 s, while a folder lists no
+  models at all.
+
+## Follow-up run (2026-12-18, with the fix)
+
+Run on branch `fix/opencode-first-move`, slot 1, with the same setup as above. The bridge was built from the branch
+and ran under `env -i` in a fresh `l3-sandbox.sh` HOME (check all PASS). Claude Code and Codex were pinned to 9router
+`test-oai`, and OpenCode had a `router` provider with `test-oai` and `test-model`. The client was `sesori-dev-1`
+(headless), driven by an untracked integration test. Profile "OFM": Sesori on OpenCode, with agents Alpha, Beta and
+Gamma created on Codex. Shots are on `pr-media` under `opencode-first-move/`.
+
+| Cell | Result | Evidence |
+|---|---|---|
+| Same harness, model change | PASS | Sesori on OpenCode, from the Settings row's sheet. Picking `test-model` showed no Switch button, and the row read `OpenCode · test-model · Low`. The next turn ran on `router/test-model`; 9router answered "Model is unavailable", so that turn's error carried `modelID test-model`. Picking `test-oai` again made the next turn run on `router/test-oai`, which replied `PONG-MODEL`. Sesori stayed on `ses_3b53…` (sessionNumber 1), the only OpenCode session. Account picks are an accepted reduction, covered by the user's To-do "Try account switching with your real Claude Code and Codex accounts" |
+| Codex → OpenCode, agent, mid-turn | PASS | Alpha's page, AI chip, then OpenCode. The footer read "Its running turn stops." while Alpha's Codex turn ran `sleep 180` (started 18:23:34). At 18:24:01 the turn ended: the shell call read "aborted by user" after 27.7 s, and the turn closed with `CodexTurnAborted` "Stopped". The move landed in OpenCode `ses_5175…` (sessionNumber 2), the chip read OpenCode, and the old session wrote a 703-character summary for the notice. Finding: the `sleep 180` process itself kept running under `codex app-server` after the turn stopped. Codex keeps a background shell through an interrupt |
+| Old harness signed out | Wording | Matrix now states the step-3 behaviour: the summary comes from the old session, so a signed-out old harness gives the transcript path and no summary. The step-10 run above already showed it |
+| Two clients | Wording | Matrix now names the accepted reduction: one simulator, with the bridge's move route as the other client |
+| First move into a folder OpenCode has not opened | PASS | Control: right after a bridge restart (a fresh OpenCode server), the bridge from `origin/main` answered Beta's move with `selectModel failed with status 409: OpenCode no longer offers the selected model or variant`. The fixed bridge, restarted the same way, moved Beta into OpenCode `ses_fa7c…` with 200 in 0.5 s. Alpha's move from the sheet and Gamma's move by route (`router/test-oai`, 200) also went into folders OpenCode had not opened, and both succeeded |
+| A refused model leaves the turn alone | PASS | While Beta's Codex turn ran `sleep 240`, `POST /agents/:id/harness` to OpenCode with `router/no-such-model` answered 400 "that harness does not offer that model" at once. `sleep 240` kept running, Beta stayed on Codex `ses_ea8f…` (sessionNumber 1), and the turn finished on its own with `OFM-BETA-DONE` |
+| Bridge unit tests | PASS | `sesori_agent_service_test` with the MCP endpoint tests (184), the session options, provider and model-offer tests (234), and the OpenCode plugin's `test/v2` (284) |
+
+Findings from this run, not fixed here:
+- Moving away from Codex mid-turn stops the turn, but a shell command it started keeps running in the background.
+  Codex keeps background shells alive through an interrupt.
+- The AI sheet's default model for OpenCode is the first provider's model, here the hosted `opencode` free model.
+  It is not the harness's configured default (`router/test-oai`, the provider's `defaultModelID`), because
+  `SessionSelectionCalculator._catalogDefault` takes the first provider that yields a pick.

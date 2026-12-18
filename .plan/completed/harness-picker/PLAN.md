@@ -289,8 +289,17 @@ As run (2026-12-18, results in TRACKER.md):
   gives the new session the transcript path alone, not a summary from the new harness.
 - The two-clients cell used one simulator as the second client. The bridge's move route, the same one the app
   calls, stood in for the first.
-- Finding, not fixed here: the first move of an agent into a folder OpenCode has not opened yet fails with 409. The
-  running turn has already stopped by then. Details are in TRACKER.md.
+- Finding: the first move of an agent into a folder OpenCode has not opened yet failed with 409, after the running
+  turn had already stopped. Fixed in the follow-up PR "Moving to OpenCode checks the model before stopping the turn,
+  and waits for a new folder's models". A move now checks the model in the agent's own folder before it stops
+  anything, and OpenCode asks again while a new folder lists no models. Details are in TRACKER.md.
+
+Re-run with that fix (2026-12-18, results in TRACKER.md under "Follow-up run"):
+- Same harness got a distinct model change, and the Codex mid-turn move was run again, this time moving away from
+  Codex. The first move into a folder OpenCode has not opened was run again too, with a control on the old bridge.
+- Accepted reductions: account picks are left out of the same-harness cell (the user's To-do "Try account switching
+  with your real Claude Code and Codex accounts" covers them). The two-clients cell uses one simulator, because the
+  user's rule is a single headless iOS simulator.
 
 ## Verification
 
@@ -301,11 +310,12 @@ slot per `sesori-local-testing`) against a local sandboxed bridge with models pi
 |---|---|
 | iOS sim, Claude Code → Codex, orchestrator | Settings row opens the sheet; pick Codex + model + effort; Switch; chat follows the new session; "Moved to Codex" card; Earlier conversation opens read-only; Sesori's next reply shows it knows the hand-off summary |
 | iOS sim, Codex → OpenCode, agent, mid-turn | Switch while a turn runs: the turn stops, the move lands, the notice carries the summary |
-| iOS sim, old harness signed out | Switch still works; summary written by the new harness |
+| iOS sim, old harness signed out | Switch still works. The summary comes from the old session (step 3 as built), so with the old harness signed out the new session gets the transcript path and no summary |
 | iOS sim, compress failure (forced) | Notice says the conversation could not be summarised; agent carries on from its brief |
-| iOS sim, same harness | Model, effort, account picks apply from the next turn, no new session |
+| iOS sim, same harness | A distinct model pick and an effort pick apply from the next turn, with no new session. Accepted reduction: account picks are covered by the user's To-do "Try account switching with your real Claude Code and Codex accounts" |
 | iOS sim, bridge restart during a move | The move either fully happened or not; an agent's notice still arrives (without summary); Sesori answers the next message |
-| iOS sim, two clients | A second client (second simulator) follows the orchestrator's new session through `sesori.profiles.changed` |
+| iOS sim, two clients | A second client follows the orchestrator's new session through `sesori.profiles.changed`. Accepted reduction: one simulator, with the bridge's move route (the one the app calls) as the other client, because the user's rule is a single headless iOS simulator |
+| iOS sim, first move into a folder OpenCode has not opened | The move succeeds. A model the folder does not offer is refused before the turn stops: the turn keeps running and the session stays |
 | Bridge unit and handler tests | Steps 2 and 3 as listed |
 
 Desktop is covered by widget tests for the Settings row; it shares the sheet, so no separate desktop run.
