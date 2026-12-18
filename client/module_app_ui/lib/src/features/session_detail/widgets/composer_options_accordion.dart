@@ -256,6 +256,11 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
 
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
+    final startInset = ComposerOptionsAccordion._startInset(
+      pointer: pointer,
+      showAttachImage: widget.showAttachImage,
+      actionCount: isOpen ? actionCount : 1,
+    );
     return DecoratedBox(
       // Under a pointer the actions are plain glyphs on the composer itself.
       decoration: pointer
@@ -279,16 +284,17 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
                 // Keep a single button centred in a 44pt circle, including
                 // command-only harnesses. Expansion remains anchored to the
                 // trailing edge.
-                SizedBox(
-                  width: ComposerOptionsAccordion._startInset(
-                    pointer: pointer,
-                    showAttachImage: widget.showAttachImage,
-                    actionCount: isOpen ? actionCount : 1,
-                  ),
-                ),
+                SizedBox(width: startInset),
                 for (final (index, action) in actions.indexed) ...[
                   if (index > 0) const SizedBox(width: PregoSpacing.md),
-                  PregoHitAreaOverhang(width: ComposerOptionsAccordion._iconButtonSize, child: action),
+                  // Each area takes half the gap to a neighbour, so the nearer
+                  // button wins, and all of the pill's inset at either end.
+                  PregoHitAreaOverhang(
+                    width: ComposerOptionsAccordion._iconButtonSize,
+                    reachStart: index == 0 ? startInset : PregoSpacing.md / 2,
+                    reachEnd: index == actions.length - 1 ? PregoSpacing.sm : PregoSpacing.md / 2,
+                    child: action,
+                  ),
                 ],
                 const SizedBox(width: PregoSpacing.sm),
               ],

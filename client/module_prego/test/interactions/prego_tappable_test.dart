@@ -250,10 +250,12 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey("tight-content"))), const Size(200, 30));
   });
 
-  testWidgets("overhanging tappables keep their pitch and share the gap between them", (tester) async {
+  testWidgets("overhanging tappables keep their pitch and split the gap between them", (tester) async {
     final taps = <String>[];
     Widget action(String name) => PregoHitAreaOverhang(
       width: 32,
+      reachStart: 4,
+      reachEnd: 4,
       child: PregoTappable(
         key: ValueKey(name),
         onTap: () => taps.add(name),
@@ -277,10 +279,25 @@ void main() {
     expect(row.width, 72);
     expect(tester.getSize(find.byKey(const ValueKey("first"))), const Size.square(PregoTappable.minHitSize));
 
-    // Each area reaches 6pt past its button; where they overlap, the later one takes it.
-    await tester.tapAt(row.centerLeft + const Offset(33, 0));
+    // Each area reaches only half the 8pt gap, so the nearer button takes the tap.
+    await tester.tapAt(row.centerLeft + const Offset(35, 0));
     await tester.tapAt(row.centerLeft + const Offset(37, 0));
     await tester.pumpAndSettle();
     expect(taps, ["first", "second"]);
   });
+
+  testWidgets("a press in the margin gets the same press feedback as one on the control", (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_harness(child: small(onTap: () => calls++)));
+    await tester.pumpAndSettle();
+
+    final margin = tester.getRect(find.byKey(const ValueKey("small"))).topCenter + const Offset(0, 2);
+    final gesture = await tester.startGesture(margin);
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_scale(tester: tester), greaterThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

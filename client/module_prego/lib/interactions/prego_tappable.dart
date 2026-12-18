@@ -128,10 +128,7 @@ class PregoTappable extends StatelessWidget {
   final bool selectableText;
 
   @override
-  Widget build(BuildContext context) => _MinimumHitArea(
-    onTap: onTap,
-    child: _buildTappable(context: context),
-  );
+  Widget build(BuildContext context) => _MinimumSize(child: _buildTappable(context: context));
 
   Widget _buildTappable({required BuildContext context}) {
     // Unwrap sealed builders into unified types.
@@ -785,29 +782,11 @@ List<BoxShadow> _scaledShadows(List<BoxShadow> target, double t) {
 // Minimum hit area
 // ---------------------------------------------------------------------------
 
-/// Grows a tappable's hit area to [PregoTappable.minHitSize] around it. Taps
-/// and the click cursor reach the margin; the control inside handles its own.
-class const _MinimumHitArea({required final VoidCallback? onTap, required final Widget child}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    // One shape whether enabled or not, so disabling a held control keeps the
-    // tappable's state below.
-    return MouseRegion(
-      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.translucent,
-        // The tappable inside speaks for itself.
-        excludeFromSemantics: true,
-        child: _MinimumSize(child: child),
-      ),
-    );
-  }
-}
-
 /// Lays its child out under the incoming constraints, then takes at least
 /// [PregoTappable.minHitSize] each way where they allow, with the child
-/// centred. Tight constraints pass through unchanged.
+/// centred. Tight constraints pass through unchanged. A press in the margin
+/// goes to the control's centre, so it gets the same press
+/// feedback, haptics and cursor as one on the control itself.
 class const _MinimumSize({required super.child}) extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderMinimumSize();
@@ -834,6 +813,22 @@ class _RenderMinimumSize() extends RenderShiftedBox {
     if (parentData is BoxParentData) {
       parentData.offset = Offset((size.width - child.size.width) / 2, (size.height - child.size.height) / 2);
     }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final child = this.child;
+    final parentData = child?.parentData;
+    if (child == null || parentData is! BoxParentData) return false;
+    final local = position - parentData.offset;
+    // A press in the margin goes to the control's centre: its edge may be a
+    // border or inset that the control's own detector doesn't cover.
+    final target = (Offset.zero & child.size).contains(local) ? local : child.size.center(Offset.zero);
+    return result.addWithPaintOffset(
+      offset: parentData.offset,
+      position: parentData.offset + target,
+      hitTest: (result, transformed) => child.hitTest(result, position: transformed),
+    );
   }
 
   @override
@@ -867,25 +862,48 @@ class _RenderMinimumSize() extends RenderShiftedBox {
 /// Lays [child], a tappable, out at its full minimum hit area but takes only
 /// [width] of layout, centred on it, so a row of small controls keeps its
 /// designed pitch while their 44pt areas reach into the gaps and padding
-/// around them. Where two areas overlap, the later one takes the tap. Taps
-/// land only inside the ancestors' bounds, so a parent that wants the whole
-/// area must reach past it.
-class const PregoHitAreaOverhang({super.key, required final double width, required super.child})
-    extends SingleChildRenderObjectWidget {
+/// around them. The area reaches at most [reachStart] and [reachEnd] past the
+/// control: half the gap to a neighbour, so the nearer control takes the tap.
+/// Taps land only inside the ancestors' bounds, so a parent that wants the
+/// whole area must reach past it.
+class const PregoHitAreaOverhang({
+  super.key,
+  required final double width,
+  required final double reachStart,
+  required final double reachEnd,
+  required super.child,
+}) extends SingleChildRenderObjectWidget {
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderHitAreaOverhang(width: width);
+  RenderObject createRenderObject(BuildContext context) {
+    final (left, right) = _reach(context: context);
+    return _RenderHitAreaOverhang(width: width, reachLeft: left, reachRight: right);
+  }
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    if (renderObject is _RenderHitAreaOverhang && renderObject.width != width) {
+    if (renderObject is! _RenderHitAreaOverhang) return;
+    final (left, right) = _reach(context: context);
+    if (renderObject.width != width) {
       renderObject
         ..width = width
         ..markNeedsLayout();
     }
+    renderObject
+      ..reachLeft = left
+      ..reachRight = right;
   }
+
+  (double, double) _reach({required BuildContext context}) => switch (Directionality.of(context)) {
+    TextDirection.ltr => (reachStart, reachEnd),
+    TextDirection.rtl => (reachEnd, reachStart),
+  };
 }
 
-class _RenderHitAreaOverhang({required var double width}) extends RenderShiftedBox {
+class _RenderHitAreaOverhang({
+  required var double width,
+  required var double reachLeft,
+  required var double reachRight,
+}) extends RenderShiftedBox {
   this : super(null);
 
   BoxConstraints _childConstraints(BoxConstraints constraints) => BoxConstraints(maxHeight: constraints.maxHeight);
@@ -905,9 +923,10 @@ class _RenderHitAreaOverhang({required var double width}) extends RenderShiftedB
     }
   }
 
-  /// Unlike a plain box, takes taps anywhere the child does, past its own size.
+  /// Unlike a plain box, takes taps past its own size, as far as its reach.
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (position.dx < -reachLeft || position.dx >= size.width + reachRight) return false;
     if (!hitTestChildren(result, position: position)) return false;
     result.add(BoxHitTestEntry(this, position));
     return true;

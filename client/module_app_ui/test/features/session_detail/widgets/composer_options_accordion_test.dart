@@ -516,6 +516,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(commandPicks, 1);
   });
+
+  testWidgets("between two open actions, a tap opens the nearer one", (tester) async {
+    final picks = <String>[];
+    await _pumpAccordion(
+      tester: tester,
+      brightness: Brightness.dark,
+      alwaysOpen: true,
+      actionsEnabled: true,
+      showAttachImage: true,
+      attachSources: const [ComposerPickSource.photos],
+      onAttach: (_) => picks.add("attach"),
+      onSlashCommandsTap: () => picks.add("slash"),
+      sideQuestion: ComposerSideQuestionOpen(onOpen: () => picks.add("side"), onAskInComposer: null),
+    );
+    final attach = tester.getCenter(find.byIcon(TablerRegular.plus));
+    final slash = tester.getCenter(find.byIcon(TablerRegular.slash));
+    final side = tester.getCenter(find.byIcon(TablerRegular.message_dots));
+    for (final (left, right, leftName, rightName) in [
+      (attach, slash, "attach", "slash"),
+      (slash, side, "slash", "side"),
+    ]) {
+      final midpoint = Offset.lerp(left, right, 0.5) ?? left;
+      for (final (dx, expected) in [(-1.5, leftName), (1.5, rightName)]) {
+        picks.clear();
+        await tester.tapAt(midpoint + Offset(dx, 0));
+        await tester.pumpAndSettle();
+        expect(picks, [expected], reason: "a tap ${dx.abs()} pt ${dx < 0 ? "before" : "after"} the midpoint");
+      }
+    }
+  });
 }
 
 Future<void> _pumpAccordion({
