@@ -282,6 +282,16 @@ report, stays small.
 
 Run the matrix below, record results here, move the plan to `.plan/completed/harness-picker/`.
 
+As run (2026-12-18, results in TRACKER.md):
+- Every cell passed on a headless iOS simulator against a sandboxed bridge, with Claude Code, Codex and OpenCode
+  all pinned to 9router `test-oai`.
+- The signed-out cell follows step 3 as built. The summary comes from the old session, so a signed-out old harness
+  gives the new session the transcript path alone, not a summary from the new harness.
+- The two-clients cell used one simulator as the second client. The bridge's move route, the same one the app
+  calls, stood in for the first.
+- Finding, not fixed here: the first move of an agent into a folder OpenCode has not opened yet fails with 409. The
+  running turn has already stopped by then. Details are in TRACKER.md.
+
 ## Verification
 
 Highest level: L3 Release, client end to end on a headless iOS simulator (`xcrun simctl boot`, never Simulator.app;
@@ -302,10 +312,13 @@ Desktop is covered by widget tests for the Settings row; it shares the sheet, so
 
 ## Complexity budget
 
-- New persistent: none (profile columns and the pending opening notice exist). Wire: `SetAgentHarnessRequest.accountId`,
-  `SesoriNotice.harnessChanged`, one capability flag (step 6), the existing `sesori.profiles.changed` reused.
-- New in-memory: one unawaited compress job per move, outside the move lock, holding the summary until the notice is
-  built; a throwaway hidden session per job (created, prompted, deleted in every path).
+- New persistent: one column, `sesori_agents.session_number` (schema v57, step 6, #3422), one higher per move, so the
+  newest chat wins over a stale report. The profile columns and the pending opening notice already existed, and step
+  3 keeps a paused agent's hand-off in a `sesori_tool_session_records` row, with no migration. Wire:
+  `SetAgentHarnessRequest.accountId`, `SesoriNotice.harnessChanged`, `sessionNumber`, one capability flag (step 6),
+  and the existing `sesori.profiles.changed`, reused.
+- New in-memory: one unawaited hand-off job per move, outside the move lock, holding the summary until the notice is
+  built. As built (step 3), the summary is a side question to the old session, with no throwaway session.
 - Changed seams: `moveSession` keeps the member's role and takes a nullable notice; the `toSesori` delivery build
   re-checks the orchestrator's session; two app routes accept the orchestrator.
 - Deliberately not added: a persisted session chain and inline joined history (later phase); resuming a compress
