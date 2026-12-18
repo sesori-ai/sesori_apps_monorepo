@@ -61,10 +61,10 @@ Future<_Calls> _open(
   Future<AgentHarnessSwitchOutcome> Function() switchOutcome = _done,
   Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
   List<HarnessAccountSummary> accounts = const [_work],
+  Size screen = const Size(390, 844),
 }) async {
-  // A phone's height, so the sheet's footer is on screen.
   tester.view
-    ..physicalSize = const Size(1170, 2532)
+    ..physicalSize = screen * 3
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final calls = _Calls();
@@ -410,14 +410,93 @@ void main() {
     expect(tester.getTopLeft(_switchButton), switchAt);
   });
 
-  testWidgets("a tap near a chip's edge picks it", (tester) async {
-    final calls = await _open(tester);
-    final chip = find.byKey(const Key("sesori-ai-harness-claude"));
-    expect(tester.getSize(chip).height, greaterThanOrEqualTo(44));
+  testWidgets(
+    "a tap near either edge of a chip picks it",
+    (tester) async {
+      final calls = await _open(
+        tester,
+        current: (pluginId: "claude", model: null, accountId: null),
+        accounts: const [
+          HarnessAccountSummary(id: "work-a", label: "Work", email: "a@example.com"),
+          HarnessAccountSummary(id: "work-b", label: "Work", email: "b@example.com"),
+        ],
+      );
+      Future<void> tapEdge(String key, {required double dy}) async {
+        final chip = find.byKey(Key(key));
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(chip).height, greaterThanOrEqualTo(44));
+        await tester.tapAt(tester.getCenter(chip) + Offset(0, dy));
+        await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+      }
 
-    await tester.tapAt(tester.getCenter(chip) - const Offset(0, 21));
+      await tapEdge("sesori-ai-account-work-b", dy: 21);
+      await tapEdge("sesori-ai-account-work-a", dy: -21);
+      await tapEdge("sesori-ai-account-work-b", dy: -21);
+      await tapEdge("sesori-ai-account-work-a", dy: 21);
+      expect(calls.accounts, ["work-b", "work-a", "work-b", "work-a"]);
+
+      await tapEdge("sesori-ai-harness-codex", dy: 21);
+      expect(_switchButton, findsOneWidget);
+      await tapEdge("sesori-ai-harness-claude", dy: -21);
+      expect(_switchButton, findsNothing);
+      await tapEdge("sesori-ai-harness-codex", dy: -21);
+      expect(_switchButton, findsOneWidget);
+      await tapEdge("sesori-ai-harness-claude", dy: 21);
+      expect(_switchButton, findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}),
+  );
+
+  testWidgets("at 1.5x text the two-line account chips grow to fit their label and email", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(
+      tester,
+      current: (pluginId: "claude", model: null, accountId: null),
+      accounts: const [
+        HarnessAccountSummary(id: "work-a", label: "Work", email: "a@example.com"),
+        HarnessAccountSummary(id: "work-b", label: "Work", email: "b@example.com"),
+      ],
+    );
+
+    // An overflow would fail the test on its own; each text also sits inside its chip.
+    for (final (id, email) in [("work-a", "a@example.com"), ("work-b", "b@example.com")]) {
+      final chip = tester.getRect(find.byKey(Key("sesori-ai-account-$id")));
+      for (final text in ["Work", email]) {
+        final rect = tester.getRect(
+          find.descendant(of: find.byKey(Key("sesori-ai-account-$id")), matching: find.text(text)),
+        );
+        expect(chip.contains(rect.topLeft) && chip.contains(rect.bottomRight - const Offset(0.1, 0.1)), isTrue);
+      }
+    }
+  });
+
+  testWidgets("on a short phone the switch button shows and takes a tap without a scroll", (tester) async {
+    final calls = await _open(tester, screen: const Size(375, 667));
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
     await tester.pumpAndSettle();
 
-    expect(calls.loaded, ["codex", "claude"]);
+    expect(tester.getRect(_switchButton).bottom, lessThanOrEqualTo(667));
+    await tester.tap(_switchButton);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    expect(calls.switches, hasLength(1));
+  });
+
+  testWidgets("a harness without added accounts keeps the account row, so the chips above stay put", (tester) async {
+    // Codex has no added accounts here; Claude Code has one.
+    await _open(tester);
+    final chip = find.byKey(const Key("sesori-ai-harness-claude"));
+    final at = tester.getTopLeft(chip);
+    expect(find.byKey(const Key("sesori-ai-account-computer")), findsOneWidget);
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key("sesori-ai-account-${_work.id}")), findsOneWidget);
+    expect(tester.getTopLeft(chip), at);
+
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-codex")));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(chip), at);
   });
 }

@@ -54,6 +54,9 @@ Future<void> showSesoriAiSheet({
 }) => showPregoModal<void>(
   context: context,
   title: context.loc.sesoriAiTitle(name),
+  // A sized body on touch, so the switch footer sits at the sheet's bottom
+  // and never needs a scroll; the dialog keeps its natural height.
+  bodySize: PregoBottomSheetBodySize.seventyPercent,
   builder: (_) => BlocProvider(
     create: (_) => SesoriAiCubit(
       current: current,
@@ -73,8 +76,8 @@ class const _SesoriAiSheet({
   required final bool busy,
   required final List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
 }) extends StatefulWidget {
-  /// Keeps the sheet's height while models load or the harness changes, so
-  /// nothing under the finger moves.
+  /// The model list's height where the screen has room, kept while models
+  /// load or the harness changes, so nothing under the finger moves.
   static const double modelsHeight = 380;
 
   @override
@@ -222,95 +225,117 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.harnesses.isNotEmpty)
-          _ChipRow(
-            children: [
-              for (final harness in widget.harnesses)
-                _Chip(
-                  key: Key("sesori-ai-harness-${harness.pluginId}"),
-                  leading: PregoBrandLogo(pluginId: harness.pluginId, size: 18, color: null),
-                  label: harness.name,
-                  detail: null,
-                  selected: harness.pluginId == pluginId,
-                  current: harness.pluginId == state.currentPluginId,
-                  dimmed: !harness.available && harness.pluginId != state.currentPluginId,
-                  onTap: () => _pickHarness(pluginId: harness.pluginId),
-                ),
-            ],
-          ),
-        if (accounts.isNotEmpty) ...[
-          const SizedBox(height: PregoSpacing.md),
-          _ChipRow(
-            children: [
-              for (final account in <HarnessAccountSummary?>[null, ...accounts])
-                _Chip(
-                  key: Key("sesori-ai-account-${account?.id ?? "computer"}"),
-                  leading: Icon(TablerRegular.user, size: PregoIconSize.sm, color: context.prego.colors.textTertiary),
-                  label: account?.label ?? loc.harnessAccountsComputerLogin,
-                  // Two added accounts may share a label; the email tells them apart.
-                  detail: account?.email,
-                  selected: account?.id == accountId,
-                  current: false,
-                  dimmed: false,
-                  onTap: () => unawaited(_pickAccount(account: account)),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: PregoSpacing.md),
-        // The chip under the list shares the fixed height, so the footer
-        // stays put whether it shows or not.
-        SizedBox(
-          height: _SesoriAiSheet.modelsHeight,
+        Flexible(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: switch (catalog) {
-                  SesoriAiCatalogFailed() => Center(
-                    child: Text(
-                      loc.sesoriAgentModelLoadFailed,
-                      textAlign: TextAlign.center,
-                      style: context.prego.textTheme.textSm.regular.copyWith(
-                        color: context.prego.colors.textSecondary,
+              if (widget.harnesses.isNotEmpty)
+                _ChipRow(
+                  children: [
+                    for (final harness in widget.harnesses)
+                      _Chip(
+                        key: Key("sesori-ai-harness-${harness.pluginId}"),
+                        leading: PregoBrandLogo(pluginId: harness.pluginId, size: 18, color: null),
+                        label: harness.name,
+                        detail: null,
+                        selected: harness.pluginId == pluginId,
+                        current: harness.pluginId == state.currentPluginId,
+                        dimmed: !harness.available && harness.pluginId != state.currentPluginId,
+                        onTap: () => _pickHarness(pluginId: harness.pluginId),
                       ),
-                    ),
-                  ),
-                  null || SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
-                  SesoriAiCatalogLoaded(:final sections) => ModelPicker(
-                    key: ValueKey(pluginId),
-                    sections: sections,
-                    showsEveryModel: _everyModel,
-                    selected: state.selectedModel,
-                    onModelSelected: _pickModel,
-                    onClose: _closeFromModels,
-                    account: null,
-                  ),
-                },
+                  ],
+                ),
+              const SizedBox(height: PregoSpacing.md),
+              // Every harness keeps the account row, so the chips above never jump
+              // when the picked harness has no added accounts; the row eases to
+              // its new height when two-line chips grow with the text size.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: AlignmentDirectional.topCenter,
+                child: _ChipRow(
+                  children: [
+                    for (final account in <HarnessAccountSummary?>[null, ...accounts])
+                      _Chip(
+                        key: Key("sesori-ai-account-${account?.id ?? "computer"}"),
+                        leading: Icon(
+                          TablerRegular.user,
+                          size: PregoIconSize.sm,
+                          color: context.prego.colors.textTertiary,
+                        ),
+                        label: account?.label ?? loc.harnessAccountsComputerLogin,
+                        // Two added accounts may share a label; the email tells them apart.
+                        detail: account?.email,
+                        selected: account?.id == accountId,
+                        current: false,
+                        dimmed: false,
+                        onTap: () => unawaited(_pickAccount(account: account)),
+                      ),
+                  ],
+                ),
               ),
-              // The full list is one tap away when the list shows one model per family.
-              if (!_everyModel && models.any((model) => !model.visibleByDefault)) ...[
-                const SizedBox(height: PregoSpacing.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: _Chip(
-                    key: const Key("sesori-ai-every-model"),
-                    leading: Icon(
-                      TablerRegular.list,
-                      size: PregoIconSize.sm,
-                      color: context.prego.colors.textTertiary,
-                    ),
-                    label: loc.orbitsPickerAllModels(models.length),
-                    detail: null,
-                    selected: false,
-                    current: false,
-                    dimmed: false,
-                    onTap: () => setState(() => _everyModel = true),
+              const SizedBox(height: PregoSpacing.md),
+              // The chip under the list shares the list's height, so nothing moves
+              // whether it shows or not. On a short screen the list gives up
+              // height, never the footer.
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: _SesoriAiSheet.modelsHeight),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: switch (catalog) {
+                          SesoriAiCatalogFailed() => Center(
+                            child: Text(
+                              loc.sesoriAgentModelLoadFailed,
+                              textAlign: TextAlign.center,
+                              style: context.prego.textTheme.textSm.regular.copyWith(
+                                color: context.prego.colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          null || SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
+                          SesoriAiCatalogLoaded(:final sections) => ModelPicker(
+                            key: ValueKey(pluginId),
+                            sections: sections,
+                            showsEveryModel: _everyModel,
+                            selected: state.selectedModel,
+                            onModelSelected: _pickModel,
+                            onClose: _closeFromModels,
+                            account: null,
+                          ),
+                        },
+                      ),
+                      // The full list is one tap away when the list shows one model per family.
+                      if (!_everyModel && models.any((model) => !model.visibleByDefault)) ...[
+                        const SizedBox(height: PregoSpacing.sm),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _Chip(
+                            key: const Key("sesori-ai-every-model"),
+                            leading: Icon(
+                              TablerRegular.list,
+                              size: PregoIconSize.sm,
+                              color: context.prego.colors.textTertiary,
+                            ),
+                            label: loc.orbitsPickerAllModels(models.length),
+                            detail: null,
+                            selected: false,
+                            current: false,
+                            dimmed: false,
+                            onTap: () => setState(() => _everyModel = true),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
@@ -383,7 +408,8 @@ class const _ChipRow({required final List<Widget> children}) extends StatelessWi
   );
 }
 
-/// A pill to pick, 44 pt high so a tap near its edge still lands: [detail]
+/// A pill to pick, at least 44 pt high so a tap near its edge still lands,
+/// growing with the text size: [detail]
 /// is a second line under [label], [selected] outlines it, [current] marks
 /// what runs now with a check, and [dimmed] greys a choice that cannot be
 /// picked now, whose tap says why.
@@ -397,7 +423,7 @@ class const _Chip({
   required final bool dimmed,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
-  static const double _height = 44;
+  static const double _minHeight = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -414,33 +440,38 @@ class const _Chip({
       child: PregoTappable(
         onTap: onTap,
         borderRadius: borderRadius,
+        // The padding sits inside the tappable child and the border paints
+        // over it without taking room, so the whole pill takes taps on every
+        // platform (Android's ripple covers only the child).
         containerBuilder: (child) => AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          height: _height,
-          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg),
-          decoration: BoxDecoration(
-            color: selected ? prego.colors.bgSecondary : null,
+          constraints: const BoxConstraints(minHeight: _minHeight),
+          decoration: BoxDecoration(color: selected ? prego.colors.bgSecondary : null, borderRadius: borderRadius),
+          foregroundDecoration: BoxDecoration(
             borderRadius: borderRadius,
             border: Border.all(color: selected ? prego.colors.borderSelected : prego.colors.borderSecondary),
           ),
           child: child,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: PregoSpacing.sm,
-          children: [
-            Opacity(opacity: dimmed ? 0.5 : 1, child: leading),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: prego.textTheme.textSm.medium.copyWith(color: foreground)),
-                if (detail case final detail?)
-                  Text(detail, style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary)),
-              ],
-            ),
-            if (current) Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: PregoSpacing.sm,
+            children: [
+              Opacity(opacity: dimmed ? 0.5 : 1, child: leading),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: prego.textTheme.textSm.medium.copyWith(color: foreground)),
+                  if (detail case final detail?)
+                    Text(detail, style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary)),
+                ],
+              ),
+              if (current) Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+            ],
+          ),
         ),
       ),
     );
