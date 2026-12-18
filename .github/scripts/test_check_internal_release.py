@@ -1,5 +1,6 @@
 """Exercise the release gate against local Git fixtures; never contact the stores."""
 
+import json
 import os
 import subprocess
 import tempfile
@@ -10,6 +11,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GATE = ROOT / ".github/scripts/check_internal_release.sh"
 ATTEMPT_REF = "refs/tags/internal-release-attempt"
+
+# Stands in for `gh api`: logs each call and answers from JSON files the test wrote.
+FAKE_GH = """#!/usr/bin/env python3
+import os, re, sys
+api = os.environ["FAKE_GH_DIR"]
+endpoint = sys.argv[-1]
+with open(os.path.join(api, "calls"), "a") as log:
+    log.write(endpoint + "\\n")
+jobs = re.search(r"/actions/runs/(\\d+)/jobs", endpoint)
+name = f"jobs-{jobs.group(1)}.json" if jobs else "runs.json"
+with open(os.path.join(api, name)) as file:
+    sys.stdout.write(file.read())
+"""
+
+LOST_RUNNER = {"conclusion": "cancelled", "runner_name": None, "steps": []}
+FAILED_STEP = {
+    "conclusion": "failure",
+    "runner_name": "GitHub Actions 1",
+    "steps": [{"name": "Build", "conclusion": "failure", "started_at": "2026-12-18T15:46:00Z"}],
+}
+STARTED_THEN_CANCELLED = {
+    "conclusion": "cancelled",
+    "runner_name": "GitHub Actions 2",
+    "steps": [
+        {"name": "Checkout", "conclusion": "success", "started_at": "2026-12-18T15:46:00Z"},
+        {"name": "Upload", "conclusion": "cancelled", "started_at": "2026-12-18T15:50:00Z"},
+    ],
+}
+QUEUED_STEPS = {
+    "conclusion": "cancelled",
+    "runner_name": None,
+    "steps": [{"name": "Set up job", "conclusion": None, "started_at": None}],
+}
 
 
 class InternalReleaseGateTest(unittest.TestCase):
@@ -31,6 +65,27 @@ class InternalReleaseGateTest(unittest.TestCase):
         self.git(args=["config", "tag.gpgsign", "false"])
         self.git(args=["remote", "add", "origin", str(self.origin)])
         self.commit(path="client/app/lib/app.dart")
+        self.api = self.fixture / "api"
+        self.api.mkdir()
+        bin_dir = self.fixture / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "gh").write_text(FAKE_GH)
+        (bin_dir / "gh").chmod(0o755)
+        self.path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+        self.prior_runs(jobs_per_run=[])
+
+    def prior_runs(self, *, jobs_per_run: list[list[dict]]) -> None:
+        """Earlier failed release runs for HEAD, each with its jobs; a skipped hourly run is noise."""
+        runs = [{"id": 900, "conclusion": "success"}]
+        for index, jobs in enumerate(jobs_per_run):
+            run_id = 1000 + index
+            runs.append({"id": run_id, "conclusion": "failure"})
+            (self.api / f"jobs-{run_id}.json").write_text(json.dumps({"jobs": jobs}))
+        (self.api / "runs.json").write_text(json.dumps({"workflow_runs": runs}))
+
+    def gh_calls(self) -> list[str]:
+        calls = self.api / "calls"
+        return calls.read_text().splitlines() if calls.exists() else []
 
     def git(self, *, args: list[str]) -> str:
         return subprocess.run(
@@ -68,6 +123,9 @@ class InternalReleaseGateTest(unittest.TestCase):
             cwd=self.repo,
             env={
                 **os.environ,
+                "PATH": self.path,
+                "FAKE_GH_DIR": str(self.api),
+                "GITHUB_REPOSITORY": "sesori-ai/sesori_apps_monorepo",
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "RELEASE_AUTOMATIC": automatic,
                 "GITHUB_REF": ref,
@@ -90,13 +148,70 @@ class InternalReleaseGateTest(unittest.TestCase):
         self.assertEqual(self.attempt_sha(), self.git(args=["rev-parse", "HEAD"]))
         self.assertEqual(self.git(args=["tag", "--list", "v*"]), "")
 
-    def test_failed_or_cancelled_attempt_is_not_retried(self) -> None:
+    def test_attempt_with_failed_step_is_not_retried(self) -> None:
         self.run_gate()
-        # No success tag: simulate a version/store/build failure or cancellation.
+        # No success tag: one job lost its runner, another failed a real step.
+        self.prior_runs(jobs_per_run=[[LOST_RUNNER, FAILED_STEP]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("started steps", summary)
+        self.assertIn("Run workflow", summary)
+
+    def test_attempt_without_a_failed_run_is_not_retried(self) -> None:
+        self.run_gate()
         output, summary = self.run_gate()
         self.assertEqual(output, "should_release=false\n")
         self.assertIn("already attempted", summary)
-        self.assertIn("Run workflow", summary)
+
+    def test_attempt_that_only_lost_runners_is_retried(self) -> None:
+        self.run_gate()
+        # A job that succeeded (preflight) started steps too; only unsuccessful jobs count.
+        succeeded = {"conclusion": "success", "steps": [{"conclusion": "success", "started_at": "2026-12-18T15:45:00Z"}]}
+        self.prior_runs(jobs_per_run=[[succeeded, LOST_RUNNER, {**LOST_RUNNER, "conclusion": "failure"}, QUEUED_STEPS]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=true\n")
+        self.assertIn("only lost their runners", summary)
+        self.assertEqual(self.attempt_sha(), self.git(args=["rev-parse", "HEAD"]))
+
+    def test_runner_retries_stop_at_the_cap(self) -> None:
+        self.run_gate()
+        self.prior_runs(jobs_per_run=[[LOST_RUNNER]] * 2)
+        output, _ = self.run_gate()
+        self.assertEqual(output, "should_release=true\n")
+        self.prior_runs(jobs_per_run=[[LOST_RUNNER]] * 3)
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("3 failed runs", summary)
+
+    def test_cancelled_job_that_started_steps_is_not_retried(self) -> None:
+        self.run_gate()
+        # Checkout succeeded, then the upload was cancelled: a deployment may have begun.
+        self.prior_runs(jobs_per_run=[[LOST_RUNNER, STARTED_THEN_CANCELLED]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("started steps", summary)
+
+    def test_started_step_without_a_conclusion_is_not_retried(self) -> None:
+        self.run_gate()
+        started = {**QUEUED_STEPS, "steps": [{"name": "Upload", "conclusion": None, "started_at": "2026-12-18T15:50:00Z"}]}
+        self.prior_runs(jobs_per_run=[[started]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("started steps", summary)
+
+    def test_failed_step_in_an_earlier_rerun_attempt_blocks_a_runner_retry(self) -> None:
+        self.run_gate()
+        # One run: attempt 1 failed a real step, its re-run (attempt 2) only lost runners.
+        self.prior_runs(jobs_per_run=[[{**FAILED_STEP, "run_attempt": 1}, {**LOST_RUNNER, "run_attempt": 2}]])
+        output, _ = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("filter=all", self.gh_calls()[-1])
+
+    def test_any_earlier_failed_step_blocks_a_runner_retry(self) -> None:
+        self.run_gate()
+        self.prior_runs(jobs_per_run=[[FAILED_STEP], [LOST_RUNNER]])
+        output, _ = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
 
     def test_annotated_internal_release_on_head_is_skipped(self) -> None:
         self.tag(name="v1.2.3-internal.42", annotated=True)
@@ -197,8 +312,10 @@ class InternalReleaseGateTest(unittest.TestCase):
 
     def test_manual_run_retries_an_attempted_commit(self) -> None:
         self.run_gate()
+        self.prior_runs(jobs_per_run=[[FAILED_STEP]] * 3)
         output, _ = self.run_gate(automatic="false")
         self.assertEqual(output, "should_release=true\n")
+        self.assertEqual(self.gh_calls(), [])
 
     def test_manual_run_can_rebuild_a_tagged_commit(self) -> None:
         self.tag(name="v1.2.3-internal.42", annotated=True)

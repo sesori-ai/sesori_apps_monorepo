@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     outputs:
       should_release: ${{ steps.gate.outputs.should_release }}
       version: ${{ steps.check.outputs.version }}
@@ -54,11 +55,13 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.sha }}
 
-      # Persist the attempt before version validation or store calls. Failed or
-      # cancelled builds are not retried automatically; a manual dispatch can retry.
+      # Persist the attempt before version validation or store calls. A failed
+      # build is retried automatically only when its earlier attempts just lost
+      # their runners (capped in the script); a manual dispatch can always retry.
       - name: Check and record release attempt
         id: gate
         env:
+          GH_TOKEN: ${{ github.token }}
           # workflow_dispatch inputs are booleans in the inputs context. GitHub
           # renders this environment value as the explicit string true/false.
           RELEASE_AUTOMATIC: ${{ inputs.automatic }}
