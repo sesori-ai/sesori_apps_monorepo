@@ -116,7 +116,8 @@ class SecretRunService({
   /// or the secret's removal reach it the same way.
   final Map<String, _Run> _waiting = <String, _Run>{};
 
-  /// The approved runs going now, so a harness move can re-point them.
+  /// The approved runs, from the user's answer until they end, so a harness
+  /// move can re-point them.
   final Set<_CommandRun> _running = <_CommandRun>{};
 
   /// Characters a command may not hold: controls but tab and newline, bidi
@@ -342,6 +343,8 @@ class SecretRunService({
   /// next run, which may come as soon as this one ends, needs no approval.
   /// Never throws.
   Future<void> _alwaysAllowAndStart({required _CommandRun run}) async {
+    // Tracked while the permission saves, so a move meanwhile re-points it.
+    _running.add(run);
     await _save(
       secretId: run.secretId,
       write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),

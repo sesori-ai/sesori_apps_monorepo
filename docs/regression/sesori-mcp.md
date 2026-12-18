@@ -520,9 +520,13 @@ active Hermes profile has no MCP servers of its own, because a session given one
   ("Duty “<name>” needs a new secret."). `list_duties` shows
   "runs with secret <id>". After the approve-everything check, each run checks the secret: removed fails the run as
   "Could not start: the secret is gone…", a locked store as "…the secret store is locked…", both counting toward
-  the failure notice. So does an owner whose current session is not among the secret's receivers, as after a harness
-  change moved it to a new session: "Could not start: “<name>” can't use the secret “<secret>” since <agent> moved
-  to a new session; ask Sesori to share the secret with it again"; the duty keeps its secret. When the user always allows the secret, the script runs with `SESORI_SECRET` (a key) or
+  the failure notice. So does an owner whose current session is not among the secret's receivers: "Could not start:
+  “<name>” can't use the secret “<secret>” since <agent>'s session never received it; ask Sesori to share the secret
+  with it again"; the duty keeps its secret. A harness change keeps the grant: the secrets the agent received,
+  persistent and session-only, follow it to its new session, so its duties keep running and plain `run_with_secret`
+  works there with no re-share; the old session loses them. Its `run_with_secret` runs still waiting for approval,
+  saving an Always allow or running send their result notice to the new session, in the folder and with the command
+  the user approved. When the user always allows the secret, the script runs with `SESORI_SECRET` (a key) or
   `SESORI_USERNAME`/`SESORI_PASSWORD` (a login) added to its `SESORI_DUTY_*` environment and the secret is marked
   used. Otherwise the run does not run: it files one secret-run approval To-do (the same card and push as
   `run_with_secret`; title "Duty “<name>”, runs every <interval>: run its script with “<secret>”", the details naming
