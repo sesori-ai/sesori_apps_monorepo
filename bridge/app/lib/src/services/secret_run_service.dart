@@ -123,6 +123,10 @@ class SecretRunService({
   );
   final Completer<void> _stop = Completer<void>();
 
+  /// Whether [text] holds a character that could hide part of it from the
+  /// user reading it on an approval card.
+  static bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
+
   /// Withdraws the secret run approval To-dos an earlier bridge left open:
   /// their runs went with it, and so did their secrets unless persistent.
   /// Never throws.
@@ -172,7 +176,7 @@ class SecretRunService({
     if (command.length > maxCommandLength) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.commandTooLong);
     }
-    if (_hiddenCharacters.hasMatch(command)) {
+    if (hasHiddenCharacters(text: command)) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.hiddenCharacters);
     }
     final session =

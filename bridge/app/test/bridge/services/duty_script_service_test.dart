@@ -37,6 +37,7 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool.dart" show noSecret;
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -1204,6 +1205,91 @@ void main() {
           lastLines: const ["Could not start: ${DutyScriptService.secretGone}"],
         ),
       );
+    });
+
+    test(
+      "after a harness move to a session that never received the secret, the run fails and the duty keeps it",
+      () async {
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        await insertTestSession(
+          db: db,
+          sessionId: "seo-2",
+          backendSessionId: "backend-seo-2",
+          pluginId: "fake",
+          projectId: "/scratch",
+          isDedicated: false,
+          createdAt: 2,
+          worktreePath: null,
+          baseBranch: null,
+          baseCommit: null,
+          agent: null,
+          agentModel: null,
+        );
+        autoApproval.yoloSessionIds.add("seo-2");
+        await agents.moveSession(
+          agent: seo,
+          sessionId: "seo-2",
+          pluginId: "fake",
+          movedImagePath: ({required path}) => path,
+        );
+        agents.publishSessionMove(agent: seo, sessionId: "seo-2");
+        const moved =
+            "Could not start: “Price watch” can't use the secret “Shop key” since SEO moved to a new session; ask "
+            "Sesori to share the secret with it again";
+
+        for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
+          await runDueAt(at: now.add(const Duration(minutes: 1)));
+        }
+        expect(scripts.runs, isEmpty);
+        expect(
+          notices.sent.single.notice.detail,
+          SesoriNotice.dutyScriptFailing(
+            dutyId: duty.id,
+            lastLines: const [moved],
+          ),
+        );
+        expect((await duties.get(dutyId: duty.id))?.secretId, "sec-key", reason: "nothing is cleared");
+      },
+    );
+
+    test("a script with hidden characters is refused with a secret, on create and on a script edit", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final group = DutyToolGroup(duties: dutyService);
+      const hidden = "./check-prices \u202Erm -rf ~";
+
+      final created = await group.call(
+        tool: "create_duty",
+        caller: _sesori,
+        arguments: {
+          "name": "Price watch",
+          "owner": seo.id,
+          "script": hidden,
+          "every_minutes": 5,
+          "secret_id": "sec-key",
+        },
+      );
+      expect(created, isA<SesoriToolFailure>());
+      expect(created.text, SecretToolGroup.hiddenCharactersText(field: "script"));
+
+      final duty = await createWithSecret(secretId: "sec-key");
+      await expectLater(
+        edit(dutyId: duty.id, script: hidden, secret: null),
+        throwsA(isA<DutyRefusedException>().having((error) => error.reason, "reason", DutyRefusal.hiddenCharacters)),
+      );
+
+      final plain = await createScript(script: hidden, everyMinutes: 5);
+      expect(plain.secretId, isNull, reason: "without a secret, no approval card shows the script");
     });
 
     test("removing the secret withdraws the waiting To-do and the duty stops waiting", () async {

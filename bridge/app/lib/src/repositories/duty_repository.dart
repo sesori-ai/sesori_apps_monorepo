@@ -109,23 +109,12 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return [for (final row in await _dao.listOwnedBy(ownerAgentId: agentId)) _fromRow(row: row)];
   }
 
-  /// Gives every duty of the agent [agentId] to the agent [toAgentId], or
-  /// with null back to its profile's orchestrator, edited [now], each with
-  /// the secret binding [secretOf] gives it, and returns them, oldest first.
-  Future<List<SesoriDuty>> reassign({
-    required String agentId,
-    required String? toAgentId,
-    required DateTime now,
-    required DutySecretBinding Function(SesoriDuty duty) secretOf,
-  }) async {
-    final handed = [
-      for (final duty in await ownedBy(agentId: agentId))
-        duty.handedTo(ownerAgentId: toAgentId, secret: secretOf(duty), updatedAt: now),
-    ];
+  /// Stores [handed], duties given to new owners, each in place of its
+  /// older self.
+  Future<void> reassign({required List<SesoriDuty> handed}) async {
     for (final duty in handed) {
       await save(duty: duty);
     }
-    return handed;
   }
 
   /// Moves every duty of the agent [agentId] to the profile [toProfileId],

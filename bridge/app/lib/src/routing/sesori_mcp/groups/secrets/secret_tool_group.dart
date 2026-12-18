@@ -10,6 +10,11 @@ import "secret_tool.dart";
 /// `run_with_secret`, `forget_secret` and `withdraw_secret_run`: agents run
 /// commands with the secrets users gave them, after the user approves.
 class SecretToolGroup({required final SecretRunService _runs}) implements SesoriToolGroup {
+  /// Why [field], run with a secret, was refused for its hidden characters.
+  static String hiddenCharactersText({required String field}) =>
+      "$field holds control, bidi or zero-width characters that could hide part of it from the user. "
+      "Use only visible characters, tabs and newlines.";
+
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
   @override
@@ -94,9 +99,7 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           SecretRunRefusal.commandTooLong =>
             "command is longer than ${SecretRunService.maxCommandLength} characters; put the work in a script "
                 "and run that.",
-          SecretRunRefusal.hiddenCharacters =>
-            "command holds control, bidi or zero-width characters that could hide part of it from the user. "
-                "Use only visible characters, tabs and newlines.",
+          SecretRunRefusal.hiddenCharacters => hiddenCharactersText(field: "command"),
           SecretRunRefusal.sessionGone => callerGoneText,
           SecretRunRefusal.persistentSecret =>
             "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",

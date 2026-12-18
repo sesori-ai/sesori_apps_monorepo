@@ -198,6 +198,16 @@ class DutyScriptService({
           if (found == null) {
             return couldNotStart(error: _secrets.findLocked(id: secretId) == null ? secretGone : secretLocked);
           }
+          // A harness change moves the owner to a new session, which never
+          // received the secret. The duty keeps it, so sharing it again fixes
+          // this.
+          if (!found.receiverSessionIds.contains(due.owner.sessionId)) {
+            return couldNotStart(
+              error:
+                  "“${duty.name}” can't use the secret “${found.title}” since ${due.owner.name} moved to a new "
+                  "session; ask Sesori to share the secret with it again",
+            );
+          }
           switch (duty.secretApproval) {
             // The user's denial holds even once the secret is always allowed.
             case DutySecretApprovalDenied():

@@ -84,6 +84,10 @@ enum DutyRefusal() {
   /// The secret is kept, but this computer's secret store did not open on
   /// this start.
   secretStoreLocked,
+
+  /// The script, run with a secret, holds characters that could hide part
+  /// of it from the user approving it.
+  hiddenCharacters,
 }
 
 /// A script duty whose script, run every [everyMinutes] minutes, is to run
@@ -185,6 +189,7 @@ class DutyService({
     if (secretId != null) {
       if (checkedCadence is! DutyCadenceScript) throw const DutyRefusedException(reason: DutyRefusal.secretNeedsScript);
       await _checkSecret(profileId: orchestrator.profileId, ownerAgentId: ownerAgentId, secretId: secretId);
+      _checkVisible(script: checkedCadence.script);
     }
     final checkedProjects = switch ((projects, ownerAgentId)) {
       (final given?, _) => await _checkedProjects(profileId: orchestrator.profileId, projects: given),
@@ -263,6 +268,9 @@ class DutyService({
         };
         // The user answered for this script with this secret only.
         final rearmed = scriptChanged || secretId != current.secretId;
+        if (cadence case DutyCadenceScript(:final script) when secretId != null && rearmed) {
+          _checkVisible(script: script);
+        }
         // A waiting approval was asked for this script and secret, run in
         // this owner's folder; a new owner keeps a denial but asks again.
         final askAgain = rearmed || ownerAgentId != current.ownerAgentId;
@@ -864,6 +872,14 @@ class DutyService({
   /// [ownerAgentId] or else [profileId]'s orchestrator, received it and it
   /// is persistent: the run_with_secret rule, plus outliving this bridge's
   /// run as a duty does.
+  /// Refuses a [script] run with a secret that could hide part of itself
+  /// from the user approving it.
+  void _checkVisible({required String script}) {
+    if (SecretRunService.hasHiddenCharacters(text: script)) {
+      throw const DutyRefusedException(reason: DutyRefusal.hiddenCharacters);
+    }
+  }
+
   Future<void> _checkSecret({
     required String profileId,
     required String? ownerAgentId,

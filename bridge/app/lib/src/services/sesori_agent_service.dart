@@ -1444,43 +1444,39 @@ class SesoriAgentService({
             await _agents.retire(agentId: agent.id);
             final newOwnerSessionId =
                 dutiesTo?.sessionId ?? (await _agents.orchestratorOf(profileId: agent.profileId))?.sessionId;
-            // A duty keeps its secret only when its new owner's session
-            // received it.
-            bool keepsSecret({required SesoriDuty duty}) => switch ((duty.secretId, newOwnerSessionId)) {
-              (null, _) => true,
-              (final secretId?, final sessionId?) => _secretRuns.wasGiven(secretId: secretId, sessionId: sessionId),
-              (_?, null) => false,
-            };
-            final owned = await _duties.ownedBy(agentId: agent.id);
-            // Asked for the retired owner; the new one is asked again.
-            final waitingTodoIds = [
-              for (final duty in owned)
-                if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) todoId,
-            ];
-            final duties = await _duties.reassign(
-              agentId: agent.id,
-              toAgentId: dutiesTo?.id,
-              now: _clock.now(),
-              secretOf: (duty) => keepsSecret(duty: duty)
-                  ? (
-                      secretId: duty.secretId,
-                      approval: switch (duty.secretApproval) {
-                        DutySecretApprovalDenied() => const DutySecretApprovalDenied(),
-                        DutySecretApprovalWaiting() || DutySecretApprovalNone() => const DutySecretApprovalNone(),
-                      },
-                    )
-                  : (secretId: null, approval: const DutySecretApprovalNone()),
-            );
-            return (
-              duties,
-              dutiesTo,
-              waitingTodoIds,
-              [
-                for (final duty in owned)
-                  if (!keepsSecret(duty: duty)) duty,
-              ],
-              newOwnerSessionId,
-            );
+            final now = _clock.now();
+            final handed = <SesoriDuty>[];
+            final waitingTodoIds = <String>[];
+            final secretsLost = <SesoriDuty>[];
+            for (final duty in await _duties.ownedBy(agentId: agent.id)) {
+              // Asked for the retired owner; the new one is asked again.
+              if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) waitingTodoIds.add(todoId);
+              // A duty keeps its secret only when its new owner's session
+              // received it.
+              final keepsSecret = switch ((duty.secretId, newOwnerSessionId)) {
+                (null, _) => true,
+                (final secretId?, final sessionId?) => _secretRuns.wasGiven(secretId: secretId, sessionId: sessionId),
+                (_?, null) => false,
+              };
+              if (!keepsSecret) secretsLost.add(duty);
+              handed.add(
+                duty.handedTo(
+                  ownerAgentId: dutiesTo?.id,
+                  secret: keepsSecret
+                      ? (
+                          secretId: duty.secretId,
+                          approval: switch (duty.secretApproval) {
+                            DutySecretApprovalDenied() => const DutySecretApprovalDenied(),
+                            DutySecretApprovalWaiting() || DutySecretApprovalNone() => const DutySecretApprovalNone(),
+                          },
+                        )
+                      : (secretId: null, approval: const DutySecretApprovalNone()),
+                  updatedAt: now,
+                ),
+              );
+            }
+            await _duties.reassign(handed: handed);
+            return (handed, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId);
           },
         )
         .onError<Object>((error, stackTrace) async {

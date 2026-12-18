@@ -4164,14 +4164,9 @@ class _Duties({required super.dao}) extends DutyRepository {
   Object? reassignFailure;
 
   @override
-  Future<List<SesoriDuty>> reassign({
-    required String agentId,
-    required String? toAgentId,
-    required DateTime now,
-    required DutySecretBinding Function(SesoriDuty duty) secretOf,
-  }) async {
+  Future<void> reassign({required List<SesoriDuty> handed}) async {
     if (reassignFailure case final failure?) throw failure;
-    return await super.reassign(agentId: agentId, toAgentId: toAgentId, now: now, secretOf: secretOf);
+    await super.reassign(handed: handed);
   }
 
   @override
