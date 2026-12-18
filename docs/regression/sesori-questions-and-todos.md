@@ -133,6 +133,29 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   reports nothing. Each is reported even if the user has left the screen by the time the bridge answers. See
   [analytics](analytics.md).
 
+### Secret questions on the page
+
+A secret question (`kind: "secret"`, filed only with `file_question_page`) shows a key field, or a username and a
+password field. Nothing offers to correct, suggest, autofill or remember them. Once sent, the page shows "Secret
+provided" instead of the fields. The key field, on phone and desktop:
+
+- A multi-line paste (a PEM key, a JSON key file, an .env block) keeps its line breaks to the draft, the wire and the
+  bridge's secret store. Only leading and trailing whitespace is trimmed. The field is one line for a short value and
+  grows to six lines. Verify: paste a multi-line fixture value, submit, and check the stored secret's line count with
+  `run_with_secret`.
+- While hidden, it draws one dot per character and keeps the line breaks. It holds no selection, so copy and cut do
+  nothing from the menu, the keyboard shortcuts or accessibility actions, and the menu offers Paste only. A paste,
+  from the shortcut or the menu, replaces the whole value; typing appends. Verify: paste a value, select all, try
+  copy and cut, then check the clipboard and the field are unchanged; paste again and check only the new value is
+  submitted.
+- While it holds a value, a × Clear button (44 pt hit area, labelled "Clear") empties the field and the draft.
+  Verify: Clear, then Submit reports the question unanswered.
+- A paste into a field that can't be edited (sending, settled or closed), or one whose clipboard read ends after a
+  newer edit, Clear or paste, changes nothing.
+- The eye reveals the value: normal editing, selection, copy and cut come back. Hiding again drops the selection.
+  Verify: reveal, select all and copy, then check the clipboard holds the value.
+- The username and password fields stay one line; the password is masked by the platform with its own eye.
+
 ### To-dos
 
 - An open To-do's row shows the title and a one-line summary as plain text (Sesori's `summary`, or the first non-empty line
@@ -234,8 +257,8 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to Answered. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; Answered folded by default, unfolded (kept across a restart), and Show older past the newest 20. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; Answered folded by default, unfolded (kept across a restart), and Show older past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown ("Updated"); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
 
