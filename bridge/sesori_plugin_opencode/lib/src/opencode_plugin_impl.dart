@@ -73,15 +73,6 @@ class OpenCodePlugin._({
   @override
   Future<Duration?> getPromptCacheLife({required String sessionId}) async => null;
 
-  /// OpenCode 1's `run` lacks the flags that keep a summary off the user's
-  /// server and sessions, and OpenCode 1 support is ending.
-  @override
-  Future<String> summarizeTranscript({required String prompt, required String? accountId, required Duration timeout}) =>
-      throw const PluginOperationException(
-        operation: "summarizeTranscript",
-        message: "OpenCode 1 cannot summarise a transcript; update OpenCode",
-      );
-
   static const String _sendPromptOperation = "sendPrompt";
   static const String _sendCommandOperation = "sendCommand";
 

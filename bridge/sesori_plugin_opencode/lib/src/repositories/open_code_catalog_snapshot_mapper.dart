@@ -4,7 +4,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/open_code_catalog_database_api.dart";
 import "../plugin_model_mapper.dart";
-import "open_code_transcript_summary_repository.dart";
 
 const String _globalProjectId = "global";
 const int _mappingBatchSize = 512;
@@ -109,8 +108,6 @@ class const OpenCodeCatalogSnapshotMapper({
     final families = <String, _CatalogFamily>{};
     for (final project in projectsById.values) {
       if (project.id == _globalProjectId) continue;
-      // The folder transcript summaries run in is no project of the user's.
-      if (OpenCodeTranscriptSummaryRepository.isSummaryDirectory(path: project.worktree)) continue;
       families[project.id] = _CatalogFamily(project: project, roots: [], sessions: []);
     }
 

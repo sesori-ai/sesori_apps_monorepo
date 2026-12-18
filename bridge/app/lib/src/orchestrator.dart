@@ -162,7 +162,6 @@ import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
 import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
-import "repositories/transcript_summary_repository.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -1404,7 +1403,6 @@ class Orchestrator({
         history: chatHistoryService,
         transcripts: transcriptRepository,
         markdown: const SessionTranscriptMarkdownBuilder(),
-        summaries: TranscriptSummaryRepository(runtime: _pluginRuntime, clock: clock),
         clock: clock,
         summaryTimeout: const Duration(minutes: 3),
       ),

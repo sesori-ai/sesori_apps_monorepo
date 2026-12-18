@@ -6,7 +6,7 @@ Agent page control placement: the user picked A (chip under the name), 2026-12-1
 |---|---|---|---|
 | 1 | 🌱 [harness-picker] Plan Sesori's and agents' AI picker [step 1/10] | — | ships in step 2's PR; architecture review passed with fixes, all applied |
 | 2 | 🚧 [harness-picker] Move Sesori to another harness (bridge) [step 2/10] | 1 | in PR #3405; the other-device signal and the capability moved to step 6 (review); compile-only app switch arm added |
-| 3 | 🚧 [harness-picker] Summary hand-off on every harness move (bridge) [step 3/10] | 2 | in review in PR #3407; headless one-shot summary via plugin capability (Claude, Codex, OpenCode), store-only transcript, paused agents get the stored summary on resume (see PLAN "As built") |
+| 3 | 🚧 [harness-picker] Summary hand-off on every harness move (bridge) [step 3/10] | 2 | in review in PR #3407; summary is a side question to the old session (Claude Code, Codex), transcript file always, per-move message holds (see PLAN "As built") |
 | 4 | ⚙️ [harness-picker] One AI sheet: harness, model, effort and account [step 4/10] | 2 | not started |
 | 5 | ⚙️ [harness-picker] Agent page opens the AI sheet [step 5/10] | 4 | not started |
 | 6 | ⚙️ [harness-picker] Sesori's AI in Settings, phone and desktop [step 6/10] | 4 | not started |

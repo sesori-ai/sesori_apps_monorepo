@@ -221,7 +221,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   auto-continuation, its harness process released. A given model is checked against the new harness before
   anything changes and stored on the new session; without one the harness default runs. The agent then gets the
   `harnessChanged` opening notice (read `get_brief`, go on with open work), kept until delivered like the others; the
-  move answers without waiting for it, and a paused agent's waits for its resume. The
+  move answers without waiting for it, and a paused agent's waits for its resume. The notice carries the old
+  conversation's transcript path and, when the old harness answers side questions (Claude Code, Codex), the summary
+  its old session wrote as one (`docs/regression/side-questions.md`). Messages to Sesori wait from before its new
+  session is stored until that move's notice is sent; an older move's notice, a failed or superseded move, frees
+  none of them, and a dropped notice is sent again before they go. The
   same harness, an ineligible one, a missing model with no harness, or a model or effort the harness lacks are
   refused (tool failure, or 400; 404 for an unknown agent).
 - The app's `POST /agents/:id/account` (body `SetAgentAccountRequest`, null for the computer's own login, answering the

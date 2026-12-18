@@ -5,7 +5,6 @@ import "dart:math";
 
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
-import "package:opencode_plugin/src/repositories/open_code_transcript_summary_repository.dart";
 import "package:opencode_plugin/src/runtime/open_code_managed_api.dart";
 import "package:opencode_plugin/src/runtime/open_code_ownership_record.dart";
 import "package:opencode_plugin/src/runtime/open_code_plugin_descriptor.dart";
@@ -1484,7 +1483,6 @@ class _FakeApiRecorder() {
     required String? password,
     required String? scratchRoot,
     required SesoriMcpAccess? sesoriMcp,
-    required OpenCodeTranscriptSummaryRepository summaries,
     required void Function() onConnected,
     required void Function() onDisconnected,
   }) {

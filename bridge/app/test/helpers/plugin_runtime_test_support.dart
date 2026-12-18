@@ -117,13 +117,6 @@ class TestPluginRuntime({
   @override
   bool reportsWeeklyAllowance({required String pluginId}) => weeklyAllowancePluginIds.contains(pluginId);
 
-  /// Plugin ids whose descriptor declares one-shot summaries: none unless a
-  /// test adds one.
-  final Set<String> transcriptSummaryPluginIds = {};
-
-  @override
-  bool supportsTranscriptSummaries({required String pluginId}) => transcriptSummaryPluginIds.contains(pluginId);
-
   @override
   bool injectsSesoriTools({required String pluginId}) => sesoriToolsPluginIds.contains(pluginId);
 

@@ -1060,8 +1060,8 @@ void main() {
       expect([for (final delivery in notices.delivered) delivery.sessionId], isNot(contains(moved.sessionId)));
       final call = handoffs.calls.single;
       expect(
-        (call.memberName, call.previousSessionId, call.newSessionId, call.pluginId, call.accountId),
-        ("Sesori", "orchestrator-a", moved.sessionId, "other", "elsewhere"),
+        (call.memberName, call.previousSessionId, call.newSessionId),
+        ("Sesori", "orchestrator-a", moved.sessionId),
       );
 
       held.complete();
@@ -3613,8 +3613,7 @@ class _Aborts() implements SessionAbortService {
 
 /// Hands off with [outcome], once [hold] completes when set.
 class _Handoffs() implements HarnessHandoffService {
-  final List<({String memberName, String previousSessionId, String newSessionId, String pluginId, String? accountId})>
-  calls = [];
+  final List<({String memberName, String previousSessionId, String newSessionId})> calls = [];
   HarnessHandoff outcome = const HarnessHandoff.summarized(summary: "They shipped the fix.", transcriptPath: "/t/a.md");
   Future<void>? hold;
 
@@ -3627,16 +3626,8 @@ class _Handoffs() implements HarnessHandoffService {
     required String previousSessionId,
     required String previousHarnessName,
     required String newSessionId,
-    required String pluginId,
-    required String? accountId,
   }) async {
-    calls.add((
-      memberName: memberName,
-      previousSessionId: previousSessionId,
-      newSessionId: newSessionId,
-      pluginId: pluginId,
-      accountId: accountId,
-    ));
+    calls.add((memberName: memberName, previousSessionId: previousSessionId, newSessionId: newSessionId));
     if (nextHolds.isNotEmpty) await nextHolds.removeAt(0);
     if (hold case final hold?) await hold;
     return outcome;

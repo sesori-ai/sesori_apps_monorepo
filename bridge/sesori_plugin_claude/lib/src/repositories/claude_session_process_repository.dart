@@ -724,19 +724,6 @@ final class ClaudeSessionProcessRepository({
     await _events.close();
   }
 
-  /// The environment a one-off launch on [accountId] runs with, or the
-  /// computer's own login when it is null. Throws when the account is
-  /// signed out.
-  Future<Map<String, String>> launchEnvironment({required String? accountId}) async => switch (accountId) {
-    null => _environment,
-    final accountId => _accountEnvironment(token: await _accountToken(accountId: accountId)),
-  };
-
-  Map<String, String> _accountEnvironment({required String token}) => {
-    ..._environment,
-    "CLAUDE_CODE_OAUTH_TOKEN": token,
-  };
-
   Future<String> _accountToken({required String accountId}) async {
     final token = await _accountTokens.read(accountId: accountId);
     if (token != null) return token;
@@ -779,7 +766,7 @@ final class ClaudeSessionProcessRepository({
       if (_disposed || (_sessionGenerations[sessionId] ?? 0) != generation) {
         throw StateError("Claude session residency was cancelled");
       }
-      environment = _accountEnvironment(token: token);
+      environment = {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": token};
       _sessionAccounts[sessionId] = (accountId: accountId, token: token);
     }
     // Every session launch, resume and respawn gets its own token. Claude's

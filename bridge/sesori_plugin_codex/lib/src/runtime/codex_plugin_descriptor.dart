@@ -28,7 +28,6 @@ import "../repositories/codex_message_repository.dart";
 import "../repositories/codex_sub_agent_tracker.dart";
 import "../repositories/codex_tool_lifecycle_tracker.dart";
 import "../repositories/codex_tool_outcome_repository.dart";
-import "../repositories/codex_transcript_summary_repository.dart";
 import "../repositories/mappers/codex_image_attachment_mapper.dart";
 import "../repositories/mappers/codex_rollout_tool_mapper.dart";
 import "../repositories/mappers/codex_session_mapper.dart";
@@ -63,7 +62,6 @@ CodexPlugin buildCodexPlugin({
   required Duration rolloutPollInterval,
   required SesoriMcpAccess sesoriMcp,
   required CodexAccountServerService accountServers,
-  required CodexTranscriptSummaryRepository summaries,
 }) {
   final configReader = CodexConfigReader(environment: environment);
   final rolloutApi = CodexRolloutApi(environment: environment);
@@ -127,7 +125,6 @@ CodexPlugin buildCodexPlugin({
     runtimeExit: runtimeExit,
     keepaliveInterval: keepaliveInterval,
     idleThreads: CodexIdleThreadReleaseService(idleTimeout: idleThreadTimeout, sessionService: sessionService),
-    summaries: summaries,
   );
 }
 
@@ -159,9 +156,6 @@ class const CodexPluginDescriptor({
 
   @override
   bool get supportsSideQuestions => true;
-
-  @override
-  bool get supportsTranscriptSummaries => true;
 
   @override
   bool get reportsWeeklyAllowance => true;
@@ -794,18 +788,6 @@ class const CodexPluginDescriptor({
     );
     monitor.arm(handle);
 
-    final accountServers = CodexAccountServerService(
-      clientFactory: ({required environment}) => CodexStdioAppServerClient(
-        processes: host.processes,
-        executable: executablePath,
-        environment: environment,
-        shutdownTimeout: codexGracefulShutdownWait,
-      ),
-      homes: CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: host.stateDirectory),
-      sharedHome: resolveCodexHome(environment: host.environment),
-      environment: host.environment,
-      skillRoots: () => [?host.sesoriMcp.skillBundle?.skillsRoot],
-    );
     final api = buildCodexPlugin(
       serverUrl: serverUrl,
       environment: host.environment,
@@ -822,11 +804,17 @@ class const CodexPluginDescriptor({
       idleThreadTimeout: CodexIdleThreadReleaseService.idleTimeout,
       rolloutPollInterval: const Duration(milliseconds: 50),
       sesoriMcp: host.sesoriMcp,
-      accountServers: accountServers,
-      summaries: CodexTranscriptSummaryRepository(
-        processes: host.processes,
-        executable: executablePath,
-        launchEnvironment: accountServers.environmentFor,
+      accountServers: CodexAccountServerService(
+        clientFactory: ({required environment}) => CodexStdioAppServerClient(
+          processes: host.processes,
+          executable: executablePath,
+          environment: environment,
+          shutdownTimeout: codexGracefulShutdownWait,
+        ),
+        homes: CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: host.stateDirectory),
+        sharedHome: resolveCodexHome(environment: host.environment),
+        environment: host.environment,
+        skillRoots: () => [?host.sesoriMcp.skillBundle?.skillsRoot],
       ),
     );
 

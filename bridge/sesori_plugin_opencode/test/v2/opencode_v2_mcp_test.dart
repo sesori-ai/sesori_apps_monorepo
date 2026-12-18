@@ -23,7 +23,6 @@ import "package:opencode_plugin/src/v2/sse/v2_event_mapper.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
-import "../support/unused_transcript_summaries.dart";
 import "support/v2_fixtures.dart";
 
 const _directory = "/fixture/worktree";
@@ -353,7 +352,6 @@ void main() {
       password: null,
       scratchRoot: scratch.path,
       sesoriMcp: null,
-      summaries: unusedTranscriptSummaries(),
       onConnected: () {},
       onDisconnected: () {},
     );

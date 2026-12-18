@@ -6,7 +6,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
 import "../open_code_raw_http_client.dart";
-import "../repositories/open_code_transcript_summary_repository.dart";
 import "../runtime/open_code_managed_api.dart";
 import "../sse/sse_connection.dart";
 import "api/opencode_v2_api.dart";
@@ -31,7 +30,6 @@ class OpenCodeV2Plugin._({
   required final OpenCodeV2Service _service,
   required final io.HttpClient _httpClient,
   required final String? _scratchRoot,
-  required final OpenCodeTranscriptSummaryRepository _summaries,
   required String serverUrl,
   required String? password,
   required void Function() onConnected,
@@ -56,7 +54,6 @@ class OpenCodeV2Plugin._({
 
     /// Null when the server cannot carry Sesori's tools.
     required SesoriMcpAccess? sesoriMcp,
-    required OpenCodeTranscriptSummaryRepository summaries,
     required void Function() onConnected,
     required void Function() onDisconnected,
   }) {
@@ -95,7 +92,6 @@ class OpenCodeV2Plugin._({
       ),
       httpClient: httpClient,
       scratchRoot: scratchRoot,
-      summaries: summaries,
       serverUrl: serverUrl,
       password: password,
       onConnected: onConnected,
@@ -405,9 +401,4 @@ class OpenCodeV2Plugin._({
 
   @override
   Future<Duration?> getPromptCacheLife({required String sessionId}) => _service.promptCacheLife(sessionId: sessionId);
-
-  /// OpenCode has no accounts, so [accountId] is always null.
-  @override
-  Future<String> summarizeTranscript({required String prompt, required String? accountId, required Duration timeout}) =>
-      _summaries.summarize(prompt: prompt, timeout: timeout);
 }

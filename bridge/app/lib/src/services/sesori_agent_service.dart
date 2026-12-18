@@ -859,10 +859,6 @@ class SesoriAgentService({
         previousSessionId: agent.sessionId,
         previousHarnessName: _harnessName(pluginId: agent.pluginId),
         newSessionId: session.id,
-        pluginId: pluginId,
-        // The account the new session resolved, which is the computer's login
-        // when the picked one was removed meanwhile.
-        accountId: session.accountId,
       ),
     );
     _handoffDestinations[moved.id] = session.id;

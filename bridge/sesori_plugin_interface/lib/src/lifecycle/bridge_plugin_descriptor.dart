@@ -65,11 +65,6 @@ abstract class const BridgePluginDescriptor() {
   /// the plugin starts.
   bool get supportsSideQuestions => false;
 
-  /// Whether the started plugin writes one-shot summaries through
-  /// `TranscriptSummaryPluginApi`. Declared here so the bridge can pick a
-  /// harness for one before the plugin starts.
-  bool get supportsTranscriptSummaries => false;
-
   /// Whether the started plugin reports its weekly plan allowance through
   /// `WeeklyAllowancePluginApi`. Declared here so the bridge can say so before
   /// the plugin starts.
