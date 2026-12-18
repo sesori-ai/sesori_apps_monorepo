@@ -120,8 +120,10 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   The computer's login adds no label.
 - Switching an account, when the bridge sets `SesoriAgentList.supportsSetAccount`:
   - For an agent, the AI sheet from its page's AI chip lists the harness's accounts as chips and applies a pick on
-    its own harness at once; on another harness the pick goes with the switch. For the orchestrator, the entry point
-    is its Account pill in the orbits picker; the Account row at the top of its model picker opens the same chooser.
+    its own harness at once; on another harness the pick goes with the switch. Every harness shows the row, "This
+    computer's login" alone when it has no added accounts. For the orchestrator, Settings' "Sesori's AI" row opens
+    the same sheet, on phone and desktop ([Sesori MCP](sesori-mcp.md)). In Sesori's chat, its Account pill in the
+    orbits picker and the Account row at the top of its model picker open the chooser below.
   - The orchestrator's chooser lists "This computer's login" and each added account as "Codex (Work)". The current one is highlighted.
     Picking it again just closes the chooser.
   - The bridge checks that the account belongs to the session's harness, stops the running turn, releases the
@@ -158,7 +160,7 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
 |---|---|
 | L1 Smoke | Automated:<br>- **Shared:** wire round-trips with and without every account field (v1.16.0 payload fixtures).<br>- **Bridge:** the Drift migration; the account routes, session count and `POST /agents/:id/account` with their 404 and 409 answers; removal order and fallback to the computer's login; computer sign-in again and its deferred restart.<br>- **Claude plugin:** a fake `claude` recording the launch environment per account.<br>- **Codex plugin:** account homes built in temporary folders, and a fake app-server recording which server each thread request reaches.<br>- **App:** the account email refresh; the client settings, chooser, chip and label widget tests; the agent and session cubits' switch outcomes. |
 | L2 Routine | Headless bridge in the L3 sandbox (`l3-sandbox.sh`, `check` all PASS, models pinned to 9router):<br>- **Claude:** with a fake stored default login and one added account holding a fake `sk-ant-oat01-` token, a capture server sees the account token on account sessions and the default credential on others. The sandbox credential files stay byte-identical.<br>- **Codex:** with a fake shared `.codex` and `--with-api-key` logins, an account home's server runs a turn, the shared `auth.json` stays byte-identical, the rollout lands in the shared `sessions/`, and removal keeps the home.<br>- **Emails:** fake ID tokens and `.claude.json` show their emails in the management snapshot. |
-| L3 Release | Client end to end on a headless iOS simulator against the sandbox bridge with fixture logins:<br>- the Accounts section with emails;<br>- the add sheet up to the sign-in sheet;<br>- remove with its count;<br>- the agent chip and orchestrator Account entry switching and toasting;<br>- the "Codex (Work)" labels. |
+| L3 Release | Client end to end on a headless iOS simulator against the sandbox bridge with fixture logins:<br>- the Accounts section with emails;<br>- the add sheet up to the sign-in sheet;<br>- remove with its count;<br>- the agent's AI chip, Settings' "Sesori's AI" row and the orchestrator's Account entry switching and toasting;<br>- a harness move with an added account landing on that account;<br>- the "Codex (Work)" labels. |
 | L4 Extended | A Windows bridge shows the unavailable note. An older bridge shows no account UI. An older app against this bridge works on the computer's login. A switch while a turn runs. A removal while an account's turn runs. A sign-in again racing removal. |
 | L5 Full | Owner check with real accounts:<br>- a real Claude account (`claude setup-token`) and a real Codex account (device login), each running a turn beside the computer's login;<br>- the default login and other terminal sessions stay untouched;<br>- a Codex account still works after its access token expires.<br>Client end to end. |
 

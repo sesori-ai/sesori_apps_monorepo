@@ -129,6 +129,12 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   gives it a new orchestrator on the profile's harness, and the chat shows "Sesori restarted on <harness>". While that
   harness is unavailable or cannot carry Sesori's tools, or the new orchestrator fails to start, the bridge logs it,
   the profile stays restarting, and it tries again at the following start.
+- Settings' "Sesori · <profile>" section shows "Sesori's AI" (harness, model, effort and account) and opens the AI
+  sheet, where the user can move Sesori to another harness ([sesori-mcp.md](sesori-mcp.md)). After a move, from
+  this device or another, the bridge sends `sesori.profiles.changed`, every connected app reloads `GET /sesori`, and
+  the chat follows the orchestrator's new session, which opens with the "Moved to X" card
+  ([session-turns.md](session-turns.md)). A bridge without `supportsOrchestratorHarness` answers the row's tap with
+  "Update Sesori on your computer to change this".
 
 ### Profiles
 

@@ -22,6 +22,12 @@ feature the same way for every plugin. `docs/HARNESS_CAPABILITIES.md`
 ("Sending a session into another") records how each harness's agent treats
 the file and what a prompt to a running target does.
 
+A harness move of Sesori or an agent saves the old conversation's transcript
+with the same Markdown builder and upload store, as `earlier-conversation.md`
+for the new session, read from the bridge's store only. Its summary is a side
+question, not a merge turn ([Sesori MCP](sesori-mcp.md),
+[side questions](side-questions.md)).
+
 ## Required Behavior
 
 ### Refusals
