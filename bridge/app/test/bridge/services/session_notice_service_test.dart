@@ -246,6 +246,13 @@ void main() {
     expect(prompts.sent, isEmpty);
   });
 
+  test("a notice whose session read fails is dropped without throwing", () async {
+    sessions.catalogFailure = StateError("database is closed");
+
+    expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.dropped);
+    expect(prompts.sent, isEmpty);
+  });
+
   test("a paused agent's session gets the notice only once it is resumed", () async {
     agents.pausedSessionIds.add("s1");
     final delivery = _derived(service: service, sessionId: "s1");
@@ -279,6 +286,25 @@ void main() {
     await events.close();
     expect(await delivery, SessionNoticeOutcome.dropped);
     expect(prompts.sent, isEmpty);
+  });
+
+  test("a shutdown while a notice is being built neither escapes nor stops the send", () async {
+    final building = Completer<void>();
+    final delivery = service.deliver(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.derived,
+      build: () async {
+        await building.future;
+        return _notice;
+      },
+      onSent: null,
+    );
+    await pumpEventQueue();
+
+    // Nothing waits for an idle now, so the shutdown error has no listener.
+    await events.close();
+    building.complete();
+    expect(await delivery, SessionNoticeOutcome.sent);
   });
 
   test("an after-turn notice waits for the turn even on a steering harness", () async {
@@ -374,28 +400,34 @@ final class _Sessions() implements SessionRepository {
   bool archived = false;
   SessionPromptDefaults? promptDefaults;
 
+  /// Thrown by every catalog read when set.
+  Object? catalogFailure;
+
   @override
-  Future<Session?> getCatalogSession({required String sessionId}) async => sessionId != "s1"
-      ? null
-      : Session(
-          id: sessionId,
-          pluginId: "claude",
-          projectID: "/fixture",
-          directory: "/fixture",
-          parentID: null,
-          title: null,
-          time: SessionTime(created: 1, updated: 2, archived: archived ? 3 : null),
-          promptDefaults: promptDefaults,
-          branchName: null,
-          lastUserActivityAt: null,
-          autoContinuation: null,
-          approvalOverride: null,
-          pinOrder: null,
-          scheduledTask: null,
-          interruption: null,
-          forkedFrom: null,
-          accountId: null,
-        );
+  Future<Session?> getCatalogSession({required String sessionId}) async {
+    if (catalogFailure case final failure?) throw failure;
+    return sessionId != "s1"
+        ? null
+        : Session(
+            id: sessionId,
+            pluginId: "claude",
+            projectID: "/fixture",
+            directory: "/fixture",
+            parentID: null,
+            title: null,
+            time: SessionTime(created: 1, updated: 2, archived: archived ? 3 : null),
+            promptDefaults: promptDefaults,
+            branchName: null,
+            lastUserActivityAt: null,
+            autoContinuation: null,
+            approvalOverride: null,
+            pinOrder: null,
+            scheduledTask: null,
+            interruption: null,
+            forkedFrom: null,
+            accountId: null,
+          );
+  }
 
   @override
   Future<SessionQuietness> getSessionQuietness({required String sessionId}) async => quietness;

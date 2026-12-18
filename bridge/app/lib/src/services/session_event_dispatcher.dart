@@ -115,7 +115,8 @@ class SessionEventDispatcher({required final SessionEventService _sessionEventSe
     required String pluginId,
     required Future<List<_DispatchEvent>> Function() operation,
   }) {
-    if (_disposed) return Future.error(StateError("SessionEventDispatcher is disposed"));
+    // Late events after a shutdown are dropped: callers fire and forget them.
+    if (_disposed) return Future.value();
     return _dispatchLock.use(
       key: pluginId,
       operation: () async {

@@ -218,7 +218,7 @@ void main() {
     await dispatcher.dispose();
   });
 
-  test("dispose drains accepted dispatches and rejects later work", () async {
+  test("dispose drains accepted dispatches and drops later work without throwing", () async {
     final normalizeGate = Completer<void>();
     final service = _GatedSessionEventService(normalizeGate: normalizeGate.future);
     final dispatcher = SessionEventDispatcher(sessionEventService: service);
@@ -237,11 +237,12 @@ void main() {
 
     await Future<void>.delayed(Duration.zero);
     expect(disposed, isFalse);
+    // Late work is dropped, not thrown: its callers fire and forget it.
     await expectLater(
       dispatcher.dispatchLocalEvent(
         source: (pluginId: "plugin", events: const [BridgeSseProjectUpdated()]),
       ),
-      throwsStateError,
+      completes,
     );
     normalizeGate.complete();
     await dispatch;

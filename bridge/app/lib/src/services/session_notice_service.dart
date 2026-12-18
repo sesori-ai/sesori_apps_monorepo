@@ -79,27 +79,34 @@ class const SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
   }) async {
-    if (await _promptableSession(sessionId: sessionId) == null) {
-      Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
-      return SessionNoticeOutcome.skippedInactive;
-    }
-    // Listening before the first check keeps an idle or an answer that lands
-    // between a check and the wait from being missed.
-    var idle = Completer<void>();
-    var answered = Completer<void>();
-    final subscription = _events.events.listen(
-      (sourced) {
-        if (_isIdle(event: sourced.event, sessionId: sessionId) && !idle.isCompleted) idle.complete();
-        if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
-      },
-      // The dispatcher's own consumers report source errors; the wait simply
-      // has nothing to observe for a failed event.
-      onError: (Object _) {},
-      onDone: () {
-        if (!idle.isCompleted) idle.completeError(StateError("the bridge is shutting down"));
-      },
-    );
+    // Never throws: callers fire and forget it, so an error here would end
+    // the bridge.
+    StreamSubscription<NormalizedSourcedBridgeEvent>? subscription;
     try {
+      if (await _promptableSession(sessionId: sessionId) == null) {
+        Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
+        return SessionNoticeOutcome.skippedInactive;
+      }
+      // Listening before the first check keeps an idle or an answer that lands
+      // between a check and the wait from being missed.
+      var idle = Completer<void>();
+      var answered = Completer<void>();
+      subscription = _events.events.listen(
+        (sourced) {
+          if (_isIdle(event: sourced.event, sessionId: sessionId) && !idle.isCompleted) idle.complete();
+          if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
+        },
+        // The dispatcher's own consumers report source errors; the wait simply
+        // has nothing to observe for a failed event.
+        onError: (Object _) {},
+        onDone: () {
+          if (idle.isCompleted) return;
+          // Nothing may be waiting for it yet, as while a notice is built: an
+          // unheard error would end the bridge.
+          idle.future.ignore();
+          idle.completeError(StateError("the bridge is shutting down"));
+        },
+      );
       final afterTurn = switch (timing) {
         SessionNoticeTiming.afterTurn => true,
         SessionNoticeTiming.derived => (await _tasks.marksOfSessions(sessionIds: {sessionId})).containsKey(sessionId),
@@ -131,10 +138,11 @@ class const SessionNoticeService({
         answered = Completer<void>();
       }
     } on Object catch (error, stackTrace) {
-      Log.w("Dropped a notice for session $sessionId", error, stackTrace);
+      // Only the error's type: its text could hold what the notice carried.
+      Log.w("Dropped a notice for session $sessionId: ${error.runtimeType}", null, stackTrace);
       return SessionNoticeOutcome.dropped;
     } finally {
-      await subscription.cancel();
+      await subscription?.cancel();
     }
   }
 
