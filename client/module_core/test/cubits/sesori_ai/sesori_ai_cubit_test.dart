@@ -93,23 +93,45 @@ void main() {
     await cubit.close();
   });
 
-  test("two unsaved picks fall back to the last saved model, whatever order they fail in", () async {
+  /// Picks b then c from a, answers them in [order] with [answers], and
+  /// returns the model the sheet ends on.
+  Future<AgentModel?> pickTwice({
+    required List<String> order,
+    required Map<String, bool> answers,
+    String? whileWaiting,
+  }) async {
     final fixture = _Fixture();
     final cubit = fixture.build();
     await _settle();
-
     cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
     cubit.pickModel(providerID: "openai", modelID: "c", variant: null);
-    expect(cubit.state.model, _model("c"));
-
-    fixture.pendingSaves[_model("b")]?.complete(false);
-    await _settle();
-    expect(cubit.state.model, _model("c"), reason: "an older save's failure leaves the newer pick");
-    fixture.pendingSaves[_model("c")]?.complete(false);
-    await _settle();
-
-    expect(cubit.state.model, _model("a"));
+    for (final (index, id) in order.indexed) {
+      fixture.pendingSaves[_model(id)]?.complete(answers[id] ?? false);
+      await _settle();
+      if (index == 0 && whileWaiting != null) {
+        expect(cubit.state.model, _model(whileWaiting), reason: "a pick still waiting stays shown");
+      }
+    }
+    final model = cubit.state.model;
     await cubit.close();
+    return model;
+  }
+
+  test("two failed picks fall back to the model before them, whatever order they fail in", () async {
+    expect(await pickTwice(order: ["b", "c"], answers: {}, whileWaiting: "c"), _model("a"));
+    expect(await pickTwice(order: ["c", "b"], answers: {}, whileWaiting: "a"), _model("a"));
+  });
+
+  test("a failed pick falls back to an older pick the computer took, whatever order they answer in", () async {
+    // b saved, then c failed.
+    expect(await pickTwice(order: ["b", "c"], answers: {"b": true}, whileWaiting: "c"), _model("b"));
+    // c failed while b still waited, then b saved: b, not a.
+    expect(await pickTwice(order: ["c", "b"], answers: {"b": true}, whileWaiting: "a"), _model("b"));
+  });
+
+  test("a saved newest pick stays, whatever the older one answers", () async {
+    expect(await pickTwice(order: ["b", "c"], answers: {"c": true}), _model("c"));
+    expect(await pickTwice(order: ["c", "b"], answers: {"b": true, "c": true}), _model("c"));
   });
 
   test("a failed pick after a saved one falls back to the saved one", () async {

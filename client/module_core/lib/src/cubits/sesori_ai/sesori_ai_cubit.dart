@@ -42,12 +42,16 @@ class SesoriAiCubit({
 }) extends Cubit<SesoriAiState> {
   static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
 
-  /// The model on the current harness the computer last took.
-  late AgentModel? _savedModel;
+  /// The newest pick the computer took, by pick order: the model it runs on.
+  /// Starts as the model it ran on when the sheet opened, numbered 0.
+  late ({int save, AgentModel? model}) _confirmed;
 
-  /// Counts model saves, so only the newest pick's answer moves the
-  /// selection.
+  /// Counts model saves; picks are numbered in the order they were made.
   int _modelSaves = 0;
+
+  /// Whether the newest pick has had its answer. Until then the selection
+  /// shows that pick; afterwards, what the computer took.
+  bool _newestAnswered = true;
 
   this
     : super(
@@ -62,7 +66,7 @@ class SesoriAiCubit({
           switching: false,
         ),
       ) {
-    _savedModel = current.model;
+    _confirmed = (save: 0, model: current.model);
     unawaited(_load(pluginId: current.pluginId));
   }
 
@@ -153,10 +157,15 @@ class SesoriAiCubit({
 
   Future<bool> _saveModel({required AgentModel model}) async {
     final save = ++_modelSaves;
+    _newestAnswered = false;
     final saved = await _setModel(model: model);
-    if (saved) _savedModel = model;
-    // An older save's answer leaves a newer pick alone.
-    if (!isClosed && save == _modelSaves && !saved) emit(state.copyWith(model: _savedModel));
+    if (saved && save > _confirmed.save) _confirmed = (save: save, model: model);
+    if (save == _modelSaves) _newestAnswered = true;
+    // Answers can arrive in any order. While a newer pick waits, it stays
+    // shown; once the newest has its answer, the sheet shows the newest pick
+    // the computer took, even when an older one is confirmed after a newer
+    // one failed.
+    if (!isClosed && _newestAnswered) emit(state.copyWith(model: _confirmed.model));
     return saved;
   }
 
