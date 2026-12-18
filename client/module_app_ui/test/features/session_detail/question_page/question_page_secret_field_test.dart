@@ -1,4 +1,6 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/semantics.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -108,6 +110,41 @@ void main() {
     await tester.enterText(find.byKey(const Key("question-page-secret-username-q")), "ana");
     await tester.enterText(find.byKey(const Key("question-page-secret-password-q")), "pw");
     verify(() => cubit.setSecretLogin(questionId: "q", username: "ana", password: "pw")).called(1);
+  });
+
+  testWidgets("a hidden key offers no copy or cut, even to accessibility actions; shown, it does", (tester) async {
+    final copied = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "Clipboard.setData") copied.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final semantics = tester.ensureSemantics();
+    await pump(tester, form: PageSecretForm.key);
+    const secret = "TEST_ONE=1\nTEST_TWO=2";
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), secret);
+    final controller = field(tester, "question-page-secret-key-q").controller;
+
+    Future<void> selectAllAnd(SemanticsAction action) async {
+      controller?.selection = const TextSelection(baseOffset: 0, extentOffset: secret.length);
+      await tester.pump();
+      final node = tester.getSemantics(find.byType(EditableText));
+      node.owner?.performAction(node.id, action);
+      await tester.pump();
+    }
+
+    await selectAllAnd(SemanticsAction.copy);
+    await selectAllAnd(SemanticsAction.cut);
+    expect(copied, isEmpty);
+    expect(controller?.text, secret);
+
+    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.pump();
+    await selectAllAnd(SemanticsAction.copy);
+    expect(copied, [
+      {"text": secret},
+    ]);
+    semantics.dispose();
   });
 
   testWidgets("an answered secret question says it was provided, without fields", (tester) async {

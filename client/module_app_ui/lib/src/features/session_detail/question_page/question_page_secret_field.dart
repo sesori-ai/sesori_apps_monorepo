@@ -177,8 +177,20 @@ class const _Label({required final String text}) extends StatelessWidget {
 /// Draws its text as dots while [masked], line breaks kept. Flutter obscures
 /// only a one-line field, and a one-line field drops the line breaks of a
 /// paste, so a multi-line field masks this way instead.
+///
+/// A masked selection stays collapsed. Copy and cut, from a menu, a shortcut or
+/// an accessibility action, all act on the selection, so none of them can take
+/// the hidden secret.
 class _SecretController() extends TextEditingController {
   bool masked = false;
+
+  @override
+  set value(TextEditingValue newValue) {
+    final selection = newValue.selection;
+    super.value = masked && !selection.isCollapsed
+        ? newValue.copyWith(selection: TextSelection.collapsed(offset: selection.extentOffset))
+        : newValue;
+  }
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
@@ -237,14 +249,12 @@ class _SecretInputState() extends State<_SecretInput> {
       maxLines: widget.multiline ? 6 : 1,
       style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
       decoration: InputDecoration(hintText: widget.hint, border: InputBorder.none, isCollapsed: true),
-      // Like an obscured field, a masked one offers no copy, cut, share or
-      // look up: only paste and select all.
+      // A masked field can't hold a selection, so its menu offers paste only.
       contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
         anchors: state.contextMenuAnchors,
         buttonItems: [
           for (final item in state.contextMenuButtonItems)
-            if (!masked || item.type == ContextMenuButtonType.paste || item.type == ContextMenuButtonType.selectAll)
-              item,
+            if (!masked || item.type == ContextMenuButtonType.paste) item,
         ],
       ),
       onChanged: (_) => widget.onChanged(),
@@ -263,12 +273,8 @@ class _SecretInputState() extends State<_SecretInput> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 // A secret is typed fresh each time: no autocorrect,
-                // suggestions, autofill or clipboard history hints. A masked
-                // one can't be copied by keyboard either.
-                child: Actions(
-                  actions: {if (masked) CopySelectionTextIntent: DoNothingAction()},
-                  child: field,
-                ),
+                // suggestions, autofill or clipboard history hints.
+                child: field,
               ),
             ),
             if (widget.obscures && widget.enabled)
@@ -279,7 +285,15 @@ class _SecretInputState() extends State<_SecretInput> {
                 showsTooltip: true,
                 hierarchy: PregoButtonsSolidHierarchy.tertiary,
                 size: PregoButtonsSolidSize.sm,
-                onPressed: () => setState(() => _shown = !_shown),
+                onPressed: () => setState(() {
+                  _shown = !_shown;
+                  // Hiding drops the selection, so nothing hidden stays copyable.
+                  if (!_shown) {
+                    widget.controller.selection = TextSelection.collapsed(
+                      offset: widget.controller.selection.extentOffset,
+                    );
+                  }
+                }),
               )
             else
               const SizedBox(height: 40),
