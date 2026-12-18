@@ -7996,6 +7996,66 @@ abstract class AppLocalizations {
   /// **'Could not move the agent. Reconnect and try again.'**
   String get sesoriAgentMoveFailed;
 
+  /// Title of the AI sheet, which picks the harness, model, effort and account an agent or Sesori runs on. name is the agent's name, or Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s AI'**
+  String sesoriAiTitle(String name);
+
+  /// AI sheet footer while another harness than the current one is picked. Every move hands the earlier conversation over; a summary comes only from some tools, so the note promises none. name is the agent's name, or Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} continues in a new conversation on {harness}, with this one handed over.'**
+  String sesoriAiSwitchNote(String name, String harness);
+
+  /// Added to sesoriAiSwitchNote while the agent or Sesori is running a turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Its running turn stops.'**
+  String get sesoriAiSwitchTurnStops;
+
+  /// AI sheet button that moves the agent or Sesori to the picked harness, model, effort and account.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {harness}'**
+  String sesoriAiSwitch(String harness);
+
+  /// Toast answering a tap in the AI sheet while a harness switch still awaits the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Still switching. Wait for it to finish.'**
+  String get sesoriAiSwitchBusy;
+
+  /// Title of the error toast when a harness switch failed; its message says why.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t switch to {harness}'**
+  String sesoriAiSwitchFailed(String harness);
+
+  /// Why a harness switch failed: the computer refused it for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Its running turn didn\'t stop, or another switch is in progress. Try again in a moment.'**
+  String get sesoriAiSwitchRefused;
+
+  /// Why a harness switch failed: the harness cannot start it, or does not offer the picked model or effort.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} can\'t run it now. Check it in Settings > Harnesses.'**
+  String sesoriAiSwitchUnavailable(String harness);
+
+  /// Toast answering a tap on the AI sheet's switch button while the picked harness's models still load.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading {harness} models…'**
+  String sesoriAiSwitchLoading(String harness);
+
+  /// Toast answering a tap on another harness in the AI sheet when the computer's Sesori cannot switch it.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on this computer to switch harnesses.'**
+  String get sesoriAiSwitchOlderBridge;
+
   /// No description provided for @sesoriAgentStopFailed.
   ///
   /// In en, this message translates to:

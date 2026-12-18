@@ -4680,6 +4680,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentMoveFailed => 'Could not move the agent. Reconnect and try again.';
 
   @override
+  String sesoriAiTitle(String name) {
+    return '$name\'s AI';
+  }
+
+  @override
+  String sesoriAiSwitchNote(String name, String harness) {
+    return '$name continues in a new conversation on $harness, with this one handed over.';
+  }
+
+  @override
+  String get sesoriAiSwitchTurnStops => 'Its running turn stops.';
+
+  @override
+  String sesoriAiSwitch(String harness) {
+    return 'Switch to $harness';
+  }
+
+  @override
+  String get sesoriAiSwitchBusy => 'Still switching. Wait for it to finish.';
+
+  @override
+  String sesoriAiSwitchFailed(String harness) {
+    return 'Couldn\'t switch to $harness';
+  }
+
+  @override
+  String get sesoriAiSwitchRefused =>
+      'Its running turn didn\'t stop, or another switch is in progress. Try again in a moment.';
+
+  @override
+  String sesoriAiSwitchUnavailable(String harness) {
+    return '$harness can\'t run it now. Check it in Settings > Harnesses.';
+  }
+
+  @override
+  String sesoriAiSwitchLoading(String harness) {
+    return 'Loading $harness models…';
+  }
+
+  @override
+  String get sesoriAiSwitchOlderBridge => 'Update Sesori on this computer to switch harnesses.';
+
+  @override
   String get sesoriAgentStopFailed => 'Could not stop the agent. Reconnect and try again.';
 
   @override

@@ -311,6 +311,8 @@ import 'package:sesori_dart_core/src/services/selected_computer_service.dart'
     as _i370;
 import 'package:sesori_dart_core/src/services/sesori_agents_service.dart'
     as _i588;
+import 'package:sesori_dart_core/src/services/sesori_ai_write_service.dart'
+    as _i489;
 import 'package:sesori_dart_core/src/services/sesori_funnel_analytics_service.dart'
     as _i500;
 import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
@@ -365,6 +367,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i913.NewSessionSelectionTracker>(
       () => _i913.NewSessionSelectionTracker(),
+    );
+    gh.lazySingleton<_i489.SesoriAiWriteService>(
+      () => _i489.SesoriAiWriteService(),
     );
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),

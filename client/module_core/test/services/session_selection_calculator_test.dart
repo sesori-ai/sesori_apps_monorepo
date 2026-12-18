@@ -157,6 +157,37 @@ void main() {
     });
   });
 
+  group("SessionSelectionCalculator catalog default", () {
+    final providers = [
+      _provider(id: "empty", models: const {}),
+      _provider(
+        id: "anthropic",
+        defaultModelID: "opus",
+        models: {
+          "opus": _model(id: "opus", providerID: "anthropic", variants: ["high", "low"], defaultVariant: "low"),
+        },
+      ),
+    ];
+
+    test("takes the first provider with a model, at the first variant candidate it offers", () {
+      expect(
+        _calculator.catalogDefault(providers: providers, variantCandidates: ["xhigh", "high"]),
+        const AgentModel(providerID: "anthropic", modelID: "opus", variant: "high"),
+      );
+    });
+
+    test("falls back to the model's default variant", () {
+      expect(
+        _calculator.catalogDefault(providers: providers, variantCandidates: [null]),
+        const AgentModel(providerID: "anthropic", modelID: "opus", variant: "low"),
+      );
+    });
+
+    test("is null when no provider has a model", () {
+      expect(_calculator.catalogDefault(providers: [providers.first], variantCandidates: const []), isNull);
+    });
+  });
+
   group("SessionSelectionCalculator staged command", () {
     test("a command the backend stopped offering is dropped", () {
       expect(

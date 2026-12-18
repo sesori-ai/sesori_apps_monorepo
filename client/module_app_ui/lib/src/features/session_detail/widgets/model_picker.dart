@@ -63,6 +63,7 @@ class _ModelPickerState() extends State<ModelPicker> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected) _selected = widget.selected;
     if (oldWidget.sections != widget.sections ||
+        oldWidget.showsEveryModel != widget.showsEveryModel ||
         oldWidget.selected != widget.selected ||
         oldWidget.account?.label != widget.account?.label) {
       _rows = _buildRows();
