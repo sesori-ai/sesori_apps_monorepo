@@ -154,9 +154,6 @@ class SesoriAgentsService({
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
             projectId: session.projectID,
-            pluginId: session.pluginId,
-            accountId: session.accountId,
-            model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
             accounts: accounts,
             harnesses: harnesses,
@@ -177,6 +174,38 @@ class SesoriAgentsService({
       // Only a roster without the agent reads no session.
       (_, null, _, _, _) => ApiResponse.success(const SesoriAgentPage.missing()),
     };
+  }
+
+  /// What the open profile's agent [agentId] runs on: its session, harness,
+  /// model and account; null when that cannot be read.
+  Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> loadAi({
+    required String agentId,
+  }) async {
+    final profileId = switch (_profileService.computer.value) {
+      SesoriComputerReady(:final openProfile) => openProfile.id,
+      _ => null,
+    };
+    if (profileId == null) return null;
+    final agent = switch (await _agentsRepository.loadAgentList(profileId: profileId)) {
+      SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull,
+      ErrorResponse(:final error) => () {
+        logw("Could not read what Sesori's agent $agentId runs on", error);
+        return null;
+      }(),
+    };
+    if (agent == null) return null;
+    switch (await _sessionRepository.getSession(sessionId: agent.sessionId)) {
+      case SuccessResponse(data: final session):
+        return (
+          sessionId: session.id,
+          pluginId: session.pluginId,
+          model: session.promptDefaults?.model,
+          accountId: session.accountId,
+        );
+      case ErrorResponse(:final error):
+        logw("Could not read the session of Sesori's agent $agentId", error);
+        return null;
+    }
   }
 
   /// Pauses [agentId] for the user or resumes it; see

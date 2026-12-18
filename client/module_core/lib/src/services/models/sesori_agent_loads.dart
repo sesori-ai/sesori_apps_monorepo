@@ -27,17 +27,7 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
     /// The project its session belongs to, which opens the session.
     required String projectId,
 
-    /// The harness its session runs on.
-    required String pluginId,
-
-    /// The added account its session runs on; null on the computer's own login.
-    required String? accountId,
-
-    /// The model and effort its next turn runs on, or null when its session
-    /// has none stored yet.
-    required AgentModel? model,
-
-    /// Whether the bridge can set [model] from the app.
+    /// Whether the bridge can set the agent's model from the app.
     required bool canSetModel,
 
     /// The added accounts it can run on beside the computer's own login, by

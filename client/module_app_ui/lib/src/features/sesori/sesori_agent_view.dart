@@ -115,20 +115,27 @@ class _AgentPageState() extends State<_AgentPage> {
       AgentDetailLoaded(canSetModel: false) => loc.sesoriAiOlderBridge,
       _ => null,
     };
-    if (reason == null) return unawaited(_openAi(page: page));
-    PregoPopupAlertPresenter.of(context).show(title: reason, variant: PregoPopupAlertsNotificationsVariant.error);
+    if (reason != null) {
+      return PregoPopupAlertPresenter.of(
+        context,
+      ).show(title: reason, variant: PregoPopupAlertsNotificationsVariant.error);
+    }
+    // Until what the agent runs on is read, the tap reads it again, saying
+    // so when that fails.
+    if (widget.aiWrites.shown case final shown?) return unawaited(_openAi(page: page, opened: shown));
+    unawaited(_refresh());
   }
 
   /// Opens the AI sheet: the agent's harness, model, effort and account,
   /// picked together.
-  Future<void> _openAi({required AgentDetailLoaded page}) {
+  Future<void> _openAi({required AgentDetailLoaded page, required SesoriAiShown opened}) {
     final cubit = context.read<AgentDetailCubit>();
     final agent = page.agent;
     return showSesoriAiSheet(
       context: context,
       name: agent.name,
       harnesses: page.harnesses,
-      current: (pluginId: agent.pluginId, model: page.model, accountId: page.account?.id),
+      opened: opened,
       // Follows the agent while the sheet is open: a turn may start meanwhile.
       busy: cubit.stream
           .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
@@ -228,8 +235,8 @@ class _AgentPageState() extends State<_AgentPage> {
                   icon: TablerRegular.cpu,
                   label: sesoriAiText(
                     loc: loc,
-                    pluginId: page.agent.pluginId,
-                    model: page.model,
+                    pluginId: page.ai?.pluginId ?? page.agent.pluginId,
+                    model: page.ai?.model,
                     account: page.account,
                   ),
                   showLabel: true,

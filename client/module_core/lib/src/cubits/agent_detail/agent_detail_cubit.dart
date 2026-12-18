@@ -35,16 +35,18 @@ class AgentDetailCubit({
   required final ConnectionService _connectionService,
   required final SessionAbortService _abortService,
 
-  /// Writes the AI sheet's picks; the page shows what the computer took.
+  /// Holds what the agent runs on, which the page shows; its own loads never
+  /// read or set that.
   required final SesoriAiWriteService _aiWriteService,
 }) extends Cubit<AgentDetailState> {
+  late final SesoriAiWrites _ai = _aiWriteService.of(target: _agentId);
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
-  late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
-  late final StreamSubscription<SesoriAiWritten> _writtenSubscription;
+  late final StreamSubscription<SesoriAiShown> _aiSubscription;
+  late final StreamSubscription<SesoriAgentSummary> _movedSubscription;
 
   /// Follows the added account the agent's session runs on, so its label
   /// shows once the harness snapshots list it.
@@ -77,13 +79,9 @@ class AgentDetailCubit({
   /// read the wake-ups before a cancel never brings the cancelled one back.
   int _wakeUpLoads = 0;
 
-  /// Bumped by every full load and every pause or resume, so a load that read
-  /// the agent before the tap never undoes it.
+  /// Bumped by every full load, every pause or resume and every move, so a
+  /// load that read the agent before them never undoes them.
   int _agentLoads = 0;
-
-  /// Bumped by every full load and every model set, so a load that read the
-  /// model before the pick never undoes it.
-  int _modelLoads = 0;
 
   /// Bumped by every load of the worktrees and every remove, so an older
   /// list never replaces a newer one.
@@ -111,9 +109,8 @@ class AgentDetailCubit({
           },
         )
         .listen((_) => unawaited(_loadWork()));
-    // Sesori's set_agent_model, or the agent's composer, changing the model.
-    _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
-    _writtenSubscription = _aiWriteService.of(target: _agentId).written.listen(_onWritten);
+    _aiSubscription = _ai.changes.listen(_onAi);
+    _movedSubscription = _ai.moved.listen(_onMoved);
   }
 
   /// Loads the page again, such as after a failed first load. A failed first
@@ -218,51 +215,36 @@ class AgentDetailCubit({
     return await _agentsService.loadModels(projectId: current.projectId, pluginId: pluginId);
   }
 
-  /// Shows what the computer took from the AI sheet. After a move the page
-  /// loads again for the new session; until that lands, or when it fails, it
-  /// shows the move's result.
-  void _onWritten(SesoriAiWritten written) {
-    final current = state;
-    if (current is! AgentDetailLoaded) return;
-    switch (written) {
-      case SesoriAiModelSet(:final model):
-        _modelLoads++;
-        emit(current.copyWith(model: model));
-      case SesoriAiAccountSet(:final pluginId, :final accountId):
-        emit(
-          current.copyWith(
-            account: _followAccount(pluginId: pluginId, accountId: accountId),
-          ),
-        );
-      case SesoriAiMoved(:final agent, :final to):
-        _agentLoads++;
-        _modelLoads++;
-        emit(
-          current.copyWith(
-            agent: agent,
-            model: to.model,
-            account: _followAccount(pluginId: to.pluginId, accountId: to.accountId),
-          ),
-        );
-        unawaited(_loadAfterMove());
+  void _onAi(SesoriAiShown shown) {
+    if (state case final AgentDetailLoaded loaded) {
+      emit(
+        loaded.copyWith(
+          ai: shown.current,
+          account: _accountOf(ai: shown.current),
+        ),
+      );
     }
   }
+
+  /// After a move the page loads again for the new session, also when one
+  /// still on its way read the old one; until that lands, or when it fails,
+  /// it shows the new session.
+  void _onMoved(SesoriAgentSummary agent) {
+    _agentLoads++;
+    if (state case final AgentDetailLoaded loaded) emit(loaded.copyWith(agent: agent));
+    unawaited(_loadAfterMove());
+  }
+
+  HarnessAccountSummary? _accountOf({required SesoriAiCurrent? ai}) => switch (ai) {
+    final ai? => _followAccount(pluginId: ai.pluginId, accountId: ai.accountId),
+    null => null,
+  };
 
   Future<void> _loadAfterMove() async {
     try {
       await _load();
     } on Object catch (error, stackTrace) {
       logw("Could not load Sesori's agent $_agentId after its move", error, stackTrace);
-    }
-  }
-
-  void _onPromptDefaults(SseEvent event) {
-    final current = state;
-    if (current is! AgentDetailLoaded) return;
-    if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
-        when sessionID == current.agent.sessionId) {
-      _modelLoads++;
-      emit(current.copyWith(model: promptDefaults.model));
     }
   }
 
@@ -324,7 +306,8 @@ class AgentDetailCubit({
     final workLoad = ++_workLoads;
     final wakeUpLoad = ++_wakeUpLoads;
     final agentLoad = ++_agentLoads;
-    final modelLoad = ++_modelLoads;
+    // What the agent runs on is the AI state's to read, apart from the page.
+    unawaited(_ai.reload());
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -336,9 +319,6 @@ class AgentDetailCubit({
         data: SesoriAgentPageFound(
           :final agent,
           :final projectId,
-          :final pluginId,
-          :final accountId,
-          :final model,
           :final canSetModel,
           :final accounts,
           :final harnesses,
@@ -371,12 +351,9 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
-            account: _followAccount(pluginId: pluginId, accountId: accountId),
+            ai: _ai.shown?.current,
+            account: _accountOf(ai: _ai.shown?.current),
             // A model a newer pick already set keeps showing as it is.
-            model: switch (current) {
-              AgentDetailLoaded(model: final shown) when modelLoad != _modelLoads => shown,
-              _ => model,
-            },
             canSetModel: canSetModel,
             accounts: accounts,
             harnesses: harnesses,
@@ -510,8 +487,8 @@ class AgentDetailCubit({
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();
     await _workSubscription.cancel();
-    await _promptDefaultsSubscription.cancel();
-    await _writtenSubscription.cancel();
+    await _aiSubscription.cancel();
+    await _movedSubscription.cancel();
     await super.close();
   }
 }

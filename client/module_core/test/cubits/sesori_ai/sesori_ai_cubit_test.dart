@@ -73,9 +73,14 @@ class _Fixture() {
   String? storedAccount;
   Completer<List<ProviderInfo>?>? pendingClaude;
 
-  /// The agent's write queue, shared by every cubit this fixture builds, as
-  /// the service shares it across sheets.
+  /// The harness the computer runs the agent on.
+  String storedPlugin = "codex";
+
+  /// The agent's AI state and write queue, shared by every cubit this fixture
+  /// builds, as the service shares it across sheets. It reads what the
+  /// computer runs on.
   late final SesoriAiWrites writes = SesoriAiWrites(
+    read: () async => (sessionId: "seo-session", pluginId: storedPlugin, model: stored, accountId: storedAccount),
     setModel: ({required model}) async {
       saves.add(model);
       log.add("model ${model.modelID}");
@@ -101,6 +106,8 @@ class _Fixture() {
       log.add("switch $pluginId $accountId");
       final outcome = await (pendingSwitch = Completer<AgentHarnessSwitchOutcome>()).future;
       if (outcome != AgentHarnessSwitchOutcome.done) return AgentHarnessSwitchNotDone(outcome: outcome);
+      storedPlugin = pluginId;
+      stored = model;
       storedAccount = accountId;
       return AgentHarnessSwitched(
         agent: agentSummary(id: "seo", pause: null).copyWith(pluginId: pluginId),
@@ -108,18 +115,29 @@ class _Fixture() {
     },
   );
 
-  SesoriAiCubit build({bool canSwitch = true, AgentModel? model}) => SesoriAiCubit(
-    current: (pluginId: "codex", model: model ?? _model("a"), accountId: storedAccount),
-    writes: writes,
-    harnesses: _harnesses,
-    loadModels: ({required pluginId}) {
-      loaded.add(pluginId);
-      final pending = pendingClaude;
-      if (pluginId == "claude" && pending != null) return pending.future;
-      return Future.value(_catalogs[pluginId]);
-    },
-    canSwitch: canSwitch,
-  );
+  /// A sheet opened from the agent's page, whose load has the queue read
+  /// what the computer runs on.
+  SesoriAiCubit build({bool canSwitch = true}) {
+    unawaited(writes.reload());
+    return SesoriAiCubit(
+      opened:
+          writes.shown ??
+          (
+            current: (pluginId: storedPlugin, model: stored, accountId: storedAccount),
+            accountPending: false,
+            moving: false,
+          ),
+      writes: writes,
+      harnesses: _harnesses,
+      loadModels: ({required pluginId}) {
+        loaded.add(pluginId);
+        final pending = pendingClaude;
+        if (pluginId == "claude" && pending != null) return pending.future;
+        return Future.value(_catalogs[pluginId]);
+      },
+      canSwitch: canSwitch,
+    );
+  }
 }
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -621,23 +639,28 @@ void main() {
   });
 
   group("SesoriAiWrites", () {
-    const codex = (pluginId: "codex", model: null, accountId: null);
     final moved = AgentHarnessSwitched(agent: agentSummary(id: "seo", pause: null));
 
-    SesoriAiWrites writes({
+    /// A queue that read the agent on Codex, the computer's login and no model.
+    Future<SesoriAiWrites> writes({
       Future<bool> Function({required AgentModel model})? setModel,
       Future<AgentAccountSwitchOutcome> Function({required String? accountId})? setAccount,
       SesoriHarnessSwitch? move,
-    }) => SesoriAiWrites(
-      setModel: setModel ?? ({required model}) async => true,
-      setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
-      move: move ?? ({required pluginId, required model, required accountId}) async => moved,
-    )..open(current: codex);
+    }) async {
+      final queue = SesoriAiWrites(
+        setModel: setModel ?? ({required model}) async => true,
+        setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
+        move: move ?? ({required pluginId, required model, required accountId}) async => moved,
+        read: () async => (sessionId: "seo-session", pluginId: "codex", model: null, accountId: null),
+      );
+      await queue.reload();
+      return queue;
+    }
 
     test("every write answers: a second move queued from the harness the first left is dropped", () async {
       final held = Completer<bool>();
       final sent = <String>[];
-      final queue = writes(
+      final queue = await writes(
         setModel: ({required model}) => held.future,
         move: ({required pluginId, required model, required accountId}) async {
           sent.add(pluginId);
@@ -657,7 +680,7 @@ void main() {
     test("a pick for the harness a move left is dropped, whichever sheet queued it", () async {
       final switched = Completer<AgentHarnessSwitch>();
       final accounts = <String?>[];
-      final queue = writes(
+      final queue = await writes(
         setAccount: ({required accountId}) async {
           accounts.add(accountId);
           return AgentAccountSwitchOutcome.done;
@@ -682,7 +705,7 @@ void main() {
 
     test("a write that throws answers its caller as failed and frees the queue", () async {
       final shown = <SesoriAiShown>[];
-      final queue = writes(
+      final queue = await writes(
         move: ({required pluginId, required model, required accountId}) async => throw StateError("bridge gone"),
       );
       queue.changes.listen(shown.add);
@@ -695,24 +718,31 @@ void main() {
       expect(await queue.writeModel(pluginId: "codex", model: _model("b")), isTrue);
     });
 
-    test("the agent's page hears each write the computer took, and the move's result", () async {
-      final queue = writes();
-      final written = <SesoriAiWritten>[];
-      queue.written.listen(written.add);
-      const to = (pluginId: "claude", model: null, accountId: "claude-work");
-
-      await queue.writeModel(pluginId: "codex", model: _model("b"));
-      await queue.writeAccount(pluginId: "codex", accountId: "work");
-      await queue.writeMove(pluginId: "codex", to: to);
-      await _settle();
-
-      expect(written, hasLength(3));
-      expect(written[0], isA<SesoriAiModelSet>().having((it) => it.model, "model", _model("b")));
-      expect(
-        written[1],
-        isA<SesoriAiAccountSet>().having((it) => (it.pluginId, it.accountId), "account", ("codex", "work")),
+    test("a read begun before a pick or a change never lands over it", () async {
+      final reads = <Completer<SesoriAiRead?>>[];
+      final queue = SesoriAiWrites(
+        read: () => (reads..add(Completer())).last.future,
+        setModel: ({required model}) async => true,
+        setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+        move: ({required pluginId, required model, required accountId}) async => moved,
       );
-      expect(written[2], isA<SesoriAiMoved>().having((it) => (it.agent, it.to), "move", (moved.agent, to)));
+      expect(queue.shown, isNull, reason: "nothing until the first read lands");
+      final first = queue.reload();
+      reads[0].complete((sessionId: "s", pluginId: "codex", model: null, accountId: "work"));
+      await first;
+      expect(queue.shown?.current, (pluginId: "codex", model: null, accountId: "work"));
+
+      // A read still out while the login is set back, then the model changes.
+      final stale = queue.reload();
+      await queue.writeAccount(pluginId: "codex", accountId: null);
+      reads[1].complete((sessionId: "s", pluginId: "codex", model: null, accountId: "work"));
+      await stale;
+      final late = queue.reload();
+      queue.modelChanged(sessionId: "s", model: _model("b"));
+      reads[2].complete((sessionId: "s", pluginId: "codex", model: null, accountId: null));
+      await late;
+
+      expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: null));
     });
   });
 }

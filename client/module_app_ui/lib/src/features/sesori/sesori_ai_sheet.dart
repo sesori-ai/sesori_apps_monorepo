@@ -14,10 +14,10 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
         SesoriAiCatalogLoaded,
         SesoriAiCatalogLoading,
         SesoriAiCubit,
-        SesoriAiCurrent,
         SesoriAiModelPicked,
         SesoriAiModelRefused,
         SesoriAiRefusal,
+        SesoriAiShown,
         SesoriAiSwitchEnded,
         SesoriAiSwitchRefused,
         SesoriAiWrites;
@@ -55,7 +55,8 @@ String sesoriAiText({
 /// The AI sheet: the harness, model, effort and account the agent [name], or
 /// Sesori, runs on, picked together.
 ///
-/// On its [current] harness a model, effort or account pick applies at once,
+/// It shows what [writes] holds the agent runs on, starting from [opened] and
+/// following it as it changes. On that harness a model, effort or account pick applies at once,
 /// from the next turn. Another harness from [harnesses] applies nothing on
 /// tap: the sheet's footer says what a switch does, and its button moves to
 /// the harness, model, effort and account in one go. [canSwitch] is false when
@@ -68,7 +69,7 @@ Future<void> showSesoriAiSheet({
   required BuildContext context,
   required String name,
   required List<SesoriEligibleHarness> harnesses,
-  required SesoriAiCurrent current,
+  required SesoriAiShown opened,
   required ValueStream<bool> busy,
   required Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
   required List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
@@ -84,7 +85,7 @@ Future<void> showSesoriAiSheet({
   bodySize: PregoBottomSheetBodySize.full,
   builder: (_) => BlocProvider(
     create: (_) => SesoriAiCubit(
-      current: current,
+      opened: opened,
       harnesses: harnesses,
       loadModels: loadModels,
       canSwitch: canSwitch,

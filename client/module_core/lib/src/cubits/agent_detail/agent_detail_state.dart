@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_pull_request.dart";
+import "../../services/sesori_ai_write_service.dart";
 
 part "agent_detail_state.freezed.dart";
 
@@ -25,15 +26,15 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// The project its session belongs to, which opens the session.
     required String projectId,
 
-    /// The added account its session runs on; null on the computer's own
-    /// login.
+    /// What it runs on, as [SesoriAiWriteService] holds it; null until that
+    /// is read.
+    required SesoriAiCurrent? ai,
+
+    /// The added account of [ai] as the harness snapshots list it; null on
+    /// the computer's own login and until they list it.
     required HarnessAccountSummary? account,
 
-    /// The model and effort its next turn runs on, or null when its session
-    /// has none stored yet.
-    required AgentModel? model,
-
-    /// Whether the bridge can set [model] from the app.
+    /// Whether the bridge can set the model from the app.
     required bool canSetModel,
 
     /// The added accounts it can run on beside the computer's own login, by

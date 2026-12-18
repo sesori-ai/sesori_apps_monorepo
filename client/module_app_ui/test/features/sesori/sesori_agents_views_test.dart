@@ -122,11 +122,22 @@ SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) 
 
 const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
 
+/// What the bridge reads [state]'s agent runs on.
+SesoriAiRead? _readOf(AgentDetailState state) => switch (state) {
+  AgentDetailLoaded(:final agent, ai: final ai?) => (
+    sessionId: agent.sessionId,
+    pluginId: ai.pluginId,
+    model: ai.model,
+    accountId: ai.accountId,
+  ),
+  _ => null,
+};
+
 final _page = AgentDetailState.loaded(
   agent: _seo,
   projectId: "project-1",
+  ai: (pluginId: "codex", model: _astra, accountId: null),
   account: null,
-  model: _astra,
   canSetModel: true,
   accounts: const {},
   harnesses: const [
@@ -390,7 +401,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: writes ?? testAiWrites(),
+          aiWrites: writes ?? testAiWrites(read: _readOf(state)),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -417,7 +428,10 @@ void main() {
 
     // A fresh page, so its BlocProvider takes the new cubit.
     await tester.pumpWidget(const SizedBox());
-    await openAgent(tester, state: loaded.copyWith(model: null, account: work));
+    await openAgent(
+      tester,
+      state: loaded.copyWith(ai: (pluginId: "codex", model: null, accountId: work.id), account: work),
+    );
     expect(aiChipText("Codex · Harness default · Work"), findsOneWidget);
     // The header keeps the harness and state; the account moved to the chip.
     expect(find.textContaining("Codex (Work)"), findsNothing);
@@ -436,6 +450,7 @@ void main() {
         },
       ),
       writes: testAiWrites(
+        read: _readOf(loaded),
         setModel: ({required model}) async {
           models.add(model);
           return true;
@@ -495,6 +510,7 @@ void main() {
         },
       ),
       writes: testAiWrites(
+        read: _readOf(loaded),
         setAccount: ({required accountId}) async {
           accounts.add(accountId);
           return AgentAccountSwitchOutcome.done;
@@ -545,7 +561,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: testAiWrites(),
+          aiWrites: testAiWrites(read: _readOf(loaded)),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -579,7 +595,11 @@ void main() {
     await openAgent(
       tester,
       state: loaded.copyWith(
-        model: const AgentModel(providerID: "openai", modelID: "gpt-6.3-astra-preview-2026-12-01", variant: "xhigh"),
+        ai: (
+          pluginId: "codex",
+          model: const AgentModel(providerID: "openai", modelID: "gpt-6.3-astra-preview-2026-12-01", variant: "xhigh"),
+          accountId: "long",
+        ),
         account: const HarnessAccountSummary(id: "long", label: "Client engagement account", email: null),
       ),
     );

@@ -20,7 +20,9 @@ import "sesori_ai_state.dart";
 /// [switchHarness]. [_canSwitch] is false when the computer's Sesori cannot
 /// switch harnesses.
 class SesoriAiCubit({
-  required SesoriAiCurrent current,
+  /// What the agent ran on when the sheet opened; the queue's state replaces
+  /// it as it changes.
+  required SesoriAiShown opened,
   required final List<SesoriEligibleHarness> _harnesses,
   required final Future<List<ProviderInfo>?> Function({required String pluginId}) _loadModels,
   required final bool _canSwitch,
@@ -30,8 +32,9 @@ class SesoriAiCubit({
 
   late final StreamSubscription<SesoriAiShown> _shownChanges;
 
-  this : super(_stateOf(shown: _writes.open(current: current))) {
+  this : super(_stateOf(shown: opened)) {
     _shownChanges = _writes.changes.listen(_show);
+    if (_writes.shown case final shown?) _show(shown);
     unawaited(_load(pluginId: state.currentPluginId));
   }
 
