@@ -43,11 +43,17 @@ void main() {
         await tester.tap(find.text(loc.signIn));
         await _pumpUntil(tester, () => _shows(use) || _shows(pick) || _shows(chatTab), "Sesori's home");
       }
+      // A long list of ready tools runs below the screen: scroll each control
+      // into view before tapping it.
       if (_shows(pick)) {
+        await tester.ensureVisible(pick);
+        await tester.pump();
         await tester.tap(pick);
         await _pumpUntil(tester, () => _shows(use), "the Use button for the picked harness");
       }
       if (_shows(use)) {
+        await tester.ensureVisible(use);
+        await tester.pump();
         await _step("first-run");
         await tester.tap(use);
         await _pumpUntil(tester, () => _shows(chatTab), "the chat after the first run");
