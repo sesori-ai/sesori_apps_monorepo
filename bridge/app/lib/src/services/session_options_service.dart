@@ -894,31 +894,31 @@ extension SessionOptionsModelOffer on SessionOptionsService {
     try {
       var outcome = await loadDynamic(pluginId: pluginId, projectId: projectId);
       if (outcome case SessionOptionsAvailable(:final response)
-          when response.stale && _check(response: response, model: model, variant: variant) is! ModelOffered) {
+          when response.stale && response.providers.checkModelOffer(model: model, variant: variant) is! ModelOffered) {
         // An old snapshot can predate the model or its effort, so ask the harness once.
         outcome = await refreshExplicit(pluginId: pluginId, projectId: projectId);
       }
       if (outcome is! SessionOptionsAvailable) return const ModelOffered(defaultVariant: null);
-      return _check(response: outcome.response, model: model, variant: variant);
+      return outcome.response.providers.checkModelOffer(model: model, variant: variant);
     } on Object catch (error, stackTrace) {
       Log.w("$context could not read the harness's models; assuming it offers the model", error, stackTrace);
       return const ModelOffered(defaultVariant: null);
     }
   }
+}
 
-  static ModelOfferCheck _check({
-    required SessionOptionsResponse response,
-    required PromptModel model,
-    required SessionVariant? variant,
-  }) {
-    final offered = _offered(response: response, model: model);
+/// What a harness's provider list offers.
+extension ProviderListModelOffer on ProviderListResponse {
+  /// Whether this list offers [model], and [variant] for it when given.
+  ModelOfferCheck checkModelOffer({required PromptModel model, required SessionVariant? variant}) {
+    final offered = _offered(model: model);
     if (offered == null) return const ModelNotOffered();
     if (variant != null && !offered.variants.contains(variant.id)) return const EffortNotOffered();
     return ModelOffered(defaultVariant: offered.defaultVariant);
   }
 
-  static ProviderModel? _offered({required SessionOptionsResponse response, required PromptModel model}) {
-    for (final provider in response.providers.items) {
+  ProviderModel? _offered({required PromptModel model}) {
+    for (final provider in items) {
       if (provider.id != model.providerID) continue;
       for (final offered in provider.models.values) {
         if (offered.id == model.modelID && offered.isAvailable) return offered;

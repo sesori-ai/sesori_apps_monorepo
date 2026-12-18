@@ -1379,6 +1379,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       sessions: sessionRepository,
       options: sessionOptionsService,
+      providers: providerRepository,
       projectIdentity: projectCatalogIdentityCalculator,
       projects: projectMutationService,
       notices: sessionNoticeService,

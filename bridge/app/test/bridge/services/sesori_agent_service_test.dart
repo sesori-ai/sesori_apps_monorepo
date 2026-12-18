@@ -32,6 +32,7 @@ import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
+import "package:sesori_bridge/src/repositories/provider_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -128,6 +129,7 @@ void main() {
   late WorkListService work;
   late SesoriAgentService service;
   late FakeSessionOptionsService optionsService;
+  late _Providers providers;
   late _RecordingImports imports;
   late _RecordingApprovals approvals;
   late _Duties duties;
@@ -353,6 +355,7 @@ void main() {
       sessionCreation: creation,
       sessions: sessions,
       options: optionsService = FakeSessionOptionsService()..dynamicOutcome = _offering,
+      providers: providers = _Providers(),
       projectIdentity: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
         scratchRootRealPath: "/scratch",
@@ -962,6 +965,41 @@ void main() {
       await expectUnmoved();
     });
 
+    test("a model the harness lacks in Sesori's folder refuses the move before the turn stops", () async {
+      plugin.summaries = [
+        const PluginProjectActivitySummary(
+          id: "/scratch",
+          activeSessions: [PluginActiveSession(id: "backend-orchestrator-a", mainAgentRunning: true)],
+        ),
+      ];
+      aborts.outcome = const SessionAborted(workKept: false, subAgentsHandled: true);
+      // The folder lists no such model, though the project's cached list does.
+      providers.folderProviders = const ProviderListResponse(items: [], connectedOnly: true);
+
+      await expectLater(
+        service.changeHarnessForUser(
+          agentId: orchestrator.id,
+          pluginId: "other",
+          accountId: null,
+          model: const PromptModel(providerID: "provider", modelID: "model/large"),
+          variant: null,
+        ),
+        throwsA(
+          isA<SesoriAgentRefusedException>().having(
+            (error) => error.reason,
+            "reason",
+            SesoriAgentRefusal.modelNotOffered,
+          ),
+        ),
+      );
+      final folder = await db.sessionDao.getSession(sessionId: "orchestrator-a");
+      expect(providers.asked, [(pluginId: "other", directory: folder?.directory)]);
+      // Its turn still runs, in the same session.
+      expect(aborts.aborted, isEmpty);
+      expect(creation.created, isEmpty);
+      await expectUnmoved();
+    });
+
     test("an account the harness does not have answers 404, and its own harness 400, before anything stops", () async {
       for (final accountId in ["missing", "work"]) {
         expect((await post(agentId: orchestrator.id, pluginId: "other", accountId: accountId)).status, 404);
@@ -1399,8 +1437,12 @@ void main() {
       expect(moved.pluginId, "other");
       expect(newSessionId, isNot(oldSessionId));
       expect(creation.created.last.pluginId, "other");
-      // It goes on in its old session's folder, where its unfinished work is.
+      // It goes on in its old session's folder, where its unfinished work is,
+      // and the model was checked there.
       expect(creation.inFoldersOf.last, oldSessionId);
+      expect(providers.asked, [
+        (pluginId: "other", directory: (await db.sessionDao.getSession(sessionId: oldSessionId))?.directory),
+      ]);
       expect(agents.isPivotSession(sessionId: oldSessionId), isFalse);
       expect(agents.isPivotSession(sessionId: newSessionId), isTrue);
       expect(
@@ -3690,6 +3732,21 @@ const _offering = SessionOptionsAvailable(
     lastUsedAccountId: null,
   ),
 );
+
+/// The harness's models as it lists them in a session's own folder.
+class _Providers() implements ProviderRepository {
+  ProviderListResponse folderProviders = _offering.response.providers;
+  final asked = <({String pluginId, String? directory})>[];
+
+  @override
+  Future<ProviderListResponse> getFolderProviders({required String pluginId, required String directory}) async {
+    asked.add((pluginId: pluginId, directory: directory));
+    return folderProviders;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _UnusedNotices() implements SessionNoticeService {
   @override
