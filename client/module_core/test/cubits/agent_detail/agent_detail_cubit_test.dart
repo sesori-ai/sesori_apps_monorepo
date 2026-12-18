@@ -582,7 +582,7 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).ai?.model, flash);
   });
 
-  test("loads the models of the agent's harness the way the composer does", () async {
+  test("an AI chip tap opens the sheet on the models of the agent's harness the way the composer does", () async {
     const providers = [ProviderInfo(id: "openai", name: "OpenAI", defaultModelID: null, models: {})];
     when(
       () => sessionRepository.loadSessionOptions(
@@ -605,7 +605,93 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    expect(await cubit.loadModels(pluginId: _seo.pluginId), providers);
+    final opened = await cubit.openAi();
+    if (opened is! AgentAiOpenSheet) fail("the tap opens the sheet, not $opened");
+    expect(opened.shown.current, (pluginId: "codex", model: _astra, accountId: null));
+    expect(await opened.loadModels(pluginId: _seo.pluginId), providers);
+  });
+
+  group("the reviewer's case: AI chip taps while what the agent runs on is read open one sheet", () {
+    late Completer<ApiResponse<SesoriAgentList>> tapRead;
+    late int reads;
+
+    setUp(() {
+      tapRead = Completer();
+      reads = 0;
+      final list = ApiResponse.success(
+        SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude]),
+      );
+      // The page's own read of what the agent runs on fails, its page loads,
+      // and the tap's read waits for the test.
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer((_) {
+        reads++;
+        return switch (reads) {
+          1 => Future.value(ApiResponse<SesoriAgentList>.error(GenericError())),
+          3 => tapRead.future,
+          _ => Future.value(list),
+        };
+      });
+    });
+
+    test("a second tap while the first one's read runs opens nothing", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect(cubit.state, isA<AgentDetailLoaded>());
+      expect(aiWrites.shown, isNull);
+
+      final first = cubit.openAi();
+      final second = await cubit.openAi();
+      expect(second, isA<AgentAiOpenNothing>());
+      expect(reads, 3, reason: "the second tap reads nothing");
+
+      tapRead.complete(
+        ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude])),
+      );
+      expect(await first, isA<AgentAiOpenSheet>());
+      // While that sheet is open, a tap opens no second one.
+      expect(await cubit.openAi(), isA<AgentAiOpenNothing>());
+    });
+
+    test("once its sheet is dismissed, a late read opens nothing and the next tap opens it again", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final first = cubit.openAi();
+      expect(await cubit.openAi(), isA<AgentAiOpenNothing>());
+      tapRead.complete(
+        ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude])),
+      );
+      expect(await first, isA<AgentAiOpenSheet>());
+      cubit.aiClosed();
+
+      // A reconnect's read lands after the sheet closed.
+      await aiWrites.reload();
+      await pumpEventQueue();
+      expect(await cubit.openAi(), isA<AgentAiOpenSheet>(), reason: "only a tap opens the sheet");
+    });
+
+    test("a page closed while the tap's read runs opens nothing", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final opened = cubit.openAi();
+      await cubit.close();
+      tapRead.complete(
+        ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude])),
+      );
+      expect(await opened, isA<AgentAiOpenNothing>());
+    });
+
+    test("a failed read says so, and the next tap reads again", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final first = cubit.openAi();
+      tapRead.complete(ApiResponse.error(GenericError()));
+      expect(await first, isA<AgentAiOpenFailed>());
+      expect(await cubit.openAi(), isA<AgentAiOpenSheet>());
+      expect(reads, 4);
+    });
   });
 
   test("cancels a wake-up and shows the ones the bridge has left, or says it could not", () async {

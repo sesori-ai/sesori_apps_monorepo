@@ -4655,6 +4655,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAiSwitchTurnStops => 'Its running turn stops.';
 
   @override
+  String get sesoriAiAccountTurnStops => 'Picking another account stops its running turn first.';
+
+  @override
   String sesoriAiSwitch(String harness) {
     return 'Switch to $harness';
   }

@@ -62,7 +62,7 @@ String sesoriAiText({
 /// the harness, model, effort and account in one go. [canSwitch] is false when
 /// the computer's Sesori cannot switch it; a tap on another harness then says
 /// so. [busy] says, as it changes while the sheet is open, whether a turn is
-/// running, which a switch stops. [writes] is the agent's queue from
+/// running, which a switch or an account pick stops. [writes] is the agent's queue from
 /// [SesoriAiWriteService], which writes every pick and move in pick order
 /// across sheets.
 Future<void> showSesoriAiSheet({
@@ -422,6 +422,18 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                   label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
                   switching: state.switching,
                   onSwitch: () => unawaited(_switch()),
+                )
+              // An account pick on the current harness stops a running turn too.
+              : _busy && accounts.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.sm, bottom: PregoSpacing.xl),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      loc.sesoriAiAccountTurnStops,
+                      style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+                    ),
+                  ),
                 )
               : const SizedBox(width: double.infinity, height: PregoSpacing.md),
         ),

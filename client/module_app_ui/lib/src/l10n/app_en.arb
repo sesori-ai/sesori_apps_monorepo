@@ -3078,6 +3078,8 @@
   "@sesoriAiSwitchNote": {"description": "AI sheet footer while another harness than the current one is picked. Every move hands the earlier conversation over; a summary comes only from some tools, so the note promises none. name is the agent's name, or Sesori.", "placeholders": {"name": {"type": "String"}, "harness": {"type": "String"}}},
   "sesoriAiSwitchTurnStops": "Its running turn stops.",
   "@sesoriAiSwitchTurnStops": {"description": "Added to sesoriAiSwitchNote while the agent or Sesori is running a turn."},
+  "sesoriAiAccountTurnStops": "Picking another account stops its running turn first.",
+  "@sesoriAiAccountTurnStops": {"description": "Shown under the AI sheet's accounts on the current harness while the agent or Sesori is running a turn, which an account change stops."},
   "sesoriAiSwitch": "Switch to {harness}",
   "@sesoriAiSwitch": {"description": "AI sheet button that moves the agent or Sesori to the picked harness, model, effort and account.", "placeholders": {"harness": {"type": "String"}}},
   "sesoriAiSwitchBusy": "Still switching. Wait for it to finish.",

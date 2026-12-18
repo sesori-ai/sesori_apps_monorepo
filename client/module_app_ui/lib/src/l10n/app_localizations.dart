@@ -7954,6 +7954,12 @@ abstract class AppLocalizations {
   /// **'Its running turn stops.'**
   String get sesoriAiSwitchTurnStops;
 
+  /// Shown under the AI sheet's accounts on the current harness while the agent or Sesori is running a turn, which an account change stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Picking another account stops its running turn first.'**
+  String get sesoriAiAccountTurnStops;
+
   /// AI sheet button that moves the agent or Sesori to the picked harness, model, effort and account.
   ///
   /// In en, this message translates to:
