@@ -1,17 +1,22 @@
 import "dart:async";
+import "dart:math";
 
+import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
+import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -213,6 +218,52 @@ void main() {
     expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), SecretRunStart.waiting);
   });
 
+  test("an always-allow answer runs its command only once the permission is saved", () async {
+    final gate = Completer<void>();
+    final persistent = await PersistentSecretRepository.load(
+      storage: storage,
+      dao: _GatedPermissionDao(database: database, gate: gate.future),
+    );
+    final gatedSecrets = SecretService(
+      ephemeral: EphemeralSecretRepository(),
+      persistent: persistent,
+      random: Random(0),
+    );
+    addTearDown(gatedSecrets.dispose);
+    await persistent.save(
+      secret: StoredSecret(
+        id: "sec-p",
+        value: const SecretKeyValue(key: _key),
+        title: "API key",
+        retention: PageSecretRetention.persistent,
+        receiverSessionIds: {"ses-a"},
+        receivedAt: DateTime.utc(2026),
+        alwaysAllowed: false,
+        lastUsedAt: null,
+      ),
+    );
+    final gated = SecretRunService(
+      secrets: gatedSecrets,
+      commands: commands,
+      inbox: inbox,
+      agents: _FakeAgents(),
+      sessions: _FakeSessions(),
+      notices: notices,
+    );
+    addTearDown(gated.dispose);
+
+    await gated.run(caller: _receiver, secretId: "sec-p", command: "first");
+    gated.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await pumpEventQueue();
+    expect(commands.environments, isEmpty);
+
+    gate.complete();
+    await pumpEventQueue();
+    expect(commands.environments, hasLength(1));
+    expect(await gated.run(caller: _receiver, secretId: "sec-p", command: "second"), SecretRunStart.started);
+    expect(inbox.filed, hasLength(1));
+  });
+
   test("a run waits for its answer before it is announced, and runs once", () async {
     inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await service.run(caller: _receiver, secretId: "sec-1", command: "once");
@@ -379,6 +430,16 @@ Todo _todo({required String id, required String sessionId, required SesoriInboxA
   readAt: null,
   snoozedUntil: null,
 );
+
+/// Holds every permission write until [gate] completes.
+final class _GatedPermissionDao({required super.database, required final Future<void> gate})
+    extends PersistentSecretDao {
+  @override
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+    await gate;
+    await super.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+  }
+}
 
 class _FakeInbox() implements InboxService {
   final List<Todo> filed = [];
