@@ -100,10 +100,19 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines tall shows whole,
   with no toggle. A skill's sheet shows the whole skill, with no fold: tapping the skill already asked to see it.
 - An agent not in the open profile, such as one moved to another profile, shows "This agent is gone." with no Retry.
-- Account: an agent on an added account shows "Codex (Work) · <state>" under its name. When its harness has added
-  accounts and the bridge can switch them, the page shows an account chip that opens the account chooser. The chooser
-  lists the computer's login and each account, each with its email when known. The rules are in
-  [harness accounts](harness-accounts.md).
+- AI chip: under its name the page always shows one chip with what the agent runs on, like
+  `Codex · gpt-6.3-astra · High · Work` (the account only when it runs on an added one; "Harness default" while its
+  session has no model stored). The subtitle shows only "Codex · <state>". A tap opens the AI sheet:
+  - harness chips (one that can't start answers with its reason), the picked harness's added accounts as chips with
+    their emails, and its models. On the agent's own harness a model, effort or account pick applies from its next
+    turn.
+  - On another harness nothing applies on tap: the footer says it continues in a new conversation there, adds "Its
+    running turn stops." while a turn runs (following a turn that starts or ends with the sheet open), and "Switch to
+    X" moves it with the picked model, effort and account. A refusal says why (turn not stopped, account gone, harness
+    can't run it).
+  - A retired agent's tap says "This agent is retired"; on a bridge that can't set the model, "Update Sesori on your
+    computer to change this". Neither opens the sheet.
+  - A long label ends in an ellipsis on a narrow phone. The account rules are in [harness accounts](harness-accounts.md).
 
 ### Sesori's work list
 
