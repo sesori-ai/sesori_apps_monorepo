@@ -950,6 +950,7 @@ class SesoriAgentService({
     // request watches and secrets where they were.
     _agents.publishSessionMove(agent: agent, sessionId: session.id);
     _secrets.publishReceiverMove(from: agent.sessionId, to: session.id);
+    _secretRuns.sessionMoved(from: agent.sessionId, to: session.id);
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     await _letGoOfOldSession(agent: agent);
     final moved =

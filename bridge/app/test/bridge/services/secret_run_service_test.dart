@@ -134,6 +134,19 @@ void main() {
     expect(notice.notice.summary, isNot(contains(_key)));
   });
 
+  test("a run waiting while its agent moves to a new session tells the new session how it ended", () async {
+    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+
+    service.sessionMoved(from: "ses-a", to: "ses-b");
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await pumpEventQueue();
+
+    expect(commands.folders.single, "/work/tree", reason: "it runs where the user approved");
+    final notice = notices.sent.single;
+    expect(notice.sessionId, "ses-b");
+    expect("${notice.notice.summary} ${notice.notice.guidance}", contains("curl x"));
+  });
+
   test("a run that fails inside the bridge tells its session, and the bridge goes on", () async {
     // Several KB, as a key file: masking its error text once ended the bridge.
     final longKey = "FAKE-${"k" * 8000}";

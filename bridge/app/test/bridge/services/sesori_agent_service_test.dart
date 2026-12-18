@@ -1554,6 +1554,7 @@ void main() {
         );
         final moved = await agents.agentById(agentId: agent.id) ?? fail("the agent left the roster");
 
+        expect(secretRuns.moves, [(from: agent.sessionId, to: moved.sessionId)], reason: "its waiting runs follow");
         final caller = SesoriToolCaller(sessionId: moved.sessionId);
         expect(await runs.run(caller: caller, secretId: "sec-p", command: "deploy"), isA<SecretRunStarted>());
         await pumpEventQueue();
@@ -1605,6 +1606,7 @@ void main() {
         }
         final reloaded = await loadTestPersistentSecrets(database: db, storage: secretStorage);
         expect(reloaded.find(id: "sec-p")?.receiverSessionIds, {agent.sessionId, "orchestrator-a"});
+        expect(secretRuns.moves, isEmpty);
       });
     });
 
@@ -4352,6 +4354,12 @@ class _SecretRuns() implements SecretRunService {
 
   @override
   bool wasGiven({required String secretId, required String sessionId}) => given[secretId]?.contains(sessionId) ?? false;
+
+  /// Each session move it heard of.
+  final List<({String from, String to})> moves = [];
+
+  @override
+  void sessionMoved({required String from, required String to}) => moves.add((from: from, to: to));
 
   @override
   Future<void> withdrawDutyApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
