@@ -176,6 +176,23 @@ void main() {
     expect(secrets.service.find(id: "sec-2")?.alwaysAllowed, isFalse);
   });
 
+  test("always allowing a persistent secret sticks after its run and across a restart", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "first");
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await pumpEventQueue();
+
+    expect(commands.environments, hasLength(1));
+    expect(secrets.service.find(id: "sec-p")?.alwaysAllowed, isTrue);
+    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "second"), SecretRunStart.started);
+    await pumpEventQueue();
+
+    final restarted = await loadSecrets();
+    addTearDown(restarted.service.dispose);
+    expect(restarted.service.find(id: "sec-p")?.alwaysAllowed, isTrue);
+    expect(inbox.filed, hasLength(1));
+  });
+
   test("a run waits for its answer before it is announced, and runs once", () async {
     inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await service.run(caller: _receiver, secretId: "sec-1", command: "once");

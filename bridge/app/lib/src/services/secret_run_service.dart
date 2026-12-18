@@ -195,14 +195,22 @@ class SecretRunService({
         );
         return;
       case SesoriApprovalDecision.alwaysAllow:
-        if (_secrets.find(id: run.secretId) case final secret?) {
-          unawaited(_save(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt)));
-          Log.i("The user always allows secret ${run.secretId}");
-        }
+        unawaited(_alwaysAllowAndStart(run: run));
       case SesoriApprovalDecision.approve:
-        break;
+        unawaited(_start(run: run));
     }
-    unawaited(_start(run: run));
+  }
+
+  /// Saves that the user always allows [run]'s secret, then runs it. The run
+  /// saves the secret again, so it starts only from the saved state: started
+  /// at once, it would write the secret back as not always allowed. Never
+  /// throws.
+  Future<void> _alwaysAllowAndStart({required _Run run}) async {
+    if (_secrets.find(id: run.secretId) case final secret?) {
+      await _save(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
+      Log.i("The user always allows secret ${run.secretId}");
+    }
+    await _start(run: run);
   }
 
   /// Forgets the ephemeral secret [secretId], which the calling session
