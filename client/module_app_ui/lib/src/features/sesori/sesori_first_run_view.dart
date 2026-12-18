@@ -542,7 +542,11 @@ class const _OtherOptionsLine({required final _OtherTools others}) extends State
           key: const Key("sesori-first-run-other-options"),
           onTap: open,
           borderRadius: BorderRadius.circular(PregoRadius.full),
-          containerBuilder: (child) => child,
+          // At least 44 pt tall, so taps and the click cursor reach its edges.
+          containerBuilder: (child) => ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _minTapTarget),
+            child: child,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.md),
             child: Row(
@@ -926,11 +930,12 @@ class const _OtherToolsBody({
   }
 }
 
+/// The smallest hit area a first-run control gets, the 44 pt a finger needs.
+const _minTapTarget = 44.0;
+
 /// Gives a small control the 44 pt hit area a finger needs. Taps and the
 /// click cursor reach the whole area, not only the control drawn in it.
 class const _TapTarget({required final VoidCallback onTap, required final Widget child}) extends StatelessWidget {
-  static const _size = 44.0;
-
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
@@ -941,7 +946,7 @@ class const _TapTarget({required final VoidCallback onTap, required final Widget
         // The control inside speaks for itself.
         excludeFromSemantics: true,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: _size, minHeight: _size),
+          constraints: const BoxConstraints(minWidth: _minTapTarget, minHeight: _minTapTarget),
           child: Center(widthFactor: 1, heightFactor: 1, child: child),
         ),
       ),

@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 SesoriEligibleHarness _harness({
@@ -99,7 +100,10 @@ void _screen(WidgetTester tester, {required double width, required double height
 Future<void> _expectTapTarget(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pump();
-  final area = find.ancestor(of: finder, matching: find.byType(MouseRegion)).first;
+  // A tappable is its own hit area; a small button sits in a wider one.
+  final area = tester.widget(finder) is PregoTappable
+      ? finder
+      : find.ancestor(of: finder, matching: find.byType(MouseRegion)).first;
   final rect = tester.getRect(area);
   expect(rect.width, greaterThanOrEqualTo(44), reason: "hit area width of $finder");
   expect(rect.height, greaterThanOrEqualTo(44), reason: "hit area height of $finder");
@@ -426,6 +430,13 @@ void main() {
     expect(taps.settings, 1);
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-use-claude")));
     expect(taps.uses, ["claude"]);
+    // The quiet Other options line opens the sheet from the edge of its area too.
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-options")));
+    await _settle(tester);
+    expect(find.text("Other AI tools"), findsOneWidget);
+    // ignore: no_slop_linter/avoid_navigator_of, closes the sheet the line opened
+    Navigator.of(tester.element(find.text("Other AI tools"))).pop();
+    await _settle(tester);
 
     await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
     await _settle(tester);
@@ -460,5 +471,28 @@ void main() {
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-cursor")));
     await _settle(tester);
     expect(taps.harnessSettings, 3);
+  });
+
+  testWidgets("on desktop, the Other options line under a ready tool has a 44 pt area with the click cursor", (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1280, 960)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude"}),
+        taps: _Taps(),
+        otherTools: SesoriOtherToolsPresentation.menu,
+        mode: PregoInteractionMode.pointer,
+      ),
+    );
+    await _settle(tester);
+
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-options")));
+    await _settle(tester);
+
+    expect(find.text("Other AI tools"), findsOneWidget);
   });
 }
