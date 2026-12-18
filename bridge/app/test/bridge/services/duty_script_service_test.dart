@@ -339,6 +339,52 @@ void main() {
     expect(notices.sent.last.notice.summary, "Duty “Price watch” added “Check the new prices” to the work list.");
   });
 
+  test("a notice whose item was completed while it waited is dropped; later output still tells", () async {
+    final duty = await createScript(script: "./check-prices", everyMinutes: 1);
+    Future<void> fireAt({required DateTime at, required String output}) async {
+      now = at;
+      await dutyService.fire(dutyId: duty.id, output: output);
+      await pumpEventQueue();
+    }
+
+    // The owner is busy, so each notice waits for its turn to end.
+    var turn = Completer<void>();
+    notices.turnEnds = turn.future;
+    await fireAt(at: now, output: "Pro: 15");
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Team: 40");
+    expect(notices.waiting, 2);
+    turn.complete();
+    await pumpEventQueue();
+    expect(notices.sent, hasLength(2), reason: "an open item's notices go out");
+    final first = (await work.itemsOf(sessionId: "seo")).single;
+
+    turn = Completer<void>();
+    notices.turnEnds = turn.future;
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Free: 0");
+    expect(notices.waiting, 1);
+    await work.put(
+      sessionId: "seo",
+      item: first.copyWith(
+        state: WorkItemState.completed(completion: WorkCompletion(completedAt: now, note: null)),
+      ),
+    );
+    turn.complete();
+    await pumpEventQueue();
+    expect(notices.sent, hasLength(2), reason: "the output came before the completion");
+    expect(notices.outcomes.last, SessionNoticeOutcome.nothingToSend);
+
+    notices.turnEnds = null;
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Pro: 16");
+    final next = (await work.itemsOf(sessionId: "seo")).last;
+    expect(next.id, isNot(first.id), reason: "output after the completion goes to a new item");
+    expect(notices.sent, hasLength(3));
+    expect(notices.sent.last.notice.guidance, contains("(id: ${next.id})"));
+    expect(
+      notices.sent.last.notice.detail,
+      const SesoriNotice.dutyFired(dutyName: "Price watch", itemName: "Check the new prices", subtaskCount: 0),
+    );
+  });
+
   test("an item with output added since it was last read cannot complete until it is read again", () async {
     const owner = SesoriToolCaller(sessionId: "seo");
     final duty = await createScript(script: "./check-prices", everyMinutes: 1);

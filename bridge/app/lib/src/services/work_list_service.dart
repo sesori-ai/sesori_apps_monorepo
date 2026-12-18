@@ -343,6 +343,11 @@ class WorkListService({
       if (item.dutyId == dutyId && !item.isCompleted) item,
   ].lastOrNull;
 
+  /// Whether the item [itemId] of [owner]'s list is completed. A completed
+  /// item never opens again.
+  Future<bool> isCompleted({required SesoriAgent owner, required String itemId}) async =>
+      (await _work.item(sessionId: owner.sessionId, itemId: itemId))?.isCompleted ?? false;
+
   /// Gives [item] of [owner]'s list [details] without telling anyone, as a
   /// duty that tells its owner itself does.
   Future<WorkItem> replaceDutyDetails({required SesoriAgent owner, required WorkItem item, required String details}) =>
