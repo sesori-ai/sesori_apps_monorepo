@@ -3,6 +3,7 @@ import "dart:async";
 import "package:codex_plugin/codex_plugin.dart";
 import "package:codex_plugin/src/api/codex_tool_outcome_storage.dart";
 import "package:codex_plugin/src/repositories/codex_tool_outcome_repository.dart";
+import "package:codex_plugin/src/repositories/codex_transcript_summary_repository.dart";
 import "package:codex_plugin/src/services/codex_account_server_service.dart";
 import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -38,6 +39,11 @@ CodexPlugin createInjectedCodexPlugin({
     rolloutPollInterval: const Duration(milliseconds: 10),
     sesoriMcp: sesoriMcp ?? FakeSesoriMcpAccess(enabled: false),
     accountServers: accountServers ?? unusedAccountServers(),
+    summaries: CodexTranscriptSummaryRepository(
+      processes: _UnusedProcesses(),
+      executable: "codex",
+      launchEnvironment: ({required accountId}) => throw StateError("no summary in this test"),
+    ),
   );
 }
 
@@ -54,4 +60,9 @@ CodexToolOutcomeRepository createMemoryCodexToolOutcomeRepository() {
       clock: const ServerClock(),
     ),
   );
+}
+
+class _UnusedProcesses() implements HostProcessService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError("no process in this test");
 }

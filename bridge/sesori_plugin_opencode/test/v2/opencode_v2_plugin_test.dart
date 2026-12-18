@@ -9,6 +9,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "package:test/test.dart";
 
+import "../support/unused_transcript_summaries.dart";
 import "support/v2_fixtures.dart";
 
 const _sessionId = "session-fixture";
@@ -47,6 +48,7 @@ void main() {
       password: "fixture",
       scratchRoot: scratchRoot,
       sesoriMcp: null,
+      summaries: unusedTranscriptSummaries(),
       onConnected: () {},
       onDisconnected: () {},
     );

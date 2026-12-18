@@ -256,6 +256,8 @@ class SesoriMessageService({
               if ((await _agents.orchestratorOf(profileId: current.profileId))?.sessionId != recipientSessionId) {
                 return null;
               }
+              // Sesori hears of its move first; the move sends these after.
+              if (_agents.holdsSesoriMessages(profileId: current.profileId)) return null;
           }
           // A build run again reads its own batch anew.
           _sending.removeAll([for (final message in batch) message.id]);

@@ -16,6 +16,7 @@ import "models/claude_subagent_session_id.dart";
 import "repositories/claude_backend_catalog_repository.dart";
 import "repositories/claude_session_process_repository.dart";
 import "repositories/claude_transcript_catalog_repository.dart";
+import "repositories/claude_transcript_summary_repository.dart";
 import "repositories/models/claude_transcript_record.dart";
 import "services/claude_catalog_service.dart";
 import "services/claude_mcp_authentication_service.dart";
@@ -39,6 +40,7 @@ final class ClaudePlugin({
   required final BufferedUntilFirstListener<BridgeSseEvent> _eventBuffer,
   required final ServerClock _clock,
   required final ClaudeSessionIdGenerator _generateSessionId,
+  required final ClaudeTranscriptSummaryRepository _summaries,
   required String launchDirectory,
 }) extends BridgeDerivedProjectsPluginApi
     implements
@@ -53,6 +55,7 @@ final class ClaudePlugin({
         SessionRewindPluginApi,
         SessionForkPluginApi,
         SideQuestionPluginApi,
+        TranscriptSummaryPluginApi,
         WeeklyAllowancePluginApi {
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
@@ -583,6 +586,10 @@ final class ClaudePlugin({
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async =>
       _sessions.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
+
+  @override
+  Future<String> summarizeTranscript({required String prompt, required String? accountId, required Duration timeout}) =>
+      _summaries.summarize(prompt: prompt, accountId: accountId, timeout: timeout);
 
   @override
   Future<PluginSideAnswer> askSideQuestion({

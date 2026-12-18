@@ -759,6 +759,72 @@ void main() {
       expect(toSesori.single.notice.summary, "The fix is out.");
     });
 
+    /// The details of what Sesori's new session got, in order.
+    Future<List<SesoriNotice?>> toNewSesoriSession() async {
+      final current = await agents.orchestratorOf(profileId: profileA);
+      return [
+        for (final delivery in notices.delivered)
+          if (delivery.sessionId == current?.sessionId) delivery.notice.detail,
+      ];
+    }
+
+    test("a message whose send to the old session dropped waits for the move notice", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final held = Completer<void>();
+      final summarized = Completer<void>();
+      handoffs.hold = summarized.future;
+      // Built for the old session, then dropped there after the move.
+      notices
+        ..hold = held.future
+        ..droppedSessionIds.add("orchestrator-a");
+      await messages.messageSesori(
+        caller: SesoriToolCaller(sessionId: agent.sessionId),
+        text: "Queued before.",
+      );
+      await pumpEventQueue();
+      notices.hold = null;
+
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      held.complete();
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), isEmpty);
+
+      summarized.complete();
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
+    });
+
+    test("a message an agent sends while Sesori's summary is written waits for the move notice", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final summarized = Completer<void>();
+      handoffs.hold = summarized.future;
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+
+      await messages.messageSesori(
+        caller: SesoriToolCaller(sessionId: agent.sessionId),
+        text: "Sent meanwhile.",
+      );
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), isEmpty);
+
+      summarized.complete();
+      await pumpEventQueue();
+      final details = await toNewSesoriSession();
+      expect(details, [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
+    });
+
     test("stops the running turn before it moves", () async {
       plugin.summaries = [
         const PluginProjectActivitySummary(
@@ -1316,6 +1382,41 @@ void main() {
       expect(toNew.first.notice.guidance, contains("could not be summarised"));
       expect(toNew.first.notice.guidance, contains("`/t/a.md`"));
       expect(toNew[1].notice.summary, "Check CI.");
+    });
+
+    test("a move made while the last one's summary runs gets its opening; the older summary is dropped", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final first = Completer<void>();
+      final second = Completer<void>();
+      handoffs.nextHolds.addAll([first.future, second.future]);
+      final there = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      final back = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "fake",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+
+      first.complete();
+      await pumpEventQueue();
+      second.complete();
+      await pumpEventQueue();
+
+      final openings = [
+        for (final delivery in notices.delivered)
+          if (delivery.notice.summary == "Sesori moved Reviewer to a new conversation") delivery,
+      ];
+      expect(openings.map((delivery) => delivery.sessionId), [back?.sessionId]);
+      expect(openings.single.notice.guidance, contains("They shipped the fix."));
+      expect(there?.sessionId, isNot(back?.sessionId));
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
     });
 
     test("a paused agent moves at once, and its opening notice waits for its resume with the summary", () async {
@@ -3447,6 +3548,9 @@ class _Handoffs() implements HarnessHandoffService {
   HarnessHandoff outcome = const HarnessHandoff.summarized(summary: "They shipped the fix.", transcriptPath: "/t/a.md");
   Future<void>? hold;
 
+  /// Holds for the next hand-offs, one each, in order, before [hold].
+  final List<Future<void>> nextHolds = [];
+
   @override
   Future<HarnessHandoff> handOff({
     required String memberName,
@@ -3455,7 +3559,6 @@ class _Handoffs() implements HarnessHandoffService {
     required String newSessionId,
     required String pluginId,
     required String? accountId,
-    required PromptModel? model,
   }) async {
     calls.add((
       memberName: memberName,
@@ -3464,6 +3567,7 @@ class _Handoffs() implements HarnessHandoffService {
       pluginId: pluginId,
       accountId: accountId,
     ));
+    if (nextHolds.isNotEmpty) await nextHolds.removeAt(0);
     if (hold case final hold?) await hold;
     return outcome;
   }

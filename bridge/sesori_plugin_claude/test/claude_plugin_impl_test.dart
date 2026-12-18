@@ -2720,6 +2720,11 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
       eventBuffer: eventBuffer,
       clock: const _NeverIdleClock(),
       generateSessionId: _nextId,
+      summaries: ClaudeTranscriptSummaryRepository(
+        spawn: ({required launch}) => throw StateError("unused"),
+        launchEnvironment: processRepository.launchEnvironment,
+        binaryPath: "claude",
+      ),
       launchDirectory: "/tmp/project",
     );
   }

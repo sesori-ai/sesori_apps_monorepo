@@ -195,6 +195,17 @@ Iterable<int> openCodeDynamicCandidates({required Iterable<int>? candidates, req
   );
 }
 
+/// The environment of an OpenCode child the bridge starts: [environment]
+/// without inherited server passwords. OpenCode v2 reads OPENCODE_PASSWORD
+/// before OPENCODE_SERVER_PASSWORD, so an inherited value of either would
+/// override the password the bridge sets. Spawn the child with
+/// `includeParentEnvironment: false`, or inheriting would restore them.
+Map<String, String> openCodeChildEnvironment({required Map<String, String> environment}) => {
+  for (final entry in environment.entries)
+    if (!const {"OPENCODE_SERVER_PASSWORD", "OPENCODE_PASSWORD"}.contains(entry.key.toUpperCase()))
+      entry.key: entry.value,
+};
+
 /// Spawns `opencode serve` on [port] through the host's process service, which
 /// captures the child's identity. The supervisor trusts the returned
 /// [SpawnedProcess.identity] and never re-inspects it.
@@ -211,14 +222,7 @@ Future<SpawnedProcess> spawnOpenCodeProcess({
   required String? password,
   required String bindHost,
 }) async {
-  final environment = <String, String>{
-    ...host.environment,
-  };
-  // OpenCode v2 reads OPENCODE_PASSWORD before OPENCODE_SERVER_PASSWORD, so an
-  // inherited value of either would override the bridge's password.
-  environment.removeWhere(
-    (key, _) => const {"OPENCODE_SERVER_PASSWORD", "OPENCODE_PASSWORD"}.contains(key.toUpperCase()),
-  );
+  final environment = openCodeChildEnvironment(environment: host.environment);
   if (password != null && password.isNotEmpty) {
     environment["OPENCODE_SERVER_PASSWORD"] = password;
   }

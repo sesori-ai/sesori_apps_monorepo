@@ -31,6 +31,7 @@ import "../repositories/claude_mcp_authentication_repository.dart";
 import "../repositories/claude_mcp_login_repository.dart";
 import "../repositories/claude_session_process_repository.dart";
 import "../repositories/claude_transcript_catalog_repository.dart";
+import "../repositories/claude_transcript_summary_repository.dart";
 import "../repositories/mappers/claude_content_mapper.dart";
 import "../repositories/mappers/claude_quota_interruption_mapper.dart";
 import "../repositories/trackers/claude_tool_tracker.dart";
@@ -123,6 +124,9 @@ final class const ClaudePluginDescriptor({
 
   @override
   bool get supportsSideQuestions => true;
+
+  @override
+  bool get supportsTranscriptSummaries => true;
 
   @override
   bool get reportsWeeklyAllowance => true;
@@ -490,6 +494,11 @@ final class const ClaudePluginDescriptor({
       eventBuffer: eventBuffer,
       clock: host.clock,
       generateSessionId: _generateUuidV4,
+      summaries: ClaudeTranscriptSummaryRepository(
+        spawn: processFactory.spawnCommand,
+        launchEnvironment: processes.launchEnvironment,
+        binaryPath: binaryPath,
+      ),
       launchDirectory: io.Directory.current.path,
     );
     final bridgePlugin = (_buildBridgePlugin ?? _defaultBuildBridgePlugin)(

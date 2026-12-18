@@ -314,6 +314,9 @@ class PluginRuntime({
   bool supportsSideQuestions({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.supportsSideQuestions ?? false;
 
+  bool supportsTranscriptSummaries({required String pluginId}) =>
+      _slots[pluginId]?.registration.descriptor.supportsTranscriptSummaries ?? false;
+
   bool reportsWeeklyAllowance({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.reportsWeeklyAllowance ?? false;
 

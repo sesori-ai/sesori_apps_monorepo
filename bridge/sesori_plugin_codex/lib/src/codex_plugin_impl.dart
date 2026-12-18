@@ -32,6 +32,7 @@ import "repositories/codex_skill_repository.dart";
 import "repositories/codex_thread_repository.dart";
 import "repositories/codex_tool_lifecycle_tracker.dart";
 import "repositories/codex_tool_outcome_repository.dart";
+import "repositories/codex_transcript_summary_repository.dart";
 import "repositories/mappers/codex_mcp_mapper.dart";
 import "repositories/mappers/codex_question_mapper.dart";
 import "repositories/mappers/codex_user_agent_mapper.dart";
@@ -94,6 +95,7 @@ class CodexPlugin._({
   required final Future<void> _runtimeExit,
   required final Duration _keepaliveInterval,
   required final CodexIdleThreadReleaseService _idleThreads,
+  required final CodexTranscriptSummaryRepository _summaries,
 }) implements
     AccountProcessesPluginApi,
     BridgeDerivedProjectsPluginApi,
@@ -106,6 +108,7 @@ class CodexPlugin._({
     SessionForkPluginApi,
     SessionRewindPluginApi,
     SideQuestionPluginApi,
+    TranscriptSummaryPluginApi,
     WeeklyAllowancePluginApi {
   /// Moves the account's sessions to the computer's login, then stops its
   /// app-server, which withdraws its open questions and approvals. A turn
@@ -262,6 +265,7 @@ class CodexPlugin._({
     required Future<void> runtimeExit,
     required Duration keepaliveInterval,
     required CodexIdleThreadReleaseService idleThreads,
+    required CodexTranscriptSummaryRepository summaries,
   }) : this._(
          serverUrl: serverUrl,
          clientFactory: clientFactory,
@@ -282,6 +286,7 @@ class CodexPlugin._({
          runtimeExit: runtimeExit,
          keepaliveInterval: keepaliveInterval,
          idleThreads: idleThreads,
+         summaries: summaries,
        );
 
   this : _eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>() {
@@ -1287,6 +1292,10 @@ class CodexPlugin._({
     _recordThreadDirectory(threadId: threadId, directory: directory);
     return _sessionService.toPluginSession(thread: thread, fallbackDirectory: directory, parentSessionId: null);
   }
+
+  @override
+  Future<String> summarizeTranscript({required String prompt, required String? accountId, required Duration timeout}) =>
+      _summaries.summarize(prompt: prompt, accountId: accountId, timeout: timeout);
 
   @override
   Future<PluginSideAnswer> askSideQuestion({

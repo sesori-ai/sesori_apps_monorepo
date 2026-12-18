@@ -100,4 +100,5 @@ export "src/session_rewind_plugin_api.dart";
 export "src/side_question_plugin_api.dart";
 export "src/terminal_color_validator.dart";
 export "src/terminal_glyph_validator.dart";
+export "src/transcript_summary_plugin_api.dart";
 export "src/weekly_allowance_plugin_api.dart";

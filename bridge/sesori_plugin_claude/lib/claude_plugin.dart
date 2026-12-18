@@ -56,6 +56,7 @@ export "src/repositories/claude_mcp_authentication_repository.dart";
 export "src/repositories/claude_mcp_login_repository.dart";
 export "src/repositories/claude_session_process_repository.dart";
 export "src/repositories/claude_transcript_catalog_repository.dart";
+export "src/repositories/claude_transcript_summary_repository.dart";
 export "src/repositories/mappers/claude_content_mapper.dart";
 export "src/repositories/mappers/claude_mcp_mapper.dart";
 export "src/repositories/mappers/claude_side_answer_mapper.dart";

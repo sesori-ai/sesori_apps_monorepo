@@ -239,9 +239,11 @@ class SesoriAgentService({
   /// time.
   final Set<String> _moving = {};
 
-  /// The agents whose hand-off summary is still being written: the hand-off
-  /// sends their opening notice once it ends, a resume included.
-  final Set<String> _handingOff = {};
+  /// The session each member's newest move went to, while its hand-off
+  /// summary is still being written: the hand-off sends its notice once it
+  /// ends, a resume included. A hand-off whose move a newer one superseded
+  /// is dropped.
+  final Map<String, String> _handoffDestinations = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can, and the
@@ -387,7 +389,7 @@ class SesoriAgentService({
         for (final agent in agents)
           // A harness change told after a restart or a resume no longer knows
           // the session it left.
-          if (agent.pause == null && !_handingOff.contains(agent.id))
+          if (agent.pause == null && !_handoffDestinations.containsKey(agent.id))
             _deliverOpeningNotice(agent: agent, harnessMove: null),
       ]);
     } on Object catch (error, stackTrace) {
@@ -751,6 +753,38 @@ class SesoriAgentService({
     if (!await _stopTurn(agent: agent)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
     }
+    // Messages to Sesori wait from before its new session is stored until it
+    // was told of the move.
+    final holdsMessages = agent.role == SesoriAgentRole.orchestrator;
+    if (holdsMessages) _agents.holdSesoriMessages(profileId: agent.profileId);
+    try {
+      return await _moveAgentSession(
+        agent: agent,
+        harness: harness,
+        pluginId: pluginId,
+        accountId: accountId,
+        model: model,
+        projectId: projectId,
+        selection: selection,
+      );
+    } on Object {
+      // A failed move tells Sesori nothing; one still being told keeps the hold.
+      if (holdsMessages && !_handoffDestinations.containsKey(agent.id)) {
+        await _releaseSesoriMessages(profileId: agent.profileId);
+      }
+      rethrow;
+    }
+  }
+
+  Future<SesoriAgent> _moveAgentSession({
+    required SesoriAgent agent,
+    required SesoriEligibleHarness harness,
+    required String pluginId,
+    required String? accountId,
+    required PromptModel? model,
+    required String? projectId,
+    required AgentModel? selection,
+  }) async {
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
       accountId: accountId,
@@ -823,41 +857,47 @@ class SesoriAgentService({
         // The account the new session resolved, which is the computer's login
         // when the picked one was removed meanwhile.
         accountId: session.accountId,
-        model: model,
       ),
     );
-    // ponytail: a second move while this summary runs still sends this
-    // notice, to this move's session. Rare; check the member's current
-    // session first if it shows up.
-    switch (moved.role) {
-      case SesoriAgentRole.agent:
-        // Stored for the notice, so a paused agent gets it on its resume,
-        // after a restart too. A paused agent's delivery sends nothing.
-        _handingOff.add(moved.id);
-        unawaited(
-          handOff().then((move) async {
+    _handoffDestinations[moved.id] = session.id;
+    unawaited(
+      handOff().then((move) async {
+        if (_handoffDestinations[moved.id] != session.id) {
+          Log.i("Dropped the hand-off of ${moved.id} to session ${session.id}: a newer move superseded it");
+          return;
+        }
+        switch (moved.role) {
+          case SesoriAgentRole.agent:
+            // Stored for the notice, so a paused agent gets it on its resume,
+            // after a restart too. A paused agent's delivery sends nothing.
             try {
               await _handoffRecords.save(sessionId: moved.sessionId, handoff: move.handoff);
             } on Object catch (error, stackTrace) {
               Log.w("Could not store the hand-off of agent ${moved.id}", error, stackTrace);
             }
-            _handingOff.remove(moved.id);
+            _handoffDestinations.remove(moved.id);
             await _deliverOpeningNotice(agent: moved, harnessMove: move);
-          }),
-        );
-      case SesoriAgentRole.orchestrator:
-        unawaited(
-          handOff().then((move) async {
+          case SesoriAgentRole.orchestrator:
+            _handoffDestinations.remove(moved.id);
             await _tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessMove: move);
-            // Messages its agents sent to the old session go to the new one,
-            // after the notice that explains the move.
-            for (final member in await _agentsOf(profileId: moved.profileId)) {
-              unawaited(_messages.resumePending(agentId: member.id));
-            }
-          }),
-        );
-    }
+            await _releaseSesoriMessages(profileId: moved.profileId);
+        }
+      }),
+    );
     return moved;
+  }
+
+  /// Lets messages to [profileId]'s Sesori go again, and sends the ones that
+  /// waited, queued for its old session too. Never throws.
+  Future<void> _releaseSesoriMessages({required String profileId}) async {
+    _agents.releaseSesoriMessages(profileId: profileId);
+    try {
+      for (final member in await _agentsOf(profileId: profileId)) {
+        unawaited(_messages.resumePending(agentId: member.id));
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not send the messages that waited for Sesori of profile $profileId", error, stackTrace);
+    }
   }
 
   /// Tells [orchestrator], just moved to a new session on [harnessName], who

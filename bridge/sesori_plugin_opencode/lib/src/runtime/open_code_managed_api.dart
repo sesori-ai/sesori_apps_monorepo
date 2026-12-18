@@ -1,5 +1,5 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show NativeProjectsPluginApi, SesoriToolsPluginApi;
+    show NativeProjectsPluginApi, SesoriToolsPluginApi, TranscriptSummaryPluginApi;
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show ManagedRuntimeApi;
 
 /// The plugin-API object the [OpenCodePluginDescriptor] drives during `start()`.
@@ -14,7 +14,7 @@ import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show ManagedRu
 /// It is a [SesoriToolsPluginApi] because only OpenCode 2.2.0 and newer carry
 /// Sesori's tools.
 abstract interface class OpenCodeManagedApi()
-    implements NativeProjectsPluginApi, ManagedRuntimeApi, SesoriToolsPluginApi {
+    implements NativeProjectsPluginApi, ManagedRuntimeApi, SesoriToolsPluginApi, TranscriptSummaryPluginApi {
   /// Hydrates the session tracker from the server and starts the SSE stream.
   ///
   /// Idempotent: repeated calls share a single in-flight cold-start. Rethrows a

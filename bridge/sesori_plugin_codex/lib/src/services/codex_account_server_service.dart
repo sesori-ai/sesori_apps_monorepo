@@ -150,17 +150,22 @@ class CodexAccountServerService({
     return started;
   }
 
+  /// The environment a Codex process on [accountId] runs with, with the
+  /// account home prepared; the computer's own when [accountId] is null.
+  Future<Map<String, String>> environmentFor({required String? accountId}) async {
+    if (accountId == null) return _environment;
+    final sharedHome = _sharedHome;
+    if (sharedHome == null) throw StateError("The Codex home folder could not be found.");
+    await _homes.prepare(accountId: accountId, sharedHome: sharedHome);
+    return _homes.environmentFor(accountId: accountId, sharedHome: sharedHome, environment: _environment);
+  }
+
   Future<CodexStdioAppServerClient> _start({
     required String accountId,
     required int number,
     required Map<Object, String> pending,
   }) async {
-    final sharedHome = _sharedHome;
-    if (sharedHome == null) throw StateError("The Codex home folder could not be found.");
-    await _homes.prepare(accountId: accountId, sharedHome: sharedHome);
-    final client = _clientFactory(
-      environment: _homes.environmentFor(accountId: accountId, sharedHome: sharedHome, environment: _environment),
-    );
+    final client = _clientFactory(environment: await environmentFor(accountId: accountId));
     try {
       await client.connect(timeout: codexRequestTimeout);
     } on Object {

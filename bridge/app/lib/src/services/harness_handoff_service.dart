@@ -2,49 +2,39 @@ import "dart:async";
 import "dart:convert" show utf8;
 
 import "package:clock/clock.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSseSessionError, BridgeSseSessionIdle, Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/session_transcript_markdown_builder.dart";
 import "../repositories/models/harness_handoff.dart";
 import "../repositories/models/history_window.dart";
-import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/prompt_upload_repository.dart";
 import "../repositories/session_repository.dart";
-import "../repositories/trackers/hidden_session_tracker.dart";
+import "../repositories/transcript_summary_repository.dart";
 import "chat_history_service.dart";
-import "session_cleanup_result.dart";
-import "session_creation_service.dart";
-import "session_deletion_service.dart";
-import "session_event_dispatcher.dart";
-import "session_prompt_service.dart";
 
 export "../repositories/models/harness_handoff.dart";
 
 /// Writes the summary an agent or Sesori gets when it moves to a new session
 /// on another harness. The bridge's stored history of the old session is
-/// saved as a transcript file for the new one, and a throwaway session on
-/// the new harness, hidden from the user, gets that transcript inline,
-/// newest part first when it is long, writes the summary, and is deleted.
-/// The old harness is never asked anything, so a move away from a harness
-/// that is signed out or out of quota is summarised too.
+/// saved as a transcript file for the new one, and a one-shot headless run of
+/// the new harness, or of another running harness when it can't, summarises
+/// that transcript, inline and newest part first when it is long. The run is
+/// no session: nothing of it reaches the user's sessions or events. The old
+/// harness is never asked anything, so a move away from a harness that is
+/// signed out or out of quota is summarised too.
 ///
 /// Logs carry ids, sizes and paths, never transcript or summary text.
 class HarnessHandoffService({
   required final SessionRepository _sessions,
   required final ChatHistoryService _history,
-  required final SessionCreationService _sessionCreation,
-  required final SessionPromptService _prompts,
-  required final SessionDeletionService _deletion,
-  required final SessionEventDispatcher _events,
   required final PromptUploadRepository _transcripts,
   required final SessionTranscriptMarkdownBuilder _markdown,
-  required final HiddenSessionTracker _hidden,
+  required final TranscriptSummaryRepository _summaries,
   required final Clock _clock,
 
-  /// How long the summary may take, from the throwaway session's creation to
-  /// its answer.
+  /// How long the summary may take, from the transcript being saved to its
+  /// answer.
   required final Duration _summaryTimeout,
 }) {
   /// At most how many characters of the transcript the summary is written
@@ -52,9 +42,8 @@ class HarnessHandoffService({
   static const int maxInlineTranscriptLength = 60000;
 
   /// Summarises the session [previousSessionId], which ran on the harness
-  /// [previousHarnessName], for [memberName]'s new session [newSessionId], in
-  /// a throwaway session on [pluginId] and its account [accountId], on
-  /// [model] or the harness's default. Never throws: any failure, or a
+  /// [previousHarnessName], for [memberName]'s new session [newSessionId] on
+  /// [pluginId] and its account [accountId]. Never throws: any failure, or a
   /// summary that takes longer than the timeout, is a [HarnessHandoffFailed].
   Future<HarnessHandoff> handOff({
     required String memberName,
@@ -63,7 +52,6 @@ class HarnessHandoffService({
     required String newSessionId,
     required String pluginId,
     required String? accountId,
-    required PromptModel? model,
   }) async {
     final String markdown;
     final String transcriptPath;
@@ -101,164 +89,32 @@ class HarnessHandoffService({
       return const HarnessHandoff.failed(transcriptPath: null);
     }
 
-    final stop = Completer<void>();
-    final summary = _summarize(
-      prompt: _compressPrompt(memberName: memberName, transcript: markdown),
-      pluginId: pluginId,
-      accountId: accountId,
-      model: model,
-      stop: stop.future,
-    );
-    try {
-      final text = await summary.timeout(_summaryTimeout);
-      Log.i("Summarised session $previousSessionId for $newSessionId in ${text.length} characters");
-      return HarnessHandoff.summarized(summary: text, transcriptPath: transcriptPath);
-    } on Object catch (error, stackTrace) {
-      // A timed-out summary goes on until it sees the stop, then deletes its
-      // session.
-      if (!stop.isCompleted) stop.complete();
-      summary.ignore();
-      Log.w("Could not summarise session $previousSessionId for $newSessionId", error, stackTrace);
+    final summarizer = _summaries.summarizerFor(preferredPluginId: pluginId);
+    if (summarizer == null) {
+      Log.i("No running harness can summarise session $previousSessionId for $newSessionId");
       return HarnessHandoff.failed(transcriptPath: transcriptPath);
     }
-  }
-
-  /// Runs [prompt] in a new hidden session on [pluginId] and answers the
-  /// text of its reply. The session is deleted in every path, once it
-  /// exists; [stop] ends the wait for the reply.
-  Future<String> _summarize({
-    required String prompt,
-    required String pluginId,
-    required String? accountId,
-    required PromptModel? model,
-    required Future<void> stop,
-  }) async {
-    String? sessionId;
     try {
-      final session = await _sessionCreation.createSesoriSession(
-        pluginId: pluginId,
-        accountId: accountId,
-        projectId: null,
-        model: model,
-        inFolderOf: null,
-        // Hidden before the session is stored, so nothing about it shows.
-        register: ({required sessionId}) async => _hidden.hide(sessionId: sessionId),
-      );
-      sessionId = session.id;
-      final turn = _watchTurn(sessionId: session.id);
-      try {
-        await _prompts.sendPrompt(
-          sessionId: session.id,
-          promptId: null,
-          parts: [PromptPart.text(text: prompt)],
-          variant: null,
-          fastMode: false,
-          agent: null,
-          model: model,
-          command: null,
-          commandSource: null,
-          mark: null,
-        );
-        await Future.any<void>([
-          turn.future,
-          stop.then<void>((_) => throw TimeoutException("The summary took too long")),
-        ]);
-      } finally {
-        await turn.cancel();
-      }
-      return await _reply(sessionId: session.id) ?? (throw StateError("Session ${session.id} wrote no summary"));
-    } finally {
-      if (sessionId case final created?) await _delete(sessionId: created);
-    }
-  }
-
-  /// Completes [_Turn.future] at the first idle of [sessionId], or fails it
-  /// when the session reports an error.
-  _Turn _watchTurn({required String sessionId}) {
-    final ended = Completer<void>();
-    final subscription = _events.events.listen(
-      (sourced) {
-        final event = sourced.event;
-        final payload = switch (event) {
-          NormalizedTerminalHandoff(:final payload) => payload,
-          final NormalizedBridgePayload payload => payload,
-        };
-        if (ended.isCompleted) return;
-        switch (payload) {
-          case NormalizedStatusEvent(sessionId: final idle, status: SessionStatusIdle()) ||
-                  NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final idle))
-              when idle == sessionId:
-            if (event is NormalizedTerminalHandoff) {
-              ended.completeError(StateError("The harness of session $sessionId stopped mid-turn"));
-            } else {
-              ended.complete();
-            }
-          case NormalizedOtherEvent(event: BridgeSseSessionError(:final sessionID)) when sessionID == sessionId:
-            ended.completeError(StateError("Session $sessionId reported an error"));
-          case NormalizedStatusEvent() ||
-              NormalizedMessageEvent() ||
-              NormalizedQueuedPromptsEvent() ||
-              NormalizedQuotaInterruptionEvent() ||
-              NormalizedOtherEvent():
-            break;
-        }
-      },
-      // A source error ends no turn; the orchestrator's own subscription
-      // logs it as a warning.
-      onError: (Object error) => Log.v("Summary watch of session $sessionId saw a source error: $error"),
-    );
-    // The turn can fail while its prompt is still being sent, before anyone
-    // awaits it; later listeners still get the error.
-    ended.future.ignore();
-    return _Turn(future: ended.future, cancel: subscription.cancel);
-  }
-
-  /// The text of the agent's replies after the last user message of
-  /// [sessionId], or null when it wrote none.
-  Future<String?> _reply({required String sessionId}) async {
-    // The live capture of the reply's parts can trail the idle event.
-    try {
-      await _history.backfillSession(sessionId: sessionId);
+      final deadline = _clock.now().add(_summaryTimeout);
+      final text =
+          (await _summaries
+                  .summarize(
+                    pluginId: summarizer,
+                    prompt: _compressPrompt(memberName: memberName, transcript: markdown),
+                    // Another harness than the new session's runs on its computer's login.
+                    accountId: summarizer == pluginId ? accountId : null,
+                    deadline: deadline,
+                  )
+                  // The harness ends its own run at the deadline; this bounds a
+                  // plugin that doesn't.
+                  .timeout(_summaryTimeout))
+              .trim();
+      if (text.isEmpty) throw StateError("The summary of session $previousSessionId is empty");
+      Log.i("Summarised session $previousSessionId for $newSessionId on $summarizer in ${text.length} characters");
+      return HarnessHandoff.summarized(summary: text, transcriptPath: transcriptPath);
     } on Object catch (error, stackTrace) {
-      Log.w("Could not refresh the history of session $sessionId; using stored history", error, stackTrace);
-    }
-    final messages = (await _history.getSessionMessages(
-      sessionId: sessionId,
-      window: const HistoryWindowAll(),
-      attachmentDelivery: MessageAttachmentDelivery.storedReference,
-      toolOutputDelivery: ToolOutputDelivery.inline,
-      storedOnly: false,
-      backgroundRefresh: false,
-    )).messages;
-    final lastUser = messages.lastIndexWhere((message) => message.info is MessageUser);
-    final text = [
-      for (final message in messages.skip(lastUser + 1))
-        if (message.info case MessageAssistant())
-          for (final part in message.parts)
-            if (part case MessagePartText(:final text) when text.trim().isNotEmpty) text.trim(),
-    ].join("\n\n");
-    return text.isEmpty ? null : text;
-  }
-
-  Future<void> _delete({required String sessionId}) async {
-    final CleanupResult result;
-    try {
-      result = await _deletion.deleteSession(
-        sessionId: sessionId,
-        deleteWorktree: true,
-        force: true,
-        deleteSessionFolder: true,
-      );
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not delete the summary session $sessionId; it stays hidden until a restart", error, stackTrace);
-      return;
-    }
-    switch (result) {
-      case CleanupSuccess():
-        Log.i("Deleted the summary session $sessionId");
-        _hidden.reveal(sessionId: sessionId);
-      case CleanupRejected(:final rejection):
-        Log.w("Could not delete the summary session $sessionId ($rejection); it stays hidden until a restart");
+      Log.w("Could not summarise session $previousSessionId for $newSessionId on $summarizer", error, stackTrace);
+      return HarnessHandoff.failed(transcriptPath: transcriptPath);
     }
   }
 
@@ -274,7 +130,3 @@ class HarnessHandoffService({
         "<earlier_conversation>\n$kept\n</earlier_conversation>";
   }
 }
-
-/// A watched turn: [future] completes at its end, and [cancel] ends the
-/// watch.
-final class const _Turn({required final Future<void> future, required final Future<void> Function() cancel});

@@ -18,6 +18,7 @@ import "../plugin_model_mapper.dart";
 import "../repositories/open_code_catalog_repository.dart";
 import "../repositories/open_code_catalog_snapshot_mapper.dart";
 import "../repositories/open_code_shared_server_repository.dart";
+import "../repositories/open_code_transcript_summary_repository.dart";
 import "../services/open_code_shared_server_service.dart";
 import "../v2/opencode_v2_plugin.dart";
 import "open_code_managed_api.dart";
@@ -60,6 +61,7 @@ typedef OpenCodeManagedApiFactory = OpenCodeManagedApi Function({
 
   /// Null when the server cannot carry Sesori's tools.
   required SesoriMcpAccess? sesoriMcp,
+  required OpenCodeTranscriptSummaryRepository summaries,
   required void Function() onConnected,
   required void Function() onDisconnected,
 });
@@ -76,6 +78,7 @@ OpenCodeManagedApi _buildProductionApi({
   required String? password,
   required String? scratchRoot,
   required SesoriMcpAccess? sesoriMcp,
+  required OpenCodeTranscriptSummaryRepository summaries,
   required void Function() onConnected,
   required void Function() onDisconnected,
 }) => switch (protocol) {
@@ -90,6 +93,7 @@ OpenCodeManagedApi _buildProductionApi({
     password: password,
     scratchRoot: scratchRoot,
     sesoriMcp: sesoriMcp,
+    summaries: summaries,
     onConnected: onConnected,
     onDisconnected: onDisconnected,
   ),
@@ -163,6 +167,10 @@ class const OpenCodePluginDescriptor({
 
   @override
   bool get supportsPromptAttachments => true;
+
+  /// OpenCode 2 only; OpenCode 1 throws (see `OpenCodePlugin.summarizeTranscript`).
+  @override
+  bool get supportsTranscriptSummaries => true;
 
   /// Both protocols echo a sent command with its prompt id: OpenCode 1 takes
   /// the message id Sesori names, and OpenCode 2 matches a native command's
@@ -1020,6 +1028,11 @@ class const OpenCodePluginDescriptor({
           host.sesoriMcp,
         OpenCodeProtocolV2() || OpenCodeProtocolV1() => null,
       },
+      summaries: OpenCodeTranscriptSummaryRepository(
+        processes: host.processes,
+        executable: _explicitBin(config) ?? host.provisionedRuntimePath,
+        environment: host.environment,
+      ),
       onConnected: reporter.markConnected,
       onDisconnected: reporter.markDisconnected,
     );

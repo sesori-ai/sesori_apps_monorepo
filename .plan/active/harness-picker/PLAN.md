@@ -210,12 +210,19 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
 - As built (step 3 PR):
   - The old transcript is read from the bridge's store only (`storedOnly`), with no gap fill from the old plugin: the
     point of a move is often that the old harness is signed out or out of quota, and asking it could hang the switch.
-  - Hidden means an in-memory `HiddenSessionTracker`: no session kind, flag or column. The throwaway session is
-    hidden before it is stored, left out of `GET /sessions`, the projects summary and SSE, and revealed once
-    deleted. A bridge crash mid-summary leaves it as an ordinary visible scratch session after the restart. Accepted:
-    rare, and the user can delete it.
-  - The summary session runs on the account the new session resolved, not the one asked for, so a picked account
-    removed mid-move falls back to the computer's login for both.
+  - No throwaway session (review decision): the summary is a one-shot run of the harness's headless mode through
+    the optional plugin capability `TranscriptSummaryPluginApi` (`claude -p`, `codex exec`, `opencode run`), with no
+    tools and no session persisted where the CLI allows it, so nothing of it reaches the user's sessions, lists or
+    SSE. The new harness summarises when it can, otherwise any running harness that can (on its computer's login);
+    with none, the notice carries the transcript path only. Harnesses with the capability: Claude Code, Codex,
+    OpenCode; the others don't have it yet.
+  - The 3-minute cap is a deadline: a harness that only starts after it is never sent the transcript, and one that
+    starts before gets the time left and ends its run there.
+  - The summary runs on the account the new session resolved, not the one asked for, so a picked account removed
+    mid-move falls back to the computer's login for both.
+  - Ordering: messages to Sesori wait from before its new session is stored until its move notice is sent (queued,
+    dropped-and-redelivered and new ones alike; an in-memory hold per profile), then go out. A newer move supersedes
+    an older move's summary, which is dropped, so the newest session gets its opening.
   - A paused agent's move runs the hand-off too. The result is stored with the new session (a
     `sesori_tool_session_records` row of the agents group, no migration) and the notice reads it on the resume, after a
     restart too; it is cleared once the notice is sent. A resume while the summary runs leaves the notice to the
