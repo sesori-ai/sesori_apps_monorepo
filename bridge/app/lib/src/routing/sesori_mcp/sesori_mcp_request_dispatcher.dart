@@ -273,8 +273,9 @@ class SesoriMcpRequestDispatcher({
     } on InvalidToolArguments catch (error) {
       return _toolResult(text: "Invalid arguments for $tool: ${error.reason}", isError: true);
     } on Object catch (error, stackTrace) {
-      // The tool name only: results and arguments can hold transcripts.
-      Log.w("Sesori MCP tool $tool failed", error, stackTrace);
+      // The tool name and the error's type only: arguments, results and error
+      // texts can hold transcripts or secrets.
+      Log.w("Sesori MCP tool $tool failed: ${error.runtimeType}", null, stackTrace);
       return _toolResult(text: "$tool failed on the bridge.", isError: true);
     }
     return _toolResult(text: result.text, isError: result is SesoriToolFailure);

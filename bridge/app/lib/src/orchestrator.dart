@@ -3345,6 +3345,10 @@ class OrchestratorSession._({
       await previous;
       try {
         await operation();
+      } on Object catch (error, stackTrace) {
+        // Never throws: a failed summary must not end the bridge, and the
+        // next change sends a fresh one.
+        Log.w("Could not send the projects summary: ${error.runtimeType}", null, stackTrace);
       } finally {
         release.complete();
       }
