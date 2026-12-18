@@ -115,7 +115,16 @@ class const SesoriHomeView({
     final surface = context.select(
       (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
-    final computerOnline = context.select((ProjectListCubit cubit) => cubit.state is! ProjectListBridgeDisconnected);
+    // Only a live connection with an accepted handshake counts: a project
+    // list can outlive it, and a refused one still fails the list.
+    final computerOnline = context.select(
+      (ConnectionOverlayCubit cubit) => switch (cubit.state) {
+        ConnectionOverlayHidden(:final connected) => connected,
+        ConnectionOverlayReconnecting() ||
+        ConnectionOverlayConnectionLost() ||
+        ConnectionOverlayBridgeOffline() => false,
+      },
+    );
     // The connect screen stays a moment once the computer connects, to say so.
     return ConnectArrivalHold(
       surface: surface,

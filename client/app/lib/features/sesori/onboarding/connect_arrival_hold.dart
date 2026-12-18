@@ -12,8 +12,9 @@ class const ConnectArrivalHold({
   super.key,
   required final SesoriHomeSurface surface,
 
-  /// Whether the computer answers. A live chat stays the home's surface when
-  /// its computer goes offline, so the surface alone can't tell.
+  /// Whether the computer is connected, with its handshake accepted. Never
+  /// read from what the home shows: a live chat and a loaded project list
+  /// both outlive the connection.
   required final bool computerOnline,
   required final Widget Function({
     required BuildContext context,
