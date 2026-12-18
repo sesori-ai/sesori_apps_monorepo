@@ -1387,9 +1387,10 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: linux
             arch: arm64
-        # PR CI builds Linux only; the Windows legs run on a manual native-builds dispatch.
+        # PR CI builds Linux x64 only; the other legs run on a manual native-builds dispatch.
         exclude:
           - target: ${{ github.event_name == 'pull_request' && 'windows' || 'none' }}
+          - runner: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04-arm' || 'none' }}
     runs-on: ${{ matrix.runner }}
     env:
       CI: 'true'
