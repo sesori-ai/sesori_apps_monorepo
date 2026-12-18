@@ -341,92 +341,24 @@ jobs:
         run: dart test test/api/windows_credential_secret_storage_native_test.dart
         working-directory: bridge/app
 
-  desktop-windows-build:
-    name: Build Windows desktop from source
-    needs: preflight
-    if: needs.preflight.outputs.should_release == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Resolve pinned Flutter version
-        id: toolchain
-        uses: ./.github/actions/resolve-flutter-dart-version
-
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: ${{ steps.toolchain.outputs.flutter-version }}
-          channel: ${{ steps.toolchain.outputs.flutter-channel }}
-          cache: true
-
-      - name: Get dependencies (workspace)
-        run: dart pub get
-        working-directory: client
-
-      - name: Prefetch sqlite3 native library
-        uses: ./.github/actions/prefetch-sqlite3-native
-        with:
-          workspace: client
-
-      - name: Build windows
-        run: flutter build windows
-        working-directory: client/desktop
-
-  desktop-windows-e2e:
-    name: Windows supervised end-to-end test
-    needs: preflight
-    if: needs.preflight.outputs.should_release == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 40
-    env:
-      PUB_CACHE: ${{ github.workspace }}/.pub-cache
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Resolve pinned Flutter version
-        id: toolchain
-        uses: ./.github/actions/resolve-flutter-dart-version
-
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: ${{ steps.toolchain.outputs.flutter-version }}
-          channel: ${{ steps.toolchain.outputs.flutter-channel }}
-          cache: true
-
-      - uses: actions/cache@v6
-        with:
-          path: ${{ env.PUB_CACHE }}
-          key: ${{ runner.os }}-${{ runner.arch }}-bridge-pub-${{ hashFiles('bridge/pubspec.lock') }}
-
-      - name: Get dependencies (bridge workspace)
-        run: dart pub get
-        working-directory: bridge
-
-      - name: Prefetch sqlite3 native library
-        uses: ./.github/actions/prefetch-sqlite3-native
-        with:
-          workspace: bridge
-
-      - name: Build bundled bridge helper
-        run: dart build cli -o build/cli
-        working-directory: bridge/app
-
-      - name: Run supervised end-to-end test
-        run: dart test test/integration/supervised_e2e_test.dart
-        working-directory: bridge/app
-        env:
-          SESORI_E2E_REQUIRED: '1'
-          SESORI_E2E_ARTIFACT_DIR: ${{ runner.temp }}/sesori-supervised-e2e
-
-      - name: Upload supervised E2E diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: supervised-e2e-windows
-          path: ${{ runner.temp }}/sesori-supervised-e2e
-          if-no-files-found: ignore
-          retention-days: 3
+  # Windows x64 and ARM64 bundle qualification: flutter build windows, staged bundle and
+  # native asset inspection, and the supervised end-to-end test against the relocated helper.
+  desktop-windows:
+    name: Qualify Windows desktop bundles
+    needs: [preflight, next-build-number]
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      # Required for callee admission; its Windows jobs keep read-only tokens.
+      id-token: write
+    uses: ./.github/workflows/desktop-qualification.yml
+    with:
+      source_sha: ${{ github.sha }}
+      build_number: ${{ needs.next-build-number.outputs.build_number }}
+      channel: internal
+      mode: windows-native-builds
+    secrets: inherit
 
   # All-or-nothing for mobile/bridge: runs only when iOS, Android, all six bridge targets
   # AND the bridge platform tests succeeded, so every internal tag maps to a complete set

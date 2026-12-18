@@ -4,7 +4,7 @@ name: Desktop Native Qualification
 # Explicit manual macOS/Linux packaging modes produce private signed test artifacts.
 # Targeted SDK/tooling qualification, NOT another full-source PR CI matrix.
 # Product source changes remain covered by desktop-ci.yml and explicit packaged release gates.
-# Shared releases reuse native macOS/Linux legs; bridge/mobile finalization remains independent.
+# Shared releases reuse native macOS/Linux/Windows legs; bridge/mobile finalization remains independent.
 on:
   workflow_call:
     inputs:
@@ -35,6 +35,7 @@ on:
         type: choice
         options:
           - native-builds
+          - windows-native-builds
           - macos-signing-preflight
           - macos-packaging
           - macos-gui-probe
@@ -130,12 +131,13 @@ permissions:
 
 concurrency:
   # Authenticated jobs share the account queue below. Their outer workflows must not coalesce waiters.
-  # Parallel Linux/macOS packaging calls still must not cancel each other.
+  # Parallel Linux/macOS packaging and Windows qualification calls still must not cancel each other.
   group: >-
     desktop-qualification-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{
       contains(fromJSON('["macos-authenticated-upgrade-probe","linux-authenticated-upgrade-probe"]'), inputs.mode) &&
       github.run_id || inputs.mode == 'linux-interactive-debug' && 'linux-debug' ||
-      inputs.mode == 'linux-session' && 'linux-session' || inputs.mode == 'linux-packaging' && 'linux' || 'other' }}
+      inputs.mode == 'linux-session' && 'linux-session' || inputs.mode == 'windows-native-builds' && 'windows' ||
+      inputs.mode == 'linux-packaging' && 'linux' || 'other' }}
   cancel-in-progress: true
 
 jobs:
@@ -1240,7 +1242,30 @@ jobs:
   tooling:
     if: github.event_name != 'workflow_dispatch' || inputs.mode != 'linux-interactive-debug'
     runs-on: ubuntu-26.04
+    outputs:
+      native-matrix: ${{ steps.native-matrix.outputs.matrix }}
     steps:
+      # PR CI builds Linux x64 only. The hourly release runs the Windows legs (windows-native-builds);
+      # a manual native-builds dispatch runs every leg.
+      - name: Choose native build legs
+        id: native-matrix
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          linux_x64='{"runner":"ubuntu-24.04","target":"linux","arch":"x64"}'
+          linux_arm64='{"runner":"ubuntu-24.04-arm","target":"linux","arch":"arm64"}'
+          windows_x64='{"runner":"windows-2025","target":"windows","arch":"x64"}'
+          windows_arm64='{"runner":"windows-11-arm","target":"windows","arch":"arm64"}'
+          if [ "$EVENT" = pull_request ]; then
+            matrix="[$linux_x64]"
+          elif [ "$MODE" = windows-native-builds ]; then
+            matrix="[$windows_x64,$windows_arm64]"
+          else
+            matrix="[$windows_x64,$windows_arm64,$linux_x64,$linux_arm64]"
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -1369,28 +1394,13 @@ jobs:
 
   native-build:
     needs: tooling
-    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'native-builds'
+    if: >-
+      github.event_name != 'workflow_dispatch' || inputs.mode == 'native-builds' || inputs.mode == 'windows-native-builds'
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: windows-2025
-            target: windows
-            arch: x64
-          - runner: windows-11-arm
-            target: windows
-            arch: arm64
-          - runner: ubuntu-24.04
-            target: linux
-            arch: x64
-          - runner: ubuntu-24.04-arm
-            target: linux
-            arch: arm64
-        # PR CI builds Linux x64 only; the other legs run on a manual native-builds dispatch.
-        exclude:
-          - target: ${{ github.event_name == 'pull_request' && 'windows' || 'none' }}
-          - runner: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04-arm' || 'none' }}
+        include: ${{ fromJSON(needs.tooling.outputs.native-matrix) }}
     runs-on: ${{ matrix.runner }}
     env:
       CI: 'true'

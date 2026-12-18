@@ -372,6 +372,27 @@ class NativeInventoryTest(unittest.TestCase):
         self.assertNotIn("macos-gui", other)  # Other platforms must not wait on macOS compilation.
         self.assertNotIn("target: macos", other)
 
+    def test_pull_requests_build_linux_x64_and_the_hourly_release_qualifies_windows_only(self) -> None:
+        workflow = (qualification.ROOT / ".github/workflows/desktop-qualification.yml").read_text(encoding="utf-8")
+        tooling = workflow.split("  tooling:\n", 1)[1].split("\n  macos-native-build:", 1)[0]
+        native = workflow.split("  native-build:\n", 1)[1]
+        pull_request = tooling.split('if [ "$EVENT" = pull_request ]; then', 1)[1].split("elif", 1)[0]
+        self.assertIn('matrix="[$linux_x64]"', pull_request)
+        windows = tooling.split('elif [ "$MODE" = windows-native-builds ]; then', 1)[1].split("else", 1)[0]
+        self.assertIn('matrix="[$windows_x64,$windows_arm64]"', windows)
+        self.assertIn("include: ${{ fromJSON(needs.tooling.outputs.native-matrix) }}", native)
+        self.assertNotIn("exclude:", native)  # GitHub applies exclude before include.
+        # The Windows mode starts no macOS job.
+        for job in ("macos-gui", "macos-native-build"):
+            condition = workflow.split(f"\n  {job}:\n", 1)[1].split("\n    timeout-minutes:", 1)[0]
+            self.assertNotIn("windows-native-builds", condition)
+            self.assertNotIn("github.event_name != 'workflow_dispatch'", condition)
+        release = (qualification.ROOT / ".github/workflows/release-all-platforms.yml").read_text(encoding="utf-8")
+        call = release.split("\n  desktop-windows:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("mode: windows-native-builds", call)
+        finalize = release.split("\n  finalize:\n", 1)[1].split("\n    steps:", 1)[0]
+        self.assertNotIn("desktop-windows", finalize)
+
     def test_bootstrap_cannot_replace_local_sdk(self) -> None:
         with patch.dict(qualification.os.environ, {"GITHUB_ACTIONS": "false"}):
             with self.assertRaisesRegex(ValueError, "CI-only"):

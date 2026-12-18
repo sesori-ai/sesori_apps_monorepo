@@ -13,8 +13,8 @@ name: Desktop CI
 # PR CI only — the release pipeline does not gate on any job here.
 #
 # Linux x64 only. The macOS desktop build runs in the hourly release's macOS
-# qualification; the Windows build and supervised E2E run as release-all-platforms.yml
-# platform tests.
+# qualification; the Windows x64 and ARM64 build and supervised E2E run in its
+# Windows native-build qualification (desktop-qualification.yml windows-native-builds).
 on:
   push:
     branches: [main]

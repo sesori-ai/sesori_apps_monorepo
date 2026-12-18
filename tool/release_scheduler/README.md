@@ -202,8 +202,8 @@ run job only when no GitHub run was created.
 Each release also runs the macOS- and Windows-only platform tests that PR CI no
 longer runs. They start steps like any build job, so a real test failure is final
 for that commit, exactly as a build failure is; only a lost runner is retried.
-The bridge platform tests gate the tag and pre-release. The Windows desktop build
-and supervised end-to-end test gate nothing, but a failure still turns the run red.
+The bridge platform tests gate the tag and pre-release. The Windows x64 and ARM64
+desktop bundle qualification gates nothing, but a failure still turns the run red.
 
 ## GitHub App key rotation
 
