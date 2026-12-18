@@ -3244,7 +3244,7 @@
     },
     {
       "name": "run_with_secret",
-      "description": "Run a shell command in your session's folder with a secret the user gave you on a secret question, by its id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and SESORI_PASSWORD for a login. Never print or save it. Ask for a secret only with a secret question on a question page, never in chat, a text question or a To-do. Returns at once: the user approves the run first unless they always allow that secret, and Sesori then messages this session with the exit code and output, the secret hidden in it, or with their denial. Runs stop after 2 minutes. Sesori and its agents only.",
+      "description": "Run a shell command in your session's folder with a secret the user gave you on a secret question, by its id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and SESORI_PASSWORD for a login. Never print or save it. Ask for a secret only with a secret question on a question page, never in chat, a text question or a To-do. Returns at once: the user approves the run first unless they always allow that secret, and Sesori then messages this session with the exit code and output, the secret hidden in it, or with their denial. A run waiting for approval has a run id; withdraw it with withdraw_secret_run if you no longer need it. Runs stop after 2 minutes. Sesori and its agents only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3279,6 +3279,26 @@
         },
         "required": [
           "secret_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "withdraw_secret_run",
+      "description": "Withdraw a run_with_secret request of yours that still waits for the user's approval, by the run id run_with_secret gave, so its approval To-do leaves their inbox. Use it for a run you no longer need or asked for twice. A run that already started, ended or was answered can't be withdrawn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "The run id run_with_secret gave."
+          }
+        },
+        "required": [
+          "run_id"
         ],
         "additionalProperties": false
       },

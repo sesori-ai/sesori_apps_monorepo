@@ -2319,4 +2319,52 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$WithdrawSecretRunArguments {
+
+@JsonKey(name: "run_id") String get runId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as WithdrawSecretRunArguments;
+  return 'WithdrawSecretRunArguments(runId: ${_this.runId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _WithdrawSecretRunArguments implements WithdrawSecretRunArguments {
+  const _WithdrawSecretRunArguments({@JsonKey(name: "run_id") required this.runId});
+  factory _WithdrawSecretRunArguments.fromJson(Map<String, dynamic> json) => _$WithdrawSecretRunArgumentsFromJson(json);
+
+@override@JsonKey(name: "run_id") final  String runId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WithdrawSecretRunArguments(runId: $runId)';
+}
+
+
+}
+
+
+
+
 // dart format on

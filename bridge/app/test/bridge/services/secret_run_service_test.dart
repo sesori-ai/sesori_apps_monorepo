@@ -14,12 +14,15 @@ import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
+import "package:sesori_tool_interface/sesori_tool_interface.dart"
+    show SesoriToolCaller, SesoriToolFailure, SesoriToolResult, SesoriToolSuccess;
 import "package:test/test.dart";
 
 import "../../helpers/secret_test_support.dart";
@@ -109,12 +112,12 @@ void main() {
     }
     expect(
       await service.run(caller: _receiver, secretId: "sec-1", command: "echo a\n\techo b"),
-      SecretRunStart.waiting,
+      isA<SecretRunWaiting>(),
     );
   });
 
   test("an approved run gets the secret in its environment and its masked output as a notice", () async {
-    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "curl x"), SecretRunStart.waiting);
+    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "curl x"), isA<SecretRunWaiting>());
     final todoId = inbox.filed.single.id;
     expect(inbox.filedText, isNot(contains(_key)));
     expect(commands.environments, isEmpty);
@@ -171,12 +174,12 @@ void main() {
     await pumpEventQueue();
     expect(secrets.service.find(id: "sec-1")?.alwaysAllowed, isTrue);
 
-    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "second"), SecretRunStart.started);
+    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "second"), isA<SecretRunStarted>());
     await pumpEventQueue();
     expect(commands.environments, hasLength(2));
     expect(inbox.filed, hasLength(1));
 
-    expect(await service.run(caller: _receiver, secretId: "sec-2", command: "third"), SecretRunStart.waiting);
+    expect(await service.run(caller: _receiver, secretId: "sec-2", command: "third"), isA<SecretRunWaiting>());
     expect(inbox.filed, hasLength(2));
     expect(secrets.service.find(id: "sec-2")?.alwaysAllowed, isFalse);
   });
@@ -189,7 +192,7 @@ void main() {
 
     expect(commands.environments, hasLength(1));
     expect(secrets.service.find(id: "sec-p")?.alwaysAllowed, isTrue);
-    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "second"), SecretRunStart.started);
+    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
     await pumpEventQueue();
 
     final restarted = await loadSecrets();
@@ -215,7 +218,7 @@ void main() {
     secrets = restarted;
     final next = buildService();
     addTearDown(next.dispose);
-    expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), SecretRunStart.waiting);
+    expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), isA<SecretRunWaiting>());
   });
 
   test("an always-allow answer runs its command only once the permission is saved", () async {
@@ -260,7 +263,7 @@ void main() {
     gate.complete();
     await pumpEventQueue();
     expect(commands.environments, hasLength(1));
-    expect(await gated.run(caller: _receiver, secretId: "sec-p", command: "second"), SecretRunStart.started);
+    expect(await gated.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
     expect(inbox.filed, hasLength(1));
   });
 
@@ -381,6 +384,59 @@ void main() {
     expect(notices.sent.single.notice.summary, contains("cancelled"));
     final notice = notices.sent.single.notice;
     expect("${notice.summary}\n${notice.guidance}", contains("another session forgot the secret"));
+  });
+
+  group("withdraw_secret_run", () {
+    late SecretToolGroup tools;
+
+    Future<SesoriToolResult> withdraw({required SesoriToolCaller caller, required String runId}) =>
+        tools.call(tool: SecretTool.withdrawSecretRun.wireName, caller: caller, arguments: {"run_id": runId});
+
+    setUp(() => tools = SecretToolGroup(runs: service));
+
+    test("withdraws a waiting run: its To-do leaves the inbox, its session is told and it never runs", () async {
+      final start = await tools.call(
+        tool: SecretTool.runWithSecret.wireName,
+        caller: _receiver,
+        arguments: {"secret_id": "sec-1", "command": "curl x"},
+      );
+      final runId = inbox.filed.single.id;
+      expect((start as SesoriToolSuccess).text, contains("run $runId"));
+
+      final result = await withdraw(caller: _receiver, runId: runId);
+      expect(result, isA<SesoriToolSuccess>().having((r) => r.text, "text", contains("Withdrew the run")));
+      expect(inbox.withdrawn, [runId]);
+
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+      expect(commands.environments, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("refuses another session's run and leaves it waiting", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      final runId = inbox.filed.single.id;
+
+      final result = await withdraw(caller: _stranger, runId: runId);
+      expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("No run of that id")));
+      expect(inbox.withdrawn, isEmpty);
+
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+      expect(commands.environments, hasLength(1));
+    });
+
+    test("refuses a run already answered and changes nothing", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      final runId = inbox.filed.single.id;
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.deny);
+      await pumpEventQueue();
+
+      final result = await withdraw(caller: _receiver, runId: runId);
+      expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("nothing changed")));
+      expect(inbox.withdrawn, isEmpty);
+      expect(notices.sent.single.notice.summary, contains("denied"));
+    });
   });
 
   test("start withdraws the secret run approvals a restart left and tells their sessions", () async {

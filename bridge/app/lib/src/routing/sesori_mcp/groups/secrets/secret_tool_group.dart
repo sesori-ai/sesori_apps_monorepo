@@ -7,8 +7,8 @@ import "../../models/sesori_mcp_tool_arguments.dart";
 import "../in_app_tool_texts.dart";
 import "secret_tool.dart";
 
-/// `run_with_secret` and `forget_secret`: agents run commands with the
-/// secrets users gave them, after the user approves.
+/// `run_with_secret`, `forget_secret` and `withdraw_secret_run`: agents run
+/// commands with the secrets users gave them, after the user approves.
 class SecretToolGroup({required final SecretRunService _runs}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
@@ -25,7 +25,8 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
   String get instructions =>
       "run_with_secret runs a command with a secret the user gave you on a secret question; the command reads it "
       "from its environment, so you never see it. It returns at once and Sesori messages this session with the "
-      "result, so don't poll for it. Ask the user for a secret only with a secret question on a question page "
+      "result, so don't poll for it; withdraw a run you no longer need while it waits for approval with "
+      "withdraw_secret_run. Ask the user for a secret only with a secret question on a question page "
       "(file_question_page, kind secret; an agent asks Sesori to file one for it), never in chat, a text question "
       "or a To-do.";
 
@@ -56,12 +57,13 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           final start = await _runs.run(caller: caller, secretId: args.secretId, command: args.command);
           return SesoriToolSuccess(
             text: switch (start) {
-              SecretRunStart.started =>
+              SecretRunStarted() =>
                 "The user always allows this secret, so the command is running. Sesori will message this session "
                     "with its result.",
-              SecretRunStart.waiting =>
-                "The user was asked to approve the run. Sesori will message this session with its result, or "
-                    "with their denial.",
+              SecretRunWaiting(:final runId) =>
+                "The user was asked to approve run $runId. Sesori will message this session with its result, or "
+                    "with their denial. If you no longer need it before they answer, withdraw it with "
+                    "withdraw_secret_run.",
             },
           );
         case SecretTool.forgetSecret:
@@ -73,6 +75,12 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
               1 => "Forgot the secret and cancelled its run waiting for the user.",
               _ => "Forgot the secret and cancelled its $cancelled runs waiting for the user.",
             },
+          );
+        case SecretTool.withdrawSecretRun:
+          final args = _arguments.parse(json: arguments, fromJson: WithdrawSecretRunArguments.fromJson);
+          await _runs.withdraw(caller: caller, runId: args.runId);
+          return const SesoriToolSuccess(
+            text: "Withdrew the run: its approval left the user's inbox, and it will not run.",
           );
       }
     } on SecretRunRefusedException catch (error) {
@@ -92,6 +100,9 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           SecretRunRefusal.sessionGone => callerGoneText,
           SecretRunRefusal.persistentSecret =>
             "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",
+          SecretRunRefusal.notWaitingRun =>
+            "No run of that id from this session waits for the user's approval. It may have started, ended, been "
+                "answered or been withdrawn already; nothing changed.",
         },
       );
     } on SecretStoreLockedException catch (error) {

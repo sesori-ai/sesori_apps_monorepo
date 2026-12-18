@@ -561,6 +561,7 @@ void main() {
           "share_skill",
           "run_with_secret",
           "forget_secret",
+          "withdraw_secret_run",
           "get_guide",
         ],
       );
