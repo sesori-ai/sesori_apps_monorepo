@@ -1,4 +1,8 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/semantics.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -57,11 +61,36 @@ void main() {
   TextField field(WidgetTester tester, String key) =>
       tester.widget<TextField>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)));
 
+  /// The text the field draws, which is dots while it is masked.
+  String? drawn(WidgetTester tester, String key) => field(
+    tester,
+    key,
+  ).controller?.buildTextSpan(context: tester.element(find.byKey(Key(key))), withComposing: false).toPlainText();
+
+  /// Fakes the clipboard: it holds [text], and every copy lands in the returned list.
+  /// A [hold] keeps every read waiting until it completes.
+  List<Object?> mockClipboard(WidgetTester tester, {required String? text, Completer<void>? hold}) {
+    final copied = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      switch (call.method) {
+        case "Clipboard.setData":
+          copied.add(call.arguments);
+        case "Clipboard.getData":
+          await hold?.future;
+          return text == null ? null : {"text": text};
+        case "Clipboard.hasStrings":
+          return {"value": text != null};
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    return copied;
+  }
+
   testWidgets("a key is masked, never corrected or suggested, and the eye shows it", (tester) async {
     await pump(tester, form: PageSecretForm.key);
 
     final key = field(tester, "question-page-secret-key-q");
-    expect(key.obscureText, isTrue);
     expect(key.autocorrect, isFalse);
     expect(key.enableSuggestions, isFalse);
     expect(key.enableIMEPersonalizedLearning, isFalse);
@@ -75,10 +104,24 @@ void main() {
 
     await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "sk-1");
     verify(() => cubit.setSecretKey(questionId: "q", key: "sk-1")).called(1);
+    expect(drawn(tester, "question-page-secret-key-q"), "••••");
 
     await tester.tap(find.byKey(const Key("question-page-secret-eye")));
     await tester.pump();
-    expect(field(tester, "question-page-secret-key-q").obscureText, isFalse);
+    expect(drawn(tester, "question-page-secret-key-q"), "sk-1");
+  });
+
+  testWidgets("a multi-line key paste keeps its line breaks, masked line by line", (tester) async {
+    await pump(tester, form: PageSecretForm.key);
+    const pasted = "-----BEGIN TEST KEY-----\nZmFrZQ==\n-----END TEST KEY-----\n";
+
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), pasted);
+
+    verify(() => cubit.setSecretKey(questionId: "q", key: pasted)).called(1);
+    expect(
+      drawn(tester, "question-page-secret-key-q"),
+      "${"•" * 24}\n${"•" * 8}\n${"•" * 22}\n",
+    );
   });
 
   testWidgets("a login sends its username and password together, the password masked", (tester) async {
@@ -89,6 +132,167 @@ void main() {
     await tester.enterText(find.byKey(const Key("question-page-secret-username-q")), "ana");
     await tester.enterText(find.byKey(const Key("question-page-secret-password-q")), "pw");
     verify(() => cubit.setSecretLogin(questionId: "q", username: "ana", password: "pw")).called(1);
+  });
+
+  testWidgets("a hidden key offers no copy or cut, even to accessibility actions; shown, it does", (tester) async {
+    final copied = mockClipboard(tester, text: null);
+    final semantics = tester.ensureSemantics();
+    await pump(tester, form: PageSecretForm.key);
+    const secret = "TEST_ONE=1\nTEST_TWO=2";
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), secret);
+    final controller = field(tester, "question-page-secret-key-q").controller;
+
+    Future<void> selectAllAnd(SemanticsAction action) async {
+      controller?.selection = const TextSelection(baseOffset: 0, extentOffset: secret.length);
+      await tester.pump();
+      final node = tester.getSemantics(find.byType(EditableText));
+      node.owner?.performAction(node.id, action);
+      await tester.pump();
+    }
+
+    await selectAllAnd(SemanticsAction.copy);
+    await selectAllAnd(SemanticsAction.cut);
+    expect(copied, isEmpty);
+    expect(controller?.text, secret);
+
+    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.pump();
+    await selectAllAnd(SemanticsAction.copy);
+    expect(copied, [
+      {"text": secret},
+    ]);
+    semantics.dispose();
+  });
+
+  group("a paste over a hidden key replaces it whole", () {
+    const pasted = "NEW_ONE=1\nNEW_TWO=2";
+
+    testWidgets("from the keyboard shortcut", (tester) async {
+      mockClipboard(tester, text: pasted);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, pasted);
+      verify(() => cubit.setSecretKey(questionId: "q", key: pasted)).called(1);
+    });
+
+    testWidgets("from the toolbar's Paste", (tester) async {
+      mockClipboard(tester, text: pasted);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+
+      await tester.longPress(find.byKey(const Key("question-page-secret-key-q")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Paste"));
+      await tester.pumpAndSettle();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, pasted);
+      verify(() => cubit.setSecretKey(questionId: "q", key: pasted)).called(1);
+    });
+  });
+
+  group("a paste changes nothing", () {
+    const pasted = "NEW_ONE=1";
+
+    Future<void> pasteShortcut(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pump();
+    }
+
+    testWidgets("in a field that can't be edited", (tester) async {
+      mockClipboard(tester, text: pasted);
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      await tester.tap(find.byKey(const Key("question-page-secret-key-q")));
+      await tester.pump();
+
+      await pasteShortcut(tester);
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(
+        () => cubit.setSecretKey(
+          questionId: any(named: "questionId"),
+          key: any(named: "key"),
+        ),
+      );
+    });
+
+    testWidgets("when the field closes while the clipboard is read", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
+    });
+
+    testWidgets("when it ends after a failed send gave the draft back", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      await pump(
+        tester,
+        form: PageSecretForm.key,
+        answer: const PageAnswer(
+          questionId: "q",
+          value: PageSecretKeyAnswer(key: "OLD_VALUE"),
+          note: null,
+        ),
+      );
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, "OLD_VALUE");
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
+    });
+
+    testWidgets("when it ends after a clear", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await tester.tap(find.byKey(const Key("question-page-secret-clear")));
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
+    });
+  });
+
+  testWidgets("clear empties a key and its draft, and shows only while there is a value", (tester) async {
+    await pump(tester, form: PageSecretForm.key);
+    expect(find.byKey(const Key("question-page-secret-clear")), findsNothing);
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+    await tester.pump();
+
+    expect(find.bySemanticsLabel("Clear"), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key("question-page-secret-clear"))).height, greaterThanOrEqualTo(44));
+    await tester.tap(find.byKey(const Key("question-page-secret-clear")));
+    await tester.pump();
+
+    expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+    verify(() => cubit.setSecretKey(questionId: "q", key: "")).called(1);
+    expect(find.byKey(const Key("question-page-secret-clear")), findsNothing);
   });
 
   testWidgets("an answered secret question says it was provided, without fields", (tester) async {
@@ -114,10 +318,19 @@ void main() {
 
     await pump(tester, form: PageSecretForm.key, enabled: false);
 
-    final key = field(tester, "question-page-secret-key-q");
-    expect(key.controller?.text, isEmpty);
-    expect(key.obscureText, isTrue);
+    expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
     expect(find.byKey(const Key("question-page-secret-eye")), findsNothing);
+
+    await pump(
+      tester,
+      form: PageSecretForm.key,
+      answer: const PageAnswer(
+        questionId: "q",
+        value: PageSecretKeyAnswer(key: "sk-1"),
+        note: null,
+      ),
+    );
+    expect(drawn(tester, "question-page-secret-key-q"), "••••");
   });
 
   testWidgets("a failed send gives the fields back their draft", (tester) async {

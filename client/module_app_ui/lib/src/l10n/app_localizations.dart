@@ -7492,6 +7492,12 @@ abstract class AppLocalizations {
   /// **'Hide'**
   String get questionPageSecretHide;
 
+  /// No description provided for @questionPageSecretClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get questionPageSecretClear;
+
   /// No description provided for @questionPageSecretEphemeralHelper.
   ///
   /// In en, this message translates to:

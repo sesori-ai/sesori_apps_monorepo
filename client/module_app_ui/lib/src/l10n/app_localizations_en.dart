@@ -4367,6 +4367,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSecretHide => 'Hide';
 
   @override
+  String get questionPageSecretClear => 'Clear';
+
+  @override
   String get questionPageSecretEphemeralHelper =>
       'Goes only to your computer and is kept in its memory for a day at most. Never saved or shown in the chat.';
 
