@@ -11,13 +11,38 @@ class const SecretOutputMasker() {
   /// username is not a secret, so only its password and its HTTP Basic
   /// credentials are hidden.
   /// A form is also found wrapped over several lines, as `base64` prints
-  /// long values.
+  /// long values: line breaks are left out of the search, and a form found
+  /// across them is hidden with the breaks inside it.
+  ///
+  /// No RegExp: one built from a secret of a few KB overflows the matcher's
+  /// stack.
   String mask({required String text, required SecretValue value}) {
-    var masked = text;
+    final unwrapped = _Unwrapped.of(text: text);
+    final spans = <({int start, int end})>[];
     for (final form in forms(value: value)) {
-      masked = masked.replaceAll(_wrapped(form: form), hidden);
+      final needle = _Unwrapped.of(text: form).text;
+      if (needle.isEmpty) continue;
+      for (var at = unwrapped.text.indexOf(needle); at >= 0; at = unwrapped.text.indexOf(needle, at + 1)) {
+        spans.add(unwrapped.span(start: at, length: needle.length));
+      }
     }
-    return masked;
+    if (spans.isEmpty) return text;
+    spans.sort((a, b) => a.start.compareTo(b.start));
+    final masked = StringBuffer();
+    // The end of the text hidden so far; an overlapping span only extends it.
+    var hiddenEnd = 0;
+    for (final span in spans) {
+      if (span.start < hiddenEnd) {
+        if (span.end > hiddenEnd) hiddenEnd = span.end;
+        continue;
+      }
+      masked
+        ..write(text.substring(hiddenEnd, span.start))
+        ..write(hidden);
+      hiddenEnd = span.end;
+    }
+    masked.write(text.substring(hiddenEnd));
+    return masked.toString();
   }
 
   /// [text] masked as [mask] does, for a text cut off after its end: once
@@ -31,9 +56,6 @@ class const SecretOutputMasker() {
     final tail = all.isEmpty ? 0 : all.first.length * 2 - 1;
     return masked.substring(0, masked.length > tail ? masked.length - tail : 0);
   }
-
-  /// [form] with a line break allowed between any two of its characters.
-  static RegExp _wrapped({required String form}) => RegExp(form.split("").map(RegExp.escape).join(r"(?:\r?\n)?"));
 
   /// Each form of [value] to hide, longest first, so a longer form is hidden
   /// whole before a shorter one inside it.
@@ -112,4 +134,33 @@ class const SecretOutputMasker() {
             codec.encode(bytes.sublist(offset, offset + (bytes.length - offset) ~/ 3 * 3)),
     }..removeWhere((core) => core.length < _minCoreLength);
   }
+}
+
+/// A text without its line breaks, with where each of its characters stands
+/// in the original text.
+final class const _Unwrapped._({
+  required final String text,
+
+  /// The index in the original text of each character of [text].
+  required final List<int> _origins,
+}) {
+  static const int _carriageReturn = 0x0D;
+  static const int _lineFeed = 0x0A;
+
+  static _Unwrapped of({required String text}) {
+    final kept = StringBuffer();
+    final origins = <int>[];
+    for (var index = 0; index < text.length; index++) {
+      final unit = text.codeUnitAt(index);
+      if (unit == _carriageReturn || unit == _lineFeed) continue;
+      kept.writeCharCode(unit);
+      origins.add(index);
+    }
+    return _Unwrapped._(text: kept.toString(), origins: origins);
+  }
+
+  /// Where the [length] characters at [start] of [text] stand in the
+  /// original text, line breaks between them included.
+  ({int start, int end}) span({required int start, required int length}) =>
+      (start: _origins[start], end: _origins[start + length - 1] + 1);
 }
