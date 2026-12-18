@@ -1203,6 +1203,56 @@ String toString() {
 
 
 /// @nodoc
+mixin _$UpdateAgentArguments {
+
+@JsonKey(name: "agent_id") String get agentId; String? get name; String? get label;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UpdateAgentArguments;
+  return 'UpdateAgentArguments(agentId: ${_this.agentId}, name: ${_this.name}, label: ${_this.label})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UpdateAgentArguments implements UpdateAgentArguments {
+  const _UpdateAgentArguments({@JsonKey(name: "agent_id") required this.agentId, required this.name, required this.label});
+  factory _UpdateAgentArguments.fromJson(Map<String, dynamic> json) => _$UpdateAgentArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override final  String? name;
+@override final  String? label;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UpdateAgentArguments(agentId: $agentId, name: $name, label: $label)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$CreateWorktreeArguments {
 
  String? get folder; String get branch; String? get base;

@@ -512,6 +512,7 @@ void main() {
           "list_harnesses",
           "create_agent",
           "list_agents",
+          "update_agent",
           "set_agent_model",
           "pause_agent",
           "resume_agent",

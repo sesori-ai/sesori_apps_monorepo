@@ -311,6 +311,18 @@ sealed class AgentIdArguments with _$AgentIdArguments {
   factory fromJson(Map<String, dynamic> json) => _$AgentIdArgumentsFromJson(json);
 }
 
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class UpdateAgentArguments with _$UpdateAgentArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "agent_id") required String agentId,
+    required String? name,
+    required String? label,
+  }) = _UpdateAgentArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$UpdateAgentArgumentsFromJson(json);
+}
+
 /// `folder` is an absolute path; `base` a git ref.
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class CreateWorktreeArguments with _$CreateWorktreeArguments {

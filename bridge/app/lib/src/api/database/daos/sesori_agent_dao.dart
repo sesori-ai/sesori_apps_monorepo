@@ -116,6 +116,13 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     );
   }
 
+  /// Sets the name and label of the agent [id]; a null one keeps its value.
+  Future<void> updateNameAndLabel({required String id, required String? name, required String? label}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      SesoriAgentsTableCompanion(name: Value.absentIfNull(name), label: Value.absentIfNull(label)),
+    );
+  }
+
   /// Sets or, with both null, clears the pause of the agent [id]. A pause
   /// never replaces another, so of two callers racing to pause, the first
   /// one's pause holds.

@@ -204,6 +204,21 @@ class SesoriAgentRepository._({
     return members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
   }
 
+  /// Sets the name and label of the agent [agentId], leaving a null one as it
+  /// is, and answers the agent as it is now; null once it was retired. Runs
+  /// [beforeWrite] first in the same transaction, so a check it makes holds
+  /// for the write.
+  Future<SesoriAgent?> updateNameAndLabel({
+    required String agentId,
+    required String? name,
+    required String? label,
+    required Future<void> Function() beforeWrite,
+  }) => _dao.transaction(() async {
+    await beforeWrite();
+    await _dao.updateNameAndLabel(id: agentId, name: name, label: label);
+    return await agentById(agentId: agentId);
+  });
+
   /// Pauses the agent [agentId] unless it is paused already, or with a null
   /// [pause] resumes it. Answers the pause that holds now.
   Future<SesoriAgentPause?> setPause({required String agentId, required SesoriAgentPause? pause}) async {

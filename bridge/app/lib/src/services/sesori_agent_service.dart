@@ -645,6 +645,33 @@ class SesoriAgentService({
     return agent;
   }
 
+  /// Renames the agent [agentId] of the caller's profile to [name] and sets
+  /// its label to [label]; a null one stays as it is. Answers the agent as it
+  /// is now.
+  Future<SesoriAgent> updateAgent({
+    required SesoriToolCaller caller,
+    required String agentId,
+    required String? name,
+    required String? label,
+  }) async {
+    final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    final newName = name == null ? null : _checkedName(name: name);
+    final newLabel = label == null ? null : _checkedLabel(label: label);
+    return await _agents.updateNameAndLabel(
+          agentId: agent.id,
+          name: newName,
+          label: newLabel,
+          // In the write's transaction, so of two renames racing to one name
+          // only the first gets it.
+          beforeWrite: () async {
+            if (newName != null) {
+              await _requireFreeName(profileId: agent.profileId, name: newName, exceptAgentId: agent.id);
+            }
+          },
+        ) ??
+        (throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.unknownAgent));
+  }
+
   /// Pauses the agent [agentId] of the caller's profile with [reason] and
   /// stops its running turn. An agent already paused keeps its first pause,
   /// which this returns with the agent as it was and whether the turn
@@ -1867,29 +1894,46 @@ class SesoriAgentService({
     required String role,
     required String? label,
   }) async {
-    final trimmedName = name.trim();
+    final checkedName = _checkedName(name: name);
+    final checkedLabel = _checkedLabel(label: label);
     final instructions = role.trim();
-    final trimmedLabel = label?.trim();
-    if (trimmedName.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankName);
-    if (trimmedName.length > maxNameLength) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTooLong);
-    }
-    if (trimmedLabel != null && trimmedLabel.length > maxLabelLength) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.labelTooLong);
-    }
     if (instructions.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankRole);
     if (!LearningRepository.instructionsFit(text: instructions)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.roleTooLong);
     }
+    await _requireFreeName(profileId: profileId, name: checkedName, exceptAgentId: null);
+    return (name: checkedName, label: checkedLabel, instructions: instructions);
+  }
+
+  /// [name] trimmed, once it is neither blank nor too long.
+  String _checkedName({required String name}) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankName);
+    if (trimmed.length > maxNameLength) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTooLong);
+    return trimmed;
+  }
+
+  /// [label] trimmed, null when blank, once it is not too long.
+  String? _checkedLabel({required String? label}) {
+    final trimmed = label?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    if (trimmed.length > maxLabelLength) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.labelTooLong);
+    }
+    return trimmed;
+  }
+
+  /// Refuses [name] when a member of [profileId] other than [exceptAgentId]
+  /// has it, in any case.
+  Future<void> _requireFreeName({
+    required String profileId,
+    required String name,
+    required String? exceptAgentId,
+  }) async {
     final members = await _agents.membersOfProfile(profileId: profileId);
-    if (members.any((member) => member.name.toLowerCase() == trimmedName.toLowerCase())) {
+    if (members.any((member) => member.id != exceptAgentId && member.name.toLowerCase() == name.toLowerCase())) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTaken);
     }
-    return (
-      name: trimmedName,
-      label: trimmedLabel == null || trimmedLabel.isEmpty ? null : trimmedLabel,
-      instructions: instructions,
-    );
   }
 
   /// The harness [pluginId], once it can run an agent now.

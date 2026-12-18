@@ -81,6 +81,29 @@ enum AgentTool({
         "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
     inputSchema: _noArguments,
   ),
+  updateAgent(
+    wireName: "update_agent",
+    readOnly: false,
+    description:
+        "Rename an agent of your profile, change its label, or both; leave out what stays. The user sees the change "
+        "once your turn ends. Find ids with list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+        "name": {
+          "type": "string",
+          "description": "Its new short name, unique in your profile, in up to 40 characters.",
+        },
+        "label": {
+          "type": "string",
+          "description": "Its new short tag beside the name, in up to 40 characters.",
+        },
+      },
+      "required": ["agent_id"],
+      "additionalProperties": false,
+    },
+  ),
   setAgentModel(
     wireName: "set_agent_model",
     readOnly: false,

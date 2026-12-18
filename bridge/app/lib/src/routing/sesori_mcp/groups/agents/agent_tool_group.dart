@@ -144,6 +144,13 @@ class AgentToolGroup({
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";
         return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
+      case AgentTool.updateAgent:
+        final args = _arguments.parse(json: arguments, fromJson: UpdateAgentArguments.fromJson);
+        final name = optionalToolText(value: args.name);
+        final label = optionalToolText(value: args.label);
+        if (name == null && label == null) throw const InvalidToolArguments(reason: "Give name, label or both.");
+        final agent = await _agents.updateAgent(caller: caller, agentId: args.agentId, name: name, label: label);
+        return "Updated the agent:\n${_agentLine(agent: agent)}";
       case AgentTool.setAgentModel:
         final args = _arguments.parse(json: arguments, fromJson: SetAgentModelArguments.fromJson);
         final model = promptModelArgument(text: optionalToolText(value: args.model));
