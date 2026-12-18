@@ -36,6 +36,7 @@ import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
 import "secret_run_service.dart";
+import "secret_service.dart";
 import "sesori_agent_account_choice.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
@@ -229,6 +230,7 @@ class SesoriAgentService({
   required final DutyRepository _duties,
   required final DutyStateRepository _dutyStates,
   required final SecretRunService _secretRuns,
+  required final SecretService _secrets,
   required final SesoriProfileRepository _profiles,
   required final PromptUploadRepository _pageImages,
   required final InboxService _inbox,
@@ -936,15 +938,18 @@ class SesoriAgentService({
             pluginId: pluginId,
             movedImagePath: ({required path}) => images[path] ?? path,
           );
+          // The secrets it was given follow it, so it can still run with them.
+          await _secrets.moveReceiver(from: agent.sessionId, to: sessionId);
         } on Object {
           await _pageImages.moveBack(moved: images);
           rethrow;
         }
       },
     );
-    // Only once the move committed: a rolled-back one leaves the roles and
-    // pull request watches where they were.
+    // Only once the move committed: a rolled-back one leaves the roles, pull
+    // request watches and secrets where they were.
     _agents.publishSessionMove(agent: agent, sessionId: session.id);
+    _secrets.publishReceiverMove(from: agent.sessionId, to: session.id);
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     await _letGoOfOldSession(agent: agent);
     final moved =

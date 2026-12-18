@@ -33,6 +33,13 @@ class PersistentSecretDao({required AppDatabase database})
     );
   }
 
+  /// Sets only the sessions that may use the secret [id].
+  Future<void> setReceivers({required String id, required Set<String> receiverSessionIds}) async {
+    await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
+      PersistentSecretsTableCompanion(receiverSessionIds: Value(receiverSessionIds)),
+    );
+  }
+
   Future<void> deleteSecret({required String id}) async {
     await (delete(persistentSecretsTable)..where((table) => table.id.equals(id))).go();
   }

@@ -59,6 +59,18 @@ final class const StoredSecret({
     alwaysAllowed: alwaysAllowed,
     lastUsedAt: lastUsedAt,
   );
+
+  /// This secret with the session [from] among its receivers replaced by [to].
+  StoredSecret withReceiverMoved({required String from, required String to}) => StoredSecret(
+    id: id,
+    value: value,
+    title: title,
+    retention: retention,
+    receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
+    receivedAt: receivedAt,
+    alwaysAllowed: alwaysAllowed,
+    lastUsedAt: lastUsedAt,
+  );
 }
 
 /// A persistent secret this computer's secret store could not give back on
@@ -68,4 +80,16 @@ final class const LockedSecret({
   required final String id,
   required final String title,
   required final Set<String> receiverSessionIds,
-});
+}) {
+  /// This secret with the session [from] among its receivers replaced by [to].
+  LockedSecret withReceiverMoved({required String from, required String to}) => LockedSecret(
+    id: id,
+    title: title,
+    receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
+  );
+}
+
+/// [receivers] with the session [from] replaced by [to].
+Set<String> movedReceivers({required Set<String> receivers, required String from, required String to}) => {
+  for (final id in receivers) id == from ? to : id,
+};

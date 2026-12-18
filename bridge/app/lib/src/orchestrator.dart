@@ -1414,6 +1414,7 @@ class Orchestrator({
       duties: dutyRepository,
       dutyStates: dutyStateRepository,
       secretRuns: secretRunService,
+      secrets: secretService,
       profiles: _sesoriProfiles,
       pageImages: pageImageRepository,
       inbox: inboxService,

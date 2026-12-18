@@ -25,9 +25,11 @@ import "package:sesori_bridge/src/repositories/harness_handoff_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
+import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/session_abort_result.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
@@ -35,6 +37,7 @@ import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/provider_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
@@ -147,6 +150,8 @@ void main() {
   late InboxService inbox;
   late DutyStateRepository dutyStates;
   late _SecretRuns secretRuns;
+  late TestSecrets secrets;
+  late FakeOsSecretStorageApi secretStorage;
   late SessionRepository sessionRepository;
   late String profileA;
   late String profileB;
@@ -296,7 +301,9 @@ void main() {
     wakeUps = _WakeUps();
     continuations = _Continuations();
     sends = _Sends();
-    final secretService = await loadTestSecretService(database: db);
+    secretStorage = FakeOsSecretStorageApi(available: true);
+    secrets = await loadTestSecrets(database: db, storage: secretStorage);
+    final secretService = secrets.service;
     inbox = InboxService(
       agents: agents,
       profiles: profiles,
@@ -331,6 +338,7 @@ void main() {
       duties: duties,
       dutyStates: dutyStates,
       secretRuns: secretRuns,
+      secrets: secretService,
       profiles: profiles,
       pageImages: pageImages,
       inbox: inbox,
@@ -1497,6 +1505,107 @@ void main() {
       );
       expect(notice.notice.guidance, contains("They shipped the fix."));
       expect(handoffs.calls.single.previousSessionId, oldSessionId);
+    });
+
+    group("the secrets it was given", () {
+      late SesoriAgent agent;
+      late _SecretCommands commands;
+      late SecretRunService runs;
+
+      StoredSecret secret({required String id, required PageSecretRetention retention, required bool alwaysAllowed}) =>
+          StoredSecret(
+            id: id,
+            value: const SecretKeyValue(key: "k-123"),
+            title: "Shop key",
+            retention: retention,
+            receiverSessionIds: {agent.sessionId, "orchestrator-a"},
+            receivedAt: DateTime.utc(2026),
+            alwaysAllowed: alwaysAllowed,
+            lastUsedAt: null,
+          );
+
+      setUp(() async {
+        agent = await createAgent(name: "Reviewer");
+        await secrets.save(
+          secret: secret(id: "sec-p", retention: PageSecretRetention.persistent, alwaysAllowed: true),
+        );
+        await secrets.save(
+          secret: secret(id: "sec-e", retention: PageSecretRetention.ephemeral, alwaysAllowed: false),
+        );
+        commands = _SecretCommands();
+        runs = SecretRunService(
+          secrets: secrets.service,
+          commands: commands,
+          inbox: inbox,
+          agents: agents,
+          sessions: sessionRepository,
+          notices: notices,
+        );
+        addTearDown(runs.dispose);
+      });
+
+      test("follow it to the new session, persistent and session-only alike, and leave the old one", () async {
+        await service.changeHarnessForUser(
+          agentId: agent.id,
+          pluginId: "other",
+          accountId: null,
+          model: null,
+          variant: null,
+        );
+        final moved = await agents.agentById(agentId: agent.id) ?? fail("the agent left the roster");
+
+        final caller = SesoriToolCaller(sessionId: moved.sessionId);
+        expect(await runs.run(caller: caller, secretId: "sec-p", command: "deploy"), isA<SecretRunStarted>());
+        await pumpEventQueue();
+        expect(commands.environments, [
+          {"SESORI_SECRET": "k-123"},
+        ]);
+        expect(await runs.run(caller: caller, secretId: "sec-e", command: "deploy"), isA<SecretRunWaiting>());
+        for (final id in ["sec-p", "sec-e"]) {
+          expect(
+            runs.wasGiven(secretId: id, sessionId: moved.sessionId),
+            isTrue,
+            reason: id,
+          );
+          expect(
+            runs.wasGiven(secretId: id, sessionId: agent.sessionId),
+            isFalse,
+            reason: id,
+          );
+          expect(
+            runs.wasGiven(secretId: id, sessionId: "orchestrator-a"),
+            isTrue,
+            reason: id,
+          );
+        }
+        // Stored too, so a restarted bridge still knows.
+        final reloaded = await loadTestPersistentSecrets(database: db, storage: secretStorage);
+        expect(reloaded.find(id: "sec-p")?.receiverSessionIds, {moved.sessionId, "orchestrator-a"});
+      });
+
+      test("stay with the old session when the move fails to store", () async {
+        creation.afterRegister = () async => throw StateError("disk full");
+
+        await expectLater(
+          service.changeHarnessForUser(
+            agentId: agent.id,
+            pluginId: "other",
+            accountId: null,
+            model: null,
+            variant: null,
+          ),
+          throwsA(anything),
+        );
+        for (final id in ["sec-p", "sec-e"]) {
+          expect(
+            runs.wasGiven(secretId: id, sessionId: agent.sessionId),
+            isTrue,
+            reason: id,
+          );
+        }
+        final reloaded = await loadTestPersistentSecrets(database: db, storage: secretStorage);
+        expect(reloaded.find(id: "sec-p")?.receiverSessionIds, {agent.sessionId, "orchestrator-a"});
+      });
     });
 
     test("an agent's messages wait for its hand-off, and a failed summary says so", () async {
@@ -4211,6 +4320,30 @@ class _Continuations() implements SessionContinuationService {
 }
 
 /// Records the duty approvals withdrawn.
+class _SecretCommands() implements SecretCommandRepository {
+  final List<Map<String, String>> environments = [];
+
+  @override
+  Future<SecretCommandResult> run({
+    required String command,
+    required String workingDirectory,
+    required Map<String, String> environment,
+    required Duration timeout,
+    required int captureLimit,
+    required Future<void> stop,
+  }) async {
+    environments.add(environment);
+    return const SecretCommandExited(
+      exitCode: 0,
+      stdout: CapturedOutput(text: "", cut: false),
+      stderr: CapturedOutput(text: "", cut: false),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _SecretRuns() implements SecretRunService {
   final List<String> withdrawn = [];
 

@@ -107,6 +107,43 @@ void main() {
     );
   });
 
+  test("a receiver move gives its secrets, locked ones too, to the new session, stored then in memory", () async {
+    final first = await load();
+    await first.save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    final other = StoredSecret(
+      id: "other",
+      value: const SecretKeyValue(key: "sk-2"),
+      title: "Secret other",
+      retention: PageSecretRetention.persistent,
+      receiverSessionIds: {"ses-b"},
+      receivedAt: DateTime.utc(2026, 12, 1),
+      alwaysAllowed: false,
+      lastUsedAt: null,
+    );
+    await first.save(secret: other);
+
+    await first.moveReceiver(from: "ses-a", to: "ses-c");
+    expect(first.find(id: "key")?.receiverSessionIds, {"ses-a", "ses-b"}, reason: "memory waits for the publish");
+    first.publishReceiverMove(from: "ses-a", to: "ses-c");
+
+    expect(first.find(id: "key")?.receiverSessionIds, {"ses-c", "ses-b"});
+    expect(_fields(first.find(id: "other")), _fields(other), reason: "a secret ses-a never received stays");
+    expect((await load()).find(id: "key")?.receiverSessionIds, {"ses-c", "ses-b"});
+
+    storage.available = false;
+    final locked = await load();
+    await locked.moveReceiver(from: "ses-c", to: "ses-d");
+    locked.publishReceiverMove(from: "ses-c", to: "ses-d");
+
+    expect(locked.findLocked(id: "key")?.receiverSessionIds, {"ses-d", "ses-b"});
+    expect((await load()).findLocked(id: "key")?.receiverSessionIds, {"ses-d", "ses-b"});
+  });
+
   test("a value the store refuses to read stays locked, and its row stays", () async {
     await (await load()).save(
       secret: _secret(
