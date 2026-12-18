@@ -80,10 +80,9 @@ class SesoriSettingsCubit({
   int _agentLoads = 0;
   int _aiLoads = 0;
 
-  /// Counts model changes the bridge confirmed, the last one kept, so a read
-  /// of Sesori's session that one overtook shows it.
-  int _modelChanges = 0;
-  ({String sessionId, AgentModel? model})? _lastModelChange;
+  /// The read of Sesori's session on its way, if any. A change to that
+  /// session meanwhile makes it stale, so it is read again.
+  int? _aiRead;
 
   this : super(const SesoriSettingsState.closed()) {
     // The open profile is known now, so the first frame already shows it.
@@ -130,8 +129,8 @@ class SesoriSettingsCubit({
     final orchestrator = _orchestratorIn(sessionId: sessionId);
     if (orchestrator == null) return false;
     switch (await _agentsService.setModel(agentId: orchestrator.agentId, model: model)) {
-      case SuccessResponse(data: final applied):
-        _modelChanged(sessionId: sessionId, model: applied);
+      // The model comes back as the session's prompt defaults event.
+      case SuccessResponse():
         return true;
       case ErrorResponse(:final error):
         logw("Could not set the model of Sesori ${orchestrator.agentId}", error);
@@ -150,11 +149,8 @@ class SesoriSettingsCubit({
     _switchingAccount = true;
     try {
       switch (await _agentsService.setAccount(agentId: orchestrator.agentId, accountId: accountId)) {
-        case AgentAccountSwitched(:final session):
-          _updateAi(
-            sessionId: sessionId,
-            update: (ai) => ai.copyWith(accountId: session.accountId),
-          );
+        // The account comes back as the session's update event.
+        case AgentAccountSwitched():
           return AgentAccountSwitchOutcome.done;
         case AgentAccountSwitchNotDone(:final outcome):
           return outcome;
@@ -360,20 +356,16 @@ class SesoriSettingsCubit({
       _emitOpen();
       return;
     }
-    final modelChangesBefore = _modelChanges;
+    _aiRead = load;
     final result = await _agentsService.loadOrchestratorAi(
       orchestrator: orchestrator,
       harnesses: sesori.eligibleHarnesses,
     );
+    // Only the newest read lands.
     if (isClosed || load != _aiLoads) return;
+    _aiRead = null;
     switch (result) {
-      case SuccessResponse(data: final read):
-        // A model change that arrived during the read is newer than it.
-        final ai = switch (_lastModelChange) {
-          (:final sessionId, :final model) when _modelChanges != modelChangesBefore && sessionId == read.sessionId =>
-            read.copyWith(model: model),
-          _ => read,
-        };
+      case SuccessResponse(data: final ai):
         _ai = SesoriSettingsAi.loaded(ai: ai, harnesses: _sesori?.eligibleHarnesses ?? sesori.eligibleHarnesses);
       case ErrorResponse(:final error):
         logw("Could not load what Sesori ${orchestrator.agentId} runs on", error);
@@ -382,45 +374,26 @@ class SesoriSettingsCubit({
     _emitOpen();
   }
 
-  /// Shows a change of Sesori's AI the bridge confirmed for [sessionId], when
-  /// that is still the chat shown.
-  void _updateAi({
-    required String sessionId,
-    required SesoriOrchestratorAi Function(SesoriOrchestratorAi ai) update,
-  }) {
+  /// Follows every change to Sesori's chat, made here, in its composer or on
+  /// another device: its model and its account. Other chats' changes are not
+  /// Sesori's. A change during a read of the session makes the read stale,
+  /// so the session is read again.
+  void _onSessionEvent(SseEvent event) {
+    final sessionId = _profile?.orchestrator?.sessionId;
+    if (sessionId == null) return;
+    final SesoriOrchestratorAi Function(SesoriOrchestratorAi ai) update;
+    switch (event.data) {
+      case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults) when sessionID == sessionId:
+        update = (ai) => ai.copyWith(model: promptDefaults.model);
+      case SesoriSessionUpdated(:final info) when info.id == sessionId:
+        update = (ai) => ai.copyWith(accountId: info.accountId);
+      default:
+        return;
+    }
+    if (_aiRead == _aiLoads) return unawaited(_loadAi());
     if (_ai case SesoriSettingsAiLoaded(:final ai, :final harnesses) when ai.sessionId == sessionId) {
       _ai = SesoriSettingsAi.loaded(ai: update(ai), harnesses: harnesses);
       _emitOpen();
-    }
-  }
-
-  /// Shows a model the bridge confirmed for [sessionId], and keeps it for a
-  /// read of that session already on its way.
-  void _modelChanged({required String sessionId, required AgentModel? model}) {
-    _modelChanges++;
-    _lastModelChange = (sessionId: sessionId, model: model);
-    _updateAi(
-      sessionId: sessionId,
-      update: (ai) => ai.copyWith(model: model),
-    );
-  }
-
-  /// Follows changes made to Sesori's chat elsewhere, such as in its
-  /// composer or on another device. Other chats' changes are not Sesori's.
-  void _onSessionEvent(SseEvent event) {
-    final sesoriSessionId = _profile?.orchestrator?.sessionId;
-    if (sesoriSessionId == null) return;
-    switch (event.data) {
-      case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
-          when sessionID == sesoriSessionId:
-        _modelChanged(sessionId: sessionID, model: promptDefaults.model);
-      case SesoriSessionUpdated(:final info) when info.id == sesoriSessionId:
-        _updateAi(
-          sessionId: info.id,
-          update: (ai) => ai.copyWith(accountId: info.accountId),
-        );
-      default:
-        return;
     }
   }
 

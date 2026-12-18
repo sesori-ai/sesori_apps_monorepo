@@ -242,7 +242,8 @@ void main() {
       await pumpEventQueue();
 
       expect(await cubit.setModel(sessionId: "sesori-session", model: sonnet), isTrue);
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
+      // The row shows it once the session's event says so, not from the save.
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, opus);
     });
 
     test("a harness switch reloads Sesori and then shows its new chat", () async {
@@ -287,85 +288,66 @@ void main() {
       ),
     );
 
-    test("a model set in Sesori's chat while its session is read still shows", () async {
-      final read = Completer<ApiResponse<Session>>();
-      when(() => sessionRepository.getSession(sessionId: "sesori-session")).thenAnswer((_) => read.future);
-      final cubit = createCubit();
-      await pumpEventQueue();
+    test(
+      "a change to Sesori's chat during a read reads it again; only Sesori's chat and its newest read count",
+      () async {
+        final firstRead = Completer<ApiResponse<Session>>();
+        final reads = [
+          firstRead.future,
+          Future.value(
+            ApiResponse.success(
+              testSession(id: "sesori-session", pluginId: "claude").copyWith(
+                accountId: "work",
+                promptDefaults: const SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
+              ),
+            ),
+          ),
+        ];
+        // Every read after the first finds the session as it is now.
+        when(
+          () => sessionRepository.getSession(sessionId: "sesori-session"),
+        ).thenAnswer((_) => reads.length > 1 ? reads.removeAt(0) : reads.single);
+        final save = Completer<ApiResponse<SessionPromptDefaults>>();
+        when(() => agentsRepository.setModel(agentId: "sesori", model: opus)).thenAnswer((_) => save.future);
+        final cubit = createCubit();
+        await pumpEventQueue();
+        final saving = cubit.setModel(sessionId: "sesori-session", model: opus);
 
-      events.add(
-        SseEvent(
-          data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+        // While the first read is out: Sesori's model and account change, and
+        // another chat changes too.
+        for (final data in [
+          const SesoriSseEvent.sessionPromptDefaultsChanged(
             sessionID: "sesori-session",
             promptDefaults: SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
           ),
-        ),
-      );
-      // Another chat's change, which arrives last, is not Sesori's.
-      events.add(
-        SseEvent(
-          data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+          SesoriSseEvent.sessionUpdated(
+            info: testSession(id: "sesori-session", pluginId: "claude").copyWith(accountId: "work"),
+          ),
+          const SesoriSseEvent.sessionPromptDefaultsChanged(
             sessionID: "other-chat",
             promptDefaults: SessionPromptDefaults(agent: null, model: opus, fastMode: false),
           ),
-        ),
-      );
-      await pumpEventQueue();
-      read.complete(
-        ApiResponse.success(
-          testSession(id: "sesori-session", pluginId: "claude").copyWith(
-            accountId: null,
-            promptDefaults: const SessionPromptDefaults(agent: null, model: opus, fastMode: false),
+        ]) {
+          events.add(SseEvent(data: data));
+        }
+        await pumpEventQueue();
+        // The older save and the older read answer last.
+        save.complete(ApiResponse.success(const SessionPromptDefaults(agent: null, model: opus, fastMode: false)));
+        expect(await saving, isTrue);
+        firstRead.complete(
+          ApiResponse.success(
+            testSession(id: "sesori-session", pluginId: "claude").copyWith(
+              accountId: null,
+              promptDefaults: const SessionPromptDefaults(agent: null, model: opus, fastMode: false),
+            ),
           ),
-        ),
-      );
-      await pumpEventQueue();
+        );
+        await pumpEventQueue();
 
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
-    });
-
-    test("follows an account set for Sesori's chat elsewhere, and not another chat's", () async {
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      events.add(
-        SseEvent(
-          data: SesoriSseEvent.sessionUpdated(
-            info: testSession(id: "other-chat", pluginId: "claude").copyWith(accountId: "personal"),
-          ),
-        ),
-      );
-      await pumpEventQueue();
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.accountId, isNull);
-
-      events.add(
-        SseEvent(
-          data: SesoriSseEvent.sessionUpdated(
-            info: testSession(id: "sesori-session", pluginId: "claude").copyWith(accountId: "work"),
-          ),
-        ),
-      );
-      await pumpEventQueue();
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.accountId, "work");
-    });
-
-    test("a save that answers after Sesori moved leaves its new chat alone", () async {
-      final saved = Completer<ApiResponse<SessionPromptDefaults>>();
-      when(() => agentsRepository.setModel(agentId: "sesori", model: sonnet)).thenAnswer((_) => saved.future);
-      stubSession(sessionId: "sesori-moved", pluginId: "codex", model: null);
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      final save = cubit.setModel(sessionId: "sesori-session", model: sonnet);
-      computer.add(moved());
-      await pumpEventQueue();
-      saved.complete(ApiResponse.success(const SessionPromptDefaults(agent: null, model: sonnet, fastMode: false)));
-      expect(await save, isTrue);
-      await pumpEventQueue();
-
-      final ai = ((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai;
-      expect((ai.sessionId, ai.pluginId, ai.model), ("sesori-moved", "codex", null));
-    });
+        final ai = ((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai;
+        expect((ai.model, ai.accountId), (sonnet, "work"));
+      },
+    );
 
     test("a sheet left open on Sesori's earlier chat changes nothing", () async {
       stubSession(sessionId: "sesori-moved", pluginId: "codex", model: null);
