@@ -717,20 +717,30 @@ class const _AccountActionsMenu({
     placement: PregoMenuPlacement.belowRightAligned,
     menuWidth: 220,
     entriesBuilder: entriesBuilder,
-    triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
-      key: actionsKey,
-      leadingIcon: TablerRegular.dots,
-      semanticLabel: context.loc.harnessAccountsActions(label),
-      showsTooltip: true,
-      hierarchy: PregoButtonsSolidHierarchy.tertiary,
-      size: PregoButtonsSolidSize.sm,
-      onPressed: openMenu,
+    // The button keeps its compact look; the padding around it answers taps
+    // too, for a 44 pt touch target.
+    triggerBuilder: (context, openMenu) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: openMenu,
+      child: Padding(
+        padding: const EdgeInsets.all(_touchTargetInset),
+        child: PregoButtonsSolid.iconOnly(
+          key: actionsKey,
+          leadingIcon: TablerRegular.dots,
+          semanticLabel: context.loc.harnessAccountsActions(label),
+          showsTooltip: true,
+          hierarchy: PregoButtonsSolidHierarchy.tertiary,
+          size: PregoButtonsSolidSize.sm,
+          onPressed: openMenu,
+        ),
+      ),
     ),
   );
 }
 
-/// Pads the 36 pt "Finish sign-in" button to a 44 pt touch target.
-const double _finishSignInTouchInset = 4;
+/// Pads the 36 pt "Finish sign-in" and "⋯" buttons of the accounts rows to
+/// 44 pt touch targets.
+const double _touchTargetInset = 4;
 
 /// The trailing end of the row whose login is signing in: "Finish sign-in",
 /// which reopens the sign-in sheet, beside the row's "⋯" menu. While the
@@ -756,7 +766,7 @@ class const _SignInOpenTrailing({
           behavior: HitTestBehavior.opaque,
           onTap: onFinish,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: _finishSignInTouchInset),
+            padding: const EdgeInsets.symmetric(vertical: _touchTargetInset),
             child: PregoButtonsSolid(
               key: Key("harness_finish_sign_in_$keySuffix"),
               label: context.loc.harnessAccountsFinishSignIn,
@@ -766,7 +776,7 @@ class const _SignInOpenTrailing({
             ),
           ),
         ),
-        const SizedBox(width: PregoSpacing.xs),
+        // The "⋯" button's touch padding keeps the gap between the two.
         _AccountActionsMenu(actionsKey: actionsKey, label: label, entriesBuilder: entriesBuilder),
       ],
     );

@@ -1445,6 +1445,39 @@ void main() {
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
     });
 
+    for (final (row, actionsKey, menuItemKey) in [
+      ("the computer's login", "harness_computer_login_actions_codex", "harness_computer_login_sign_in_codex"),
+      ("the signing-in account", "harness_account_actions_work", "harness_rename_work"),
+      ("another account", "harness_account_actions_home", "harness_account_sign_in_home"),
+    ]) {
+      testWidgets("the ⋯ button of $row answers taps across a 44 pt target", (tester) async {
+        phone(tester: tester);
+        await openSignIn(
+          tester: tester,
+          target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+          plugins: [
+            codex.copyWith(
+              managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.signInAgain},
+              accounts: const [
+                HarnessAccountSummary(id: "work", label: "Work", email: null),
+                HarnessAccountSummary(id: "home", label: "Home", email: null),
+              ],
+            ),
+          ],
+        );
+
+        // The padded tap area wraps the compact button.
+        final target = find.ancestor(of: find.byKey(Key(actionsKey)), matching: find.byType(GestureDetector)).first;
+        final size = tester.getSize(target);
+        expect(size.width, inInclusiveRange(44, 48));
+        expect(size.height, inInclusiveRange(44, 48));
+        // A tap near the target's edge, outside the compact button, still opens the menu.
+        await tester.tapAt(tester.getCenter(target) + Offset(0, size.height / 2 - 1));
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key(menuItemKey)), findsOneWidget);
+      });
+    }
+
     for (final (name, failure, message) in [
       (
         "unconfirmed",

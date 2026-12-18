@@ -58,7 +58,7 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
 - One sign-in at a time per harness. While it is open, the login it signs in carries a "Finish sign-in" button on its
   own row, which reopens the sign-in sheet, beside that row's "⋯" menu:
   - An added account's menu offers "Rename" and "Cancel sign-in". The computer's login offers "Cancel sign-in".
-  - "Finish sign-in" looks compact but answers taps across a 44 pt target.
+  - "Finish sign-in" and every row's "⋯" look compact but answer taps across a 44 pt target.
   - While a cancel waits for the bridge, the row shows a spinner. A cancel the bridge did not confirm shows "Cancellation
     was sent, but the response was lost…", a failed one shows its reason, and both reload the state from the bridge.
   - A new account gets its own row, named after the Name field or "New account", until its sign-in completes. Its
