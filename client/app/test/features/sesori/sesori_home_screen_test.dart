@@ -628,6 +628,41 @@ void main() {
     expect(haptics, hasLength(1));
   });
 
+  testWidgets("the connect screen hands over to the first run on one field that never fades", (tester) async {
+    await launch(tester);
+    homeStates.add(
+      const SesoriHomeState.firstRun(
+        eligibleHarnesses: [
+          SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+        ],
+        setup: SesoriFirstRunSetup.idle(),
+      ),
+    );
+    await showConnectScreen(tester);
+    expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
+
+    /// How opaque the field is, through every fade above it.
+    double fieldOpacity() => tester
+        .widgetList<FadeTransition>(
+          find.ancestor(of: find.byType(PregoHaloField), matching: find.byType(FadeTransition)),
+        )
+        .fold(1, (opacity, fade) => opacity * fade.opacity.value);
+
+    await connectComputer(tester);
+    for (
+      var elapsed = Duration.zero;
+      elapsed < const Duration(seconds: 3);
+      elapsed += const Duration(milliseconds: 50)
+    ) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(PregoHaloField), findsOneWidget);
+      expect(fieldOpacity(), 1);
+    }
+    expect(find.byType(ConnectBridgeChecklist), findsNothing);
+    // The same field now carries the first run's ring light.
+    expect(tester.widget<PregoHaloField>(find.byType(PregoHaloField)).presenceAt, isNotNull);
+  });
+
   testWidgets("a first computer registered while still offline is no arrival", (tester) async {
     final haptics = recordHaptics(tester);
     await launch(tester);
@@ -1048,6 +1083,134 @@ void main() {
     }
 
     expect(find.text("harnesses-route"), findsOneWidget);
+  });
+
+  group("hand-off into the chat", () {
+    const firstRun = SesoriHomeState.firstRun(
+      eligibleHarnesses: [
+        SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+      ],
+      setup: SesoriFirstRunSetup.settingUp(pluginId: "codex"),
+    );
+
+    /// Pumps [duration] in short frames, since the ring and field never settle.
+    Future<void> pumpFor(WidgetTester tester, Duration duration) async {
+      for (var elapsed = Duration.zero; elapsed < duration; elapsed += const Duration(milliseconds: 50)) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    PregoHaloField field(WidgetTester tester) => tester.widget(find.byType(PregoHaloField));
+
+    /// How opaque the chat is, through every fade above it.
+    double chatOpacity(WidgetTester tester) => tester
+        .widgetList<FadeTransition>(find.ancestor(of: find.text("the chat"), matching: find.byType(FadeTransition)))
+        .fold(1, (opacity, fade) => opacity * fade.opacity.value);
+
+    Future<void> openFirstRun(WidgetTester tester) async {
+      await tester.pumpWidget(app);
+      homeStates.add(firstRun);
+      await pumpFor(tester, const Duration(milliseconds: 500));
+    }
+
+    testWidgets("the first run lies on Halo's field, with the ring's light where the ring sits", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+      await openFirstRun(tester);
+
+      expect(field(tester).settled, isFalse);
+      final presenceAt = field(tester).presenceAt;
+      final fieldBox = tester.getRect(find.byType(PregoHaloField));
+      final ring = tester.getCenter(find.byType(PregoPresence));
+      expect(presenceAt, isNotNull);
+      expect(presenceAt?.alongSize(fieldBox.size).dy, moreOrLessEquals(ring.dy - fieldBox.top));
+      expect(fieldBox.top, 0);
+    });
+
+    testWidgets("the first chat fades in only as the field settles into its surface colour", (tester) async {
+      await openFirstRun(tester);
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      expect(field(tester).settled, isTrue);
+      // The getting-ready ring fades with the first run, leaving the settling field.
+      await pumpFor(tester, const Duration(milliseconds: 400));
+      expect(find.byType(PregoPresence), findsNothing);
+      expect(chatOpacity(tester), 0);
+
+      await pumpFor(tester, const Duration(milliseconds: 1100));
+      expect(chatOpacity(tester), 1);
+      // The settled field stays under the chat, matching it.
+      expect(field(tester).settled, isTrue);
+
+      // The chat leaves as quickly as any other, taking the field away.
+      homeStates.add(const SesoriHomeState.loadFailed());
+      // 300 ms of fade, plus the frames that take the state in and start it.
+      await pumpFor(tester, const Duration(milliseconds: 450));
+      expect(find.text("the chat"), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(PregoHaloField), findsNothing);
+    });
+
+    testWidgets("the leaving first run's ring keeps its place under its light", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+      await openFirstRun(tester);
+      final ringBefore = tester.getCenter(find.byType(PregoPresence)).dy;
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      // From there it only takes the first run's small slide down as it fades.
+      expect(tester.getCenter(find.byType(PregoPresence)).dy, ringBefore);
+    });
+
+    testWidgets("a tap while the first chat is still invisible does nothing; once it shows, it works", (
+      tester,
+    ) async {
+      await openFirstRun(tester);
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      await pumpFor(tester, const Duration(milliseconds: 400));
+      expect(chatOpacity(tester), 0);
+
+      await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")), warnIfMissed: false);
+      await pumpFor(tester, const Duration(milliseconds: 1200));
+      expect(find.text("the chat").hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")));
+      await pumpFor(tester, const Duration(milliseconds: 500));
+      expect(find.text("the chat").hitTestable(), findsNothing);
+    });
+
+    testWidgets("with reduced motion, the first chat still dissolves in over the settling field", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await openFirstRun(tester);
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(PregoPresence), findsNothing);
+      expect(chatOpacity(tester), 0);
+
+      await tester.pumpAndSettle();
+      expect(chatOpacity(tester), 1);
+      expect(field(tester).settled, isTrue);
+    });
+
+    testWidgets("a chat that opens without a first run has no field", (tester) async {
+      await launch(tester);
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PregoHaloField), findsNothing);
+    });
   });
 }
 
