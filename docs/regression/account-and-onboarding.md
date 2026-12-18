@@ -200,6 +200,8 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   field's, or the splash or sign-in showing the 1.x landscape, logo or tagline, the ring or
   field moving under reduced motion, text entering out of order or replaying on
   rebuild, or a sign-in button ignoring a tap while it fades in.
+- The splash's retry message overlapping the name or tagline in landscape or at
+  large text sizes, or its Retry out of reach.
 - Startup left on the native splash or the logo with no message, or a Retry
   that repeats the same stalled wait, replays a failure without restarting
   setup, or runs storage migration twice.
