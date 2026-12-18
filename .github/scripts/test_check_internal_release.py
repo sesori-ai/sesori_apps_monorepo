@@ -29,7 +29,20 @@ LOST_RUNNER = {"conclusion": "cancelled", "runner_name": None, "steps": []}
 FAILED_STEP = {
     "conclusion": "failure",
     "runner_name": "GitHub Actions 1",
-    "steps": [{"name": "Build", "conclusion": "failure"}],
+    "steps": [{"name": "Build", "conclusion": "failure", "started_at": "2026-12-18T15:46:00Z"}],
+}
+STARTED_THEN_CANCELLED = {
+    "conclusion": "cancelled",
+    "runner_name": "GitHub Actions 2",
+    "steps": [
+        {"name": "Checkout", "conclusion": "success", "started_at": "2026-12-18T15:46:00Z"},
+        {"name": "Upload", "conclusion": "cancelled", "started_at": "2026-12-18T15:50:00Z"},
+    ],
+}
+QUEUED_STEPS = {
+    "conclusion": "cancelled",
+    "runner_name": None,
+    "steps": [{"name": "Set up job", "conclusion": None, "started_at": None}],
 }
 
 
@@ -141,7 +154,7 @@ class InternalReleaseGateTest(unittest.TestCase):
         self.prior_runs(jobs_per_run=[[LOST_RUNNER, FAILED_STEP]])
         output, summary = self.run_gate()
         self.assertEqual(output, "should_release=false\n")
-        self.assertIn("failed step", summary)
+        self.assertIn("started steps", summary)
         self.assertIn("Run workflow", summary)
 
     def test_attempt_without_a_failed_run_is_not_retried(self) -> None:
@@ -152,7 +165,9 @@ class InternalReleaseGateTest(unittest.TestCase):
 
     def test_attempt_that_only_lost_runners_is_retried(self) -> None:
         self.run_gate()
-        self.prior_runs(jobs_per_run=[[LOST_RUNNER, {**LOST_RUNNER, "conclusion": "failure"}]])
+        # A job that succeeded (preflight) started steps too; only unsuccessful jobs count.
+        succeeded = {"conclusion": "success", "steps": [{"conclusion": "success", "started_at": "2026-12-18T15:45:00Z"}]}
+        self.prior_runs(jobs_per_run=[[succeeded, LOST_RUNNER, {**LOST_RUNNER, "conclusion": "failure"}, QUEUED_STEPS]])
         output, summary = self.run_gate()
         self.assertEqual(output, "should_release=true\n")
         self.assertIn("only lost their runners", summary)
@@ -167,6 +182,14 @@ class InternalReleaseGateTest(unittest.TestCase):
         output, summary = self.run_gate()
         self.assertEqual(output, "should_release=false\n")
         self.assertIn("3 failed runs", summary)
+
+    def test_cancelled_job_that_started_steps_is_not_retried(self) -> None:
+        self.run_gate()
+        # Checkout succeeded, then the upload was cancelled: a deployment may have begun.
+        self.prior_runs(jobs_per_run=[[LOST_RUNNER, STARTED_THEN_CANCELLED]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("started steps", summary)
 
     def test_failed_step_in_an_earlier_rerun_attempt_blocks_a_runner_retry(self) -> None:
         self.run_gate()

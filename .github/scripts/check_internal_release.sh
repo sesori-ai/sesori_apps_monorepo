@@ -32,9 +32,9 @@ if [[ "$AUTOMATIC" == true ]]; then
 
   BASELINE=$(git for-each-ref --format='%(objectname)' "refs/tags/${ATTEMPT_TAG}")
   if [[ "$BASELINE" == "$GITHUB_SHA" ]]; then
-    # A failed attempt whose jobs only lost their runners (cancelled, or never
-    # started a step) is retried; one with a failed step, in any re-run
-    # attempt of that run (filter=all), is final.
+    # A failed attempt is retried only when every unsuccessful job, in every
+    # re-run attempt (filter=all), never started a step: it lost its runner.
+    # A started step may have begun a deployment, so any started step is final.
     # ponytail: at most 3 automatic attempts per commit, so a commit stuck on
     # runners stops retrying; Run workflow still retries by hand.
     MAX_ATTEMPTS=3
@@ -46,10 +46,11 @@ if [[ "$AUTOMATIC" == true ]]; then
       skip_release "Commit ${GITHUB_SHA} was already attempted (${ATTEMPTS} failed runs). Use Run workflow to retry manually."
     fi
     for RUN_ID in $FAILED_RUNS; do
-      FAILED_STEPS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?filter=all&per_page=100" \
-        | jq -r '.jobs[].steps[]? | select(.conclusion == "failure") | .name')
-      if [[ -n "$FAILED_STEPS" ]]; then
-        skip_release "Commit ${GITHUB_SHA} was already attempted and run ${RUN_ID} had a failed step. Use Run workflow to retry manually."
+      STARTED_JOBS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?filter=all&per_page=100" \
+        | jq -r '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+          | select(any(.steps[]?; .started_at != null and .conclusion != null)) | .name')
+      if [[ -n "$STARTED_JOBS" ]]; then
+        skip_release "Commit ${GITHUB_SHA} was already attempted and run ${RUN_ID} had an unsuccessful job that started steps. Use Run workflow to retry manually."
       fi
     done
     echo "Retrying commit ${GITHUB_SHA}: ${ATTEMPTS} earlier attempt(s) only lost their runners." >> "$GITHUB_STEP_SUMMARY"

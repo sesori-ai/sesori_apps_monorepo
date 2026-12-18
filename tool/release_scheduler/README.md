@@ -43,7 +43,7 @@ monitor GitHub Actions; GitHub owns build status and failed-action notifications
 - Dispatcher has 10-second upstream timeouts and no retry loop. Cloud Scheduler
   owns bounded delivery retries. Workflow concurrency plus release gate prevents
   a retried automatic dispatch from uploading an attempted commit again, except
-  that an attempt which only lost its runners is retried, up to 3 failed runs per commit.
+  that an attempt whose unsuccessful jobs never started a step is retried, up to 3 failed runs per commit.
 
 ## One-time bootstrap
 
@@ -192,8 +192,8 @@ gcloud run services logs read sesori-release-scheduler \
 
 Do not use `gcloud scheduler jobs run` to retry a failed build: it is an
 automatic dispatch and gate will skip the attempted SHA. The gate retries on its
-own only when every failed job was cancelled or never got a runner (no started
-step in any re-run attempt), and stops after 3 failed runs of the commit. Retry build failures
+own only when every unsuccessful job never started a step, in any re-run
+attempt, and stops after 3 failed runs of the commit. Retry build failures
 from GitHub Actions **Run workflow**, leaving `automatic` false. This preserves
 manual retry and branch checkpoint behavior. A Scheduler delivery failure may be
 retried by Scheduler within its 45-minute window; operators can inspect logs and
