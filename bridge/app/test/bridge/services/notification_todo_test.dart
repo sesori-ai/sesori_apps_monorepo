@@ -48,6 +48,7 @@ void main() {
   late DateTime now;
   late _FakePushDispatcher push;
   late InboxToolGroup tools;
+  late UserNotificationService notifications;
 
   Future<Todo> notify({
     required SesoriAgent sender,
@@ -121,11 +122,12 @@ void main() {
     );
     addTearDown(inbox.dispose);
     push = _FakePushDispatcher();
+    notifications = UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push);
     tools = InboxToolGroup(
       canPersistSecrets: false,
       inbox: inbox,
       reports: UnusedIssueReportService(),
-      notifications: UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push),
+      notifications: notifications,
     );
 
     final profile = await profiles.createProfile(
@@ -336,6 +338,33 @@ void main() {
       now = now.add(const Duration(minutes: 1));
       expect(await notifyUser(sessionId: "seo", title: "Still down"), isA<SesoriToolSuccess>());
       expect(push.sent, hasLength(4));
+    });
+
+    test("a bridge alert leaves Sesori's urgent window untouched, before or after its own notification", () async {
+      Future<PushSendOutcome> alert() => notifications.notifyFromBridge(
+        profileId: sesori.profileId,
+        alertKey: "bridge-alert-disk-space",
+        title: "Disk almost full",
+        body: "Only 0.5 GiB free.",
+      );
+
+      expect(await alert(), isA<PushSent>());
+      expect(await notifyUser(sessionId: "orchestrator-a"), isA<SesoriToolSuccess>());
+      now = now.add(const Duration(minutes: 5));
+      expect(await alert(), isA<PushSent>());
+      // Ten minutes after Sesori's own notification, though only six after the alert.
+      now = now.add(const Duration(minutes: 6));
+      expect(await notifyUser(sessionId: "orchestrator-a", title: "Still down"), isA<SesoriToolSuccess>());
+
+      expect([for (final sent in push.sent) sent.senderName], everyElement("Sesori"));
+      expect(push.sent, hasLength(4));
+      final alertTodos = [
+        for (final todo in await todos.open(profileId: sesori.profileId))
+          if (todo.title == "Disk almost full") todo,
+      ];
+      expect(alertTodos, hasLength(2));
+      expect(alertTodos.first.priority, SesoriInboxPriority.urgent);
+      expect(alertTodos.first.kind, isA<TodoOrdinary>());
     });
 
     test("refuses a title that is too long and a caller outside Sesori, without filing", () async {

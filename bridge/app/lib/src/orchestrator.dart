@@ -38,6 +38,7 @@ import "api/database/daos/session_wake_up_dao.dart";
 import "api/database/daos/side_chat_dao.dart";
 import "api/database/database.dart";
 import "api/database/history/chat_history_database.dart";
+import "api/disk_space_api.dart";
 import "api/drive_roots_api.dart";
 import "api/filesystem_api.dart";
 import "api/git_cli_api.dart";
@@ -67,6 +68,7 @@ import "listeners/first_session_turn_listener.dart";
 import "listeners/harness_accounts_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
+import "listeners/low_disk_space_timer_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
@@ -103,6 +105,7 @@ import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
+import "repositories/disk_space_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
 import "repositories/ephemeral_secret_repository.dart";
@@ -328,6 +331,7 @@ import "services/interrupted_turn_service.dart";
 import "services/issue_report_service.dart";
 import "services/learning_service.dart";
 import "services/legacy_task_adoption_service.dart";
+import "services/low_disk_space_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
 import "services/outside_session_service.dart";
@@ -1346,6 +1350,21 @@ class Orchestrator({
       inbox: inboxService,
       push: pushDispatcher,
     );
+    final lowDiskSpaceTimer = LowDiskSpaceTimerListener(
+      service: LowDiskSpaceService(
+        disk: DiskSpaceRepository(
+          api: DiskSpaceApi.forPlatform(
+            processRunner: _processRunner,
+            platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+          ),
+          homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
+        ),
+        profiles: _sesoriProfiles,
+        agents: _sesoriAgents,
+        notices: sessionNoticeService,
+        notifications: userNotificationService,
+      ),
+    );
     final inboxPushListener = InboxPushListener(
       source: Rx.merge([
         for (final (kind, items) in [
@@ -1658,6 +1677,7 @@ class Orchestrator({
       sessionContinuationListener: sessionContinuationListener,
       sessionWakeUpTimer: sessionWakeUpTimer,
       checkInTimer: checkInTimer,
+      lowDiskSpaceTimer: lowDiskSpaceTimer,
       scheduledCommandService: scheduledCommandService,
       config: config,
       client: _client,
@@ -1918,6 +1938,7 @@ class OrchestratorSession._({
   required final SessionContinuationListener _sessionContinuationListener,
   required final SessionWakeUpTimerListener _sessionWakeUpTimer,
   required final CheckInTimerListener _checkInTimer,
+  required final LowDiskSpaceTimerListener _lowDiskSpaceTimer,
   required final ScheduledCommandService _scheduledCommandService,
   required final McpService _mcpService,
   required final McpAuthenticationService _mcpAuthenticationService,
@@ -2162,6 +2183,7 @@ class OrchestratorSession._({
     _scheduledTaskTimer.start();
     _sessionWakeUpTimer.start();
     _checkInTimer.start();
+    _lowDiskSpaceTimer.start();
     // Before the PR monitor starts polling, so no settled PR is missed.
     _workLinkPullRequestListener.start();
     _toolGroupsStarted = _startToolGroups();
@@ -2473,6 +2495,7 @@ class OrchestratorSession._({
       attempt(_scheduledTaskTimer.dispose),
       attempt(_sessionWakeUpTimer.dispose),
       attempt(_checkInTimer.dispose),
+      attempt(_lowDiskSpaceTimer.dispose),
       attempt(_sessionBindingCommitListener.dispose),
       attempt(_harnessAccountsListener.dispose),
       attempt(_chatHistoryListener.dispose),
