@@ -1571,6 +1571,44 @@ void main() {
       expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
     });
 
+    test("an agent resumed while its summary runs hears its work-list changes after its opening", () async {
+      final agent = await createAgent(name: "Reviewer");
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "reason": "Other"},
+      );
+      final summarized = Completer<void>();
+      handoffs.hold = summarized.future;
+      final moved = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await work.addItem(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: agent.id,
+        draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+      );
+      await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agent.id});
+      await pumpEventQueue();
+      List<String> toMoved() => [
+        for (final delivery in notices.delivered)
+          if (delivery.sessionId == moved?.sessionId) delivery.notice.summary,
+      ];
+      // The work-list notice waits for the opening, which waits for the summary.
+      expect(toMoved(), isEmpty);
+
+      summarized.complete();
+      await pumpEventQueue();
+      expect(toMoved(), [
+        "Sesori moved Reviewer to a new conversation",
+        "Sesori changed Reviewer's work list:\n- added “Ship the fix”",
+      ]);
+    });
+
     test("a paused agent moves at once, and its opening notice waits for its resume with the summary", () async {
       final agent = await createAgent(name: "Reviewer");
       await succeeded(

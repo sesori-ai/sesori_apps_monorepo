@@ -441,8 +441,9 @@ class SesoriAgentService({
           } on Object catch (error, stackTrace) {
             Log.w("Could not clear the sent hand-off of agent ${agent.id}", error, stackTrace);
           }
-          // Messages wait while the notice does.
+          // Messages and work-list changes wait while the notice does.
           unawaited(_messages.resumePending(agentId: agent.id));
+          unawaited(_work.resumePending(agentId: agent.id));
           return;
         case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend:
           return;
@@ -1154,7 +1155,7 @@ class SesoriAgentService({
   /// it was paused.
   Future<void> _resume({required SesoriAgent agent}) async {
     await _agents.setPause(agentId: agent.id, pause: null);
-    // Its messages wait while its opening notice does.
+    // Its messages and work-list changes wait while its opening notice does.
     unawaited(resumeOpeningNotices(agentId: agent.id));
     unawaited(_messages.resumePending(agentId: agent.id));
     unawaited(_work.resumePending(agentId: agent.id));

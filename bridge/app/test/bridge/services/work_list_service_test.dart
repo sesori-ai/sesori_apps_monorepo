@@ -181,6 +181,8 @@ void main() {
         sessionId: agentSessionId,
         pluginId: "fake",
       );
+      // Told who it is already, so it hears its work-list changes.
+      await agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId);
       if (name == "A") {
         orchestrator = member;
         seo = agent;
