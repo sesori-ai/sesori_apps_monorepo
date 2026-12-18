@@ -2134,6 +2134,28 @@ void main() {
     );
   });
 
+  test("parallel update_agent calls keep each other's field and give a name to only one agent", () async {
+    final seo = await createAgent(name: "SEO");
+    final billing = await createAgent(name: "Billing");
+    Future<SesoriToolResult> update({required String agentId, required Map<String, Object?> change}) =>
+        call(tool: "update_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agentId, ...change});
+
+    await Future.wait([
+      update(agentId: seo.id, change: {"name": "Search"}),
+      update(agentId: seo.id, change: {"label": "growth"}),
+    ]);
+    final updated = await agents.agentById(agentId: seo.id);
+    expect((updated?.name, updated?.label), ("Search", "growth"));
+
+    final results = await Future.wait([
+      update(agentId: seo.id, change: {"name": "Ledger"}),
+      update(agentId: billing.id, change: {"name": "ledger"}),
+    ]);
+    expect([for (final result in results) result is SesoriToolSuccess], [true, false]);
+    expect(results.last.text, "Your profile already has a member of that name; pick another.");
+    expect((await agents.agentById(agentId: billing.id))?.name, "Billing");
+  });
+
   test("create_agent refuses a harness that turns out not to carry the tools once started", () async {
     final gate = Completer<void>();
     runtime.useGate = gate.future;

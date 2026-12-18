@@ -655,10 +655,20 @@ class SesoriAgentService({
     required String? label,
   }) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
-    final newName = name == null ? agent.name : _checkedName(name: name);
-    final newLabel = label == null ? agent.label : _checkedLabel(label: label);
-    if (name != null) await _requireFreeName(profileId: agent.profileId, name: newName, exceptAgentId: agent.id);
-    return await _agents.updateNameAndLabel(agentId: agent.id, name: newName, label: newLabel) ??
+    final newName = name == null ? null : _checkedName(name: name);
+    final newLabel = label == null ? null : _checkedLabel(label: label);
+    return await _agents.updateNameAndLabel(
+          agentId: agent.id,
+          name: newName,
+          label: newLabel,
+          // In the write's transaction, so of two renames racing to one name
+          // only the first gets it.
+          beforeWrite: () async {
+            if (newName != null) {
+              await _requireFreeName(profileId: agent.profileId, name: newName, exceptAgentId: agent.id);
+            }
+          },
+        ) ??
         (throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.unknownAgent));
   }
 

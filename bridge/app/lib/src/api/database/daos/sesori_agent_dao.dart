@@ -116,10 +116,10 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     );
   }
 
-  /// Sets the name and label of the agent [id].
-  Future<void> updateNameAndLabel({required String id, required String name, required String? label}) async {
+  /// Sets the name and label of the agent [id]; a null one keeps its value.
+  Future<void> updateNameAndLabel({required String id, required String? name, required String? label}) async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
-      SesoriAgentsTableCompanion(name: Value(name), label: Value(label)),
+      SesoriAgentsTableCompanion(name: Value.absentIfNull(name), label: Value.absentIfNull(label)),
     );
   }
 
