@@ -60,6 +60,28 @@ void main() {
       );
     });
 
+    test("a key of several KB is hidden in long output, plain and wrapped", () {
+      // A fake key file: 8 KB over lines, as a PEM or key file holds it.
+      final longKey = [
+        for (var line = 0; line < 128; line++) "FAKE-${"$line".padLeft(3, "0")}-${"x0y1z2" * 10}",
+      ].join("\n");
+      expect(longKey.length, greaterThan(8000));
+      final encoded = base64.encode(utf8.encode(longKey));
+      final wrapped = [
+        for (var i = 0; i < encoded.length; i += 76)
+          encoded.substring(i, i + 76 < encoded.length ? i + 76 : encoded.length),
+      ].join("\n");
+      final filler = "some output line\n" * 2000;
+      final text = "$filler$longKey\n$filler$wrapped\n$filler";
+
+      final masked = _masker.mask(
+        text: text,
+        value: SecretKeyValue(key: longKey),
+      );
+
+      expect(masked, "$filler$_hidden\n$filler$_hidden\n$filler");
+    });
+
     test("a cut text hides a whole key before dropping its tail", () {
       final masked = _masker.maskCut(text: "${"ok " * 40}$_key${"x" * 3}", value: value);
       expect(masked, isNot(contains(_key.substring(0, 6))));

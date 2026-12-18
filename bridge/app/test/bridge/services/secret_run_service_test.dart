@@ -44,19 +44,22 @@ void main() {
     notices: notices,
   );
 
-  Future<void> save({required String id, PageSecretRetention retention = PageSecretRetention.ephemeral}) =>
-      secrets.save(
-        secret: StoredSecret(
-          id: id,
-          value: const SecretKeyValue(key: _key),
-          title: "API key",
-          retention: retention,
-          receiverSessionIds: {"ses-a"},
-          receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
-          lastUsedAt: null,
-        ),
-      );
+  Future<void> save({
+    required String id,
+    PageSecretRetention retention = PageSecretRetention.ephemeral,
+    String key = _key,
+  }) => secrets.save(
+    secret: StoredSecret(
+      id: id,
+      value: SecretKeyValue(key: key),
+      title: "API key",
+      retention: retention,
+      receiverSessionIds: {"ses-a"},
+      receivedAt: DateTime.utc(2026),
+      alwaysAllowed: false,
+      lastUsedAt: null,
+    ),
+  );
 
   setUp(() async {
     database = createTestDatabase();
@@ -121,6 +124,21 @@ void main() {
     expect(notice.notice.guidance, contains("exited 0"));
     expect(notice.notice.guidance, isNot(contains(_key)));
     expect(notice.notice.summary, isNot(contains(_key)));
+  });
+
+  test("a run that fails inside the bridge tells its session, and the bridge goes on", () async {
+    // Several KB, as a key file: masking its error text once ended the bridge.
+    final longKey = "FAKE-${"k" * 8000}";
+    await save(id: "sec-long", key: longKey);
+    commands.failure = StateError("failed near $longKey");
+
+    await service.run(caller: _receiver, secretId: "sec-long", command: "deploy");
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await pumpEventQueue();
+
+    final notice = notices.sent.single.notice;
+    expect(notice.guidance, contains("unexpected error"));
+    expect("${notice.summary} ${notice.guidance}", isNot(contains("FAKE-")));
   });
 
   test("the approval To-do names the secret but its push does not", () async {
@@ -370,6 +388,9 @@ class _FakeCommands() implements SecretCommandRepository {
   final List<Map<String, String>> environments = [];
   final List<String> folders = [];
 
+  /// Thrown by every run when set.
+  Object? failure;
+
   @override
   Future<SecretCommandResult> run({
     required String command,
@@ -381,6 +402,7 @@ class _FakeCommands() implements SecretCommandRepository {
   }) async {
     environments.add(environment);
     folders.add(workingDirectory);
+    if (failure case final failure?) throw failure;
     // The command echoes the secret, as a careless one would.
     return SecretCommandExited(
       exitCode: 0,
