@@ -154,6 +154,31 @@ void main() {
     );
   });
 
+  test("a row with an unconfirmed change stays locked until the reload lands", () async {
+    final reload = Completer<ApiResponse<SesoriSecretList>>();
+    when(
+      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+    ).thenAnswer((_) async {
+      when(() => api.list()).thenAnswer((_) => reload.future);
+      return ApiResponse.error(ApiError.generic());
+    });
+    final cubit = await create();
+
+    final unconfirmed = cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true);
+    await pumpEventQueue();
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.pending, "pending", {"s2": SecretChange.permission}));
+
+    reload.complete(ApiResponse.success(SesoriSecretList(secrets: [_token, _login.copyWith(alwaysAllowed: true)])));
+    expect(await unconfirmed, isFalse);
+    expect(
+      cubit.state,
+      isA<SecretsReady>().having((s) => s.pending, "pending", isEmpty).having((s) => s.secrets, "secrets", [
+        _token,
+        _login.copyWith(alwaysAllowed: true),
+      ]),
+    );
+  });
+
   test("a list read before a removal landed doesn't bring the row back", () async {
     when(
       () => api.remove(request: const RemoveSecretRequest(secretId: "s1")),

@@ -20,11 +20,17 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
   /// overwrites it: that read runs again instead.
   int _changes = 0;
 
-  Future<void> refresh() async {
+  /// The newest read, which an overtaken read waits for before it returns.
+  Future<void> _latestRead = Future.value();
+
+  Future<void> refresh() => _latestRead = _read();
+
+  Future<void> _read() async {
     final read = ++_reads;
     final changes = _changes;
     final result = await _repository.list();
-    if (isClosed || read != _reads) return;
+    if (isClosed) return;
+    if (read != _reads) return await _latestRead;
     if (changes != _changes) return await refresh();
     emit(switch (result) {
       // Rows still being changed stay locked; the change applies on top.
@@ -79,6 +85,10 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
     _changes++;
     final sent = await send();
     _changes++;
+    // An unconfirmed change may still have reached the bridge, as when only
+    // its reply was lost: the row stays locked until the list shows what the
+    // bridge holds, not what was asked.
+    if (!sent && !isClosed) await refresh();
     if (isClosed) return sent;
     if (state case final SecretsReady ready) {
       emit(
@@ -88,9 +98,6 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
         ),
       );
     }
-    // An unconfirmed change may still have reached the bridge, as when only
-    // its reply was lost: show what the bridge holds, not what was asked.
-    if (!sent) await refresh();
     return sent;
   }
 }
