@@ -150,6 +150,8 @@ dependencies {
     // https://developer.android.com/jetpack/androidx/versions/all-channel
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
+    // The launch and normal themes extend Theme.AppCompat.DayNight
+    implementation("androidx.appcompat:appcompat:1.7.1")
 
     // Google Play In-App Review, behind the app_review channel
     // https://developer.android.com/guide/playcore/in-app-review/kotlin-java
