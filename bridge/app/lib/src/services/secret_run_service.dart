@@ -247,14 +247,16 @@ class SecretRunService({
     if (_waiting[runId]?.sessionId != caller.sessionId) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
     }
-    Log.i("Session ${caller.sessionId} withdrew secret run $runId");
-    await _withdrawWaiting(
+    final withdrawn = await _withdrawWaiting(
       runIds: [runId],
       reason: "The agent withdrew the request.",
       // Unused: only the caller's own run is withdrawn.
       sessionReason: "the agent withdrew the request.",
       callerSessionId: caller.sessionId,
     );
+    // The user's answer settled the To-do first; it goes on as answered.
+    if (withdrawn == 0) throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
+    Log.i("Session ${caller.sessionId} withdrew secret run $runId");
   }
 
   /// The secret [secretId] expired: its waiting runs are withdrawn and their
@@ -332,16 +334,22 @@ class SecretRunService({
   ];
 
   /// Withdraws the waiting runs [runIds] and tells their sessions, except
-  /// [callerSessionId], which learns it from its tool result.
+  /// [callerSessionId], which learns it from its tool result. Returns how
+  /// many it withdrew. A run leaves [_waiting] only once its To-do's guarded
+  /// withdrawal wrote: one the user's answer settled first stays for
+  /// [approvalAnswered], and a failed write throws with the run still
+  /// waiting.
   Future<int> _withdrawWaiting({
     required List<String> runIds,
     required String reason,
     required String sessionReason,
     required String? callerSessionId,
   }) async {
+    var withdrawn = 0;
     for (final id in runIds) {
+      if (!await _inbox.withdrawApproval(todoId: id, reason: reason)) continue;
+      withdrawn++;
       final run = _waiting.remove(id);
-      await _inbox.withdrawApproval(todoId: id, reason: reason);
       if (run != null && run.sessionId != callerSessionId) {
         _notify(
           sessionId: run.sessionId,
@@ -353,7 +361,7 @@ class SecretRunService({
         );
       }
     }
-    return runIds.length;
+    return withdrawn;
   }
 
   /// The name of the agent that asked for [secret]: the agent among its

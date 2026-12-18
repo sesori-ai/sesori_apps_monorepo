@@ -652,12 +652,15 @@ class InboxService({
   }
 
   /// Withdraws the open approval To-do [todoId] for [reason], when what it
-  /// asks about is gone. Does nothing once it settled.
-  Future<void> withdrawApproval({required String todoId, required String reason}) async {
+  /// asks about is gone. Does nothing once it settled. Returns whether it
+  /// withdrew it: the database's guarded write decides between a withdrawal
+  /// and the user's answer, so false means the answer won.
+  Future<bool> withdrawApproval({required String todoId, required String reason}) async {
     final withdrawn = await _todos.withdraw(id: todoId, reason: reason);
-    if (withdrawn == null) return;
+    if (withdrawn == null) return false;
     Log.i("Withdrew approval To-do $todoId");
     await _emitCounts(profileId: withdrawn.profileId);
+    return true;
   }
 
   /// Every open approval To-do, in every profile.

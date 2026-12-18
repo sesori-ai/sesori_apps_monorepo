@@ -212,8 +212,10 @@ class _FakeInbox({required final List<String> _events}) implements InboxService 
   Future<List<Todo>> openApprovals() async => failsOpen ? throw StateError("database closed") : open;
 
   @override
-  Future<void> withdrawApproval({required String todoId, required String reason}) async =>
-      _events.add("withdrew $todoId");
+  Future<bool> withdrawApproval({required String todoId, required String reason}) async {
+    _events.add("withdrew $todoId");
+    return true;
+  }
 
   @override
   Future<Todo> fileApproval({

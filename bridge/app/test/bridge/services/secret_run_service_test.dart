@@ -426,6 +426,50 @@ void main() {
       expect(commands.environments, hasLength(1));
     });
 
+    test("a withdrawal written first wins: the user's later answer does nothing", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      final runId = inbox.filed.single.id;
+
+      expect(await withdraw(caller: _receiver, runId: runId), isA<SesoriToolSuccess>());
+      // The database refuses the answer, as the To-do is settled, so the
+      // listener never hears of it; even if it did, the run is gone.
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(inbox.withdrawn, [runId]);
+      expect(commands.environments, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("an answer the database settled first wins: the withdrawal is refused and the run goes on", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      final runId = inbox.filed.single.id;
+      // Approved in the database; the answer has not reached the service yet.
+      inbox.settled.add(runId);
+
+      final result = await withdraw(caller: _receiver, runId: runId);
+      expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("nothing changed")));
+      expect(inbox.withdrawn, isEmpty);
+
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+      expect(commands.environments, hasLength(1));
+      expect(notices.sent.single.notice.guidance, contains("exited 0"));
+    });
+
+    test("a failed withdrawal write is an error and leaves the run waiting", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      final runId = inbox.filed.single.id;
+      inbox.withdrawFailure = StateError("database closed");
+
+      await expectLater(withdraw(caller: _receiver, runId: runId), throwsA(isA<StateError>()));
+      expect(inbox.withdrawn, isEmpty);
+
+      // Still tracked: a retry withdraws it.
+      expect(await withdraw(caller: _receiver, runId: runId), isA<SesoriToolSuccess>());
+      expect(inbox.withdrawn, [runId]);
+    });
+
     test("refuses a run already answered and changes nothing", () async {
       await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
       final runId = inbox.filed.single.id;
@@ -528,8 +572,23 @@ class _FakeInbox() implements InboxService {
     announced(todo.id);
   }
 
+  /// The To-dos the user's answer already settled, as the database's guarded
+  /// write sees them: their withdrawal writes nothing.
+  final Set<String> settled = {};
+
+  /// Thrown by the next withdrawal write, as a failed database write.
+  Object? withdrawFailure;
+
   @override
-  Future<void> withdrawApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
+  Future<bool> withdrawApproval({required String todoId, required String reason}) async {
+    if (withdrawFailure case final failure?) {
+      withdrawFailure = null;
+      throw failure;
+    }
+    if (!settled.add(todoId)) return false;
+    withdrawn.add(todoId);
+    return true;
+  }
 
   @override
   Future<List<Todo>> openApprovals() async => open;
