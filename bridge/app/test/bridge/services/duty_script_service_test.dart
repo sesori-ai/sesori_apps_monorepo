@@ -861,58 +861,58 @@ void main() {
       await pumpEventQueue();
     }
 
-    test("an always-allowed key or login reaches the script's environment and is hidden in its output", () async {
-      await saveSecret(
-        id: "sec-key",
-        value: const SecretKeyValue(key: key),
-        retention: PageSecretRetention.persistent,
-        alwaysAllowed: true,
-      );
-      await saveSecret(
-        id: "sec-login",
-        value: const SecretLoginValue(username: "shop-bot", password: "pa55-Word-Secret"),
-        retention: PageSecretRetention.persistent,
-        alwaysAllowed: true,
-      );
-      final duty = await createWithSecret(secretId: "sec-key");
-      scripts.results.add(_exited(exitCode: 0, stdout: "used $key\n", stderr: ""));
+    test(
+      "an always-allowed key or login reaches the script's environment, its output redacted as it streams",
+      () async {
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        await saveSecret(
+          id: "sec-login",
+          value: const SecretLoginValue(username: "shop-bot", password: "pa55-Word-Secret"),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        scripts.results.add(_exited(exitCode: 0, stdout: "used it\n", stderr: ""));
 
-      await runDueAt(at: now);
+        await runDueAt(at: now);
 
-      final run = scripts.runs.single;
-      expect(run.environment, {
-        "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
-        "SESORI_DUTY_ID": duty.id,
-        "SESORI_SECRET": key,
-      });
-      expect(scripts.redactors.single, isA<SecretOutputRedactor>(), reason: "redacted before it is written");
-      final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
-      expect(details, endsWith("used [secret hidden]"));
-      expect(secrets.service.find(id: "sec-key")?.lastUsedAt, isNotNull, reason: "marked used");
-      expect(inbox.filed, isEmpty);
+        final run = scripts.runs.single;
+        expect(run.environment, {
+          "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
+          "SESORI_DUTY_ID": duty.id,
+          "SESORI_SECRET": key,
+        });
+        expect(scripts.redactors.single, isA<SecretOutputRedactor>(), reason: "redacted before it is written");
+        expect(secrets.service.find(id: "sec-key")?.lastUsedAt, isNotNull, reason: "marked used");
+        expect(inbox.filed, isEmpty);
 
-      await edit(
-        dutyId: duty.id,
-        script: null,
-        secret: const DutySecretSet(secretId: "sec-login"),
-      );
-      scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password pa55-Word-Secret"));
-      await runDueAt(at: now.add(const Duration(minutes: 1)));
-      expect(scripts.runs.last.environment, {
-        "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
-        "SESORI_DUTY_ID": duty.id,
-        "SESORI_USERNAME": "shop-bot",
-        "SESORI_PASSWORD": "pa55-Word-Secret",
-      });
-      for (var run = 2; run <= DutyScriptService.failuresBeforeNotice; run++) {
-        scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password pa55-Word-Secret"));
+        await edit(
+          dutyId: duty.id,
+          script: null,
+          secret: const DutySecretSet(secretId: "sec-login"),
+        );
+        scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password"));
         await runDueAt(at: now.add(const Duration(minutes: 1)));
-      }
-      final failing = notices.sent.last.notice;
-      expect(failing.summary, contains("failed 3 times"));
-      expect(failing.guidance, isNot(contains("pa55-Word-Secret")));
-      expect(failing.guidance, contains("bad password [secret hidden]"));
-    });
+        expect(scripts.runs.last.environment, {
+          "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
+          "SESORI_DUTY_ID": duty.id,
+          "SESORI_USERNAME": "shop-bot",
+          "SESORI_PASSWORD": "pa55-Word-Secret",
+        });
+        for (var run = 2; run <= DutyScriptService.failuresBeforeNotice; run++) {
+          scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password"));
+          await runDueAt(at: now.add(const Duration(minutes: 1)));
+        }
+        final failing = notices.sent.last.notice;
+        expect(failing.summary, contains("failed 3 times"));
+        expect(scripts.redactors, everyElement(isA<SecretOutputRedactor>()));
+      },
+    );
 
     test("a run asks once and skips quietly while it waits; Approve runs that run only", () async {
       await saveSecret(
@@ -1183,6 +1183,93 @@ void main() {
       expect(scripts.runs, isEmpty);
       expect(inbox.filed, hasLength(1));
     });
+
+    test(
+      "a timed-out run's failure notice keeps the safe stderr its capture kept, and no part of the secret",
+      () async {
+        const synthetic = "Zq8vR2mXk4Lp9TnB7wYc3HdF6sJa1GeU";
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: synthetic),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final shell = ShellCommandApi.forPlatform(
+          platform: PlatformOs.linux,
+          runner: const StreamingProcessRunner(),
+          clock: const Clock(),
+          tools: ProcessRunner(),
+          environment: const {"SHELL": "/bin/sh"},
+        );
+        final commands = ScheduledCommandService(
+          commands: ScheduledCommandRepository(shell: shell, files: const FilesystemApi(), network: network),
+          outputs: PromptUploadRepository(
+            filesystemApi: const FilesystemApi(),
+            uploadsRoot: p.join(root.path, "output"),
+          ),
+          formatter: const ScheduledCommandResultFormatter(),
+          clock: const Clock(),
+        );
+        addTearDown(commands.dispose);
+        final awaitable = _AwaitableCommands(commands: commands)..shortTimeout = const Duration(milliseconds: 500);
+        service = scriptService(commands: awaitable, states: null);
+        Directory(p.join(root.path, "work", "seo")).createSync(recursive: true);
+        final duty = await dutyService.createDuty(
+          caller: _sesori,
+          name: "Price watch",
+          category: null,
+          projects: null,
+          owner: DutyOwnerAgent(agentId: seo.id),
+          cadence: const DutyCadence.script(
+            script:
+                r'printf "key %s\n" "$SESORI_SECRET" >&2; printf "%0200d" 0 | tr 0 s >&2; '
+                r'printf "%s" "${SESORI_SECRET%????????????????}" >&2; sleep 5',
+            everyMinutes: 1,
+          ),
+          template: _watch,
+          secretId: "sec-key",
+        );
+
+        for (var run = 1; run <= DutyScriptService.failuresBeforeNotice; run++) {
+          await runDueAt(at: now.add(Duration(minutes: run)));
+          for (var wait = 0; awaitable.runs.length < run && wait < 500; wait++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          await awaitable.runs.last.timeout(const Duration(seconds: 30));
+          await pumpEventQueue();
+        }
+
+        final last = await awaitable.runs.last;
+        expect(last, isA<ScheduledCommandTimedOut>());
+        final captured = switch (last) {
+          ScheduledCommandTimedOut(:final stderr) => stderr.lastLines,
+          _ => fail("not timed out"),
+        };
+        expect(captured.first, "key [secret hidden]");
+        expect(captured.last, matches(RegExp(r"^s+$")), reason: "safe stderr the capture kept");
+        final notice = notices.sent.single.notice;
+        expect(
+          notice.detail,
+          SesoriNotice.dutyScriptFailing(
+            dutyId: duty.id,
+            lastLines: ["Timed out after ${DutyScriptService.timeout.inSeconds} seconds.", ...captured],
+          ),
+          reason: "the notice shows the capture as it is, masked once",
+        );
+        final written = [
+          for (final file in root.listSync(recursive: true).whereType<File>()) file.readAsStringSync(),
+        ];
+        for (var start = 0; start + 8 <= synthetic.length; start++) {
+          final piece = synthetic.substring(start, start + 8);
+          expect(notice.guidance, isNot(contains(piece)));
+          expect(captured.join("\n"), isNot(contains(piece)));
+          for (final text in written) {
+            expect(text, isNot(contains(piece)));
+          }
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
 
     test("a removed secret fails the run, counting toward the failure notice", () async {
       await saveSecret(
@@ -1470,6 +1557,9 @@ class _ScriptCommands() implements ScheduledCommandService {
 class _AwaitableCommands({required final ScheduledCommandService _commands}) implements ScheduledCommandService {
   final List<Future<ScheduledCommandResult>> runs = [];
 
+  /// When set, every run times out after it instead.
+  Duration? shortTimeout;
+
   @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
@@ -1483,7 +1573,7 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
       outputKey: outputKey,
       command: command,
       workingDirectory: workingDirectory,
-      timeout: timeout,
+      timeout: shortTimeout ?? timeout,
       environment: environment,
       redactor: redactor,
     );

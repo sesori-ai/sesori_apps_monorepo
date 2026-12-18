@@ -61,10 +61,6 @@ class DutyScriptService({
       "the secret store is locked: the secret is saved, but this computer's secret store wasn't available when "
       "Sesori started; it becomes usable after Sesori restarts with the store unlocked";
 
-  /// The most characters of a line a failure notice shows, as the command's
-  /// own last lines keep.
-  static const int _maxLineLength = 400;
-
   /// The most of a script's output a fire carries, in UTF-8 bytes.
   static const int maxOutputBytes = 4096;
   static const int failuresBeforeNotice = 3;
@@ -140,7 +136,7 @@ class DutyScriptService({
       switch (result) {
         case ScheduledCommandExited(exitCode: 0, :final stdout):
           _failures.remove(duty.id);
-          if (_output(stdout: stdout, secret: secret) case final output?) {
+          if (_output(stdout: stdout) case final output?) {
             await _duties.fire(dutyId: duty.id, output: output);
           }
         // A run cut by sleep says nothing about the script: it runs again
@@ -325,12 +321,12 @@ class DutyScriptService({
     }
   }
 
-  /// What [stdout] printed, with every form of [secret] hidden, cut to
-  /// [maxOutputBytes]; null when it printed nothing. Output too large to
-  /// keep whole reads as its last lines.
-  static String? _output({required CommandStreamOutput stdout, required SecretValue? secret}) {
+  /// What [stdout] printed, cut to [maxOutputBytes]; null when it printed
+  /// nothing. Output too large to keep whole reads as its last lines. A
+  /// run with a secret was redacted as it streamed.
+  static String? _output({required CommandStreamOutput stdout}) {
     if (stdout.wordCount == 0) return null;
-    final text = switch (_streamText(stream: stdout, secret: secret, killed: false).trim()) {
+    final text = switch ((stdout.text ?? stdout.lastLines.join("\n")).trim()) {
       // Its last lines were blank.
       "" => "(It printed more than 16 KB.)",
       final kept => kept,
@@ -341,18 +337,11 @@ class DutyScriptService({
   }
 
   /// How a failed run ended, then its last lines: stderr's, or stdout's when
-  /// it wrote nothing to stderr.
-  /// With [secret], every form of it is hidden first.
+  /// it wrote nothing to stderr. A run with a secret was redacted as it
+  /// streamed, so only an error from starting it is masked, with [secret].
   static List<String> _lastLines({required ScheduledCommandResult result, required SecretValue? secret}) {
-    final killed = result is! ScheduledCommandExited;
     List<String> tail({required CommandStreamOutput stdout, required CommandStreamOutput stderr}) {
-      final stream = stderr.lastLines.isEmpty ? stdout : stderr;
-      final lines = switch (secret) {
-        null => stream.lastLines,
-        final value => _lines(
-          text: _streamText(stream: stream, secret: value, killed: killed),
-        ),
-      };
+      final lines = stderr.lastLines.isEmpty ? stdout.lastLines : stderr.lastLines;
       return lines.length <= _noticeLines ? lines : lines.sublist(lines.length - _noticeLines);
     }
 
@@ -379,34 +368,6 @@ class DutyScriptService({
       ],
     };
     return [for (final line in lines) _unframed(text: line)];
-  }
-
-  /// What [stream] printed: its whole text, or its last lines when it was
-  /// too large to keep. With [secret], every form of it is hidden; a line
-  /// cut short, and the end of a [killed] command's output, also lose the
-  /// tail a secret could start in.
-  static String _streamText({
-    required CommandStreamOutput stream,
-    required SecretValue? secret,
-    required bool killed,
-  }) {
-    if (secret == null) return stream.text ?? stream.lastLines.join("\n");
-    final text =
-        stream.text ??
-        [
-          for (final line in stream.lastLines) line.endsWith("…") ? _masker.maskCut(text: line, value: secret) : line,
-        ].join("\n");
-    return killed ? _masker.maskCut(text: text, value: secret) : _masker.mask(text: text, value: secret);
-  }
-
-  /// [text]'s lines, without the empty one after a final line break, each
-  /// cut to [_maxLineLength].
-  static List<String> _lines({required String text}) {
-    final lines = text.split("\n");
-    if (lines.length > 1 && lines.last.isEmpty) lines.removeLast();
-    return [
-      for (final line in lines) line.length <= _maxLineLength ? line : "${line.substring(0, _maxLineLength)}…",
-    ];
   }
 
   /// Tells [due]'s owner after its turn that the user denied a run of its
