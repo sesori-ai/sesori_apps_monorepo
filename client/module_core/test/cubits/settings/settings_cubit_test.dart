@@ -28,6 +28,7 @@ void main() {
       provider: AuthProvider.github,
       providerUserId: "gh1",
       providerUsername: "octocat",
+      email: null,
     );
 
     setUp(() {

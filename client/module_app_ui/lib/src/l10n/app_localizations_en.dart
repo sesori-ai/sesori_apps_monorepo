@@ -262,7 +262,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectsOnboardingShareCommand => 'Share command';
 
   @override
-  String get projectsOnboardingWaitingForComputer => 'Waiting for your computer...';
+  String get projectsOnboardingConnectLabel => 'Connect your computer';
+
+  @override
+  String get projectsOnboardingConnectHeadline => 'Open Sesori';
+
+  @override
+  String get projectsOnboardingConnectHeadlineRest => 'on your computer.';
+
+  @override
+  String get projectsOnboardingConnectBody =>
+      'Get Sesori Desktop for macOS or Linux and sign in there with this same account. This phone finds it on its own, with no codes.';
+
+  @override
+  String projectsOnboardingSignedInAs(String email, String provider) {
+    return 'Signed in as $email with $provider';
+  }
+
+  @override
+  String get projectsOnboardingListening => 'Listening for your computer';
+
+  @override
+  String get projectsOnboardingWindowsLine => 'On Windows? Use the terminal command below.';
+
+  @override
+  String get projectsOnboardingConnectedLabel => 'Connected';
+
+  @override
+  String get projectsOnboardingConnectedHeadline => 'Your computer';
+
+  @override
+  String get projectsOnboardingConnectedHeadlineRest => 'is connected.';
+
+  @override
+  String get projectsOnboardingStillWaitingTitle => 'Still waiting?';
+
+  @override
+  String get projectsOnboardingStillWaitingOpen =>
+      'Sesori Desktop is open on your computer, or the terminal command is running.';
+
+  @override
+  String projectsOnboardingStillWaitingAccount(String provider) {
+    return 'You signed in there with $provider, the account you use here.';
+  }
+
+  @override
+  String get projectsOnboardingStillWaitingOnline => 'Your computer is awake and online.';
+
+  @override
+  String get projectsOnboardingStillWaitingRefresh => 'Pull down here to check again.';
 
   @override
   String get projectsOnboardingDesktopTitle => 'Get Sesori Desktop';

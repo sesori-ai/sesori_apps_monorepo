@@ -11,6 +11,7 @@ _AuthUser _$AuthUserFromJson(Map json) => _AuthUser(
   provider: authProviderConverter.fromJson(json['provider'] as String),
   providerUserId: json['providerUserId'] as String,
   providerUsername: json['providerUsername'] as String?,
+  email: json['email'] as String?,
 );
 
 Map<String, dynamic> _$AuthUserToJson(_AuthUser instance) => <String, dynamic>{
@@ -18,4 +19,5 @@ Map<String, dynamic> _$AuthUserToJson(_AuthUser instance) => <String, dynamic>{
   'provider': authProviderConverter.toJson(instance.provider),
   'providerUserId': instance.providerUserId,
   'providerUsername': ?instance.providerUsername,
+  'email': ?instance.email,
 };

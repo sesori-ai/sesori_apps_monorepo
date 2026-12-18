@@ -15,12 +15,14 @@ const _userA = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "github-a",
   providerUsername: "alpha",
+  email: null,
 );
 const _userB = AuthUser(
   id: "user-b",
   provider: AuthProvider.google,
   providerUserId: "google-b",
   providerUsername: "beta",
+  email: null,
 );
 const _preferences = NotificationPreferences(
   toggles: {

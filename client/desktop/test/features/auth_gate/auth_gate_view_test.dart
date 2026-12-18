@@ -15,6 +15,7 @@ const AuthUser _user = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "gh-1",
   providerUsername: "alex",
+  email: null,
 );
 
 void main() {

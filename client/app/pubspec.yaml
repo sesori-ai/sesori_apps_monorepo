@@ -114,9 +114,6 @@ flutter:
   assets:
     - assets/images/
     - assets/images/projects_onboarding/
-    - assets/images/projects_onboarding/connection_graphic/
-    - assets/images/projects_onboarding/connection_graphic/2.0x/
-    - assets/images/projects_onboarding/connection_graphic/3.0x/
     - assets/images/projects_onboarding/info_graphic/
     - assets/images/projects_onboarding/info_graphic/2.0x/
     - assets/images/projects_onboarding/info_graphic/3.0x/

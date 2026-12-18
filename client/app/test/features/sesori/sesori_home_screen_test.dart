@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -19,12 +20,16 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         SesoriTodoDetail,
         SettingsGearButton;
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart" show ConnectBridgeChecklist;
+import "package:sesori_dart_core/testing.dart" show testProjectSummary;
+import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
+    show ConnectArrivalHold, ConnectBridgeChecklist;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/module_prego.dart" show PregoDesignSystem, PregoSkeletonBar;
+import "package:theme_prego/module_prego.dart"
+    show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
 
-import "../../helpers/test_helpers.dart" show StubConnectionOverlayCubit, testDesktopRestartOfferCubit;
+import "../../helpers/test_helpers.dart"
+    show StubConnectionOverlayCubit, testDesktopRestartOfferCubit, testSettingsCubit;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
@@ -122,8 +127,18 @@ void main() {
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
   late _MockSesoriHomeCubit home;
+  late SettingsCubit settings;
 
   setUp(() {
+    settings = testSettingsCubit(
+      account: const AuthUser(
+        id: "user-1",
+        provider: AuthProvider.google,
+        providerUserId: "google-1",
+        providerUsername: null,
+        email: "ada@example.com",
+      ),
+    );
     home = _MockSesoriHomeCubit();
     // Broadcast, so a test can start the home from another state.
     homeStates = StreamController<SesoriHomeState>.broadcast();
@@ -221,6 +236,7 @@ void main() {
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
+        BlocProvider<SettingsCubit>.value(value: settings),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -235,6 +251,21 @@ void main() {
   Future<void> launch(WidgetTester tester) async {
     whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
     await tester.pumpWidget(app);
+  }
+
+  /// Shows the connect screen: no computer ever paired, nothing connected.
+  Future<void> showConnectScreen(WidgetTester tester) async {
+    overlay.show(const ConnectionOverlayState.hidden(connected: false));
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// The computer connects: the handshake is accepted and its list loads.
+  Future<void> connectComputer(WidgetTester tester) async {
+    overlay.show(const ConnectionOverlayState.hidden(connected: true));
+    projectStates.add(const ProjectListState.loading());
+    await tester.pump();
   }
 
   for (final (name, homeState) in [
@@ -548,6 +579,145 @@ void main() {
       tester.getTopLeft(find.byType(ConnectBridgeChecklist)).dy,
       greaterThan(tester.getBottomLeft(find.byType(HomeComputerButton)).dy),
     );
+  });
+
+  testWidgets("the connect screen names the account by its email and provider", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("Signed in as ada@example.com with Google"), findsOneWidget);
+    expect(find.byType(PregoHaloField), findsOneWidget);
+  });
+
+  /// Records every haptic the home plays.
+  List<Object?> recordHaptics(WidgetTester tester) {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "HapticFeedback.vibrate") haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    return haptics;
+  }
+
+  testWidgets("a computer connecting shows its arrival on the connect screen with one haptic, then moves on", (
+    tester,
+  ) async {
+    final haptics = recordHaptics(tester);
+    await launch(tester);
+    await showConnectScreen(tester);
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.waiting);
+
+    await connectComputer(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey("pendingChat")), findsNothing);
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.arrived);
+    expect(tester.widget<PregoHaloField>(find.byType(PregoHaloField)).arrived, isTrue);
+    expect(find.text("CONNECTED"), findsOneWidget);
+    expect(find.text("Your computer is connected.", findRichText: true), findsOneWidget);
+    expect(haptics, ["HapticFeedbackType.lightImpact"]);
+
+    await tester.pump(ConnectArrivalHold.holdDuration);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+    expect(find.byType(ConnectBridgeChecklist), findsNothing);
+    expect(find.byType(PregoHaloField), findsNothing);
+    expect(haptics, hasLength(1));
+  });
+
+  testWidgets("a first computer registered while still offline is no arrival", (tester) async {
+    final haptics = recordHaptics(tester);
+    await launch(tester);
+    await showConnectScreen(tester);
+
+    // The account now has a computer, but it is not online.
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(haptics, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+  });
+
+  testWidgets("a refused handshake after a pull to refresh is no arrival", (tester) async {
+    final haptics = recordHaptics(tester);
+    await launch(tester);
+    await showConnectScreen(tester);
+
+    // The reconnect settles on a refused connection and the list fetch fails.
+    overlay.show(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.secureConnectionRefused));
+    projectStates.add(const ProjectListState.failed(reason: RemoteFailureReason.networkDown));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("Your computer is connected.", findRichText: true), findsNothing);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets("a connection lost during the arrival goes back to waiting", (tester) async {
+    await launch(tester);
+    await showConnectScreen(tester);
+    await connectComputer(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+
+    overlay.show(const ConnectionOverlayState.hidden(connected: false));
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("CONNECT YOUR COMPUTER"), findsOneWidget);
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.waiting);
+    // The cancelled hold never moves the home on.
+    await tester.pump(ConnectArrivalHold.holdDuration);
+    expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
+  });
+
+  testWidgets("a computer lost after Sesori's chat loaded mid-arrival ends the arrival on the chat", (tester) async {
+    await launch(tester);
+    await showConnectScreen(tester);
+    await connectComputer(tester);
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+
+    // The chat stays the home's surface while its computer is offline.
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("the chat"), findsOneWidget);
+  });
+
+  testWidgets("a computer going offline mid-arrival with its projects still listed ends the arrival", (tester) async {
+    await launch(tester);
+    await showConnectScreen(tester);
+    await connectComputer(tester);
+    projectStates.add(ProjectListState.loaded(projects: [testProjectSummary()]));
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+
+    // A loaded list stays browsable while the computer is offline; only the
+    // connection says it went.
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("the chat"), findsOneWidget);
   });
 
   testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {

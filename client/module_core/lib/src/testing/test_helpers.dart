@@ -936,6 +936,7 @@ AuthUser testAuthUser() => const AuthUser(
   provider: AuthProvider.github,
   providerUserId: "12345678",
   providerUsername: "testuser",
+  email: null,
 );
 
 /// In-memory [AuthSession] whose state can be driven from a test.

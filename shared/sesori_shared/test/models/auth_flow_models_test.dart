@@ -138,6 +138,7 @@ void main() {
           provider: AuthProvider.github,
           providerUserId: "12345",
           providerUsername: "octocat",
+          email: null,
         ),
         accountStatus: AccountStatus.created,
       );
@@ -204,6 +205,54 @@ void main() {
 
       expect(response.accountStatus, AccountStatus.existing);
       expect(response.user.provider, AuthProvider.apple);
+    });
+  });
+
+  group("AuthUser email", () {
+    // What the auth server sent before it added the account email, and what
+    // apps stored for the signed-in user until then.
+    const oldShape = <String, dynamic>{
+      "id": "user-1",
+      "provider": "google",
+      "providerUserId": "google-1",
+      "providerUsername": null,
+    };
+
+    test("an old server's user, or a user stored before email, decodes with no email", () {
+      expect(AuthUser.fromJson(oldShape).email, isNull);
+      expect(
+        AuthLoginResponse.fromJson({
+          "accessToken": "a",
+          "refreshToken": "r",
+          "user": oldShape,
+          "accountStatus": "existing",
+        }).user.email,
+        isNull,
+      );
+    });
+
+    test("a user with an email keeps it through a toJson and fromJson round trip", () {
+      const user = AuthUser(
+        id: "user-1",
+        provider: AuthProvider.google,
+        providerUserId: "google-1",
+        providerUsername: null,
+        email: "ada@example.com",
+      );
+
+      expect(AuthUser.fromJson(user.toJson()), user);
+    });
+
+    // Older apps and bridges decode with these same models: a key they don't
+    // know, such as email for them, must not fail /auth/me or a stored user.
+    test("/auth/me from a newer server decodes, ignoring keys this build does not know", () {
+      final response = AuthMeResponse.fromJson({
+        "user": {...oldShape, "email": "ada@example.com", "addedLater": true},
+        "alsoAddedLater": 1,
+      });
+
+      expect(response.user.email, "ada@example.com");
+      expect(AuthUser.fromJson({...oldShape, "addedLater": true}).email, isNull);
     });
   });
 }

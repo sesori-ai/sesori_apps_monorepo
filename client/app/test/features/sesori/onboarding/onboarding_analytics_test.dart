@@ -100,12 +100,15 @@ void main() {
 
   /// Pumps the screen and settles. The tall viewport keeps every command box
   /// on-stage so taps land without scrolling; unmounting at the end of the
-  /// test disposes the screen's minute ticker, which would otherwise linger
-  /// as a pending timer.
+  /// test disposes the screen's timers, which would otherwise linger as
+  /// pending. Reduced motion holds the connect screen's ring and field still,
+  /// so the screen settles.
   Future<void> pumpScreen(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(393, 1500);
+    tester.view.physicalSize = const Size(393, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -135,8 +138,7 @@ void main() {
     );
     when(() => mockRegisteredBridgesService.hasRegisteredBridges()).thenAnswer((_) async => false);
     await pumpScreen(tester);
-    // The body's caption under the connection graphic.
-    expect(find.text("Waiting for your computer..."), findsOneWidget);
+    expect(find.text("Listening for your computer"), findsOneWidget);
   }
 
   /// Opens the connect onboarding's "Prefer the terminal?" disclosure, which
@@ -199,23 +201,41 @@ void main() {
       expect(find.text("1. Install the bridge"), findsNothing);
     });
 
-    testWidgets("leads with the Sesori Desktop card, its link above the buttons", (tester) async {
+    testWidgets("leads with Sesori Desktop, its link above the buttons and the Windows line", (tester) async {
       await pumpConnectSetup(tester);
 
-      expect(find.text("Get Sesori Desktop"), findsOneWidget);
-      expect(
-        find.text(
-          "It runs on macOS and Linux: sign in there and this phone connects. On Windows, use the terminal bridge below.",
-        ),
-        findsOneWidget,
-      );
+      expect(find.text("CONNECT YOUR COMPUTER"), findsOneWidget);
+      expect(find.text("Open Sesori on your computer.", findRichText: true), findsOneWidget);
       final linkTop = tester.getTopLeft(find.text("sesori.com/desktop")).dy;
       final sendTop = tester.getTopLeft(find.text("Send link to my computer")).dy;
       final copyTop = tester.getTopLeft(find.text("Copy link")).dy;
+      final windowsTop = tester.getTopLeft(find.text("On Windows? Use the terminal command below.")).dy;
       final disclosureTop = tester.getTopLeft(find.text("Prefer the terminal?")).dy;
       expect(linkTop, lessThan(sendTop));
       expect(sendTop, lessThan(copyTop));
-      expect(copyTop, lessThan(disclosureTop));
+      expect(copyTop, lessThan(windowsTop));
+      expect(windowsTop, lessThan(disclosureTop));
+    });
+
+    testWidgets("names the signed-in account, by provider alone while it has no email", (tester) async {
+      await pumpConnectSetup(tester);
+
+      // The test account was stored before the auth server sent emails.
+      expect(find.text("Signed in with GitHub"), findsOneWidget);
+    });
+
+    testWidgets("suggests what to check only after two minutes without a computer", (tester) async {
+      await pumpConnectSetup(tester);
+      expect(find.text("Still waiting?"), findsNothing);
+
+      await tester.pump(const Duration(minutes: 1, seconds: 59));
+      expect(find.text("Still waiting?"), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text("Still waiting?"), findsOneWidget);
+      expect(find.text("You signed in there with GitHub, the account you use here."), findsOneWidget);
+      expect(find.text("Pull down here to check again."), findsOneWidget);
     });
 
     testWidgets("sending the desktop link shares the download URL and logs the shared event", (tester) async {

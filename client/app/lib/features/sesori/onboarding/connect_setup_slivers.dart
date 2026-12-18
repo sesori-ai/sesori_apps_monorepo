@@ -10,17 +10,25 @@ void manageComputers({required BuildContext context}) {
   context.pushRoute(const AppRoute.settingsComputers());
 }
 
-/// Sesori's home before any computer was paired: the setup checklist. "Need
+/// Sesori's home before any computer was paired: the connect screen. "Need
 /// help?" closes it in the space left below: pinned to the bottom while the
 /// body is shorter than the viewport, and right after it once the body grows
 /// taller, so it never covers the body.
-class const ConnectSetupSlivers({super.key}) extends StatelessWidget {
+class const ConnectSetupSlivers({
+  super.key,
+
+  /// Whether the computer has just connected; see [ConnectArrivalHold].
+  required final bool arrived,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const SliverMainAxisGroup(
+    return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(child: ConnectBridgeChecklist()),
-        SliverFillRemaining(hasScrollBody: false, child: _NeedHelpFooter(surface: OnboardingSurface.connectSetup)),
+        SliverToBoxAdapter(child: ConnectBridgeChecklist(arrived: arrived)),
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: _NeedHelpFooter(surface: OnboardingSurface.connectSetup),
+        ),
       ],
     );
   }

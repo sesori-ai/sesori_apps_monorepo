@@ -550,6 +550,7 @@ AuthState _authenticatedState() {
       provider: AuthProvider.github,
       providerUserId: "provider-user-1",
       providerUsername: "alex",
+      email: null,
     ),
   );
 }

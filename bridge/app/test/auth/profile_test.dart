@@ -56,6 +56,34 @@ void main() {
       expect(username, equals('testuser'));
     });
 
+    // A newer auth server sends the account email on the user; the bridge
+    // decodes /auth/me as before.
+    test('decodes /auth/me from a server that sends the account email', () async {
+      server.listen((request) async {
+        if (request.uri.path == '/auth/me') {
+          request.response.statusCode = 200;
+          request.response.write(
+            jsonEncode({
+              'user': {
+                'id': '1',
+                'provider': 'google',
+                'providerUserId': '1',
+                'providerUsername': 'testuser',
+                'email': 'ada@example.com',
+              },
+              'bridges': <Object>[],
+            }),
+          );
+        } else {
+          request.response.statusCode = 404;
+        }
+        await request.response.close();
+      });
+
+      final username = await repository.fetchUsername(accessToken: 'valid-token');
+      expect(username, equals('testuser'));
+    });
+
     test('returns unknown-user when providerUsername is null', () async {
       server.listen((request) async {
         if (request.uri.path == '/auth/me') {

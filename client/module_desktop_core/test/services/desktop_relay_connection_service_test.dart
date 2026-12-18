@@ -13,6 +13,7 @@ const AuthUser _user = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "gh-1",
   providerUsername: "alex",
+  email: null,
 );
 const ServerConnectionConfig _config = ServerConnectionConfig(
   relayUrl: "relay.example.com",

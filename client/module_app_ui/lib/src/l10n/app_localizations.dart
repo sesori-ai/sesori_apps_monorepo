@@ -550,11 +550,95 @@ abstract class AppLocalizations {
   /// **'Share command'**
   String get projectsOnboardingShareCommand;
 
-  /// Caption shown beneath the connection graphic on the connect-your-computer onboarding (and as the home's computer line in the same state) while the app waits for a computer to connect, whether through Sesori Desktop or the terminal bridge.
+  /// Small label above the headline of the connect-your-computer screen, shown before any computer was paired. Displayed in capitals.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for your computer...'**
-  String get projectsOnboardingWaitingForComputer;
+  /// **'Connect your computer'**
+  String get projectsOnboardingConnectLabel;
+
+  /// First, stronger half of the connect-your-computer headline; projectsOnboardingConnectHeadlineRest follows it in a softer tone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Sesori'**
+  String get projectsOnboardingConnectHeadline;
+
+  /// Second, softer half of the connect-your-computer headline, after projectsOnboardingConnectHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'on your computer.'**
+  String get projectsOnboardingConnectHeadlineRest;
+
+  /// Body under the connect-your-computer headline: install the desktop app, sign in with the same account, and the phone connects by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Sesori Desktop for macOS or Linux and sign in there with this same account. This phone finds it on its own, with no codes.'**
+  String get projectsOnboardingConnectBody;
+
+  /// Line on the connect-your-computer screen naming the account to sign in with on the computer. When the account's email is unknown, settingsAccountSignedInWith shows instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {email} with {provider}'**
+  String projectsOnboardingSignedInAs(String email, String provider);
+
+  /// Status line on the connect-your-computer screen while the phone waits for a computer to connect.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for your computer'**
+  String get projectsOnboardingListening;
+
+  /// One line under the desktop link buttons: Sesori Desktop has no Windows build, so Windows users use the terminal command in the 'Prefer the terminal?' section.
+  ///
+  /// In en, this message translates to:
+  /// **'On Windows? Use the terminal command below.'**
+  String get projectsOnboardingWindowsLine;
+
+  /// Small label above the headline once the computer has connected, shown for a moment before the next screen. Displayed in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get projectsOnboardingConnectedLabel;
+
+  /// First, stronger half of the headline once the computer has connected; projectsOnboardingConnectedHeadlineRest follows it in a softer tone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer'**
+  String get projectsOnboardingConnectedHeadline;
+
+  /// Second, softer half of the headline once the computer has connected.
+  ///
+  /// In en, this message translates to:
+  /// **'is connected.'**
+  String get projectsOnboardingConnectedHeadlineRest;
+
+  /// Title of the quiet checklist that appears on the connect-your-computer screen after about two minutes without a computer connecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Still waiting?'**
+  String get projectsOnboardingStillWaitingTitle;
+
+  /// Still waiting checklist item: Sesori must be running on the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop is open on your computer, or the terminal command is running.'**
+  String get projectsOnboardingStillWaitingOpen;
+
+  /// Still waiting checklist item: the computer must be signed in with the same account as the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in there with {provider}, the account you use here.'**
+  String projectsOnboardingStillWaitingAccount(String provider);
+
+  /// Still waiting checklist item: the computer must be awake and connected to the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer is awake and online.'**
+  String get projectsOnboardingStillWaitingOnline;
+
+  /// Still waiting checklist item: pulling down on the connect screen retries the connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down here to check again.'**
+  String get projectsOnboardingStillWaitingRefresh;
 
   /// Title of the card that leads the connect-your-computer onboarding, recommending the Sesori Desktop app.
   ///

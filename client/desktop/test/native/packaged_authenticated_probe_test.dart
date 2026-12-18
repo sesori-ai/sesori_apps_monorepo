@@ -25,6 +25,7 @@ const _user = AuthUser(
   provider: AuthProvider.email,
   providerUserId: "opaque-provider-1",
   providerUsername: null,
+  email: null,
 );
 const _registration = BridgeRegistrationRecord(bridgeId: "fixture-bridge", accountId: _accountId);
 

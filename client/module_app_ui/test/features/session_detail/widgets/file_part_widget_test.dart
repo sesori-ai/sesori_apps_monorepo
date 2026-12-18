@@ -32,6 +32,7 @@ const _authUser = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "provider-a",
   providerUsername: "alice",
+  email: null,
 );
 const _pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
 const _portraitPngBase64 =

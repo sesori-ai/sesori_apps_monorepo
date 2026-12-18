@@ -789,6 +789,7 @@ const AuthState _authenticatedState = AuthState.authenticated(
     provider: AuthProvider.github,
     providerUserId: "provider-user-1",
     providerUsername: "octocat",
+    email: null,
   ),
 );
 

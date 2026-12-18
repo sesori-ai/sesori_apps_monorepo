@@ -39,6 +39,7 @@ const testAuthUser = AuthUser(
   provider: AuthProvider.google,
   providerUserId: "user123",
   providerUsername: null,
+  email: null,
 );
 const testAuthLoginResult = AuthLoginResult(user: testAuthUser, accountStatus: AccountStatus.existing);
 

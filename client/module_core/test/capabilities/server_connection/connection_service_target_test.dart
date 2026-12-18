@@ -46,7 +46,7 @@ class _RecordingRelayClientFactory(final List<RelayClient> _clients) extends Rel
 }
 
 const _health = HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false);
-const _user = AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u");
+const _user = AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u", email: null);
 
 _MockRelayClient _connectedClient({
   required Stream<RelaySseEvent> sse,

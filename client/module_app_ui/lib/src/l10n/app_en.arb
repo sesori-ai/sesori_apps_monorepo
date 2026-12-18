@@ -177,9 +177,81 @@
   "@projectsOnboardingShareCommand": {
     "description": "Accessibility label for the button that opens the native share sheet with the selected install command."
   },
-  "projectsOnboardingWaitingForComputer": "Waiting for your computer...",
-  "@projectsOnboardingWaitingForComputer": {
-    "description": "Caption shown beneath the connection graphic on the connect-your-computer onboarding (and as the home's computer line in the same state) while the app waits for a computer to connect, whether through Sesori Desktop or the terminal bridge."
+  "projectsOnboardingConnectLabel": "Connect your computer",
+  "@projectsOnboardingConnectLabel": {
+    "description": "Small label above the headline of the connect-your-computer screen, shown before any computer was paired. Displayed in capitals."
+  },
+  "projectsOnboardingConnectHeadline": "Open Sesori",
+  "@projectsOnboardingConnectHeadline": {
+    "description": "First, stronger half of the connect-your-computer headline; projectsOnboardingConnectHeadlineRest follows it in a softer tone."
+  },
+  "projectsOnboardingConnectHeadlineRest": "on your computer.",
+  "@projectsOnboardingConnectHeadlineRest": {
+    "description": "Second, softer half of the connect-your-computer headline, after projectsOnboardingConnectHeadline."
+  },
+  "projectsOnboardingConnectBody": "Get Sesori Desktop for macOS or Linux and sign in there with this same account. This phone finds it on its own, with no codes.",
+  "@projectsOnboardingConnectBody": {
+    "description": "Body under the connect-your-computer headline: install the desktop app, sign in with the same account, and the phone connects by itself."
+  },
+  "projectsOnboardingSignedInAs": "Signed in as {email} with {provider}",
+  "@projectsOnboardingSignedInAs": {
+    "description": "Line on the connect-your-computer screen naming the account to sign in with on the computer. When the account's email is unknown, settingsAccountSignedInWith shows instead.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "ada@example.com"
+      },
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
+  "projectsOnboardingListening": "Listening for your computer",
+  "@projectsOnboardingListening": {
+    "description": "Status line on the connect-your-computer screen while the phone waits for a computer to connect."
+  },
+  "projectsOnboardingWindowsLine": "On Windows? Use the terminal command below.",
+  "@projectsOnboardingWindowsLine": {
+    "description": "One line under the desktop link buttons: Sesori Desktop has no Windows build, so Windows users use the terminal command in the 'Prefer the terminal?' section."
+  },
+  "projectsOnboardingConnectedLabel": "Connected",
+  "@projectsOnboardingConnectedLabel": {
+    "description": "Small label above the headline once the computer has connected, shown for a moment before the next screen. Displayed in capitals."
+  },
+  "projectsOnboardingConnectedHeadline": "Your computer",
+  "@projectsOnboardingConnectedHeadline": {
+    "description": "First, stronger half of the headline once the computer has connected; projectsOnboardingConnectedHeadlineRest follows it in a softer tone."
+  },
+  "projectsOnboardingConnectedHeadlineRest": "is connected.",
+  "@projectsOnboardingConnectedHeadlineRest": {
+    "description": "Second, softer half of the headline once the computer has connected."
+  },
+  "projectsOnboardingStillWaitingTitle": "Still waiting?",
+  "@projectsOnboardingStillWaitingTitle": {
+    "description": "Title of the quiet checklist that appears on the connect-your-computer screen after about two minutes without a computer connecting."
+  },
+  "projectsOnboardingStillWaitingOpen": "Sesori Desktop is open on your computer, or the terminal command is running.",
+  "@projectsOnboardingStillWaitingOpen": {
+    "description": "Still waiting checklist item: Sesori must be running on the computer."
+  },
+  "projectsOnboardingStillWaitingAccount": "You signed in there with {provider}, the account you use here.",
+  "@projectsOnboardingStillWaitingAccount": {
+    "description": "Still waiting checklist item: the computer must be signed in with the same account as the phone.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
+  "projectsOnboardingStillWaitingOnline": "Your computer is awake and online.",
+  "@projectsOnboardingStillWaitingOnline": {
+    "description": "Still waiting checklist item: the computer must be awake and connected to the internet."
+  },
+  "projectsOnboardingStillWaitingRefresh": "Pull down here to check again.",
+  "@projectsOnboardingStillWaitingRefresh": {
+    "description": "Still waiting checklist item: pulling down on the connect screen retries the connection."
   },
   "projectsOnboardingDesktopTitle": "Get Sesori Desktop",
   "@projectsOnboardingDesktopTitle": {

@@ -77,6 +77,7 @@ void main() {
           provider: AuthProvider.github,
           providerUserId: "fixture-provider",
           providerUsername: null,
+          email: null,
         ).toJson(),
       ),
       "relay_room_key": base64Url.encode(List<int>.filled(32, 7)),

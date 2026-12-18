@@ -40,7 +40,7 @@ void main() {
     registerFallbackValue(Uri.parse("https://example.com"));
     registerFallbackValue(AuthProvider.github);
     registerFallbackValue(
-      const AuthUser(id: "", provider: AuthProvider.github, providerUserId: "", providerUsername: null),
+      const AuthUser(id: "", provider: AuthProvider.github, providerUserId: "", providerUsername: null, email: null),
     );
   });
 
@@ -56,6 +56,7 @@ void main() {
     provider: AuthProvider.github,
     providerUserId: "12345678",
     providerUsername: "testuser",
+    email: null,
   );
 
   setUp(() {
@@ -2289,6 +2290,40 @@ void main() {
       expect(result, isTrue);
       expect(authManager.currentState, isA<AuthAuthenticated>());
       verify(() => mockTokenStorage.saveUser(user)).called(1);
+    });
+
+    // A user stored before the auth server sent the account email has none;
+    // the next /auth/me from a server that sends it fills it in.
+    test("fills in the account email from /auth/me and stores it with the user", () async {
+      when(() => mockTokenStorage.getAccessToken()).thenAnswer(
+        (_) async => (token: "valid-access-token", validityLeft: const Duration(minutes: 5)),
+      );
+      when(
+        () => mockHttpClient.get(
+          Uri.parse("$authBaseUrl/auth/me"),
+          headers: any(named: "headers"),
+        ),
+      ).thenAnswer(
+        (_) async => http.Response(
+          jsonEncode({
+            "user": {
+              "id": user.id,
+              "provider": user.provider.key,
+              "providerUserId": user.providerUserId,
+              "providerUsername": user.providerUsername,
+              "email": "ada@example.com",
+            },
+          }),
+          200,
+        ),
+      );
+
+      final result = await authManager.restoreSession();
+
+      expect(result, isTrue);
+      final withEmail = user.copyWith(email: "ada@example.com");
+      expect(authManager.currentState, AuthState.authenticated(user: withEmail));
+      verify(() => mockTokenStorage.saveUser(withEmail)).called(1);
     });
 
     test("still authenticates when persisting the restored user fails", () async {
