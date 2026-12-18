@@ -717,22 +717,17 @@ class const _AccountActionsMenu({
     placement: PregoMenuPlacement.belowRightAligned,
     menuWidth: 220,
     entriesBuilder: entriesBuilder,
-    // The button keeps its compact look; the padding around it answers taps
-    // too, for a 44 pt touch target.
-    triggerBuilder: (context, openMenu) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    triggerBuilder: (context, openMenu) => _PaddedTapTarget(
+      padding: const EdgeInsets.all(_touchTargetInset),
       onTap: openMenu,
-      child: Padding(
-        padding: const EdgeInsets.all(_touchTargetInset),
-        child: PregoButtonsSolid.iconOnly(
-          key: actionsKey,
-          leadingIcon: TablerRegular.dots,
-          semanticLabel: context.loc.harnessAccountsActions(label),
-          showsTooltip: true,
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          onPressed: openMenu,
-        ),
+      child: PregoButtonsSolid.iconOnly(
+        key: actionsKey,
+        leadingIcon: TablerRegular.dots,
+        semanticLabel: context.loc.harnessAccountsActions(label),
+        showsTooltip: true,
+        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+        size: PregoButtonsSolidSize.sm,
+        onPressed: openMenu,
       ),
     ),
   );
@@ -741,6 +736,27 @@ class const _AccountActionsMenu({
 /// Pads the 36 pt "Finish sign-in" and "⋯" buttons of the accounts rows to
 /// 44 pt touch targets.
 const double _touchTargetInset = 4;
+
+/// A compact button with [padding] around it that answers taps and shows the
+/// click cursor too, so the button keeps its look with a larger touch target.
+/// The button's own press feedback stays its own; a second Prego tappable
+/// around it would add a second press effect.
+class const _PaddedTapTarget({
+  super.key,
+  required final EdgeInsetsGeometry padding,
+  required final VoidCallback onTap,
+  required final Widget child,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
 
 /// The trailing end of the row whose login is signing in: "Finish sign-in",
 /// which reopens the sign-in sheet, beside the row's "⋯" menu. While the
@@ -759,21 +775,16 @@ class const _SignInOpenTrailing({
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // The button keeps its compact look; the padding around it answers
-        // taps too, for a 44 pt touch target.
-        GestureDetector(
+        _PaddedTapTarget(
           key: Key("harness_finish_sign_in_target_$keySuffix"),
-          behavior: HitTestBehavior.opaque,
+          padding: const EdgeInsets.symmetric(vertical: _touchTargetInset),
           onTap: onFinish,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: _touchTargetInset),
-            child: PregoButtonsSolid(
-              key: Key("harness_finish_sign_in_$keySuffix"),
-              label: context.loc.harnessAccountsFinishSignIn,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.sm,
-              onPressed: onFinish,
-            ),
+          child: PregoButtonsSolid(
+            key: Key("harness_finish_sign_in_$keySuffix"),
+            label: context.loc.harnessAccountsFinishSignIn,
+            hierarchy: PregoButtonsSolidHierarchy.secondary,
+            size: PregoButtonsSolidSize.sm,
+            onPressed: onFinish,
           ),
         ),
         // The "⋯" button's touch padding keeps the gap between the two.

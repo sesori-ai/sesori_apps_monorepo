@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -1428,7 +1430,16 @@ void main() {
       verify(() => service.cancelAuthentication(pluginId: Harness.codex.name)).called(1);
     });
 
-    testWidgets("Finish sign-in answers taps across a 44 pt target", (tester) async {
+    /// Hovers a mouse at [location] and expects the click cursor there.
+    Future<void> expectClickCursorAt({required WidgetTester tester, required Offset location}) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: location);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    }
+
+    testWidgets("Finish sign-in answers taps and shows the click cursor across a 44 pt target", (tester) async {
       phone(tester: tester);
       await openSignIn(
         tester: tester,
@@ -1439,8 +1450,11 @@ void main() {
       final target = find.byKey(const Key("harness_finish_sign_in_target_work"));
       final size = tester.getSize(target);
       expect(size.height, greaterThanOrEqualTo(44));
-      // A tap near the target's edge, outside the compact button, still opens the sheet.
-      await tester.tapAt(tester.getCenter(target) + Offset(0, size.height / 2 - 1));
+      // Near the target's edge, outside the compact button, a mouse still
+      // shows the click cursor and a tap still opens the sheet.
+      final edge = tester.getCenter(target) + Offset(0, size.height / 2 - 1);
+      await expectClickCursorAt(tester: tester, location: edge);
+      await tester.tapAt(edge);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
     });
@@ -1450,7 +1464,7 @@ void main() {
       ("the signing-in account", "harness_account_actions_work", "harness_rename_work"),
       ("another account", "harness_account_actions_home", "harness_account_sign_in_home"),
     ]) {
-      testWidgets("the ⋯ button of $row answers taps across a 44 pt target", (tester) async {
+      testWidgets("the ⋯ button of $row answers taps and shows the click cursor across a 44 pt target", (tester) async {
         phone(tester: tester);
         await openSignIn(
           tester: tester,
@@ -1471,8 +1485,11 @@ void main() {
         final size = tester.getSize(target);
         expect(size.width, inInclusiveRange(44, 48));
         expect(size.height, inInclusiveRange(44, 48));
-        // A tap near the target's edge, outside the compact button, still opens the menu.
-        await tester.tapAt(tester.getCenter(target) + Offset(0, size.height / 2 - 1));
+        // Near the target's edge, outside the compact button, a mouse still
+        // shows the click cursor and a tap still opens the menu.
+        final edge = tester.getCenter(target) + Offset(0, size.height / 2 - 1);
+        await expectClickCursorAt(tester: tester, location: edge);
+        await tester.tapAt(edge);
         await tester.pumpAndSettle();
         expect(find.byKey(Key(menuItemKey)), findsOneWidget);
       });
