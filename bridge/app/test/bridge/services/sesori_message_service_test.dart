@@ -12,6 +12,7 @@ import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -101,7 +102,7 @@ void main() {
       dao: SesoriToolRecordDao(database: db),
       clock: ticking,
     );
-    notices = ScriptedSessionNotices();
+    notices = ScriptedSessionNotices()..agents = agents;
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     service = SesoriMessageService(
       agents: agents,
@@ -122,6 +123,7 @@ void main() {
         notices: notices,
         clock: ticking,
       ),
+      holds: SesoriMessageHoldTracker(),
     );
     group = MessageToolGroup(messages: service);
 
@@ -153,7 +155,7 @@ void main() {
         pluginId: "fake",
       );
       // Told who it is, as the agent service does right after creating it.
-      await agents.markOpeningNoticeSent(agentId: agent.id);
+      await agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId);
       if (name == "A") {
         seo = agent;
       } else {
@@ -265,7 +267,7 @@ void main() {
       sessionId: "long-name",
       pluginId: "fake",
     );
-    await agents.markOpeningNoticeSent(agentId: longName.id);
+    await agents.markOpeningNoticeSent(agentId: longName.id, sessionId: longName.sessionId);
     // Quotes, backslashes and newlines each take two characters once encoded.
     final text = List.filled(100, '"\\\n').join();
 
@@ -570,22 +572,11 @@ void main() {
     expect(await work.itemsOf(sessionId: "seo"), isEmpty);
 
     await agents.setPause(agentId: seo.id, pause: null);
-    await agents.markOpeningNoticeSent(agentId: seo.id);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
     await service.resumePending(agentId: seo.id);
 
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
     expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
-  });
-
-  test("an agent's messages wait while its opening notice does", () async {
-    await db.customStatement("UPDATE sesori_agents SET pending_opening_notice = 'takenOver' WHERE id = ?", [seo.id]);
-    await messageSeo("First.");
-    expect(notices.sent, isEmpty);
-    expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
-
-    await agents.markOpeningNoticeSent(agentId: seo.id);
-    await service.resumePending(agentId: seo.id);
-    expect(notices.sent.single.notice.summary, "First.");
   });
 
   test("a dropped delivery stays unsent for the next delivery and for startup", () async {
@@ -650,7 +641,7 @@ void main() {
     );
     agents.publishSessionMove(agent: seo, sessionId: "seo-2");
     // Its opening notice in the new session went out first.
-    await agents.markOpeningNoticeSent(agentId: seo.id);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: "seo-2");
     turnEnds.complete();
     await sending;
     await pumpEventQueue();

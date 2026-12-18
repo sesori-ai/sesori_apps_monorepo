@@ -133,6 +133,13 @@ class SesoriAgentRepository._({
   Future<bool> isPausedSession({required String sessionId}) async =>
       (await agentForSession(sessionId: sessionId))?.pause != null;
 
+  /// Whether [sessionId] is the session of an agent that still waits for its
+  /// opening notice.
+  Future<bool> awaitsOpeningNotice({required String sessionId}) async {
+    final agent = await agentForSession(sessionId: sessionId);
+    return agent != null && await pendingOpeningNotice(agentId: agent.id) != null;
+  }
+
   /// Takes the agent [agentId] off the roster now, for good. An opening
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) async {
@@ -226,7 +233,10 @@ class SesoriAgentRepository._({
     for (final row in await _dao.listWithPendingOpeningNotice()) _fromRow(row: row),
   ];
 
-  Future<void> markOpeningNoticeSent({required String agentId}) => _dao.clearPendingOpeningNotice(id: agentId);
+  /// Clears the opening notice the agent [agentId] waits for, only while it
+  /// is still on [sessionId]: a newer session's notice stays pending.
+  Future<void> markOpeningNoticeSent({required String agentId, required String sessionId}) =>
+      _dao.clearPendingOpeningNotice(id: agentId, sessionId: sessionId);
 
   /// Every profile's orchestrator, by profile id. A profile without one is
   /// absent.

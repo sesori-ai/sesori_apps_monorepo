@@ -166,6 +166,7 @@ void main() {
         return drafts.removeAt(0);
       },
       onSent: null,
+      isOpeningNotice: false,
     );
     await pumpEventQueue();
     expect(builds, 1);
@@ -265,6 +266,72 @@ void main() {
     events.idle(sessionId: "s1");
     expect(await delivery, SessionNoticeOutcome.sent);
     expect(prompts.sent, hasLength(1));
+  });
+
+  group("an agent waiting for its opening notice hears it before anything else", () {
+    // Each kind of notice that can reach an agent moved to a new session, with
+    // the timing its service delivers it at. All go through this one gate.
+    final kinds = [
+      (kind: "a wake-up", timing: SessionNoticeTiming.derived),
+      (kind: "a duty fire", timing: SessionNoticeTiming.afterTurn),
+      (kind: "a pull request report", timing: SessionNoticeTiming.derived),
+      (kind: "a question-page answer", timing: SessionNoticeTiming.derived),
+      (kind: "a work-list change", timing: SessionNoticeTiming.derived),
+      (kind: "a message", timing: SessionNoticeTiming.derived),
+      (kind: "a check-in", timing: SessionNoticeTiming.afterTurn),
+    ];
+
+    Future<SessionNoticeOutcome> deliver({required String summary, required SessionNoticeTiming timing}) =>
+        service.deliver(
+          sessionId: "s1",
+          timing: timing,
+          build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+          onSent: null,
+        );
+
+    Future<SessionNoticeOutcome> deliverOpening() => service.deliverDraft(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.afterTurn,
+      build: () async => const SessionNoticeSend(
+        notice: SessionNotice(summary: "the opening", guidance: "Fixture", reference: null, detail: null),
+      ),
+      onSent: () async => agents.openingSessionIds.remove("s1"),
+      isOpeningNotice: true,
+    );
+
+    List<String?> sentSummaries() => [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary];
+
+    for (final (:kind, :timing) in kinds) {
+      test(kind, () async {
+        // As while a moved agent's summary still runs: its opening waits.
+        agents.openingSessionIds.add("s1");
+        final held = deliver(summary: kind, timing: timing);
+        await pumpEventQueue();
+        events.idle(sessionId: "s1");
+        await pumpEventQueue();
+        expect(prompts.sent, isEmpty);
+
+        expect(await deliverOpening(), SessionNoticeOutcome.sent);
+        expect(sentSummaries(), ["the opening"]);
+
+        // The idle after the opening's turn sends it.
+        events.idle(sessionId: "s1");
+        expect(await held, SessionNoticeOutcome.sent);
+        expect(sentSummaries(), ["the opening", kind]);
+      });
+    }
+
+    test("the held notices go out after the opening in the order they came", () async {
+      agents.openingSessionIds.add("s1");
+      final held = [for (final (:kind, :timing) in kinds) deliver(summary: kind, timing: timing)];
+      await pumpEventQueue();
+      expect(prompts.sent, isEmpty);
+
+      await deliverOpening();
+      events.idle(sessionId: "s1");
+      await Future.wait(held);
+      expect(sentSummaries(), ["the opening", for (final (:kind, timing: _) in kinds) kind]);
+    });
   });
 
   test("a session archived while the notice waits gets nothing", () async {

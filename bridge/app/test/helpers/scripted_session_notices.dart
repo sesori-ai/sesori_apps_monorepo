@@ -1,7 +1,10 @@
 import "dart:async";
 
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+
+import "opening_notice_gate.dart";
 
 /// How [ScriptedSessionNotices] ends each delivery.
 enum ScriptedNoticeMode() {
@@ -31,6 +34,12 @@ class ScriptedSessionNotices() implements SessionNoticeService {
 
   Future<void> _lane = Future.value();
 
+  /// When set, every notice waits while its agent's opening notice does,
+  /// and goes out after a later send, as the real service holds them.
+  SesoriAgentRepository? agents;
+
+  final OpeningNoticeGate _openingGate = OpeningNoticeGate();
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -43,6 +52,23 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       await ends;
       waiting--;
     }
+    if (agents case final agents?) {
+      return await _openingGate.run(
+        agents: agents,
+        sessionId: sessionId,
+        isOpeningNotice: false,
+        deliver: () => _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent),
+      );
+    }
+    return await _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+  }
+
+  Future<SessionNoticeOutcome> _onLane({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
     final previous = _lane;
     final done = Completer<void>();
     _lane = done.future;
@@ -50,6 +76,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     try {
       final outcome = await _deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
       outcomes.add(outcome);
+      if (outcome == SessionNoticeOutcome.sent) _openingGate.sent();
       return outcome;
     } finally {
       done.complete();

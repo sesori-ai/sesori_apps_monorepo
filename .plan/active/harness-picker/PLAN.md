@@ -207,6 +207,23 @@ Steps 3 and 4 can run in parallel after 2; 5, 6 and 8 in parallel after 4 (8 onl
   survives restarts) and loses the orchestrator's (step 2). Accepted: rare, and the brief and work list carry on.
 - Tests: summary present, transcript unreadable, compress failure and timeout fallbacks, throwaway session deleted and
   never listed or pushed, logs carry ids and sizes only (no transcript or summary text).
+- As built (step 3 PR):
+  - The old transcript is read from the bridge's store only (`storedOnly`), with no gap fill from the old plugin, and
+    always saved first as `earlier-conversation.md` for the new session.
+  - No throwaway session and no new plugin capability (review decision, after a headless-CLI version): the summary
+    is one side question to the OLD session through the existing `SideQuestionPluginApi`
+    (`SessionRepository.askSideQuestion`, which refuses harnesses without `supportsSideQuestions`). It is stored
+    nowhere and reaches no side chat, transcript or app event. Today Claude Code and Codex answer; every other
+    harness, and any refusal, error (signed out, out of quota), empty answer or the 3-minute cap, gives the new
+    session the transcript path alone.
+  - Ordering: each orchestrator move takes its own hold on messages to Sesori (`SesoriMessageHoldTracker`), from
+    before its new session is stored until its move notice is sent. Only the newest move's sent notice frees them; an
+    older move's notice, a failed or superseded move ends only its own hold. A dropped move notice is retried (5
+    tries, doubling from 2 s) before they go. A newer move supersedes an older move's summary, which is dropped.
+  - A paused agent's move runs the hand-off too. The result is stored with the new session (a
+    `sesori_tool_session_records` row of the agents group, no migration) and the notice reads it on the resume, after a
+    restart too; it is cleared once the notice is sent. A resume while the summary runs leaves the notice to the
+    hand-off's end.
 
 ### Step 4: one AI sheet (client)
 

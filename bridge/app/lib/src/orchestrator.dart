@@ -110,6 +110,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/harness_account_repository.dart";
+import "repositories/harness_handoff_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
@@ -159,6 +160,7 @@ import "repositories/session_unseen_repository.dart";
 import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
+import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
@@ -319,6 +321,7 @@ import "services/duty_script_service.dart";
 import "services/duty_service.dart";
 import "services/first_session_milestone_service.dart";
 import "services/harness_account_service.dart";
+import "services/harness_handoff_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -1228,11 +1231,13 @@ class Orchestrator({
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
     );
+    final sesoriMessageHolds = SesoriMessageHoldTracker();
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
       messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
       notices: sessionNoticeService,
       work: workListService,
+      holds: sesoriMessageHolds,
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
@@ -1393,6 +1398,16 @@ class Orchestrator({
       sends: sessionSendService,
       prompts: sessionPromptService,
       harnessAccounts: harnessAccountService,
+      handoffs: HarnessHandoffService(
+        sessions: sessionRepository,
+        history: chatHistoryService,
+        transcripts: transcriptRepository,
+        markdown: const SessionTranscriptMarkdownBuilder(),
+        clock: clock,
+        summaryTimeout: const Duration(minutes: 3),
+      ),
+      handoffRecords: HarnessHandoffRepository(dao: sesoriToolRecordDao, clock: clock),
+      messageHolds: sesoriMessageHolds,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[

@@ -11,6 +11,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_message_repository.dart";
+import "../repositories/trackers/sesori_message_hold_tracker.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
 
@@ -62,6 +63,7 @@ class SesoriMessageService({
   required final SesoriMessageRepository _messages,
   required final SessionNoticeService _notices,
   required final WorkListService _work,
+  required final SesoriMessageHoldTracker _holds,
 }) {
   static const int maxTextLength = 16000;
 
@@ -247,15 +249,14 @@ class SesoriMessageService({
               // session's own delivery sends these there.
               if (current.sessionId != recipientSessionId) return null;
               if (current.pause != null) return null;
-              // The agent learns who it is first; its opening notice's delivery
-              // sends these once it is sent.
-              if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
             case SesoriMessageDirection.toSesori:
               // Queued before Sesori moved to another session: the delivery its
               // move starts sends these there.
               if ((await _agents.orchestratorOf(profileId: current.profileId))?.sessionId != recipientSessionId) {
                 return null;
               }
+              // Sesori hears of its move first; the move sends these after.
+              if (_holds.isHeld(profileId: current.profileId)) return null;
           }
           // A build run again reads its own batch anew.
           _sending.removeAll([for (final message in batch) message.id]);

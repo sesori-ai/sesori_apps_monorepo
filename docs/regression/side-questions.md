@@ -55,6 +55,13 @@ declaration into a `SideQuestionAvailability`: `available`,
   scheduled run's session always gets it after the turn. Logs carry ids, counts and the
   path taken, never question, answer or summary text. A side chat is not marked
   merged and can be merged again.
+- Moving an agent or Sesori to another harness asks its old session one side
+  question for the hand-off summary, after the transcript file
+  (`earlier-conversation.md`) is saved for the new session. The ask stores no
+  exchange and reaches no side chat, transcript or app event; a refusal
+  (as `harnessUnsupported` on harnesses other than Claude Code and Codex), an
+  error such as a sign-out or exhausted quota, an empty answer or the
+  3-minute cap leaves the new session the transcript path alone.
 - Side chats list newest first, each titled by its first question. An
   archived session keeps its side chats readable and refuses a new ask.
   Deleting a session deletes its side chats.
