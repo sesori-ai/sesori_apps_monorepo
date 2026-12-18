@@ -36,7 +36,7 @@ Future<SesoriEligibleHarness?> showSesoriAgentHarnessSheet({
                 key: Key("sesori-agent-harness-${harness.pluginId}"),
                 label: harness.available
                     ? harness.name
-                    : "${harness.name} · ${sesoriHarnessUnavailableText(loc: loc, harness: harness)}",
+                    : "${harness.name} · ${sesoriHarnessUnavailableText(loc: loc, reason: harness.unavailableReason)}",
                 hierarchy: harness.available
                     ? PregoButtonsSolidHierarchy.secondary
                     : PregoButtonsSolidHierarchy.tertiary,

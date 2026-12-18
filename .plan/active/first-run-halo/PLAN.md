@@ -35,6 +35,18 @@ branch `proposal/first-run` is a reference to port from, never to merge.
   side by side and don't funnel to one tool: (a) best experience, Claude Code
   or Codex; (b) free, OpenCode with free models. Each keeps the phone-side
   install or set-up path that exists today.
+- **A5, round 5 (replaces the two side-by-side suggestions):** with no tool
+  ready, the left card is the best pick, "Claude Code or Codex", and the only
+  filled button; the right column holds OpenCode ("Free models, no account
+  needed", checked against opencode.ai on 2026-12-17) above "Other options"
+  (real harness marks and "N more AI tools"). "Other options" opens a bottom
+  sheet on the phone and an anchored menu on desktop, never a page, and lists
+  each tool as Ready, "Installed · needs sign-in" [Sign in] or "Not installed"
+  [Install] through its existing set-up path. An installed but signed-out tool
+  takes the left card with Sign in; one ready tool gets a single "Use ‹tool›"
+  card with the alternatives behind a quiet "Other options" line; several ready
+  get a pick list with one preselected, then "Use ‹tool›". Getting ready shows
+  the presence ring waiting instead of a spinner.
 - **Chips, option C:** Model sits behind one small tune control. Sesori's own
   chat never shows Mode (it runs as Build). Agent sessions on a harness with
   more than one selectable agent keep Mode as a second row behind the same
@@ -184,10 +196,9 @@ Titles use `<emoji> [first-run-halo] <description> [step x/10]`.
    `ProductAnalyticsService`. The connect view's cubit calls the service; the
    project-inventory service keeps only its existing link events.
 8. ⚙️ **Meet Sesori picker and getting ready in Halo (after LSTC).** Ready AIs
-   first with `PregoBrandLogo`; not-installed ones folded into "N more you can
-   add"; the no-AI-ready state shows the two side-by-side suggestions (best
-   experience: Claude Code or Codex; free: OpenCode with free models), each
-   with its existing install or set-up path. Getting ready shows the presence
+   first with `PregoBrandLogo`, laid out per "A5, round 5" above (the four
+   cases and "Other options"), each tool through its existing install or
+   set-up path. Getting ready shows the presence
    waiting instead of a bare spinner. Files: `sesori_first_run_view.dart`, the
    phone and desktop home surfaces as they are after LSTC, l10n. Updates
    `docs/regression/sesori-home-and-first-run.md`.

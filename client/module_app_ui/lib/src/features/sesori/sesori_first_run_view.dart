@@ -1,74 +1,954 @@
+import "dart:async";
+
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 
-/// Sesori's first run on a computer: pick the harness its orchestrator runs
-/// on. A harness that is not set up links to its settings instead.
-/// [onOpenSettings] leads to Settings, to switch computers or sign out.
+/// How "Other options" opens on Sesori's first run: a bottom sheet on the
+/// phone, a menu hung off its trigger on desktop. The product shell picks it.
+enum SesoriOtherToolsPresentation() {
+  sheet,
+  menu,
+}
+
+/// Sesori's first run on a computer: Sesori greets the user under its
+/// presence ring and asks which AI tool it runs on, by what the computer has.
+///
+/// - Nothing ready: the best pick ("Claude Code or Codex") beside OpenCode and
+///   "Other options". A tool that is installed but signed out takes the best
+///   pick's place, with Sign in.
+/// - One tool ready: that tool with "Use ‹tool›", the rest behind a quiet
+///   "Other options" line.
+/// - Several ready: a pick list with the best one selected, then "Use ‹tool›".
+///
+/// While a pick sets Sesori up, the ring waits and the choices give way to
+/// "Getting ‹tool› ready". Every setup action opens the existing harness
+/// settings ([onOpenHarnessSettings]); [onOpenSettings] leads to Settings, to
+/// switch computers or sign out.
 class const SesoriFirstRunView({
   super.key,
   required final List<SesoriEligibleHarness> harnesses,
   required final SesoriFirstRunSetup setup,
+
+  /// The computer's name, or null while it has none to show.
+  required final String? computerName,
+  required final SesoriOtherToolsPresentation otherTools,
   required final void Function({required String pluginId}) onUse,
   required final VoidCallback onOpenHarnessSettings,
   required final VoidCallback onOpenSettings,
+}) extends StatelessWidget {
+  /// The widest the first run grows, so a desktop window keeps it a column.
+  static const maxWidth = 600.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final computer = computerName ?? loc.sesoriFirstRunYourComputer;
+    final choice = SesoriFirstRunChoice.of(harnesses: harnesses, setup: setup);
+    String nameOf({required String pluginId}) =>
+        harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull?.name ??
+        PregoBrandLogo.displayNameFor(pluginId);
+    final settingUp = switch (setup) {
+      SesoriFirstRunSettingUp(:final pluginId) => nameOf(pluginId: pluginId),
+      SesoriFirstRunIdle() || SesoriFirstRunFailed() => null,
+    };
+    final failed = switch (setup) {
+      SesoriFirstRunFailed(:final pluginId) => nameOf(pluginId: pluginId),
+      SesoriFirstRunIdle() || SesoriFirstRunSettingUp() => null,
+    };
+    final (found, offer) = switch ((settingUp, choice)) {
+      (final harness?, _) => (loc.sesoriFirstRunGettingReady(harness, computer), loc.sesoriFirstRunGettingReadyNote),
+      (null, SesoriFirstRunNothingReady(signedOut: null)) => (
+        switch (computerName) {
+          final name? => loc.sesoriFirstRunNothingFound(name),
+          null => loc.sesoriFirstRunNothingFoundUnnamed,
+        },
+        loc.sesoriFirstRunNothingOffer,
+      ),
+      (null, SesoriFirstRunNothingReady(signedOut: final harness?)) => (
+        loc.sesoriFirstRunSignedOutFound(harness.name, computer),
+        loc.sesoriFirstRunSignedOutOffer,
+      ),
+      (null, SesoriFirstRunOneReady(:final ready)) => (
+        loc.sesoriFirstRunOneReadyFound(ready.name, computer),
+        loc.sesoriFirstRunOneReadyOffer,
+      ),
+      (null, SesoriFirstRunSeveralReady(:final ready)) => (
+        loc.sesoriFirstRunSeveralReadyFound(ready.length, computer),
+        loc.sesoriFirstRunSeveralReadyOffer,
+      ),
+    };
+    final others = _OtherTools(
+      harnesses: choice.others,
+      computer: computer,
+      presentation: otherTools,
+      onSetUp: onOpenHarnessSettings,
+    );
+    final Widget choices = switch ((settingUp, choice)) {
+      (_?, _) => const SizedBox(key: ValueKey("gettingReady"), width: double.infinity),
+      (null, SesoriFirstRunNothingReady(:final signedOut)) => _NothingReadyChoices(
+        key: ValueKey("nothing-${signedOut?.pluginId}"),
+        signedOut: signedOut,
+        computer: computer,
+        others: others,
+        onOpenHarnessSettings: onOpenHarnessSettings,
+      ),
+      (null, SesoriFirstRunOneReady(:final ready)) => _OneReadyChoice(
+        key: const ValueKey("one"),
+        ready: ready,
+        others: others,
+        onUse: onUse,
+      ),
+      (null, final SesoriFirstRunSeveralReady several) => _SeveralReadyChoice(
+        key: const ValueKey("several"),
+        choice: several,
+        others: others,
+        onUse: onUse,
+      ),
+    };
+    final fade = context.isReducedMotion ? Duration.zero : PregoMotion.standard;
+    return SafeArea(
+      // Top-aligned, so the ring and greeting stay put as the cases change.
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxWidth),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: PregoPresence(
+                    phase: settingUp == null ? PregoPresencePhase.resting : PregoPresencePhase.waiting,
+                    diameter: 60,
+                  ),
+                ),
+                const SizedBox(height: PregoSpacing.x3l),
+                Text(
+                  loc.sesoriFirstRunGreeting,
+                  textAlign: TextAlign.center,
+                  style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
+                ),
+                const SizedBox(height: PregoSpacing.md),
+                AnimatedSwitcher(
+                  duration: fade,
+                  child: Column(
+                    key: ValueKey(found),
+                    children: [
+                      Text(
+                        found,
+                        textAlign: TextAlign.center,
+                        style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary),
+                      ),
+                      const SizedBox(height: PregoSpacing.md),
+                      Text(
+                        offer,
+                        textAlign: TextAlign.center,
+                        style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: PregoSpacing.x3l),
+                AnimatedSwitcher(
+                  duration: fade,
+                  layoutBuilder: (current, previous) =>
+                      Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                  child: choices,
+                ),
+                // The failure grows in below the choices, so nothing above it moves.
+                PregoAnimatedSize(
+                  duration: PregoMotion.quick,
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: failed == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: PregoSpacing.lg),
+                          child: Text(
+                            loc.sesoriFirstRunFailed(failed),
+                            key: const Key("sesori-first-run-failed"),
+                            textAlign: TextAlign.center,
+                            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: PregoSpacing.x3l),
+                Text(
+                  loc.sesoriFirstRunPrivacy,
+                  textAlign: TextAlign.center,
+                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textQuaternary),
+                ),
+                const SizedBox(height: PregoSpacing.sm),
+                Center(
+                  child: _TapTarget(
+                    onTap: onOpenSettings,
+                    child: PregoButtonsSolid(
+                      key: const Key("sesori-first-run-open-settings"),
+                      label: loc.settingsTitle,
+                      hierarchy: PregoButtonsSolidHierarchy.link,
+                      size: PregoButtonsSolidSize.sm,
+                      onPressed: onOpenSettings,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- nothing ready
+
+class const _NothingReadyChoices({
+  super.key,
+  required final SesoriFirstRunTool? signedOut,
+  required final String computer,
+  required final _OtherTools others,
+  required final VoidCallback onOpenHarnessSettings,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(PregoSpacing.x2l),
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: switch (signedOut) {
+                  null => _BestCard(onSetUp: onOpenHarnessSettings),
+                  final harness => _SignedOutCard(harness: harness, onSignIn: onOpenHarnessSettings),
+                },
+              ),
+              const SizedBox(width: PregoSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _OpenCodeCard(onSetUp: onOpenHarnessSettings)),
+                    if (others.harnesses.isNotEmpty) ...[
+                      const SizedBox(height: PregoSpacing.md),
+                      Expanded(child: _OtherOptionsCard(others: others)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: PregoSpacing.lg),
+        Text(
+          loc.sesoriFirstRunInstallsHere(computer),
+          textAlign: TextAlign.center,
+          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+        ),
+      ],
+    );
+  }
+}
+
+/// A first-run card. A [lifted] card holds the pick Sesori suggests most.
+class const _Card({required final Widget child, required final bool lifted}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.prego.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: lifted ? colors.bgSurface2 : colors.bgSurface1,
+        borderRadius: BorderRadius.circular(PregoRadius.x3l),
+        border: Border.all(color: lifted ? colors.borderPrimary : colors.borderSecondary),
+      ),
+      child: Padding(padding: const EdgeInsets.all(PregoSpacing.lg + PregoSpacing.xxs), child: child),
+    );
+  }
+}
+
+/// A small caps label at the top of a card.
+class const _CardLabel({required final String text}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Text(
+      text.toUpperCase(),
+      style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary, letterSpacing: 1.3),
+    );
+  }
+}
+
+/// A coloured dot before a short status line.
+class const _StatusLine({required final Color dot, required final String text}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final style = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          // Centred on the first line.
+          padding: EdgeInsets.only(top: ((style.fontSize ?? 14) * (style.height ?? 1.4) - 7) / 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+            child: const SizedBox.square(dimension: 7),
+          ),
+        ),
+        const SizedBox(width: PregoSpacing.md),
+        Expanded(child: Text(text, style: style)),
+      ],
+    );
+  }
+}
+
+class const _BestCard({required final VoidCallback onSetUp}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return _Card(
+      lifted: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            loc.sesoriFirstRunTitle,
-            style: prego.textTheme.displayXs.bold.copyWith(color: prego.colors.textPrimary),
-          ),
-          const SizedBox(height: PregoSpacing.sm),
-          Text(
-            loc.sesoriFirstRunIntro,
-            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
-          ),
-          const SizedBox(height: PregoSpacing.x2l),
-          Text(
-            loc.sesoriFirstRunFound.toUpperCase(),
-            style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary),
-          ),
-          const SizedBox(height: PregoSpacing.sm),
-          SesoriHarnessPicker(
-            harnesses: harnesses,
-            setup: setup,
-            onUse: onUse,
-            onOpenHarnessSettings: onOpenHarnessSettings,
+          _CardLabel(text: loc.sesoriFirstRunBestLabel),
+          const SizedBox(height: PregoSpacing.lg),
+          Row(
+            children: [
+              for (final (index, pluginId) in SesoriFirstRunChoice.bestPluginIds.indexed) ...[
+                if (index > 0) const SizedBox(width: PregoSpacing.md),
+                PregoBrandLogo(pluginId: pluginId, size: 26, color: null),
+              ],
+            ],
           ),
           const SizedBox(height: PregoSpacing.lg),
           Text(
-            loc.sesoriFirstRunFooter,
-            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+            loc.sesoriFirstRunBestTitle,
+            style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
           ),
-          const SizedBox(height: PregoSpacing.sm),
+          const SizedBox(height: PregoSpacing.xs),
           Text(
-            loc.sesoriFirstRunPrivacy,
+            loc.sesoriFirstRunBestBody,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
           ),
-          const SizedBox(height: PregoSpacing.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+          const SizedBox(height: PregoSpacing.x2l),
+          const Spacer(),
+          _TapTarget(
+            onTap: onSetUp,
             child: PregoButtonsSolid(
-              key: const Key("sesori-first-run-open-settings"),
-              label: loc.settingsTitle,
-              hierarchy: PregoButtonsSolidHierarchy.link,
-              size: PregoButtonsSolidSize.md,
-              onPressed: onOpenSettings,
+              key: const Key("sesori-first-run-set-up-best"),
+              label: loc.sesoriFirstRunSetUp,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              onPressed: onSetUp,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class const _SignedOutCard({required final SesoriFirstRunTool harness, required final VoidCallback onSignIn})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return _Card(
+      lifted: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CardLabel(text: loc.sesoriFirstRunFoundLabel),
+          const SizedBox(height: PregoSpacing.lg),
+          PregoBrandLogo(pluginId: harness.pluginId, size: 26, color: prego.colors.fgPrimary),
+          const SizedBox(height: PregoSpacing.lg),
+          Text(harness.name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
+          const SizedBox(height: PregoSpacing.sm),
+          _StatusLine(dot: prego.colors.fgWarningPrimary, text: loc.sesoriFirstRunSignedOutBody),
+          const SizedBox(height: PregoSpacing.x2l),
+          const Spacer(),
+          _TapTarget(
+            onTap: onSignIn,
+            child: PregoButtonsSolid(
+              key: Key("sesori-first-run-sign-in-${harness.pluginId}"),
+              label: loc.sesoriFirstRunSignIn,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              onPressed: onSignIn,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class const _OpenCodeCard({required final VoidCallback onSetUp}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    // A phone's card is too narrow for the Free tag; the line below says it.
+    final roomForTag = MediaQuery.sizeOf(context).width > SesoriFirstRunView.maxWidth;
+    return _Card(
+      lifted: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PregoBrandLogo(pluginId: SesoriFirstRunChoice.freeModelsPluginId, size: 20, color: null),
+              const SizedBox(width: PregoSpacing.md),
+              Expanded(
+                child: Text(
+                  PregoBrandLogo.displayNameFor(SesoriFirstRunChoice.freeModelsPluginId),
+                  style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+                ),
+              ),
+              if (roomForTag) _CardLabel(text: loc.sesoriFirstRunFreeLabel),
+            ],
+          ),
+          const SizedBox(height: PregoSpacing.sm),
+          Text(
+            loc.sesoriFirstRunOpenCodeBody,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          const Spacer(),
+          _TapTarget(
+            onTap: onSetUp,
+            child: PregoButtonsSolid(
+              key: const Key("sesori-first-run-set-up-opencode"),
+              label: loc.sesoriFirstRunSetUp,
+              hierarchy: PregoButtonsSolidHierarchy.link,
+              size: PregoButtonsSolidSize.sm,
+              trailingIcon: TablerRegular.chevron_right,
+              onPressed: onSetUp,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The marks of the first few tools behind "Other options", overlapping.
+class const _LogoStack({required final List<SesoriFirstRunTool> harnesses, required final double size})
+    extends StatelessWidget {
+  static const _shown = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.prego.colors;
+    final shown = harnesses.take(_shown).toList();
+    final disc = size + 10;
+    final step = size + 6;
+    return SizedBox(
+      width: step * (shown.length - 1) + disc,
+      height: disc,
+      child: Stack(
+        children: [
+          for (final (index, harness) in shown.indexed)
+            PositionedDirectional(
+              start: index * step,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.bgSurface3,
+                  border: Border.all(color: colors.borderSecondary),
+                ),
+                child: SizedBox.square(
+                  dimension: disc,
+                  child: Center(
+                    child: PregoBrandLogo(pluginId: harness.pluginId, size: size * 0.78, color: colors.fgPrimary),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class const _OtherOptionsCard({required final _OtherTools others}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return others.trigger(
+      context: context,
+      builder: ({required open}) => PregoTappable(
+        key: const Key("sesori-first-run-other-options"),
+        onTap: open,
+        borderRadius: BorderRadius.circular(PregoRadius.x3l),
+        containerBuilder: (child) => _Card(lifted: false, child: child),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _LogoStack(harnesses: others.harnesses, size: 18),
+            const SizedBox(height: PregoSpacing.md),
+            const Spacer(),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    loc.sesoriFirstRunOtherOptions,
+                    style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+                  ),
+                ),
+                Icon(others.chevron, size: 16, color: prego.colors.fgQuaternary),
+              ],
+            ),
+            const SizedBox(height: PregoSpacing.xxs),
+            Text(
+              loc.sesoriFirstRunMoreTools(others.harnesses.length),
+              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The quiet "Other options" line under a ready tool.
+class const _OtherOptionsLine({required final _OtherTools others}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    if (others.harnesses.isEmpty) return const SizedBox.shrink();
+    return Center(
+      child: others.trigger(
+        context: context,
+        builder: ({required open}) => PregoTappable(
+          key: const Key("sesori-first-run-other-options"),
+          onTap: open,
+          borderRadius: BorderRadius.circular(PregoRadius.full),
+          // At least 44 pt tall, so taps and the click cursor reach its edges.
+          containerBuilder: (child) => ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _minTapTarget),
+            child: child,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.md),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _LogoStack(harnesses: others.harnesses, size: 14),
+                const SizedBox(width: PregoSpacing.sm),
+                // Large text wraps rather than running off the line.
+                Flexible(
+                  child: Text(
+                    loc.sesoriFirstRunOtherOptions,
+                    style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                  ),
+                ),
+                const SizedBox(width: PregoSpacing.xxs),
+                Icon(others.chevron, size: 15, color: prego.colors.fgQuaternary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- ready
+
+class const _OneReadyChoice({
+  super.key,
+  required final SesoriFirstRunTool ready,
+  required final _OtherTools others,
+  required final void Function({required String pluginId}) onUse,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Card(
+          lifted: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  PregoBrandLogo(pluginId: ready.pluginId, size: 30, color: prego.colors.fgPrimary),
+                  const SizedBox(width: PregoSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ready.name,
+                          style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
+                        ),
+                        const SizedBox(height: PregoSpacing.xxs),
+                        _StatusLine(
+                          dot: prego.colors.fgSuccessPrimary,
+                          text: loc.sesoriFirstRunReady,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: PregoSpacing.xl),
+              _TapTarget(
+                onTap: () => onUse(pluginId: ready.pluginId),
+                child: PregoButtonsSolid(
+                  key: Key("sesori-first-run-use-${ready.pluginId}"),
+                  label: loc.sesoriFirstRunUseHarness(ready.name),
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.xl,
+                  fullWidth: true,
+                  onPressed: () => onUse(pluginId: ready.pluginId),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: PregoSpacing.md),
+        _OtherOptionsLine(others: others),
+      ],
+    );
+  }
+}
+
+/// Several tools are ready: one is always selected, so Use always works.
+class const _SeveralReadyChoice({
+  super.key,
+  required final SesoriFirstRunSeveralReady choice,
+  required final _OtherTools others,
+  required final void Function({required String pluginId}) onUse,
+}) extends StatefulWidget {
+  @override
+  State<_SeveralReadyChoice> createState() => _SeveralReadyChoiceState();
+}
+
+class _SeveralReadyChoiceState() extends State<_SeveralReadyChoice> {
+  String? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    // The choice's pick (the best ready tool, or the one that just failed)
+    // until the user picks another, and again if that one is no longer ready.
+    final ready = widget.choice.ready;
+    final selected = ready.where((tool) => tool.pluginId == _picked).firstOrNull ?? widget.choice.selected;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Card(
+          lifted: false,
+          child: Column(
+            children: [
+              for (final (index, tool) in ready.indexed) ...[
+                if (index > 0) Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+                _PickRow(
+                  harness: tool,
+                  selected: tool.pluginId == selected.pluginId,
+                  best: tool.pluginId == widget.choice.recommended?.pluginId,
+                  onTap: () => setState(() => _picked = tool.pluginId),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: PregoSpacing.lg),
+        _TapTarget(
+          onTap: () => widget.onUse(pluginId: selected.pluginId),
+          child: PregoButtonsSolid(
+            key: Key("sesori-first-run-use-${selected.pluginId}"),
+            label: loc.sesoriFirstRunUseHarness(selected.name),
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.xl,
+            fullWidth: true,
+            onPressed: () => widget.onUse(pluginId: selected.pluginId),
+          ),
+        ),
+        const SizedBox(height: PregoSpacing.sm),
+        _OtherOptionsLine(others: widget.others),
+      ],
+    );
+  }
+}
+
+class const _PickRow({
+  required final SesoriFirstRunTool harness,
+  required final bool selected,
+  required final bool best,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: PregoTappable(
+        key: Key("sesori-first-run-pick-${harness.pluginId}"),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(PregoRadius.md),
+        containerBuilder: (child) => child,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: PregoSpacing.lg),
+          child: Row(
+            children: [
+              _Radio(selected: selected),
+              const SizedBox(width: PregoSpacing.lg),
+              PregoBrandLogo(pluginId: harness.pluginId, size: 24, color: prego.colors.fgPrimary),
+              const SizedBox(width: PregoSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(harness.name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
+                    Text(
+                      loc.sesoriFirstRunReady,
+                      style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+                    ),
+                  ],
+                ),
+              ),
+              if (best) _CardLabel(text: loc.sesoriFirstRunBestTag),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class const _Radio({required final bool selected}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.prego.colors;
+    return AnimatedContainer(
+      duration: context.isReducedMotion ? Duration.zero : PregoMotion.quick,
+      width: 20,
+      height: 20,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? colors.fgPrimary : colors.borderPrimary, width: 1.5),
+      ),
+      child: AnimatedOpacity(
+        opacity: selected ? 1 : 0,
+        duration: context.isReducedMotion ? Duration.zero : PregoMotion.quick,
+        child: DecoratedBox(
+          decoration: BoxDecoration(shape: BoxShape.circle, color: colors.fgPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- other options
+
+/// The tools behind "Other options", and how they open: a bottom sheet or a
+/// menu under the trigger. Each one's action opens harness settings, where it
+/// installs or signs in.
+class const _OtherTools({
+  required final List<SesoriFirstRunTool> harnesses,
+  required final String computer,
+  required final SesoriOtherToolsPresentation presentation,
+  required final VoidCallback onSetUp,
+}) {
+  /// The sheet rises from below; the menu drops down.
+  IconData get chevron => switch (presentation) {
+    SesoriOtherToolsPresentation.sheet => TablerRegular.chevron_up,
+    SesoriOtherToolsPresentation.menu => TablerRegular.chevron_down,
+  };
+
+  /// The trigger [builder] builds, wired to open the list.
+  Widget trigger({
+    required BuildContext context,
+    required Widget Function({required VoidCallback open}) builder,
+  }) {
+    final loc = context.loc;
+    return switch (presentation) {
+      SesoriOtherToolsPresentation.sheet => builder(
+        open: () => unawaited(
+          showPregoBottomSheet<void>(
+            context: context,
+            // The explanation sits in the body, which scrolls, so the header
+            // keeps to one line at large text sizes.
+            title: loc.sesoriFirstRunOtherTitle,
+            alignment: PregoSheetTitleAlignment.start,
+            builder: (sheetContext) => Padding(
+              padding: const EdgeInsets.only(bottom: PregoSpacing.xl),
+              child: _OtherToolsBody(
+                harnesses: harnesses,
+                computer: computer,
+                onSetUp: () {
+                  // ignore: no_slop_linter/avoid_navigator_of, pops the sheet this trigger pushed
+                  Navigator.of(sheetContext).pop();
+                  onSetUp();
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+      SesoriOtherToolsPresentation.menu => PregoPopover(
+        popoverWidth: 340,
+        popoverMaxHeight: null,
+        contentScrolls: false,
+        onClosed: null,
+        placement: AnchoredPanelPlacement.belowRightAligned,
+        triggerBuilder: (_, open) => builder(open: open),
+        contentBuilder: (menuContext, close) {
+          final prego = menuContext.prego;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loc.sesoriFirstRunOtherTitle,
+                  style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
+                ),
+                const SizedBox(height: PregoSpacing.xxs),
+                _OtherToolsBody(
+                  harnesses: harnesses,
+                  computer: computer,
+                  onSetUp: () {
+                    close();
+                    onSetUp();
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    };
+  }
+}
+
+/// The explanation, then a row per tool behind "Other options".
+class const _OtherToolsBody({
+  required final List<SesoriFirstRunTool> harnesses,
+  required final String computer,
+  required final VoidCallback onSetUp,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          loc.sesoriFirstRunOtherSubtitle(computer),
+          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+        ),
+        const SizedBox(height: PregoSpacing.sm),
+        for (final tool in harnesses)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+            child: Row(
+              children: [
+                PregoBrandLogo(pluginId: tool.pluginId, size: 24, color: prego.colors.fgPrimary),
+                const SizedBox(width: PregoSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tool.name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
+                      Text(
+                        switch (tool) {
+                          SesoriFirstRunTool(action: SesoriFirstRunAction.signIn) =>
+                            loc.sesoriFirstRunInstalledNeedsSignIn,
+                          SesoriFirstRunTool(tier: SesoriFirstRunTier.freeModels, :final unavailableReason) =>
+                            loc.sesoriFirstRunFreeModelsStatus(
+                              sesoriHarnessUnavailableText(loc: loc, reason: unavailableReason),
+                            ),
+                          SesoriFirstRunTool(:final unavailableReason) => sesoriHarnessUnavailableText(
+                            loc: loc,
+                            reason: unavailableReason,
+                          ),
+                        },
+                        style: prego.textTheme.textSm.regular.copyWith(
+                          color: tool.action == SesoriFirstRunAction.signIn
+                              ? prego.colors.textWarningPrimary
+                              : prego.colors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: PregoSpacing.md),
+                _TapTarget(
+                  onTap: onSetUp,
+                  child: PregoButtonsSolid(
+                    key: Key("sesori-first-run-other-${tool.pluginId}"),
+                    label: switch (tool.action) {
+                      SesoriFirstRunAction.signIn => loc.sesoriFirstRunSignIn,
+                      SesoriFirstRunAction.install => loc.sesoriFirstRunInstall,
+                      // Ready tools are never behind Other options.
+                      SesoriFirstRunAction.use || SesoriFirstRunAction.setUp => loc.sesoriFirstRunSetUp,
+                    },
+                    hierarchy: tool.action == SesoriFirstRunAction.signIn
+                        ? PregoButtonsSolidHierarchy.primaryAlt
+                        : PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.sm,
+                    onPressed: onSetUp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The smallest hit area a first-run control gets, the 44 pt a finger needs.
+const _minTapTarget = 44.0;
+
+/// Gives a small control the 44 pt hit area a finger needs. Taps and the
+/// click cursor reach the whole area, not only the control drawn in it.
+class const _TapTarget({required final VoidCallback onTap, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        // The control inside speaks for itself.
+        excludeFromSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: _minTapTarget, minHeight: _minTapTarget),
+          child: Center(widthFactor: 1, heightFactor: 1, child: child),
+        ),
       ),
     );
   }
@@ -193,7 +1073,7 @@ class const _HarnessRow({
                 Text(
                   harness.available
                       ? loc.sesoriFirstRunReady
-                      : sesoriHarnessUnavailableText(loc: loc, harness: harness),
+                      : sesoriHarnessUnavailableText(loc: loc, reason: harness.unavailableReason),
                   style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
                 ),
               ],
@@ -227,9 +1107,9 @@ class const _HarnessRow({
   }
 }
 
-/// Why [harness] cannot start now, as the bridge reported it.
-String sesoriHarnessUnavailableText({required AppLocalizations loc, required SesoriEligibleHarness harness}) =>
-    switch (harness.unavailableReason) {
+/// Why a harness cannot start now, as the bridge reported it ([reason]).
+String sesoriHarnessUnavailableText({required AppLocalizations loc, required SesoriHarnessUnavailableReason? reason}) =>
+    switch (reason) {
       SesoriHarnessUnavailableReason.installing => loc.sesoriFirstRunInstalling,
       SesoriHarnessUnavailableReason.notInstalled => loc.sesoriFirstRunNotInstalled,
       SesoriHarnessUnavailableReason.outdated => loc.sesoriFirstRunOutdated,
