@@ -13,6 +13,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
+import "first_run_hand_off.dart";
 import "onboarding/bridge_onboarding.dart";
 import "sesori_agents_screen.dart";
 
@@ -189,20 +190,25 @@ class const SesoriHomeView({
           ],
         ),
       ),
-      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+      // It sits below the banner, which already keeps the status bar's inset.
+      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => MediaQuery.removePadding(
         key: const ValueKey("firstRun"),
-        harnesses: eligibleHarnesses,
-        setup: setup,
-        computerName: switch (context.watch<BridgeIdentityCubit>().state) {
-          BridgeIdentityNamed(:final bridge) => bridge.name,
-          BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
-        },
-        otherTools: SesoriOtherToolsPresentation.sheet,
-        onUse: ({required pluginId}) => unawaited(
-          context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
+        context: context,
+        removeTop: true,
+        child: SesoriFirstRunView(
+          harnesses: eligibleHarnesses,
+          setup: setup,
+          computerName: switch (context.watch<BridgeIdentityCubit>().state) {
+            BridgeIdentityNamed(:final bridge) => bridge.name,
+            BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
+          },
+          otherTools: SesoriOtherToolsPresentation.sheet,
+          onUse: ({required pluginId}) => unawaited(
+            context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
+          ),
+          onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
+          onOpenSettings: onOpenSettings,
         ),
-        onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
-        onOpenSettings: onOpenSettings,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChatShell(
         key: _chatKey,
@@ -221,48 +227,58 @@ class const SesoriHomeView({
       // The chat insets its own composer for the keyboard, which covers the
       // tab bar the way it covers any bottom bar.
       resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          // Halo's field behind the connect screen, status bar included.
-          Positioned.fill(
-            child: AnimatedSwitcher(
-              duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-              child: surface is SesoriHomeSurfaceConnectSetup
-                  ? PregoHaloField(arrived: arrived, settled: false, presenceAt: null)
-                  : const SizedBox.shrink(),
-            ),
-          ),
-          Column(
-            children: [
-              // The chat and its placeholder show the banner under their header.
-              // The setup checklist keeps only the status bar's inset, which its
-              // header sits below, unless the computer was refused.
-              if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
-                SafeArea(
-                  bottom: false,
-                  // The animator stays mounted so a refusal grows in rather than jumping.
-                  child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
-                ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: chatShaped(child)
-                        ? child
-                        : SlideTransition(
-                            position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
-                            child: child,
-                          ),
-                  ),
-                  child: body,
-                ),
+      body: FirstRunHandOff(
+        surface: surface,
+        builder: ({required handingOff}) => Stack(
+          children: [
+            // Halo's field behind the connect screen, status bar included.
+            Positioned.fill(
+              child: AnimatedSwitcher(
+                duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                child: surface is SesoriHomeSurfaceConnectSetup
+                    ? PregoHaloField(arrived: arrived, settled: false, presenceAt: null)
+                    : const SizedBox.shrink(),
               ),
-            ],
-          ),
-        ],
+            ),
+            Column(
+              children: [
+                // The chat and its placeholder show the banner under their header.
+                // The setup checklist keeps only the status bar's inset, which its
+                // header sits below, unless the computer was refused.
+                if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
+                  SafeArea(
+                    bottom: false,
+                    // The animator stays mounted so a refusal grows in rather than jumping.
+                    child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
+                  ),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: handingOff
+                        ? FirstRunHandOff.duration
+                        : reducedMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
+                    switchInCurve: handingOff ? Curves.linear : Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      // The first chat waits for the field to settle into its colour.
+                      opacity: handingOff && child.key == _chatKey
+                          ? FirstRunHandOff.chatOpacity(animation: animation)
+                          : animation,
+                      child: chatShaped(child)
+                          ? child
+                          : SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                              child: child,
+                            ),
+                    ),
+                    child: body,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

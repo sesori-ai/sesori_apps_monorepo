@@ -46,6 +46,12 @@ class const SesoriFirstRunView({
   /// The widest the first run grows, so a desktop window keeps it a column.
   static const maxWidth = 600.0;
 
+  static const _presenceDiameter = 60.0;
+
+  /// How far below the first run's top inset its presence ring's centre sits,
+  /// so a field behind it can spill the ring's light there.
+  static const presenceCentreTop = PregoSpacing.x5l + _presenceDiameter / 2;
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -128,7 +134,7 @@ class const SesoriFirstRunView({
                 Center(
                   child: PregoPresence(
                     phase: settingUp == null ? PregoPresencePhase.resting : PregoPresencePhase.waiting,
-                    diameter: 60,
+                    diameter: _presenceDiameter,
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.x3l),

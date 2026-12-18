@@ -1049,6 +1049,99 @@ void main() {
 
     expect(find.text("harnesses-route"), findsOneWidget);
   });
+
+  group("hand-off into the chat", () {
+    const firstRun = SesoriHomeState.firstRun(
+      eligibleHarnesses: [
+        SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+      ],
+      setup: SesoriFirstRunSetup.settingUp(pluginId: "codex"),
+    );
+
+    /// Pumps [duration] in short frames, since the ring and field never settle.
+    Future<void> pumpFor(WidgetTester tester, Duration duration) async {
+      for (var elapsed = Duration.zero; elapsed < duration; elapsed += const Duration(milliseconds: 50)) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    PregoHaloField field(WidgetTester tester) => tester.widget(find.byType(PregoHaloField));
+
+    /// How opaque the chat is, through every fade above it.
+    double chatOpacity(WidgetTester tester) => tester
+        .widgetList<FadeTransition>(find.ancestor(of: find.text("the chat"), matching: find.byType(FadeTransition)))
+        .fold(1, (opacity, fade) => opacity * fade.opacity.value);
+
+    Future<void> openFirstRun(WidgetTester tester) async {
+      await tester.pumpWidget(app);
+      homeStates.add(firstRun);
+      await pumpFor(tester, const Duration(milliseconds: 500));
+    }
+
+    testWidgets("the first run lies on Halo's field, with the ring's light where the ring sits", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+      await openFirstRun(tester);
+
+      expect(field(tester).settled, isFalse);
+      final presenceAt = field(tester).presenceAt;
+      final fieldBox = tester.getRect(find.byType(PregoHaloField));
+      final ring = tester.getCenter(find.byType(PregoPresence));
+      expect(presenceAt, isNotNull);
+      expect(presenceAt?.alongSize(fieldBox.size).dy, moreOrLessEquals(ring.dy - fieldBox.top));
+      expect(fieldBox.top, 0);
+    });
+
+    testWidgets("the first chat fades in only as the field settles into its surface colour", (tester) async {
+      await openFirstRun(tester);
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      expect(field(tester).settled, isTrue);
+      // The getting-ready ring fades with the first run, leaving the settling field.
+      await pumpFor(tester, const Duration(milliseconds: 400));
+      expect(find.byType(PregoPresence), findsNothing);
+      expect(chatOpacity(tester), 0);
+
+      await pumpFor(tester, const Duration(milliseconds: 1100));
+      expect(chatOpacity(tester), 1);
+      // The settled field stays under the chat, matching it.
+      expect(field(tester).settled, isTrue);
+
+      // Leaving the chat takes the field away.
+      homeStates.add(const SesoriHomeState.loadFailed());
+      await tester.pumpAndSettle();
+      expect(find.byType(PregoHaloField), findsNothing);
+    });
+
+    testWidgets("with reduced motion, the first chat still dissolves in over the settling field", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await openFirstRun(tester);
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(PregoPresence), findsNothing);
+      expect(chatOpacity(tester), 0);
+
+      await tester.pumpAndSettle();
+      expect(chatOpacity(tester), 1);
+      expect(field(tester).settled, isTrue);
+    });
+
+    testWidgets("a chat that opens without a first run has no field", (tester) async {
+      await launch(tester);
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PregoHaloField), findsNothing);
+    });
+  });
 }
 
 class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
