@@ -1,10 +1,8 @@
 import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show SesoriNotificationKind;
-import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
-import "../api/disk_space_api.dart";
+import "../repositories/disk_space_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
@@ -20,8 +18,7 @@ import "user_notification_service.dart";
 /// above its line. Nothing is kept across a bridge restart, so a bridge
 /// started on a full disk warns again.
 class LowDiskSpaceService({
-  required final DiskSpaceApi _disk,
-  required final String _path,
+  required final DiskSpaceRepository _disk,
   required final SesoriProfileRepository _profiles,
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
@@ -39,7 +36,7 @@ class LowDiskSpaceService({
   /// calls for. Never throws.
   Future<void> check() async {
     try {
-      final free = await _disk.freeBytes(path: _path);
+      final free = await _disk.homeFreeBytes();
       if (_lowSent && free >= warnBelowBytes + rearmMarginBytes) _lowSent = false;
       if (_criticalSent && free >= criticalBelowBytes + rearmMarginBytes) _criticalSent = false;
       if (!_criticalSent && free < criticalBelowBytes) {
@@ -52,13 +49,13 @@ class LowDiskSpaceService({
         await _warn(level: DiskSpaceLevel.low, free: free);
       }
     } on Object catch (error, stackTrace) {
-      Log.w("Could not check the free disk space of $_path", error, stackTrace);
+      Log.w("Could not check the free disk space of ${_disk.homePath}", error, stackTrace);
     }
   }
 
   Future<void> _warn({required DiskSpaceLevel level, required int free}) async {
     final gib = (free / _gibibyte).toStringAsFixed(1);
-    Log.w("Only $gib GiB free on the disk holding $_path");
+    Log.w("Only $gib GiB free on the disk holding ${_disk.homePath}");
     final orchestrators = <SesoriAgent>[
       for (final profile in await _profiles.listProfiles())
         if (profile.archivedAt == null) ?await _agents.orchestratorOf(profileId: profile.id),
@@ -68,9 +65,8 @@ class LowDiskSpaceService({
     }
     final first = orchestrators.firstOrNull;
     if (level == DiskSpaceLevel.critical && first != null) {
-      final result = await _notifications.notify(
-        caller: SesoriToolCaller(sessionId: first.sessionId),
-        kind: SesoriNotificationKind.urgent,
+      final result = await _notifications.notifyFromBridge(
+        sender: first,
         title: "Disk almost full",
         body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
         reason: "Free disk space fell below 1 GiB.",

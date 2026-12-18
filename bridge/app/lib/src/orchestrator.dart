@@ -105,6 +105,7 @@ import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
+import "repositories/disk_space_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
 import "repositories/ephemeral_secret_repository.dart";
@@ -1351,11 +1352,13 @@ class Orchestrator({
     );
     final lowDiskSpaceTimer = LowDiskSpaceTimerListener(
       service: LowDiskSpaceService(
-        disk: DiskSpaceApi(
-          processRunner: _processRunner,
-          platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+        disk: DiskSpaceRepository(
+          api: DiskSpaceApi(
+            processRunner: _processRunner,
+            platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+          ),
+          homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
         ),
-        path: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
         profiles: _sesoriProfiles,
         agents: _sesoriAgents,
         notices: sessionNoticeService,

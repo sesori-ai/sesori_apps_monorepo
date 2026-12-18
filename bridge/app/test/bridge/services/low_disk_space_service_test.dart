@@ -1,15 +1,13 @@
 import "dart:async";
 
 import "package:sesori_bridge/src/api/database/database.dart";
-import "package:sesori_bridge/src/api/disk_space_api.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
+import "package:sesori_bridge/src/repositories/disk_space_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/services/low_disk_space_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/user_notification_service.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriNotificationKind;
-import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 import "package:test/test.dart";
 
 import "../../helpers/sesori_roster_test_support.dart";
@@ -42,7 +40,6 @@ void main() {
     notifications = _Notifications();
     service = LowDiskSpaceService(
       disk: disk,
-      path: "/Users/dev",
       profiles: profiles,
       agents: agents,
       notices: notices,
@@ -102,8 +99,7 @@ void main() {
 
     expect(summaries(), ["Disk space low · 4.0 GiB free", "Disk almost full · 0.5 GiB free"]);
     expect(notifications.sent, hasLength(1));
-    expect(notifications.sent.single.caller.sessionId, "sesori");
-    expect(notifications.sent.single.kind, SesoriNotificationKind.urgent);
+    expect(notifications.sent.single.sessionId, "sesori");
   });
 
   test("a fall straight past both lines sends only the critical warning", () async {
@@ -143,12 +139,15 @@ void main() {
   });
 }
 
-class _Disk() implements DiskSpaceApi {
+class _Disk() implements DiskSpaceRepository {
   int free = 0;
   Object? error;
 
   @override
-  Future<int> freeBytes({required String path}) async {
+  String get homePath => "/Users/dev";
+
+  @override
+  Future<int> homeFreeBytes() async {
     if (error case final error?) throw error;
     return free;
   }
@@ -175,17 +174,16 @@ class _Notices() implements SessionNoticeService {
 }
 
 class _Notifications() implements UserNotificationService {
-  final List<({SesoriToolCaller caller, SesoriNotificationKind kind})> sent = [];
+  final List<SesoriAgent> sent = [];
 
   @override
-  Future<UserNotificationResult> notify({
-    required SesoriToolCaller caller,
-    required SesoriNotificationKind kind,
+  Future<UserNotificationResult> notifyFromBridge({
+    required SesoriAgent sender,
     required String title,
     required String body,
     required String reason,
   }) async {
-    sent.add((caller: caller, kind: kind));
+    sent.add(sender);
     return const UserNotificationFiled(outcome: PushSent(devices: 1));
   }
 

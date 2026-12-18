@@ -84,7 +84,35 @@ class UserNotificationService({
       _ => null,
     };
     if (tooLong != null) return UserNotificationRefused(reason: tooLong);
+    return await _send(sender: sender, kind: kind, title: title, body: body, reason: reason, capUrgent: true);
+  }
 
+  /// Files and pushes an urgent notification the bridge itself raises, such
+  /// as a disk about to fill, in [sender]'s name. The text is the bridge's
+  /// own, and the urgent cap is left out, so the alert neither waits on nor
+  /// is refused by the sender's own recent urgent notification.
+  Future<UserNotificationResult> notifyFromBridge({
+    required SesoriAgent sender,
+    required String title,
+    required String body,
+    required String reason,
+  }) => _send(
+    sender: sender,
+    kind: SesoriNotificationKind.urgent,
+    title: title,
+    body: body,
+    reason: reason,
+    capUrgent: false,
+  );
+
+  Future<UserNotificationResult> _send({
+    required SesoriAgent sender,
+    required SesoriNotificationKind kind,
+    required String title,
+    required String body,
+    required String reason,
+    required bool capUrgent,
+  }) async {
     final agentId = switch (sender.role) {
       SesoriAgentRole.agent => sender.id,
       SesoriAgentRole.orchestrator => null,
@@ -92,7 +120,8 @@ class UserNotificationService({
     final todo = await _filing.use(
       key: sender.profileId,
       operation: () async {
-        if (kind == SesoriNotificationKind.urgent &&
+        if (capUrgent &&
+            kind == SesoriNotificationKind.urgent &&
             await _todos.hasUrgentNotificationWithin(
               profileId: sender.profileId,
               forAgentId: agentId,

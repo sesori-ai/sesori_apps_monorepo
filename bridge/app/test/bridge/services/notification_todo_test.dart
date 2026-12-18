@@ -48,6 +48,7 @@ void main() {
   late DateTime now;
   late _FakePushDispatcher push;
   late InboxToolGroup tools;
+  late UserNotificationService notifications;
 
   Future<Todo> notify({
     required SesoriAgent sender,
@@ -121,11 +122,12 @@ void main() {
     );
     addTearDown(inbox.dispose);
     push = _FakePushDispatcher();
+    notifications = UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push);
     tools = InboxToolGroup(
       canPersistSecrets: false,
       inbox: inbox,
       reports: UnusedIssueReportService(),
-      notifications: UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push),
+      notifications: notifications,
     );
 
     final profile = await profiles.createProfile(
@@ -336,6 +338,22 @@ void main() {
       now = now.add(const Duration(minutes: 1));
       expect(await notifyUser(sessionId: "seo", title: "Still down"), isA<SesoriToolSuccess>());
       expect(push.sent, hasLength(4));
+    });
+
+    test("the bridge's own urgent alert skips the sender's urgent cap", () async {
+      await notifyUser(sessionId: "orchestrator-a");
+
+      final result = await notifications.notifyFromBridge(
+        sender: sesori,
+        title: "Disk almost full",
+        body: "Only 0.5 GiB free.",
+        reason: "Free disk space fell below 1 GiB.",
+      );
+
+      expect(result, isA<UserNotificationFiled>());
+      expect(push.sent, hasLength(2));
+      expect(push.sent.last.kind, SesoriNotificationKind.urgent);
+      expect(push.sent.last.senderName, "Sesori");
     });
 
     test("refuses a title that is too long and a caller outside Sesori, without filing", () async {
