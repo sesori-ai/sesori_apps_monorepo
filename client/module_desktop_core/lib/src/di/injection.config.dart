@@ -16,6 +16,8 @@ import 'package:injectable/injectable.dart' as _i526;
 import 'package:sesori_dart_core/logging.dart' as _i798;
 import 'package:sesori_dart_core/sesori_dart_core.dart' as _i948;
 import 'package:sesori_desktop_core/src/api/app_log_storage.dart' as _i1024;
+import 'package:sesori_desktop_core/src/api/bridge_crash_record_api.dart'
+    as _i468;
 import 'package:sesori_desktop_core/src/api/bridge_id_storage.dart' as _i73;
 import 'package:sesori_desktop_core/src/api/bridge_process_api.dart' as _i874;
 import 'package:sesori_desktop_core/src/api/bridge_process_log_storage.dart'
@@ -52,6 +54,8 @@ import 'package:sesori_desktop_core/src/foundation/platform/sparkle_update_engin
     as _i1069;
 import 'package:sesori_desktop_core/src/foundation/platform/window_host.dart'
     as _i732;
+import 'package:sesori_desktop_core/src/orchestration/desktop_bridge_crash_report_orchestrator.dart'
+    as _i932;
 import 'package:sesori_desktop_core/src/orchestration/desktop_bridge_takeover_orchestrator.dart'
     as _i850;
 import 'package:sesori_desktop_core/src/orchestration/desktop_computer_target_orchestrator.dart'
@@ -62,6 +66,8 @@ import 'package:sesori_desktop_core/src/orchestration/desktop_logout_orchestrato
     as _i165;
 import 'package:sesori_desktop_core/src/orchestration/desktop_startup_orchestrator.dart'
     as _i455;
+import 'package:sesori_desktop_core/src/repositories/bridge_crash_record_repository.dart'
+    as _i510;
 import 'package:sesori_desktop_core/src/repositories/bridge_process_log_repository.dart'
     as _i1072;
 import 'package:sesori_desktop_core/src/repositories/bridge_process_repository.dart'
@@ -74,6 +80,8 @@ import 'package:sesori_desktop_core/src/repositories/desktop_update_feed_validat
     as _i265;
 import 'package:sesori_desktop_core/src/repositories/desktop_update_repository.dart'
     as _i737;
+import 'package:sesori_desktop_core/src/services/bridge_crash_report_service.dart'
+    as _i499;
 import 'package:sesori_desktop_core/src/services/bridge_process_service.dart'
     as _i765;
 import 'package:sesori_desktop_core/src/services/control_command_service.dart'
@@ -100,6 +108,7 @@ import 'package:sesori_desktop_core/src/trackers/bridge_status_tracker.dart'
     as _i227;
 import 'package:sesori_desktop_core/src/trackers/desktop_logout_tracker.dart'
     as _i786;
+import 'package:sesori_shared/sesori_shared.dart' as _i553;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -108,6 +117,9 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.lazySingleton<_i468.BridgeCrashRecordApi>(
+      () => _i468.BridgeCrashRecordApi(),
+    );
     gh.lazySingleton<_i67.DesktopRelaunchApi>(() => _i67.DesktopRelaunchApi());
     gh.lazySingleton<_i464.ControlChannelServer>(
       () => _i464.ControlChannelServer(),
@@ -177,6 +189,11 @@ extension GetItInjectableX on _i174.GetIt {
         bridgeIdStorage: gh<_i73.BridgeIdStorage>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i510.BridgeCrashRecordRepository>(
+      () => _i510.BridgeCrashRecordRepository(
+        api: gh<_i468.BridgeCrashRecordApi>(),
+      ),
     );
     gh.lazySingleton<_i639.ControlChannelApi>(
       () => _i639.ControlChannelApi(server: gh<_i464.ControlChannelServer>()),
@@ -280,6 +297,12 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i499.BridgeCrashReportService>(
+      () => _i499.BridgeCrashReportService(
+        repository: gh<_i510.BridgeCrashRecordRepository>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
+    );
     gh.lazySingleton<_i175.ControlCommandService>(
       () => _i175.ControlCommandService(
         repository: gh<_i171.ControlCommandRepository>(),
@@ -344,6 +367,13 @@ extension GetItInjectableX on _i174.GetIt {
         windowBoundsService: gh<_i68.WindowBoundsService>(),
         authSession: gh<_i948.AuthSession>(),
         launchAtLogin: gh<_i589.LaunchAtLogin>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i932.DesktopBridgeCrashReportOrchestrator>(
+      () => _i932.DesktopBridgeCrashReportOrchestrator(
+        processService: gh<_i765.BridgeProcessService>(),
+        crashReportService: gh<_i499.BridgeCrashReportService>(),
       ),
       dispose: (i) => i.dispose(),
     );
