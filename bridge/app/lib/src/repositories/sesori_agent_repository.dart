@@ -133,6 +133,13 @@ class SesoriAgentRepository._({
   Future<bool> isPausedSession({required String sessionId}) async =>
       (await agentForSession(sessionId: sessionId))?.pause != null;
 
+  /// Whether [sessionId] is the session of an agent that still waits for its
+  /// opening notice.
+  Future<bool> awaitsOpeningNotice({required String sessionId}) async {
+    final agent = await agentForSession(sessionId: sessionId);
+    return agent != null && await pendingOpeningNotice(agentId: agent.id) != null;
+  }
+
   /// Takes the agent [agentId] off the roster now, for good. An opening
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) async {

@@ -58,6 +58,12 @@ final class RetiredSessionAgents() implements SesoriAgentRepository {
   final Set<String> retiredSessionIds = {};
   final Set<String> pausedSessionIds = {};
 
+  /// Sessions of agents that still wait for their opening notice.
+  final Set<String> openingSessionIds = {};
+
+  @override
+  Future<bool> awaitsOpeningNotice({required String sessionId}) async => openingSessionIds.contains(sessionId);
+
   @override
   Future<bool> isPausedSession({required String sessionId}) async => pausedSessionIds.contains(sessionId);
 

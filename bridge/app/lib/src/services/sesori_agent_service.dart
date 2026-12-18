@@ -441,9 +441,8 @@ class SesoriAgentService({
           } on Object catch (error, stackTrace) {
             Log.w("Could not clear the sent hand-off of agent ${agent.id}", error, stackTrace);
           }
-          // Messages and work-list changes wait while the notice does.
+          // Messages queued for a session the agent left go to this one now.
           unawaited(_messages.resumePending(agentId: agent.id));
-          unawaited(_work.resumePending(agentId: agent.id));
           return;
         case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend:
           return;
@@ -567,6 +566,7 @@ class SesoriAgentService({
       // The window is one database write wide, and a repeated "who you are"
       // notice is harmless, so no delivery id is stored to deduplicate it.
       onSent: () => _agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId),
+      isOpeningNotice: true,
     );
     if (outcome == SessionNoticeOutcome.sent && releaseLater) unawaited(_releaseAtTurnEnd(agent: agent));
     return outcome;
@@ -591,6 +591,7 @@ class SesoriAgentService({
         PluginSessionRelease.released || PluginSessionRelease.notHeld => const SessionNoticeNothing(),
       },
       onSent: null,
+      isOpeningNotice: false,
     );
     Log.i("Late release of the harness process of agent ${agent.id}: ${outcome.name}");
   }
@@ -1155,7 +1156,7 @@ class SesoriAgentService({
   /// it was paused.
   Future<void> _resume({required SesoriAgent agent}) async {
     await _agents.setPause(agentId: agent.id, pause: null);
-    // Its messages and work-list changes wait while its opening notice does.
+    // Its other notices wait while its opening notice does.
     unawaited(resumeOpeningNotices(agentId: agent.id));
     unawaited(_messages.resumePending(agentId: agent.id));
     unawaited(_work.resumePending(agentId: agent.id));

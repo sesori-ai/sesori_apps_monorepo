@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
@@ -26,6 +27,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi;
 
+import "opening_notice_gate.dart";
 import "secret_test_support.dart";
 import "single_plugin_repository_test_support.dart";
 import "test_drive_roots_api.dart";
@@ -46,6 +48,13 @@ class RecordingSessionNotices() implements SessionNoticeService {
   /// real one waits while its session's agent is paused.
   Future<void>? holdBeforeBuild;
 
+  /// When set, every notice but an agent's opening one waits while that
+  /// agent's opening notice does, and goes out after it, as the real
+  /// service holds them.
+  SesoriAgentRepository? agents;
+
+  final OpeningNoticeGate _openingGate = OpeningNoticeGate();
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -54,6 +63,25 @@ class RecordingSessionNotices() implements SessionNoticeService {
     required Future<void> Function()? onSent,
   }) async {
     if (holdBeforeBuild case final held?) await held;
+    Future<SessionNoticeOutcome> deliverNow() =>
+        _deliverNow(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+    return await switch (agents) {
+      final agents? => _openingGate.run(
+        agents: agents,
+        sessionId: sessionId,
+        isOpeningNotice: false,
+        deliver: deliverNow,
+      ),
+      null => deliverNow(),
+    };
+  }
+
+  Future<SessionNoticeOutcome> _deliverNow({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
     // A plain notice is recorded before the first await, as callers that
     // do not await the delivery expect.
     final built = build();
@@ -68,6 +96,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
     }
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     await onSent?.call();
+    _openingGate.sent();
     return SessionNoticeOutcome.sent;
   }
 
@@ -101,18 +130,39 @@ class RecordingSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
+    required bool isOpeningNotice,
   }) async {
     if (dropNext > 0) {
       dropNext--;
       return SessionNoticeOutcome.dropped;
     }
     if (holdBeforeBuild case final held?) await held;
+    Future<SessionNoticeOutcome> deliverNow() =>
+        _deliverDraftNow(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+    return await switch (agents) {
+      final agents? => _openingGate.run(
+        agents: agents,
+        sessionId: sessionId,
+        isOpeningNotice: isOpeningNotice,
+        deliver: deliverNow,
+      ),
+      null => deliverNow(),
+    };
+  }
+
+  Future<SessionNoticeOutcome> _deliverDraftNow({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNoticeDraft> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
     while (true) {
       switch (await build()) {
         case SessionNoticeSend(:final notice):
           if (hold case final hold?) await hold;
           delivered.add((sessionId: sessionId, notice: notice, timing: timing));
           if (!skipOnSent) await onSent?.call();
+          _openingGate.sent();
           return SessionNoticeOutcome.sent;
         case SessionNoticeNothing():
           return SessionNoticeOutcome.nothingToSend;

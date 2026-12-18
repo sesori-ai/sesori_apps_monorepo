@@ -196,7 +196,7 @@ void main() {
     final ticking = Clock(() => now = now.add(const Duration(seconds: 1)));
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
-    notices = ScriptedSessionNotices();
+    notices = ScriptedSessionNotices()..agents = agents;
     pages = _RacingQuestionPages(
       dao: SesoriQuestionPageDao(database: db),
       clock: ticking,

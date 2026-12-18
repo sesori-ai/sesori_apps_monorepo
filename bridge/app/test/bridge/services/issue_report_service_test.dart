@@ -116,7 +116,7 @@ void main() {
     final testClock = Clock(() => now);
     final profiles = await loadTestSesoriProfiles(database: db);
     final agents = await loadTestSesoriAgents(database: db);
-    notices = ScriptedSessionNotices();
+    notices = ScriptedSessionNotices()..agents = agents;
     final pages = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: db),
       clock: testClock,

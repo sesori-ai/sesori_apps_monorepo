@@ -984,9 +984,6 @@ class WorkListService({
           // delivery told these meanwhile.
           final current = await _agents.agentById(agentId: agent.id);
           if (current == null || current.pause != null) return null;
-          // The agent learns who it is first; its opening notice's delivery
-          // sends these once it is sent.
-          if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
           batch = await _work.changesOf(sessionId: current.sessionId);
           return batch.isEmpty ? null : _notice(agent: current, changes: batch);
         },

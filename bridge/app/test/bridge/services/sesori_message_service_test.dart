@@ -102,7 +102,7 @@ void main() {
       dao: SesoriToolRecordDao(database: db),
       clock: ticking,
     );
-    notices = ScriptedSessionNotices();
+    notices = ScriptedSessionNotices()..agents = agents;
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     service = SesoriMessageService(
       agents: agents,
@@ -577,17 +577,6 @@ void main() {
 
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
     expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
-  });
-
-  test("an agent's messages wait while its opening notice does", () async {
-    await db.customStatement("UPDATE sesori_agents SET pending_opening_notice = 'takenOver' WHERE id = ?", [seo.id]);
-    await messageSeo("First.");
-    expect(notices.sent, isEmpty);
-    expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
-
-    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
-    await service.resumePending(agentId: seo.id);
-    expect(notices.sent.single.notice.summary, "First.");
   });
 
   test("a dropped delivery stays unsent for the next delivery and for startup", () async {

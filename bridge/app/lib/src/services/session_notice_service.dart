@@ -68,16 +68,23 @@ class const SessionNoticeService({
       null => const SessionNoticeNothing(),
     },
     onSent: onSent,
+    isOpeningNotice: false,
   );
 
   /// [deliver] for a [build] that may also put the send off: a
   /// [SessionNoticeWait] runs [build] again at the session's next idle, or
   /// once its [SessionNoticeWait.atMost] passes.
+  ///
+  /// An agent hears who it is before anything else: while its opening notice
+  /// waits, every other notice to its session waits too, and goes out at the
+  /// first idle after it. [isOpeningNotice] marks that opening notice, which
+  /// passes.
   Future<SessionNoticeOutcome> deliverDraft({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
+    required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
     // the bridge.
@@ -115,7 +122,13 @@ class const SessionNoticeService({
         final attempt = await _operations.dispatch(
           sessionId: sessionId,
           operation: SessionOperation.deliverNotice,
-          body: () => _sendIfReady(sessionId: sessionId, afterTurn: afterTurn, build: build, onSent: onSent),
+          body: () => _sendIfReady(
+            sessionId: sessionId,
+            afterTurn: afterTurn,
+            build: build,
+            onSent: onSent,
+            isOpeningNotice: isOpeningNotice,
+          ),
         );
         switch (attempt) {
           case _Sent():
@@ -153,14 +166,17 @@ class const SessionNoticeService({
     required bool afterTurn,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
+    required bool isOpeningNotice,
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return const _Skipped();
     // A paused agent starts no turn, so a notice such as a pull request
-    // update waits for its resume.
+    // update waits for its resume. Every notice but an agent's opening one
+    // waits for that to go out, the idle after it sending them in order.
     // ponytail: rechecks once a minute and is lost on a bridge restart, like every wait here.
-    if (await _agents.isPausedSession(sessionId: sessionId)) {
-      return const _Waiting(atMost: _pausedRecheck);
+    if (await _agents.isPausedSession(sessionId: sessionId) ||
+        (!isOpeningNotice && await _agents.awaitsOpeningNotice(sessionId: sessionId))) {
+      return const _Waiting(atMost: _heldRecheck);
     }
     switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
       case SessionQuietness.awaitingUser:
@@ -217,7 +233,7 @@ class const SessionNoticeService({
     return const _Sent();
   }
 
-  static const _pausedRecheck = Duration(minutes: 1);
+  static const _heldRecheck = Duration(minutes: 1);
 
   /// The session [sessionId], or null when it is deleted, archived or the
   /// session of a retired agent, which no notice may start a turn in.

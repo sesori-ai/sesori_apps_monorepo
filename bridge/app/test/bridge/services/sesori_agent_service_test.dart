@@ -232,7 +232,7 @@ void main() {
     );
     creation = _SessionCreation(db: db);
     projects = _Projects();
-    notices = RecordingSessionNotices();
+    notices = RecordingSessionNotices()..agents = agents;
     imports = _RecordingImports();
     approvals = _RecordingApprovals();
     mutations = SessionMutationDispatcher(
