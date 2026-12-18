@@ -193,6 +193,26 @@ void main() {
     expect(inbox.filed, hasLength(1));
   });
 
+  test("a revocation in Settings while an always-allow answer saves stays after a restart", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "first");
+    await service.run(caller: _receiver, secretId: "sec-p", command: "second");
+    service.approvalAnswered(todoId: inbox.filed[0].id, decision: SesoriApprovalDecision.alwaysAllow);
+    await pumpEventQueue();
+
+    service.approvalAnswered(todoId: inbox.filed[1].id, decision: SesoriApprovalDecision.alwaysAllow);
+    await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
+    await pumpEventQueue();
+    expect(commands.environments, hasLength(2));
+
+    final restarted = await loadSecrets();
+    addTearDown(restarted.service.dispose);
+    secrets = restarted;
+    final next = buildService();
+    addTearDown(next.dispose);
+    expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), SecretRunStart.waiting);
+  });
+
   test("a run waits for its answer before it is announced, and runs once", () async {
     inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await service.run(caller: _receiver, secretId: "sec-1", command: "once");

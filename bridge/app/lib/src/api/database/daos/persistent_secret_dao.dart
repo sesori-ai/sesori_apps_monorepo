@@ -18,6 +18,21 @@ class PersistentSecretDao({required AppDatabase database})
     await into(persistentSecretsTable).insertOnConflictUpdate(secret);
   }
 
+  /// Sets only when the secret [id] last ran, so it never undoes a permission
+  /// change saved meanwhile.
+  Future<void> setLastUsedAt({required String id, required int lastUsedAt}) async {
+    await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
+      PersistentSecretsTableCompanion(lastUsedAt: Value(lastUsedAt)),
+    );
+  }
+
+  /// Sets only whether runs with the secret [id] go ahead without asking.
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+    await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
+      PersistentSecretsTableCompanion(alwaysAllowed: Value(alwaysAllowed)),
+    );
+  }
+
   Future<void> deleteSecret({required String id}) async {
     await (delete(persistentSecretsTable)..where((table) => table.id.equals(id))).go();
   }
