@@ -19,7 +19,12 @@ const _main = SesoriProfileSummary(
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "orchestrator-main"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "orchestrator-main",
+  ),
 );
 const _game = SesoriProfileSummary(
   id: "game",
@@ -28,7 +33,12 @@ const _game = SesoriProfileSummary(
   openCount: 2,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "orchestrator-game"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "orchestrator-game",
+  ),
 );
 const _sesori = SesoriState(profiles: [_main, _game], eligibleHarnesses: [_harness]);
 
@@ -194,7 +204,12 @@ void main() {
       openCount: 0,
       agentCount: 0,
       skillCount: 0,
-      orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "orchestrator-added"),
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "scratch",
+        sessionNumber: 1,
+        sessionId: "orchestrator-added",
+      ),
     );
     computer.add(
       _ready(

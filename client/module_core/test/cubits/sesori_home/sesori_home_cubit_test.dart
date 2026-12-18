@@ -19,7 +19,12 @@ const _main = SesoriProfileSummary(
   openCount: 2,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "orchestrator"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "orchestrator",
+  ),
 );
 const _work = SesoriProfileSummary(
   id: "work",

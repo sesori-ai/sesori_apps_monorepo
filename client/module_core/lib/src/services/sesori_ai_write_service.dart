@@ -5,10 +5,12 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
 import "../logging/logging.dart";
 import "../repositories/models/agent_account_switch.dart";
 import "../repositories/models/agent_harness_switch.dart";
+import "models/sesori_agent_loads.dart";
 import "sesori_agents_service.dart";
 
 /// Holds each agent's AI state, the one every page and AI sheet shows, and
@@ -22,27 +24,55 @@ class SesoriAiWriteService({
 }) {
   final Map<String, SesoriAiWrites> _byTarget = {};
 
-  /// Follows Sesori's set_agent_model, or an agent's composer, changing a model.
-  late final StreamSubscription<SseEvent> _promptDefaults;
+  /// Follows model and account changes made outside the queue: Sesori's
+  /// set_agent_model, a composer, or another device.
+  late final StreamSubscription<SseEvent> _sessionChanges;
+
+  /// Follows each agent's chat as the bridge reports it, which moves when it
+  /// switches harness, here or on another device.
+  late final StreamSubscription<SesoriAgentChat> _agentChats;
+
+  /// Changes made while the app was away are not replayed, so each agent
+  /// already read is read again on a reconnect.
+  late final StreamSubscription<ConnectionStatus> _reconnects;
 
   this {
-    _promptDefaults = _connectionService.events.listen((event) {
-      if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)) {
-        for (final writes in _byTarget.values) {
-          writes.modelChanged(sessionId: sessionID, model: promptDefaults.model);
-        }
+    _sessionChanges = _connectionService.events.listen((event) {
+      switch (event.data) {
+        case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults):
+          for (final writes in _byTarget.values) {
+            writes.modelChanged(sessionId: sessionID, model: promptDefaults.model);
+          }
+        case SesoriSessionUpdated(:final info):
+          for (final writes in _byTarget.values) {
+            writes.accountChanged(sessionId: info.id, accountId: info.accountId);
+          }
+        default:
+          break;
+      }
+    });
+    _agentChats = _agentsService.agentChats.listen(
+      (chat) => _byTarget[chat.agentId]?.chatSeen(chat: (sessionId: chat.sessionId, sessionNumber: chat.sessionNumber)),
+    );
+    _reconnects = _connectionService.status.skip(1).where((status) => status is ConnectionConnected).listen((_) {
+      for (final writes in _byTarget.values) {
+        if (writes.shown != null) unawaited(writes.reload());
       }
     });
   }
 
   @disposeMethod
-  Future<void> dispose() => _promptDefaults.cancel();
+  Future<void> dispose() async {
+    await _sessionChanges.cancel();
+    await _agentChats.cancel();
+    await _reconnects.cancel();
+  }
 
   /// The AI state and write queue of the agent [target].
   SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(
     target,
     () => SesoriAiWrites(
-      read: () => _agentsService.loadAi(agentId: target),
+      read: ({required known}) => _agentsService.loadAi(agentId: target, known: known),
       setModel: ({required model}) async {
         switch (await _agentsService.setModel(agentId: target, model: model)) {
           case SuccessResponse():
@@ -82,11 +112,9 @@ typedef SesoriHarnessSwitch = Future<AgentHarnessSwitch> Function({
 /// is being written. [moving]: a move to another harness waits or runs.
 typedef SesoriAiShown = ({SesoriAiCurrent current, bool accountPending, bool moving});
 
-/// What the bridge says an agent runs on: its session and [SesoriAiCurrent].
-typedef SesoriAiRead = ({String sessionId, String pluginId, AgentModel? model, String? accountId});
-
-/// One write waiting in [SesoriAiWrites], made for the harness [pluginId].
-sealed class _Op({required final String pluginId}) {
+/// One write waiting in [SesoriAiWrites], made for the harness [pluginId] in
+/// the chat [sessionId].
+sealed class _Op({required final String pluginId, required final String? sessionId}) {
   /// Answers the caller without writing anything.
   void drop();
 
@@ -96,6 +124,7 @@ sealed class _Op({required final String pluginId}) {
 
 final class _ModelOp({
   required super.pluginId,
+  required super.sessionId,
   required final AgentModel model,
   required final Completer<bool?> done,
 }) extends _Op {
@@ -108,6 +137,7 @@ final class _ModelOp({
 
 final class _AccountOp({
   required super.pluginId,
+  required super.sessionId,
   required final String? accountId,
   required final Completer<AgentAccountSwitchOutcome?> done,
 }) extends _Op {
@@ -120,6 +150,7 @@ final class _AccountOp({
 
 final class _MoveOp({
   required super.pluginId,
+  required super.sessionId,
   required final SesoriAiCurrent to,
   required final Completer<AgentHarnessSwitchOutcome?> done,
 }) extends _Op {
@@ -131,19 +162,23 @@ final class _MoveOp({
 }
 
 /// One agent's model, account and harness writes, run one at a time in pick
-/// order. Each write is made for the harness the agent ran on when it was
-/// picked; one whose harness the agent left by the time its turn comes is
-/// dropped. A pick replaces an older one of its field still waiting. Every
+/// order. Each write is made for the harness and chat the agent ran on when
+/// it was picked; one whose harness or chat the agent left by the time its
+/// turn comes is dropped, and a result that comes back once the agent left
+/// its chat changes nothing. A pick replaces an older one of its field still waiting. Every
 /// write answers its caller once, even when it throws: null when it was
 /// dropped, replaced, followed by a newer pick of its field, or had nothing
 /// to write.
 ///
 /// It is the one source of the agent's AI state: read from the bridge by
-/// [reload], then changed by the writes the computer takes and by model
-/// changes the bridge reports. A read never lands over a pick or a change
-/// newer than the read.
+/// [reload], then changed by the writes the computer takes and by the model,
+/// account and chat changes the bridge reports. The agent's chat is the
+/// newest one reported, by its session number, whatever order the reports
+/// come in. A read reads that chat and lands under the picks still waiting;
+/// one that a change or a newer chat overtook reads again.
 class SesoriAiWrites({
-  required final Future<SesoriAiRead?> Function() _read,
+  /// Reads the newer of chat `known` and the one the bridge names now.
+  required final Future<SesoriAiRead?> Function({required SesoriChat? known}) _read,
   required final Future<bool> Function({required AgentModel model}) _setModel,
   required final Future<AgentAccountSwitchOutcome> Function({required String? accountId}) _setAccount,
   required final SesoriHarnessSwitch _move,
@@ -151,11 +186,15 @@ class SesoriAiWrites({
   /// What the computer runs on; null until the first [reload] lands.
   SesoriAiCurrent? _stored;
 
-  /// The agent's session, whose model changes the bridge reports.
+  /// The agent's chat now, the newest reported: reads read it and only its
+  /// changes and results count. Null until one is reported or read.
   String? _sessionId;
 
-  /// Bumped by every pick and every change, so a read begun before one never
-  /// lands over it.
+  /// [_sessionId]'s session number; 0 until one is reported or read.
+  int _sessionNumber = 0;
+
+  /// Bumped by every pick and every change, so a read begun before one reads
+  /// again rather than land over it.
   int _changes = 0;
 
   /// The reads begun so far, and the newest one that landed, so a slower
@@ -184,33 +223,79 @@ class SesoriAiWrites({
   /// The agent's new session, after each move the computer took.
   Stream<SesoriAgentSummary> get moved => _moved.stream;
 
-  /// Reads what the agent runs on from the bridge. Nothing changes when a
-  /// pick or a change came after the read began, a write still waits, or a
-  /// read begun later already landed.
+  /// Reads what the agent runs on from the bridge, under the picks still
+  /// waiting. A read that a pick or a change overtook reads again; nothing
+  /// changes when it fails or a read begun later already landed.
   Future<void> reload() async {
-    final changes = _changes;
-    final begun = ++_readsBegun;
-    final SesoriAiRead? read;
-    try {
-      read = await _read();
-    } on Object catch (error, stackTrace) {
-      logw("Could not read what an agent runs on", error, stackTrace);
+    while (true) {
+      final changes = _changes;
+      final known = switch (_sessionId) {
+        final sessionId? => (sessionId: sessionId, sessionNumber: _sessionNumber),
+        null => null,
+      };
+      final begun = ++_readsBegun;
+      final SesoriAiRead? read;
+      try {
+        read = await _read(known: known);
+      } on Object catch (error, stackTrace) {
+        logw("Could not read what an agent runs on", error, stackTrace);
+        return;
+      }
+      if (read == null || begun < _readLanded) return;
+      // A newer chat was reported, or the state changed, while this read was out.
+      if (read.sessionNumber < _sessionNumber || changes != _changes) continue;
+      _readLanded = begun;
+      _sessionId = read.sessionId;
+      _sessionNumber = read.sessionNumber;
+      _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
+      _changed();
       return;
     }
-    if (read == null || changes != _changes || _ops.isNotEmpty || begun < _readLanded) return;
-    _readLanded = begun;
-    _sessionId = read.sessionId;
-    _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
-    _changed();
   }
 
   /// The bridge reports session [sessionId] now runs on [model].
   void modelChanged({required String sessionId, required AgentModel? model}) {
     final stored = _stored;
-    if (stored == null || sessionId != _sessionId) return;
+    // Before the first read the agent's session is unknown: a read on its
+    // way reads again.
+    if (stored == null) {
+      _changes++;
+      return;
+    }
+    if (sessionId != _sessionId) return;
     _changes++;
     _stored = (pluginId: stored.pluginId, model: model, accountId: stored.accountId);
     _changed();
+  }
+
+  /// The bridge reports session [sessionId] now runs on the added account
+  /// [accountId], or on the computer's own login when it is null.
+  void accountChanged({required String sessionId, required String? accountId}) {
+    final stored = _stored;
+    if (stored == null) {
+      _changes++;
+      return;
+    }
+    if (sessionId != _sessionId || accountId == stored.accountId) return;
+    _changes++;
+    _stored = (pluginId: stored.pluginId, model: stored.model, accountId: accountId);
+    _changed();
+  }
+
+  /// The bridge reports [chat] as the agent's. Only a newer chat than the
+  /// current one counts: what the agent runs on there is unknown until read,
+  /// and the picks still waiting, made for the chat it left, are dropped
+  /// when their turn comes.
+  void chatSeen({required SesoriChat chat}) {
+    if (chat.sessionNumber <= _sessionNumber) return;
+    final left = _sessionId;
+    _sessionId = chat.sessionId;
+    _sessionNumber = chat.sessionNumber;
+    _changes++;
+    // Before anything was read, a read on its way reads again.
+    if (left == null) return;
+    _stored = null;
+    unawaited(reload());
   }
 
   SesoriAiShown _shownOver({required SesoriAiCurrent stored}) {
@@ -255,7 +340,7 @@ class SesoriAiWrites({
   Future<bool?> writeModel({required String pluginId, required AgentModel model}) {
     final done = Completer<bool?>();
     _queue(
-      op: _ModelOp(pluginId: pluginId, model: model, done: done),
+      op: _ModelOp(pluginId: pluginId, sessionId: _sessionId, model: model, done: done),
       replaces: true,
     );
     return done.future;
@@ -266,7 +351,7 @@ class SesoriAiWrites({
   Future<AgentAccountSwitchOutcome?> writeAccount({required String pluginId, required String? accountId}) {
     final done = Completer<AgentAccountSwitchOutcome?>();
     _queue(
-      op: _AccountOp(pluginId: pluginId, accountId: accountId, done: done),
+      op: _AccountOp(pluginId: pluginId, sessionId: _sessionId, accountId: accountId, done: done),
       replaces: true,
     );
     return done.future;
@@ -276,7 +361,7 @@ class SesoriAiWrites({
   Future<AgentHarnessSwitchOutcome?> writeMove({required String pluginId, required SesoriAiCurrent to}) {
     final done = Completer<AgentHarnessSwitchOutcome?>();
     _queue(
-      op: _MoveOp(pluginId: pluginId, to: to, done: done),
+      op: _MoveOp(pluginId: pluginId, sessionId: _sessionId, to: to, done: done),
       replaces: false,
     );
     return done.future;
@@ -304,7 +389,11 @@ class SesoriAiWrites({
   /// Runs [op], the first write, and returns how to answer its caller.
   Future<void Function()> _run({required _Op op}) async {
     final stored = _stored;
-    if (stored == null || op.pluginId != stored.pluginId) return op.drop;
+    final chat = op.sessionId;
+    if (stored == null || op.pluginId != stored.pluginId || chat != _sessionId) return op.drop;
+    // A result counts only while the agent is still in the chat it was
+    // written for: a move meanwhile made it the old chat's.
+    bool stillIn() => _sessionId == chat;
     // A newer pick of the same field, queued while this one ran, answers
     // instead. Asked once [op] has left the queue.
     bool followed() => _ops.any((queued) => _sameField(queued, op));
@@ -313,7 +402,7 @@ class SesoriAiWrites({
         final saved = await _setModel(model: model);
         // Only the model changes, on what the agent runs on now: a change
         // the bridge reported meanwhile stays.
-        if (_stored case final latest? when saved) {
+        if (_stored case final latest? when saved && stillIn()) {
           _changes++;
           _stored = (pluginId: latest.pluginId, model: model, accountId: latest.accountId);
         }
@@ -324,7 +413,7 @@ class SesoriAiWrites({
         final outcome = await _setAccount(accountId: accountId);
         // Only the account changes, on what the agent runs on now: a model
         // the bridge reported meanwhile stays.
-        if (_stored case final latest? when outcome == AgentAccountSwitchOutcome.done) {
+        if (_stored case final latest? when outcome == AgentAccountSwitchOutcome.done && stillIn()) {
           _changes++;
           _stored = (pluginId: latest.pluginId, model: latest.model, accountId: accountId);
         }
@@ -332,9 +421,17 @@ class SesoriAiWrites({
       case _MoveOp(:final to, :final done):
         switch (await _move(pluginId: to.pluginId, model: to.model, accountId: to.accountId)) {
           case AgentHarnessSwitched(:final agent):
-            _changes++;
-            _stored = to;
-            _sessionId = agent.sessionId;
+            // The new chat is current at once, ahead of the profile that
+            // names it. When that profile came first, the move only fills in
+            // what is not loaded yet; a newer chat reported meanwhile makes
+            // the move old news, which answers its caller and nothing more.
+            if (agent.sessionNumber < _sessionNumber) return () => done.complete(AgentHarnessSwitchOutcome.done);
+            if (agent.sessionNumber > _sessionNumber || _stored == null) {
+              _changes++;
+              _stored = to;
+              _sessionId = agent.sessionId;
+              _sessionNumber = agent.sessionNumber;
+            }
             _moved.add(agent);
             return () => done.complete(AgentHarnessSwitchOutcome.done);
           case AgentHarnessSwitchNotDone(:final outcome):

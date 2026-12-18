@@ -80,7 +80,8 @@ class _Fixture() {
   /// builds, as the service shares it across sheets. It reads what the
   /// computer runs on.
   late final SesoriAiWrites writes = SesoriAiWrites(
-    read: () async => (sessionId: "seo-session", pluginId: storedPlugin, model: stored, accountId: storedAccount),
+    read: ({required known}) async =>
+        (sessionId: "seo-session", sessionNumber: 1, pluginId: storedPlugin, model: stored, accountId: storedAccount),
     setModel: ({required model}) async {
       saves.add(model);
       log.add("model ${model.modelID}");
@@ -110,7 +111,8 @@ class _Fixture() {
       stored = model;
       storedAccount = accountId;
       return AgentHarnessSwitched(
-        agent: agentSummary(id: "seo", pause: null).copyWith(pluginId: pluginId),
+        // A move always starts the agent's next session.
+        agent: agentSummary(id: "seo", pause: null).copyWith(pluginId: pluginId, sessionNumber: 2),
       );
     },
   );
@@ -639,7 +641,7 @@ void main() {
   });
 
   group("SesoriAiWrites", () {
-    final moved = AgentHarnessSwitched(agent: agentSummary(id: "seo", pause: null));
+    final moved = AgentHarnessSwitched(agent: agentSummary(id: "seo", pause: null).copyWith(sessionNumber: 2));
 
     /// A queue that read the agent on Codex, the computer's login and no model.
     Future<SesoriAiWrites> writes({
@@ -651,7 +653,8 @@ void main() {
         setModel: setModel ?? ({required model}) async => true,
         setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: move ?? ({required pluginId, required model, required accountId}) async => moved,
-        read: () async => (sessionId: "seo-session", pluginId: "codex", model: null, accountId: null),
+        read: ({required known}) async =>
+            (sessionId: "seo-session", sessionNumber: 1, pluginId: "codex", model: null, accountId: null),
       );
       await queue.reload();
       return queue;
@@ -721,13 +724,25 @@ void main() {
     test("the reviewer's case: a slower older read never lands over a newer one, unless the newer failed", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
-        read: () => (reads..add(Completer())).last.future,
+        read: ({required known}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: ({required pluginId, required model, required accountId}) async => moved,
       );
-      const codexWork = (sessionId: "codex-session", pluginId: "codex", model: null, accountId: "work");
-      const claudeWork = (sessionId: "claude-session", pluginId: "claude", model: null, accountId: "claude-work");
+      const codexWork = (
+        sessionId: "codex-session",
+        sessionNumber: 1,
+        pluginId: "codex",
+        model: null,
+        accountId: "work",
+      );
+      const claudeWork = (
+        sessionId: "claude-session",
+        sessionNumber: 1,
+        pluginId: "claude",
+        model: null,
+        accountId: "claude-work",
+      );
 
       // The first read hangs; a reconnect's read lands first.
       final first = queue.reload();
@@ -751,7 +766,8 @@ void main() {
     test("the reviewer's case: a model the bridge reports while an account write runs stays", () async {
       final account = Completer<AgentAccountSwitchOutcome>();
       final queue = SesoriAiWrites(
-        read: () async => (sessionId: "s", pluginId: "codex", model: _model("a"), accountId: null),
+        read: ({required known}) async =>
+            (sessionId: "s", sessionNumber: 1, pluginId: "codex", model: _model("a"), accountId: null),
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) => account.future,
         move: ({required pluginId, required model, required accountId}) async => moved,
@@ -767,30 +783,39 @@ void main() {
       expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: "work"));
     });
 
-    test("a read begun before a pick or a change never lands over it", () async {
+    test("a read that a pick or a change overtook reads again rather than land over it", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
-        read: () => (reads..add(Completer())).last.future,
+        read: ({required known}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: ({required pluginId, required model, required accountId}) async => moved,
       );
       expect(queue.shown, isNull, reason: "nothing until the first read lands");
       final first = queue.reload();
-      reads[0].complete((sessionId: "s", pluginId: "codex", model: null, accountId: "work"));
+      reads[0].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: "work"));
       await first;
       expect(queue.shown?.current, (pluginId: "codex", model: null, accountId: "work"));
 
-      // A read still out while the login is set back, then the model changes.
+      // A read still out while the login is set back reads again.
       final stale = queue.reload();
       await queue.writeAccount(pluginId: "codex", accountId: null);
-      reads[1].complete((sessionId: "s", pluginId: "codex", model: null, accountId: "work"));
+      reads[1].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: "work"));
+      await _settle();
+      expect(queue.shown?.current.accountId, isNull);
+      reads[2].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: null));
       await stale;
+
+      // So does one out while the model changes.
       final late = queue.reload();
       queue.modelChanged(sessionId: "s", model: _model("b"));
-      reads[2].complete((sessionId: "s", pluginId: "codex", model: null, accountId: null));
+      reads[3].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: null));
+      await _settle();
+      expect(queue.shown?.current.model, _model("b"));
+      reads[4].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: _model("b"), accountId: null));
       await late;
 
+      expect(reads, hasLength(5));
       expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: null));
     });
   });

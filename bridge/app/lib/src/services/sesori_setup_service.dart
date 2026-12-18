@@ -169,6 +169,7 @@ class SesoriSetupService({
           if (profile.archivedAt == null) await _summary(profile: profile, orchestrator: orchestrators[profile.id]),
       ],
       eligibleHarnesses: eligibleHarnesses(),
+      supportsOrchestratorHarness: true,
     );
   }
 
@@ -400,7 +401,12 @@ class SesoriSetupService({
     if (orchestrator == null) return null;
     final session = await _sessions.getStoredSession(sessionId: orchestrator.sessionId);
     if (session == null) return null;
-    return SesoriOrchestratorSummary(agentId: orchestrator.id, projectId: session.projectId, sessionId: session.id);
+    return SesoriOrchestratorSummary(
+      agentId: orchestrator.id,
+      projectId: session.projectId,
+      sessionId: session.id,
+      sessionNumber: orchestrator.sessionNumber,
+    );
   }
 
   /// Starts [profileId]'s orchestrator in a new project-less session on

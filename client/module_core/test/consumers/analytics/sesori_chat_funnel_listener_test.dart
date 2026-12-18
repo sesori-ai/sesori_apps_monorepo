@@ -227,7 +227,12 @@ class _Harness({
       agentCount: 0,
       skillCount: 0,
       hasCompletedAgentWork: false,
-      orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "global", sessionId: _sessionId),
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "global",
+        sessionNumber: 1,
+        sessionId: _sessionId,
+      ),
     );
     final computer = BehaviorSubject<SesoriComputerState>.seeded(
       const SesoriComputerState.ready(

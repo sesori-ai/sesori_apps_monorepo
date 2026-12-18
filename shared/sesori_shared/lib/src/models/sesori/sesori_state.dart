@@ -13,6 +13,13 @@ sealed class SesoriState with _$SesoriState {
 
     /// Every harness that serves Sesori's tools, in presentation order.
     required List<SesoriEligibleHarness> eligibleHarnesses,
+
+    /// Whether `POST /agents/:id/harness` and `POST /agents/:id/model` take a
+    /// profile's orchestrator, so the app can move Sesori to another harness
+    /// and set its model.
+    // COMPATIBILITY 2026-12-18 (v2.0.0): Older bridges omit it because their routes refuse the orchestrator; the
+    // app then asks the user to update Sesori. Remove @Default and require the field once all supported bridges send it.
+    @Default(false) bool supportsOrchestratorHarness,
   }) = _SesoriState;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);
@@ -60,6 +67,10 @@ sealed class SesoriOrchestratorSummary with _$SesoriOrchestratorSummary {
     required String agentId,
     required String projectId,
     required String sessionId,
+
+    /// Which of the orchestrator's sessions [sessionId] is: one more on each move,
+    /// so of two reports the higher number names the newer session.
+    required int sessionNumber,
   }) = _SesoriOrchestratorSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);

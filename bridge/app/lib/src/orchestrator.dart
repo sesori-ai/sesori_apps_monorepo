@@ -1809,6 +1809,7 @@ class Orchestrator({
       SessionTitleUpdated() ||
       SessionApprovalOverrideUpdated() ||
       SessionPinnedUpdated() ||
+      SessionAccountUpdated() ||
       SessionInterruptionUpdated() ||
       SessionArmingUpdated() ||
       SessionArchived() => await sessionViews.enrich(session: mutation.session),
@@ -1820,6 +1821,7 @@ class Orchestrator({
         SessionContinuationUpdated() ||
         SessionApprovalOverrideUpdated() ||
         SessionPinnedUpdated() ||
+        SessionAccountUpdated() ||
         SessionInterruptionUpdated() ||
         SessionArmingUpdated() => [
           BridgeSseSessionUpdated(info: session.toJson(), titleChanged: false),
@@ -2014,7 +2016,7 @@ class OrchestratorSession._({
           ),
         )
         .addTo(_subscriptions);
-    _sesoriSetupService.profileChanges
+    Rx.merge([_sesoriSetupService.profileChanges, _sesoriAgentService.orchestratorMoves])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged()))
         .addTo(_subscriptions);
     _desktopUpdateRestartService?.changes

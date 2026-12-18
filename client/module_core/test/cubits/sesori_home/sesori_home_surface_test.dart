@@ -10,7 +10,12 @@ const _main = SesoriProfileSummary(
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "orchestrator"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "orchestrator",
+  ),
 );
 
 const _paired = ProjectListState.bridgeDisconnected(hasRegisteredBridges: true);

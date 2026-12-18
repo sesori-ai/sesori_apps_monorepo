@@ -42,6 +42,7 @@ const _seo = SesoriAgentSummary(
   name: "SEO",
   label: "Website",
   pluginId: "codex",
+  sessionNumber: 1,
   sessionId: "seo-session",
   pause: null,
   retiredAt: null,
@@ -52,6 +53,7 @@ const _billing = SesoriAgentSummary(
   name: "Billing",
   label: null,
   pluginId: "codex",
+  sessionNumber: 1,
   sessionId: "billing-session",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired", pausedBy: SesoriAgentPausedBy.sesori),
   retiredAt: null,
@@ -135,6 +137,7 @@ const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", varian
 SesoriAiRead? _readOf(AgentDetailState state) => switch (state) {
   AgentDetailLoaded(:final agent, ai: final ai?) => (
     sessionId: agent.sessionId,
+    sessionNumber: agent.sessionNumber,
     pluginId: ai.pluginId,
     model: ai.model,
     accountId: ai.accountId,
@@ -552,7 +555,7 @@ void main() {
       tester,
       state: loaded,
       writes: SesoriAiWrites(
-        read: () async {
+        read: ({required known}) async {
           reads++;
           return null;
         },

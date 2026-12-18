@@ -135,6 +135,7 @@ ToolApprovalTodoRequest _request() => ToolApprovalTodoRequest(
     name: "Builder",
     label: null,
     sessionId: "ses-a",
+    sessionNumber: 1,
     pluginId: "codex",
     pause: null,
     createdAt: DateTime.utc(2026),

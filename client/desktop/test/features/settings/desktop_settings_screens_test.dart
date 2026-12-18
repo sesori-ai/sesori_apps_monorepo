@@ -1,6 +1,8 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/gestures.dart" show PointerDeviceKind;
+import "package:flutter/rendering.dart" show RendererBinding;
 import "package:flutter/services.dart" show FontLoader, LogicalKeyboardKey, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -39,6 +41,7 @@ class _MockChatInputModeStore() extends Mock implements ChatInputModeStore;
 class _MockDesktopTextSizeCubit() extends MockCubit<DesktopTextSize> implements DesktopTextSizeCubit;
 class _MockBridgeSettingsService() extends Mock implements BridgeSettingsService;
 class _MockConnectionService() extends Mock implements ConnectionService;
+class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 class _MockPluginManagementService() extends Mock implements PluginManagementService;
 class _MockDesktopAttentionService() extends Mock implements DesktopAttentionService;
@@ -145,6 +148,8 @@ void main() {
   late _MockDesktopAttentionService desktopAttentionService;
   late _MockPluginManagementService pluginService;
   late BehaviorSubject<ConnectionStatus> connectionStatuses;
+  late BehaviorSubject<SesoriComputerState> sesoriComputer;
+  late MockSesoriAgentsService sesoriAgents;
   late BehaviorSubject<DesktopAttentionPreference> attentionPreferences;
   late _MockDesktopUpdateService desktopUpdateService;
   late BehaviorSubject<DesktopUpdateState> updateStates;
@@ -202,6 +207,14 @@ void main() {
     connectionStatuses = BehaviorSubject<ConnectionStatus>.seeded(_connected);
     when(() => connectionService.currentStatus).thenAnswer((_) => connectionStatuses.value);
     when(() => connectionService.status).thenAnswer((_) => connectionStatuses.stream);
+    when(() => connectionService.events).thenAnswer((_) => const Stream<SseEvent>.empty());
+    sesoriComputer = BehaviorSubject.seeded(const SesoriComputerState.pending());
+    final profileService = _MockSesoriProfileService();
+    when(() => profileService.computer).thenAnswer((_) => sesoriComputer.stream);
+    getIt.registerSingleton<SesoriProfileService>(profileService);
+    sesoriAgents = MockSesoriAgentsService();
+    getIt.registerSingleton<SesoriAgentsService>(sesoriAgents);
+    getIt.registerSingleton<SseEventTracker>(MockSseEventTracker());
     bridgeSettingsService = _MockBridgeSettingsService();
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
@@ -216,8 +229,13 @@ void main() {
         ),
       ),
     );
+    when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream<CheckInSettings>.empty());
     getIt.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     getIt.registerSingleton<ConnectionService>(connectionService);
+    when(() => sesoriAgents.agentChats).thenAnswer((_) => const Stream<SesoriAgentChat>.empty());
+    getIt.registerSingleton<SesoriAiWriteService>(
+      SesoriAiWriteService(agentsService: sesoriAgents, connectionService: connectionService),
+    );
     attentionPreferences = BehaviorSubject<DesktopAttentionPreference>.seeded(DesktopAttentionPreference.enabled);
     desktopAttentionService = _MockDesktopAttentionService();
     when(() => desktopAttentionService.currentPreference).thenAnswer((_) => attentionPreferences.value);
@@ -299,6 +317,7 @@ void main() {
     await updateStates.close();
     await automaticUpdates.close();
     await connectionStatuses.close();
+    await sesoriComputer.close();
     await chatInputModeCubit.close();
     await analyticsStates.close();
     await pluginSnapshots.close();
@@ -601,6 +620,82 @@ void main() {
     await tester.ensureVisible(find.text("v0.1.0 (1)"));
     await tester.pump();
     expect(find.text("v0.1.0 (1)").hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("General leads with Sesori's AI once a profile is open, and its row opens the AI sheet", (tester) async {
+    const profile = SesoriProfileSummary(
+      id: "main",
+      name: "Main",
+      pluginId: "claude",
+      openCount: 0,
+      agentCount: 0,
+      skillCount: 0,
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "scratch",
+        sessionNumber: 1,
+        sessionId: "sesori-session",
+      ),
+    );
+    const harnesses = [
+      SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
+    ];
+    when(
+      () => sesoriAgents.loadAi(
+        agentId: "sesori",
+        known: any(named: "known"),
+      ),
+    ).thenAnswer(
+      (_) async => (
+        sessionId: "sesori-session",
+        sessionNumber: 1,
+        pluginId: "claude",
+        model: const AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
+        accountId: null,
+      ),
+    );
+    when(
+      () => sesoriAgents.switchableAccounts(pluginIds: {"claude"}),
+    ).thenAnswer((_) async => {"claude": const <HarnessAccountSummary>[]});
+    when(
+      () => sesoriAgents.loadProfileSkills(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude"),
+    ).thenAnswer((_) async => const <ProviderInfo>[]);
+    sesoriComputer.add(
+      const SesoriComputerState.ready(
+        bridgeId: "computer-a",
+        sesori: SesoriState(profiles: [profile], eligibleHarnesses: harnesses, supportsOrchestratorHarness: true),
+        openProfile: profile,
+      ),
+    );
+
+    await open(tester: tester, tab: DesktopSettingsTab.general);
+    expect(find.text("Sesori · Main"), findsOneWidget);
+    expect(find.text("Claude Code · opus-5.5 · High"), findsOneWidget);
+    // Check-ins and Skills are not on desktop yet.
+    expect(find.text("Check-ins"), findsNothing);
+    final row = find.byKey(const Key("sesori-settings-ai"));
+    expect(tester.getSize(row).height, 52);
+    // The whole row is one click target: its name, its value and its far edge.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final point in [
+      tester.getCenter(find.text("Sesori's AI")),
+      tester.getCenter(find.text("Claude Code · opus-5.5 · High")),
+      tester.getTopRight(row) + const Offset(-4, 4),
+    ]) {
+      await mouse.moveTo(point);
+      await tester.pump();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    }
+
+    await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+    await tester.pumpAndSettle();
+    verify(() => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude")).called(1);
     expect(tester.takeException(), isNull);
   });
 

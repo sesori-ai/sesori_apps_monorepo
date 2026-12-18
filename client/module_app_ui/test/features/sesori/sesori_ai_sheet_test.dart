@@ -76,7 +76,13 @@ Future<_Calls> _open(
   final calls = _Calls();
   // One queue for the agent however often the sheet opens.
   final writes = testAiWrites(
-    read: (sessionId: "sesori-session", pluginId: current.pluginId, model: current.model, accountId: current.accountId),
+    read: (
+      sessionId: "sesori-session",
+      sessionNumber: 1,
+      pluginId: current.pluginId,
+      model: current.model,
+      accountId: current.accountId,
+    ),
     setModel: ({required model}) {
       calls.models.add(model);
       return modelOutcome?.call(model: model) ?? Future.value(true);
@@ -94,6 +100,7 @@ Future<_Calls> _open(
             name: "Sesori",
             label: null,
             pluginId: pluginId,
+            sessionNumber: 1,
             sessionId: "moved",
             pause: null,
             retiredAt: null,

@@ -247,6 +247,12 @@ class SesoriAgentService({
   /// is dropped.
   final Map<String, String> _handoffDestinations = {};
 
+  final StreamController<void> _orchestratorMoves = StreamController<void>.broadcast();
+
+  /// Fires once an orchestrator moved to a new session on another harness,
+  /// so every surface reloads `GET /sesori` and follows its new chat.
+  Stream<void> get orchestratorMoves => _orchestratorMoves.stream;
+
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can, and the
   /// accounts added for it.
@@ -854,6 +860,8 @@ class SesoriAgentService({
       harnessName: harness.name,
       previousSessionId: agent.sessionId,
     );
+    // Every surface reloads `GET /sesori` and follows Sesori's new chat.
+    if (moved.role == SesoriAgentRole.orchestrator) _orchestratorMoves.add(null);
     // Not awaited and outside the move lock: the summary can take minutes,
     // and the move is done.
     Future<_HarnessMove> handOff() async => _HarnessMove(
@@ -1049,7 +1057,8 @@ class SesoriAgentService({
       if (release == PluginSessionRelease.kept) {
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.processKept);
       }
-      return await _sessions.setAccount(
+      final updated =
+          await _sessions.setAccount(
             sessionId: agent.sessionId,
             accountId: accountId,
             alongside: agent.role == SesoriAgentRole.orchestrator
@@ -1057,6 +1066,9 @@ class SesoriAgentService({
                 : null,
           ) ??
           (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
+      // Settings and the agent page on other devices show the account too.
+      _sessionMutations.accountUpdated(session: updated);
+      return updated;
     } finally {
       _moving.remove(agentId);
     }

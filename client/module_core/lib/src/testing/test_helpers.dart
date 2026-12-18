@@ -54,6 +54,7 @@ import "../services/file_reference_open_service.dart";
 import "../services/founder_call_service.dart";
 import "../services/message_composer_restore_service.dart";
 import "../services/models/catalog_rescan_state.dart";
+import "../services/models/sesori_agent_loads.dart";
 import "../services/models/sesori_chat_match.dart";
 import "../services/models/session_activity_info.dart";
 import "../services/new_session_selection_tracker.dart";
@@ -117,7 +118,7 @@ SesoriAiWrites testAiWrites({
   Future<AgentAccountSwitchOutcome> Function({required String? accountId})? setAccount,
   SesoriHarnessSwitch? move,
 }) => SesoriAiWrites(
-  read: () async => read,
+  read: ({required known}) async => read,
   setModel: setModel ?? ({required model}) async => true,
   setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move:

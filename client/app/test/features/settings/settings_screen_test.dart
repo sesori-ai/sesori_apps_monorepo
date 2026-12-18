@@ -187,6 +187,7 @@ void main() {
     connectionService = MockConnectionService();
     when(() => connectionService.currentStatus).thenAnswer((_) => connectionStatuses.value);
     when(() => connectionService.status).thenAnswer((_) => connectionStatuses.stream);
+    when(() => connectionService.events).thenAnswer((_) => const Stream<SseEvent>.empty());
     GetIt.instance.registerSingleton<ConnectionService>(connectionService);
     GetIt.instance.registerSingleton<CatalogRescanService>(FakeCatalogRescanService());
 
@@ -259,6 +260,7 @@ void main() {
     when(() => sesoriProfiles.computer).thenAnswer((_) => BehaviorSubject.seeded(const SesoriComputerState.pending()));
     GetIt.instance.registerSingleton<SesoriProfileService>(sesoriProfiles);
     GetIt.instance.registerSingleton<SesoriAgentsService>(_MockSesoriAgentsService());
+    GetIt.instance.registerSingleton<SseEventTracker>(MockSseEventTracker());
 
     registeredBridges = MockRegisteredBridgesService();
     GetIt.instance.registerSingleton<RegisteredBridgesService>(registeredBridges);

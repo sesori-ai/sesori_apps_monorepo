@@ -48,6 +48,7 @@ void main() {
     name: "SEO",
     label: null,
     pluginId: "codex",
+    sessionNumber: 1,
     sessionId: "seo-session",
     pause: null,
     retiredAt: null,
@@ -60,7 +61,12 @@ void main() {
     openCount: 0,
     agentCount: 0,
     skillCount: 0,
-    orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "project-1", sessionId: "orchestrator"),
+    orchestrator: SesoriOrchestratorSummary(
+      agentId: "sesori",
+      projectId: "project-1",
+      sessionNumber: 1,
+      sessionId: "orchestrator",
+    ),
   );
 
   setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
@@ -711,6 +717,7 @@ void main() {
       orchestrator: SesoriOrchestratorSummary(
         agentId: "sesori",
         projectId: "project-2",
+        sessionNumber: 1,
         sessionId: "side-orchestrator",
       ),
     );
@@ -821,6 +828,7 @@ void main() {
           orchestrator: SesoriOrchestratorSummary(
             agentId: "sesori",
             projectId: "project-2",
+            sessionNumber: 1,
             sessionId: "side-orchestrator",
           ),
         ),

@@ -192,6 +192,7 @@ SesoriAgent _agent({required String sessionId, required SesoriAgentRole role, re
   name: name,
   label: null,
   sessionId: sessionId,
+  sessionNumber: 1,
   pluginId: "codex",
   pause: null,
   createdAt: DateTime.utc(2026),

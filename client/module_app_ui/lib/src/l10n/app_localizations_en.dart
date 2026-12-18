@@ -5744,6 +5744,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSesoriAi => 'Sesori\'s AI';
 
   @override
+  String get settingsSesoriAiLoadFailed => 'Couldn\'t load Sesori\'s AI settings. Try again.';
+
+  @override
   String get settingsSesoriNoProfile => 'Open a Sesori profile to change its settings.';
 
   @override

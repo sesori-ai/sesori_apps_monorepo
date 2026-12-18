@@ -79,12 +79,14 @@ String toString() {
 
 
 class SesoriSettingsOpen implements SesoriSettingsState {
-  const SesoriSettingsOpen({required this.profileName, required this.pluginId, required this.checkIns, required this.agents});
+  const SesoriSettingsOpen({required this.profileName, required this.pluginId, required this.ai, required this.checkIns, required this.agents});
   
 
  final  String profileName;
 /// The harness Sesori runs on in the open profile.
  final  String pluginId;
+/// How its AI sheet opens.
+ final  SesoriSettingsAi ai;
  final  SesoriCheckIns checkIns;
  final  SesoriSettingsAgents agents;
 
@@ -98,18 +100,18 @@ $SesoriSettingsOpenCopyWith<SesoriSettingsOpen> get copyWith => _$SesoriSettings
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsOpen&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.checkIns, checkIns) || other.checkIns == checkIns)&&(identical(other.agents, agents) || other.agents == agents));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsOpen&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.ai, ai) || other.ai == ai)&&(identical(other.checkIns, checkIns) || other.checkIns == checkIns)&&(identical(other.agents, agents) || other.agents == agents));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,profileName,pluginId,checkIns,agents);
+    return Object.hash(runtimeType,profileName,pluginId,ai,checkIns,agents);
 }
 
 @override
 String toString() {
-    return 'SesoriSettingsState.open(profileName: $profileName, pluginId: $pluginId, checkIns: $checkIns, agents: $agents)';
+    return 'SesoriSettingsState.open(profileName: $profileName, pluginId: $pluginId, ai: $ai, checkIns: $checkIns, agents: $agents)';
 }
 
 
@@ -120,11 +122,11 @@ abstract mixin class $SesoriSettingsOpenCopyWith<$Res> implements $SesoriSetting
   factory $SesoriSettingsOpenCopyWith(SesoriSettingsOpen value, $Res Function(SesoriSettingsOpen) _then) = _$SesoriSettingsOpenCopyWithImpl;
 @useResult
 $Res call({
- String profileName, String pluginId, SesoriCheckIns checkIns, SesoriSettingsAgents agents
+ String profileName, String pluginId, SesoriSettingsAi ai, SesoriCheckIns checkIns, SesoriSettingsAgents agents
 });
 
 
-$SesoriCheckInsCopyWith<$Res> get checkIns;$SesoriSettingsAgentsCopyWith<$Res> get agents;
+$SesoriSettingsAiCopyWith<$Res> get ai;$SesoriCheckInsCopyWith<$Res> get checkIns;$SesoriSettingsAgentsCopyWith<$Res> get agents;
 
 }
 /// @nodoc
@@ -137,17 +139,27 @@ class _$SesoriSettingsOpenCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSettingsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,Object? checkIns = null,Object? agents = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,Object? ai = null,Object? checkIns = null,Object? agents = null,}) {
   return _then(SesoriSettingsOpen(
 profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
-as String,checkIns: null == checkIns ? _self.checkIns : checkIns // ignore: cast_nullable_to_non_nullable
+as String,ai: null == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
+as SesoriSettingsAi,checkIns: null == checkIns ? _self.checkIns : checkIns // ignore: cast_nullable_to_non_nullable
 as SesoriCheckIns,agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
 as SesoriSettingsAgents,
   ));
 }
 
 /// Create a copy of SesoriSettingsState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriSettingsAiCopyWith<$Res> get ai {
+  
+  return $SesoriSettingsAiCopyWith<$Res>(_self.ai, (value) {
+    return _then(_self.copyWith(ai: value));
+  });
+}/// Create a copy of SesoriSettingsState
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
@@ -166,6 +178,183 @@ $SesoriSettingsAgentsCopyWith<$Res> get agents {
     return _then(_self.copyWith(agents: value));
   });
 }
+}
+
+/// @nodoc
+mixin _$SesoriSettingsAi {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAi);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSettingsAi()';
+}
+
+
+}
+
+/// @nodoc
+class $SesoriSettingsAiCopyWith<$Res>  {
+$SesoriSettingsAiCopyWith(SesoriSettingsAi _, $Res Function(SesoriSettingsAi) __);
+}
+
+
+
+/// @nodoc
+
+
+class SesoriSettingsAiOlderBridge implements SesoriSettingsAi {
+  const SesoriSettingsAiOlderBridge();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAiOlderBridge);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSettingsAi.olderBridge()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SesoriSettingsAiMissing implements SesoriSettingsAi {
+  const SesoriSettingsAiMissing();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAiMissing);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSettingsAi.missing()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SesoriSettingsAiReady implements SesoriSettingsAi {
+  const SesoriSettingsAiReady({required this.agentId, required this.projectId, required  List<SesoriEligibleHarness> harnesses}): _harnesses = harnesses;
+  
+
+/// Sesori's agent id, the target of its [SesoriAiWrites].
+ final  String agentId;
+/// The project Sesori's chat runs in, whose models the sheet lists.
+ final  String projectId;
+/// The harnesses Sesori can move to, its own included.
+ final  List<SesoriEligibleHarness> _harnesses;
+/// The harnesses Sesori can move to, its own included.
+ List<SesoriEligibleHarness> get harnesses {
+  if (_harnesses is EqualUnmodifiableListView) return _harnesses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_harnesses);
+}
+
+
+/// Create a copy of SesoriSettingsAi
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriSettingsAiReadyCopyWith<SesoriSettingsAiReady> get copyWith => _$SesoriSettingsAiReadyCopyWithImpl<SesoriSettingsAiReady>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAiReady&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agentId,projectId,const DeepCollectionEquality().hash(_harnesses));
+}
+
+@override
+String toString() {
+    return 'SesoriSettingsAi.ready(agentId: $agentId, projectId: $projectId, harnesses: $harnesses)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriSettingsAiReadyCopyWith<$Res> implements $SesoriSettingsAiCopyWith<$Res> {
+  factory $SesoriSettingsAiReadyCopyWith(SesoriSettingsAiReady value, $Res Function(SesoriSettingsAiReady) _then) = _$SesoriSettingsAiReadyCopyWithImpl;
+@useResult
+$Res call({
+ String agentId, String projectId, List<SesoriEligibleHarness> harnesses
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriSettingsAiReadyCopyWithImpl<$Res>
+    implements $SesoriSettingsAiReadyCopyWith<$Res> {
+  _$SesoriSettingsAiReadyCopyWithImpl(this._self, this._then);
+
+  final SesoriSettingsAiReady _self;
+  final $Res Function(SesoriSettingsAiReady) _then;
+
+/// Create a copy of SesoriSettingsAi
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? projectId = null,Object? harnesses = null,}) {
+  return _then(SesoriSettingsAiReady(
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,
+  ));
+}
+
+
 }
 
 /// @nodoc

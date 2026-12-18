@@ -19,6 +19,8 @@ _SesoriState _$SesoriStateFromJson(Map json) => _SesoriState(
             SesoriEligibleHarness.fromJson(Map<String, dynamic>.from(e as Map)),
       )
       .toList(),
+  supportsOrchestratorHarness:
+      json['supportsOrchestratorHarness'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
@@ -27,6 +29,7 @@ Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
       'eligibleHarnesses': instance.eligibleHarnesses
           .map((e) => e.toJson())
           .toList(),
+      'supportsOrchestratorHarness': instance.supportsOrchestratorHarness,
     };
 
 _SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
@@ -63,6 +66,7 @@ _SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
       agentId: json['agentId'] as String,
       projectId: json['projectId'] as String,
       sessionId: json['sessionId'] as String,
+      sessionNumber: (json['sessionNumber'] as num).toInt(),
     );
 
 Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
@@ -71,6 +75,7 @@ Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
   'agentId': instance.agentId,
   'projectId': instance.projectId,
   'sessionId': instance.sessionId,
+  'sessionNumber': instance.sessionNumber,
 };
 
 _SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>

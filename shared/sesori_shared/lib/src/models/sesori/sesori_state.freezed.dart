@@ -18,7 +18,10 @@ mixin _$SesoriState {
 
 /// Profiles in use, oldest first.
  List<SesoriProfileSummary> get profiles;/// Every harness that serves Sesori's tools, in presentation order.
- List<SesoriEligibleHarness> get eligibleHarnesses;
+ List<SesoriEligibleHarness> get eligibleHarnesses;/// Whether `POST /agents/:id/harness` and `POST /agents/:id/model` take a
+/// profile's orchestrator, so the app can move Sesori to another harness
+/// and set its model.
+ bool get supportsOrchestratorHarness;
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,20 +35,20 @@ $SesoriStateCopyWith<SesoriState> get copyWith => _$SesoriStateCopyWithImpl<Seso
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriState&&const DeepCollectionEquality().equals(other.profiles, _this.profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _this.eligibleHarnesses));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriState&&const DeepCollectionEquality().equals(other.profiles, _this.profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _this.eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, _this.supportsOrchestratorHarness) || other.supportsOrchestratorHarness == _this.supportsOrchestratorHarness));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.profiles),const DeepCollectionEquality().hash(_this.eligibleHarnesses));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.profiles),const DeepCollectionEquality().hash(_this.eligibleHarnesses),_this.supportsOrchestratorHarness);
 }
 
 @override
 String toString() {
   final _this = this as SesoriState;
-  return 'SesoriState(profiles: ${_this.profiles}, eligibleHarnesses: ${_this.eligibleHarnesses})';
+  return 'SesoriState(profiles: ${_this.profiles}, eligibleHarnesses: ${_this.eligibleHarnesses}, supportsOrchestratorHarness: ${_this.supportsOrchestratorHarness})';
 }
 
 
@@ -56,7 +59,7 @@ abstract mixin class $SesoriStateCopyWith<$Res>  {
   factory $SesoriStateCopyWith(SesoriState value, $Res Function(SesoriState) _then) = _$SesoriStateCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness
 });
 
 
@@ -73,11 +76,12 @@ class _$SesoriStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? profiles = null,Object? eligibleHarnesses = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,}) {
   return _then(SesoriState(
 profiles: null == profiles ? _self.profiles : profiles // ignore: cast_nullable_to_non_nullable
 as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self.eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
-as List<SesoriEligibleHarness>,
+as List<SesoriEligibleHarness>,supportsOrchestratorHarness: null == supportsOrchestratorHarness ? _self.supportsOrchestratorHarness : supportsOrchestratorHarness // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -89,7 +93,7 @@ as List<SesoriEligibleHarness>,
 @JsonSerializable()
 
 class _SesoriState implements SesoriState {
-  const _SesoriState({required  List<SesoriProfileSummary> profiles, required  List<SesoriEligibleHarness> eligibleHarnesses}): _profiles = profiles,_eligibleHarnesses = eligibleHarnesses;
+  const _SesoriState({required  List<SesoriProfileSummary> profiles, required  List<SesoriEligibleHarness> eligibleHarnesses, this.supportsOrchestratorHarness = false}): _profiles = profiles,_eligibleHarnesses = eligibleHarnesses;
   factory _SesoriState.fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);
 
 /// Profiles in use, oldest first.
@@ -110,6 +114,10 @@ class _SesoriState implements SesoriState {
   return EqualUnmodifiableListView(_eligibleHarnesses);
 }
 
+/// Whether `POST /agents/:id/harness` and `POST /agents/:id/model` take a
+/// profile's orchestrator, so the app can move Sesori to another harness
+/// and set its model.
+@override@JsonKey() final  bool supportsOrchestratorHarness;
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
@@ -124,18 +132,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriState&&const DeepCollectionEquality().equals(other.profiles, _profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriState&&const DeepCollectionEquality().equals(other.profiles, _profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, supportsOrchestratorHarness) || other.supportsOrchestratorHarness == supportsOrchestratorHarness));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_profiles),const DeepCollectionEquality().hash(_eligibleHarnesses));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_profiles),const DeepCollectionEquality().hash(_eligibleHarnesses),supportsOrchestratorHarness);
 }
 
 @override
 String toString() {
-    return 'SesoriState(profiles: $profiles, eligibleHarnesses: $eligibleHarnesses)';
+    return 'SesoriState(profiles: $profiles, eligibleHarnesses: $eligibleHarnesses, supportsOrchestratorHarness: $supportsOrchestratorHarness)';
 }
 
 
@@ -146,7 +154,7 @@ abstract mixin class _$SesoriStateCopyWith<$Res> implements $SesoriStateCopyWith
   factory _$SesoriStateCopyWith(_SesoriState value, $Res Function(_SesoriState) _then) = __$SesoriStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness
 });
 
 
@@ -163,11 +171,12 @@ class __$SesoriStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? profiles = null,Object? eligibleHarnesses = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,}) {
   return _then(_SesoriState(
 profiles: null == profiles ? _self._profiles : profiles // ignore: cast_nullable_to_non_nullable
 as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self._eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
-as List<SesoriEligibleHarness>,
+as List<SesoriEligibleHarness>,supportsOrchestratorHarness: null == supportsOrchestratorHarness ? _self.supportsOrchestratorHarness : supportsOrchestratorHarness // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -384,7 +393,9 @@ $SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator {
 /// @nodoc
 mixin _$SesoriOrchestratorSummary {
 
- String get agentId; String get projectId; String get sessionId;
+ String get agentId; String get projectId; String get sessionId;/// Which of the orchestrator's sessions [sessionId] is: one more on each move,
+/// so of two reports the higher number names the newer session.
+ int get sessionNumber;
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -398,20 +409,20 @@ $SesoriOrchestratorSummaryCopyWith<SesoriOrchestratorSummary> get copyWith => _$
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriOrchestratorSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorSummary&&(identical(other.agentId, _this.agentId) || other.agentId == _this.agentId)&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorSummary&&(identical(other.agentId, _this.agentId) || other.agentId == _this.agentId)&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.sessionNumber, _this.sessionNumber) || other.sessionNumber == _this.sessionNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriOrchestratorSummary;
-  return Object.hash(runtimeType,_this.agentId,_this.projectId,_this.sessionId);
+  return Object.hash(runtimeType,_this.agentId,_this.projectId,_this.sessionId,_this.sessionNumber);
 }
 
 @override
 String toString() {
   final _this = this as SesoriOrchestratorSummary;
-  return 'SesoriOrchestratorSummary(agentId: ${_this.agentId}, projectId: ${_this.projectId}, sessionId: ${_this.sessionId})';
+  return 'SesoriOrchestratorSummary(agentId: ${_this.agentId}, projectId: ${_this.projectId}, sessionId: ${_this.sessionId}, sessionNumber: ${_this.sessionNumber})';
 }
 
 
@@ -422,7 +433,7 @@ abstract mixin class $SesoriOrchestratorSummaryCopyWith<$Res>  {
   factory $SesoriOrchestratorSummaryCopyWith(SesoriOrchestratorSummary value, $Res Function(SesoriOrchestratorSummary) _then) = _$SesoriOrchestratorSummaryCopyWithImpl;
 @useResult
 $Res call({
- String agentId, String projectId, String sessionId
+ String agentId, String projectId, String sessionId, int sessionNumber
 });
 
 
@@ -439,12 +450,13 @@ class _$SesoriOrchestratorSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,Object? sessionNumber = null,}) {
   return _then(SesoriOrchestratorSummary(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,sessionNumber: null == sessionNumber ? _self.sessionNumber : sessionNumber // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -456,12 +468,15 @@ as String,
 @JsonSerializable()
 
 class _SesoriOrchestratorSummary implements SesoriOrchestratorSummary {
-  const _SesoriOrchestratorSummary({required this.agentId, required this.projectId, required this.sessionId});
+  const _SesoriOrchestratorSummary({required this.agentId, required this.projectId, required this.sessionId, required this.sessionNumber});
   factory _SesoriOrchestratorSummary.fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
 
 @override final  String agentId;
 @override final  String projectId;
 @override final  String sessionId;
+/// Which of the orchestrator's sessions [sessionId] is: one more on each move,
+/// so of two reports the higher number names the newer session.
+@override final  int sessionNumber;
 
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -476,18 +491,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorSummary&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorSummary&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionNumber, sessionNumber) || other.sessionNumber == sessionNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agentId,projectId,sessionId);
+    return Object.hash(runtimeType,agentId,projectId,sessionId,sessionNumber);
 }
 
 @override
 String toString() {
-    return 'SesoriOrchestratorSummary(agentId: $agentId, projectId: $projectId, sessionId: $sessionId)';
+    return 'SesoriOrchestratorSummary(agentId: $agentId, projectId: $projectId, sessionId: $sessionId, sessionNumber: $sessionNumber)';
 }
 
 
@@ -498,7 +513,7 @@ abstract mixin class _$SesoriOrchestratorSummaryCopyWith<$Res> implements $Sesor
   factory _$SesoriOrchestratorSummaryCopyWith(_SesoriOrchestratorSummary value, $Res Function(_SesoriOrchestratorSummary) _then) = __$SesoriOrchestratorSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String agentId, String projectId, String sessionId
+ String agentId, String projectId, String sessionId, int sessionNumber
 });
 
 
@@ -515,12 +530,13 @@ class __$SesoriOrchestratorSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,Object? sessionNumber = null,}) {
   return _then(_SesoriOrchestratorSummary(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,sessionNumber: null == sessionNumber ? _self.sessionNumber : sessionNumber // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

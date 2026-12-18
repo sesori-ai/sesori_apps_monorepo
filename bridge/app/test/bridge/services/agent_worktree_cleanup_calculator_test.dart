@@ -15,6 +15,7 @@ SesoriAgent _agent({SesoriAgentPause? pause, DateTime? retiredAt}) => SesoriAgen
   name: "Builder",
   label: null,
   sessionId: "session-1",
+  sessionNumber: 1,
   pluginId: "fake",
   pause: pause,
   createdAt: _at,

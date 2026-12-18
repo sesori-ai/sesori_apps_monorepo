@@ -9724,11 +9724,17 @@ abstract class AppLocalizations {
   /// **'Sesori · {profile}'**
   String settingsSesoriSection(String profile);
 
-  /// Settings row naming the coding harness the open Sesori profile runs on; its value is the harness's name.
+  /// Settings row opening the sheet that picks the harness, model, effort and account the open Sesori profile runs on; its value reads them, such as Claude Code · Opus 5.5 · High.
   ///
   /// In en, this message translates to:
   /// **'Sesori\'s AI'**
   String get settingsSesoriAi;
+
+  /// Alert when the user taps the Sesori's AI settings row and what Sesori runs on (harness, model, account) cannot be read from the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load Sesori\'s AI settings. Try again.'**
+  String get settingsSesoriAiLoadFailed;
 
   /// Shown on Settings › Check-ins or Skills while no Sesori profile is open.
   ///

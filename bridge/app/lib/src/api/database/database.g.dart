@@ -9762,6 +9762,10 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
   /// The harness the session runs on.
   String get pluginId;
 
+  /// Which of the agent's sessions [sessionId] is: 1 for its first, one more
+  /// on each move, so a newer session always has the higher number.
+  int get sessionNumber;
+
   /// UTC milliseconds; set exactly when [pauseReason] is.
   int? get pausedAt;
   String? get pauseReason;
@@ -9799,6 +9803,7 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
     }
     map['session_id'] = Variable<String>(sessionId);
     map['plugin_id'] = Variable<String>(pluginId);
+    map['session_number'] = Variable<int>(sessionNumber);
     if (!nullToAbsent || pausedAt != null) {
       map['paused_at'] = Variable<int>(pausedAt);
     }
@@ -9906,6 +9911,18 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sessionNumberMeta = const VerificationMeta(
+    'sessionNumber',
+  );
+  @override
+  late final GeneratedColumn<int> sessionNumber = GeneratedColumn<int>(
+    'session_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _pausedAtMeta = const VerificationMeta(
     'pausedAt',
   );
@@ -9988,6 +10005,7 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
     label,
     sessionId,
     pluginId,
+    sessionNumber,
     pausedAt,
     pauseReason,
     pausedBy,
@@ -10049,6 +10067,15 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
       );
     } else if (isInserting) {
       context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('session_number')) {
+      context.handle(
+        _sessionNumberMeta,
+        sessionNumber.isAcceptableOrUnknown(
+          data['session_number']!,
+          _sessionNumberMeta,
+        ),
+      );
     }
     if (data.containsKey('paused_at')) {
       context.handle(
@@ -10117,6 +10144,10 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
       pluginId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}plugin_id'],
+      )!,
+      sessionNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}session_number'],
       )!,
       pausedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -10197,6 +10228,11 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
   @override
   final String pluginId;
 
+  /// Which of the agent's sessions [sessionId] is: 1 for its first, one more
+  /// on each move, so a newer session always has the higher number.
+  @override
+  final int sessionNumber;
+
   /// UTC milliseconds; set exactly when [pauseReason] is.
   @override
   final int? pausedAt;
@@ -10232,6 +10268,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     this.label,
     required this.sessionId,
     required this.pluginId,
+    required this.sessionNumber,
     this.pausedAt,
     this.pauseReason,
     this.pausedBy,
@@ -10250,6 +10287,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           : Value(label),
       sessionId: Value(sessionId),
       pluginId: Value(pluginId),
+      sessionNumber: Value(sessionNumber),
       pausedAt: pausedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(pausedAt),
@@ -10284,6 +10322,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       label: serializer.fromJson<String?>(json['label']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       pluginId: serializer.fromJson<String>(json['pluginId']),
+      sessionNumber: serializer.fromJson<int>(json['sessionNumber']),
       pausedAt: serializer.fromJson<int?>(json['pausedAt']),
       pauseReason: serializer.fromJson<String?>(json['pauseReason']),
       pausedBy: $SesoriAgentsTableTable.$converterpausedByn.fromJson(
@@ -10309,6 +10348,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       'label': serializer.toJson<String?>(label),
       'sessionId': serializer.toJson<String>(sessionId),
       'pluginId': serializer.toJson<String>(pluginId),
+      'sessionNumber': serializer.toJson<int>(sessionNumber),
       'pausedAt': serializer.toJson<int?>(pausedAt),
       'pauseReason': serializer.toJson<String?>(pauseReason),
       'pausedBy': serializer.toJson<String?>(
@@ -10332,6 +10372,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     Value<String?> label = const Value.absent(),
     String? sessionId,
     String? pluginId,
+    int? sessionNumber,
     Value<int?> pausedAt = const Value.absent(),
     Value<String?> pauseReason = const Value.absent(),
     Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
@@ -10346,6 +10387,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     label: label.present ? label.value : this.label,
     sessionId: sessionId ?? this.sessionId,
     pluginId: pluginId ?? this.pluginId,
+    sessionNumber: sessionNumber ?? this.sessionNumber,
     pausedAt: pausedAt.present ? pausedAt.value : this.pausedAt,
     pauseReason: pauseReason.present ? pauseReason.value : this.pauseReason,
     pausedBy: pausedBy.present ? pausedBy.value : this.pausedBy,
@@ -10364,6 +10406,9 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       label: data.label.present ? data.label.value : this.label,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
+      sessionNumber: data.sessionNumber.present
+          ? data.sessionNumber.value
+          : this.sessionNumber,
       pausedAt: data.pausedAt.present ? data.pausedAt.value : this.pausedAt,
       pauseReason: data.pauseReason.present
           ? data.pauseReason.value
@@ -10387,6 +10432,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           ..write('label: $label, ')
           ..write('sessionId: $sessionId, ')
           ..write('pluginId: $pluginId, ')
+          ..write('sessionNumber: $sessionNumber, ')
           ..write('pausedAt: $pausedAt, ')
           ..write('pauseReason: $pauseReason, ')
           ..write('pausedBy: $pausedBy, ')
@@ -10406,6 +10452,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     label,
     sessionId,
     pluginId,
+    sessionNumber,
     pausedAt,
     pauseReason,
     pausedBy,
@@ -10424,6 +10471,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           other.label == this.label &&
           other.sessionId == this.sessionId &&
           other.pluginId == this.pluginId &&
+          other.sessionNumber == this.sessionNumber &&
           other.pausedAt == this.pausedAt &&
           other.pauseReason == this.pauseReason &&
           other.pausedBy == this.pausedBy &&
@@ -10440,6 +10488,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
   final Value<String?> label;
   final Value<String> sessionId;
   final Value<String> pluginId;
+  final Value<int> sessionNumber;
   final Value<int?> pausedAt;
   final Value<String?> pauseReason;
   final Value<SesoriAgentPauserKind?> pausedBy;
@@ -10454,6 +10503,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     this.label = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.pluginId = const Value.absent(),
+    this.sessionNumber = const Value.absent(),
     this.pausedAt = const Value.absent(),
     this.pauseReason = const Value.absent(),
     this.pausedBy = const Value.absent(),
@@ -10469,6 +10519,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     this.label = const Value.absent(),
     required String sessionId,
     required String pluginId,
+    this.sessionNumber = const Value.absent(),
     this.pausedAt = const Value.absent(),
     this.pauseReason = const Value.absent(),
     this.pausedBy = const Value.absent(),
@@ -10490,6 +10541,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Expression<String>? label,
     Expression<String>? sessionId,
     Expression<String>? pluginId,
+    Expression<int>? sessionNumber,
     Expression<int>? pausedAt,
     Expression<String>? pauseReason,
     Expression<String>? pausedBy,
@@ -10505,6 +10557,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       if (label != null) 'label': label,
       if (sessionId != null) 'session_id': sessionId,
       if (pluginId != null) 'plugin_id': pluginId,
+      if (sessionNumber != null) 'session_number': sessionNumber,
       if (pausedAt != null) 'paused_at': pausedAt,
       if (pauseReason != null) 'pause_reason': pauseReason,
       if (pausedBy != null) 'paused_by': pausedBy,
@@ -10523,6 +10576,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Value<String?>? label,
     Value<String>? sessionId,
     Value<String>? pluginId,
+    Value<int>? sessionNumber,
     Value<int?>? pausedAt,
     Value<String?>? pauseReason,
     Value<SesoriAgentPauserKind?>? pausedBy,
@@ -10538,6 +10592,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       label: label ?? this.label,
       sessionId: sessionId ?? this.sessionId,
       pluginId: pluginId ?? this.pluginId,
+      sessionNumber: sessionNumber ?? this.sessionNumber,
       pausedAt: pausedAt ?? this.pausedAt,
       pauseReason: pauseReason ?? this.pauseReason,
       pausedBy: pausedBy ?? this.pausedBy,
@@ -10572,6 +10627,9 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     }
     if (pluginId.present) {
       map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (sessionNumber.present) {
+      map['session_number'] = Variable<int>(sessionNumber.value);
     }
     if (pausedAt.present) {
       map['paused_at'] = Variable<int>(pausedAt.value);
@@ -10610,6 +10668,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
           ..write('label: $label, ')
           ..write('sessionId: $sessionId, ')
           ..write('pluginId: $pluginId, ')
+          ..write('sessionNumber: $sessionNumber, ')
           ..write('pausedAt: $pausedAt, ')
           ..write('pauseReason: $pauseReason, ')
           ..write('pausedBy: $pausedBy, ')
@@ -24798,6 +24857,7 @@ typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
       Value<String?> label,
       required String sessionId,
       required String pluginId,
+      Value<int> sessionNumber,
       Value<int?> pausedAt,
       Value<String?> pauseReason,
       Value<SesoriAgentPauserKind?> pausedBy,
@@ -24814,6 +24874,7 @@ typedef $$SesoriAgentsTableTableUpdateCompanionBuilder =
       Value<String?> label,
       Value<String> sessionId,
       Value<String> pluginId,
+      Value<int> sessionNumber,
       Value<int?> pausedAt,
       Value<String?> pauseReason,
       Value<SesoriAgentPauserKind?> pausedBy,
@@ -24990,6 +25051,11 @@ class $$SesoriAgentsTableTableFilterComposer
 
   ColumnFilters<String> get pluginId => $composableBuilder(
     column: $table.pluginId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sessionNumber => $composableBuilder(
+    column: $table.sessionNumber,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -25218,6 +25284,11 @@ class $$SesoriAgentsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get sessionNumber => $composableBuilder(
+    column: $table.sessionNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get pausedAt => $composableBuilder(
     column: $table.pausedAt,
     builder: (column) => ColumnOrderings(column),
@@ -25319,6 +25390,11 @@ class $$SesoriAgentsTableTableAnnotationComposer
 
   GeneratedColumn<String> get pluginId =>
       $composableBuilder(column: $table.pluginId, builder: (column) => column);
+
+  GeneratedColumn<int> get sessionNumber => $composableBuilder(
+    column: $table.sessionNumber,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get pausedAt =>
       $composableBuilder(column: $table.pausedAt, builder: (column) => column);
@@ -25544,6 +25620,7 @@ class $$SesoriAgentsTableTableTableManager
                 Value<String?> label = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<String> pluginId = const Value.absent(),
+                Value<int> sessionNumber = const Value.absent(),
                 Value<int?> pausedAt = const Value.absent(),
                 Value<String?> pauseReason = const Value.absent(),
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
@@ -25559,6 +25636,7 @@ class $$SesoriAgentsTableTableTableManager
                 label: label,
                 sessionId: sessionId,
                 pluginId: pluginId,
+                sessionNumber: sessionNumber,
                 pausedAt: pausedAt,
                 pauseReason: pauseReason,
                 pausedBy: pausedBy,
@@ -25575,6 +25653,7 @@ class $$SesoriAgentsTableTableTableManager
                 Value<String?> label = const Value.absent(),
                 required String sessionId,
                 required String pluginId,
+                Value<int> sessionNumber = const Value.absent(),
                 Value<int?> pausedAt = const Value.absent(),
                 Value<String?> pauseReason = const Value.absent(),
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
@@ -25590,6 +25669,7 @@ class $$SesoriAgentsTableTableTableManager
                 label: label,
                 sessionId: sessionId,
                 pluginId: pluginId,
+                sessionNumber: sessionNumber,
                 pausedAt: pausedAt,
                 pauseReason: pauseReason,
                 pausedBy: pausedBy,

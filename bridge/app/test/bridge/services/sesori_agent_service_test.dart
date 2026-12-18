@@ -585,10 +585,22 @@ void main() {
     test("switching the orchestrator also keeps the account for its profile", () async {
       final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a");
       if (orchestrator == null) fail("profile A has no orchestrator");
+      final announced = <LocalSessionMutation>[];
+      final subscription = mutations.mutations.listen(announced.add);
+      addTearDown(subscription.cancel);
 
       expect((await post(agentId: orchestrator.id, accountId: "work")).status, 200);
       expect(await accountOf(sessionId: "orchestrator-a"), "work");
       expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, "work");
+      // Other devices showing Sesori follow the account.
+      await pumpEventQueue();
+      expect(
+        [
+          for (final mutation in announced)
+            if (mutation is SessionAccountUpdated) (mutation.session.id, mutation.session.accountId),
+        ],
+        [("orchestrator-a", "work")],
+      );
       expect((await profiles.profileById(id: profileB))?.orchestratorAccountId, isNull);
 
       expect((await post(agentId: orchestrator.id, accountId: null)).status, 200);
@@ -648,6 +660,7 @@ void main() {
   group("moving Sesori to another harness", () {
     late SesoriAgent orchestrator;
     late List<({String from, String to})> moves;
+    late int orchestratorMoves;
 
     Future<RelayResponse> post({
       required String agentId,
@@ -677,6 +690,7 @@ void main() {
       final profile = await profiles.profileById(id: profileA);
       expect((profile?.orchestratorPluginId, profile?.orchestratorAccountId), ("fake", null));
       expect(moves, isEmpty);
+      expect(orchestratorMoves, 0);
     }
 
     setUp(() async {
@@ -686,6 +700,22 @@ void main() {
       moves = [];
       final subscription = agents.sessionMoves.listen(moves.add);
       addTearDown(subscription.cancel);
+      orchestratorMoves = 0;
+      final orchestratorSubscription = service.orchestratorMoves.listen((_) => orchestratorMoves++);
+      addTearDown(orchestratorSubscription.cancel);
+    });
+
+    test("each move numbers Sesori's new session one higher, a move back to its harness too", () async {
+      expect(orchestrator.sessionNumber, 1);
+      final numbers = <int>[];
+      for (final pluginId in ["other", "fake"]) {
+        final response = await post(agentId: orchestrator.id, pluginId: pluginId, accountId: null);
+        expect(response.status, 200, reason: response.body);
+        final moved = SesoriAgentSummary.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+        expect((await agents.agentById(agentId: orchestrator.id))?.sessionNumber, moved.sessionNumber);
+        numbers.add(moved.sessionNumber);
+      }
+      expect(numbers, [2, 3]);
     });
 
     test("moves Sesori to a new session on the harness and account, its profile along, as Sesori", () async {
@@ -727,6 +757,8 @@ void main() {
         const SesoriNotice.harnessChanged(pluginId: "other", harnessName: "other", previousSessionId: "orchestrator-a"),
       );
       expect(moves, [(from: "orchestrator-a", to: newSessionId)]);
+      // Every surface reloads Sesori and follows the new chat.
+      expect(orchestratorMoves, 1);
     });
 
     test("sends the messages its agents queued for the old session to the new one, after its move notice", () async {
@@ -2705,6 +2737,7 @@ void main() {
             label: null,
             pluginId: "fake",
             sessionId: seo.sessionId,
+            sessionNumber: 1,
             pause: SesoriAgentPauseSummary(
               pausedAt: DateTime.utc(2026, 12, 8, 9).millisecondsSinceEpoch,
               reason: "Done for now",

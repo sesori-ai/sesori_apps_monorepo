@@ -6,14 +6,23 @@ import "package:package_info_plus/package_info_plus.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
 import "desktop_update_section.dart";
 
 /// App-wide preferences, without the mobile settings navigation rows.
-class const DesktopGeneralSettingsScreen({super.key, required final VoidCallback onReportIssue})
-    extends StatefulWidget {
+class const DesktopGeneralSettingsScreen({
+  super.key,
+  required final VoidCallback onReportIssue,
+
+  /// The AI state and write queue of agent `agentId`, shared with its page.
+  required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
+
+  /// Lists the models harness `pluginId` offers in project `projectId`.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
+}) extends StatefulWidget {
   @override
   State<DesktopGeneralSettingsScreen> createState() => _DesktopGeneralSettingsScreenState();
 }
@@ -41,85 +50,99 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
             PregoSpacing.xl,
             PregoSpacing.xl,
           ),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: PregoSpacing.xl,
-              children: [
-                SettingsSection(
-                  title: loc.settingsSectionAppearance,
-                  child: PregoGroupedRows(
-                    children: [
-                      PregoGroupedRow(
-                        iconDot: null,
-                        icon: TablerRegular.palette,
-                        // A wrap rather than a trailing slot: at large text sizes the
-                        // segments drop below the label instead of overflowing.
-                        title: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: PregoSpacing.md,
-                            runSpacing: PregoSpacing.sm,
-                            children: [Text(loc.desktopSettingsTheme), const _ThemeSegments()],
-                          ),
-                        ),
-                      ),
-                      PregoGroupedRow(
-                        iconDot: null,
-                        icon: TablerRegular.typography,
-                        title: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: PregoSpacing.md,
-                            runSpacing: PregoSpacing.sm,
-                            children: [Text(loc.desktopSettingsTextSize), const _TextSizeSegments()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              // Spaced on its own, so it leaves no gap while no profile is open.
+              // Check-ins and Skills join it once desktop hosts their pages.
+              SliverToBoxAdapter(
+                child: SesoriSettingsSection(
+                  onOpenCheckIns: null,
+                  onOpenSkills: null,
+                  aiWritesOf: widget.aiWritesOf,
+                  loadModels: widget.loadModels,
                 ),
-                SettingsSection(
-                  title: loc.desktopSettingsStartup,
-                  child: PregoGroupedRows(
-                    children: [
-                      MergeSemantics(
-                        child: PregoGroupedRow(
-                          iconDot: null,
-                          icon: TablerRegular.power,
-                          title: Text(loc.desktopSettingsLaunchAtLogin),
-                          subtitle: Text(loc.desktopSettingsLaunchAtLoginDescription),
-                          trailing: PregoSwitch(
-                            value: state.launchAtLoginEnabled,
-                            onChanged: state.activity.locksCommands
-                                ? null
-                                : (enabled) => unawaited(control.setLaunchAtLogin(enabled: enabled)),
+              ),
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: PregoSpacing.xl,
+                  children: [
+                    SettingsSection(
+                      title: loc.settingsSectionAppearance,
+                      child: PregoGroupedRows(
+                        children: [
+                          PregoGroupedRow(
+                            iconDot: null,
+                            icon: TablerRegular.palette,
+                            // A wrap rather than a trailing slot: at large text sizes the
+                            // segments drop below the label instead of overflowing.
+                            title: SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: PregoSpacing.md,
+                                runSpacing: PregoSpacing.sm,
+                                children: [Text(loc.desktopSettingsTheme), const _ThemeSegments()],
+                              ),
+                            ),
                           ),
-                        ),
+                          PregoGroupedRow(
+                            iconDot: null,
+                            icon: TablerRegular.typography,
+                            title: SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: PregoSpacing.md,
+                                runSpacing: PregoSpacing.sm,
+                                children: [Text(loc.desktopSettingsTextSize), const _TextSizeSegments()],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    SettingsSection(
+                      title: loc.desktopSettingsStartup,
+                      child: PregoGroupedRows(
+                        children: [
+                          MergeSemantics(
+                            child: PregoGroupedRow(
+                              iconDot: null,
+                              icon: TablerRegular.power,
+                              title: Text(loc.desktopSettingsLaunchAtLogin),
+                              subtitle: Text(loc.desktopSettingsLaunchAtLoginDescription),
+                              trailing: PregoSwitch(
+                                value: state.launchAtLoginEnabled,
+                                onChanged: state.activity.locksCommands
+                                    ? null
+                                    : (enabled) => unawaited(control.setLaunchAtLogin(enabled: enabled)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const DesktopUpdateSection(),
+                    SettingsAppInfo(
+                      // Desktop does not offer the CEO call yet.
+                      onBookCall: null,
+                      onReportIssue: widget.onReportIssue,
+                      openSupportLink: ({required url}) =>
+                          openDesktopExternalLink(url: url, mode: UrlLaunchMode.externalApp),
+                      openLegalDocument: ({required document}) => openDesktopExternalLink(
+                        url: LegalLinks.uriFor(document: document),
+                        mode: UrlLaunchMode.externalApp,
+                      ),
+                      loadAppVersionInfo: _loadAppVersionInfo,
+                      logo: null,
+                    ),
+                  ],
                 ),
-                const DesktopUpdateSection(),
-                SettingsAppInfo(
-                  // Desktop does not offer the CEO call yet.
-                  onBookCall: null,
-                  onReportIssue: widget.onReportIssue,
-                  openSupportLink: ({required url}) =>
-                      openDesktopExternalLink(url: url, mode: UrlLaunchMode.externalApp),
-                  openLegalDocument: ({required document}) => openDesktopExternalLink(
-                    url: LegalLinks.uriFor(document: document),
-                    mode: UrlLaunchMode.externalApp,
-                  ),
-                  loadAppVersionInfo: _loadAppVersionInfo,
-                  logo: null,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
