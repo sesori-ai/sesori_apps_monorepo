@@ -666,6 +666,10 @@ defaults and queued client sends coherent.
     answers are cards. A duty whose script keeps failing shows a card with the last lines of its output.
     In Sesori's home, an answers card for one page opens that page; for several pages, or one no longer in
     Answered, it shows the Inbox. Elsewhere it is plain.
+  - A harness move's notice (`harnessChanged`), in Sesori's chat and an agent's alike, is a "Moved to Codex" card
+    with "Earlier conversation" and a chevron. A tap anywhere on it opens the conversation from before the move,
+    read-only, in the chat's own project, on phone and desktop. A move notice without the detail (an agent's notice
+    sent after a bridge restart or a resume) keeps the Sesori Automation row.
   - A run of agent messages and Sesori's `message_agent` calls folds into one line, "Sesori talked with SEO and
     Billing · N messages". The fold spans rows and sits where the run started. Other steps between those messages
     group right after it. A user message, Sesori's text or another notice ends it.

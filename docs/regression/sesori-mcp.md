@@ -205,8 +205,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   model. Both check the model against the agent's harness list (a stale cached list lacking the model or the effort
   is refreshed once; an unreadable one lets it through) and refuse a model it lacks or an effort the model lacks (tool
   failure, or 400). Without an effort they store the model's default effort by name, since Pi keeps its last effort
-  when a turn names none. The route answers 404 for an unknown or retired agent, and the tool refuses an agent caller
-  and another profile's agent. A model the harness reports itself does not replace it (#3263).
+  when a turn names none. The route also takes the orchestrator's roster id and writes Sesori's session the same way,
+  the value Sesori's composer writes. The route answers 404 for an unknown or retired agent, and the tool refuses an
+  agent caller, another profile's agent and the orchestrator itself (only the user sets Sesori's model or moves it). A
+  model the harness reports itself does not replace it (#3263).
 - `set_agent_model` with another `harness`, and the app's `POST /agents/:id/harness` (body `SetAgentHarnessRequest`,
   answering the moved `SesoriAgentSummary`; `GET /agents` lists the eligible `harnesses`, empty from an older bridge),
   move an agent to a new session on that harness, in its old session's project and folder (its dedicated worktree or
@@ -228,6 +230,19 @@ active Hermes profile has no MCP servers of its own, because a session given one
   none of them, and a dropped notice is sent again before they go. The
   same harness, an ineligible one, a missing model with no harness, or a model or effort the harness lacks are
   refused (tool failure, or 400; 404 for an unknown agent).
+- The app's `POST /agents/:id/harness` also moves the orchestrator, the same way; `set_agent_model` never does.
+  `SetAgentHarnessRequest.accountId` names an account on the new harness (null or absent: that harness's computer
+  login, as older apps and `set_agent_model` send); one the harness lacks answers 404 before anything stops or moves.
+  An orchestrator move writes the profile's `orchestratorPluginId` and `orchestratorAccountId` (the account the new
+  session actually got) in the transaction that stores the new session, so a recreated Sesori keeps them. It keeps
+  the orchestrator role on the new session, gets no pending opening notice, and Sesori's move notice ("Sesori moved
+  to a new conversation on X") goes straight to the new session with the summary and transcript path. Messages agents
+  queued for Sesori go to the new session, and a message already on its way reaches exactly one session; the same
+  holds for an agent that moves. Every move numbers the member's new session one higher (`sessionNumber` on
+  `SesoriAgentSummary` and `GET /sesori`'s `orchestrator`, schema v57), so an app holding two reports keeps the newer
+  session. Both moves' notices carry `SesoriNotice.harnessChanged{pluginId, harnessName, previousSessionId}`, which
+  the app shows as the "Moved to X" card ([session turns](session-turns.md)); an agent's notice sent after a bridge
+  restart or a resume has no detail and shows the plain Sesori Automation row.
 - The app's `POST /agents/:id/account` (body `SetAgentAccountRequest`, null for the computer's own login, answering the
   agent's `Session`; `GET /agents` sends `supportsSetAccount`, false from an older bridge) puts an agent or the
   orchestrator on another account of its harness. It checks the account first (404 for an account its harness does
@@ -535,7 +550,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the shared AI sheet for Sesori, with models of Sesori's project: a model, effort or account pick applies from the
   next turn through `POST /agents/:id/model` and `/account`, and a switch to another harness goes through
   `POST /agents/:id/harness`. After an orchestrator move the bridge sends `sesori.profiles.changed`, so every surface
-  reloads `GET /sesori`. A bridge whose `GET /sesori` lacks `supportsOrchestratorHarness` shows only the harness, and a
+  reloads `GET /sesori`, and the Settings app that switched refreshes its profiles at once. `SesoriAiWrites` keeps the
+  report with the highest `sessionNumber` from every source (moves, profile and agent lists, reads), so a stale
+  report never puts the row back on the old chat; a move made on another device drops the old chat's picks and reads
+  again. While Sesori's turn runs the sheet's footer adds "Its running turn stops." and follows the turn as it stops. A
+  bridge whose `GET /sesori` lacks `supportsOrchestratorHarness` shows only the harness, and a
   tap says to update Sesori; a tap whose read fails says so. A second tap while one reads opens no second sheet, and
   nothing shows once Settings is no longer on top. Check-ins edits the global `checkIns` setting:
   "Every" steps through 15 min to 24 hours, "Only between" switches the quiet hours on (the defaults) or off, "From" and "Until"
