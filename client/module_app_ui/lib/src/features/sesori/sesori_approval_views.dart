@@ -61,7 +61,8 @@ class const _ApprovalCard({
               ),
               const SizedBox(height: PregoSpacing.md),
               switch (approval) {
-                SesoriApprovalSecretRun(:final command, :final folder) => Column(
+                SesoriApprovalSecretRun(:final command, :final folder) ||
+                SesoriApprovalSecretSave(:final command, :final folder) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _CommandBox(command: command),
@@ -83,7 +84,12 @@ class const _ApprovalCard({
                       todo: todo,
                       send: send,
                       blocked: null,
-                      alwaysAllowLabel: loc.sesoriApprovalAlwaysAllowSecret,
+                      alwaysAllowLabel: switch (approval) {
+                        SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllowSecret,
+                        SesoriApprovalSecretSave() ||
+                        SesoriApprovalReplyTokenCommand() ||
+                        SesoriApprovalUnknown() => null,
+                      },
                       onSent: null,
                     ),
                   ],
@@ -141,10 +147,20 @@ class const _ApprovalTags({required final SesoriInboxTodo todo, required final S
 String _approvalFrom({required SesoriInboxTodo todo, required SesoriInboxApproval approval}) => [
   ?todo.forAgent?.name,
   if (approval
-      case SesoriApprovalSecretRun(:final sessionTitle?) || SesoriApprovalReplyTokenCommand(:final sessionTitle?)
+      case SesoriApprovalSecretRun(:final sessionTitle?) ||
+          SesoriApprovalSecretSave(:final sessionTitle?) ||
+          SesoriApprovalReplyTokenCommand(:final sessionTitle?)
       when sessionTitle.trim().isNotEmpty)
     sessionTitle,
 ].join(" · ");
+
+/// The tag for a secret kept for [retention]; null for one this app does
+/// not know.
+String? _retentionTag({required AppLocalizations loc, required PageSecretRetention retention}) => switch (retention) {
+  PageSecretRetention.ephemeral => loc.questionPageSecretEphemeralTag,
+  PageSecretRetention.persistent => loc.questionPageSecretPersistentTag,
+  PageSecretRetention.unknown => null,
+};
 
 /// [folder] with the user's home folder as `~`, when the path shows it: the
 /// macOS and Linux home folders are `/Users/<name>` and `/home/<name>`.
@@ -329,11 +345,7 @@ class const _ApprovalDetail({
                                   PageSecretForm.usernamePassword => loc.sesoriSecretFormLogin,
                                   PageSecretForm.unknown => null,
                                 },
-                                ?switch (retention) {
-                                  PageSecretRetention.ephemeral => loc.questionPageSecretEphemeralTag,
-                                  PageSecretRetention.persistent => loc.questionPageSecretPersistentTag,
-                                  PageSecretRetention.unknown => null,
-                                },
+                                ?_retentionTag(loc: loc, retention: retention),
                               ].join(" · "),
                             ),
                             (loc.sesoriApprovalFolder, _homeRelative(folder: folder)),
@@ -352,6 +364,35 @@ class const _ApprovalDetail({
                           const SizedBox(height: PregoSpacing.sm),
                           _InfoLine(text: loc.sesoriApprovalRunsOnce),
                         ],
+                      ],
+                    ),
+                  SesoriApprovalSecretSave(:final command, :final folder, :final secretTitle, :final retention) =>
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ApprovalFacts(
+                          facts: [
+                            if (from.isNotEmpty) (loc.sesoriApprovalFrom, from),
+                            (
+                              loc.sesoriApprovalSecret,
+                              [
+                                secretTitle,
+                                loc.sesoriSecretFormKey,
+                                ?_retentionTag(loc: loc, retention: retention),
+                              ].join(" · "),
+                            ),
+                            (loc.sesoriApprovalFolder, _homeRelative(folder: folder)),
+                          ],
+                        ),
+                        const SizedBox(height: PregoSpacing.lg),
+                        Text(
+                          loc.sesoriApprovalCommand,
+                          style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                        ),
+                        const SizedBox(height: PregoSpacing.sm),
+                        _CommandBox(command: command),
+                        const SizedBox(height: PregoSpacing.lg),
+                        _InfoLine(text: loc.sesoriApprovalSecretSaveRunsAsYou),
                       ],
                     ),
                   SesoriApprovalReplyTokenCommand(:final command) => Column(
@@ -411,7 +452,7 @@ class const _ApprovalDetail({
                   blocked: blocked,
                   alwaysAllowLabel: switch (approval) {
                     SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllow,
-                    SesoriApprovalReplyTokenCommand() || SesoriApprovalUnknown() => null,
+                    SesoriApprovalSecretSave() || SesoriApprovalReplyTokenCommand() || SesoriApprovalUnknown() => null,
                   },
                   onSent: () => _closeRoute(route: route),
                 );

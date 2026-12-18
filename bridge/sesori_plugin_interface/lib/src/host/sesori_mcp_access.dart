@@ -71,6 +71,7 @@ const Set<String> sesoriToolNames = {
   "retire_agent",
   "run_task_now",
   "run_with_secret",
+  "save_secret_from_command",
   "save_skill",
   "schedule_wakeup",
   "send_page",

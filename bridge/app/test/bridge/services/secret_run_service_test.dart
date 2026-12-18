@@ -1,8 +1,15 @@
 import "dart:async";
+import "dart:io";
 import "dart:math";
+import "dart:typed_data";
 
+import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/shell_command_api.dart";
+import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -17,15 +24,19 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show SesoriToolCaller, SesoriToolFailure, SesoriToolResult, SesoriToolSuccess;
 import "package:test/test.dart";
 
+import "../../helpers/log_capture.dart";
 import "../../helpers/secret_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
 const _key = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
@@ -39,6 +50,8 @@ void main() {
   late _FakeInbox inbox;
   late _FakeCommands commands;
   late _FakeNotices notices;
+  late _FakeSessions sessions;
+  late _FakeAgents agents;
   late SecretRunService service;
 
   Future<TestSecrets> loadSecrets() => loadTestSecrets(database: database, storage: storage);
@@ -47,8 +60,8 @@ void main() {
     secrets: secrets.service,
     commands: commands,
     inbox: inbox,
-    agents: _FakeAgents(),
-    sessions: _FakeSessions(),
+    agents: agents,
+    sessions: sessions,
     notices: notices,
   );
 
@@ -77,6 +90,8 @@ void main() {
     inbox = _FakeInbox();
     commands = _FakeCommands();
     notices = _FakeNotices();
+    sessions = _FakeSessions();
+    agents = _FakeAgents();
     service = buildService();
     await save(id: "sec-1");
     await save(id: "sec-2");
@@ -519,7 +534,7 @@ void main() {
 
   test("start withdraws the secret run approvals a restart left and tells their sessions", () async {
     inbox.open = [
-      _todo(id: "old", sessionId: "ses-a", approval: null),
+      _todo(id: "old", sessionId: "ses-a", forAgentId: "agent-ses-a", approval: null),
       _todo(
         id: "token",
         sessionId: "ses-b",
@@ -532,17 +547,605 @@ void main() {
     expect(inbox.withdrawn, ["old"]);
     expect(notices.sent.single.sessionId, "ses-a");
   });
+
+  group("save_secret_from_command", () {
+    const saved = "FAKE-saved-9d2c71-DO-NOT-LEAK";
+    late SecretToolGroup tools;
+
+    SecretCommandExited exited({required int exitCode, required String stdout, String stderr = "", bool cut = false}) =>
+        SecretCommandExited(
+          exitCode: exitCode,
+          stdout: CapturedOutput(text: stdout, cut: cut, malformed: false),
+          stderr: CapturedOutput(text: stderr, cut: false, malformed: false),
+        );
+
+    Future<SesoriToolResult> call({
+      String command = "sops -d --extract '[\"TOKEN\"]' env/prod.env",
+      String title = "Prod token",
+      String retention = "ephemeral",
+    }) => tools.call(
+      tool: SecretTool.saveSecretFromCommand.wireName,
+      caller: _receiver,
+      arguments: {"command": command, "title": title, "retention": retention},
+    );
+
+    /// Asks for a save, approves it and lets it run.
+    Future<void> approvedSave({String retention = "ephemeral"}) async {
+      await call(retention: retention);
+      service.approvalAnswered(todoId: inbox.filed.last.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+    }
+
+    String noticeText() => [for (final sent in notices.sent) "${sent.notice.summary}\n${sent.notice.guidance}"].join();
+
+    StoredSecret? savedSecret() => secrets.service.all().where((secret) => secret.title == "Prod token").firstOrNull;
+
+    setUp(() => tools = SecretToolGroup(runs: service));
+
+    test("asks the user first, showing the command, folder and title, and runs nothing until approved", () async {
+      final result = await call();
+
+      final runId = inbox.filed.single.id;
+      expect(result, isA<SesoriToolSuccess>().having((r) => r.text, "text", contains("run $runId")));
+      expect(inbox.titles.single, "Save a command's output as the secret “Prod token”");
+      expect(inbox.pushTitles.single, SecretRunService.saveApprovalPushTitle);
+      expect(inbox.filedText, contains("sops -d --extract"));
+      expect(inbox.filedText, contains("/work/tree"));
+      expect(inbox.filedText, contains("secretSave"));
+      expect(commands.folders, isEmpty);
+    });
+
+    test("an approved save keeps the trimmed output as a secret the session received, and says only its id, title "
+        "and length", () async {
+      commands.result = exited(exitCode: 0, stdout: "\n  line one\nline two  \n\n");
+
+      await approvedSave();
+
+      expect(commands.environments.single, isEmpty, reason: "no secret goes into its environment");
+      expect(commands.folders.single, "/work/tree");
+      final secret = savedSecret();
+      if (secret == null) fail("nothing was saved");
+      expect(secret.value, isA<SecretKeyValue>().having((value) => value.key, "key", "line one\nline two"));
+      expect(secret.receiverSessionIds, {"ses-a"});
+      expect(secret.retention, PageSecretRetention.ephemeral);
+      final notice = notices.sent.single;
+      expect(notice.sessionId, "ses-a");
+      expect(noticeText(), allOf(contains(secret.id), contains("Prod token"), contains("17 bytes")));
+      expect(noticeText(), isNot(contains("line one")));
+    });
+
+    test("an Always allow sent for a save runs it once and always allows nothing", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+
+      await call();
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+      await pumpEventQueue();
+
+      expect(savedSecret()?.alwaysAllowed, isFalse);
+      await call();
+      expect(inbox.filed, hasLength(2), reason: "the next save asks again");
+      expect(commands.folders, hasLength(1));
+    });
+
+    test("a save waiting while its agent moves goes to the new session, and so does its secret", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      await call();
+
+      agents.movedTo["agent-ses-a"] = "ses-b";
+      service.sessionMoved(from: "ses-a", to: "ses-b");
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(savedSecret()?.receiverSessionIds, {"ses-b"});
+      expect(notices.sent.single.sessionId, "ses-b");
+    });
+
+    test("a save the secret store refuses keeps nothing and says why", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      storage.maxValueBytes = 4;
+
+      await approvedSave(retention: "persistent");
+
+      expect(savedSecret(), isNull);
+      expect(storage.values, isEmpty);
+      expect(
+        noticeText(),
+        allOf(contains("longer than this computer's secret store keeps (4 bytes)"), isNot(contains(saved))),
+      );
+    });
+
+    test("a save that fails inside the bridge tells its session, and the bridge goes on", () async {
+      commands.failure = StateError("failed near $saved");
+
+      await approvedSave();
+
+      expect(savedSecret(), isNull);
+      expect(noticeText(), allOf(contains("unexpected error"), isNot(contains(saved))));
+    });
+
+    test("a denied save runs nothing and saves nothing", () async {
+      await call();
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
+      await pumpEventQueue();
+
+      expect(commands.folders, isEmpty);
+      expect(savedSecret(), isNull);
+      expect(noticeText(), contains("The user denied"));
+    });
+
+    test("a persistent save goes to the secret store, and the database holds no value", () async {
+      commands.result = exited(exitCode: 0, stdout: "$saved\n");
+
+      await approvedSave(retention: "persistent");
+
+      final secret = savedSecret();
+      expect(secret?.retention, PageSecretRetention.persistent);
+      expect(storage.values.keys, contains(secret?.id));
+      expect(await _databaseText(database: database), isNot(contains(saved)));
+      expect(noticeText(), isNot(contains(saved)));
+    });
+
+    test("the saved secret runs with run_with_secret from the same session", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      await approvedSave();
+      final secret = savedSecret();
+      if (secret == null) fail("nothing was saved");
+      commands.result = null;
+
+      expect(await service.run(caller: _receiver, secretId: secret.id, command: "deploy"), isA<SecretRunWaiting>());
+      service.approvalAnswered(todoId: inbox.filed.last.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(commands.environments.last, {"SESORI_SECRET": saved});
+      await expectLater(
+        service.run(caller: _stranger, secretId: secret.id, command: "deploy"),
+        throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.unknownSecret)),
+      );
+    });
+
+    for (final (name, result, reason) in <(String, SecretCommandResult, String)>[
+      ("empty output", exited(exitCode: 0, stdout: " \n\t\n"), "printed nothing"),
+      (
+        "output over the cap",
+        exited(exitCode: 0, stdout: "x" * (SecretRunService.maxSavedSecretBytes + 1)),
+        "more than ${SecretRunService.maxSavedSecretBytes} bytes",
+      ),
+      ("output cut short", exited(exitCode: 0, stdout: "x", cut: true), "more than"),
+      (
+        "a timeout",
+        const SecretCommandTimedOut(
+          stdout: CapturedOutput(text: saved, cut: false, malformed: false),
+          stderr: CapturedOutput(text: "", cut: false, malformed: false),
+        ),
+        "ran longer than ${SecretRunService.timeoutMinutes} minutes",
+      ),
+      ("a command that could not start", const SecretCommandCouldNotStart(error: "no such folder"), "no such folder"),
+    ]) {
+      test("$name saves nothing and tells the session why", () async {
+        commands.result = result;
+
+        await approvedSave();
+
+        expect(savedSecret(), isNull);
+        expect(noticeText(), allOf(contains("saved nothing"), contains(reason)));
+        expect(noticeText(), isNot(contains(saved)));
+      });
+    }
+
+    test("a non-zero exit saves nothing, and its stderr comes back short with the stdout hidden in it", () async {
+      commands.result = exited(
+        exitCode: 3,
+        stdout: "$saved\n",
+        stderr: "failed near $saved: ${"e" * (SecretRunService.saveErrorLimit * 2)}",
+      );
+
+      await approvedSave();
+
+      expect(savedSecret(), isNull);
+      final text = noticeText();
+      expect(text, allOf(contains("exited 3"), contains("failed near ${SecretOutputMasker.hidden}")));
+      expect(text, isNot(contains(saved)));
+      expect(text.length, lessThan(SecretRunService.saveErrorLimit + 1000));
+    });
+
+    test("a command or title that could hide something, or is empty or too long, is refused", () async {
+      for (final (arguments, field) in [
+        ((command: "echo ok\rrm -rf x", title: "Prod token"), "command holds"),
+        ((command: "echo \u202Eabc", title: "Prod token"), "command holds"),
+        ((command: "  ", title: "Prod token"), "command is empty"),
+        ((command: "x" * (SecretRunService.maxCommandLength + 1), title: "Prod token"), "command is longer"),
+        ((command: "echo", title: "Prod\u200Btoken"), "title holds"),
+        ((command: "echo", title: "Prod\ntoken"), "title holds"),
+        ((command: "echo", title: " "), "title is empty"),
+        ((command: "echo", title: "t" * (SecretRunService.maxSecretTitleLength + 1)), "title is longer"),
+      ]) {
+        final result = await call(command: arguments.command, title: arguments.title);
+        expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", startsWith(field)));
+      }
+      expect(inbox.filed, isEmpty);
+    });
+
+    test("a persistent save is refused while the secret store is unavailable", () async {
+      storage = FakeOsSecretStorageApi(available: false);
+      secrets = await loadSecrets();
+      service = buildService();
+      tools = SecretToolGroup(runs: service);
+
+      final result = await call(retention: "persistent");
+
+      expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("retention ephemeral")));
+      expect(inbox.filed, isEmpty);
+    });
+
+    test("withdraw_secret_run withdraws a waiting save, so it never runs", () async {
+      await call();
+      final runId = inbox.filed.single.id;
+
+      final stranger = await tools.call(
+        tool: SecretTool.withdrawSecretRun.wireName,
+        caller: _stranger,
+        arguments: {"run_id": runId},
+      );
+      expect(stranger, isA<SesoriToolFailure>());
+      final result = await tools.call(
+        tool: SecretTool.withdrawSecretRun.wireName,
+        caller: _receiver,
+        arguments: {"run_id": runId},
+      );
+      expect(result, isA<SesoriToolSuccess>());
+      expect(inbox.withdrawn, [runId]);
+
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+      expect(commands.folders, isEmpty);
+      expect(savedSecret(), isNull);
+    });
+
+    test("start withdraws a save approval a restart left and tells its session", () async {
+      inbox.open = [
+        _todo(
+          id: "old-save",
+          sessionId: "ses-a",
+          forAgentId: "agent-ses-a",
+          approval: const SesoriInboxApproval.secretSave(
+            command: "sops -d x",
+            folder: "/work",
+            secretTitle: "Prod token",
+            retention: PageSecretRetention.persistent,
+            sessionId: "ses-a",
+            sessionTitle: null,
+          ),
+        ),
+      ];
+
+      await service.start();
+      await pumpEventQueue();
+
+      expect(inbox.withdrawn, ["old-save"]);
+      expect(noticeText(), contains("save_secret_from_command again"));
+    });
+
+    /// Runs saves with a real shell in a new folder, which it returns.
+    Future<Directory> useRealShell() async {
+      final folder = await Directory.systemTemp.createTemp("save-secret-");
+      addTearDown(() => folder.delete(recursive: true));
+      sessions.worktreePath = folder.path;
+      final shell = SecretCommandRepository(
+        shell: ShellCommandApi.forPlatform(
+          platform: PlatformOs.linux,
+          runner: const StreamingProcessRunner(),
+          clock: const Clock(),
+          tools: ProcessRunner(),
+          environment: const {"SHELL": "/bin/sh"},
+        ),
+      );
+      service = SecretRunService(
+        secrets: secrets.service,
+        commands: shell,
+        inbox: inbox,
+        agents: agents,
+        sessions: sessions,
+        notices: notices,
+      );
+      tools = SecretToolGroup(runs: service);
+      return folder;
+    }
+
+    for (final (name, command) in [
+      ("bytes that are not UTF-8", r"printf 'tok\377\376en'"),
+      ("a NUL character", r"printf 'tok\000en'"),
+    ]) {
+      test("with a real shell, output holding $name is refused, naming no byte", () async {
+        await useRealShell();
+
+        await call(command: command, retention: "persistent");
+        service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+        await _eventually(find: () => notices.sent.firstOrNull);
+
+        expect(savedSecret(), isNull);
+        expect(storage.values, isEmpty);
+        expect(noticeText(), allOf(contains("is not text"), isNot(contains("\uFFFD")), isNot(contains("\u0000"))));
+      });
+    }
+
+    test("an agent that moves while its save is filed gets the notice, the secret and the withdrawal", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      inbox.filing = () {
+        // The move commits and publishes while the To-do is written.
+        agents.movedTo["agent-ses-a"] = "ses-b";
+        service.sessionMoved(from: "ses-a", to: "ses-b");
+      };
+      await call();
+      inbox.filing = () {};
+
+      await call();
+      final second = inbox.filed.last.id;
+      final withdrawn = await tools.call(
+        tool: SecretTool.withdrawSecretRun.wireName,
+        caller: const SesoriToolCaller(sessionId: "ses-b"),
+        arguments: {"run_id": second},
+      );
+      expect(withdrawn, isA<SesoriToolSuccess>());
+      service.approvalAnswered(todoId: inbox.filed.first.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(savedSecret()?.receiverSessionIds, {"ses-b"});
+      expect(notices.sent.single.sessionId, "ses-b");
+    });
+
+    test("a save whose agent was retired while filing is withdrawn and refused", () async {
+      inbox.filing = () => agents.retired.add("agent-ses-a");
+
+      final result = await call();
+
+      expect(result, isA<SesoriToolFailure>());
+      expect(inbox.withdrawn, [inbox.filed.single.id]);
+    });
+
+    test("a save whose agent was retired before it ran keeps nothing", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      await call();
+      agents.retired.add("agent-ses-a");
+
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(savedSecret(), isNull);
+      expect(noticeText(), contains("is gone"));
+    });
+
+    test("start withdraws the save and run of an agent that moved and then retired, telling no session", () async {
+      agents.movedTo["agent-ses-a"] = "ses-b";
+      agents.retired.add("agent-ses-a");
+      inbox.open = [
+        _todo(
+          id: "retired-save",
+          sessionId: "ses-a",
+          forAgentId: "agent-ses-a",
+          approval: const SesoriInboxApproval.secretSave(
+            command: "sops -d x",
+            folder: "/work",
+            secretTitle: "Prod token",
+            retention: PageSecretRetention.ephemeral,
+            sessionId: "ses-a",
+            sessionTitle: null,
+          ),
+        ),
+        _todo(id: "retired-run", sessionId: "ses-a", forAgentId: "agent-ses-a", approval: null),
+      ];
+
+      await service.start();
+      await pumpEventQueue();
+
+      expect(inbox.withdrawn, ["retired-save", "retired-run"]);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("start tells the session an agent or orchestrator moved to that its save or run was withdrawn", () async {
+      agents.movedTo["agent-ses-a"] = "ses-a2";
+      agents.orchestratorSessions["profile-1"] = "orch-2";
+      inbox.open = [
+        _todo(
+          id: "agent-save",
+          sessionId: "ses-a",
+          forAgentId: "agent-ses-a",
+          approval: const SesoriInboxApproval.secretSave(
+            command: "sops -d x",
+            folder: "/work",
+            secretTitle: "Prod token",
+            retention: PageSecretRetention.ephemeral,
+            sessionId: "ses-a",
+            sessionTitle: null,
+          ),
+        ),
+        _todo(id: "agent-run", sessionId: "ses-a", forAgentId: "agent-ses-a", approval: null),
+        _todo(id: "orchestrator-run", sessionId: "orch-1", approval: null),
+      ];
+
+      await service.start();
+      await pumpEventQueue();
+
+      expect(inbox.withdrawn, ["agent-save", "agent-run", "orchestrator-run"]);
+      expect([for (final sent in notices.sent) sent.sessionId], ["ses-a2", "ses-a2", "orch-2"]);
+    });
+
+    test("with a real shell, the value reaches only the secret store: no result, notice, log, row or file", () async {
+      final folder = await useRealShell();
+      await File(p.join(folder.path, "prod.env")).writeAsString("$saved\n");
+      final logs = captureLogOutput();
+
+      final result = await call(command: "cat prod.env", retention: "persistent");
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      final secret = await _eventually(find: savedSecret);
+
+      expect(secret.value, isA<SecretKeyValue>().having((value) => value.key, "key", saved));
+      await _eventually(find: () => notices.sent.firstOrNull);
+      expect(result, isA<SesoriToolSuccess>().having((r) => r.text, "text", isNot(contains(saved))));
+      expect(noticeText(), allOf(contains(secret.id), isNot(contains(saved))));
+      expect(inbox.filedText, isNot(contains(saved)));
+      expect(logs.text, allOf(contains(secret.id), isNot(contains(saved))), reason: "the log is captured");
+      expect(await _databaseText(database: database), isNot(contains(saved)));
+      final files = await folder.list(recursive: true).toList();
+      expect([for (final file in files) p.basename(file.path)], ["prod.env"]);
+    });
+  });
+
+  group("a session move in the database while a persistent save is kept", () {
+    late SesoriAgentRepository roster;
+    late SesoriAgent agent;
+
+    /// The agent's roster in the database, in ses-a, and a save it asked
+    /// for, waiting for approval; returns its run id.
+    Future<String> askToSave() async {
+      final profiles = await loadTestSesoriProfiles(database: database);
+      roster = await loadTestSesoriAgents(database: database);
+      final profile = await profiles.createProfile(
+        name: "A",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
+      for (final sessionId in ["ses-a", "ses-b"]) {
+        await insertTestSession(
+          db: database,
+          sessionId: sessionId,
+          backendSessionId: "backend-$sessionId",
+          pluginId: "fake",
+          projectId: "/scratch",
+          isDedicated: false,
+          createdAt: 1,
+          worktreePath: null,
+          baseBranch: null,
+          baseCommit: null,
+          agent: null,
+          agentModel: null,
+        );
+      }
+      agent = await roster.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.agent,
+        name: "Builder",
+        label: null,
+        sessionId: "ses-a",
+        pluginId: "fake",
+      );
+      service = SecretRunService(
+        secrets: secrets.service,
+        commands: commands,
+        inbox: inbox,
+        agents: roster,
+        sessions: sessions,
+        notices: notices,
+      );
+      commands.result = const SecretCommandExited(
+        exitCode: 0,
+        stdout: CapturedOutput(text: _key, cut: false, malformed: false),
+        stderr: CapturedOutput(text: "", cut: false, malformed: false),
+      );
+      return await service.saveFromCommand(
+        caller: _receiver,
+        command: "cat prod.env",
+        title: "Prod token",
+        retention: PageSecretRetention.persistent,
+      );
+    }
+
+    /// The move to ses-b as a harness change stores it, in a transaction
+    /// that waits for [gate] before it commits.
+    Future<void> storeMove({required Future<void> gate}) => database.transaction(() async {
+      await roster.moveSession(
+        agent: agent,
+        sessionId: "ses-b",
+        pluginId: "fake",
+        movedImagePath: ({required path}) => path,
+      );
+      await secrets.service.moveReceiver(from: "ses-a", to: "ses-b");
+      await gate;
+    });
+
+    /// Publishes the committed move, then checks the notice and the secret
+    /// went to ses-b, in memory and after a reload.
+    Future<void> publishAndCheck() async {
+      roster.publishSessionMove(agent: agent, sessionId: "ses-b");
+      secrets.service.publishReceiverMove(from: "ses-a", to: "ses-b");
+      service.sessionMoved(from: "ses-a", to: "ses-b");
+      final sent = await _eventually(find: () => notices.sent.firstOrNull);
+
+      expect(sent.sessionId, "ses-b");
+      final kept = secrets.service.all().singleWhere((secret) => secret.title == "Prod token");
+      expect(kept.receiverSessionIds, {"ses-b"});
+      final reloaded = await loadSecrets();
+      addTearDown(reloaded.service.dispose);
+      expect(reloaded.service.find(id: kept.id)?.receiverSessionIds, {"ses-b"});
+    }
+
+    test("a save queued behind the move goes to the new session", () async {
+      final runId = await askToSave();
+      final gate = Completer<void>();
+      final moving = storeMove(gate: gate.future);
+      await pumpEventQueue();
+
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty, reason: "the save waits for the move to commit");
+      gate.complete();
+      await moving;
+
+      await publishAndCheck();
+    });
+
+    test("a move that starts while the save writes the value moves it too", () async {
+      final storageGate = Completer<void>();
+      storage = _GatedStorage(available: true, gate: storageGate.future);
+      secrets = await loadSecrets();
+      final runId = await askToSave();
+      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      final moving = storeMove(gate: Future<void>.value());
+      await pumpEventQueue();
+      storageGate.complete();
+      await moving;
+
+      await publishAndCheck();
+    });
+  });
 }
 
-/// An open approval To-do: [approval], or a secret run when null.
-Todo _todo({required String id, required String sessionId, required SesoriInboxApproval? approval}) => Todo(
+/// Every row of every table in [database], as text.
+Future<String> _databaseText({required AppDatabase database}) async {
+  final text = StringBuffer();
+  for (final table in database.allTables) {
+    for (final row in await database.customSelect("SELECT * FROM ${table.actualTableName}").get()) {
+      text.writeln(row.data);
+    }
+  }
+  return text.toString();
+}
+
+/// Waits up to five seconds for [find] to give a value.
+Future<T> _eventually<T extends Object>({required T? Function() find}) async {
+  for (var tries = 0; tries < 100; tries++) {
+    if (find() case final value?) return value;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  throw StateError("Nothing came within five seconds");
+}
+
+/// An open approval To-do: [approval], or a secret run when null, filed by
+/// the agent [forAgentId], or by the orchestrator when null.
+Todo _todo({
+  required String id,
+  required String sessionId,
+  required SesoriInboxApproval? approval,
+  String? forAgentId,
+}) => Todo(
   id: id,
   profileId: "profile-1",
   title: "Run",
   details: "",
   summary: null,
   priority: SesoriInboxPriority.high,
-  forAgentId: null,
+  forAgentId: forAgentId,
   createdAt: DateTime.utc(2026),
   updatedAt: null,
   question: null,
@@ -586,6 +1189,9 @@ class _FakeInbox() implements InboxService {
   /// Runs as an approval is announced, as the user can answer it then.
   void Function(String todoId) announced = (_) {};
 
+  /// Runs while an approval is filed, before it is returned.
+  void Function() filing = () {};
+
   @override
   Future<Todo> fileApproval({
     required SesoriAgent asker,
@@ -593,6 +1199,7 @@ class _FakeInbox() implements InboxService {
     required String details,
     required SesoriInboxApproval approval,
   }) async {
+    filing();
     final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId, approval: null);
     filed.add(todo);
     titles.add(title);
@@ -638,6 +1245,9 @@ class _FakeCommands() implements SecretCommandRepository {
   /// Thrown by every run when set.
   Object? failure;
 
+  /// Returned by every run when set.
+  SecretCommandResult? result;
+
   @override
   Future<SecretCommandResult> run({
     required String command,
@@ -650,16 +1260,26 @@ class _FakeCommands() implements SecretCommandRepository {
     environments.add(environment);
     folders.add(workingDirectory);
     if (failure case final failure?) throw failure;
+    if (result case final result?) return result;
     // The command echoes the secret, as a careless one would.
     return SecretCommandExited(
       exitCode: 0,
-      stdout: CapturedOutput(text: "token=${environment.values.first}", cut: false),
-      stderr: const CapturedOutput(text: "", cut: false),
+      stdout: CapturedOutput(text: "token=${environment.values.first}", cut: false, malformed: false),
+      stderr: const CapturedOutput(text: "", cut: false, malformed: false),
     );
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Holds every secret store write until [gate] completes.
+final class _GatedStorage({required super.available, required final Future<void> gate}) extends FakeOsSecretStorageApi {
+  @override
+  Future<void> write({required String id, required Uint8List value}) async {
+    await gate;
+    await super.write(id: id, value: value);
+  }
 }
 
 class _FakeNotices() implements SessionNoticeService {
@@ -682,9 +1302,38 @@ class _FakeNotices() implements SessionNoticeService {
 }
 
 class _FakeAgents() implements SesoriAgentRepository {
+  /// The session each agent moved to, by agent id; an agent asked for by
+  /// session `x` is `agent-x` and stays there until it moves.
+  final Map<String, String> movedTo = {};
+
+  /// The agents retired, by id.
+  final Set<String> retired = {};
+
+  /// The session of each profile's orchestrator.
+  final Map<String, String> orchestratorSessions = {};
+
   @override
-  Future<SesoriAgent?> agentForSession({required String sessionId}) async => SesoriAgent(
+  Future<T> transaction<T>({required Future<T> Function() action}) => action();
+
+  @override
+  Future<SesoriAgent?> agentById({required String agentId}) async => retired.contains(agentId)
+      ? null
+      : _agent(id: agentId, sessionId: movedTo[agentId] ?? agentId.substring("agent-".length));
+
+  @override
+  Future<SesoriAgent?> orchestratorOf({required String profileId}) async => switch (orchestratorSessions[profileId]) {
+    final sessionId? => _agent(id: "orchestrator-$profileId", sessionId: sessionId),
+    null => null,
+  };
+
+  @override
+  Future<SesoriAgent?> agentForSession({required String sessionId}) async => _agent(
     id: "agent-$sessionId",
+    sessionId: sessionId,
+  );
+
+  SesoriAgent _agent({required String id, required String sessionId}) => SesoriAgent(
+    id: id,
     profileId: "profile-1",
     role: SesoriAgentRole.agent,
     name: "Builder",
@@ -702,6 +1351,9 @@ class _FakeAgents() implements SesoriAgentRepository {
 }
 
 class _FakeSessions() implements SessionRepository {
+  /// The calling session's worktree, where its commands run.
+  String worktreePath = "/work/tree";
+
   @override
   Future<StoredSession?> getStoredSession({required String sessionId}) async => StoredSession(
     id: sessionId,
@@ -710,7 +1362,7 @@ class _FakeSessions() implements SessionRepository {
     projectId: "project-1",
     parentSessionId: null,
     directory: "/work",
-    worktreePath: "/work/tree",
+    worktreePath: worktreePath,
     branchName: null,
     isDedicated: false,
     archivedAt: null,

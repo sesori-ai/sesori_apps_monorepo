@@ -1774,6 +1774,49 @@ void main() {
       expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
     });
 
+    testWidgets("a secret save shows its command, folder and secret, with no Always allow", (tester) async {
+      final save = _approval.copyWith(
+        title: "Save a command's output as the secret “Prod token”",
+        kind: const SesoriInboxApproval.secretSave(
+          command: "sops -d --extract '[\"TOKEN\"]' env/prod.env",
+          folder: "/Users/ada/work/app",
+          secretTitle: "Prod token",
+          retention: PageSecretRetention.persistent,
+          sessionId: "session-1",
+          sessionTitle: "Deploys",
+        ),
+      );
+      when(() => cubit.state).thenReturn(loaded(open: [save]));
+      when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny),
+      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+      await pump(
+        tester,
+        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+      );
+
+      expect(find.text("Save a command's output as the secret “Prod token”"), findsOneWidget);
+      expect(find.text("sops -d --extract '[\"TOKEN\"]' env/prod.env"), findsOneWidget);
+      expect(find.text("in ~/work/app"), findsOneWidget);
+      expect(find.text("Builder · Deploys"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+      await tester.tap(find.byKey(const Key("sesori-approval-deny-run")));
+      await tester.pump();
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny)).called(1);
+
+      await pumpDetail(tester, todo: save);
+      expect(find.text("Prod token · Key · Kept until you remove it"), findsOneWidget);
+      expect(
+        find.text(
+          "Runs once on your computer as you, outside the agent's own permission checks. What it prints is saved as "
+          "this secret; the agent gets only the secret's id, title and length, never its value.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key("sesori-approval-approve-run")), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+    });
+
     testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {
       final states = StreamController<InboxState>();
       addTearDown(states.close);

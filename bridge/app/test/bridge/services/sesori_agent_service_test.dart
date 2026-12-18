@@ -4337,8 +4337,8 @@ class _SecretCommands() implements SecretCommandRepository {
     environments.add(environment);
     return const SecretCommandExited(
       exitCode: 0,
-      stdout: CapturedOutput(text: "", cut: false),
-      stderr: CapturedOutput(text: "", cut: false),
+      stdout: CapturedOutput(text: "", cut: false, malformed: false),
+      stderr: CapturedOutput(text: "", cut: false, malformed: false),
     );
   }
 

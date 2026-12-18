@@ -2325,6 +2325,56 @@ String toString() {
 
 
 /// @nodoc
+mixin _$SaveSecretFromCommandArguments {
+
+ String get command; String get title; PageSecretRetentionArgument get retention;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as SaveSecretFromCommandArguments;
+  return 'SaveSecretFromCommandArguments(command: ${_this.command}, title: ${_this.title}, retention: ${_this.retention})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _SaveSecretFromCommandArguments implements SaveSecretFromCommandArguments {
+  const _SaveSecretFromCommandArguments({required this.command, required this.title, required this.retention});
+  factory _SaveSecretFromCommandArguments.fromJson(Map<String, dynamic> json) => _$SaveSecretFromCommandArgumentsFromJson(json);
+
+@override final  String command;
+@override final  String title;
+@override final  PageSecretRetentionArgument retention;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'SaveSecretFromCommandArguments(command: $command, title: $title, retention: $retention)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$ForgetSecretArguments {
 
 @JsonKey(name: "secret_id") String get secretId;

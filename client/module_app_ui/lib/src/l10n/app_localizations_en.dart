@@ -5461,6 +5461,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
 
   @override
+  String get sesoriApprovalSecretSaveRunsAsYou =>
+      'Runs once on your computer as you, outside the agent\'s own permission checks. What it prints is saved as this secret; the agent gets only the secret\'s id, title and length, never its value.';
+
+  @override
   String get sesoriApprovalUsedFor => 'Used for';
 
   @override

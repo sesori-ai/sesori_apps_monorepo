@@ -70,6 +70,18 @@ void main() {
         ),
         {"approval"},
       ),
+      (
+        "secret save approval",
+        const SesoriInboxApproval.secretSave(
+          command: "sops -d --extract '[\"TOKEN\"]' env/prod.env",
+          folder: "/work/tree",
+          secretTitle: "Prod token",
+          retention: PageSecretRetention.persistent,
+          sessionId: "session-1",
+          sessionTitle: "Deploys",
+        ),
+        {"approval"},
+      ),
     ];
     for (final (name, kind, keys) in cases) {
       test("$name round-trips under its own key only", () {

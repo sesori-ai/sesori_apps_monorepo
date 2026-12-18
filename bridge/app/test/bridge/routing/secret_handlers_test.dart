@@ -274,6 +274,10 @@ class _FakeAgents() implements SesoriAgentRepository {
   Future<SesoriAgent?> agentForSession({required String sessionId}) async => bySession[sessionId];
 
   @override
+  Future<SesoriAgent?> agentById({required String agentId}) async =>
+      bySession.values.where((agent) => agent.id == agentId).firstOrNull;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

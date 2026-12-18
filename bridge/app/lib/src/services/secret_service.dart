@@ -59,22 +59,12 @@ class SecretService({
         };
         switch ((questions[answer.questionId], value)) {
           case (PageQuestion(:final title, kind: PageSecretInput(:final retention)), final SecretValue value):
-            final secret = StoredSecret(
-              id: _newId(),
+            final secret = await keep(
               value: value,
               title: title,
               retention: retention,
               receiverSessionIds: receiverSessionIds,
-              receivedAt: clock.now(),
-              alwaysAllowed: false,
-              lastUsedAt: null,
             );
-            switch (retention) {
-              case PageSecretRetention.persistent:
-                await _persistent.save(secret: secret);
-              case PageSecretRetention.ephemeral || PageSecretRetention.unknown:
-                await _ephemeral.save(secret: secret);
-            }
             kept.add(
               PageAnswer(
                 questionId: answer.questionId,
@@ -91,6 +81,35 @@ class SecretService({
       rethrow;
     }
     return kept;
+  }
+
+  /// Keeps [value] as a new secret titled [title], in the store of its
+  /// [retention], for [receiverSessionIds] only, and returns it. Throws
+  /// [SecretNotKeptException] for a persistent secret the secret store did
+  /// not take.
+  Future<StoredSecret> keep({
+    required SecretValue value,
+    required String title,
+    required PageSecretRetention retention,
+    required Set<String> receiverSessionIds,
+  }) async {
+    final secret = StoredSecret(
+      id: _newId(),
+      value: value,
+      title: title,
+      retention: retention,
+      receiverSessionIds: receiverSessionIds,
+      receivedAt: clock.now(),
+      alwaysAllowed: false,
+      lastUsedAt: null,
+    );
+    switch (retention) {
+      case PageSecretRetention.persistent:
+        await _persistent.save(secret: secret);
+      case PageSecretRetention.ephemeral || PageSecretRetention.unknown:
+        await _ephemeral.save(secret: secret);
+    }
+    return secret;
   }
 
   /// Drops the secrets [answers] name, for a submit that [intake] took but

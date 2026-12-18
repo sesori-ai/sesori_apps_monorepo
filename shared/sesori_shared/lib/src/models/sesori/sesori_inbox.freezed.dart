@@ -2023,6 +2023,10 @@ SesoriInboxApproval _$SesoriInboxApprovalFromJson(
           return SesoriApprovalReplyTokenCommand.fromJson(
             json
           );
+                case 'secretSave':
+          return SesoriApprovalSecretSave.fromJson(
+            json
+          );
         
           default:
             return SesoriApprovalUnknown.fromJson(
@@ -2269,6 +2273,93 @@ class _$SesoriApprovalReplyTokenCommandCopyWithImpl<$Res>
   return _then(SesoriApprovalReplyTokenCommand(
 command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriApprovalSecretSave implements SesoriInboxApproval {
+  const SesoriApprovalSecretSave({required this.command, required this.folder, required this.secretTitle, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.sessionId, required this.sessionTitle,  String? $type}): $type = $type ?? 'secretSave';
+  factory SesoriApprovalSecretSave.fromJson(Map<String, dynamic> json) => _$SesoriApprovalSecretSaveFromJson(json);
+
+ final  String command;
+/// The absolute folder it runs in.
+ final  String folder;
+ final  String secretTitle;
+@JsonKey(unknownEnumValue: PageSecretRetention.unknown) final  PageSecretRetention retention;
+/// The asking session, and its title; null when it has none.
+ final  String sessionId;
+ final  String? sessionTitle;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriApprovalSecretSaveCopyWith<SesoriApprovalSecretSave> get copyWith => _$SesoriApprovalSecretSaveCopyWithImpl<SesoriApprovalSecretSave>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriApprovalSecretSaveToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalSecretSave&&(identical(other.command, command) || other.command == command)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.secretTitle, secretTitle) || other.secretTitle == secretTitle)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,command,folder,secretTitle,retention,sessionId,sessionTitle);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxApproval.secretSave(command: $command, folder: $folder, secretTitle: $secretTitle, retention: $retention, sessionId: $sessionId, sessionTitle: $sessionTitle)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriApprovalSecretSaveCopyWith<$Res> implements $SesoriInboxApprovalCopyWith<$Res> {
+  factory $SesoriApprovalSecretSaveCopyWith(SesoriApprovalSecretSave value, $Res Function(SesoriApprovalSecretSave) _then) = _$SesoriApprovalSecretSaveCopyWithImpl;
+@useResult
+$Res call({
+ String command, String folder, String secretTitle,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String sessionId, String? sessionTitle
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriApprovalSecretSaveCopyWithImpl<$Res>
+    implements $SesoriApprovalSecretSaveCopyWith<$Res> {
+  _$SesoriApprovalSecretSaveCopyWithImpl(this._self, this._then);
+
+  final SesoriApprovalSecretSave _self;
+  final $Res Function(SesoriApprovalSecretSave) _then;
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? folder = null,Object? secretTitle = null,Object? retention = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+  return _then(SesoriApprovalSecretSave(
+command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
+as String,folder: null == folder ? _self.folder : folder // ignore: cast_nullable_to_non_nullable
+as String,secretTitle: null == secretTitle ? _self.secretTitle : secretTitle // ignore: cast_nullable_to_non_nullable
+as String,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
+as PageSecretRetention,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

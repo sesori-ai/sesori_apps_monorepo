@@ -91,6 +91,10 @@ class SesoriAgentRepository._({
     return row == null ? null : _fromRow(row: row);
   }
 
+  /// Runs [action] in one database transaction, so what it reads of the
+  /// roster and writes stays wholly before or after a session move's.
+  Future<T> transaction<T>({required Future<T> Function() action}) => _dao.transaction(action);
+
   /// The roster member [agentId]; null once it is retired.
   Future<SesoriAgent?> agentById({required String agentId}) async {
     final row = await _dao.getById(id: agentId, includeRetired: false);
