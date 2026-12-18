@@ -652,7 +652,7 @@ void main() {
     );
     agents.publishSessionMove(agent: seo, sessionId: "seo-2");
     // Its opening notice in the new session went out first.
-    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: "seo-2");
     turnEnds.complete();
     await sending;
     await pumpEventQueue();
