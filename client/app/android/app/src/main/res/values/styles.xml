@@ -7,7 +7,7 @@
 
     <!--  Used for Android < 31  -->
     <style name="LaunchTheme" parent="BaseLaunchTheme">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 
     <style name="NormalTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">

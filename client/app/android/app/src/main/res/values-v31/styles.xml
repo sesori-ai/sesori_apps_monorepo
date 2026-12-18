@@ -3,6 +3,6 @@
     <!--  Used for Android >= 31  -->
     <style name="LaunchTheme" parent="BaseLaunchTheme">
         <item name="android:windowSplashScreenBackground">@color/splash_screen_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/monogram_108</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

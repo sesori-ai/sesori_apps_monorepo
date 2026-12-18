@@ -176,12 +176,15 @@ flutter_native_splash:
   fullscreen: true # default false
   #======================================================================
   # iOS
-  background_image_ios: "assets/images/bkg_png/light_mode_portrait_splash.png"
-  background_image_dark_ios: "assets/images/bkg_png/dark_mode_portrait_splash.png"
-  ios_content_mode: center # center, scaleToFill, scaleAspectFit, scaleAspectFill
+  # The plain colour the Halo field shows before its shader loads
+  # (PregoHaloField's fallback), so the hand-off to the Flutter splash is seamless.
+  color_ios: "#F5F7FB"
+  color_dark_ios: "#030407"
   #======================================================================
   # Android
-  # On android 12+ bkg image is not supported, so we'll just use color (for all android versions)
+  # Android is not generated here: its launch theme, colours (values/ and
+  # values-night/) and splash overlay are maintained by hand under
+  # android/app/src/main/res and MainActivity.kt, with the same Halo colours.
   android: false
   color_android: "#ffffff"
   color_dark_android: "#000000"
