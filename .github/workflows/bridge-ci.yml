@@ -28,6 +28,8 @@ concurrency:
   group: bridge-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Linux x64 only. The macOS-only and Windows-only bridge tests run in the hourly
+# release (release-all-platforms.yml), whose bridge pre-release waits on them.
 jobs:
   toolchain:
     runs-on: ubuntu-latest
@@ -146,81 +148,6 @@ jobs:
       - name: Check shared and tool formatting
         if: matrix.task == 'shared'
         run: tool/dart_format.sh --check shared tool
-
-  # Kill-on-close of the backend runtime job object, the stop that spares
-  # shared helpers outside it, and persistent secrets in Credential Manager
-  # exist only on Windows.
-  windows-job-object:
-    needs: toolchain
-    runs-on: windows-latest
-    env:
-      PUB_CACHE: ${{ github.workspace }}/.pub-cache
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-        with:
-          sdk: ${{ needs.toolchain.outputs.dart-version }}
-
-      - uses: actions/cache@v6
-        with:
-          path: ${{ env.PUB_CACHE }}
-          key: ${{ runner.os }}-${{ runner.arch }}-pub-${{ hashFiles('bridge/pubspec.lock') }}
-
-      - name: Get dependencies (workspace)
-        run: dart pub get
-        working-directory: bridge
-
-      - name: Prefetch sqlite3 native library
-        uses: ./.github/actions/prefetch-sqlite3-native
-        with:
-          workspace: bridge
-
-      - name: Test that runtimes start inside the job and end with the bridge
-        run: dart test test/server/api/windows_job_object_api_test.dart
-        working-directory: bridge/app
-
-      - name: Test that stopping a runtime spares the helpers it shares
-        run: dart test test/server/host/bridge_host_process_service_windows_test.dart
-        working-directory: bridge/app
-
-      # Writes only random test scopes in the runner's Credential Manager and
-      # deletes them afterwards.
-      - name: Test persistent secrets in Credential Manager
-        run: dart test test/api/windows_credential_secret_storage_native_test.dart
-        working-directory: bridge/app
-
-  # Persistent secrets live in the macOS keychain through a native shim. The
-  # test uses a throwaway keychain file it creates and deletes.
-  macos-keychain:
-    needs: toolchain
-    runs-on: macos-latest
-    env:
-      PUB_CACHE: ${{ github.workspace }}/.pub-cache
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-        with:
-          sdk: ${{ needs.toolchain.outputs.dart-version }}
-
-      - uses: actions/cache@v6
-        with:
-          path: ${{ env.PUB_CACHE }}
-          key: ${{ runner.os }}-${{ runner.arch }}-pub-${{ hashFiles('bridge/pubspec.lock') }}
-
-      - name: Get dependencies (workspace)
-        run: dart pub get
-        working-directory: bridge
-
-      - name: Prefetch sqlite3 native library
-        uses: ./.github/actions/prefetch-sqlite3-native
-        with:
-          workspace: bridge
-
-      - name: Test the keychain secret store, without prompts
-        run: dart test test/api/macos_keychain_secret_storage_native_test.dart
-        working-directory: bridge/app
 
   codegen-freshness:
     needs: toolchain

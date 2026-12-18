@@ -278,7 +278,7 @@ class LinuxWorkflowTest(unittest.TestCase):
                          "source_sha: ${{ github.sha }}", "pull-requests: read"):
             self.assertIn(expected, build)
         self.assertIn("needs: [preflight, next-build-number, desktop-linux, finalize]", workflow)
-        self.assertIn("needs: [preflight, next-build-number, ios, android, bridge]", workflow)
+        self.assertIn("needs: [preflight, next-build-number, ios, android, bridge, bridge-macos-tests, bridge-windows-tests]", workflow)
         self.assertIn("needs: [preflight, next-build-number, desktop-macos, finalize]", workflow)
         publish = workflow.split("  publish-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
         self.assertIn("channel: internal", publish)

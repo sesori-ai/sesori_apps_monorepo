@@ -18,6 +18,10 @@ run-name: "release · build ${{ github.sha }}"
 # future pre-release update channel. Native macOS and Linux desktop packages use
 # the same source/build number and attach to the internal pre-release after
 # finalization, without changing mobile/bridge finalization.
+#
+# PR CI runs on Linux x64 only, so the macOS- and Windows-only tests run here as
+# platform tests. A bridge platform test failure blocks the tag and pre-release;
+# a Windows desktop failure blocks nothing but turns the run red.
 
 on:
   workflow_dispatch:
@@ -245,14 +249,125 @@ jobs:
       build_number: ${{ needs.next-build-number.outputs.build_number }}
     secrets: inherit
 
-  # All-or-nothing for mobile/bridge: runs only when iOS, Android AND all six bridge targets
-  # succeeded, so every internal tag maps to a complete set (both store builds
-  # + all bridge binaries). On failure no release tag or release is published;
+  # Platform tests. PR CI runs on Linux x64 only, so every macOS- and Windows-only
+  # test runs here, beside the builds. The bridge tests gate finalize; the Windows
+  # desktop jobs gate nothing, but their failure still turns this run red.
+  bridge-macos-tests:
+    name: Bridge macOS native tests
+    needs: preflight
+    if: needs.preflight.outputs.should_release == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PUB_CACHE: ${{ github.workspace }}/.pub-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve pinned Dart version
+        id: toolchain
+        uses: ./.github/actions/resolve-flutter-dart-version
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ steps.toolchain.outputs.version }}
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.PUB_CACHE }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-${{ hashFiles('bridge/pubspec.lock') }}
+
+      - name: Get dependencies (workspace)
+        run: dart pub get
+        working-directory: bridge
+
+      - name: Prefetch sqlite3 native library
+        uses: ./.github/actions/prefetch-sqlite3-native
+        with:
+          workspace: bridge
+
+      # Uses a throwaway keychain file it creates and deletes.
+      - name: Test the keychain secret store, without prompts
+        run: dart test test/api/macos_keychain_secret_storage_native_test.dart
+        working-directory: bridge/app
+
+      - name: Test the bundled power observer
+        run: dart test test/api/macos_system_power_observer_native_test.dart
+        working-directory: bridge/app
+
+  bridge-windows-tests:
+    name: Bridge Windows native tests
+    needs: preflight
+    if: needs.preflight.outputs.should_release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PUB_CACHE: ${{ github.workspace }}/.pub-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve pinned Dart version
+        id: toolchain
+        uses: ./.github/actions/resolve-flutter-dart-version
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ steps.toolchain.outputs.version }}
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.PUB_CACHE }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-${{ hashFiles('bridge/pubspec.lock') }}
+
+      - name: Get dependencies (workspace)
+        run: dart pub get
+        working-directory: bridge
+
+      - name: Prefetch sqlite3 native library
+        uses: ./.github/actions/prefetch-sqlite3-native
+        with:
+          workspace: bridge
+
+      - name: Test that runtimes start inside the job and end with the bridge
+        run: dart test test/server/api/windows_job_object_api_test.dart
+        working-directory: bridge/app
+
+      - name: Test that stopping a runtime spares the helpers it shares
+        run: dart test test/server/host/bridge_host_process_service_windows_test.dart
+        working-directory: bridge/app
+
+      # Writes only random test scopes in the runner's Credential Manager and
+      # deletes them afterwards.
+      - name: Test persistent secrets in Credential Manager
+        run: dart test test/api/windows_credential_secret_storage_native_test.dart
+        working-directory: bridge/app
+
+  # Windows x64 and ARM64 bundle qualification: flutter build windows, staged bundle and
+  # native asset inspection, and the supervised end-to-end test against the relocated helper.
+  desktop-windows:
+    name: Qualify Windows desktop bundles
+    needs: [preflight, next-build-number]
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      # Required for callee admission; its Windows jobs keep read-only tokens.
+      id-token: write
+    uses: ./.github/workflows/desktop-qualification.yml
+    with:
+      source_sha: ${{ github.sha }}
+      build_number: ${{ needs.next-build-number.outputs.build_number }}
+      channel: internal
+      mode: windows-native-builds
+    secrets: inherit
+
+  # All-or-nothing for mobile/bridge: runs only when iOS, Android, all six bridge targets
+  # AND the bridge platform tests succeeded, so every internal tag maps to a complete set
+  # (both store builds + all bridge binaries). On failure no release tag or release is published;
   # the attempt marker remains and the pre-release stays on the previous build.
   finalize:
     name: Tag and roll internal pre-release
     runs-on: ubuntu-latest
-    needs: [preflight, next-build-number, ios, android, bridge]
+    needs: [preflight, next-build-number, ios, android, bridge, bridge-macos-tests, bridge-windows-tests]
     timeout-minutes: 10
     # When a workflow file changed on main since this run's commit, GitHub treats the
     # tag push as a workflow change, which GITHUB_TOKEN can never make (internal.1402

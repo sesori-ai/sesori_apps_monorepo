@@ -470,7 +470,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   older Windows included, the bridge logs the Win32 error, starts the runtime normally
   and binds it right after; a runtime the shell launched before that bind, or one
   whose bind fails too (also logged), may then keep running after a bridge crash. The
-  `windows-job-object` job in Bridge CI proves that a runtime `cmd.exe` starts inside
+  `bridge-windows-tests` job of the hourly release proves that a runtime `cmd.exe` starts inside
   the job ends when the bridge process is killed, that the in-job start gives the same
   stdin, stdout, stderr, working directory, environment, arguments and exit code as a
   normal start, with an explicit variable replacing the parent's whatever its case,
@@ -485,7 +485,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   sessions too, keeps named `bash` services running until `omp ps stop`, and exits on
   its own once idle. On Windows `omp` starts outside the job object and its stop
   force-kills each non-helper process from a `Win32_Process` snapshot instead of
-  `taskkill /T`; the `windows-job-object` job in Bridge CI proves the tool command
+  `taskkill /T`; the `bridge-windows-tests` job of the hourly release proves the tool command
   ends and the helper survives. Short commands keep
   root-only signals, so the detached OpenCode 2 service survives. Failure signals:
   after a bridge SIGTERM mid-turn, `ps` still shows a tool command reparented to

@@ -11,6 +11,10 @@ name: Desktop CI
 #
 # Non-blocking for CLI/mobile releases (release-safety invariant #3): this is
 # PR CI only — the release pipeline does not gate on any job here.
+#
+# Linux x64 only. The macOS desktop build runs in the hourly release's macOS
+# qualification; the Windows x64 and ARM64 build and supervised E2E run in its
+# Windows native-build qualification (desktop-qualification.yml windows-native-builds).
 on:
   push:
     branches: [main]
@@ -31,7 +35,6 @@ jobs:
     outputs:
       desktop: ${{ steps.filter.outputs.desktop }}
       supervised_e2e: ${{ steps.filter.outputs.supervised_e2e }}
-      build-matrix: ${{ steps.build-matrix.outputs.matrix }}
       flutter-version: ${{ steps.flutter.outputs.flutter-version }}
       flutter-channel: ${{ steps.flutter.outputs.flutter-channel }}
     steps:
@@ -76,7 +79,6 @@ jobs:
               - 'client/app/all_lint_rules.yaml'
               - 'tool/dart_format.sh'
               - '.github/workflows/desktop-ci.yml'
-              - '.github/actions/setup-xcode/**'
               - '.github/actions/resolve-flutter-dart-version/**'
               - '.github/actions/prefetch-sqlite3-native/**'
               - '.tool-versions'
@@ -88,43 +90,9 @@ jobs:
               - 'shared/sesori_shared/**'
               - 'shared/no_slop_linter/**'
               - '.github/workflows/desktop-ci.yml'
-              - '.github/actions/setup-xcode/**'
               - '.github/actions/resolve-flutter-dart-version/**'
               - '.github/actions/prefetch-sqlite3-native/**'
               - '.tool-versions'
-            # Inputs that can break a macOS or Windows build while the Linux
-            # build stays green: native runner projects, in-repo plugin sources
-            # (theme_prego ships Darwin code), dependency declarations and
-            # resolution, and the toolchain.
-            native:
-              - 'client/**/macos/**'
-              - 'client/**/windows/**'
-              - 'client/**/darwin/**'
-              - 'client/**/pubspec.yaml'
-              - 'client/pubspec.lock'
-              - '.github/workflows/desktop-ci.yml'
-              - '.github/actions/setup-xcode/**'
-              - '.github/actions/resolve-flutter-dart-version/**'
-              - '.github/actions/prefetch-sqlite3-native/**'
-              - '.tool-versions'
-
-      # PRs build Linux only unless a native input changed. Pushes to main
-      # always build every platform, so a rare Dart-only macOS or Windows
-      # break still surfaces right after merge.
-      - name: Choose desktop build targets
-        id: build-matrix
-        shell: bash
-        env:
-          ALL_PLATFORMS: ${{ github.event_name == 'push' || steps.filter.outputs.native == 'true' }}
-        run: |
-          linux='{"os":"ubuntu-latest","target":"linux"}'
-          macos='{"os":"xcode-27","target":"macos"}'
-          windows='{"os":"windows-latest","target":"windows"}'
-          if [ "$ALL_PLATFORMS" = true ]; then
-            echo "matrix=[$macos,$windows,$linux]" >> "$GITHUB_OUTPUT"
-          else
-            echo "matrix=[$linux]" >> "$GITHUB_OUTPUT"
-          fi
 
   # One job per step so the slowest step, not the sum, sets the wall time.
   analyze-test:
@@ -186,19 +154,11 @@ jobs:
   supervised_e2e:
     needs: changes
     if: needs.changes.outputs.supervised_e2e == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [xcode-27, windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     env:
       PUB_CACHE: ${{ github.workspace }}/.pub-cache
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up native Xcode
-        if: runner.os == 'macOS'
-        uses: ./.github/actions/setup-xcode
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -235,7 +195,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: supervised-e2e-${{ matrix.os }}
+          name: supervised-e2e-linux
           path: ${{ runner.temp }}/sesori-supervised-e2e
           if-no-files-found: ignore
           retention-days: 3
@@ -243,17 +203,9 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.build-matrix) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up native Xcode
-        if: runner.os == 'macOS'
-        uses: ./.github/actions/setup-xcode
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -262,7 +214,6 @@ jobs:
           cache: true
 
       - name: Install Linux desktop build dependencies
-        if: matrix.target == 'linux'
         # libsecret-1-dev is required by flutter_secure_storage_linux;
         # libx11-dev and libxi-dev are required by cnativeapi (tray_manager).
         run: |
@@ -280,32 +231,9 @@ jobs:
         with:
           workspace: client
 
-      # SwiftPM reuses binary artifacts from its shared cache, so a hit skips
-      # the GitHub release downloads (Sparkle, and PDFium's XCFramework, which
-      # pdfium_flutter's version in pubspec.lock pins) that intermittently
-      # return 504.
-      - name: Cache SwiftPM GitHub release artifacts
-        if: runner.os == 'macOS'
-        uses: actions/cache@v6
-        with:
-          path: ~/Library/Caches/org.swift.swiftpm/artifacts/https___github_com_*
-          key: swiftpm-github-artifacts-${{ hashFiles('client/desktop/macos/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'client/pubspec.lock') }}
-
-      - name: Build ${{ matrix.target }}
-        run: flutter build ${{ matrix.target }}
+      - name: Build linux
+        run: flutter build linux
         working-directory: client/desktop
-
-      # A launch on the runner can't stand in for this: its dyld accepted the
-      # mismatched PDFium that users' Macs refused in 1.12.0 (1162).
-      - uses: actions/setup-python@v7
-        if: matrix.target == 'macos'
-        with:
-          python-version: '3.15'
-      - name: Check that every framework matches the install name it is loaded by
-        if: matrix.target == 'macos'
-        run: >-
-          python .github/scripts/qualify_desktop.py check-frameworks
-          --bundle-dir client/desktop/build/macos/Build/Products/Release/Sesori.app
 
   # Terminal aggregator — the ONLY job to mark as a required branch-protection
   # check. It inspects its `needs` results and fails on any failure/cancelled
