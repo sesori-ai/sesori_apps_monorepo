@@ -319,6 +319,7 @@ class SesoriAgentRepository._({
       name: name,
       label: label,
       sessionId: sessionId,
+      sessionNumber: 1,
       pluginId: pluginId,
       pause: null,
       createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
@@ -335,6 +336,7 @@ class SesoriAgentRepository._({
         name: name,
         label: label,
         sessionId: sessionId,
+        sessionNumber: agent.sessionNumber,
         pluginId: pluginId,
         pausedAt: null,
         pauseReason: null,
@@ -354,6 +356,7 @@ class SesoriAgentRepository._({
     name: row.name,
     label: row.label,
     sessionId: row.sessionId,
+    sessionNumber: row.sessionNumber,
     pluginId: row.pluginId,
     // The table holds all three or none.
     pause: switch ((row.pausedAt, row.pauseReason, row.pausedBy)) {

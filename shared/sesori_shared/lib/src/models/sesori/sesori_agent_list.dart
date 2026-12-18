@@ -49,6 +49,10 @@ sealed class SesoriAgentSummary with _$SesoriAgentSummary {
     required String pluginId,
     required String sessionId,
 
+    /// Which of the agent's sessions [sessionId] is: one more on each move,
+    /// so of two reports the higher number names the newer session.
+    required int sessionNumber,
+
     /// Null while it runs.
     required SesoriAgentPauseSummary? pause,
 

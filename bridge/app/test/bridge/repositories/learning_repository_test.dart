@@ -18,6 +18,7 @@ void main() {
     name: id,
     label: null,
     sessionId: "session-$id",
+    sessionNumber: 1,
     pluginId: "fake",
     pause: null,
     retiredAt: null,

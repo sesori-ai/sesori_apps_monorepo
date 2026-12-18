@@ -6,6 +6,24 @@ import "sesori_pull_request.dart";
 
 part "sesori_agent_loads.freezed.dart";
 
+/// One of an agent's chats: its session, and which of the agent's sessions it
+/// is. Each move starts a new session one number higher, so of two chats the
+/// higher number is the newer.
+typedef SesoriChat = ({String sessionId, int sessionNumber});
+
+/// The chat of the agent or orchestrator [agentId], as the bridge reported it.
+typedef SesoriAgentChat = ({String agentId, String sessionId, int sessionNumber});
+
+/// What the bridge says an agent runs on: its chat, harness, model and
+/// effort, and added account.
+typedef SesoriAiRead = ({
+  String sessionId,
+  int sessionNumber,
+  String pluginId,
+  AgentModel? model,
+  String? accountId,
+});
+
 /// A profile's agents, and when each one's next scheduled duty fires, in UTC
 /// milliseconds by agent id. An agent with no scheduled duty has no entry.
 @Freezed()

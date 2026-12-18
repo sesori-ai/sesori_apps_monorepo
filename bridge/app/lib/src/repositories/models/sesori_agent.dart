@@ -47,6 +47,10 @@ final class const SesoriAgent({
   required final String? label,
   required final String sessionId,
 
+  /// Which of its sessions [sessionId] is: 1 for its first, one more on each
+  /// move.
+  required final int sessionNumber,
+
   /// The harness its session runs on.
   required final String pluginId,
 

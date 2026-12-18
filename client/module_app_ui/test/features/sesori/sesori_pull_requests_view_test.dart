@@ -64,6 +64,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     name: "SEO",
     label: null,
     pluginId: "codex",
+    sessionNumber: 1,
     sessionId: "seo-session",
     pause: null,
     retiredAt: null,

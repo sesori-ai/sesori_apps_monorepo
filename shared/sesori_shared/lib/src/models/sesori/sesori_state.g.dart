@@ -66,6 +66,7 @@ _SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
       agentId: json['agentId'] as String,
       projectId: json['projectId'] as String,
       sessionId: json['sessionId'] as String,
+      sessionNumber: (json['sessionNumber'] as num).toInt(),
     );
 
 Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
@@ -74,6 +75,7 @@ Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
   'agentId': instance.agentId,
   'projectId': instance.projectId,
   'sessionId': instance.sessionId,
+  'sessionNumber': instance.sessionNumber,
 };
 
 _SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>

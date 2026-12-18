@@ -10,6 +10,7 @@ extension SesoriAgentMapper on SesoriAgent {
     label: label,
     pluginId: pluginId,
     sessionId: sessionId,
+    sessionNumber: sessionNumber,
     pause: switch (pause) {
       null => null,
       SesoriAgentPause(:final pausedAt, :final reason, :final pausedBy) => SesoriAgentPauseSummary(

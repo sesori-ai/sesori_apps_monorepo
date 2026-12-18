@@ -20,6 +20,7 @@ const _seo = SesoriAgentSummary(
   name: "SEO",
   label: null,
   pluginId: "claude",
+  sessionNumber: 1,
   sessionId: "s-seo",
   pause: null,
   retiredAt: null,
@@ -29,6 +30,7 @@ const _support = SesoriAgentSummary(
   name: "Support",
   label: null,
   pluginId: "claude",
+  sessionNumber: 1,
   sessionId: "s-support",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "waiting on your to-do"),
   retiredAt: null,
@@ -61,7 +63,7 @@ const _sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant
 /// Sesori's AI state and queue, as [SesoriAiWriteService] builds it, reading
 /// through [read].
 SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => SesoriAiWrites(
-  read: ({required sessionId}) => read(),
+  read: ({required known}) => read(),
   setModel: ({required model}) async => true,
   setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move: ({required pluginId, required model, required accountId}) async => const AgentHarnessSwitchNotDone(
@@ -70,7 +72,7 @@ SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => Seso
 );
 
 Future<SesoriAiRead?> _readOpus() async =>
-    (sessionId: "sesori-session", pluginId: "claude", model: _opus, accountId: "work");
+    (sessionId: "sesori-session", sessionNumber: 1, pluginId: "claude", model: _opus, accountId: "work");
 
 SesoriSettingsState _open({required SesoriCheckIns checkIns, required SesoriSettingsAi ai}) => SesoriSettingsState.open(
   profileName: "Main",

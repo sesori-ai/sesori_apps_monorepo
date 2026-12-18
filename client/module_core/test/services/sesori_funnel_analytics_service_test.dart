@@ -80,7 +80,12 @@ SesoriProfileSummary _profile({
   agentCount: agentCount,
   skillCount: 0,
   hasCompletedAgentWork: hasCompletedAgentWork,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "global", sessionId: chatSessionId),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "global",
+    sessionNumber: 1,
+    sessionId: chatSessionId,
+  ),
 );
 
 const _active = ProductAnalyticsState(

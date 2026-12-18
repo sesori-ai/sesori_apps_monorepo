@@ -57,6 +57,10 @@ class SesoriAgentsTable() extends Table {
   /// The harness the session runs on.
   TextColumn get pluginId => text()();
 
+  /// Which of the agent's sessions [sessionId] is: 1 for its first, one more
+  /// on each move, so a newer session always has the higher number.
+  IntColumn get sessionNumber => integer().withDefault(const Constant(1))();
+
   /// UTC milliseconds; set exactly when [pauseReason] is.
   IntColumn get pausedAt => integer().nullable()();
   TextColumn get pauseReason => text().nullable()();

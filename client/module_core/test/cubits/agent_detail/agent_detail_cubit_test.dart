@@ -616,24 +616,32 @@ void main() {
   });
 
   group("an AI chip tap's read of what the agent runs on", () {
-    late Completer<ApiResponse<SesoriAgentList>> tapRead;
+    late Completer<ApiResponse<Session>> tapRead;
     late int reads;
-    final list = ApiResponse.success(
-      SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude]),
+    final session = ApiResponse.success(
+      testSession(id: "seo-session", pluginId: "codex").copyWith(
+        wakeUps: const [_report, _recheck],
+        promptDefaults: const SessionPromptDefaults(agent: null, model: _astra, fastMode: false),
+      ),
     );
 
     setUp(() {
       tapRead = Completer();
       reads = 0;
-      // The page's own read of what the agent runs on fails, its page loads,
-      // and the tap's read waits for the test.
-      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer((_) {
+      // The page's own read of what the agent runs on fails, its page loads
+      // and names the agent's chat, and the tap's read of that chat waits for
+      // the test.
+      var lists = 0;
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async => ++lists == 1
+            ? ApiResponse<SesoriAgentList>.error(GenericError())
+            : ApiResponse.success(
+                SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude]),
+              ),
+      );
+      when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer((_) {
         reads++;
-        return switch (reads) {
-          1 => Future.value(ApiResponse<SesoriAgentList>.error(GenericError())),
-          3 => tapRead.future,
-          _ => Future.value(list),
-        };
+        return reads == 2 ? tapRead.future : Future.value(session);
       });
     });
 
@@ -644,12 +652,12 @@ void main() {
       expect(aiWrites.shown, isNull);
 
       final read = cubit.readAi();
-      tapRead.complete(list);
+      tapRead.complete(session);
       expect((await read)?.current, (pluginId: "codex", model: _astra, accountId: null));
-      expect(reads, 3);
+      expect(reads, 2);
 
       expect((await cubit.readAi())?.current.pluginId, "codex");
-      expect(reads, 3, reason: "a landed read answers the next tap");
+      expect(reads, 2, reason: "a landed read answers the next tap");
     });
 
     test("a failed read answers null, and the next tap reads again", () async {
@@ -660,7 +668,7 @@ void main() {
       tapRead.complete(ApiResponse.error(GenericError()));
       expect(await read, isNull);
       expect(await cubit.readAi(), isNotNull);
-      expect(reads, 4);
+      expect(reads, 3);
     });
 
     test("a page closed while the read runs answers null", () async {
@@ -669,7 +677,7 @@ void main() {
 
       final read = cubit.readAi();
       await cubit.close();
-      tapRead.complete(list);
+      tapRead.complete(session);
       expect(await read, isNull);
     });
   });

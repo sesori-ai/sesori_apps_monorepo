@@ -133,6 +133,7 @@ void main() {
           orchestrator: const SesoriOrchestratorSummary(
             agentId: "new-sesori",
             projectId: "scratch",
+            sessionNumber: 1,
             sessionId: "new-session",
           ),
         ),

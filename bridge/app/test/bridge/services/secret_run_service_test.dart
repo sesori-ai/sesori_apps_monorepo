@@ -541,6 +541,7 @@ class _FakeAgents() implements SesoriAgentRepository {
     name: "Builder",
     label: null,
     sessionId: sessionId,
+    sessionNumber: 1,
     pluginId: "codex",
     pause: null,
     createdAt: DateTime.utc(2026),

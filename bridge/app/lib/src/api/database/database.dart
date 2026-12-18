@@ -84,7 +84,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 56;
+  int get schemaVersion => 57;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -608,6 +608,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
         final now = DateTime.now().millisecondsSinceEpoch;
         await customStatement("UPDATE sesori_question_pages SET read_at = ?", [now]);
         await customStatement("UPDATE sesori_todos SET read_at = ? WHERE approval IS NULL", [now]);
+      },
+      from56To57: (m, schema) async {
+        // Every agent so far is on its first session as far as anyone knows.
+        await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.sessionNumber);
       },
     ),
     beforeOpen: (details) async {

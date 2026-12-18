@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:collection/collection.dart";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
@@ -38,11 +40,55 @@ class SesoriAgentsService({
   required final SesoriProfileService _profileService,
   required final ConnectionService _connectionService,
 }) {
+  /// Every agent this service loads or moves, as the bridge reported it.
+  final StreamController<List<SesoriAgentSummary>> _reported = StreamController.broadcast();
+
+  /// The chat of every agent and orchestrator, each time the bridge reports
+  /// one: in a roster, an agent list, a move or pause result, or a Sesori
+  /// profile. Reports come in any order; [SesoriAgentChat.sessionNumber]
+  /// tells the newer chat.
+  Stream<SesoriAgentChat> get agentChats => Rx.merge([
+    _reported.stream.expand(
+      (agents) => [
+        for (final agent in agents) (agentId: agent.id, sessionId: agent.sessionId, sessionNumber: agent.sessionNumber),
+      ],
+    ),
+    _profileService.computer.expand(
+      (computer) => switch (computer) {
+        SesoriComputerReady(:final sesori) => [
+          for (final profile in sesori.profiles)
+            if (profile.orchestrator case final orchestrator?)
+              (
+                agentId: orchestrator.agentId,
+                sessionId: orchestrator.sessionId,
+                sessionNumber: orchestrator.sessionNumber,
+              ),
+        ],
+        _ => const <SesoriAgentChat>[],
+      },
+    ),
+  ]);
+
+  @disposeMethod
+  Future<void> dispose() => _reported.close();
+
+  Future<ApiResponse<List<SesoriAgentSummary>>> _listAgents({required String profileId}) async {
+    final response = await _agentsRepository.listAgents(profileId: profileId);
+    if (response case SuccessResponse(data: final agents)) _reported.add(agents);
+    return response;
+  }
+
+  Future<ApiResponse<SesoriAgentList>> _loadAgentList({required String profileId}) async {
+    final response = await _agentsRepository.loadAgentList(profileId: profileId);
+    if (response case SuccessResponse(data: SesoriAgentList(:final agents))) _reported.add(agents);
+    return response;
+  }
+
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
   Future<ApiResponse<SesoriAgentRoster>> loadRoster({required String profileId}) async {
     final (agents, calendar) = await (
-      _agentsRepository.listAgents(profileId: profileId),
+      _listAgents(profileId: profileId),
       _calendarRepository.loadCalendar(profileId: profileId),
     ).wait;
     var nextDueAt = const <String, int>{};
@@ -62,7 +108,7 @@ class SesoriAgentsService({
   /// does or a roster failed to load before one answered with it.
   Future<String?> profileOfAgent({required String agentId, required List<String> profileIds}) async {
     for (final profileId in profileIds) {
-      switch (await _agentsRepository.listAgents(profileId: profileId)) {
+      switch (await _listAgents(profileId: profileId)) {
         case SuccessResponse(:final data) when data.any((agent) => agent.id == agentId):
           return profileId;
         case SuccessResponse():
@@ -79,7 +125,7 @@ class SesoriAgentsService({
   /// them.
   Future<ApiResponse<SesoriProfileSkills>> loadProfileSkills({required String profileId}) async {
     final (agents, skills) = await (
-      _agentsRepository.listAgents(profileId: profileId),
+      _listAgents(profileId: profileId),
       _agentsRepository.listProfileSkills(profileId: profileId),
     ).wait;
     return switch ((agents, skills)) {
@@ -101,7 +147,7 @@ class SesoriAgentsService({
           .distinct();
 
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
-    final agentsLoad = _agentsRepository.loadAgentList(profileId: profileId);
+    final agentsLoad = _loadAgentList(profileId: profileId);
     final (list, session, work, skills, calendar, watches, accounts) = await (
       agentsLoad,
       // The agent's wake-ups and model are on its session, which the roster names.
@@ -177,30 +223,38 @@ class SesoriAgentsService({
   }
 
   /// What the open profile's agent or orchestrator [agentId] runs on: its
-  /// session, harness, model and account, read from its chat [sessionId]
-  /// when known; null when that cannot be read.
-  Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> loadAi({
-    required String agentId,
-    required String? sessionId,
-  }) async => switch (sessionId ?? await _chatOf(agentId: agentId)) {
-    final chat? => await _aiIn(agentId: agentId, sessionId: chat),
-    null => null,
-  };
+  /// chat, harness, model and account, read from its chat [known], or the
+  /// one its roster or profile names when that is null; null when that
+  /// cannot be read.
+  Future<SesoriAiRead?> loadAi({required String agentId, required SesoriChat? known}) async =>
+      switch (known ?? await _chatOf(agentId: agentId)) {
+        final chat? => await _aiIn(agentId: agentId, chat: chat),
+        null => null,
+      };
 
-  /// The chat of the open profile's agent or orchestrator [agentId].
-  Future<String?> _chatOf({required String agentId}) async {
+  /// The chat of the open profile's agent or orchestrator [agentId], as its
+  /// roster or profile names it now.
+  Future<SesoriChat?> _chatOf({required String agentId}) async {
     final profile = switch (_profileService.computer.value) {
       SesoriComputerReady(:final openProfile) => openProfile,
       _ => null,
     };
     if (profile == null) return null;
     // The roster leaves the orchestrator out; its profile names its chat.
-    if (profile.orchestrator case SesoriOrchestratorSummary(agentId: final id, sessionId: final chat)
+    if (profile.orchestrator
+        case SesoriOrchestratorSummary(
+          agentId: final id,
+          :final sessionId,
+          :final sessionNumber,
+        )
         when id == agentId) {
-      return chat;
+      return (sessionId: sessionId, sessionNumber: sessionNumber);
     }
-    return switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
-      SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull?.sessionId,
+    return switch (await _loadAgentList(profileId: profile.id)) {
+      SuccessResponse(data: final list) => switch (list.agents.where((agent) => agent.id == agentId).firstOrNull) {
+        final agent? => (sessionId: agent.sessionId, sessionNumber: agent.sessionNumber),
+        null => null,
+      },
       ErrorResponse(:final error) => () {
         logw("Could not read what Sesori's agent $agentId runs on", error);
         return null;
@@ -208,14 +262,12 @@ class SesoriAgentsService({
     };
   }
 
-  Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> _aiIn({
-    required String agentId,
-    required String sessionId,
-  }) async {
-    switch (await _sessionRepository.getSession(sessionId: sessionId)) {
+  Future<SesoriAiRead?> _aiIn({required String agentId, required SesoriChat chat}) async {
+    switch (await _sessionRepository.getSession(sessionId: chat.sessionId)) {
       case SuccessResponse(data: final session):
         return (
           sessionId: session.id,
+          sessionNumber: chat.sessionNumber,
           pluginId: session.pluginId,
           model: session.promptDefaults?.model,
           accountId: session.accountId,
@@ -228,8 +280,11 @@ class SesoriAgentsService({
 
   /// Pauses [agentId] for the user or resumes it; see
   /// [AgentsRepository.setPaused].
-  Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) =>
-      _agentsRepository.setPaused(agentId: agentId, paused: paused);
+  Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) async {
+    final response = await _agentsRepository.setPaused(agentId: agentId, paused: paused);
+    if (response case SuccessResponse(data: final agent)) _reported.add([agent]);
+    return response;
+  }
 
   /// Sets the model and effort [agentId] runs on from its next turn, and
   /// answers with the model that now holds.
@@ -268,19 +323,6 @@ class SesoriAgentsService({
         },
       );
 
-  /// The chat of each Sesori profile's orchestrator, by its agent id,
-  /// following Sesori's profiles as they load, such as after a move on
-  /// another device.
-  Stream<Map<String, String>> get orchestratorChats => _profileService.computer.map(
-    (computer) => switch (computer) {
-      SesoriComputerReady(:final sesori) => {
-        for (final profile in sesori.profiles)
-          if (profile.orchestrator case final orchestrator?) orchestrator.agentId: orchestrator.sessionId,
-      },
-      _ => const {},
-    },
-  );
-
   /// Whether [sessionId] is a Sesori profile's orchestrator chat, following
   /// Sesori's profiles as they load: unknown until they have loaded, and on a
   /// computer whose Sesori could not load.
@@ -309,7 +351,7 @@ class SesoriAgentsService({
   );
 
   Future<String?> _accountSwitchAgent({required String profileId, required String agentId}) async {
-    switch (await _agentsRepository.loadAgentList(profileId: profileId)) {
+    switch (await _loadAgentList(profileId: profileId)) {
       case SuccessResponse(data: SesoriAgentList(supportsSetAccount: true)):
         return agentId;
       case SuccessResponse():
@@ -340,7 +382,16 @@ class SesoriAgentsService({
     required String pluginId,
     required AgentModel? model,
     required String? accountId,
-  }) => _agentsRepository.setHarness(agentId: agentId, pluginId: pluginId, model: model, accountId: accountId);
+  }) async {
+    final moved = await _agentsRepository.setHarness(
+      agentId: agentId,
+      pluginId: pluginId,
+      model: model,
+      accountId: accountId,
+    );
+    if (moved case AgentHarnessSwitched(:final agent)) _reported.add([agent]);
+    return moved;
+  }
 
   /// The models [pluginId] offers in [projectId], as the composer's picker
   /// lists them, or null when they cannot load.
@@ -397,7 +448,7 @@ class SesoriAgentsService({
   Future<ApiResponse<List<SesoriPullRequest>>> loadPullRequests({required String profileId}) async {
     final (watches, agents) = await (
       _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
-      _agentsRepository.listAgents(profileId: profileId),
+      _listAgents(profileId: profileId),
     ).wait;
     return switch ((watches, agents)) {
       (SuccessResponse(data: final watches), SuccessResponse(data: final agents)) => ApiResponse.success(
@@ -411,7 +462,7 @@ class SesoriAgentsService({
   Future<ApiResponse<SesoriProfileCalendar>> loadCalendar({required String profileId}) async {
     final (calendar, agents) = await (
       _calendarRepository.loadCalendar(profileId: profileId),
-      _agentsRepository.listAgents(profileId: profileId),
+      _listAgents(profileId: profileId),
     ).wait;
     return switch ((calendar, agents)) {
       (SuccessResponse(data: final calendar), SuccessResponse(data: final agents)) => ApiResponse.success(

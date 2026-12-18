@@ -705,6 +705,19 @@ void main() {
       addTearDown(orchestratorSubscription.cancel);
     });
 
+    test("each move numbers Sesori's new session one higher, a move back to its harness too", () async {
+      expect(orchestrator.sessionNumber, 1);
+      final numbers = <int>[];
+      for (final pluginId in ["other", "fake"]) {
+        final response = await post(agentId: orchestrator.id, pluginId: pluginId, accountId: null);
+        expect(response.status, 200, reason: response.body);
+        final moved = SesoriAgentSummary.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+        expect((await agents.agentById(agentId: orchestrator.id))?.sessionNumber, moved.sessionNumber);
+        numbers.add(moved.sessionNumber);
+      }
+      expect(numbers, [2, 3]);
+    });
+
     test("moves Sesori to a new session on the harness and account, its profile along, as Sesori", () async {
       final response = await post(agentId: orchestrator.id, pluginId: "other", accountId: "elsewhere");
 
@@ -2724,6 +2737,7 @@ void main() {
             label: null,
             pluginId: "fake",
             sessionId: seo.sessionId,
+            sessionNumber: 1,
             pause: SesoriAgentPauseSummary(
               pausedAt: DateTime.utc(2026, 12, 8, 9).millisecondsSinceEpoch,
               reason: "Done for now",

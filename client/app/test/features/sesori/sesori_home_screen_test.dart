@@ -64,7 +64,12 @@ const _profile = SesoriProfileSummary(
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "project-1", sessionId: "orchestrator"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "project-1",
+    sessionNumber: 1,
+    sessionId: "orchestrator",
+  ),
 );
 
 const _withSettledMx = InboxState.loaded(

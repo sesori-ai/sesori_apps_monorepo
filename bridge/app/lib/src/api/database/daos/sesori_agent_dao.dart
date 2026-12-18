@@ -75,7 +75,12 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     required PendingPage Function({required PendingPage page}) movePage,
   }) => transaction(() async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
-      SesoriAgentsTableCompanion(sessionId: Value(to), pluginId: Value(pluginId), pendingOpeningNotice: Value(notice)),
+      SesoriAgentsTableCompanion.custom(
+        sessionId: Variable(to),
+        pluginId: Variable(pluginId),
+        pendingOpeningNotice: Variable(notice?.name),
+        sessionNumber: sesoriAgentsTable.sessionNumber + const Constant(1),
+      ),
     );
     await (update(
       sessionWakeUpsTable,

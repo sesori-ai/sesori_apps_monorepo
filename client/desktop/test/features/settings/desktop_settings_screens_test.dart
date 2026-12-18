@@ -232,7 +232,7 @@ void main() {
     when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream<CheckInSettings>.empty());
     getIt.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     getIt.registerSingleton<ConnectionService>(connectionService);
-    when(() => sesoriAgents.orchestratorChats).thenAnswer((_) => const Stream.empty());
+    when(() => sesoriAgents.agentChats).thenAnswer((_) => const Stream<SesoriAgentChat>.empty());
     getIt.registerSingleton<SesoriAiWriteService>(
       SesoriAiWriteService(agentsService: sesoriAgents, connectionService: connectionService),
     );
@@ -631,7 +631,12 @@ void main() {
       openCount: 0,
       agentCount: 0,
       skillCount: 0,
-      orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "sesori-session"),
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "scratch",
+        sessionNumber: 1,
+        sessionId: "sesori-session",
+      ),
     );
     const harnesses = [
       SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
@@ -639,11 +644,12 @@ void main() {
     when(
       () => sesoriAgents.loadAi(
         agentId: "sesori",
-        sessionId: any(named: "sessionId"),
+        known: any(named: "known"),
       ),
     ).thenAnswer(
       (_) async => (
         sessionId: "sesori-session",
+        sessionNumber: 1,
         pluginId: "claude",
         model: const AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
         accountId: null,

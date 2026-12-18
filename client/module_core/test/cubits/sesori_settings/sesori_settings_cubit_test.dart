@@ -187,22 +187,23 @@ void main() {
       promptDefaults: SessionPromptDefaults(agent: null, model: model, fastMode: false),
     );
 
+    late SesoriAgentsService agentsService;
+
     /// Sesori's AI state and queue, as the app's one [SesoriAiWriteService]
-    /// holds them.
+    /// holds them over [agentsService].
     SesoriAiWriteService createService() {
-      final service = SesoriAiWriteService(
-        agentsService: SesoriAgentsService(
-          agentsRepository: agentsRepository,
-          calendarRepository: MockCalendarRepository(),
-          pullRequestWatchRepository: MockPullRequestWatchRepository(),
-          sessionRepository: sessionRepository,
-          pluginManagementService: stubbedPluginManagementService(),
-          profileService: profileService,
-          connectionService: MockConnectionService(),
-        ),
-        connectionService: connectionService,
+      agentsService = SesoriAgentsService(
+        agentsRepository: agentsRepository,
+        calendarRepository: MockCalendarRepository(),
+        pullRequestWatchRepository: MockPullRequestWatchRepository(),
+        sessionRepository: sessionRepository,
+        pluginManagementService: stubbedPluginManagementService(),
+        profileService: profileService,
+        connectionService: MockConnectionService(),
       );
+      final service = SesoriAiWriteService(agentsService: agentsService, connectionService: connectionService);
       addTearDown(service.dispose);
+      addTearDown(agentsService.dispose);
       return service;
     }
 
@@ -279,6 +280,7 @@ void main() {
               orchestrator: const SesoriOrchestratorSummary(
                 agentId: "sesori",
                 projectId: "scratch",
+                sessionNumber: 2,
                 sessionId: "codex-session",
               ),
             ),
@@ -299,10 +301,15 @@ void main() {
       },
     );
 
-    SesoriComputerState movedTo({required String sessionId}) => movable(
+    SesoriComputerState movedTo({required String sessionId, required int sessionNumber}) => movable(
       profile: mainProfile.copyWith(
         pluginId: "codex",
-        orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: sessionId),
+        orchestrator: SesoriOrchestratorSummary(
+          agentId: "sesori",
+          projectId: "scratch",
+          sessionNumber: sessionNumber,
+          sessionId: sessionId,
+        ),
       ),
     );
 
@@ -326,6 +333,7 @@ void main() {
             name: "Sesori",
             label: null,
             pluginId: "codex",
+            sessionNumber: 2,
             sessionId: "codex-session",
             pause: null,
             retiredAt: null,
@@ -381,7 +389,7 @@ void main() {
 
         final written = writes.writeAccount(pluginId: "claude", accountId: null);
         await pumpEventQueue();
-        computer.add(movedTo(sessionId: "codex-session"));
+        computer.add(movedTo(sessionId: "codex-session", sessionNumber: 2));
         await pumpEventQueue();
         expect(writes.shown?.current, (pluginId: "codex", model: null, accountId: "personal"));
 
@@ -417,9 +425,125 @@ void main() {
       await pumpEventQueue();
       expect(busy.value, isFalse);
 
-      computer.add(movedTo(sessionId: "codex-session"));
+      computer.add(movedTo(sessionId: "codex-session", sessionNumber: 2));
       await pumpEventQueue();
       expect(busy.value, isTrue);
+    });
+
+    SesoriAgentSummary moved({required String id, required String sessionId, required int sessionNumber}) =>
+        SesoriAgentSummary(
+          id: id,
+          name: id,
+          label: null,
+          pluginId: "codex",
+          sessionId: sessionId,
+          sessionNumber: sessionNumber,
+          pause: null,
+          retiredAt: null,
+        );
+
+    test(
+      "r4977968594: an agent's move on another device, seen in a roster refresh, drops its old chat's picks",
+      () async {
+        when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer(
+          (_) async =>
+              ApiResponse.success(sesoriSession(id: "seo-session", pluginId: "claude", model: opus, accountId: "work")),
+        );
+        when(() => sessionRepository.getSession(sessionId: "seo-codex")).thenAnswer(
+          (_) async => ApiResponse.success(sesoriSession(id: "seo-codex", pluginId: "codex", model: null)),
+        );
+        when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+          (_) async => ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true)),
+        );
+        final writes = createService().of(target: "seo");
+        await writes.reload();
+        expect(writes.shown?.current, (pluginId: "claude", model: opus, accountId: "work"));
+
+        // Another device moved it to Codex; the agents list shows its new chat.
+        when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
+          (_) async => ApiResponse.success([moved(id: "seo", sessionId: "seo-codex", sessionNumber: 2)]),
+        );
+        await agentsService.loadProfileSkills(profileId: "main");
+        await Future<void>.delayed(Duration.zero);
+        expect(await writes.writeAccount(pluginId: "claude", accountId: null), isNull);
+        verifyNever(
+          () => agentsRepository.setAccount(
+            agentId: any(named: "agentId"),
+            accountId: any(named: "accountId"),
+          ),
+        );
+        await pumpEventQueue();
+        expect(writes.shown?.current, (pluginId: "codex", model: null, accountId: null));
+      },
+    );
+
+    test(
+      "r4977968617: a profile that names the new chat before the move answers still lets later reads land",
+      () async {
+        when(() => sessionRepository.getSession(sessionId: "codex-session")).thenAnswer(
+          (_) async => ApiResponse.success(
+            sesoriSession(id: "codex-session", pluginId: "codex", model: null, accountId: "personal"),
+          ),
+        );
+        final move = Completer<AgentHarnessSwitch>();
+        when(
+          () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: "personal"),
+        ).thenAnswer((_) => move.future);
+        final writes = createService().of(target: "sesori");
+        await writes.reload();
+
+        final moving = writes.writeMove(
+          pluginId: "claude",
+          to: (pluginId: "codex", model: null, accountId: "personal"),
+        );
+        await pumpEventQueue();
+        computer.add(movedTo(sessionId: "codex-session", sessionNumber: 2));
+        await pumpEventQueue();
+        move.complete(
+          AgentHarnessSwitched(
+            agent: moved(id: "sesori", sessionId: "codex-session", sessionNumber: 2),
+          ),
+        );
+        expect(await moving, AgentHarnessSwitchOutcome.done);
+        expect(writes.shown?.current, (pluginId: "codex", model: null, accountId: "personal"));
+
+        // A reconnect's read of the new chat lands.
+        when(() => sessionRepository.getSession(sessionId: "codex-session")).thenAnswer(
+          (_) async => ApiResponse.success(
+            sesoriSession(id: "codex-session", pluginId: "codex", model: sonnet, accountId: "personal"),
+          ),
+        );
+        status.add(connectedStatus());
+        await pumpEventQueue();
+        expect(writes.shown?.current, (pluginId: "codex", model: sonnet, accountId: "personal"));
+      },
+    );
+
+    test("r4977968617: a first move answered after a second move changes nothing", () async {
+      when(() => sessionRepository.getSession(sessionId: "claude-again")).thenAnswer(
+        (_) async => ApiResponse.success(sesoriSession(id: "claude-again", pluginId: "claude", model: haiku)),
+      );
+      final move = Completer<AgentHarnessSwitch>();
+      when(
+        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+      ).thenAnswer((_) => move.future);
+      final writes = createService().of(target: "sesori");
+      await writes.reload();
+
+      final first = writes.writeMove(pluginId: "claude", to: (pluginId: "codex", model: null, accountId: null));
+      await pumpEventQueue();
+      // Another device moved Sesori on again, back to Claude, before this move answered.
+      computer.add(movedTo(sessionId: "claude-again", sessionNumber: 3));
+      await pumpEventQueue();
+      move.complete(
+        AgentHarnessSwitched(
+          agent: moved(id: "sesori", sessionId: "codex-session", sessionNumber: 2),
+        ),
+      );
+      expect(await first, AgentHarnessSwitchOutcome.done);
+      await pumpEventQueue();
+
+      expect(writes.shown?.current, (pluginId: "claude", model: haiku, accountId: null));
     });
 
     test("r4977679653: a model change while the first read is out shows once the read lands", () async {

@@ -15,7 +15,12 @@ const mainProfile = SesoriProfileSummary(
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
-  orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "scratch", sessionId: "sesori-session"),
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "sesori-session",
+  ),
 );
 const workProfile = SesoriProfileSummary(
   id: "work",
@@ -43,6 +48,7 @@ SesoriAgentSummary agentSummary({required String id, required SesoriAgentPauseSu
   name: id.toUpperCase(),
   label: null,
   pluginId: "codex",
+  sessionNumber: 1,
   sessionId: "$id-session",
   pause: pause,
   retiredAt: null,

@@ -67,6 +67,10 @@ sealed class SesoriOrchestratorSummary with _$SesoriOrchestratorSummary {
     required String agentId,
     required String projectId,
     required String sessionId,
+
+    /// Which of the orchestrator's sessions [sessionId] is: one more on each move,
+    /// so of two reports the higher number names the newer session.
+    required int sessionNumber,
   }) = _SesoriOrchestratorSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
