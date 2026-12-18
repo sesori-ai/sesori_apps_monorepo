@@ -18,6 +18,7 @@ import 'package:sesori_bridge/src/auth/token.dart';
 import 'package:sesori_bridge/src/auth/token_refresh_exception.dart';
 import 'package:sesori_bridge/src/auth/token_service.dart';
 import 'package:sesori_bridge/src/foundation/abortable_request.dart';
+import 'package:sesori_bridge/src/foundation/bridge_crash_recorder.dart';
 import 'package:sesori_bridge/src/foundation/bridge_startup_banner_formatter.dart';
 import 'package:sesori_bridge/src/foundation/data_directory_hardening.dart';
 import 'package:sesori_bridge/src/foundation/process_group_isolation.dart';
@@ -148,6 +149,7 @@ class RunCommand() extends cli.Command<void> {
     } on PluginConfigException catch (e) {
       usageException(e.message);
     }
+    _crashRecorder.dataDirectory = options.dataDirectory;
     Log.level = LogLevel.values.byName(options.logLevelName);
 
     if (options.isSupervised) {
@@ -779,7 +781,13 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
   }
 }
 
-Future<void> main(List<String> args) async {
+/// Installed before anything else runs, so every uncaught error leaves a
+/// crash record for the desktop supervisor.
+final BridgeCrashRecorder _crashRecorder = BridgeCrashRecorder(now: DateTime.now);
+
+Future<void> main(List<String> args) => _crashRecorder.run(body: () => _runCli(args: args));
+
+Future<void> _runCli({required List<String> args}) async {
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
     Log.e('Unsupported platform ${Platform.operatingSystem}');
     exit(1);

@@ -56,28 +56,6 @@ void main() {
       expect(storage.logicalLines.last, contains("[stderr] error"));
     });
 
-    test("takeCrashTrace waits for stderr to close and returns the redacted trace", () async {
-      final BridgeProcessLogTracker wideTracker = BridgeProcessLogTracker.forTesting(
-        storage: storage,
-        maxLineBytes: BridgeProcessLogTracker.defaultMaxLineBytes,
-        maxPendingPersistenceEntries: 10,
-        storageWarningInterval: const Duration(minutes: 1),
-        now: () => now,
-        reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {},
-      );
-      addTearDown(wideTracker.dispose);
-      await wideTracker.attach(stdout: stdout.stream, stderr: stderr.stream);
-
-      stderr.add(utf8.encode("Unhandled exception:\nFormatException: secret-text\n"));
-      final Future<BridgeCrashTrace?> pendingTrace = wideTracker.takeCrashTrace();
-      stderr.add(utf8.encode("#0      main (package:bridge/main.dart:1:1)\n"));
-      await stderr.close();
-      final BridgeCrashTrace? trace = await pendingTrace;
-
-      expect(trace?.type, "FormatException");
-      expect(trace?.frames, <String>["#0      main (package:bridge/main.dart:1:1)"]);
-    });
-
     test("malformed bytes cannot stop the pipe drain", () async {
       await tracker.attach(stdout: stdout.stream, stderr: stderr.stream);
 

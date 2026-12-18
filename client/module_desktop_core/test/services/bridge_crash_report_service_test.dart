@@ -1,0 +1,98 @@
+import "dart:convert";
+import "dart:io";
+
+import "package:path/path.dart" as path;
+import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  late Directory dataDirectory;
+  late File recordFile;
+  late _RecordingFailureReporter failureReporter;
+  late BridgeCrashReportService service;
+
+  setUp(() {
+    dataDirectory = Directory.systemTemp.createTempSync("bridge_crash_report_service_test");
+    recordFile = File(path.join(dataDirectory.path, BridgeCrashRecord.fileName));
+    failureReporter = _RecordingFailureReporter();
+    service = BridgeCrashReportService(
+      repository: BridgeCrashRecordRepository(
+        api: BridgeCrashRecordApi.forTesting(recordPath: recordFile.path),
+      ),
+      failureReporter: failureReporter,
+    );
+  });
+
+  tearDown(() {
+    dataDirectory.deleteSync(recursive: true);
+  });
+
+  test("a pending record is reported once as a non-fatal BridgeCrash and deleted", () async {
+    final BridgeCrashRecord record = BridgeCrashRecord(
+      type: "FormatException",
+      frames: const <String>[
+        "#0      main (package:sesori_bridge/main.dart:1:1)",
+        "#1      run (package:sesori_bridge/run.dart:2:2)",
+      ],
+      bridgeVersion: "2.0.0",
+      at: DateTime.utc(2026, 12, 18, 10),
+    );
+    recordFile.writeAsStringSync(jsonEncode(record.toJson()));
+
+    await service.reportPendingCrash();
+    await service.reportPendingCrash();
+
+    expect(recordFile.existsSync(), isFalse);
+    expect(failureReporter.calls, hasLength(1));
+    final _RecordedFailure failure = failureReporter.calls.single;
+    expect(failure.error, isA<BridgeCrash>().having((crash) => crash.type, "type", "FormatException"));
+    expect(failure.fatal, isFalse);
+    expect(failure.stackTrace.toString(), record.frames.join("\n"));
+    expect(failure.reason, contains("2.0.0"));
+  });
+
+  test("a malformed record is deleted and not reported", () async {
+    recordFile.writeAsStringSync("{not json");
+
+    await service.reportPendingCrash();
+
+    expect(recordFile.existsSync(), isFalse);
+    expect(failureReporter.calls, isEmpty);
+  });
+
+  test("no record means no report", () async {
+    await service.reportPendingCrash();
+
+    expect(failureReporter.calls, isEmpty);
+  });
+}
+
+class _RecordedFailure({
+  required final Object error,
+  required final StackTrace stackTrace,
+  required final bool fatal,
+  required final String? reason,
+});
+
+class _RecordingFailureReporter() implements FailureReporter {
+  final List<_RecordedFailure> calls = <_RecordedFailure>[];
+
+  @override
+  Future<void> recordFailure({
+    required Object error,
+    required StackTrace stackTrace,
+    required String uniqueIdentifier,
+    required bool fatal,
+    required String? reason,
+    required Iterable<Object> information,
+  }) async {
+    calls.add(_RecordedFailure(error: error, stackTrace: stackTrace, fatal: fatal, reason: reason));
+  }
+
+  @override
+  void log({required String message}) {}
+
+  @override
+  void setGlobalKey({required String key, required Object value}) {}
+}

@@ -8,7 +8,6 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "../api/bridge_process_log_storage.dart";
-import "../foundation/bridge_crash_trace.dart";
 
 /// Which child pipe produced a helper log line.
 // WORKAROUND: dart_style 3.1.12 crashes on empty enhanced enum constructors in this file.
@@ -67,16 +66,11 @@ class BridgeProcessLogTracker.forTesting({
   static const int defaultMaxPendingPersistenceEntries = 200;
   static const Duration defaultStorageWarningInterval = Duration(minutes: 1);
 
-  /// How long [takeCrashTrace] waits for a dead child's stderr to finish
-  /// draining, since the exit can be observed before its last lines.
-  static const Duration crashTraceDrainTimeout = Duration(seconds: 2);
-
   final ListQueue<BridgeProcessLogEntry> _pendingPersistenceEntries = ListQueue<BridgeProcessLogEntry>();
   CompositeSubscription _subscriptions = CompositeSubscription();
   Future<void>? _persistenceDrain;
   DateTime? _nextStorageWarningAt;
   DateTime? _nextQueueWarningAt;
-  BridgeCrashTraceParser _crashTraceParser = BridgeCrashTraceParser();
 
   /// Replaces the current pipe subscriptions with a new child process's raw
   /// byte streams. Cancelling the old subscriptions is awaited before the new
@@ -87,28 +81,13 @@ class BridgeProcessLogTracker.forTesting({
   }) async {
     await _subscriptions.cancel();
     _subscriptions = CompositeSubscription();
-    final BridgeCrashTraceParser crashTraceParser = BridgeCrashTraceParser();
-    _crashTraceParser = crashTraceParser;
-    _subscribe(stream: stdout, source: BridgeProcessLogSource.stdout, onDone: null).addTo(_subscriptions);
-    _subscribe(
-      stream: stderr,
-      source: BridgeProcessLogSource.stderr,
-      onDone: crashTraceParser.close,
-    ).addTo(_subscriptions);
-  }
-
-  /// The redacted unhandled-exception trace the current child printed on
-  /// stderr, if any. Waits up to [crashTraceDrainTimeout] for stderr to close.
-  Future<BridgeCrashTrace?> takeCrashTrace() async {
-    final BridgeCrashTraceParser parser = _crashTraceParser;
-    await parser.closed.timeout(crashTraceDrainTimeout, onTimeout: () {});
-    return parser.trace;
+    _subscribe(stream: stdout, source: BridgeProcessLogSource.stdout).addTo(_subscriptions);
+    _subscribe(stream: stderr, source: BridgeProcessLogSource.stderr).addTo(_subscriptions);
   }
 
   StreamSubscription<String> _subscribe({
     required Stream<List<int>> stream,
     required BridgeProcessLogSource source,
-    required void Function()? onDone,
   }) => stream
       .transform(_boundedLineTransformer())
       .listen(
@@ -118,7 +97,6 @@ class BridgeProcessLogTracker.forTesting({
           error: error,
           stackTrace: stackTrace,
         ),
-        onDone: onDone,
         cancelOnError: false,
       );
 
@@ -170,9 +148,6 @@ class BridgeProcessLogTracker.forTesting({
   }
 
   void _record({required BridgeProcessLogSource source, required String message}) {
-    if (source == BridgeProcessLogSource.stderr) {
-      _crashTraceParser.addLine(line: message);
-    }
     final BridgeProcessLogEntry entry = BridgeProcessLogEntry(
       timestamp: _now().toUtc(),
       source: source,

@@ -50,6 +50,9 @@ Future<void> main(List<String> arguments) async {
     await failureReporter.startCrashlytics();
     _reportUncaughtErrors(reporter: failureReporter);
   }
+  // A bridge that crashed while this desktop was not running, or before it
+  // attached, left a crash record behind.
+  unawaited(getIt<BridgeCrashReportService>().reportPendingCrash());
 
   // Only the primary process renders UI; premium remains disabled.
   await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
