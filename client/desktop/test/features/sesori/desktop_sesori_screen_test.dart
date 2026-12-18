@@ -294,6 +294,7 @@ void main() {
                     panelContent: DesktopSesoriPanelContent(
                       createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
                       createAgentCubit: ({required agentId}) => agent,
+                      aiWritesOf: ({required agentId}) => SesoriAiWrites(),
                       createCalendarCubit: () => calendar,
                       createSesoriWorkCubit: () => sesoriWork,
                       openSession: ({

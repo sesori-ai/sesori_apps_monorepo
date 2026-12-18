@@ -40,11 +40,14 @@ class const SesoriAgentView({
 
   /// Opens the agent's session, from the ⋯ menu.
   required final SessionDetailSessionOpener openSession,
+
+  /// The agent's AI sheet write queue, which outlives every sheet.
+  required final SesoriAiWrites aiWrites,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, openExternalLink: openExternalLink, openSession: openSession),
+    child: _AgentPage(name: name, openExternalLink: openExternalLink, openSession: openSession, aiWrites: aiWrites),
   );
 }
 
@@ -57,6 +60,7 @@ class const _AgentPage({
   required final String? name,
   required final ExternalLinkOpener openExternalLink,
   required final SessionDetailSessionOpener openSession,
+  required final SesoriAiWrites aiWrites,
 }) extends StatefulWidget {
   @override
   State<_AgentPage> createState() => _AgentPageState();
@@ -135,7 +139,7 @@ class _AgentPageState() extends State<_AgentPage> {
       setAccount: cubit.setAccount,
       // A bridge that cannot move the agent lists no harnesses.
       switchHarness: page.harnesses.isEmpty ? null : cubit.setHarness,
-      writes: cubit.aiWrites,
+      writes: widget.aiWrites,
     );
   }
 

@@ -20,6 +20,9 @@ class const DesktopSesoriPanelContent({
   /// when the bridge runs on another computer.
   required final FilePreviewCubitFactory createFilePreviewCubit,
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
+
+  /// The AI sheet write queue of agent `agentId`, which outlives every sheet.
+  required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
   required final CalendarCubit Function() createCalendarCubit,
   required final SesoriWorkCubit Function() createSesoriWorkCubit,
 
@@ -102,6 +105,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       name: name,
       openExternalLink: openDesktopExternalLink,
       openSession: widget.content.openSession,
+      aiWrites: widget.content.aiWritesOf(agentId: agentId),
     ),
   );
 

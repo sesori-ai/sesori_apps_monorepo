@@ -126,7 +126,6 @@ void main() {
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
       abortService: abortService,
-      aiWrites: SesoriAiWrites(),
     );
     addTearDown(cubit.close);
     return cubit;

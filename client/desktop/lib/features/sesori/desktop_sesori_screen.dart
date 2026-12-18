@@ -136,8 +136,8 @@ class const DesktopSesoriScreen({
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
           abortService: getIt<SessionAbortService>(),
-          aiWrites: getIt<SesoriAiWriteService>().of(target: agentId),
         ),
+        aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
         createCalendarCubit: () => CalendarCubit(
           profileService: getIt<SesoriProfileService>(),
           agentsService: getIt<SesoriAgentsService>(),
@@ -661,6 +661,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
               name: agentName,
               openExternalLink: openDesktopExternalLink,
               openSession: widget.panelContent.openSession,
+              aiWrites: widget.panelContent.aiWritesOf(agentId: agentId),
             ),
           ),
         ),

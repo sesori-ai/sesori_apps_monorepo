@@ -17,7 +17,6 @@ import "../../services/models/sesori_computer_state.dart";
 import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
-import "../../services/sesori_ai_write_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/session_abort_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -36,11 +35,7 @@ class AgentDetailCubit({
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
   required final SessionAbortService _abortService,
-  required final SesoriAiWrites _aiWrites,
 }) extends Cubit<AgentDetailState> {
-  /// The agent's AI sheet write queue, which outlives every sheet.
-  SesoriAiWrites get aiWrites => _aiWrites;
-
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;

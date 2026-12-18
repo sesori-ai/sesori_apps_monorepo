@@ -353,6 +353,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: SesoriAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -385,6 +386,7 @@ void main() {
         child: BlocProvider<SesoriPullRequestsCubit>.value(
           value: pullRequests,
           child: SesoriAgentView(
+            aiWrites: SesoriAiWrites(),
             createCubit: () => cubit,
             name: "SEO",
             openSession: _noSession,
@@ -437,6 +439,7 @@ void main() {
           child: BlocProvider<SesoriPullRequestsCubit>.value(
             value: pullRequests,
             child: SesoriAgentView(
+              aiWrites: SesoriAiWrites(),
               createCubit: () => cubit,
               name: "SEO",
               openSession: _noSession,
@@ -507,6 +510,7 @@ void main() {
         child: BlocProvider<SesoriPullRequestsCubit>.value(
           value: pullRequests,
           child: SesoriAgentView(
+            aiWrites: SesoriAiWrites(),
             createCubit: () => cubit,
             name: "SEO",
             openSession: _noSession,
@@ -556,6 +560,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: SesoriAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -619,6 +624,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: SesoriAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
