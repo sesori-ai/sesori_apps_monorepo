@@ -69,6 +69,32 @@ void main() {
     }
   });
 
+  test("a record that cannot be deleted is never reported, across launches", () async {
+    final BridgeCrashRecord record = BridgeCrashRecord(
+      type: "FormatException",
+      frames: const <String>["#0      main (package:sesori_bridge/main.dart:1:1)"],
+      bridgeVersion: "2.0.0",
+      at: DateTime.utc(2026, 12, 18, 10),
+    );
+    recordFile.writeAsStringSync(jsonEncode(record.toJson()));
+    // A read-only directory lets the record be read but not deleted.
+    Process.runSync("chmod", <String>["500", dataDirectory.path]);
+    addTearDown(() => Process.runSync("chmod", <String>["700", dataDirectory.path]));
+
+    // Each launch has a fresh reporter, so its duplicate suppression can't hide a repeat.
+    for (var launch = 0; launch < 2; launch++) {
+      final _RecordingFailureReporter launchReporter = _RecordingFailureReporter();
+      await BridgeCrashReportService(
+        repository: BridgeCrashRecordRepository(
+          api: BridgeCrashRecordApi.forTesting(recordPath: recordFile.path),
+        ),
+        failureReporter: launchReporter,
+      ).reportPendingCrash();
+      expect(launchReporter.calls, isEmpty);
+    }
+    expect(recordFile.existsSync(), isTrue);
+  }, testOn: "!windows");
+
   test("no record means no report", () async {
     await service.reportPendingCrash();
 

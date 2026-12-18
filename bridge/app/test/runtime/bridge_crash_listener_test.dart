@@ -1,6 +1,6 @@
 import "dart:convert";
 
-import "package:sesori_bridge/src/runtime/bridge_crash_guard.dart";
+import "package:sesori_bridge/src/runtime/bridge_crash_listener.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -13,7 +13,7 @@ void main() {
       "#1      SecretStore.read (package:sesori_bridge/src/secrets/secret_store.dart:88:12)\n",
     );
 
-    final BridgeCrashRecord record = BridgeCrashGuard.recordFor(
+    final BridgeCrashRecord record = BridgeCrashListener.recordFor(
       error: const FormatException("SecretType: sk-live-SECRETPART\n#0 fake (package:leak/leak.dart:1:1)"),
       stackTrace: stackTrace,
       at: at,
@@ -41,7 +41,7 @@ void main() {
       List<String>.generate(BridgeCrashRecord.maxFrames + 10, (index) => "#$index frame").join("\n"),
     );
 
-    final BridgeCrashRecord record = BridgeCrashGuard.recordFor(
+    final BridgeCrashRecord record = BridgeCrashListener.recordFor(
       error: StateError("boom"),
       stackTrace: stackTrace,
       at: DateTime.utc(2026),

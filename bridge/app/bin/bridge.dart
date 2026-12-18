@@ -31,7 +31,7 @@ import 'package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart
 import 'package:sesori_bridge/src/repositories/secret_store_probe_repository.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_dispatch.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_options.dart';
-import 'package:sesori_bridge/src/runtime/bridge_crash_guard.dart';
+import 'package:sesori_bridge/src/runtime/bridge_crash_listener.dart';
 import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
 import 'package:sesori_bridge/src/runtime/bridge_runtime_runner.dart';
 import 'package:sesori_bridge/src/runtime/plugin_cli_options_mapper.dart';
@@ -787,7 +787,7 @@ final BridgeCrashRecordStorage _crashRecordStorage = BridgeCrashRecordStorage();
 
 /// Installed before anything else runs, so every uncaught error is recorded.
 Future<void> main(List<String> args) =>
-    BridgeCrashGuard(storage: _crashRecordStorage, now: DateTime.now).run(body: () => _runCli(args: args));
+    BridgeCrashListener(storage: _crashRecordStorage, now: DateTime.now).run(body: () => _runCli(args: args));
 
 Future<void> _runCli({required List<String> args}) async {
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {

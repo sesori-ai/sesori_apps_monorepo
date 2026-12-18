@@ -6,12 +6,12 @@ import "package:sesori_shared/sesori_shared.dart" show BridgeCrashRecord;
 
 import "../persistence/bridge_crash_record_storage.dart";
 
-/// Ends the process when an error reaches the bridge's root zone, after
-/// leaving a [BridgeCrashRecord] for the desktop supervisor.
+/// Listens for errors that reach the bridge's root zone and ends the process,
+/// after leaving a [BridgeCrashRecord] for the desktop supervisor.
 ///
 /// The record holds the error's runtime type and stack frames only, never the
 /// error's message or `toString()`: those can contain secret-derived text.
-class BridgeCrashGuard({
+class BridgeCrashListener({
   required final BridgeCrashRecordStorage _storage,
   required final DateTime Function() _now,
 }) {
@@ -39,7 +39,9 @@ class BridgeCrashGuard({
         // are usually its fallout while stderr flushes.
         if (_crashing) return;
         _crashing = true;
-        _storage.write(record: recordFor(error: error, stackTrace: stackTrace, at: _now().toUtc()));
+        _storage.write(
+          record: recordFor(error: error, stackTrace: stackTrace, at: _now().toUtc()),
+        );
         unawaited(_exitAfterFlush());
       },
     );

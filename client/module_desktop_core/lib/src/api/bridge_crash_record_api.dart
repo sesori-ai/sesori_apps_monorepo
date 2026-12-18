@@ -26,9 +26,11 @@ class BridgeCrashRecordApi.forTesting({required final String? _recordPath}) {
   this;
 
   /// Takes the record off disk. The file is deleted before it is decoded, so
-  /// any record, readable or not, is handled exactly once. Null when there is
-  /// no record or it could not be read; an unreadable one is logged by error
-  /// type only, since its contents are untrusted.
+  /// any record, readable or not, is handled exactly once; a record that
+  /// cannot be deleted is dropped rather than reported again on every launch.
+  /// Null when there is no record or it could not be read or deleted. A
+  /// decoding failure is logged by error type only, since it can quote the
+  /// record's untrusted contents.
   Future<BridgeCrashRecord?> take() async {
     final String? recordPath = _recordPath;
     if (recordPath == null) return null;
@@ -38,25 +40,30 @@ class BridgeCrashRecordApi.forTesting({required final String? _recordPath}) {
       bytes = await file.readAsBytes();
     } on PathNotFoundException {
       return null;
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
+      // A filesystem error carries the path and OS error, never the contents.
       await _delete(file: file);
-      logw("Dropped an unreadable bridge crash record (${error.runtimeType})");
+      logw("Dropped an unreadable bridge crash record", error, stackTrace);
       return null;
     }
-    await _delete(file: file);
+    if (!await _delete(file: file)) return null;
     try {
       return BridgeCrashRecord.fromJson(jsonDecodeMap(utf8.decode(bytes)));
     } on Object catch (error) {
+      // Decoding errors can quote the record's contents, so only the type.
       logw("Dropped an unreadable bridge crash record (${error.runtimeType})");
       return null;
     }
   }
 
-  static Future<void> _delete({required File file}) async {
+  /// Whether the record is gone.
+  static Future<bool> _delete({required File file}) async {
     try {
       await file.delete();
-    } on Object catch (error) {
-      logw("Failed to delete the bridge crash record (${error.runtimeType})");
+      return true;
+    } on Object catch (error, stackTrace) {
+      logw("Failed to delete the bridge crash record", error, stackTrace);
+      return false;
     }
   }
 }
