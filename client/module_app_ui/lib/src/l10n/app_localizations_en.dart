@@ -4686,7 +4686,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sesoriAiSwitchNote(String name, String harness) {
-    return '$name continues in a new conversation on $harness, with a summary of this one.';
+    return '$name continues in a new conversation on $harness, with this one handed over.';
   }
 
   @override

@@ -155,7 +155,7 @@ void main() {
     expect(calls.loaded, ["codex", "claude"]);
     expect(
       find.text(
-        "Sesori continues in a new conversation on Claude Code, with a summary of this one. Its running turn stops.",
+        "Sesori continues in a new conversation on Claude Code, with this one handed over. Its running turn stops.",
       ),
       findsOneWidget,
     );

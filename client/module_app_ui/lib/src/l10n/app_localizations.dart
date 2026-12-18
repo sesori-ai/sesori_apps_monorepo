@@ -8002,10 +8002,10 @@ abstract class AppLocalizations {
   /// **'{name}\'s AI'**
   String sesoriAiTitle(String name);
 
-  /// AI sheet footer while another harness than the current one is picked. name is the agent's name, or Sesori.
+  /// AI sheet footer while another harness than the current one is picked. Every move hands the earlier conversation over; a summary comes only from some tools, so the note promises none. name is the agent's name, or Sesori.
   ///
   /// In en, this message translates to:
-  /// **'{name} continues in a new conversation on {harness}, with a summary of this one.'**
+  /// **'{name} continues in a new conversation on {harness}, with this one handed over.'**
   String sesoriAiSwitchNote(String name, String harness);
 
   /// Added to sesoriAiSwitchNote while the agent or Sesori is running a turn.
