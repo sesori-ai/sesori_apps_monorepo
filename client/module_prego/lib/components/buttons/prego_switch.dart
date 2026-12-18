@@ -76,6 +76,7 @@ class const PregoSwitch({
 class _PregoSwitchState() extends State<PregoSwitch> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curvedAnimation;
+  bool _isFocused = false;
 
   @override
   void initState() {
@@ -133,51 +134,65 @@ class _PregoSwitchState() extends State<PregoSwitch> with SingleTickerProviderSt
         : colors.alphaBlack10;
     final knobColor = isDisabled ? colors.toggleButtonFgDisabled : colors.fgWhite;
 
+    // Enter and Space switch a focused switch, as they press a focused button.
+    final activate = CallbackAction<Intent>(onInvoke: (_) => isDisabled ? null : _handleTap());
     return Semantics(
       toggled: widget.value,
       enabled: !isDisabled,
       onTap: isDisabled ? null : _handleTap,
-      child: MouseRegion(
-        cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: isDisabled ? null : _handleTap,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedBuilder(
-            animation: _curvedAnimation,
-            builder: (context, child) {
-              final animationValue = _curvedAnimation.value;
-              final trackColor = lerpColorNonNull(trackColorOff, trackColorOn, animationValue);
+      child: FocusableActionDetector(
+        enabled: !isDisabled,
+        onFocusChange: (focused) => setState(() => _isFocused = focused),
+        actions: {ActivateIntent: activate, ButtonActivateIntent: activate},
+        child: MouseRegion(
+          cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: isDisabled ? null : _handleTap,
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedBuilder(
+              animation: _curvedAnimation,
+              builder: (context, child) {
+                final animationValue = _curvedAnimation.value;
+                final trackColor = lerpColorNonNull(trackColorOff, trackColorOn, animationValue);
 
-              // Knob slides from _knobInset to (trackWidth - knobWidth - _knobInset).
-              final knobOffset = _knobInset + animationValue * (trackWidth - knobWidth - _knobInset * 2);
+                // Knob slides from _knobInset to (trackWidth - knobWidth - _knobInset).
+                final knobOffset = _knobInset + animationValue * (trackWidth - knobWidth - _knobInset * 2);
 
-              return SizedBox(
-                width: trackWidth,
-                height: trackHeight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: trackColor,
-                    borderRadius: BorderRadius.circular(PregoRadius.full),
+                return SizedBox(
+                  width: trackWidth,
+                  height: trackHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: trackColor,
+                      borderRadius: BorderRadius.circular(PregoRadius.full),
+                      // The focus ring Prego's buttons draw: a surface gap, then the ring.
+                      boxShadow: _isFocused
+                          ? [
+                              BoxShadow(color: colors.focusRing, blurRadius: 0, spreadRadius: 4),
+                              BoxShadow(color: colors.bgSurface1, blurRadius: 0, spreadRadius: 2),
+                            ]
+                          : null,
+                    ),
+                    child: Stack(
+                      children: [
+                        if (child case final knobWidget?)
+                          PositionedDirectional(
+                            start: knobOffset,
+                            top: _knobInset,
+                            child: knobWidget,
+                          ),
+                      ],
+                    ),
                   ),
-                  child: Stack(
-                    children: [
-                      if (child case final knobWidget?)
-                        PositionedDirectional(
-                          start: knobOffset,
-                          top: _knobInset,
-                          child: knobWidget,
-                        ),
-                    ],
-                  ),
+                );
+              },
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: knobColor,
+                  borderRadius: BorderRadius.circular(PregoRadius.full),
                 ),
-              );
-            },
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: knobColor,
-                borderRadius: BorderRadius.circular(PregoRadius.full),
+                child: SizedBox(width: knobWidth, height: knobHeight),
               ),
-              child: SizedBox(width: knobWidth, height: knobHeight),
             ),
           ),
         ),

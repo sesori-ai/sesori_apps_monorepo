@@ -6,28 +6,39 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../repositories/secrets_repository.dart";
 import "secrets_state.dart";
 
-/// Settings › Secrets: the secrets the bridge keeps, which the user can
-/// remove or stop always allowing. Values never reach the app.
+/// Settings › Secrets: the secrets the bridge keeps, whose run permission
+/// the user can switch and which they can remove. Values never reach the app.
 class SecretsCubit({required final SecretsRepository _repository}) extends Cubit<SecretsState> {
   this : super(const SecretsLoading()) {
     unawaited(refresh());
   }
 
-  /// Bumped by every read and every change, so a list read before a change
-  /// landed never overwrites it.
-  int _generation = 0;
+  /// Bumped by every read, so only the newest read lands.
+  int _reads = 0;
 
-  Future<void> refresh() async {
-    final generation = ++_generation;
+  /// Bumped by every change, so a list read before a change landed never
+  /// overwrites it: that read runs again instead.
+  int _changes = 0;
+
+  /// The newest read, which an overtaken read waits for before it returns.
+  Future<void> _latestRead = Future.value();
+
+  Future<void> refresh() => _latestRead = _read();
+
+  Future<void> _read() async {
+    final read = ++_reads;
+    final changes = _changes;
     final result = await _repository.list();
-    if (isClosed || generation != _generation) return;
+    if (isClosed) return;
+    if (read != _reads) return await _latestRead;
+    if (changes != _changes) return await refresh();
     emit(switch (result) {
       // Rows still being changed stay locked; the change applies on top.
       SecretsLoaded(:final secrets) => SecretsReady(
         secrets: secrets,
         pending: switch (state) {
           SecretsReady(:final pending) => pending,
-          _ => const {},
+          _ => const <String, SecretChange>{},
         },
       ),
       SecretsUnsupported() => const SecretsNeedBridgeUpdate(),
@@ -38,6 +49,7 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
   /// Deletes the secret on the bridge. False when it could not be reached.
   Future<bool> remove({required String secretId}) => _change(
     secretId: secretId,
+    change: SecretChange.removal,
     send: () => _repository.remove(secretId: secretId),
     apply: ({required ready}) => [
       for (final secret in ready.secrets)
@@ -45,29 +57,38 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
     ],
   );
 
-  /// Makes later runs with the secret ask for approval again. False when the
-  /// bridge could not be reached.
-  Future<bool> stopAlwaysAllowing({required String secretId}) => _change(
+  /// Sets whether later runs with the secret go ahead without asking. The
+  /// list shows the new permission once the bridge took it, or after a failed
+  /// try whatever the bridge then holds. False when the change wasn't
+  /// confirmed.
+  Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) => _change(
     secretId: secretId,
-    send: () => _repository.setAlwaysAllowed(secretId: secretId, alwaysAllowed: false),
+    change: SecretChange.permission,
+    send: () => _repository.setAlwaysAllowed(secretId: secretId, alwaysAllowed: alwaysAllowed),
     apply: ({required ready}) => [
-      for (final secret in ready.secrets) secret.id == secretId ? secret.copyWith(alwaysAllowed: false) : secret,
+      for (final secret in ready.secrets)
+        secret.id == secretId ? secret.copyWith(alwaysAllowed: alwaysAllowed) : secret,
     ],
   );
 
   Future<bool> _change({
     required String secretId,
+    required SecretChange change,
     required Future<bool> Function() send,
     required List<SesoriSecretSummary> Function({required SecretsReady ready}) apply,
   }) async {
-    if (state case final SecretsReady ready when !ready.pending.contains(secretId)) {
-      emit(SecretsReady(secrets: ready.secrets, pending: {...ready.pending, secretId}));
+    if (state case final SecretsReady ready when !ready.pending.containsKey(secretId)) {
+      emit(SecretsReady(secrets: ready.secrets, pending: {...ready.pending, secretId: change}));
     } else {
       return false;
     }
-    _generation++;
+    _changes++;
     final sent = await send();
-    _generation++;
+    _changes++;
+    // An unconfirmed change may still have reached the bridge, as when only
+    // its reply was lost: the row stays locked until the list shows what the
+    // bridge holds, not what was asked.
+    if (!sent && !isClosed) await refresh();
     if (isClosed) return sent;
     if (state case final SecretsReady ready) {
       emit(

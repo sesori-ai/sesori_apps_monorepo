@@ -9790,23 +9790,29 @@ abstract class AppLocalizations {
   /// **'Never used'**
   String get settingsSecretsNeverUsed;
 
-  /// Tag on a secret whose runs go ahead without asking for approval.
+  /// Run permission of a secret whose runs go ahead without asking for approval.
   ///
   /// In en, this message translates to:
-  /// **'Always allowed'**
-  String get settingsSecretsAlwaysAllowed;
+  /// **'Always allow'**
+  String get settingsSecretsPermissionAlwaysAllow;
+
+  /// Run permission of a secret whose runs each ask the user for approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask each run'**
+  String get settingsSecretsPermissionAskEachRun;
+
+  /// Accessibility label of the switch that sets a secret's run permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow runs with {title}'**
+  String settingsSecretsAlwaysAllowSwitch(String title);
 
   /// No description provided for @settingsSecretsActions.
   ///
   /// In en, this message translates to:
   /// **'Actions for {title}'**
   String settingsSecretsActions(String title);
-
-  /// No description provided for @settingsSecretsStopAlwaysAllowing.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop always allowing'**
-  String get settingsSecretsStopAlwaysAllowing;
 
   /// No description provided for @settingsSecretsRemove.
   ///
