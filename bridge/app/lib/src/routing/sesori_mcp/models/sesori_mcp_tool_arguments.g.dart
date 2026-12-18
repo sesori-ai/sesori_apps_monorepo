@@ -915,6 +915,21 @@ _RunWithSecretArguments _$RunWithSecretArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'secretId': 'secret_id'});
 
+_SaveSecretFromCommandArguments _$SaveSecretFromCommandArgumentsFromJson(
+  Map json,
+) => $checkedCreate('_SaveSecretFromCommandArguments', json, ($checkedConvert) {
+  $checkKeys(json, allowedKeys: const ['command', 'title', 'retention']);
+  final val = _SaveSecretFromCommandArguments(
+    command: $checkedConvert('command', (v) => v as String),
+    title: $checkedConvert('title', (v) => v as String),
+    retention: $checkedConvert(
+      'retention',
+      (v) => $enumDecode(_$PageSecretRetentionArgumentEnumMap, v),
+    ),
+  );
+  return val;
+});
+
 _ForgetSecretArguments _$ForgetSecretArgumentsFromJson(Map json) =>
     $checkedCreate('_ForgetSecretArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['secret_id']);

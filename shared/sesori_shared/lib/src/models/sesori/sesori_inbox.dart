@@ -369,6 +369,23 @@ sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInb
     required String? sessionTitle,
   }) = SesoriApprovalReplyTokenCommand;
 
+  /// Run [command] in [folder] and save what it prints as a new key secret
+  /// titled [secretTitle], kept for [retention], for the asking session. The
+  /// session learns only the secret's id, title and length. Approve or Deny
+  /// only.
+  const factory secretSave({
+    required String command,
+
+    /// The absolute folder it runs in.
+    required String folder,
+    required String secretTitle,
+    @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required PageSecretRetention retention,
+
+    /// The asking session, and its title; null when it has none.
+    required String sessionId,
+    required String? sessionTitle,
+  }) = SesoriApprovalSecretSave;
+
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxApprovalFromJson(json);
 }
 

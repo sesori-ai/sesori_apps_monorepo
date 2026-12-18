@@ -570,6 +570,18 @@ sealed class RunWithSecretArguments with _$RunWithSecretArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class SaveSecretFromCommandArguments with _$SaveSecretFromCommandArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String command,
+    required String title,
+    required PageSecretRetentionArgument retention,
+  }) = _SaveSecretFromCommandArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$SaveSecretFromCommandArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class ForgetSecretArguments with _$ForgetSecretArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({@JsonKey(name: "secret_id") required String secretId}) = _ForgetSecretArguments;

@@ -40,6 +40,48 @@ enum SecretTool({
       "additionalProperties": false,
     },
   ),
+  saveSecretFromCommand(
+    wireName: "save_secret_from_command",
+    readOnly: false,
+    description:
+        "Save what a shell command prints as a new key secret for this session, without the value ever reaching "
+        "you, the chat or a file, for example sops -d --extract '[\"API_TOKEN\"]' env/prod.env. Use it instead of "
+        "asking the user for a value you can read yourself. The command runs in your session's folder, with nothing "
+        "added to its environment, once the user approves it; there is no Always allow. Its stdout, with outer "
+        "whitespace trimmed, becomes the secret's value, read by run_with_secret as SESORI_SECRET; at most "
+        "${SecretRunService.maxSavedSecretBytes} bytes, and a login can't be saved this way. Returns at once with a "
+        "run id: Sesori then messages this session with the new secret's id, title and length, or with why nothing "
+        "was saved (denied, empty or too long output, a non-zero exit with the start of its stderr, the secret "
+        "hidden in it, or a timeout after ${SecretRunService.timeoutMinutes} minutes). Withdraw a save still "
+        "waiting for approval with withdraw_secret_run. Sesori and its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description":
+              "The command, up to ${SecretRunService.maxCommandLength} characters, that prints only the value on "
+              "stdout.",
+        },
+        "title": {
+          "type": "string",
+          "description":
+              "The secret's title, up to ${SecretRunService.maxSecretTitleLength} characters, as the user sees it "
+              "in Settings › Secrets, for example Prod API token.",
+        },
+        "retention": {
+          "type": "string",
+          "enum": ["ephemeral", "persistent"],
+          "description":
+              "ephemeral: kept 1 day in the bridge's memory and lost when it restarts. persistent: kept in this "
+              "computer's secret store until the user removes it in Settings › Secrets, where the computer offers "
+              "one; the inbox instructions say whether this one does.",
+        },
+      },
+      "required": ["command", "title", "retention"],
+      "additionalProperties": false,
+    },
+  ),
   forgetSecret(
     wireName: "forget_secret",
     readOnly: false,
@@ -61,13 +103,16 @@ enum SecretTool({
     wireName: "withdraw_secret_run",
     readOnly: false,
     description:
-        "Withdraw a run_with_secret request of yours that still waits for the user's approval, by the run id "
-        "run_with_secret gave, so its approval To-do leaves their inbox. Use it for a run you no longer need or "
-        "asked for twice. A run that already started, ended or was answered can't be withdrawn.",
+        "Withdraw a run_with_secret or save_secret_from_command request of yours that still waits for the user's "
+        "approval, by the run id it gave, so its approval To-do leaves their inbox. Use it for a run you no longer "
+        "need or asked for twice. A run that already started, ended or was answered can't be withdrawn.",
     inputSchema: {
       "type": "object",
       "properties": {
-        "run_id": {"type": "string", "description": "The run id run_with_secret gave."},
+        "run_id": {
+          "type": "string",
+          "description": "The run id run_with_secret or save_secret_from_command gave.",
+        },
       },
       "required": ["run_id"],
       "additionalProperties": false,

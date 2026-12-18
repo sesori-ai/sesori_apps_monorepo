@@ -1,3 +1,5 @@
+import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention;
+
 import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/session_notice.dart";
 import "markdown_fence.dart";
@@ -99,6 +101,74 @@ class const SecretRunTextBuilder() {
     summary: "Your command with “$secretTitle” was cancelled.",
     guidance: "Your run_with_secret command ${_fenced(text: command)}\ndid not run: $reason",
   );
+
+  /// The title of a save_secret_from_command approval To-do, shown on its
+  /// card.
+  String saveApprovalTitle({required String secretTitle}) => "Save a command's output as the secret “$secretTitle”";
+
+  /// A save_secret_from_command approval To-do's details, for apps that
+  /// don't know the approval.
+  String saveApprovalDetails({
+    required String secretTitle,
+    required PageSecretRetention retention,
+    required String command,
+    required String folder,
+  }) {
+    final kept = _kept(retention: retention);
+    return [
+      "An agent asks to run this command and save what it prints as your secret “$secretTitle”, $kept:",
+      markdownFenced(text: command),
+      "In $folder",
+      "The agent never sees the output: it gets only the secret's id, title and length.",
+      "Approve or deny it in an updated Sesori app.",
+    ].join("\n\n");
+  }
+
+  SessionNotice saved({
+    required String secretTitle,
+    required String command,
+    required String secretId,
+    required int bytes,
+    required PageSecretRetention retention,
+  }) => _notice(
+    summary: "Saved your command's output as the secret “$secretTitle”.",
+    guidance:
+        "Your save_secret_from_command command ${_fenced(text: command)}\nsucceeded: its output, $bytes bytes, is now "
+        "the secret “$secretTitle” with id $secretId, ${_kept(retention: retention)}. Use it with run_with_secret.",
+  );
+
+  SessionNotice saveDenied({required String secretTitle, required String command}) => _notice(
+    summary: "The user denied saving your command's output as “$secretTitle”.",
+    guidance:
+        "The user denied your save_secret_from_command command ${_fenced(text: command)}\nIt did not run. Don't ask "
+        "again for the same command unless the user tells you to.",
+  );
+
+  /// The save never got an answer, for [reason].
+  SessionNotice saveCancelled({required String secretTitle, required String command, required String reason}) =>
+      _notice(
+        summary: "Saving your command's output as “$secretTitle” was cancelled.",
+        guidance: "Your save_secret_from_command command ${_fenced(text: command)}\ndid not run: $reason",
+      );
+
+  /// The save ran but kept nothing, for [reason].
+  SessionNotice notSaved({required String secretTitle, required String command, required String reason}) => _notice(
+    summary: "Your command's output was not saved as “$secretTitle”.",
+    guidance: "Your save_secret_from_command command ${_fenced(text: command)}\nsaved nothing: $reason",
+  );
+
+  /// Why a save whose command exited [exitCode] saved nothing, with the
+  /// start of its [stderr], already masked.
+  String exitedReason({required int exitCode, required String stderr}) =>
+      "it exited $exitCode. The start of its stderr, with anything like its stdout shown as "
+      "${SecretOutputMasker.hidden}:${_fenced(text: stderr)}";
+
+  static String _kept({required PageSecretRetention retention}) => switch (retention) {
+    PageSecretRetention.persistent =>
+      "kept in this computer's secret store until the user removes it in Settings › Secrets",
+    PageSecretRetention.ephemeral ||
+    PageSecretRetention.unknown => "kept 1 day in the bridge's memory and lost when it restarts",
+  };
 
   SessionNotice _notice({required String summary, required String guidance}) =>
       SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);

@@ -9232,6 +9232,12 @@ abstract class AppLocalizations {
   /// **'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
   String get sesoriApprovalRunsOnce;
 
+  /// Approval detail: what approving a command whose output is saved as a new secret means.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs once on your computer as you, outside the agent\'s own permission checks. What it prints is saved as this secret; the agent gets only the secret\'s id, title and length, never its value.'**
+  String get sesoriApprovalSecretSaveRunsAsYou;
+
   /// Approval detail fact label: what the approved command is for.
   ///
   /// In en, this message translates to:

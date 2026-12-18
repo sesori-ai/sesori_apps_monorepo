@@ -358,6 +358,33 @@ Map<String, dynamic> _$SesoriApprovalReplyTokenCommandToJson(
   'type': instance.$type,
 };
 
+SesoriApprovalSecretSave _$SesoriApprovalSecretSaveFromJson(Map json) =>
+    SesoriApprovalSecretSave(
+      command: json['command'] as String,
+      folder: json['folder'] as String,
+      secretTitle: json['secretTitle'] as String,
+      retention: $enumDecode(
+        _$PageSecretRetentionEnumMap,
+        json['retention'],
+        unknownValue: PageSecretRetention.unknown,
+      ),
+      sessionId: json['sessionId'] as String,
+      sessionTitle: json['sessionTitle'] as String?,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriApprovalSecretSaveToJson(
+  SesoriApprovalSecretSave instance,
+) => <String, dynamic>{
+  'command': instance.command,
+  'folder': instance.folder,
+  'secretTitle': instance.secretTitle,
+  'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
+  'sessionId': instance.sessionId,
+  'sessionTitle': ?instance.sessionTitle,
+  'type': instance.$type,
+};
+
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
     _SesoriInboxTodoMcpSignIn(
       inventory: McpInventoryRequest.fromJson(

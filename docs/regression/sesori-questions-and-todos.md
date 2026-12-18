@@ -216,6 +216,11 @@ provided" instead of the fields. The key field, on phone and desktop:
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
   secret, the user removing the secret, the agent's `forget_secret` or its `withdraw_secret_run` withdraws it. Its
   details never hold the secret.
+- A secret save approval To-do (`save_secret_from_command`; see sesori-mcp.md) works the same way with Approve and
+  Deny only. Its card shows the title "Save a command's output as the secret “<title>”", the command and folder; its
+  sheet adds the From, Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
+  and the agent sees only its id, title and length. An app that predates it shows "Update the Sesori app to answer
+  this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
   received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds

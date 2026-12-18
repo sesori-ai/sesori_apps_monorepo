@@ -3464,6 +3464,8 @@
   "sesoriApprovalRunsAsYou": "Runs on your computer as you, outside the agent's own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.",
   "sesoriApprovalRunsOnce": "It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.",
   "@sesoriApprovalRunsOnce": {"description": "Approval detail: what Approve and Always allow do. Always allow covers every later run with the secret, whoever asks."},
+  "sesoriApprovalSecretSaveRunsAsYou": "Runs once on your computer as you, outside the agent's own permission checks. What it prints is saved as this secret; the agent gets only the secret's id, title and length, never its value.",
+  "@sesoriApprovalSecretSaveRunsAsYou": {"description": "Approval detail: what approving a command whose output is saved as a new secret means."},
   "sesoriApprovalUsedFor": "Used for",
   "@sesoriApprovalUsedFor": {"description": "Approval detail fact label: what the approved command is for."},
   "sesoriApprovalReplyTokenUse": "Posting PR replies with the token's account",
