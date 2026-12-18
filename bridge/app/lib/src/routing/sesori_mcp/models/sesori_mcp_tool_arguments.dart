@@ -258,7 +258,9 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
   factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
 }
 
-/// `model` is `provider/model`; `effort` a variant id of that model.
+/// `model` is `provider/model`; `effort` a variant id of that model;
+/// `account` an added account id of the agent's harness, and
+/// `computer_login` true for the computer's own login instead.
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class SetAgentModelArguments with _$SetAgentModelArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
@@ -267,6 +269,8 @@ sealed class SetAgentModelArguments with _$SetAgentModelArguments {
     required String? model,
     required String? effort,
     required String? harness,
+    required String? account,
+    @JsonKey(name: "computer_login") required bool? computerLogin,
   }) = _SetAgentModelArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentModelArgumentsFromJson(json);

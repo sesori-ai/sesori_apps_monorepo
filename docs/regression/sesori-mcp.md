@@ -38,7 +38,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`), plus each harness's added accounts as `; accounts: Work (account: work), ...`. |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder`, `label` and `account` (an id from `list_harnesses`; without it the agent runs on the computer's login, and an unknown account is refused and creates no agent). |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
-| `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). |
+| `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). With `account` (an added account id of the agent's harness, or of the given harness) or `computer_login: true`, puts the agent on that account or the computer's own login; model and account can be set together or alone. |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
 | `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
@@ -210,6 +210,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the value Sesori's composer writes. The route answers 404 for an unknown or retired agent, and the tool refuses an
   agent caller, another profile's agent and the orchestrator itself (only the user sets Sesori's model or moves it). A
   model the harness reports itself does not replace it (#3263).
+- `set_agent_model` with `account` (an account id of the agent's harness) or `computer_login: true` (the harness's
+  computer login) switches the agent's account through the same path as the app's `POST /agents/:id/account`: its
+  running turn stops, its harness process is released, and its next turn runs on the account in the same session.
+  Model and account can be set together or alone; a model is stored first and the account then switched. Both
+  `account` and `computer_login: true` are an argument error (a blank `account` or `computer_login: false` counts as
+  left out). An account the harness lacks is refused before anything changes, naming the harness's account labels and
+  ids ("That harness has no such account. Its accounts: Work (account: work)."). With another `harness`, `account`
+  names an account of that harness, checked the same way; left out, the moved agent runs on its computer login.
 - `set_agent_model` with another `harness`, and the app's `POST /agents/:id/harness` (body `SetAgentHarnessRequest`,
   answering the moved `SesoriAgentSummary`; `GET /agents` lists the eligible `harnesses`, empty from an older bridge),
   move an agent to a new session on that harness, in its old session's project and folder (its dedicated worktree or
@@ -229,11 +237,12 @@ active Hermes profile has no MCP servers of its own, because a session given one
   its old session wrote as one (`docs/regression/side-questions.md`). Messages to Sesori wait from before its new
   session is stored until that move's notice is sent; an older move's notice, a failed or superseded move, frees
   none of them, and a dropped notice is sent again before they go. The
-  same harness, an ineligible one, a missing model with no harness, or a model or effort the harness lacks are
-  refused (tool failure, or 400; 404 for an unknown agent).
+  same harness, an ineligible one, a missing model with no harness or account, or a model or effort the harness
+  lacks are refused (tool failure, or 400; 404 for an unknown agent).
 - The app's `POST /agents/:id/harness` also moves the orchestrator, the same way; `set_agent_model` never does.
   `SetAgentHarnessRequest.accountId` names an account on the new harness (null or absent: that harness's computer
-  login, as older apps and `set_agent_model` send); one the harness lacks answers 404 before anything stops or moves.
+  login, as older apps send and `set_agent_model` does without `account`); one the harness lacks answers 404 before
+  anything stops or moves.
   An orchestrator move writes the profile's `orchestratorPluginId` and `orchestratorAccountId` (the account the new
   session actually got) in the transaction that stores the new session, so a recreated Sesori keeps them. It keeps
   the orchestrator role on the new session, gets no pending opening notice, and Sesori's move notice ("Sesori moved

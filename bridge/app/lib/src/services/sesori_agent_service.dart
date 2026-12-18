@@ -679,8 +679,12 @@ class SesoriAgentService({
   /// orchestrator's profile runs its next turns on. A [variant] left out runs
   /// the model at its default effort. With a [pluginId] other than its own,
   /// it moves the agent to that harness first, as [changeHarnessForUser]
-  /// does; a [model] left out then runs the harness's default. Without one,
-  /// [model] is required.
+  /// does; a [model] left out then runs the harness's default. An [account]
+  /// puts the agent on the added account `accountId` of its harness, or on
+  /// the computer's own login when that is null, as [setAccountForUser] does;
+  /// left out, the agent keeps its account, or runs on the computer's own
+  /// login after a harness move. Without another harness, [model], [account]
+  /// or both are required.
   /// Says whether the agent [moved] to a new session.
   Future<({SesoriAgent agent, bool moved})> setAgentModel({
     required SesoriToolCaller caller,
@@ -688,17 +692,29 @@ class SesoriAgentService({
     required PromptModel? model,
     required SessionVariant? variant,
     required String? pluginId,
+    required ({String? accountId})? account,
   }) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
     if (pluginId != null && pluginId != agent.pluginId) {
       return (
-        // The orchestrator picks no account, so the agent runs on the computer's own login there.
-        agent: await _changeHarness(agent: agent, pluginId: pluginId, accountId: null, model: model, variant: variant),
+        agent: await _changeHarness(
+          agent: agent,
+          pluginId: pluginId,
+          accountId: account?.accountId,
+          model: model,
+          variant: variant,
+        ),
         moved: true,
       );
     }
-    if (model == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelRequired);
-    await _selectModel(agent: agent, model: model, variant: variant);
+    if (model == null && account == null) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelRequired);
+    }
+    // An unknown account is refused before the model changes.
+    final accountId = account?.accountId;
+    if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
+    if (model != null) await _selectModel(agent: agent, model: model, variant: variant);
+    if (account != null) await setAccountForUser(agentId: agent.id, accountId: account.accountId);
     return (agent: agent, moved: false);
   }
 
