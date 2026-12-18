@@ -55,4 +55,3 @@ flutter:
   generate: true
   assets:
     - assets/images/
-    - assets/images/bkg_webp/

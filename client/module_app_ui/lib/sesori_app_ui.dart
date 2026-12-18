@@ -122,7 +122,6 @@ export "src/widgets/linked_computer_alerts.dart";
 export "src/widgets/markdown_styles.dart";
 export "src/widgets/other_computers_card.dart";
 export "src/widgets/remote_failure_view.dart";
-export "src/widgets/sesori_background_widget.dart";
 export "src/widgets/sesori_logo.dart";
 export "src/widgets/session_launch_failure_alerts.dart";
 export "src/widgets/session_scope.dart";

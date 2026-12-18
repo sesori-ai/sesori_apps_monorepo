@@ -9,6 +9,18 @@ participates.
 
 ## Required Behavior
 
+- The native launch screen on iOS and Android is the Halo field's plain colour
+  (`#F5F7FB` light, `#030407` dark, following the system appearance) with no
+  image or icon, so it hands over to the Flutter splash without a flash.
+- The phone splash and sign-in, and the desktop sign-in's brand panel, sit on
+  the Halo field with Sesori's ring resting, in light and dark. The splash shows
+  "Sesori" and "Your agents, in one conversation"; the phone sign-in shows
+  "Welcome to Sesori", "Your computer's AI, / in your pocket." and says plainly
+  that Sesori runs on the user's Mac, Linux or Windows computer with an AI tool
+  they have, and that they connect it next. Text enters label → headline →
+  body → actions; buttons take taps while still fading in. Reduced motion
+  shows everything in place with the ring and field still, and screen readers
+  skip the ring and field and hear the capitalised lines in plain case.
 - Every sign-in option the build offers reaches an authenticated session; failure
   gives a typed recoverable reason, and leaving the app mid sign-in is not terminal.
 - A browser sign-in waiting for the user can always be cancelled, on the phone
@@ -184,6 +196,12 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   offering it the CLI installers, or a missing or unrecognised bridge kind failing the bridge list instead of
   reading as unknown.
 - Splash doing network work, or routing a valid session to sign-in.
+- The native launch screen showing an image, an icon or a colour other than the
+  field's, or the splash or sign-in showing the 1.x landscape, logo or tagline, the ring or
+  field moving under reduced motion, text entering out of order or replaying on
+  rebuild, or a sign-in button ignoring a tap while it fades in.
+- The splash's retry message overlapping the name or tagline in landscape or at
+  large text sizes, or its Retry out of reach.
 - Startup left on the native splash or the logo with no message, or a Retry
   that repeats the same stalled wait, replays a failure without restarting
   setup, or runs storage migration twice.
@@ -253,4 +271,7 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
 - Bridge registration: `bridge/app/lib/src/auth/machine_id_api.dart`,
   `bridge_registration_repository.dart`, and their tests.
 - Plan: `.plan/completed/desktop-sign-in/PLAN.md` (decisions, approved copy, regression matrix).
+- Halo splash and sign-in: `client/app/lib/features/splash/splash_screen.dart`,
+  `client/app/lib/features/login/login_intro.dart`, `PregoStagger`, and
+  `.plan/active/first-run-halo/PLAN.md` (A2 copy).
 - Historical: `.plan/completed/bridge-ready-onboarding/`

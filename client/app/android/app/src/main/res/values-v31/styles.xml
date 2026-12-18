@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--  Used for Android >= 31  -->
+    <!--  Used for Android >= 31. The AppCompat parent does not map the compat splash attributes to the
+          platform ones, so the platform attributes are set here, or the system shows the launcher icon. -->
     <style name="LaunchTheme" parent="BaseLaunchTheme">
         <item name="android:windowSplashScreenBackground">@color/splash_screen_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/monogram_108</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

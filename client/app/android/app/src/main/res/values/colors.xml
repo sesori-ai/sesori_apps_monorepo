@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_screen_background">#000000</color>
-    <color name="window_background">#000000</color>
+    <!-- The Halo field's plain colour before its shader loads (PregoHaloField), so the
+         launch screen hands over to the Flutter splash without a flash. Dark: values-night. -->
+    <color name="splash_screen_background">#F5F7FB</color>
+    <color name="window_background">#F5F7FB</color>
 </resources>
