@@ -223,10 +223,9 @@ class SesoriAiCubit({
       return const SesoriAiSwitchRefused(refusal: SesoriAiRefusal.loadingModels);
     }
     emit(state.copyWith(switching: true));
-    final outcome = await switchHarness(
-      pluginId: state.pluginId,
-      model: state.targetModel,
-      accountId: state.targetAccountId,
+    final (pluginId, model, accountId) = (state.pluginId, state.targetModel, state.targetAccountId);
+    final outcome = await _writes.writeMove(
+      move: () => switchHarness(pluginId: pluginId, model: model, accountId: accountId),
     );
     if (!isClosed) emit(state.copyWith(switching: false));
     return SesoriAiSwitchEnded(outcome: outcome);

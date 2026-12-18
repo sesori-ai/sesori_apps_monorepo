@@ -73,7 +73,7 @@ class _Fixture() {
   final SesoriAiWrites writes = SesoriAiWrites();
 
   SesoriAiCubit build({bool canSwitch = true, AgentModel? model}) => SesoriAiCubit(
-    current: (pluginId: "codex", model: model ?? _model("a"), accountId: null),
+    current: (pluginId: "codex", model: model ?? _model("a"), accountId: storedAccount),
     writes: writes,
     harnesses: _harnesses,
     loadModels: ({required pluginId}) {
@@ -103,7 +103,10 @@ class _Fixture() {
     switchHarness: canSwitch
         ? ({required pluginId, required model, required accountId}) {
             switches.add((pluginId: pluginId, model: model, accountId: accountId));
-            return (pendingSwitch = Completer<AgentHarnessSwitchOutcome>()).future;
+            return (pendingSwitch = Completer<AgentHarnessSwitchOutcome>()).future.then((outcome) {
+              if (outcome == AgentHarnessSwitchOutcome.done) storedAccount = accountId;
+              return outcome;
+            });
           }
         : null,
   );
@@ -476,5 +479,49 @@ void main() {
       expect((second.state.accountId, second.state.accountPending), (null, false));
       await second.close();
     });
+  }
+
+  for (final reopened in [false, true]) {
+    test(
+      "the reviewer's case${reopened ? ", reopened" : ""}: a move waits for the held model write and drops the "
+      "queued reset, so the destination account stays",
+      () async {
+        final fixture = _Fixture()..storedAccount = "codex-work";
+        // On a named Codex account: model b held, then the computer's login queued behind it.
+        var cubit = fixture.build();
+        await _settle();
+        cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
+        final reset = cubit.pickAccount(accountId: null);
+        await _settle();
+        if (reopened) {
+          await cubit.close();
+          cubit = fixture.build();
+          await _settle();
+        }
+
+        // Moved to Claude on a named account while b is still held.
+        expect(cubit.pickHarness(pluginId: "claude"), isNull);
+        await _settle();
+        await cubit.pickAccount(accountId: "claude-work");
+        final ended = cubit.switchHarness();
+        await _settle();
+        expect(fixture.switches, isEmpty, reason: "the move waits for b's write");
+
+        fixture.pendingSaves[_model("b")]?.complete(true);
+        await _settle();
+        fixture.pendingSwitch?.complete(AgentHarnessSwitchOutcome.done);
+        expect(await ended, isA<SesoriAiSwitchEnded>());
+        await _settle();
+
+        expect(await reset, isA<SesoriAiAccountKept>(), reason: "the queued reset was dropped");
+        expect(fixture.saves, [_model("b")]);
+        expect(fixture.switches, [
+          (pluginId: "claude", model: _model("opus", providerID: "anthropic"), accountId: "claude-work"),
+        ]);
+        expect(fixture.accountSaves, isEmpty, reason: "nothing queued before the move is sent after it");
+        expect(fixture.storedAccount, "claude-work");
+        await cubit.close();
+      },
+    );
   }
 }

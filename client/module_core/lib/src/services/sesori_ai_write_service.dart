@@ -24,10 +24,12 @@ typedef SesoriAiModelWritten = ({bool saved, AgentModel? stored});
 /// write's outcome, null when there was nothing to write.
 typedef SesoriAiAccountWritten = ({String? stored, AgentAccountSwitchOutcome? outcome});
 
-/// One agent's or Sesori's model and account writes, run one at a time so
-/// the newest pick of each field is also the last the computer stores. A
-/// pick made while a write runs waits, replacing an older one of its field;
-/// the replaced pick answers null.
+/// One agent's or Sesori's model and account writes and harness moves, run
+/// one at a time so the newest pick of each field is also the last the
+/// computer stores. A pick made while a write runs waits, replacing an older
+/// one of its field; the replaced pick answers null. A move waits for the
+/// write in flight and drops every pick still waiting, which was made for the
+/// harness it leaves.
 class SesoriAiWrites() {
   /// What the computer runs on, as these writes left it.
   AgentModel? _storedModel;
@@ -45,6 +47,7 @@ class SesoriAiWrites() {
     Completer<SesoriAiAccountWritten?> done,
   })?
   _queuedAccount;
+  Future<void> Function()? _queuedMove;
 
   /// A write is in flight, and the pick it writes.
   bool _writing = false;
@@ -124,11 +127,34 @@ class SesoriAiWrites() {
     return done.future;
   }
 
+  /// Runs [move], a move to another harness, after the write in flight, and
+  /// drops the picks still waiting: they were made for the harness it leaves.
+  Future<T> writeMove<T>({required Future<T> Function() move}) {
+    if (_queuedModel case final dropped?) {
+      _queuedModel = null;
+      dropped.done.complete(null);
+      if (_modelInFlight == null) _settle(waiters: _modelWaiters, value: _storedModel);
+    }
+    if (_queuedAccount case final dropped?) {
+      _queuedAccount = null;
+      dropped.done.complete(null);
+      if (_accountInFlight == null) _settle(waiters: _accountWaiters, value: _storedAccountId);
+    }
+    final done = Completer<T>();
+    _queuedMove = () async => done.complete(await move());
+    unawaited(_drain());
+    return done.future;
+  }
+
   Future<void> _drain() async {
     if (_writing) return;
     _writing = true;
     while (true) {
-      if (_queuedModel case final pick?) {
+      // Picks waiting next to a move were made after it: it goes first.
+      if (_queuedMove case final move?) {
+        _queuedMove = null;
+        await move();
+      } else if (_queuedModel case final pick?) {
         _queuedModel = null;
         _modelInFlight = (model: pick.model);
         final saved = await pick.write(model: pick.model);
