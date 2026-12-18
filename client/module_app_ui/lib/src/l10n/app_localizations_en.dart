@@ -5703,25 +5703,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sesoriFirstRunReadyUses(String plan) {
-    return 'Ready · uses $plan';
-  }
-
-  @override
-  String sesoriFirstRunUses(String plan) {
-    return 'Uses $plan';
-  }
-
-  @override
-  String get sesoriFirstRunClaudePlan => 'your Claude plan';
-
-  @override
-  String get sesoriFirstRunChatGptPlan => 'your ChatGPT plan';
-
-  @override
-  String get sesoriFirstRunFreeModels => 'free models';
-
-  @override
   String get sesoriFirstRunBestTag => 'Best';
 
   @override

@@ -1,3 +1,5 @@
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -54,19 +56,23 @@ Widget _view({
   SesoriFirstRunSetup setup = const SesoriFirstRunSetup.idle(),
   String? computerName = "Studio Mac",
   SesoriOtherToolsPresentation otherTools = SesoriOtherToolsPresentation.sheet,
-}) => MaterialApp(
-  theme: ThemeData(extensions: [PregoDesignSystem.light]),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  supportedLocales: AppLocalizations.supportedLocales,
-  home: Scaffold(
-    body: SesoriFirstRunView(
-      harnesses: harnesses,
-      setup: setup,
-      computerName: computerName,
-      otherTools: otherTools,
-      onUse: ({required pluginId}) => taps.uses.add(pluginId),
-      onOpenHarnessSettings: () => taps.harnessSettings++,
-      onOpenSettings: () => taps.settings++,
+  PregoInteractionMode mode = PregoInteractionMode.touch,
+}) => PregoInteractionScope(
+  mode: mode,
+  child: MaterialApp(
+    theme: ThemeData(extensions: [PregoDesignSystem.light]),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: SesoriFirstRunView(
+        harnesses: harnesses,
+        setup: setup,
+        computerName: computerName,
+        otherTools: otherTools,
+        onUse: ({required pluginId}) => taps.uses.add(pluginId),
+        onOpenHarnessSettings: () => taps.harnessSettings++,
+        onOpenSettings: () => taps.settings++,
+      ),
     ),
   ),
 );
@@ -77,6 +83,34 @@ void _phone(WidgetTester tester) {
     ..physicalSize = const Size(1206, 4200)
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+}
+
+/// A phone screen of [width]×[height] points.
+void _screen(WidgetTester tester, {required double width, required double height}) {
+  tester.view
+    ..physicalSize = Size(width * 3, height * 3)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+/// Checks that the control [finder] finds has a hit area of at least 44 pt
+/// that shows the click cursor, and taps the hit area's corner, outside the
+/// control as drawn.
+Future<void> _expectTapTarget(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  final area = find.ancestor(of: finder, matching: find.byType(MouseRegion)).first;
+  final rect = tester.getRect(area);
+  expect(rect.width, greaterThanOrEqualTo(44), reason: "hit area width of $finder");
+  expect(rect.height, greaterThanOrEqualTo(44), reason: "hit area height of $finder");
+  final corner = rect.topLeft + const Offset(1, 1);
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 1);
+  await mouse.addPointer(location: corner);
+  await tester.pump();
+  expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+  await mouse.removePointer();
+  await tester.tapAt(corner);
+  await tester.pump();
 }
 
 /// Lets springs and fades finish. The ring never settles, so no pumpAndSettle.
@@ -166,7 +200,9 @@ void main() {
     await _settle(tester);
 
     expect(find.text("Claude Code is ready on Studio Mac."), findsOneWidget);
-    expect(find.text("Ready · uses your Claude plan"), findsOneWidget);
+    expect(find.text("Ready"), findsOneWidget);
+    // The bridge reports no plan or account, so the card claims none.
+    expect(find.textContaining("plan"), findsNothing);
     expect(find.text("Free models, no account needed."), findsNothing);
 
     await tester.tap(find.byKey(const Key("sesori-first-run-use-claude")));
@@ -281,5 +317,148 @@ void main() {
 
     expect(find.text("Couldn't start Sesori on Codex. Try again or pick another."), findsOneWidget);
     expect(find.byKey(const Key("sesori-first-run-use-codex")), findsOneWidget);
+  });
+
+  testWidgets("trying again after a failed pick keeps the tool the user picked", (tester) async {
+    _phone(tester);
+    final taps = _Taps();
+    final harnesses = _harnesses(ready: {"claude", "opencode", "cursor"});
+    await tester.pumpWidget(_view(harnesses: harnesses, taps: taps));
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key("sesori-first-run-pick-opencode")));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key("sesori-first-run-use-opencode")));
+
+    await tester.pumpWidget(
+      _view(
+        harnesses: harnesses,
+        taps: taps,
+        setup: const SesoriFirstRunSetup.settingUp(pluginId: "opencode"),
+      ),
+    );
+    await _settle(tester);
+    await tester.pumpWidget(
+      _view(
+        harnesses: harnesses,
+        taps: taps,
+        setup: const SesoriFirstRunSetup.failed(pluginId: "opencode"),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text("Couldn't start Sesori on OpenCode. Try again or pick another."), findsOneWidget);
+    expect(find.text("Use OpenCode"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-first-run-use-opencode")));
+    expect(taps.uses, ["opencode", "opencode"]);
+  });
+
+  testWidgets("many ready tools on a small phone scroll, and the last one can be picked and used", (tester) async {
+    _screen(tester, width: 375, height: 667);
+    final taps = _Taps();
+    final all = {"codex", "cursor", "opencode", "claude", "copilot", "pi", "hermes", "grok"};
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: all),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+
+    final pick = find.byKey(const Key("sesori-first-run-pick-grok"));
+    expect(tester.getRect(pick).top, greaterThan(667), reason: "the last tool starts below the screen");
+    await tester.ensureVisible(pick);
+    await tester.pump();
+    await tester.tap(pick);
+    await tester.pump();
+    final use = find.byKey(const Key("sesori-first-run-use-grok"));
+    await tester.ensureVisible(use);
+    await tester.pump();
+    await tester.tap(use);
+
+    expect(taps.uses, ["grok"]);
+  });
+
+  for (final (width, height, scale) in const [(393.0, 852.0, 1.5), (375.0, 667.0, 2.0)]) {
+    for (final ready in const [
+      <String>{},
+      {"claude"},
+    ]) {
+      testWidgets(
+        "Other options opens without overflow at ${scale}x text on $width×$height with ${ready.length} ready",
+        (tester) async {
+          _screen(tester, width: width, height: height);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpWidget(
+            _view(
+              harnesses: _harnesses(ready: ready),
+              taps: _Taps(),
+            ),
+          );
+          await _settle(tester);
+
+          final trigger = find.byKey(const Key("sesori-first-run-other-options"));
+          await tester.ensureVisible(trigger);
+          await tester.pump();
+          await tester.tap(trigger);
+          await _settle(tester);
+
+          // An overflow fails the test on its own; these show the sheet opened.
+          expect(find.text("Other AI tools"), findsOneWidget);
+          expect(find.text("Sesori sets up any of these on Studio Mac."), findsOneWidget);
+        },
+      );
+    }
+  }
+
+  testWidgets("on the phone, small controls have 44 pt hit areas", (tester) async {
+    _phone(tester);
+    final taps = _Taps();
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude"}, signedOut: {"codex"}),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-open-settings")));
+    expect(taps.settings, 1);
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-use-claude")));
+    expect(taps.uses, ["claude"]);
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+    await _settle(tester);
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-cursor")));
+    await _settle(tester);
+    expect(taps.harnessSettings, 1);
+  });
+
+  testWidgets("on desktop, every control has a 44 pt hit area with the click cursor", (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 960)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final taps = _Taps();
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(),
+        taps: taps,
+        otherTools: SesoriOtherToolsPresentation.menu,
+        mode: PregoInteractionMode.pointer,
+      ),
+    );
+    await _settle(tester);
+
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-set-up-best")));
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-set-up-opencode")));
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-open-settings")));
+    expect((taps.harnessSettings, taps.settings), (2, 1));
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+    await _settle(tester);
+    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-cursor")));
+    await _settle(tester);
+    expect(taps.harnessSettings, 3);
   });
 }

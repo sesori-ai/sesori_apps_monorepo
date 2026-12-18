@@ -9670,36 +9670,6 @@ abstract class AppLocalizations {
   /// **'Free models · {status}'**
   String sesoriFirstRunFreeModelsStatus(String status);
 
-  /// Under a ready AI tool; plan says what it runs on, such as your Claude plan.
-  ///
-  /// In en, this message translates to:
-  /// **'Ready · uses {plan}'**
-  String sesoriFirstRunReadyUses(String plan);
-
-  /// No description provided for @sesoriFirstRunUses.
-  ///
-  /// In en, this message translates to:
-  /// **'Uses {plan}'**
-  String sesoriFirstRunUses(String plan);
-
-  /// No description provided for @sesoriFirstRunClaudePlan.
-  ///
-  /// In en, this message translates to:
-  /// **'your Claude plan'**
-  String get sesoriFirstRunClaudePlan;
-
-  /// No description provided for @sesoriFirstRunChatGptPlan.
-  ///
-  /// In en, this message translates to:
-  /// **'your ChatGPT plan'**
-  String get sesoriFirstRunChatGptPlan;
-
-  /// No description provided for @sesoriFirstRunFreeModels.
-  ///
-  /// In en, this message translates to:
-  /// **'free models'**
-  String get sesoriFirstRunFreeModels;
-
   /// No description provided for @sesoriFirstRunBestTag.
   ///
   /// In en, this message translates to:
