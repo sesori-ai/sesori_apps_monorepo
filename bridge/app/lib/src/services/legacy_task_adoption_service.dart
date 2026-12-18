@@ -177,6 +177,7 @@ class LegacyTaskAdoptionService({
       enabled: task.enabled && !asked && !commandLost,
       nextDueAt: _nextDueAt(task: task, now: now),
       needsReassignment: true,
+      secretId: null,
       now: now,
     );
     await _tasks.delete(taskId: task.id);

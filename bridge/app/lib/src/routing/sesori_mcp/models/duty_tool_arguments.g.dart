@@ -25,6 +25,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'item_summary',
         'item_details',
         'item_subtasks',
+        'secret_id',
       ],
     );
     final val = _CreateDutyArguments(
@@ -52,6 +53,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'item_subtasks',
         (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
       ),
+      secretId: $checkedConvert('secret_id', (v) => v as String?),
     );
     return val;
   },
@@ -62,6 +64,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
     'itemSummary': 'item_summary',
     'itemDetails': 'item_details',
     'itemSubtasks': 'item_subtasks',
+    'secretId': 'secret_id',
   },
 );
 
@@ -86,6 +89,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'item_details',
         'item_subtasks',
         'enabled',
+        'secret_id',
       ],
     );
     final val = _UpdateDutyArguments(
@@ -115,6 +119,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
         (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
       ),
       enabled: $checkedConvert('enabled', (v) => v as bool?),
+      secretId: $checkedConvert('secret_id', (v) => v as String?),
     );
     return val;
   },
@@ -126,6 +131,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
     'itemSummary': 'item_summary',
     'itemDetails': 'item_details',
     'itemSubtasks': 'item_subtasks',
+    'secretId': 'secret_id',
   },
 );
 

@@ -2382,6 +2382,7 @@ void main() {
     nextDueAt: null,
     needsReassignment: false,
     now: DateTime.utc(2026, 12, 8, 8),
+    secretId: null,
   );
 
   test("merge_agent refuses an unknown or retired agent, the same agent twice and a paused target", () async {
@@ -2736,6 +2737,7 @@ void main() {
       nextDueAt: null,
       needsReassignment: false,
       now: DateTime.utc(2026, 12, 8, 8),
+      secretId: null,
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -3445,6 +3447,7 @@ void main() {
       nextDueAt: null,
       needsReassignment: false,
       now: DateTime.utc(2026, 12, 8, 8),
+      secretId: null,
     );
 
     SesoriSkill skill({required String id, required SesoriSkillAudience audience}) => SesoriSkill(

@@ -15,6 +15,41 @@ class const SecretRunTextBuilder() {
     "Approve or deny it in an updated Sesori app.",
   ].join("\n\n");
 
+  /// The title of a script duty's approval To-do. Apps show it on the
+  /// approval's card, which shows no details, so it names the duty and how
+  /// often it runs: the user is to know the request comes back.
+  String dutyApprovalTitle({required String dutyName, required int everyMinutes, required String secretTitle}) =>
+      "Duty “$dutyName”, runs every ${interval(minutes: everyMinutes)}: run its script with “$secretTitle”";
+
+  /// A script duty's approval To-do's details, for apps that don't know the
+  /// approval.
+  String dutyApprovalDetails({
+    required String dutyName,
+    required int everyMinutes,
+    required String secretTitle,
+    required String script,
+    required String folder,
+  }) {
+    final duty = "Duty “$dutyName”, runs every ${interval(minutes: everyMinutes)}";
+    return [
+      "$duty, asks to run its script with your secret “$secretTitle”:",
+      markdownFenced(text: script),
+      "In $folder",
+      "Approve lets this one run use the secret, and the next run asks again; Always allow lets every run use it.",
+      "Approve or deny it in an updated Sesori app.",
+    ].join("\n\n");
+  }
+
+  /// [minutes] as words: "minute", "15 minutes", "hour", "2 hours", "day".
+  static String interval({required int minutes}) => switch (minutes) {
+    1 => "minute",
+    60 => "hour",
+    1440 => "day",
+    _ when minutes % 1440 == 0 => "${minutes ~/ 1440} days",
+    _ when minutes % 60 == 0 => "${minutes ~/ 60} hours",
+    _ => "$minutes minutes",
+  };
+
   /// The answer to an agent that uses, or asks again for, the persistent
   /// secret [secretTitle] while this computer's secret store did not open on
   /// this start.

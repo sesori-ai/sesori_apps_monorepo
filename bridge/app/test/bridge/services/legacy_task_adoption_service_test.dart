@@ -571,6 +571,7 @@ void main() {
     nextDueAt: DateTime.utc(2026, 12, 8, 7),
     needsReassignment: false,
     now: at,
+    secretId: null,
   );
 
   test("a task an earlier build turned off is adopted again, off, as nothing links it to a duty", () async {
@@ -752,6 +753,7 @@ class _FailingSecondCreate({required super.dao}) extends DutyRepository {
     required bool enabled,
     required DateTime? nextDueAt,
     required bool needsReassignment,
+    required String? secretId,
     required DateTime now,
   }) {
     if (++_creates == 2) throw StateError("disk full");
@@ -766,6 +768,7 @@ class _FailingSecondCreate({required super.dao}) extends DutyRepository {
       enabled: enabled,
       nextDueAt: nextDueAt,
       needsReassignment: needsReassignment,
+      secretId: secretId,
       now: now,
     );
   }

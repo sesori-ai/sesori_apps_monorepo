@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CreateDutyArguments {
 
- String get name; String? get category; List<String>? get projects; String? get owner; TaskSchedule? get schedule;@JsonKey(name: "time_zone") String? get timeZone; String? get script;@JsonKey(name: "every_minutes") int? get everyMinutes;@JsonKey(name: "item_name") String? get itemName;@JsonKey(name: "item_summary") String? get itemSummary;@JsonKey(name: "item_details") String? get itemDetails;@JsonKey(name: "item_subtasks") List<String>? get itemSubtasks;
+ String get name; String? get category; List<String>? get projects; String? get owner; TaskSchedule? get schedule;@JsonKey(name: "time_zone") String? get timeZone; String? get script;@JsonKey(name: "every_minutes") int? get everyMinutes;@JsonKey(name: "item_name") String? get itemName;@JsonKey(name: "item_summary") String? get itemSummary;@JsonKey(name: "item_details") String? get itemDetails;@JsonKey(name: "item_subtasks") List<String>? get itemSubtasks;@JsonKey(name: "secret_id") String? get secretId;
 
 
 
@@ -25,7 +25,7 @@ mixin _$CreateDutyArguments {
 @override
 String toString() {
   final _this = this as CreateDutyArguments;
-  return 'CreateDutyArguments(name: ${_this.name}, category: ${_this.category}, projects: ${_this.projects}, owner: ${_this.owner}, schedule: ${_this.schedule}, timeZone: ${_this.timeZone}, script: ${_this.script}, everyMinutes: ${_this.everyMinutes}, itemName: ${_this.itemName}, itemSummary: ${_this.itemSummary}, itemDetails: ${_this.itemDetails}, itemSubtasks: ${_this.itemSubtasks})';
+  return 'CreateDutyArguments(name: ${_this.name}, category: ${_this.category}, projects: ${_this.projects}, owner: ${_this.owner}, schedule: ${_this.schedule}, timeZone: ${_this.timeZone}, script: ${_this.script}, everyMinutes: ${_this.everyMinutes}, itemName: ${_this.itemName}, itemSummary: ${_this.itemSummary}, itemDetails: ${_this.itemDetails}, itemSubtasks: ${_this.itemSubtasks}, secretId: ${_this.secretId})';
 }
 
 
@@ -39,7 +39,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _CreateDutyArguments implements CreateDutyArguments {
-  const _CreateDutyArguments({required this.name, required this.category, required  List<String>? projects, required this.owner, required this.schedule, @JsonKey(name: "time_zone") required this.timeZone, required this.script, @JsonKey(name: "every_minutes") required this.everyMinutes, @JsonKey(name: "item_name") required this.itemName, @JsonKey(name: "item_summary") required this.itemSummary, @JsonKey(name: "item_details") required this.itemDetails, @JsonKey(name: "item_subtasks") required  List<String>? itemSubtasks}): _projects = projects,_itemSubtasks = itemSubtasks;
+  const _CreateDutyArguments({required this.name, required this.category, required  List<String>? projects, required this.owner, required this.schedule, @JsonKey(name: "time_zone") required this.timeZone, required this.script, @JsonKey(name: "every_minutes") required this.everyMinutes, @JsonKey(name: "item_name") required this.itemName, @JsonKey(name: "item_summary") required this.itemSummary, @JsonKey(name: "item_details") required this.itemDetails, @JsonKey(name: "item_subtasks") required  List<String>? itemSubtasks, @JsonKey(name: "secret_id") required this.secretId}): _projects = projects,_itemSubtasks = itemSubtasks;
   factory _CreateDutyArguments.fromJson(Map<String, dynamic> json) => _$CreateDutyArgumentsFromJson(json);
 
 @override final  String name;
@@ -70,6 +70,7 @@ class _CreateDutyArguments implements CreateDutyArguments {
   return EqualUnmodifiableListView(value);
 }
 
+@override@JsonKey(name: "secret_id") final  String? secretId;
 
 
 
@@ -78,7 +79,7 @@ class _CreateDutyArguments implements CreateDutyArguments {
 
 @override
 String toString() {
-    return 'CreateDutyArguments(name: $name, category: $category, projects: $projects, owner: $owner, schedule: $schedule, timeZone: $timeZone, script: $script, everyMinutes: $everyMinutes, itemName: $itemName, itemSummary: $itemSummary, itemDetails: $itemDetails, itemSubtasks: $itemSubtasks)';
+    return 'CreateDutyArguments(name: $name, category: $category, projects: $projects, owner: $owner, schedule: $schedule, timeZone: $timeZone, script: $script, everyMinutes: $everyMinutes, itemName: $itemName, itemSummary: $itemSummary, itemDetails: $itemDetails, itemSubtasks: $itemSubtasks, secretId: $secretId)';
 }
 
 
@@ -91,7 +92,7 @@ String toString() {
 /// @nodoc
 mixin _$UpdateDutyArguments {
 
-@JsonKey(name: "duty_id") String get dutyId; String? get name; String? get category; List<String>? get projects; String? get owner; TaskSchedule? get schedule;@JsonKey(name: "time_zone") String? get timeZone; String? get script;@JsonKey(name: "every_minutes") int? get everyMinutes;@JsonKey(name: "item_name") String? get itemName;@JsonKey(name: "item_summary") String? get itemSummary;@JsonKey(name: "item_details") String? get itemDetails;@JsonKey(name: "item_subtasks") List<String>? get itemSubtasks; bool? get enabled;
+@JsonKey(name: "duty_id") String get dutyId; String? get name; String? get category; List<String>? get projects; String? get owner; TaskSchedule? get schedule;@JsonKey(name: "time_zone") String? get timeZone; String? get script;@JsonKey(name: "every_minutes") int? get everyMinutes;@JsonKey(name: "item_name") String? get itemName;@JsonKey(name: "item_summary") String? get itemSummary;@JsonKey(name: "item_details") String? get itemDetails;@JsonKey(name: "item_subtasks") List<String>? get itemSubtasks; bool? get enabled;@JsonKey(name: "secret_id") String? get secretId;
 
 
 
@@ -100,7 +101,7 @@ mixin _$UpdateDutyArguments {
 @override
 String toString() {
   final _this = this as UpdateDutyArguments;
-  return 'UpdateDutyArguments(dutyId: ${_this.dutyId}, name: ${_this.name}, category: ${_this.category}, projects: ${_this.projects}, owner: ${_this.owner}, schedule: ${_this.schedule}, timeZone: ${_this.timeZone}, script: ${_this.script}, everyMinutes: ${_this.everyMinutes}, itemName: ${_this.itemName}, itemSummary: ${_this.itemSummary}, itemDetails: ${_this.itemDetails}, itemSubtasks: ${_this.itemSubtasks}, enabled: ${_this.enabled})';
+  return 'UpdateDutyArguments(dutyId: ${_this.dutyId}, name: ${_this.name}, category: ${_this.category}, projects: ${_this.projects}, owner: ${_this.owner}, schedule: ${_this.schedule}, timeZone: ${_this.timeZone}, script: ${_this.script}, everyMinutes: ${_this.everyMinutes}, itemName: ${_this.itemName}, itemSummary: ${_this.itemSummary}, itemDetails: ${_this.itemDetails}, itemSubtasks: ${_this.itemSubtasks}, enabled: ${_this.enabled}, secretId: ${_this.secretId})';
 }
 
 
@@ -114,7 +115,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _UpdateDutyArguments implements UpdateDutyArguments {
-  const _UpdateDutyArguments({@JsonKey(name: "duty_id") required this.dutyId, required this.name, required this.category, required  List<String>? projects, required this.owner, required this.schedule, @JsonKey(name: "time_zone") required this.timeZone, required this.script, @JsonKey(name: "every_minutes") required this.everyMinutes, @JsonKey(name: "item_name") required this.itemName, @JsonKey(name: "item_summary") required this.itemSummary, @JsonKey(name: "item_details") required this.itemDetails, @JsonKey(name: "item_subtasks") required  List<String>? itemSubtasks, required this.enabled}): _projects = projects,_itemSubtasks = itemSubtasks;
+  const _UpdateDutyArguments({@JsonKey(name: "duty_id") required this.dutyId, required this.name, required this.category, required  List<String>? projects, required this.owner, required this.schedule, @JsonKey(name: "time_zone") required this.timeZone, required this.script, @JsonKey(name: "every_minutes") required this.everyMinutes, @JsonKey(name: "item_name") required this.itemName, @JsonKey(name: "item_summary") required this.itemSummary, @JsonKey(name: "item_details") required this.itemDetails, @JsonKey(name: "item_subtasks") required  List<String>? itemSubtasks, required this.enabled, @JsonKey(name: "secret_id") required this.secretId}): _projects = projects,_itemSubtasks = itemSubtasks;
   factory _UpdateDutyArguments.fromJson(Map<String, dynamic> json) => _$UpdateDutyArgumentsFromJson(json);
 
 @override@JsonKey(name: "duty_id") final  String dutyId;
@@ -147,6 +148,7 @@ class _UpdateDutyArguments implements UpdateDutyArguments {
 }
 
 @override final  bool? enabled;
+@override@JsonKey(name: "secret_id") final  String? secretId;
 
 
 
@@ -155,7 +157,7 @@ class _UpdateDutyArguments implements UpdateDutyArguments {
 
 @override
 String toString() {
-    return 'UpdateDutyArguments(dutyId: $dutyId, name: $name, category: $category, projects: $projects, owner: $owner, schedule: $schedule, timeZone: $timeZone, script: $script, everyMinutes: $everyMinutes, itemName: $itemName, itemSummary: $itemSummary, itemDetails: $itemDetails, itemSubtasks: $itemSubtasks, enabled: $enabled)';
+    return 'UpdateDutyArguments(dutyId: $dutyId, name: $name, category: $category, projects: $projects, owner: $owner, schedule: $schedule, timeZone: $timeZone, script: $script, everyMinutes: $everyMinutes, itemName: $itemName, itemSummary: $itemSummary, itemDetails: $itemDetails, itemSubtasks: $itemSubtasks, enabled: $enabled, secretId: $secretId)';
 }
 
 

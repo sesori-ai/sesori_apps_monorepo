@@ -63,6 +63,26 @@ final class const SecretRunStarted() extends SecretRunStart;
 /// which withdraw_secret_run takes while it waits.
 final class const SecretRunWaiting({required final String runId}) extends SecretRunStart;
 
+/// The user's answer to the approval a script duty asked for a run with its
+/// secret.
+enum DutySecretDecision() {
+  /// Run this once with the secret; the next run asks again.
+  approve,
+
+  /// The secret is now always allowed, so this run and every later one go
+  /// ahead.
+  alwaysAllow,
+  deny,
+
+  /// The approval left the inbox unanswered, as when the user removed the
+  /// secret.
+  withdrawn,
+}
+
+/// A script duty's approval waiting for the user: its To-do's id, and the
+/// user's answer once given.
+typedef DutySecretAsk = ({String todoId, Future<DutySecretDecision> decision});
+
 /// Runs commands with a secret for the sessions that received it, once the
 /// user approves each run or always allows the secret. Each run's result,
 /// with every form of the secret masked, or the user's denial goes to the
@@ -92,6 +112,8 @@ class SecretRunService({
 
   /// The runs waiting for the user, by their approval To-do's id. Held only
   /// in memory, like the secrets: [start] withdraws what a restart left.
+  /// A script duty's run waits here too, so the user's answer, a withdrawal
+  /// or the secret's removal reach it the same way.
   final Map<String, _Run> _waiting = <String, _Run>{};
 
   /// Characters a command may not hold: controls but tab and newline, bidi
@@ -107,6 +129,8 @@ class SecretRunService({
   Future<void> start() async {
     try {
       for (final todo in await _inbox.openApprovals()) {
+        // Filed by this bridge, as a script duty may before this runs.
+        if (_waiting.containsKey(todo.id)) continue;
         if (todo.kind case TodoApproval(
           approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command, :final retention),
         )) {
@@ -154,7 +178,7 @@ class SecretRunService({
     final session =
         await _sessions.getStoredSession(sessionId: caller.sessionId) ??
         (throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone));
-    final run = _Run(
+    final run = _CommandRun(
       secretId: secretId,
       secretTitle: secret.title,
       sessionId: caller.sessionId,
@@ -187,10 +211,20 @@ class SecretRunService({
   }
 
   /// The user's [decision] on the secret run approval To-do [todoId]: its
-  /// command runs, or its session hears the denial.
+  /// command runs, or its session hears the denial; a script duty's run
+  /// hears it from [askForDuty].
   void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) {
-    final run = _waiting.remove(todoId);
-    if (run == null) return;
+    switch (_waiting.remove(todoId)) {
+      case null:
+        return;
+      case final _DutyRun run:
+        unawaited(_answerDuty(run: run, decision: decision));
+      case final _CommandRun run:
+        _answerCommand(run: run, decision: decision);
+    }
+  }
+
+  void _answerCommand({required _CommandRun run, required SesoriApprovalDecision decision}) {
     switch (decision) {
       // The inbox never accepts an unknown decision.
       case SesoriApprovalDecision.unknown:
@@ -208,10 +242,76 @@ class SecretRunService({
     }
   }
 
+  /// Asks the user to approve one run of [script], the script of the duty
+  /// [dutyName] that runs every [everyMinutes] minutes in [owner]'s
+  /// [folder], with [secret]: the same approval To-do and push as
+  /// run_with_secret, naming the duty and how often it runs. The answer
+  /// comes on the returned future, Always allow saved before it.
+  Future<DutySecretAsk> askForDuty({
+    required SesoriAgent owner,
+    required StoredSecret secret,
+    required String dutyName,
+    required int everyMinutes,
+    required String script,
+    required String folder,
+  }) async {
+    final todo = await _inbox.fileApproval(
+      asker: owner,
+      title: _builder.dutyApprovalTitle(dutyName: dutyName, everyMinutes: everyMinutes, secretTitle: secret.title),
+      details: _builder.dutyApprovalDetails(
+        dutyName: dutyName,
+        everyMinutes: everyMinutes,
+        secretTitle: secret.title,
+        script: script,
+        folder: folder,
+      ),
+      approval: SesoriInboxApproval.secretRun(
+        command: script,
+        folder: folder,
+        secretId: secret.id,
+        secretTitle: secret.title,
+        form: secret.value.form,
+        retention: secret.retention,
+        sessionId: owner.sessionId,
+        sessionTitle: await _sessions.getSessionTitle(sessionId: owner.sessionId),
+      ),
+    );
+    final run = _DutyRun(secretId: secret.id, decision: Completer<DutySecretDecision>());
+    _waiting[todo.id] = run;
+    await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
+    return (todoId: todo.id, decision: run.decision.future);
+  }
+
+  /// Withdraws the approval To-do [todoId] a script duty asked for before a
+  /// restart, which took its waiting run; the duty asks again when next due.
+  Future<void> withdrawDutyApproval({required String todoId}) async {
+    await _inbox.withdrawApproval(todoId: todoId, reason: "The bridge restarted.");
+  }
+
+  /// Hands the user's [decision] to the duty waiting in [run], once an
+  /// Always allow is saved. Never throws.
+  Future<void> _answerDuty({required _DutyRun run, required SesoriApprovalDecision decision}) async {
+    final answer = switch (decision) {
+      SesoriApprovalDecision.approve => DutySecretDecision.approve,
+      SesoriApprovalDecision.alwaysAllow => DutySecretDecision.alwaysAllow,
+      SesoriApprovalDecision.deny => DutySecretDecision.deny,
+      // The inbox never accepts an unknown decision; the duty asks again.
+      SesoriApprovalDecision.unknown => DutySecretDecision.withdrawn,
+    };
+    if (answer == DutySecretDecision.alwaysAllow) {
+      await _save(
+        secretId: run.secretId,
+        write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
+      );
+      Log.i("The user always allows secret ${run.secretId}");
+    }
+    run.decision.complete(answer);
+  }
+
   /// Saves that the user always allows [run]'s secret, then runs it, so the
   /// next run, which may come as soon as this one ends, needs no approval.
   /// Never throws.
-  Future<void> _alwaysAllowAndStart({required _Run run}) async {
+  Future<void> _alwaysAllowAndStart({required _CommandRun run}) async {
     await _save(
       secretId: run.secretId,
       write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
@@ -244,7 +344,9 @@ class SecretRunService({
   /// waits for the user's approval, so its To-do leaves the inbox. The
   /// caller learns it from its tool result.
   Future<void> withdraw({required SesoriToolCaller caller, required String runId}) async {
-    if (_waiting[runId]?.sessionId != caller.sessionId) {
+    if (_waiting[runId] case _CommandRun(:final sessionId) when sessionId == caller.sessionId) {
+    } else {
+      // A duty's run is no session's to withdraw.
       throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
     }
     final withdrawn = await _withdrawWaiting(
@@ -330,7 +432,9 @@ class SecretRunService({
   /// The ids of the runs of [secretId] still waiting for the user.
   List<String> _waitingRunIds({required String secretId}) => [
     for (final MapEntry(:key, :value) in _waiting.entries)
-      if (value.secretId == secretId) key,
+      if (value case _CommandRun(secretId: final runSecretId) || _DutyRun(secretId: final runSecretId)
+          when runSecretId == secretId)
+        key,
   ];
 
   /// Withdraws the waiting runs [runIds] and tells their sessions, except
@@ -350,7 +454,8 @@ class SecretRunService({
       if (!await _inbox.withdrawApproval(todoId: id, reason: reason)) continue;
       withdrawn++;
       final run = _waiting.remove(id);
-      if (run != null && run.sessionId != callerSessionId) {
+      if (run is _DutyRun) run.decision.complete(DutySecretDecision.withdrawn);
+      if (run is _CommandRun && run.sessionId != callerSessionId) {
         _notify(
           sessionId: run.sessionId,
           notice: _builder.cancelled(
@@ -377,7 +482,7 @@ class SecretRunService({
 
   /// Runs [run] in the background. Never throws, so a failure can't end the
   /// bridge.
-  Future<void> _start({required _Run run}) async {
+  Future<void> _start({required _CommandRun run}) async {
     try {
       await _run(run: run);
     } on Object catch (error, stackTrace) {
@@ -398,7 +503,7 @@ class SecretRunService({
     }
   }
 
-  Future<void> _run({required _Run run}) async {
+  Future<void> _run({required _CommandRun run}) async {
     final secret = _secrets.find(id: run.secretId);
     if (secret == null) {
       _notify(
@@ -418,13 +523,7 @@ class SecretRunService({
     final result = await _commands.run(
       command: run.command,
       workingDirectory: run.folder,
-      environment: switch (secret.value) {
-        SecretKeyValue(:final key) => {"SESORI_SECRET": key},
-        SecretLoginValue(:final username, :final password) => {
-          "SESORI_USERNAME": username,
-          "SESORI_PASSWORD": password,
-        },
-      },
+      environment: secret.value.environment,
       timeout: timeout,
       captureLimit: outputLimit,
       stop: _stop.future,
@@ -469,10 +568,19 @@ class SecretRunService({
   }
 }
 
-final class const _Run({
+/// A run waiting for the user's approval: a run_with_secret command, or a
+/// script duty's run.
+sealed class const _Run();
+
+final class const _CommandRun({
   required final String secretId,
   required final String secretTitle,
   required final String sessionId,
   required final String command,
   required final String folder,
-});
+}) extends _Run;
+
+/// A script duty's run with [secretId], whose owner learns the answer from
+/// [decision].
+final class const _DutyRun({required final String secretId, required final Completer<DutySecretDecision> decision})
+    extends _Run;

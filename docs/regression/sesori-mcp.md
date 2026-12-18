@@ -504,6 +504,24 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the caller's session to approve everything, or `create_duty`/`update_duty` refuse it; each run first checks
   that the owner's session still approves everything, and a run it stops counts as a failure ("Could not start:
   its owner's session no longer approves everything"), so Sesori hears of it.
+- A script duty can run with a saved secret: `create_duty` and `update_duty` take an optional `secret_id`, refused on
+  a scheduled duty, for a secret the owner's session did not receive, for a session-only (ephemeral) secret ("kept
+  only until the bridge restarts") and while the secret store is locked. Only the id is stored (`sesori_duties`
+  columns `secret_id`, `secret_todo_id`, `secret_denied`, schema 58). `update_duty` with `secret_id: "none"` takes it
+  away; turning the duty into a scheduled one drops it; a change of owner checks it again. `list_duties` shows
+  "runs with secret <id>". After the approve-everything check, each run checks the secret: removed fails the run as
+  "Could not start: the secret is gone…", a locked store as "…the secret store is locked…", both counting toward
+  the failure notice. When the user always allows the secret, the script runs with `SESORI_SECRET` (a key) or
+  `SESORI_USERNAME`/`SESORI_PASSWORD` (a login) added to its `SESORI_DUTY_*` environment and the secret is marked
+  used. Otherwise the run does not run: it files one secret-run approval To-do (the same card and push as
+  `run_with_secret`; title "Duty “<name>”, runs every <interval>: run its script with “<secret>”", the details naming
+  the duty and its interval too). While it is open, due runs are skipped quietly: no second To-do, no failure.
+  Approve runs that one run now with the secret, and the next due run asks again; Always allow saves the secret as
+  always allowed, then runs, and later runs go straight through; Deny tells the owner's session once ("The user denied
+  duty “<name>” a run with its secret.") and no run asks or runs until `update_duty` changes its script or secret.
+  The secret is masked as `[secret hidden]` in the fired output and the failure notice's last lines; it is never
+  logged or stored. The user removing the secret withdraws a waiting To-do, and the duty stops waiting. A restart
+  withdraws a duty's waiting To-do quietly before the `run_with_secret` ones; the duty asks again when next due.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
   (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
   soonest first, as `{dutyId, at}` in UTC milliseconds. A script duty's cadence is `script{everyMinutes}` and it

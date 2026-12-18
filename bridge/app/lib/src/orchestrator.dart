@@ -1250,21 +1250,12 @@ class Orchestrator({
       autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
+      secrets: secretService,
       clock: clock,
     );
     final dutyStateRepository = DutyStateRepository(
       files: const FilesystemApi(),
       directoryOf: sesoriDutyStateDirectory,
-    );
-    final dutyScriptService = DutyScriptService(
-      duties: dutyService,
-      agents: _sesoriAgents,
-      sessions: sessionRepository,
-      states: dutyStateRepository,
-      commands: scheduledCommandService,
-      notices: sessionNoticeService,
-      autoApproval: permissionAutoApprovalService,
-      network: networkReachability,
     );
     final agentWorktreeRepository = AgentWorktreeRepository(
       dao: SesoriAgentWorktreeDao(database: _database),
@@ -1281,17 +1272,6 @@ class Orchestrator({
       agentWorktrees: agentWorktreeRepository,
       calculator: const AgentWorktreeCleanupCalculator(),
       clock: clock,
-    );
-    final scheduledTaskTimer = ScheduledTaskTimerListener(
-      service: scheduledTaskRunService,
-      duties: dutyService,
-      scripts: dutyScriptService,
-      worktrees: AgentWorktreeCleanupService(
-        agentWorktrees: agentWorktreeRepository,
-        agents: _sesoriAgents,
-        worktrees: agentWorktreeService,
-        clock: clock,
-      ),
     );
     final inboxService = InboxService(
       agents: _sesoriAgents,
@@ -1331,6 +1311,29 @@ class Orchestrator({
       agents: _sesoriAgents,
       sessions: sessionRepository,
       notices: sessionNoticeService,
+    );
+    final dutyScriptService = DutyScriptService(
+      duties: dutyService,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      states: dutyStateRepository,
+      commands: scheduledCommandService,
+      notices: sessionNoticeService,
+      autoApproval: permissionAutoApprovalService,
+      network: networkReachability,
+      secrets: secretService,
+      secretRuns: secretRunService,
+    );
+    final scheduledTaskTimer = ScheduledTaskTimerListener(
+      service: scheduledTaskRunService,
+      duties: dutyService,
+      scripts: dutyScriptService,
+      worktrees: AgentWorktreeCleanupService(
+        agentWorktrees: agentWorktreeRepository,
+        agents: _sesoriAgents,
+        worktrees: agentWorktreeService,
+        clock: clock,
+      ),
     );
     final issueReportService = IssueReportService(
       agents: _sesoriAgents,
@@ -2181,8 +2184,9 @@ class OrchestratorSession._({
     _toolApprovalSettlementListener.start();
     unawaited(_toolApprovalFilingListener.start());
     // Withdraws the secret run approvals an earlier bridge left: their
-    // secrets went with it.
-    unawaited(_secretRunService.start());
+    // secrets went with it. The duties' go first, quietly, as each duty asks
+    // again when next due.
+    unawaited(_dutyScriptService.start().then((_) => _secretRunService.start()));
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(

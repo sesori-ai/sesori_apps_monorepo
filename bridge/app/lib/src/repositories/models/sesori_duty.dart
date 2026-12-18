@@ -29,6 +29,18 @@ final class const SesoriDuty({
   /// has fired.
   required final DateTime? nextDueAt,
   required final bool needsReassignment,
+
+  /// The persistent secret a script duty's script runs with, by id; only
+  /// the id is stored. Null for no secret, and always for a scheduled duty.
+  required final String? secretId,
+
+  /// The open To-do asking the user to approve a run with [secretId]; runs
+  /// that come due while it is open are skipped.
+  required final String? secretTodoId,
+
+  /// Whether the user denied a run with [secretId]: no run asks again until
+  /// the script or the secret changes.
+  required final bool secretDenied,
   required final DateTime createdAt,
   required final DateTime updatedAt,
 });
@@ -96,7 +108,15 @@ final class const DutyEdit({
   required final String? itemDetails,
   required final List<String>? itemSubtasks,
   required final bool? enabled,
+  required final DutySecretEdit? secret,
 });
+
+/// How an edit changes a script duty's secret.
+sealed class const DutySecretEdit();
+
+final class const DutySecretSet({required final String secretId}) extends DutySecretEdit;
+
+final class const DutySecretCleared() extends DutySecretEdit;
 
 /// How an edit changes a duty's cadence; a null field keeps its value. A
 /// duty turned from one kind to the other needs every field of the new kind.

@@ -19,6 +19,7 @@ import "learning_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
+import "secret_service.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
 
@@ -68,10 +69,25 @@ enum DutyRefusal() {
 
   /// A script written by a session that does not approve everything.
   scriptNeedsApproveEverything,
+
+  /// A secret given to a duty that has no script to run with it.
+  secretNeedsScript,
+
+  /// The duty owner's session received no secret of that id.
+  unknownSecret,
+
+  /// The secret is kept only for this bridge's run, so a duty can't keep
+  /// using it.
+  secretNotPersistent,
+
+  /// The secret is kept, but this computer's secret store did not open on
+  /// this start.
+  secretStoreLocked,
 }
 
-/// A script duty whose script is to run now for [owner], in its folder.
-typedef DueScript = ({SesoriDuty duty, SesoriAgent owner, String script});
+/// A script duty whose script, run every [everyMinutes] minutes, is to run
+/// now for [owner], in its folder.
+typedef DueScript = ({SesoriDuty duty, SesoriAgent owner, String script, int everyMinutes});
 
 /// What a fire did to its owner's list.
 enum DutyItemChange() {
@@ -125,6 +141,7 @@ class DutyService({
   required final PermissionAutoApprovalService _autoApproval,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final ScheduledCommandService _commands,
+  required final SecretService _secrets,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 200;
@@ -143,7 +160,9 @@ class DutyService({
   bool _disposing = false;
 
   /// Creates a duty of the calling orchestrator's profile, given to [owner].
-  /// Without [projects], it targets an agent owner's project, or none.
+  /// Without [projects], it targets an agent owner's project, or none. A
+  /// script duty's script may run with the persistent secret [secretId],
+  /// which the owner's session received.
   Future<SesoriDuty> createDuty({
     required SesoriToolCaller caller,
     required String name,
@@ -152,6 +171,7 @@ class DutyService({
     required DutyOwner owner,
     required DutyCadence cadence,
     required WorkTemplate template,
+    required String? secretId,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final checkedName = _name(text: name);
@@ -160,6 +180,10 @@ class DutyService({
     final checkedCadence = _checkedCadence(cadence: cadence);
     if (checkedCadence is DutyCadenceScript) await _checkMayScript(caller: caller);
     final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
+    if (secretId != null) {
+      if (checkedCadence is! DutyCadenceScript) throw const DutyRefusedException(reason: DutyRefusal.secretNeedsScript);
+      await _checkSecret(profileId: orchestrator.profileId, ownerAgentId: ownerAgentId, secretId: secretId);
+    }
     final checkedProjects = switch ((projects, ownerAgentId)) {
       (final given?, _) => await _checkedProjects(profileId: orchestrator.profileId, projects: given),
       (null, final agentId?) => switch (await _agents.agentById(agentId: agentId)) {
@@ -180,6 +204,7 @@ class DutyService({
       enabled: true,
       nextDueAt: _firstDueAt(cadence: checkedCadence, now: now),
       needsReassignment: false,
+      secretId: secretId,
       now: now,
     );
   }
@@ -187,7 +212,9 @@ class DutyService({
   /// Applies [edit] to the duty [dutyId]. The orchestrator edits any duty of
   /// its profile and alone gives one to another owner; an agent edits the
   /// duties it owns. A new schedule, time zone, script, interval or enabling
-  /// starts the duty over from now.
+  /// starts the duty over from now. A new script or secret asks the user
+  /// again for a run with the secret, even after a denial; turning a duty
+  /// into a scheduled one drops its secret.
   Future<SesoriDuty> updateDuty({
     required SesoriToolCaller caller,
     required String dutyId,
@@ -218,6 +245,21 @@ class DutyService({
         final rescheduled = edited != null;
         final cadence = edited ?? current.cadence;
         final enabled = edit.enabled ?? current.enabled;
+        final secretId = switch (edit.secret) {
+          null => cadence is DutyCadenceScript ? current.secretId : null,
+          DutySecretCleared() => null,
+          DutySecretSet(:final secretId) when cadence is DutyCadenceScript => secretId,
+          DutySecretSet() => throw const DutyRefusedException(reason: DutyRefusal.secretNeedsScript),
+        };
+        if (secretId != null && (edit.secret is DutySecretSet || ownerAgentId != current.ownerAgentId)) {
+          await _checkSecret(profileId: current.profileId, ownerAgentId: ownerAgentId, secretId: secretId);
+        }
+        final scriptChanged = switch ((current.cadence, cadence)) {
+          (DutyCadenceScript(script: final before), DutyCadenceScript(script: final after)) => before != after,
+          _ => true,
+        };
+        // The user answered for this script with this secret only.
+        final rearmed = scriptChanged || secretId != current.secretId;
         final now = _now();
         final DateTime? nextDueAt;
         if (!enabled) {
@@ -248,6 +290,9 @@ class DutyService({
           enabled: enabled,
           nextDueAt: nextDueAt,
           needsReassignment: current.needsReassignment,
+          secretId: secretId,
+          secretTodoId: rearmed ? null : current.secretTodoId,
+          secretDenied: !rearmed && current.secretDenied,
           createdAt: current.createdAt,
           updatedAt: now,
         );
@@ -371,13 +416,43 @@ class DutyService({
               dutyId: duty.id,
               nextDueAt: now.add(Duration(minutes: everyMinutes)),
             );
-            taken.add((duty: duty, owner: owner, script: script));
+            taken.add((duty: duty, owner: owner, script: script, everyMinutes: everyMinutes));
           }
         }
         return taken;
       },
     );
   }
+
+  /// The script duty [dutyId] to run now, out of turn, with its owner; null
+  /// when it was deleted, turned off or given a schedule meanwhile, or its
+  /// profile has no orchestrator.
+  Future<DueScript?> scriptToRunNow({required String dutyId}) async {
+    final duty = await _duties.get(dutyId: dutyId);
+    if (duty == null || !duty.enabled) return null;
+    if (duty.cadence case DutyCadenceScript(:final script, :final everyMinutes)) {
+      final owner = await _owner(duty: duty);
+      if (owner == null) return null;
+      return (duty: duty, owner: owner, script: script, everyMinutes: everyMinutes);
+    }
+    return null;
+  }
+
+  /// Records that the script duty [dutyId] waits on the approval To-do
+  /// [todoId] for a run with its secret.
+  Future<void> secretAsked({required String dutyId, required String todoId}) =>
+      _duties.setSecretTodo(dutyId: dutyId, todoId: todoId);
+
+  /// Records that the approval To-do [todoId] of the duty [dutyId] was
+  /// answered or withdrawn, [denied] or not. False, recording nothing, when
+  /// the duty no longer waits on it: it was deleted, or an edit changed its
+  /// script or secret meanwhile, so the answer is for a run that no longer
+  /// fits it.
+  Future<bool> secretAnswered({required String dutyId, required String todoId, required bool denied}) =>
+      _duties.settleSecretTodo(dutyId: dutyId, todoId: todoId, denied: denied);
+
+  /// The duties that waited on an approval To-do when the bridge stopped.
+  Future<List<SesoriDuty>> waitingOnSecret() => _duties.waitingOnSecretTodo();
 
   /// Makes the script duties [dutyIds] due now, so the next pass runs their
   /// scripts, as after runs that failed offline. Skips a duty deleted, turned
@@ -734,6 +809,32 @@ class DutyService({
     if (!await _autoApproval.isYolo(sessionId: caller.sessionId)) {
       throw const DutyRefusedException(reason: DutyRefusal.scriptNeedsApproveEverything);
     }
+  }
+
+  /// Refuses [secretId] unless the session of the duty's owner, the agent
+  /// [ownerAgentId] or else [profileId]'s orchestrator, received it and it
+  /// is persistent: the run_with_secret rule, plus outliving this bridge's
+  /// run as a duty does.
+  Future<void> _checkSecret({
+    required String profileId,
+    required String? ownerAgentId,
+    required String secretId,
+  }) async {
+    final owner = switch (ownerAgentId) {
+      final agentId? => await _agents.agentById(agentId: agentId),
+      null => await _agents.orchestratorOf(profileId: profileId),
+    };
+    final sessionId = owner?.sessionId;
+    if (_secrets.find(id: secretId) case final secret? when secret.receiverSessionIds.contains(sessionId)) {
+      if (secret.retention != PageSecretRetention.persistent) {
+        throw const DutyRefusedException(reason: DutyRefusal.secretNotPersistent);
+      }
+      return;
+    }
+    if (_secrets.findLocked(id: secretId) case final locked? when locked.receiverSessionIds.contains(sessionId)) {
+      throw const DutyRefusedException(reason: DutyRefusal.secretStoreLocked);
+    }
+    throw const DutyRefusedException(reason: DutyRefusal.unknownSecret);
   }
 
   /// [cadence] checked, with its script trimmed.

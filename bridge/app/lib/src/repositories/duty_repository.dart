@@ -28,6 +28,7 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     required bool enabled,
     required DateTime? nextDueAt,
     required bool needsReassignment,
+    required String? secretId,
     required DateTime now,
   }) async {
     final duty = SesoriDuty(
@@ -42,6 +43,9 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       enabled: enabled,
       nextDueAt: nextDueAt,
       needsReassignment: needsReassignment,
+      secretId: secretId,
+      secretTodoId: null,
+      secretDenied: false,
       createdAt: now,
       updatedAt: now,
     );
@@ -70,6 +74,23 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
   /// Moves the duty [dutyId] on to [nextDueAt], as a fire does.
   Future<void> advance({required String dutyId, required DateTime? nextDueAt}) {
     return _dao.setNextDue(id: dutyId, nextDueAt: nextDueAt?.millisecondsSinceEpoch);
+  }
+
+  /// Records the open approval To-do [todoId] the duty [dutyId] asked the
+  /// user for a run with its secret.
+  Future<void> setSecretTodo({required String dutyId, required String todoId}) =>
+      _dao.setSecretTodo(id: dutyId, todoId: todoId);
+
+  /// Records that the approval To-do [todoId] of the duty [dutyId] is no
+  /// longer open, [denied] or not. Returns false, writing nothing, when the
+  /// duty no longer waits on that To-do: it is gone, or an edit changed its
+  /// script or secret meanwhile.
+  Future<bool> settleSecretTodo({required String dutyId, required String todoId, required bool denied}) =>
+      _dao.settleSecretTodo(id: dutyId, todoId: todoId, denied: denied);
+
+  /// The duties waiting on an approval To-do, as a restart leaves them.
+  Future<List<SesoriDuty>> waitingOnSecretTodo() async {
+    return [for (final row in await _dao.listWithSecretTodo()) _fromRow(row: row)];
   }
 
   /// The duties of every profile that Sesori is still to be told to give an
@@ -127,6 +148,9 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     enabled: duty.enabled,
     nextDueAt: duty.nextDueAt?.millisecondsSinceEpoch,
     needsReassignment: duty.needsReassignment,
+    secretId: duty.secretId,
+    secretTodoId: duty.secretTodoId,
+    secretDenied: duty.secretDenied,
     createdAt: duty.createdAt.millisecondsSinceEpoch,
     updatedAt: duty.updatedAt.millisecondsSinceEpoch,
   );
@@ -152,6 +176,9 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       null => null,
     },
     needsReassignment: row.needsReassignment,
+    secretId: row.secretId,
+    secretTodoId: row.secretTodoId,
+    secretDenied: row.secretDenied,
     createdAt: _utc(milliseconds: row.createdAt),
     updatedAt: _utc(milliseconds: row.updatedAt),
   );
