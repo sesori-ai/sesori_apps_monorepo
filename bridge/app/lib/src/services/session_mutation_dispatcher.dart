@@ -32,9 +32,6 @@ final class const SessionApprovalOverrideUpdated({required super.session}) exten
 
 final class const SessionPinnedUpdated({required super.session}) extends LocalSessionMutation;
 
-/// The session moved to another account of its harness.
-final class const SessionAccountUpdated({required super.session}) extends LocalSessionMutation;
-
 final class const SessionArchived({required super.session}) extends LocalSessionMutation;
 
 /// An edit removed these messages from the session's conversation; each
@@ -101,10 +98,6 @@ class SessionMutationDispatcher({
   }
 
   void sessionArchived({required Session session}) => _mutationsController.add(SessionArchived(session: session));
-
-  /// Announces that [session] now runs on another account of its harness,
-  /// so every surface showing it follows.
-  void accountUpdated({required Session session}) => _mutationsController.add(SessionAccountUpdated(session: session));
 
   void messagesRewound({required Session session, required List<String> removedMessageIds}) =>
       _mutationsController.add(SessionMessagesRewound(session: session, removedMessageIds: removedMessageIds));
