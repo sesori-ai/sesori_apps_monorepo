@@ -4623,9 +4623,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentOpenSession => 'Open session';
 
   @override
-  String get sesoriAgentModel => 'Model and effort';
-
-  @override
   String get sesoriAgentModelDefault => 'Harness default';
 
   @override
@@ -4635,49 +4632,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentModelSetFailed => 'Could not change the model. Reconnect and try again.';
 
   @override
-  String sesoriAgentModelSet(String model) {
-    return 'Runs on $model from its next turn';
-  }
-
-  @override
-  String get sesoriAgentHarness => 'Harness';
-
-  @override
-  String sesoriAgentHarnessIntro(String name) {
-    return '$name moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.';
-  }
-
-  @override
   String sesoriAgentHarnessUnavailable(String harness) {
     return '$harness cannot start now. Check it in Settings > Harnesses.';
   }
 
   @override
-  String sesoriAgentMoveTitle(String name, String harness) {
-    return 'Move $name to $harness?';
-  }
-
-  @override
-  String sesoriAgentMoveBody(String model) {
-    return 'It starts a new conversation there on $model. Its old conversation stays in your sessions.';
-  }
-
-  @override
-  String get sesoriAgentMoveBusy => 'Its running turn will stop.';
-
-  @override
-  String get sesoriAgentMove => 'Move';
-
-  @override
-  String get sesoriAgentMoveCancel => 'Cancel';
-
-  @override
   String sesoriAgentMoved(String name, String harness) {
     return '$name moved to $harness';
   }
-
-  @override
-  String get sesoriAgentMoveFailed => 'Could not move the agent. Reconnect and try again.';
 
   @override
   String sesoriAiTitle(String name) {
@@ -4691,6 +4653,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriAiSwitchTurnStops => 'Its running turn stops.';
+
+  @override
+  String get sesoriAiAccountTurnStops => 'Picking another account stops its running turn first.';
 
   @override
   String sesoriAiSwitch(String harness) {
@@ -4718,6 +4683,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String sesoriAiSwitchLoading(String harness) {
     return 'Loading $harness models…';
   }
+
+  @override
+  String get sesoriAiAgentRetired => 'This agent is retired';
+
+  @override
+  String get sesoriAiOlderBridge => 'Update Sesori on your computer to change this';
 
   @override
   String get sesoriAiSwitchOlderBridge => 'Update Sesori on this computer to switch harnesses.';
@@ -5017,6 +4988,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriAgentRefreshFailed => 'Couldn\'t refresh this agent';
+
+  @override
+  String get sesoriAiLoadFailed => 'Couldn\'t load this agent\'s AI settings. Try again.';
 
   @override
   String get sesoriAgentsRefreshFailed => 'Couldn\'t refresh the agents';

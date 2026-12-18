@@ -368,9 +368,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i913.NewSessionSelectionTracker>(
       () => _i913.NewSessionSelectionTracker(),
     );
-    gh.lazySingleton<_i489.SesoriAiWriteService>(
-      () => _i489.SesoriAiWriteService(),
-    );
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),
     );
@@ -1102,6 +1099,13 @@ extension GetItInjectableX on _i174.GetIt {
         authentication: gh<_i585.McpAuthenticationService>(),
         sessions: gh<_i7.SessionRepository>(),
       ),
+    );
+    gh.lazySingleton<_i489.SesoriAiWriteService>(
+      () => _i489.SesoriAiWriteService(
+        agentsService: gh<_i588.SesoriAgentsService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
       (profileId, pageId) => _i954.InboxQuestionPageSource(

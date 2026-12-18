@@ -1,7 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../repositories/models/agent_account_switch.dart";
-import "../../repositories/models/agent_harness_switch_outcome.dart";
+import "../../repositories/models/agent_harness_switch.dart";
 
 /// Why the AI sheet turned a tap down; the sheet says it.
 enum SesoriAiRefusal() {

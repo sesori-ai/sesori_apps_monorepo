@@ -3,8 +3,10 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -58,6 +60,7 @@ Future<_Calls> _open(
   WidgetTester tester, {
   SesoriAiCurrent current = (pluginId: "codex", model: _astraHigh, accountId: null),
   bool busy = false,
+  ValueStream<bool>? busyChanges,
   bool canSwitch = true,
   Future<AgentHarnessSwitchOutcome> Function() switchOutcome = _done,
   Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
@@ -71,7 +74,35 @@ Future<_Calls> _open(
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final calls = _Calls();
-  final writes = SesoriAiWrites();
+  // One queue for the agent however often the sheet opens.
+  final writes = testAiWrites(
+    read: (sessionId: "sesori-session", pluginId: current.pluginId, model: current.model, accountId: current.accountId),
+    setModel: ({required model}) {
+      calls.models.add(model);
+      return modelOutcome?.call(model: model) ?? Future.value(true);
+    },
+    setAccount: ({required accountId}) {
+      calls.accounts.add(accountId);
+      return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
+    },
+    move: ({required pluginId, required model, required accountId}) async {
+      calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
+      return switch (await switchOutcome()) {
+        AgentHarnessSwitchOutcome.done => AgentHarnessSwitched(
+          agent: SesoriAgentSummary(
+            id: "sesori",
+            name: "Sesori",
+            label: null,
+            pluginId: pluginId,
+            sessionId: "moved",
+            pause: null,
+            retiredAt: null,
+          ),
+        ),
+        final outcome => AgentHarnessSwitchNotDone(outcome: outcome),
+      };
+    },
+  );
   await tester.pumpWidget(
     MaterialApp(
       theme: buildPregoThemeData(brightness: Brightness.light),
@@ -90,29 +121,15 @@ Future<_Calls> _open(
                       context: context,
                       name: "Sesori",
                       harnesses: _harnesses,
-                      current: current,
-                      busy: busy,
+                      opened: writes.shown ?? (current: current, accountPending: false, moving: false),
+                      busy: busyChanges ?? BehaviorSubject.seeded(busy),
                       loadModels: ({required pluginId}) {
                         calls.loaded.add(pluginId);
                         return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
                       },
                       accountsOf: ({required pluginId}) => pluginId == "claude" ? accounts : const [],
-                      setModel: ({required model}) {
-                        calls.models.add(model);
-                        return modelOutcome?.call(model: model) ?? Future.value(true);
-                      },
-                      setAccount: ({required accountId}) {
-                        calls.accounts.add(accountId);
-                        return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
-                      },
-                      // One queue for the agent however often the sheet opens.
                       writes: writes,
-                      switchHarness: canSwitch
-                          ? ({required pluginId, required model, required accountId}) {
-                              calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
-                              return switchOutcome();
-                            }
-                          : null,
+                      canSwitch: canSwitch,
                     ),
                     child: const Text("open"),
                   ),
@@ -149,6 +166,52 @@ void main() {
     expect(calls.models, [const AgentModel(providerID: "openai", modelID: "gpt-astra", variant: "low")]);
     expect(calls.switches, isEmpty);
     expect(find.text("Sesori's AI"), findsNothing);
+  });
+
+  group("the switch footer follows the running turn for the sheet's whole life", () {
+    const note = "Sesori continues in a new conversation on Claude Code, with this one handed over.";
+    const warned = "$note Its running turn stops.";
+
+    // As the agent page passes it: shared from its cubit, dropped once no one listens.
+    ({StreamController<bool> turns, ValueStream<bool> busy}) activity() {
+      final turns = StreamController<bool>.broadcast();
+      return (turns: turns, busy: turns.stream.shareValueSeeded(false));
+    }
+
+    Future<void> pick(WidgetTester tester, String pluginId) async {
+      await tester.tap(find.byKey(Key("sesori-ai-harness-$pluginId")));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("a turn that starts before another harness is picked", (tester) async {
+      final (:turns, :busy) = activity();
+      addTearDown(turns.close);
+      await _open(tester, busyChanges: busy);
+
+      turns.add(true);
+      await tester.pumpAndSettle();
+      await pick(tester, "claude");
+      expect(find.text(warned), findsOneWidget);
+
+      turns.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets("a turn that starts after a round trip back to the current harness", (tester) async {
+      final (:turns, :busy) = activity();
+      addTearDown(turns.close);
+      await _open(tester, busyChanges: busy);
+
+      await pick(tester, "claude");
+      expect(find.text(note), findsOneWidget);
+      await pick(tester, "codex");
+      await pick(tester, "claude");
+
+      turns.add(true);
+      await tester.pumpAndSettle();
+      expect(find.text(warned), findsOneWidget);
+    });
   });
 
   testWidgets("another harness applies nothing on tap and switches with its model, effort and account", (

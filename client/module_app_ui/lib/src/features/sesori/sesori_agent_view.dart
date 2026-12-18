@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -14,10 +15,8 @@ import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
-import "sesori_agent_account_sheet.dart";
-import "sesori_agent_harness_sheet.dart";
-import "sesori_agent_model_sheet.dart";
 import "sesori_agent_parts.dart";
+import "sesori_ai_sheet.dart";
 import "sesori_collapsible_markdown.dart";
 import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
@@ -25,8 +24,9 @@ import "sesori_work_sections.dart";
 
 /// An agent's page, read-only but for Stop, Pause and Resume, cancelling its
 /// wake-ups and removing its worktrees: its work, wake-ups, the pull requests
-/// it watches and its worktrees, and its skills. Its ⋯ menu opens the agent's session, sets its model and effort,
-/// and moves it to another harness. A pull request opens the same detail
+/// it watches and its worktrees, and its skills. The chip under its name opens
+/// the AI sheet, which picks its harness, model, effort and account; its ⋯
+/// menu opens the agent's session. A pull request opens the same detail
 /// card as on Sesori's PRs tab, through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
   super.key,
@@ -40,11 +40,24 @@ class const SesoriAgentView({
 
   /// Opens the agent's session, from the ⋯ menu.
   required final SessionDetailSessionOpener openSession,
+
+  /// The agent's AI sheet write queue, which outlives every sheet.
+  required final SesoriAiWrites aiWrites,
+
+  /// Lists the models harness `pluginId` offers in project `projectId`, as
+  /// the composer's picker lists them, or null when they cannot load.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, openExternalLink: openExternalLink, openSession: openSession),
+    child: _AgentPage(
+      name: name,
+      openExternalLink: openExternalLink,
+      openSession: openSession,
+      aiWrites: aiWrites,
+      loadModels: loadModels,
+    ),
   );
 }
 
@@ -57,6 +70,8 @@ class const _AgentPage({
   required final String? name,
   required final ExternalLinkOpener openExternalLink,
   required final SessionDetailSessionOpener openSession,
+  required final SesoriAiWrites aiWrites,
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
 }) extends StatefulWidget {
   @override
   State<_AgentPage> createState() => _AgentPageState();
@@ -64,6 +79,10 @@ class const _AgentPage({
 
 class _AgentPageState() extends State<_AgentPage> {
   _AgentTab _tab = _AgentTab.work;
+
+  /// Set from an AI chip tap until the sheet it opened is dismissed, so a
+  /// tap meanwhile opens no second sheet.
+  bool _aiShowing = false;
 
   /// A pull to refresh that fails while the page shows says so, and why.
   Future<void> _refresh() async {
@@ -101,79 +120,62 @@ class _AgentPageState() extends State<_AgentPage> {
     presenter.show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
-  /// Opens the composer's model picker for the agent, and sets the model
-  /// and effort picked there.
-  Future<void> _pickModel({required String pluginId, required AgentModel? current}) async {
-    final presenter = PregoPopupAlertPresenter.of(context);
+  /// Opens the AI sheet, or says why a retired agent or an older bridge
+  /// changes nothing.
+  void _tapAi({required AgentDetailLoaded page}) {
     final loc = context.loc;
-    final cubit = context.read<AgentDetailCubit>();
-    final picked = await showSesoriAgentModelSheet(
-      context: context,
-      loadModels: () => cubit.loadModels(pluginId: pluginId),
-      selected: current,
-    );
-    // An explicit pick is stored even when it matches the shown model, which
-    // Sesori may have changed meanwhile.
-    if (picked == null) return;
-    if (await cubit.setModel(model: picked)) {
-      presenter.show(
-        title: loc.sesoriAgentModelSet(sesoriAgentModelText(model: picked)),
-        variant: PregoPopupAlertsNotificationsVariant.success,
-      );
-      return;
+    final reason = switch (page) {
+      AgentDetailLoaded(agent: SesoriAgentSummary(retiredAt: _?)) => loc.sesoriAiAgentRetired,
+      // A bridge that cannot set the model can change nothing the sheet offers.
+      AgentDetailLoaded(canSetModel: false) => loc.sesoriAiOlderBridge,
+      _ => null,
+    };
+    if (reason != null) {
+      return PregoPopupAlertPresenter.of(
+        context,
+      ).show(title: reason, variant: PregoPopupAlertsNotificationsVariant.error);
     }
-    presenter.show(title: loc.sesoriAgentModelSetFailed, variant: PregoPopupAlertsNotificationsVariant.error);
+    unawaited(_openAi(page: page));
   }
 
-  Future<void> _switchAccount({
-    required SesoriAgentSummary agent,
-    required HarnessAccountSummary? account,
-    required List<HarnessAccountSummary> accounts,
-    required String? computerAccountEmail,
-  }) => switchSesoriAccount(
-    context: context,
-    name: agent.name,
-    pluginId: agent.pluginId,
-    accounts: accounts,
-    computerAccountEmail: computerAccountEmail,
-    currentAccountId: account?.id,
-    setAccount: context.read<AgentDetailCubit>().setAccount,
-  );
-
-  /// Moves the agent to the harness picked from [harnesses], on the model
-  /// picked next, or that harness's default when none is, once the user
-  /// confirms.
-  Future<void> _moveHarness({required SesoriAgentSummary agent, required List<SesoriEligibleHarness> harnesses}) async {
-    final presenter = PregoPopupAlertPresenter.of(context);
-    final loc = context.loc;
-    final cubit = context.read<AgentDetailCubit>();
-    final harness = await showSesoriAgentHarnessSheet(context: context, name: agent.name, harnesses: harnesses);
-    if (harness == null || !mounted) return;
-    final model = await showSesoriAgentModelSheet(
-      context: context,
-      loadModels: () => cubit.loadModels(pluginId: harness.pluginId),
-      selected: null,
-    );
-    if (!mounted) return;
-    final confirmed = await showSesoriAgentMoveDialog(
-      context: context,
-      name: agent.name,
-      harness: harness.name,
-      model: model == null ? loc.sesoriAgentModelDefault : sesoriAgentModelText(model: model),
-      busy: switch (cubit.state) {
-        AgentDetailLoaded(:final activity) => activity is! SesoriAgentIdle,
-        _ => false,
-      },
-    );
-    if (confirmed != true) return;
-    if (await cubit.setHarness(pluginId: harness.pluginId, model: model)) {
-      presenter.show(
-        title: loc.sesoriAgentMoved(agent.name, harness.name),
-        variant: PregoPopupAlertsNotificationsVariant.success,
+  /// Opens the AI sheet, the agent's harness, model, effort and account
+  /// picked together, once what the agent runs on is read; or says it could
+  /// not be read. Nothing shows once the page is no longer on top, such as
+  /// after its session opened over it during the read.
+  Future<void> _openAi({required AgentDetailLoaded page}) async {
+    if (_aiShowing) return;
+    _aiShowing = true;
+    try {
+      final presenter = PregoPopupAlertPresenter.of(context);
+      final failed = context.loc.sesoriAiLoadFailed;
+      final cubit = context.read<AgentDetailCubit>();
+      final projectId = page.projectId;
+      final shown = await cubit.readAi();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (shown == null) {
+        return presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+      }
+      await showSesoriAiSheet(
+        context: context,
+        name: page.agent.name,
+        harnesses: page.harnesses,
+        opened: shown,
+        // Follows the agent while the sheet is open: a turn may start meanwhile.
+        busy: cubit.stream
+            .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
+            .shareValueSeeded(switch (cubit.state) {
+              AgentDetailLoaded(:final activity) => activity is! SesoriAgentIdle,
+              _ => false,
+            }),
+        loadModels: ({required pluginId}) => widget.loadModels(projectId: projectId, pluginId: pluginId),
+        accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
+        // A bridge that cannot move the agent lists no harnesses.
+        canSwitch: page.harnesses.isNotEmpty,
+        writes: widget.aiWrites,
       );
-      return;
+    } finally {
+      _aiShowing = false;
     }
-    presenter.show(title: loc.sesoriAgentMoveFailed, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
   @override
@@ -189,124 +191,62 @@ class _AgentPageState() extends State<_AgentPage> {
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       subtitleText: switch (state) {
-        AgentDetailLoaded(:final agent, :final account, :final activity) => [
-          switch (account) {
-            final account? => loc.harnessAccountName(PregoBrandLogo.displayNameFor(agent.pluginId), account.label),
-            null => PregoBrandLogo.displayNameFor(agent.pluginId),
-          },
+        AgentDetailLoaded(:final agent, :final activity) => [
+          PregoBrandLogo.displayNameFor(agent.pluginId),
           sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
         ].join(" · "),
         _ => null,
       },
       actions: switch (state) {
-        AgentDetailLoaded(
-          :final agent,
-          :final activity,
-          :final projectId,
-          :final model,
-          :final canSetModel,
-          :final account,
-          :final accounts,
-          :final computerAccountEmail,
-          :final harnesses,
-        ) =>
-          [
-            if (agent.retiredAt == null) ...[
-              if (activity is! SesoriAgentIdle)
-                PregoButtonsIconGlass(
-                  icon: TablerRegular.player_stop,
-                  semanticLabel: loc.sesoriAgentStop,
-                  onPressed: () => unawaited(_stop()),
-                ),
-              if (agent.pause == null)
-                PregoButtonsIconGlass(
-                  icon: TablerRegular.player_pause,
-                  semanticLabel: loc.sesoriAgentPause,
-                  onPressed: () => unawaited(_setPaused(paused: true)),
-                )
-              else
-                PregoButtonsIconGlass(
-                  icon: TablerRegular.player_play,
-                  semanticLabel: loc.sesoriAgentResume,
-                  onPressed: () => unawaited(_setPaused(paused: false)),
-                ),
-            ],
-            PregoAnchorMenu(
-              key: const Key("sesori-agent-menu"),
-              flat: true,
-              placement: PregoMenuPlacement.belowRightAligned,
-              entriesBuilder: () => [
-                PregoMenuItem(
-                  key: const Key("sesori-agent-open-session"),
-                  title: loc.sesoriAgentOpenSession,
-                  subtitle: null,
-                  isSelected: false,
-                  isEnabled: true,
-                  leadingIcon: TablerRegular.message_circle,
-                  shortcutLabel: null,
-                  onTap: () => widget.openSession(
-                    projectId: projectId,
-                    sessionId: agent.sessionId,
-                    sessionTitle: agent.name,
-                    readOnly: false,
-                  ),
-                ),
-                if (canSetModel && agent.retiredAt == null)
-                  PregoMenuItem(
-                    key: const Key("sesori-agent-model"),
-                    title: loc.sesoriAgentModel,
-                    subtitle: model == null ? loc.sesoriAgentModelDefault : sesoriAgentModelText(model: model),
-                    isSelected: false,
-                    isEnabled: true,
-                    leadingIcon: TablerRegular.cpu,
-                    shortcutLabel: null,
-                    onTap: () => unawaited(_pickModel(pluginId: agent.pluginId, current: model)),
-                  ),
-                if (accounts.isNotEmpty && agent.retiredAt == null)
-                  PregoMenuItem(
-                    key: const Key("sesori-agent-account"),
-                    title: loc.sesoriAgentAccount,
-                    subtitle: sesoriAccountText(loc: loc, pluginId: agent.pluginId, account: account),
-                    isSelected: false,
-                    isEnabled: true,
-                    leadingIcon: TablerRegular.user_circle,
-                    shortcutLabel: null,
-                    onTap: () => unawaited(
-                      _switchAccount(
-                        agent: agent,
-                        account: account,
-                        accounts: accounts,
-                        computerAccountEmail: computerAccountEmail,
-                      ),
-                    ),
-                  ),
-                if (agent.retiredAt == null && harnesses.any((harness) => harness.pluginId != agent.pluginId))
-                  PregoMenuItem(
-                    key: const Key("sesori-agent-harness"),
-                    title: loc.sesoriAgentHarness,
-                    subtitle: PregoBrandLogo.displayNameFor(agent.pluginId),
-                    isSelected: false,
-                    isEnabled: true,
-                    leadingIcon: TablerRegular.arrows_exchange,
-                    shortcutLabel: null,
-                    onTap: () => unawaited(
-                      _moveHarness(
-                        agent: agent,
-                        harnesses: [
-                          for (final harness in harnesses)
-                            if (harness.pluginId != agent.pluginId) harness,
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-              triggerBuilder: (context, openMenu) => PregoButtonsIconGlass(
-                icon: TablerRegular.dots,
-                semanticLabel: loc.sesoriAgentMoreActions,
-                onPressed: openMenu,
+        AgentDetailLoaded(:final agent, :final activity, :final projectId) => [
+          if (agent.retiredAt == null) ...[
+            if (activity is! SesoriAgentIdle)
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_stop,
+                semanticLabel: loc.sesoriAgentStop,
+                onPressed: () => unawaited(_stop()),
               ),
-            ),
+            if (agent.pause == null)
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_pause,
+                semanticLabel: loc.sesoriAgentPause,
+                onPressed: () => unawaited(_setPaused(paused: true)),
+              )
+            else
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_play,
+                semanticLabel: loc.sesoriAgentResume,
+                onPressed: () => unawaited(_setPaused(paused: false)),
+              ),
           ],
+          PregoAnchorMenu(
+            key: const Key("sesori-agent-menu"),
+            flat: true,
+            placement: PregoMenuPlacement.belowRightAligned,
+            entriesBuilder: () => [
+              PregoMenuItem(
+                key: const Key("sesori-agent-open-session"),
+                title: loc.sesoriAgentOpenSession,
+                subtitle: null,
+                isSelected: false,
+                isEnabled: true,
+                leadingIcon: TablerRegular.message_circle,
+                shortcutLabel: null,
+                onTap: () => widget.openSession(
+                  projectId: projectId,
+                  sessionId: agent.sessionId,
+                  sessionTitle: agent.name,
+                  readOnly: false,
+                ),
+              ),
+            ],
+            triggerBuilder: (context, openMenu) => PregoButtonsIconGlass(
+              icon: TablerRegular.dots,
+              semanticLabel: loc.sesoriAgentMoreActions,
+              onPressed: openMenu,
+            ),
+          ),
+        ],
         _ => null,
       },
       onRefresh: _refresh,
@@ -314,32 +254,29 @@ class _AgentPageState() extends State<_AgentPage> {
         AgentDetailLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
         ],
-        AgentDetailLoaded(:final agent, :final account, :final accounts, :final computerAccountEmail) => [
-          if (accounts.isNotEmpty && agent.retiredAt == null)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
-              sliver: SliverToBoxAdapter(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: PregoComposerChip(
-                    key: const Key("sesori-agent-account-chip"),
-                    icon: TablerRegular.user_circle,
-                    label: sesoriAccountText(loc: loc, pluginId: agent.pluginId, account: account),
-                    showLabel: true,
-                    isWarning: false,
-                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
-                    onPressed: () => unawaited(
-                      _switchAccount(
-                        agent: agent,
-                        account: account,
-                        accounts: accounts,
-                        computerAccountEmail: computerAccountEmail,
-                      ),
-                    ),
+        final AgentDetailLoaded page => [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+            sliver: SliverToBoxAdapter(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: PregoComposerChip(
+                  key: const Key("sesori-agent-ai-chip"),
+                  icon: TablerRegular.cpu,
+                  label: sesoriAiText(
+                    loc: loc,
+                    pluginId: page.ai?.pluginId ?? page.agent.pluginId,
+                    model: page.ai?.model,
+                    account: page.account,
                   ),
+                  showLabel: true,
+                  isWarning: false,
+                  surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                  onPressed: () => _tapAi(page: page),
                 ),
               ),
             ),
+          ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(

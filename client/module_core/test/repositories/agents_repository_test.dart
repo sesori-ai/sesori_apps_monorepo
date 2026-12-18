@@ -3,12 +3,15 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/agents_api.dart";
 import "package:sesori_dart_core/src/repositories/agents_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/agent_account_switch.dart";
+import "package:sesori_dart_core/src/repositories/models/agent_harness_switch.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../cubits/agents/sesori_agents_fixtures.dart";
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(Duration.zero));
   late MockRelayHttpApiClient client;
   late AgentsRepository repository;
   setUp(() {
@@ -105,6 +108,54 @@ void main() {
           body: any(named: "body"),
         ),
       ).called(1);
+    });
+  });
+
+  group("setHarness", () {
+    void stub({required ApiResponse<SesoriAgentSummary> response}) {
+      when(
+        () => client.post<SesoriAgentSummary>(
+          any(),
+          fromJson: any(named: "fromJson"),
+          body: any(named: "body"),
+          timeout: any(named: "timeout"),
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    Future<AgentHarnessSwitch> move() =>
+        repository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work");
+
+    Matcher notDone(AgentHarnessSwitchOutcome outcome) =>
+        isA<AgentHarnessSwitchNotDone>().having((result) => result.outcome, "outcome", outcome);
+
+    test("sends the account and answers with the agent on its new session", () async {
+      final moved = agentSummary(id: "seo", pause: null).copyWith(sessionId: "seo-moved");
+      stub(response: ApiResponse.success(moved));
+
+      expect(await move(), isA<AgentHarnessSwitched>().having((result) => result.agent, "agent", moved));
+      verify(
+        () => client.post<SesoriAgentSummary>(
+          "/agents/seo/harness",
+          fromJson: any(named: "fromJson"),
+          body: const SetAgentHarnessRequest(pluginId: "claude", model: null, accountId: "work"),
+          timeout: any(named: "timeout"),
+        ),
+      ).called(1);
+    });
+
+    test("maps the bridge's refusals: 404 missing, 409 refused, 400 unavailable, else failed", () async {
+      for (final (code, outcome) in [
+        (404, AgentHarnessSwitchOutcome.notFound),
+        (409, AgentHarnessSwitchOutcome.refused),
+        (400, AgentHarnessSwitchOutcome.unavailable),
+        (500, AgentHarnessSwitchOutcome.failed),
+      ]) {
+        stub(response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: code, rawErrorString: null)));
+        expect(await move(), notDone(outcome), reason: "$code");
+      }
+      stub(response: ApiResponse.error(GenericError()));
+      expect(await move(), notDone(AgentHarnessSwitchOutcome.failed));
     });
   });
 }

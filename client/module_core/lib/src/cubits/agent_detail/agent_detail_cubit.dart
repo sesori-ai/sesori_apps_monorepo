@@ -9,13 +9,13 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
-import "../../repositories/models/agent_account_switch.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
+import "../../services/sesori_ai_write_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/session_abort_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -34,13 +34,19 @@ class AgentDetailCubit({
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
   required final SessionAbortService _abortService,
+
+  /// Holds what the agent runs on, which the page shows; its own loads never
+  /// read or set that.
+  required final SesoriAiWriteService _aiWriteService,
 }) extends Cubit<AgentDetailState> {
+  late final SesoriAiWrites _ai = _aiWriteService.of(target: _agentId);
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
-  late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
+  late final StreamSubscription<SesoriAiShown> _aiSubscription;
+  late final StreamSubscription<SesoriAgentSummary> _movedSubscription;
 
   /// Follows the added account the agent's session runs on, so its label
   /// shows once the harness snapshots list it.
@@ -69,20 +75,13 @@ class AgentDetailCubit({
   bool _workChangedWhileLoading = false;
   bool _pullRequestsChangedWhileLoading = false;
 
-  /// Set while an account switch awaits the bridge.
-  bool _switchingAccount = false;
-
   /// Bumped by every full load and every cancelled wake-up, so a load that
   /// read the wake-ups before a cancel never brings the cancelled one back.
   int _wakeUpLoads = 0;
 
-  /// Bumped by every full load and every pause or resume, so a load that read
-  /// the agent before the tap never undoes it.
+  /// Bumped by every full load, every pause or resume and every move, so a
+  /// load that read the agent before them never undoes them.
   int _agentLoads = 0;
-
-  /// Bumped by every full load and every model set, so a load that read the
-  /// model before the pick never undoes it.
-  int _modelLoads = 0;
 
   /// Bumped by every load of the worktrees and every remove, so an older
   /// list never replaces a newer one.
@@ -110,8 +109,8 @@ class AgentDetailCubit({
           },
         )
         .listen((_) => unawaited(_loadWork()));
-    // Sesori's set_agent_model, or the agent's composer, changing the model.
-    _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
+    _aiSubscription = _ai.changes.listen(_onAi);
+    _movedSubscription = _ai.moved.listen(_onMoved);
   }
 
   /// Loads the page again, such as after a failed first load. A failed first
@@ -208,81 +207,44 @@ class AgentDetailCubit({
     }
   }
 
-  /// The models the harness [pluginId] offers in the agent's project, as the
-  /// composer's picker lists them, or null when they cannot load.
-  Future<List<ProviderInfo>?> loadModels({required String pluginId}) async {
-    final current = state;
-    if (current is! AgentDetailLoaded) return null;
-    return await _agentsService.loadModels(projectId: current.projectId, pluginId: pluginId);
+  /// What the agent runs on, for an AI chip tap: read first when no read
+  /// has landed yet. Null when it could not be read or the page closed.
+  Future<SesoriAiShown?> readAi() async {
+    if (_ai.shown == null) await _ai.reload();
+    if (isClosed) return null;
+    return _ai.shown;
   }
 
-  /// Moves the agent to a new conversation on the harness [pluginId], on
-  /// [model] or the harness's default, and says whether that took. Its
-  /// running turn stops first; the page then shows its new session.
-  Future<bool> setHarness({required String pluginId, required AgentModel? model}) async {
-    switch (await _agentsService.setHarness(agentId: _agentId, pluginId: pluginId, model: model)) {
-      case SuccessResponse(data: final agent):
-        _agentLoads++;
-        final latest = state;
-        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
-        if (!isClosed) await _load();
-        return true;
-      case ErrorResponse(:final error):
-        logw("Could not move Sesori's agent $_agentId to harness $pluginId", error);
-        return false;
+  void _onAi(SesoriAiShown shown) {
+    if (state case final AgentDetailLoaded loaded) {
+      emit(
+        loaded.copyWith(
+          ai: shown.current,
+          account: _accountOf(ai: shown.current),
+        ),
+      );
     }
   }
 
-  /// Sets the model and effort the agent runs on from its next turn, its
-  /// duties, wake-ups and Sesori's messages included, and says whether that
-  /// took.
-  Future<bool> setModel({required AgentModel model}) async {
-    switch (await _agentsService.setModel(agentId: _agentId, model: model)) {
-      case SuccessResponse(data: final applied):
-        _modelLoads++;
-        final latest = state;
-        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(model: applied));
-        return true;
-      case ErrorResponse(:final error):
-        logw("Could not set the model of Sesori's agent $_agentId", error);
-        return false;
-    }
+  /// After a move the page loads again for the new session, also when one
+  /// still on its way read the old one; until that lands, or when it fails,
+  /// it shows the new session.
+  void _onMoved(SesoriAgentSummary agent) {
+    _agentLoads++;
+    if (state case final AgentDetailLoaded loaded) emit(loaded.copyWith(agent: agent));
+    unawaited(_loadAfterMove());
   }
 
-  /// Puts the agent on its harness's added account [accountId], or on the
-  /// computer's own login when it is null, from its next turn. Its running
-  /// turn stops first. A switch while another one awaits the bridge is not
-  /// sent.
-  Future<AgentAccountSwitchOutcome> setAccount({required String? accountId}) async {
-    if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
-    _switchingAccount = true;
+  HarnessAccountSummary? _accountOf({required SesoriAiCurrent? ai}) => switch (ai) {
+    final ai? => _followAccount(pluginId: ai.pluginId, accountId: ai.accountId),
+    null => null,
+  };
+
+  Future<void> _loadAfterMove() async {
     try {
-      switch (await _agentsService.setAccount(agentId: _agentId, accountId: accountId)) {
-        case AgentAccountSwitched(:final session):
-          final latest = state;
-          if (!isClosed && latest is AgentDetailLoaded) {
-            emit(
-              latest.copyWith(
-                account: _followAccount(pluginId: session.pluginId, accountId: session.accountId),
-              ),
-            );
-          }
-          return AgentAccountSwitchOutcome.done;
-        case AgentAccountSwitchNotDone(:final outcome):
-          return outcome;
-      }
-    } finally {
-      _switchingAccount = false;
-    }
-  }
-
-  void _onPromptDefaults(SseEvent event) {
-    final current = state;
-    if (current is! AgentDetailLoaded) return;
-    if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
-        when sessionID == current.agent.sessionId) {
-      _modelLoads++;
-      emit(current.copyWith(model: promptDefaults.model));
+      await _load();
+    } on Object catch (error, stackTrace) {
+      logw("Could not load Sesori's agent $_agentId after its move", error, stackTrace);
     }
   }
 
@@ -344,7 +306,8 @@ class AgentDetailCubit({
     final workLoad = ++_workLoads;
     final wakeUpLoad = ++_wakeUpLoads;
     final agentLoad = ++_agentLoads;
-    final modelLoad = ++_modelLoads;
+    // What the agent runs on is the AI state's to read, apart from the page.
+    unawaited(_ai.reload());
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -356,12 +319,8 @@ class AgentDetailCubit({
         data: SesoriAgentPageFound(
           :final agent,
           :final projectId,
-          :final pluginId,
-          :final accountId,
-          :final model,
           :final canSetModel,
           :final accounts,
-          :final computerAccountEmail,
           :final harnesses,
           :final work,
           :final wakeUps,
@@ -392,15 +351,11 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
-            account: _followAccount(pluginId: pluginId, accountId: accountId),
+            ai: _ai.shown?.current,
+            account: _accountOf(ai: _ai.shown?.current),
             // A model a newer pick already set keeps showing as it is.
-            model: switch (current) {
-              AgentDetailLoaded(model: final shown) when modelLoad != _modelLoads => shown,
-              _ => model,
-            },
             canSetModel: canSetModel,
             accounts: accounts,
-            computerAccountEmail: computerAccountEmail,
             harnesses: harnesses,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,
@@ -532,7 +487,8 @@ class AgentDetailCubit({
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();
     await _workSubscription.cancel();
-    await _promptDefaultsSubscription.cancel();
+    await _aiSubscription.cancel();
+    await _movedSubscription.cancel();
     await super.close();
   }
 }

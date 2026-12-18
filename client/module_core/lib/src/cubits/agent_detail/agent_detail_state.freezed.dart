@@ -143,35 +143,33 @@ String toString() {
 
 
 class AgentDetailLoaded implements AgentDetailState {
-  const AgentDetailLoaded({required this.agent, required this.projectId, required this.account, required this.model, required this.canSetModel, required  List<HarnessAccountSummary> accounts, required this.computerAccountEmail, required  List<SesoriEligibleHarness> harnesses, required this.activity, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SessionWakeUp> wakeUps, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills, required  List<SesoriAgentWorktree> worktrees}): _accounts = accounts,_harnesses = harnesses,_openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_wakeUps = wakeUps,_pullRequests = pullRequests,_recurring = recurring,_worktrees = worktrees;
+  const AgentDetailLoaded({required this.agent, required this.projectId, required this.ai, required this.account, required this.canSetModel, required  Map<String, List<HarnessAccountSummary>> accounts, required  List<SesoriEligibleHarness> harnesses, required this.activity, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SessionWakeUp> wakeUps, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills, required  List<SesoriAgentWorktree> worktrees}): _accounts = accounts,_harnesses = harnesses,_openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_wakeUps = wakeUps,_pullRequests = pullRequests,_recurring = recurring,_worktrees = worktrees;
   
 
  final  SesoriAgentSummary agent;
 /// The project its session belongs to, which opens the session.
  final  String projectId;
-/// The added account its session runs on; null on the computer's own
-/// login.
+/// What it runs on, as [SesoriAiWriteService] holds it; null until that
+/// is read.
+ final  SesoriAiCurrent? ai;
+/// The added account of [ai] as the harness snapshots list it; null on
+/// the computer's own login and until they list it.
  final  HarnessAccountSummary? account;
-/// The model and effort its next turn runs on, or null when its session
-/// has none stored yet.
- final  AgentModel? model;
-/// Whether the bridge can set [model] from the app.
+/// Whether the bridge can set the model from the app.
  final  bool canSetModel;
-/// The added accounts of its harness it can switch to, beside the
-/// computer's own login; empty when there are none or the bridge cannot
-/// switch it.
- final  List<HarnessAccountSummary> _accounts;
-/// The added accounts of its harness it can switch to, beside the
-/// computer's own login; empty when there are none or the bridge cannot
-/// switch it.
- List<HarnessAccountSummary> get accounts {
-  if (_accounts is EqualUnmodifiableListView) return _accounts;
+/// The added accounts it can run on beside the computer's own login, by
+/// harness plugin id, for its harness and the ones in [harnesses]; empty
+/// when the bridge cannot switch its account.
+ final  Map<String, List<HarnessAccountSummary>> _accounts;
+/// The added accounts it can run on beside the computer's own login, by
+/// harness plugin id, for its harness and the ones in [harnesses]; empty
+/// when the bridge cannot switch its account.
+ Map<String, List<HarnessAccountSummary>> get accounts {
+  if (_accounts is EqualUnmodifiableMapView) return _accounts;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_accounts);
+  return EqualUnmodifiableMapView(_accounts);
 }
 
-/// The email the computer's own login keeps, when its harness says.
- final  String? computerAccountEmail;
 /// The harnesses the agent can move to, its own included; empty from a
 /// bridge that cannot move it.
  final  List<SesoriEligibleHarness> _harnesses;
@@ -263,18 +261,18 @@ $AgentDetailLoadedCopyWith<AgentDetailLoaded> get copyWith => _$AgentDetailLoade
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.account, account) || other.account == account)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&(identical(other.computerAccountEmail, computerAccountEmail) || other.computerAccountEmail == computerAccountEmail)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills)&&const DeepCollectionEquality().equals(other.worktrees, _worktrees));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.ai, ai) || other.ai == ai)&&(identical(other.account, account) || other.account == account)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills)&&const DeepCollectionEquality().equals(other.worktrees, _worktrees));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agent,projectId,account,model,canSetModel,const DeepCollectionEquality().hash(_accounts),computerAccountEmail,const DeepCollectionEquality().hash(_harnesses),activity,const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_wakeUps),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills,const DeepCollectionEquality().hash(_worktrees));
+    return Object.hash(runtimeType,agent,projectId,ai,account,canSetModel,const DeepCollectionEquality().hash(_accounts),const DeepCollectionEquality().hash(_harnesses),activity,const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_wakeUps),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills,const DeepCollectionEquality().hash(_worktrees));
 }
 
 @override
 String toString() {
-    return 'AgentDetailState.loaded(agent: $agent, projectId: $projectId, account: $account, model: $model, canSetModel: $canSetModel, accounts: $accounts, computerAccountEmail: $computerAccountEmail, harnesses: $harnesses, activity: $activity, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills, worktrees: $worktrees)';
+    return 'AgentDetailState.loaded(agent: $agent, projectId: $projectId, ai: $ai, account: $account, canSetModel: $canSetModel, accounts: $accounts, harnesses: $harnesses, activity: $activity, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills, worktrees: $worktrees)';
 }
 
 
@@ -285,11 +283,11 @@ abstract mixin class $AgentDetailLoadedCopyWith<$Res> implements $AgentDetailSta
   factory $AgentDetailLoadedCopyWith(AgentDetailLoaded value, $Res Function(AgentDetailLoaded) _then) = _$AgentDetailLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, String projectId, HarnessAccountSummary? account, AgentModel? model, bool canSetModel, List<HarnessAccountSummary> accounts, String? computerAccountEmail, List<SesoriEligibleHarness> harnesses, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills, List<SesoriAgentWorktree> worktrees
+ SesoriAgentSummary agent, String projectId, SesoriAiCurrent? ai, HarnessAccountSummary? account, bool canSetModel, Map<String, List<HarnessAccountSummary>> accounts, List<SesoriEligibleHarness> harnesses, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills, List<SesoriAgentWorktree> worktrees
 });
 
 
-$SesoriAgentSummaryCopyWith<$Res> get agent;$HarnessAccountSummaryCopyWith<$Res>? get account;$AgentModelCopyWith<$Res>? get model;$SesoriAgentActivityCopyWith<$Res> get activity;$SesoriAgentSkillsCopyWith<$Res> get skills;
+$SesoriAgentSummaryCopyWith<$Res> get agent;$HarnessAccountSummaryCopyWith<$Res>? get account;$SesoriAgentActivityCopyWith<$Res> get activity;$SesoriAgentSkillsCopyWith<$Res> get skills;
 
 }
 /// @nodoc
@@ -302,16 +300,15 @@ class _$AgentDetailLoadedCopyWithImpl<$Res>
 
 /// Create a copy of AgentDetailState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? account = freezed,Object? model = freezed,Object? canSetModel = null,Object? accounts = null,Object? computerAccountEmail = freezed,Object? harnesses = null,Object? activity = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,Object? worktrees = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? ai = freezed,Object? account = freezed,Object? canSetModel = null,Object? accounts = null,Object? harnesses = null,Object? activity = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,Object? worktrees = null,}) {
   return _then(AgentDetailLoaded(
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
-as String,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
-as HarnessAccountSummary?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
-as AgentModel?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
+as String,ai: freezed == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
+as SesoriAiCurrent?,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as HarnessAccountSummary?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
 as bool,accounts: null == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable
-as List<HarnessAccountSummary>,computerAccountEmail: freezed == computerAccountEmail ? _self.computerAccountEmail : computerAccountEmail // ignore: cast_nullable_to_non_nullable
-as String?,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as Map<String, List<HarnessAccountSummary>>,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,activity: null == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
 as SesoriAgentActivity,openItems: null == openItems ? _self._openItems : openItems // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,blockedItems: null == blockedItems ? _self._blockedItems : blockedItems // ignore: cast_nullable_to_non_nullable
@@ -345,18 +342,6 @@ $HarnessAccountSummaryCopyWith<$Res>? get account {
 
   return $HarnessAccountSummaryCopyWith<$Res>(_self.account!, (value) {
     return _then(_self.copyWith(account: value));
-  });
-}/// Create a copy of AgentDetailState
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$AgentModelCopyWith<$Res>? get model {
-    if (_self.model == null) {
-    return null;
-  }
-
-  return $AgentModelCopyWith<$Res>(_self.model!, (value) {
-    return _then(_self.copyWith(model: value));
   });
 }/// Create a copy of AgentDetailState
 /// with the given fields replaced by the non-null parameter values.

@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_mobile/core/sesori_test_mode.dart";
 import "package:sesori_mobile/main.dart" as app;
+import "package:theme_prego/module_prego.dart";
 
 /// Simulator walk through Agents, an agent's page and the Calendar. Needs a
 /// running 2.0 bridge signed in to the same account whose open profile has
@@ -52,6 +53,15 @@ void main() {
       final work = find.byKey(const Key("sesori-agent-work-$_work"));
       await _pumpUntil(tester, () => _shows(work), "the agent's page on its Work tab");
       await _step("agent-work");
+
+      // The chip under its name opens the AI sheet: harnesses, accounts and models.
+      await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+      final aiSheet = find.textContaining(loc.sesoriAiTitle(""));
+      await _pumpUntil(tester, () => _shows(aiSheet) && !_shows(find.byType(PregoActivityIndicator)), "the AI sheet");
+      await _step("agent-ai-sheet");
+      Navigator.of(tester.element(aiSheet)).pop();
+      await _pumpUntil(tester, () => !_shows(aiSheet), "the agent's page again");
+
       final showDone = find.text(loc.sesoriWorkShowDone);
       await tester.ensureVisible(showDone);
       await tester.pump(const Duration(milliseconds: 300));

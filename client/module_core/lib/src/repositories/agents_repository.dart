@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/agents_api.dart";
 import "../logging/logging.dart";
 import "models/agent_account_switch.dart";
+import "models/agent_harness_switch.dart";
 
 /// The connected bridge predates pausing an agent from the app.
 final class SesoriAgentPauseUnavailableException({required final Object innerError}) implements Exception;
@@ -30,13 +31,31 @@ class AgentsRepository({required final AgentsApi _api}) {
   Future<ApiResponse<SessionPromptDefaults>> setModel({required String agentId, required AgentModel model}) =>
       _api.setAgentModel(agentId: agentId, model: model);
 
-  /// Moves [agentId] to a new session on the harness [pluginId], on [model]
-  /// or the harness's default, and answers with the agent as it is now.
-  Future<ApiResponse<SesoriAgentSummary>> setHarness({
+  /// Moves the agent or orchestrator [agentId] to a new session on the
+  /// harness [pluginId], on [model] or the harness's default and its added
+  /// account [accountId] or the computer's own login, and answers with the
+  /// agent as it is now, or why it did not move.
+  Future<AgentHarnessSwitch> setHarness({
     required String agentId,
     required String pluginId,
     required AgentModel? model,
-  }) => _api.setAgentHarness(agentId: agentId, pluginId: pluginId, model: model);
+    required String? accountId,
+  }) async {
+    switch (await _api.setAgentHarness(agentId: agentId, pluginId: pluginId, model: model, accountId: accountId)) {
+      case SuccessResponse(data: final agent):
+        return AgentHarnessSwitched(agent: agent);
+      case ErrorResponse(:final error):
+        logw("Could not move Sesori's agent $agentId to harness $pluginId", error);
+        return AgentHarnessSwitchNotDone(
+          outcome: switch (error) {
+            NonSuccessCodeError(errorCode: 404) => AgentHarnessSwitchOutcome.notFound,
+            NonSuccessCodeError(errorCode: 409) => AgentHarnessSwitchOutcome.refused,
+            NonSuccessCodeError(errorCode: 400) => AgentHarnessSwitchOutcome.unavailable,
+            _ => AgentHarnessSwitchOutcome.failed,
+          },
+        );
+    }
+  }
 
   /// Puts the agent or orchestrator [agentId] on its harness's added account
   /// [accountId], or on the computer's own login when it is null, and answers

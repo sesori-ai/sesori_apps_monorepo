@@ -1,165 +1,345 @@
 import "dart:async";
 
 import "package:injectable/injectable.dart";
+import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/sse_event.dart";
+import "../logging/logging.dart";
 import "../repositories/models/agent_account_switch.dart";
+import "../repositories/models/agent_harness_switch.dart";
+import "sesori_agents_service.dart";
 
-/// Hands out the AI sheet's write queue for each agent or Sesori. The queue
-/// outlives the sheet: a level pick closes it at once, and a pick made after
-/// reopening must still land after the one before.
+/// Holds each agent's AI state, the one every page and AI sheet shows, and
+/// its write queue, which writes through [SesoriAgentsService]. Both outlive
+/// the sheet and the agent's page: a level pick closes the sheet at once, and
+/// a pick made after reopening must still land after the one before.
 @lazySingleton
-class SesoriAiWriteService() {
+class SesoriAiWriteService({
+  required final SesoriAgentsService _agentsService,
+  required final ConnectionService _connectionService,
+}) {
   final Map<String, SesoriAiWrites> _byTarget = {};
 
-  /// The queue for [target], the id of the agent or Sesori the sheet sets up.
-  SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(target, SesoriAiWrites.new);
+  /// Follows Sesori's set_agent_model, or an agent's composer, changing a model.
+  late final StreamSubscription<SseEvent> _promptDefaults;
+
+  this {
+    _promptDefaults = _connectionService.events.listen((event) {
+      if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)) {
+        for (final writes in _byTarget.values) {
+          writes.modelChanged(sessionId: sessionID, model: promptDefaults.model);
+        }
+      }
+    });
+  }
+
+  @disposeMethod
+  Future<void> dispose() => _promptDefaults.cancel();
+
+  /// The AI state and write queue of the agent [target].
+  SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(
+    target,
+    () => SesoriAiWrites(
+      read: () => _agentsService.loadAi(agentId: target),
+      setModel: ({required model}) async {
+        switch (await _agentsService.setModel(agentId: target, model: model)) {
+          case SuccessResponse():
+            return true;
+          case ErrorResponse(:final error):
+            logw("Could not set the model of Sesori's agent $target", error);
+            return false;
+        }
+      },
+      setAccount: ({required accountId}) async =>
+          switch (await _agentsService.setAccount(agentId: target, accountId: accountId)) {
+            AgentAccountSwitched() => AgentAccountSwitchOutcome.done,
+            AgentAccountSwitchNotDone(:final outcome) => outcome,
+          },
+      move: ({required pluginId, required model, required accountId}) =>
+          _agentsService.setHarness(agentId: target, pluginId: pluginId, model: model, accountId: accountId),
+    ),
+  );
 }
 
-/// A model write's end: whether the computer took it, and the model it runs
-/// on now.
-typedef SesoriAiModelWritten = ({bool saved, AgentModel? stored});
+/// What an agent runs on now: its harness, its model and effort (null while
+/// its session has none stored), and its added account (null on the
+/// computer's own login).
+typedef SesoriAiCurrent = ({String pluginId, AgentModel? model, String? accountId});
 
-/// An account write's end: the account the computer runs on now, and the
-/// write's outcome, null when there was nothing to write.
-typedef SesoriAiAccountWritten = ({String? stored, AgentAccountSwitchOutcome? outcome});
+/// Moves an agent to a new conversation on the harness [pluginId], on [model]
+/// (null for the harness's default) and the added account [accountId] (null
+/// for the computer's own login).
+typedef SesoriHarnessSwitch = Future<AgentHarnessSwitch> Function({
+  required String pluginId,
+  required AgentModel? model,
+  required String? accountId,
+});
 
-/// One agent's or Sesori's model and account writes, run one at a time so
-/// the newest pick of each field is also the last the computer stores. A
-/// pick made while a write runs waits, replacing an older one of its field;
-/// the replaced pick answers null.
-class SesoriAiWrites() {
-  /// What the computer runs on, as these writes left it.
-  AgentModel? _storedModel;
-  String? _storedAccountId;
+/// What the AI sheet shows: what the computer runs on, with the picks still
+/// waiting on its harness over it. [accountPending]: an account pick waits or
+/// is being written. [moving]: a move to another harness waits or runs.
+typedef SesoriAiShown = ({SesoriAiCurrent current, bool accountPending, bool moving});
 
-  ({
-    AgentModel model,
-    Future<bool> Function({required AgentModel model}) write,
-    Completer<SesoriAiModelWritten?> done,
-  })?
-  _queuedModel;
-  ({
-    String? accountId,
-    Future<AgentAccountSwitchOutcome> Function({required String? accountId}) write,
-    Completer<SesoriAiAccountWritten?> done,
-  })?
-  _queuedAccount;
+/// What the bridge says an agent runs on: its session and [SesoriAiCurrent].
+typedef SesoriAiRead = ({String sessionId, String pluginId, AgentModel? model, String? accountId});
 
-  /// A write is in flight, and the pick it writes.
-  bool _writing = false;
-  ({AgentModel model})? _modelInFlight;
-  ({String? accountId})? _accountInFlight;
+/// One write waiting in [SesoriAiWrites], made for the harness [pluginId].
+sealed class _Op({required final String pluginId}) {
+  /// Answers the caller without writing anything.
+  void drop();
 
-  /// Callers waiting for a field to have nothing left to write.
-  final List<Completer<AgentModel?>> _modelWaiters = [];
-  final List<Completer<String?>> _accountWaiters = [];
+  /// Answers the caller that the write failed.
+  void fail();
+}
 
-  /// The newest model picked and not yet written, if any: what a sheet
-  /// opened meanwhile shows.
-  ({AgentModel model})? get pendingModel => switch (_queuedModel) {
-    final queued? => (model: queued.model),
-    null => _modelInFlight,
+final class _ModelOp({
+  required super.pluginId,
+  required final AgentModel model,
+  required final Completer<bool?> done,
+}) extends _Op {
+  @override
+  void drop() => done.complete(null);
+
+  @override
+  void fail() => done.complete(false);
+}
+
+final class _AccountOp({
+  required super.pluginId,
+  required final String? accountId,
+  required final Completer<AgentAccountSwitchOutcome?> done,
+}) extends _Op {
+  @override
+  void drop() => done.complete(null);
+
+  @override
+  void fail() => done.complete(AgentAccountSwitchOutcome.failed);
+}
+
+final class _MoveOp({
+  required super.pluginId,
+  required final SesoriAiCurrent to,
+  required final Completer<AgentHarnessSwitchOutcome?> done,
+}) extends _Op {
+  @override
+  void drop() => done.complete(null);
+
+  @override
+  void fail() => done.complete(AgentHarnessSwitchOutcome.failed);
+}
+
+/// One agent's model, account and harness writes, run one at a time in pick
+/// order. Each write is made for the harness the agent ran on when it was
+/// picked; one whose harness the agent left by the time its turn comes is
+/// dropped. A pick replaces an older one of its field still waiting. Every
+/// write answers its caller once, even when it throws: null when it was
+/// dropped, replaced, followed by a newer pick of its field, or had nothing
+/// to write.
+///
+/// It is the one source of the agent's AI state: read from the bridge by
+/// [reload], then changed by the writes the computer takes and by model
+/// changes the bridge reports. A read never lands over a pick or a change
+/// newer than the read.
+class SesoriAiWrites({
+  required final Future<SesoriAiRead?> Function() _read,
+  required final Future<bool> Function({required AgentModel model}) _setModel,
+  required final Future<AgentAccountSwitchOutcome> Function({required String? accountId}) _setAccount,
+  required final SesoriHarnessSwitch _move,
+}) {
+  /// What the computer runs on; null until the first [reload] lands.
+  SesoriAiCurrent? _stored;
+
+  /// The agent's session, whose model changes the bridge reports.
+  String? _sessionId;
+
+  /// Bumped by every pick and every change, so a read begun before one never
+  /// lands over it.
+  int _changes = 0;
+
+  /// The reads begun so far, and the newest one that landed, so a slower
+  /// older read never lands over a newer one.
+  int _readsBegun = 0;
+  int _readLanded = 0;
+
+  /// The writes not yet answered; while [_running], the first one runs.
+  final List<_Op> _ops = [];
+  bool _running = false;
+
+  final StreamController<SesoriAiShown> _shownChanges = StreamController.broadcast(sync: true);
+  // Delivered apart from the write, so nothing a listener does reaches the queue.
+  final StreamController<SesoriAgentSummary> _moved = StreamController.broadcast();
+
+  /// What the agent runs on with the picks still waiting over it; null until
+  /// the first [reload] lands.
+  SesoriAiShown? get shown => switch (_stored) {
+    final stored? => _shownOver(stored: stored),
+    null => null,
   };
 
-  /// The newest account picked and not yet written, if any.
-  ({String? accountId})? get pendingAccount => switch (_queuedAccount) {
-    final queued? => (accountId: queued.accountId),
-    null => _accountInFlight,
-  };
+  /// [shown], after every change.
+  Stream<SesoriAiShown> get changes => _shownChanges.stream;
 
-  /// Whether picking [accountId] changes anything: it differs from the
-  /// newest pending pick, or with none pending, from what the computer runs
-  /// on. [current] is what the caller saw the computer on.
-  bool changesAccount({required String? accountId, required String? current}) => switch (pendingAccount) {
-    final pending? => pending.accountId != accountId,
-    null => current != accountId,
-  };
+  /// The agent's new session, after each move the computer took.
+  Stream<SesoriAgentSummary> get moved => _moved.stream;
 
-  /// The model the computer runs on once no model write is left here;
-  /// [current] when none is.
-  Future<AgentModel?> settledModel({required AgentModel? current}) {
-    if (pendingModel == null) return Future.value(current);
-    final waiter = Completer<AgentModel?>();
-    _modelWaiters.add(waiter);
-    return waiter.future;
+  /// Reads what the agent runs on from the bridge. Nothing changes when a
+  /// pick or a change came after the read began, a write still waits, or a
+  /// read begun later already landed.
+  Future<void> reload() async {
+    final changes = _changes;
+    final begun = ++_readsBegun;
+    final SesoriAiRead? read;
+    try {
+      read = await _read();
+    } on Object catch (error, stackTrace) {
+      logw("Could not read what an agent runs on", error, stackTrace);
+      return;
+    }
+    if (read == null || changes != _changes || _ops.isNotEmpty || begun < _readLanded) return;
+    _readLanded = begun;
+    _sessionId = read.sessionId;
+    _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
+    _changed();
   }
 
-  /// The account the computer runs on once no account write is left here.
-  Future<String?> settledAccount({required String? current}) {
-    if (pendingAccount == null) return Future.value(current);
-    final waiter = Completer<String?>();
-    _accountWaiters.add(waiter);
-    return waiter.future;
+  /// The bridge reports session [sessionId] now runs on [model].
+  void modelChanged({required String sessionId, required AgentModel? model}) {
+    final stored = _stored;
+    if (stored == null || sessionId != _sessionId) return;
+    _changes++;
+    _stored = (pluginId: stored.pluginId, model: model, accountId: stored.accountId);
+    _changed();
   }
 
-  /// Writes [model] with [write] after any write in flight. [current] is the
-  /// model the caller saw the computer on, taken while no model write is
-  /// under way here.
-  Future<SesoriAiModelWritten?> writeModel({
-    required AgentModel model,
-    required AgentModel? current,
-    required Future<bool> Function({required AgentModel model}) write,
-  }) {
-    if (pendingModel == null) _storedModel = current;
-    _queuedModel?.done.complete(null);
-    final done = Completer<SesoriAiModelWritten?>();
-    _queuedModel = (model: model, write: write, done: done);
+  SesoriAiShown _shownOver({required SesoriAiCurrent stored}) {
+    bool own(_Op op) => op.pluginId == stored.pluginId;
+    final model = _ops.whereType<_ModelOp>().where(own).lastOrNull;
+    final account = _ops.whereType<_AccountOp>().where(own).lastOrNull;
+    return (
+      current: (
+        pluginId: stored.pluginId,
+        model: model?.model ?? stored.model,
+        accountId: account == null ? stored.accountId : account.accountId,
+      ),
+      accountPending: account != null,
+      moving: _ops.any((op) => op is _MoveOp),
+    );
+  }
+
+  void _changed() {
+    if (_stored case final stored?) _shownChanges.add(_shownOver(stored: stored));
+  }
+
+  /// Queues [op], dropping the ones of its field on its harness still waiting
+  /// when it [replaces] them.
+  void _queue({required _Op op, required bool replaces}) {
+    if (replaces) {
+      // While [_running], the first write runs and stays.
+      final waiting = _ops.skip(_running ? 1 : 0);
+      for (final replaced in waiting.where((queued) => _sameField(queued, op)).toList()) {
+        _ops.remove(replaced);
+        replaced.drop();
+      }
+    }
+    _changes++;
+    _ops.add(op);
+    _changed();
     unawaited(_drain());
+  }
+
+  static bool _sameField(_Op a, _Op b) => a.runtimeType == b.runtimeType && a.pluginId == b.pluginId;
+
+  /// Writes [model] on [pluginId]. Answers whether the computer took it.
+  Future<bool?> writeModel({required String pluginId, required AgentModel model}) {
+    final done = Completer<bool?>();
+    _queue(
+      op: _ModelOp(pluginId: pluginId, model: model, done: done),
+      replaces: true,
+    );
     return done.future;
   }
 
-  /// Writes [accountId] (null for the computer's login) with [write] after
-  /// any write in flight. [current] is as for [writeModel].
-  Future<SesoriAiAccountWritten?> writeAccount({
-    required String? accountId,
-    required String? current,
-    required Future<AgentAccountSwitchOutcome> Function({required String? accountId}) write,
-  }) {
-    if (pendingAccount == null) _storedAccountId = current;
-    _queuedAccount?.done.complete(null);
-    final done = Completer<SesoriAiAccountWritten?>();
-    _queuedAccount = (accountId: accountId, write: write, done: done);
-    unawaited(_drain());
+  /// Writes [accountId] (null for the computer's login) on [pluginId].
+  /// Answers the write's outcome.
+  Future<AgentAccountSwitchOutcome?> writeAccount({required String pluginId, required String? accountId}) {
+    final done = Completer<AgentAccountSwitchOutcome?>();
+    _queue(
+      op: _AccountOp(pluginId: pluginId, accountId: accountId, done: done),
+      replaces: true,
+    );
+    return done.future;
+  }
+
+  /// Moves from [pluginId] to [to]. Answers the move's outcome.
+  Future<AgentHarnessSwitchOutcome?> writeMove({required String pluginId, required SesoriAiCurrent to}) {
+    final done = Completer<AgentHarnessSwitchOutcome?>();
+    _queue(
+      op: _MoveOp(pluginId: pluginId, to: to, done: done),
+      replaces: false,
+    );
     return done.future;
   }
 
   Future<void> _drain() async {
-    if (_writing) return;
-    _writing = true;
-    while (true) {
-      if (_queuedModel case final pick?) {
-        _queuedModel = null;
-        _modelInFlight = (model: pick.model);
-        final saved = await pick.write(model: pick.model);
-        _modelInFlight = null;
-        if (saved) _storedModel = pick.model;
-        pick.done.complete(_queuedModel != null ? null : (saved: saved, stored: _storedModel));
-        if (_queuedModel == null) _settle(waiters: _modelWaiters, value: _storedModel);
-      } else if (_queuedAccount case final pick?) {
-        _queuedAccount = null;
-        // Back to the account it runs on, after a failed write: nothing to do.
-        if (pick.accountId == _storedAccountId) {
-          pick.done.complete((stored: _storedAccountId, outcome: null));
-        } else {
-          _accountInFlight = (accountId: pick.accountId);
-          final outcome = await pick.write(accountId: pick.accountId);
-          _accountInFlight = null;
-          if (outcome == AgentAccountSwitchOutcome.done) _storedAccountId = pick.accountId;
-          pick.done.complete(_queuedAccount != null ? null : (stored: _storedAccountId, outcome: outcome));
-        }
-        if (_queuedAccount == null) _settle(waiters: _accountWaiters, value: _storedAccountId);
-      } else {
-        break;
+    if (_running) return;
+    _running = true;
+    while (_ops.isNotEmpty) {
+      final op = _ops.first;
+      void Function() answer;
+      try {
+        answer = await _run(op: op);
+      } on Object catch (error, stackTrace) {
+        loge("An AI sheet write threw", error, stackTrace);
+        answer = op.fail;
       }
+      _ops.removeAt(0);
+      _changed();
+      answer();
     }
-    _writing = false;
+    _running = false;
   }
 
-  void _settle<T>({required List<Completer<T>> waiters, required T value}) {
-    for (final waiter in waiters) {
-      waiter.complete(value);
+  /// Runs [op], the first write, and returns how to answer its caller.
+  Future<void Function()> _run({required _Op op}) async {
+    final stored = _stored;
+    if (stored == null || op.pluginId != stored.pluginId) return op.drop;
+    // A newer pick of the same field, queued while this one ran, answers
+    // instead. Asked once [op] has left the queue.
+    bool followed() => _ops.any((queued) => _sameField(queued, op));
+    switch (op) {
+      case _ModelOp(:final model, :final done):
+        final saved = await _setModel(model: model);
+        // Only the model changes, on what the agent runs on now: a change
+        // the bridge reported meanwhile stays.
+        if (_stored case final latest? when saved) {
+          _changes++;
+          _stored = (pluginId: latest.pluginId, model: model, accountId: latest.accountId);
+        }
+        return () => done.complete(followed() ? null : saved);
+      case _AccountOp(:final accountId, :final done):
+        // Back to the account it runs on, after a failed write: nothing to do.
+        if (accountId == stored.accountId) return op.drop;
+        final outcome = await _setAccount(accountId: accountId);
+        // Only the account changes, on what the agent runs on now: a model
+        // the bridge reported meanwhile stays.
+        if (_stored case final latest? when outcome == AgentAccountSwitchOutcome.done) {
+          _changes++;
+          _stored = (pluginId: latest.pluginId, model: latest.model, accountId: accountId);
+        }
+        return () => done.complete(followed() ? null : outcome);
+      case _MoveOp(:final to, :final done):
+        switch (await _move(pluginId: to.pluginId, model: to.model, accountId: to.accountId)) {
+          case AgentHarnessSwitched(:final agent):
+            _changes++;
+            _stored = to;
+            _sessionId = agent.sessionId;
+            _moved.add(agent);
+            return () => done.complete(AgentHarnessSwitchOutcome.done);
+          case AgentHarnessSwitchNotDone(:final outcome):
+            return () => done.complete(outcome);
+        }
     }
-    waiters.clear();
   }
 }

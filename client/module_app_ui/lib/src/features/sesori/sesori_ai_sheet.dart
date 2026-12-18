@@ -3,9 +3,9 @@ import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart" show ValueStream;
 import "package:sesori_dart_core/sesori_dart_core.dart"
     show
-        AgentAccountSwitchOutcome,
         AgentHarnessSwitchOutcome,
         SesoriAiAccountApplied,
         SesoriAiAccountKept,
@@ -14,47 +14,66 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
         SesoriAiCatalogLoaded,
         SesoriAiCatalogLoading,
         SesoriAiCubit,
-        SesoriAiCurrent,
         SesoriAiModelPicked,
         SesoriAiModelRefused,
         SesoriAiRefusal,
+        SesoriAiShown,
         SesoriAiSwitchEnded,
         SesoriAiSwitchRefused,
-        SesoriAiWrites,
-        SesoriHarnessSwitch;
+        SesoriAiWrites;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+import "../session_detail/widgets/model_effort/model_effort_chip.dart";
 import "../session_detail/widgets/model_picker.dart";
 import "sesori_agent_account_sheet.dart";
 import "sesori_first_run_view.dart";
 
+/// What an agent or Sesori runs on, as the control opening its AI sheet reads
+/// it: `Codex · gpt-6.3-astra · High · Work`, its harness, model and effort
+/// (the harness's default while its session has none stored), and its added
+/// account when it runs on one.
+String sesoriAiText({
+  required AppLocalizations loc,
+  required String pluginId,
+  required AgentModel? model,
+  required HarnessAccountSummary? account,
+}) {
+  final variant = model?.variant;
+  return [
+    PregoBrandLogo.displayNameFor(pluginId),
+    model?.modelID ?? loc.sesoriAgentModelDefault,
+    if (variant != null) effortLevelWord(level: variant),
+    if (account != null) account.label,
+  ].join(" · ");
+}
+
 /// The AI sheet: the harness, model, effort and account the agent [name], or
 /// Sesori, runs on, picked together.
 ///
-/// On its [current] harness a model, effort or account pick applies at once,
-/// through [setModel] and [setAccount], from the next turn. Another harness
-/// from [harnesses] applies nothing on tap: the sheet's footer says what a
-/// switch does, and its button hands the harness, model, effort and account
-/// to [switchHarness] in one go. [switchHarness] is null when the computer's
-/// Sesori cannot switch it; a tap on another harness then says so. [busy] says
-/// a turn is running, which a switch stops. [writes] is the agent's or
-/// Sesori's queue from [SesoriAiWriteService], which keeps writes in pick
-/// order across sheets.
+/// It shows what [writes] holds the agent runs on, starting from [opened] and
+/// following it as it changes. On that harness a model, effort or account pick applies at once,
+/// from the next turn. Another harness from [harnesses] applies nothing on
+/// tap: the sheet's footer says what a switch does, and its button moves to
+/// the harness, model, effort and account in one go. [canSwitch] is false when
+/// the computer's Sesori cannot switch it; a tap on another harness then says
+/// so. [busy] says, as it changes while the sheet is open, whether a turn is
+/// running, which a switch or an account pick stops. [writes] is the agent's queue from
+/// [SesoriAiWriteService], which writes every pick and move in pick order
+/// across sheets.
 Future<void> showSesoriAiSheet({
   required BuildContext context,
   required String name,
   required List<SesoriEligibleHarness> harnesses,
-  required SesoriAiCurrent current,
-  required bool busy,
+  required SesoriAiShown opened,
+  required ValueStream<bool> busy,
   required Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
   required List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
-  required Future<bool> Function({required AgentModel model}) setModel,
-  required Future<AgentAccountSwitchOutcome> Function({required String? accountId}) setAccount,
-  required SesoriHarnessSwitch? switchHarness,
+  required bool canSwitch,
   required SesoriAiWrites writes,
 }) => showPregoModal<void>(
   context: context,
@@ -66,12 +85,10 @@ Future<void> showSesoriAiSheet({
   bodySize: PregoBottomSheetBodySize.full,
   builder: (_) => BlocProvider(
     create: (_) => SesoriAiCubit(
-      current: current,
+      opened: opened,
       harnesses: harnesses,
       loadModels: loadModels,
-      setModel: setModel,
-      setAccount: setAccount,
-      switchHarness: switchHarness,
+      canSwitch: canSwitch,
       writes: writes,
     ),
     child: _SesoriAiSheet(name: name, harnesses: harnesses, busy: busy, accountsOf: accountsOf),
@@ -81,7 +98,7 @@ Future<void> showSesoriAiSheet({
 class const _SesoriAiSheet({
   required final String name,
   required final List<SesoriEligibleHarness> harnesses,
-  required final bool busy,
+  required final ValueStream<bool> busy,
   required final List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
 }) extends StatefulWidget {
   /// The model list's height where the screen has room, kept while models
@@ -99,6 +116,23 @@ class const _SesoriAiSheet({
 class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
   /// Lists every model of the shown harness, not one per family.
   bool _everyModel = false;
+
+  /// Whether a turn runs now. Followed for the sheet's whole life, whichever
+  /// harness it shows, so the switch footer is right whenever it appears.
+  late bool _busy = widget.busy.value;
+  late final StreamSubscription<bool> _busyChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _busyChanges = widget.busy.listen((busy) => setState(() => _busy = busy));
+  }
+
+  @override
+  void dispose() {
+    unawaited(_busyChanges.cancel());
+    super.dispose();
+  }
 
   String _nameOf({required String pluginId}) =>
       widget.harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull?.name ??
@@ -383,11 +417,23 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
               ? _SwitchFooter(
                   note: [
                     loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
-                    if (widget.busy) loc.sesoriAiSwitchTurnStops,
+                    if (_busy) loc.sesoriAiSwitchTurnStops,
                   ].join(" "),
                   label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
                   switching: state.switching,
                   onSwitch: () => unawaited(_switch()),
+                )
+              // An account pick on the current harness stops a running turn too.
+              : _busy && accounts.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.sm, bottom: PregoSpacing.xl),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      loc.sesoriAiAccountTurnStops,
+                      style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+                    ),
+                  ),
                 )
               : const SizedBox(width: double.infinity, height: PregoSpacing.md),
         ),

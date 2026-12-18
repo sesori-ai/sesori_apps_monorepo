@@ -116,12 +116,13 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
 - Labels: a session on an added account shows "Codex (Work)":
   - in the phone session header subtitle;
   - in the desktop title detail;
-  - in the agent page subtitle, as "Codex (Work) · state".
+  - on the agent page's AI chip, as "Codex · <model> · <effort> · Work".
   The computer's login adds no label.
 - Switching an account, when the bridge sets `SesoriAgentList.supportsSetAccount`:
-  - The entry points are the agent page's account chip and the orchestrator's Account pill in the orbits picker. The
-    Account row at the top of its model picker opens the same chooser.
-  - The chooser lists "This computer's login" and each added account as "Codex (Work)". The current one is highlighted.
+  - For an agent, the AI sheet from its page's AI chip lists the harness's accounts as chips and applies a pick on
+    its own harness at once; on another harness the pick goes with the switch. For the orchestrator, the entry point
+    is its Account pill in the orbits picker; the Account row at the top of its model picker opens the same chooser.
+  - The orchestrator's chooser lists "This computer's login" and each added account as "Codex (Work)". The current one is highlighted.
     Picking it again just closes the chooser.
   - The bridge checks that the account belongs to the session's harness, stops the running turn, releases the
     session's process and stores the account. For the orchestrator it also writes the profile's account.
