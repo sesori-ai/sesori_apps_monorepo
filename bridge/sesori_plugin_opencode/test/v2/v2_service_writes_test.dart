@@ -170,6 +170,32 @@ void main() {
     expect(repository.calls, ["providers"]);
   });
 
+  test("a folder OpenCode is still opening, with no models yet, is asked again before the model is checked", () async {
+    repository.providerLists.addAll([
+      const PluginProvidersResult(
+        providers: [
+          PluginProvider(
+            id: "opencode",
+            name: "OpenCode",
+            authType: PluginProviderAuthType.unknown,
+            defaultModelID: null,
+            models: [],
+          ),
+        ],
+      ),
+      const PluginProvidersResult(providers: []),
+    ]);
+    await service.createSession(
+      directory: directory,
+      parentSessionId: null,
+      parts: [],
+      agent: null,
+      model: (providerID: "p", modelID: "m"),
+      variant: const PluginSessionVariant(id: "high"),
+    );
+    expect(repository.calls, ["providers", "providers", "providers", "create"]);
+  });
+
   test("variant-only selection uses the effective native model; omission makes no catalog queries", () async {
     await service.sendPrompt(
       sessionId: root.id,
@@ -438,6 +464,9 @@ class WritableRepository() implements OpenCodeV2Repository {
   FormReply? reply;
   ({String text, String? description, bool resume})? synthetic;
 
+  /// Lists answered before the usual one, first to last.
+  final providerLists = <PluginProvidersResult>[];
+
   @override
   Future<PluginSession> createSession({
     required String directory,
@@ -478,6 +507,7 @@ class WritableRepository() implements OpenCodeV2Repository {
   @override
   Future<PluginProvidersResult> getProviders({required String directory}) async {
     calls.add("providers");
+    if (providerLists.isNotEmpty) return providerLists.removeAt(0);
     return const PluginProvidersResult(
       providers: [
         PluginProvider(

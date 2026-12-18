@@ -39,6 +39,8 @@ class OpenCodeV2Service({
 }) {
   static const compactionCommandName = "compact";
   static const _anthropicProviderId = "anthropic";
+  static const _folderLoadAttempts = 20;
+  static const _folderLoadRetryDelay = Duration(milliseconds: 250);
 
   PluginWorkState get workState => _tracker.workState;
 
@@ -203,7 +205,7 @@ class OpenCodeV2Service({
   Future<List<PluginAgent>> getAgents({required String projectId}) async =>
       await _repository.getAgents(directory: await _realPath(directory: projectId));
   Future<PluginProvidersResult> getProviders({required String projectId}) async =>
-      await _repository.getProviders(directory: await _realPath(directory: projectId));
+      await _loadedProviders(directory: await _realPath(directory: projectId));
   Future<List<PluginSession>> getChildSessions({required String sessionId}) =>
       _repository.getChildSessions(sessionId: sessionId);
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
@@ -455,7 +457,7 @@ class OpenCodeV2Service({
   }
 
   Future<void> _validateModel({required String directory, required PluginAgentModel model}) async {
-    final providers = await _repository.getProviders(directory: directory);
+    final providers = await _loadedProviders(directory: directory);
     final candidate = providers.providers
         .where((provider) => provider.id == model.providerID)
         .firstOrNull
@@ -467,6 +469,20 @@ class OpenCodeV2Service({
         operation: "selectModel",
         message: "OpenCode no longer offers the selected model or variant.",
       );
+    }
+  }
+
+  /// The providers of [directory] once OpenCode lists its models. A folder it
+  /// has not opened yet lists no models at all for a few seconds while a
+  /// provider from its config loads, so an empty list is asked again.
+  Future<PluginProvidersResult> _loadedProviders({required String directory}) async {
+    // ponytail: about 5 s at most (20 tries 250 ms apart); a folder still empty then counts as offering nothing.
+    for (var attempt = 1; ; attempt++) {
+      final providers = await _repository.getProviders(directory: directory);
+      if (attempt == _folderLoadAttempts || providers.providers.any((provider) => provider.models.isNotEmpty)) {
+        return providers;
+      }
+      await Future<void>.delayed(_folderLoadRetryDelay);
     }
   }
 

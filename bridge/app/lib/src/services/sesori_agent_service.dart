@@ -19,9 +19,11 @@ import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
+import "../repositories/models/stored_session.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/prompt_upload_repository.dart";
+import "../repositories/provider_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
@@ -210,6 +212,7 @@ class SesoriAgentService({
   required final SessionCreationService _sessionCreation,
   required final SessionRepository _sessions,
   required final SessionOptionsService _options,
+  required final ProviderRepository _providers,
   required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final ProjectMutationService _projects,
   required final SessionNoticeService _notices,
@@ -758,9 +761,14 @@ class SesoriAgentService({
     // Before anything stops or moves.
     if (accountId != null) await _harnessAccounts.requireAccount(pluginId: pluginId, accountId: accountId);
     final projectId = (await _sessions.getCatalogSession(sessionId: agent.sessionId))?.projectID;
+    // Its unfinished work stays where it is: its worktree or scratch folder.
+    final folder = await _sessions.requireStoredSession(
+      sessionId: agent.sessionId,
+      operation: SessionOperation.createSession,
+    );
     final selection = model == null
         ? null
-        : await _offeredModel(pluginId: pluginId, projectId: projectId, model: model, variant: variant);
+        : await _offeredModelInFolder(pluginId: pluginId, directory: folder.directory, model: model, variant: variant);
     // Two conversations must never work on the same project as one agent.
     if (!await _stopTurn(agent: agent)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
@@ -779,6 +787,7 @@ class SesoriAgentService({
         accountId: accountId,
         model: model,
         projectId: projectId,
+        folder: folder,
         selection: selection,
         hold: hold,
       );
@@ -796,6 +805,7 @@ class SesoriAgentService({
     required String? accountId,
     required PromptModel? model,
     required String? projectId,
+    required StoredSession folder,
     required AgentModel? selection,
 
     /// The hold on messages to Sesori this move took; null for an agent.
@@ -806,11 +816,7 @@ class SesoriAgentService({
       accountId: accountId,
       projectId: projectId,
       model: model,
-      // Its unfinished work stays where it is: its worktree or scratch folder.
-      inFolderOf: await _sessions.requireStoredSession(
-        sessionId: agent.sessionId,
-        operation: SessionOperation.createSession,
-      ),
+      inFolderOf: folder,
       register: ({required sessionId}) async {
         await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
         // The images move first, so the pages never name images that are not
@@ -1101,15 +1107,50 @@ class SesoriAgentService({
     required String? projectId,
     required PromptModel model,
     required SessionVariant? variant,
-  }) async {
-    final String? defaultVariant;
-    switch (await _options.checkModelOffer(
+  }) async => _offeredSelection(
+    check: await _options.checkModelOffer(
       pluginId: pluginId,
       projectId: projectId ?? _projectIdentity.scratchRoot,
       model: model,
       variant: variant,
       context: "set_agent_model",
-    )) {
+    ),
+    model: model,
+    variant: variant,
+  );
+
+  /// [model] at [variant], or at its default effort, once [pluginId] offers
+  /// both in [directory], the folder a moved agent's new session runs in. A
+  /// folder the harness has not opened can list other models than its
+  /// project, so this asks the harness itself, before the turn stops. A list
+  /// that cannot be read lets the move go ahead, as [_offeredModel] does.
+  Future<AgentModel> _offeredModelInFolder({
+    required String pluginId,
+    required String directory,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) async {
+    final ModelOfferCheck check;
+    try {
+      check = (await _providers.getFolderProviders(
+        pluginId: pluginId,
+        directory: directory,
+      )).checkModelOffer(model: model, variant: variant);
+    } on Object catch (error, stackTrace) {
+      Log.w("A move could not read the models of $pluginId; assuming it offers the model", error, stackTrace);
+      return AgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id);
+    }
+    return _offeredSelection(check: check, model: model, variant: variant);
+  }
+
+  /// [model] at [variant], or at its default effort, when [check] found both.
+  static AgentModel _offeredSelection({
+    required ModelOfferCheck check,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) {
+    final String? defaultVariant;
+    switch (check) {
       case ModelOffered(defaultVariant: final offeredDefault):
         defaultVariant = offeredDefault;
       case ModelNotOffered():

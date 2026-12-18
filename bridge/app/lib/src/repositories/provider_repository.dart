@@ -1,3 +1,4 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginProvidersResult;
 import "package:sesori_shared/sesori_shared.dart" show ProviderListResponse;
 
 import "../api/database/daos/projects_dao.dart";
@@ -17,12 +18,24 @@ class ProviderRepository({required final PluginRuntime _runtime, required final 
         if (directory == null) {
           throw ProjectNotFoundException(projectId: projectId);
         }
-        final result = await plugin.getProviders(projectId: directory);
-        final providers = result.providers.map((provider) => provider.toSharedProviderInfo()).toList();
-        return ProviderListResponse(items: providers, connectedOnly: true);
+        return _mapped(result: await plugin.getProviders(projectId: directory));
       },
     );
   }
+
+  /// [pluginId]'s providers as the harness reads them in [directory], a
+  /// session's own folder, such as its worktree, rather than a catalog project.
+  Future<ProviderListResponse> getFolderProviders({required String pluginId, required String directory}) =>
+      _runtime.use(
+        pluginId: pluginId,
+        operation: _ProviderOperation.getProviders,
+        body: (plugin) async => _mapped(result: await plugin.getProviders(projectId: directory)),
+      );
+
+  static ProviderListResponse _mapped({required PluginProvidersResult result}) => ProviderListResponse(
+    items: result.providers.map((provider) => provider.toSharedProviderInfo()).toList(),
+    connectedOnly: true,
+  );
 }
 
 enum _ProviderOperation() {
