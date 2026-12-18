@@ -302,7 +302,7 @@ class OpenCodeV2Service({
     // Providers go first because reading them waits for OpenCode to load the
     // folder; until then its agents and commands read back empty.
     final directory = await _realPath(directory: projectId);
-    final providers = await _repository.getProviders(directory: directory);
+    final providers = await _loadedProviders(directory: directory);
     final (agents, commands) = await shared.wait2(
       _repository.getAgents(directory: directory),
       getCommands(projectId: projectId),
