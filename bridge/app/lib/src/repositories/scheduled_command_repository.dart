@@ -9,6 +9,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/filesystem_api.dart";
 import "../api/shell_command_api.dart";
+import "models/output_redactor.dart";
 import "models/scheduled_command_result.dart";
 
 /// Runs the shell commands wake-ups and tasks carry, writing each run's
@@ -26,7 +27,8 @@ class ScheduledCommandRepository({
 
   /// Runs [command] in [workingDirectory] with its output in [folder], which
   /// only the user can open, with [environment] added to the bridge's own.
-  /// Kills it after [timeout], or once [stop] completes.
+  /// Kills it after [timeout], or once [stop] completes. With [redactor],
+  /// the output is redacted as it streams, before it is written or kept.
   Future<ScheduledCommandResult> run({
     required String folder,
     required String command,
@@ -34,6 +36,7 @@ class ScheduledCommandRepository({
     required Map<String, String>? environment,
     required Duration timeout,
     required Future<void> stop,
+    required OutputRedactor? redactor,
   }) async {
     final ({ShellCommandEnding ending, ({_StreamCapture stdout, _StreamCapture stderr}) output}) run;
     try {
@@ -44,8 +47,18 @@ class ScheduledCommandRepository({
         timeout: timeout,
         stop: stop,
         capture: ({required stdout, required stderr}) => (
-          stdout: _StreamCapture(stream: stdout, files: _files, path: p.join(folder, "stdout.txt")),
-          stderr: _StreamCapture(stream: stderr, files: _files, path: p.join(folder, "stderr.txt")),
+          stdout: _StreamCapture(
+            stream: stdout,
+            files: _files,
+            path: p.join(folder, "stdout.txt"),
+            redactor: redactor,
+          ),
+          stderr: _StreamCapture(
+            stream: stderr,
+            files: _files,
+            path: p.join(folder, "stderr.txt"),
+            redactor: redactor,
+          ),
         ),
       );
     } on ProcessException catch (error) {
@@ -76,13 +89,29 @@ class ScheduledCommandRepository({
 ///
 /// A file that cannot be opened or written, as on a full disk, fails only the
 /// copy: the tally goes on, and the output no longer names the file.
+///
+/// With [_redactor], the decoded output is redacted first, and only the
+/// redacted text reaches the file and the tally.
 final class _StreamCapture({
   required Stream<List<int>> stream,
   required final FilesystemApi _files,
   required final String _path,
+  required final OutputRedactor? _redactor,
 }) {
   final _OutputTally _tally = _OutputTally();
-  late final Sink<List<int>> _text = const Utf8Decoder(allowMalformed: true).startChunkedConversion(_tally);
+  late final Sink<List<int>> _text = const Utf8Decoder(allowMalformed: true).startChunkedConversion(
+    switch (_redactor) {
+      null => _tally,
+      final redactor => _RedactingSink(
+        redactor: redactor,
+        tally: _tally,
+        onText: (text) {
+          final previous = _lastWrite;
+          _lastWrite = previous.then((_) => _write(chunk: utf8.encode(text)));
+        },
+      ),
+    },
+  );
   final Completer<void> _ended = Completer<void>();
   late final Future<RandomAccessFile?> _file;
   late final StreamSubscription<List<int>> _subscription;
@@ -94,7 +123,8 @@ final class _StreamCapture({
     _subscription = stream.listen(
       (chunk) {
         _text.add(chunk);
-        _lastWrite = _write(chunk: chunk);
+        // Redacted text is written as it comes out of the redactor.
+        if (_redactor == null) _lastWrite = _write(chunk: chunk);
         _subscription.pause(_lastWrite);
       },
       onError: (Object error, StackTrace stackTrace) => Log.w("Could not read a command's output", error, stackTrace),
@@ -144,6 +174,37 @@ final class _StreamCapture({
   void _failed({required FileSystemException error, required StackTrace stackTrace}) {
     _saved = false;
     Log.w("Could not save a command's output to $_path", error, stackTrace);
+  }
+}
+
+/// Hands decoded output redacted by [_redactor] to [_tally] and [_onText],
+/// holding back the end a value the next output completes may start in
+/// until the stream closes.
+final class _RedactingSink({
+  required final OutputRedactor _redactor,
+  required final Sink<String> _tally,
+  required final void Function(String text) _onText,
+}) implements Sink<String> {
+  String _rest = "";
+
+  @override
+  void add(String data) {
+    final (:masked, :rest) = _redactor.redactChunk(text: "$_rest$data");
+    _rest = rest;
+    _emit(text: masked);
+  }
+
+  @override
+  void close() {
+    _emit(text: _redactor.redactEnd(text: _rest));
+    _rest = "";
+    _tally.close();
+  }
+
+  void _emit({required String text}) {
+    if (text.isEmpty) return;
+    _tally.add(text);
+    _onText(text);
   }
 }
 

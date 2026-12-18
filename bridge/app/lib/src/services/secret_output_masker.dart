@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "../repositories/models/output_redactor.dart";
 import "../repositories/models/stored_secret.dart";
 
 /// Hides a secret in the output of a command run with it: its raw value and
@@ -16,7 +17,41 @@ class const SecretOutputMasker() {
   ///
   /// No RegExp: one built from a secret of a few KB overflows the matcher's
   /// stack.
-  String mask({required String text, required SecretValue value}) {
+  String mask({required String text, required SecretValue value}) => _hide(
+    text: text,
+    spans: _spans(text: text, value: value),
+  );
+
+  /// [text], the output so far of a stream that goes on, split where no
+  /// form of [value] that later output completes can start before: its
+  /// start, [masked] as [mask] does, and the [rest], kept as it is, to mask
+  /// with what comes next. A form found across the split is hidden whole in
+  /// the start.
+  ({String masked, String rest}) maskStreaming({required String text, required SecretValue value}) {
+    final all = forms(value: value);
+    // Room for a line break of up to two characters after each character
+    // of a wrapped form.
+    final hold = all.isEmpty ? 0 : all.first.length * 3;
+    final spans = _spans(text: text, value: value);
+    var split = text.length > hold ? text.length - hold : 0;
+    for (final span in spans) {
+      if (span.start < split && span.end > split) split = span.end;
+    }
+    return (
+      masked: _hide(
+        text: text.substring(0, split),
+        spans: [
+          for (final span in spans)
+            if (span.end <= split) span,
+        ],
+      ),
+      rest: text.substring(split),
+    );
+  }
+
+  /// Where the forms of [value] stand in [text], in order, overlapping ones
+  /// joined.
+  List<({int start, int end})> _spans({required String text, required SecretValue value}) {
     final unwrapped = _Unwrapped.of(text: text);
     final spans = <({int start, int end})>[];
     for (final form in forms(value: value)) {
@@ -26,22 +61,30 @@ class const SecretOutputMasker() {
         spans.add(unwrapped.span(start: at, length: needle.length));
       }
     }
-    if (spans.isEmpty) return text;
     spans.sort((a, b) => a.start.compareTo(b.start));
-    final masked = StringBuffer();
-    // The end of the text hidden so far; an overlapping span only extends it.
-    var hiddenEnd = 0;
+    final joined = <({int start, int end})>[];
     for (final span in spans) {
-      if (span.start < hiddenEnd) {
-        if (span.end > hiddenEnd) hiddenEnd = span.end;
-        continue;
+      if (joined.lastOrNull case final last? when span.start < last.end) {
+        if (span.end > last.end) joined[joined.length - 1] = (start: last.start, end: span.end);
+      } else {
+        joined.add(span);
       }
-      masked
-        ..write(text.substring(hiddenEnd, span.start))
-        ..write(hidden);
-      hiddenEnd = span.end;
     }
-    masked.write(text.substring(hiddenEnd));
+    return joined;
+  }
+
+  /// [text] with each of [spans], in order and apart, replaced by [hidden].
+  static String _hide({required String text, required List<({int start, int end})> spans}) {
+    if (spans.isEmpty) return text;
+    final masked = StringBuffer();
+    var shownFrom = 0;
+    for (final span in spans) {
+      masked
+        ..write(text.substring(shownFrom, span.start))
+        ..write(hidden);
+      shownFrom = span.end;
+    }
+    masked.write(text.substring(shownFrom));
     return masked.toString();
   }
 
@@ -163,4 +206,17 @@ final class const _Unwrapped._({
   /// original text, line breaks between them included.
   ({int start, int end}) span({required int start, required int length}) =>
       (start: _origins[start], end: _origins[start + length - 1] + 1);
+}
+
+/// Hides the secret [_value] in a command's output as it streams, before
+/// anything writes or keeps it.
+final class const SecretOutputRedactor({required final SecretValue _value}) implements OutputRedactor {
+  static const SecretOutputMasker _masker = SecretOutputMasker();
+
+  @override
+  ({String masked, String rest}) redactChunk({required String text}) =>
+      _masker.maskStreaming(text: text, value: _value);
+
+  @override
+  String redactEnd({required String text}) => _masker.mask(text: text, value: _value);
 }

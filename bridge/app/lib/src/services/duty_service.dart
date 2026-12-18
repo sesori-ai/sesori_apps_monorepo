@@ -455,18 +455,43 @@ class DutyService({
     return null;
   }
 
-  /// Records that the script duty [dutyId] waits on the approval To-do
-  /// [todoId] for a run with its secret.
-  Future<void> secretAsked({required String dutyId, required String todoId}) =>
-      _duties.setSecretTodo(dutyId: dutyId, todoId: todoId);
+  /// Records that the script duty [asked], as it was when its run asked,
+  /// waits on the approval To-do [todoId] for a run with its secret. False,
+  /// recording nothing, when its script, secret or owner changed while the
+  /// To-do was filed, or it was deleted: the To-do describes a run the duty
+  /// no longer has.
+  Future<bool> secretAsked({required SesoriDuty asked, required String todoId}) {
+    return _duties.transaction(
+      action: () async {
+        final current = await _duties.get(dutyId: asked.id);
+        if (current == null || current.secretTodoId != null) return false;
+        final sameScript = switch ((asked.cadence, current.cadence)) {
+          (DutyCadenceScript(script: final before), DutyCadenceScript(script: final now)) => before == now,
+          _ => false,
+        };
+        if (!sameScript || current.secretId != asked.secretId || current.ownerAgentId != asked.ownerAgentId) {
+          return false;
+        }
+        await _duties.setSecretTodo(dutyId: asked.id, todoId: todoId);
+        return true;
+      },
+    );
+  }
 
   /// Records that the approval To-do [todoId] of the duty [dutyId] was
-  /// answered or withdrawn, [denied] or not. False, recording nothing, when
-  /// the duty no longer waits on it: it was deleted, or an edit changed its
-  /// script or secret meanwhile, so the answer is for a run that no longer
-  /// fits it.
-  Future<bool> secretAnswered({required String dutyId, required String todoId, required bool denied}) =>
-      _duties.settleSecretTodo(dutyId: dutyId, todoId: todoId, denied: denied);
+  /// answered or withdrawn, [denied] or not, and returns the duty's script
+  /// to run with its owner, read in the same transaction: still what the
+  /// To-do showed, as any change of its script, secret or owner drops the
+  /// To-do. Null, recording nothing, when the duty no longer waits on it,
+  /// and null too when it was turned off or its profile has no orchestrator.
+  Future<DueScript?> secretAnswered({required String dutyId, required String todoId, required bool denied}) {
+    return _duties.transaction(
+      action: () async {
+        if (!await _duties.settleSecretTodo(dutyId: dutyId, todoId: todoId, denied: denied)) return null;
+        return await scriptToRunNow(dutyId: dutyId);
+      },
+    );
+  }
 
   /// The duties that waited on an approval To-do when the bridge stopped.
   Future<List<SesoriDuty>> waitingOnSecret() => _duties.waitingOnSecretTodo();

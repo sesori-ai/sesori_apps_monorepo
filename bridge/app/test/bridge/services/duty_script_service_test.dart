@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
@@ -43,6 +44,7 @@ import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_command_result_formatter.dart";
 import "package:sesori_bridge/src/services/scheduled_command_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
@@ -882,6 +884,7 @@ void main() {
         "SESORI_DUTY_ID": duty.id,
         "SESORI_SECRET": key,
       });
+      expect(scripts.redactors.single, isA<SecretOutputRedactor>(), reason: "redacted before it is written");
       final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
       expect(details, endsWith("used [secret hidden]"));
       expect(secrets.service.find(id: "sec-key")?.lastUsedAt, isNotNull, reason: "marked used");
@@ -1105,6 +1108,38 @@ void main() {
       expect(scripts.runs, isEmpty);
     });
 
+    test("an edit while the approval is being filed withdraws it, and the next run asks again", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      final filing = Completer<void>();
+      inbox.hold = filing.future;
+      await runDueAt(at: now);
+
+      await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
+      inbox.hold = null;
+      filing.complete();
+      await pumpEventQueue();
+      expect(
+        inbox.filed.single.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices"),
+      );
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(
+        inbox.filed.last.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices --eu"),
+      );
+      expect((await duties.get(dutyId: duty.id))?.secretTodoId, "todo-2");
+      expect(scripts.runs, isEmpty);
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
@@ -1291,6 +1326,7 @@ class _ScriptCommands() implements ScheduledCommandService {
   >
   runs = [];
   final List<ScheduledCommandResult> results = [];
+  final List<OutputRedactor?> redactors = [];
   Future<void>? hold;
 
   @override
@@ -1300,7 +1336,9 @@ class _ScriptCommands() implements ScheduledCommandService {
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) async {
+    redactors.add(redactor);
     runs.add((
       outputKey: outputKey,
       command: command,
@@ -1327,6 +1365,7 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) {
     final run = _commands.runForResult(
       outputKey: outputKey,
@@ -1334,6 +1373,7 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
       workingDirectory: workingDirectory,
       timeout: timeout,
       environment: environment,
+      redactor: redactor,
     );
     runs.add(run);
     return run;
@@ -1360,6 +1400,9 @@ class _Inbox() implements InboxService {
   final List<String> pushTitles = [];
   final List<String> withdrawn = [];
 
+  /// When set, filing waits for it, as a slow database write.
+  Future<void>? hold;
+
   @override
   Future<Todo> fileApproval({
     required SesoriAgent asker,
@@ -1367,6 +1410,7 @@ class _Inbox() implements InboxService {
     required String details,
     required SesoriInboxApproval approval,
   }) async {
+    await hold;
     filed.add((title: title, details: details, approval: approval));
     return Todo(
       id: "todo-${filed.length}",

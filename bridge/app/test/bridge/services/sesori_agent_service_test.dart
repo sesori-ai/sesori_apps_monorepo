@@ -66,6 +66,7 @@ import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
@@ -145,6 +146,7 @@ void main() {
   late QuestionPageRepository pages;
   late InboxService inbox;
   late DutyStateRepository dutyStates;
+  late _SecretRuns secretRuns;
   late SessionRepository sessionRepository;
   late String profileA;
   late String profileB;
@@ -323,10 +325,12 @@ void main() {
       pluginLifecycleService: lifecycle,
       random: Random(0),
     );
+    secretRuns = _SecretRuns();
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
       dutyStates: dutyStates,
+      secretRuns: secretRuns,
       profiles: profiles,
       pageImages: pageImages,
       inbox: inbox,
@@ -2792,6 +2796,32 @@ void main() {
     expect(second.id, isNot(seo.id));
   });
 
+  test("retiring a duty's owner withdraws the duty's waiting secret approval", () async {
+    final seo = await createAgent(name: "SEO");
+    final duty = await duties.create(
+      profileId: profileA,
+      ownerAgentId: seo.id,
+      name: "Price watch",
+      category: null,
+      projects: const [],
+      cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 5),
+      template: const WorkTemplate(name: "Check prices", summary: null, details: null, subtasks: [], command: null),
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: DateTime.utc(2026, 12, 8, 8),
+      secretId: "sec-key",
+    );
+    await duties.setSecretTodo(dutyId: duty.id, todoId: "todo-1");
+
+    await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id});
+
+    expect(secretRuns.withdrawn, ["todo-1"]);
+    final reassigned = await duties.get(dutyId: duty.id);
+    expect(reassigned?.ownerAgentId, isNull);
+    expect(reassigned?.secretTodoId, isNull, reason: "the new owner is asked again");
+  });
+
   test("get_brief gives the orchestrator its playbook, and its instructions once it has some", () async {
     final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a") ?? fail("no orchestrator");
 
@@ -4066,6 +4096,17 @@ class _Continuations() implements SessionContinuationService {
     if (!enabled) disabledSessions.add(sessionId);
     throw UnimplementedError("retirement ignores the session it returns");
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records the duty approvals withdrawn.
+class _SecretRuns() implements SecretRunService {
+  final List<String> withdrawn = [];
+
+  @override
+  Future<void> withdrawDutyApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

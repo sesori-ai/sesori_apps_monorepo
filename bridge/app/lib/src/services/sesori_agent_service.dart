@@ -35,6 +35,7 @@ import "learning_service.dart";
 import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
+import "secret_run_service.dart";
 import "sesori_agent_account_choice.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
@@ -227,6 +228,7 @@ class SesoriAgentService({
   required final PermissionAutoApprovalService _autoApproval,
   required final DutyRepository _duties,
   required final DutyStateRepository _dutyStates,
+  required final SecretRunService _secretRuns,
   required final SesoriProfileRepository _profiles,
   required final PromptUploadRepository _pageImages,
   required final InboxService _inbox,
@@ -1424,7 +1426,7 @@ class SesoriAgentService({
     // One transaction, so a restart never leaves duties on a retired agent,
     // and both agents are read inside it, so a retirement or move meanwhile
     // is seen.
-    final (duties, dutiesTo) = await _duties
+    final (duties, dutiesTo, waitingTodoIds) = await _duties
         .transaction(
           action: () async {
             final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
@@ -1440,9 +1442,15 @@ class SesoriAgentService({
               }
             }
             await _agents.retire(agentId: agent.id);
+            // Asked for the retired owner; the new one is asked again.
+            final waitingTodoIds = [
+              for (final duty in await _duties.waitingOnSecretTodo())
+                if (duty.ownerAgentId == agent.id) ?duty.secretTodoId,
+            ];
             return (
               await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
               dutiesTo,
+              waitingTodoIds,
             );
           },
         )
@@ -1451,6 +1459,13 @@ class SesoriAgentService({
           await _agents.reloadRetired(sessionId: agent.sessionId);
           Error.throwWithStackTrace(error, stackTrace);
         });
+    for (final todoId in waitingTodoIds) {
+      try {
+        await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The duty's owner changed.");
+      } on Object catch (error, stackTrace) {
+        Log.w("Withdrawing approval To-do $todoId of a duty of retired agent ${agent.id} failed", error, stackTrace);
+      }
+    }
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");

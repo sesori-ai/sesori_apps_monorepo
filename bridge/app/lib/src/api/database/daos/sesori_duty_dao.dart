@@ -78,7 +78,8 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
 
   /// Gives every duty of the agent [ownerAgentId] to [newOwnerAgentId], or
   /// with null to its profile's orchestrator, edited at [updatedAt], and
-  /// returns them as they are now, oldest first.
+  /// returns them as they are now, oldest first. A waiting approval To-do
+  /// was for the old owner, so the duties no longer wait on it.
   Future<List<SesoriDutyDto>> reassignOwnedBy({
     required String ownerAgentId,
     required String? newOwnerAgentId,
@@ -90,9 +91,16 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         ..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)]));
       final rows = await owned.get();
       await (update(sesoriDutiesTable)..where((row) => row.ownerAgentId.equals(ownerAgentId))).write(
-        SesoriDutiesTableCompanion(ownerAgentId: Value(newOwnerAgentId), updatedAt: Value(updatedAt)),
+        SesoriDutiesTableCompanion(
+          ownerAgentId: Value(newOwnerAgentId),
+          updatedAt: Value(updatedAt),
+          secretTodoId: const Value(null),
+        ),
       );
-      return [for (final row in rows) row.copyWith(ownerAgentId: Value(newOwnerAgentId), updatedAt: updatedAt)];
+      return [
+        for (final row in rows)
+          row.copyWith(ownerAgentId: Value(newOwnerAgentId), updatedAt: updatedAt, secretTodoId: const Value(null)),
+      ];
     });
   }
 

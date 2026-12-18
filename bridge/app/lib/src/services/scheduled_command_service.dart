@@ -3,6 +3,7 @@ import "dart:async";
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../repositories/models/output_redactor.dart";
 import "../repositories/models/scheduled_command_result.dart";
 import "../repositories/prompt_upload_repository.dart";
 import "../repositories/scheduled_command_repository.dart";
@@ -39,13 +40,15 @@ class ScheduledCommandService({
   /// bridge's own, kills it after [timeout], and returns how it ended, for a
   /// caller that reads the output itself. Nothing names its output files, so
   /// they are deleted with the [outputKey] folder once it ends: no other run
-  /// may use that key meanwhile. Never throws, like [run].
+  /// may use that key meanwhile. Never throws, like [run]. With [redactor],
+  /// its output is redacted before anything writes or keeps it.
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
     required String command,
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) {
     return _tracked(
       run: _runThenDelete(
@@ -54,6 +57,7 @@ class ScheduledCommandService({
         workingDirectory: workingDirectory,
         timeout: timeout,
         environment: environment,
+        redactor: redactor,
       ),
     );
   }
@@ -95,6 +99,7 @@ class ScheduledCommandService({
       workingDirectory: workingDirectory,
       timeout: timeout,
       environment: null,
+      redactor: null,
     );
     await sweepExpiredOutputs();
     return _formatter.format(result: result);
@@ -106,6 +111,7 @@ class ScheduledCommandService({
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) async {
     final result = await _runOrFailure(
       outputKey: outputKey,
@@ -113,6 +119,7 @@ class ScheduledCommandService({
       workingDirectory: workingDirectory,
       timeout: timeout,
       environment: environment,
+      redactor: redactor,
     );
     try {
       await _outputs.deleteSessions(sessionIds: [outputKey]);
@@ -128,6 +135,7 @@ class ScheduledCommandService({
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String>? environment,
+    required OutputRedactor? redactor,
   }) async {
     try {
       final folder = await _outputs.reserveFolder(sessionId: outputKey);
@@ -138,6 +146,7 @@ class ScheduledCommandService({
         environment: environment,
         timeout: timeout,
         stop: _stop.future,
+        redactor: redactor,
       );
     } on Object catch (error, stackTrace) {
       Log.w("Could not run a command for $outputKey in $workingDirectory", error, stackTrace);

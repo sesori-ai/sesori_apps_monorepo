@@ -218,6 +218,11 @@ class DutyScriptService({
           "SESORI_DUTY_ID": duty.id,
           ...?secret?.value.environment,
         },
+        // Output never reaches the disk or memory with the secret in it.
+        redactor: switch (secret) {
+          null => null,
+          final secret => SecretOutputRedactor(value: secret.value),
+        },
       );
       return (result: result, secret: secret?.value);
     } on Object catch (error, stackTrace) {
@@ -241,7 +246,13 @@ class DutyScriptService({
       script: due.script,
       folder: folder,
     );
-    await _duties.secretAsked(dutyId: duty.id, todoId: asked.todoId);
+    if (!await _duties.secretAsked(asked: duty, todoId: asked.todoId)) {
+      await _secretRuns.withdrawDutyApproval(
+        todoId: asked.todoId,
+        reason: "The duty's script, secret or owner changed meanwhile.",
+      );
+      return;
+    }
     Log.i("Duty ${duty.id} asks the user to approve a run with secret ${secret.id}: To-do ${asked.todoId}");
     unawaited(
       asked.decision.then((decision) => _answered(dutyId: duty.id, todoId: asked.todoId, decision: decision)),
@@ -267,16 +278,14 @@ class DutyScriptService({
 
   /// Records the [decision] on the approval To-do [todoId], then runs the
   /// duty [dutyId] once with its secret when the user approved, or tells its
-  /// owner the user denied it. Nothing happens when an edit of its script
-  /// or secret came first. Never throws.
+  /// owner the user denied it. Nothing happens when a change of its script,
+  /// secret or owner came first. Never throws.
   Future<void> _settle({required String dutyId, required String todoId, required DutySecretDecision decision}) async {
     try {
       final denied = decision == DutySecretDecision.deny;
-      if (!await _duties.secretAnswered(dutyId: dutyId, todoId: todoId, denied: denied)) return;
+      final due = await _duties.secretAnswered(dutyId: dutyId, todoId: todoId, denied: denied);
       Log.i("Duty $dutyId's approval To-do $todoId: ${decision.name}");
-      if (decision == DutySecretDecision.withdrawn) return;
-      final due = await _duties.scriptToRunNow(dutyId: dutyId);
-      if (due == null) return;
+      if (due == null || decision == DutySecretDecision.withdrawn) return;
       if (denied) {
         await _tellDenied(due: due);
       } else {

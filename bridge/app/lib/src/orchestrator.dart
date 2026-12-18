@@ -1394,6 +1394,7 @@ class Orchestrator({
       autoApproval: permissionAutoApprovalService,
       duties: dutyRepository,
       dutyStates: dutyStateRepository,
+      secretRuns: secretRunService,
       profiles: _sesoriProfiles,
       pageImages: pageImageRepository,
       inbox: inboxService,

@@ -4,6 +4,7 @@ import "dart:io";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart";
@@ -48,6 +49,7 @@ void main() {
       workingDirectory: root.path,
       timeout: const Duration(seconds: 60),
       environment: const {"SESORI_DUTY_ID": "duty-1"},
+      redactor: null,
     );
     await commands.started.future;
     expect(Directory(p.join(root.path, "output", "duty-script-1")).existsSync(), isTrue);
@@ -74,6 +76,7 @@ class _StoppableCommands() implements ScheduledCommandRepository {
     required Map<String, String>? environment,
     required Duration timeout,
     required Future<void> stop,
+    required OutputRedactor? redactor,
   }) async {
     this.timeout = timeout;
     this.environment = environment;

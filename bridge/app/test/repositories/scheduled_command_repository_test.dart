@@ -10,9 +10,12 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/shell_command_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart";
+import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
@@ -49,6 +52,7 @@ void main() {
     Duration timeout = const Duration(seconds: 30),
     Future<void>? stop,
     Map<String, String>? environment,
+    OutputRedactor? redactor,
   }) async {
     return await commands.run(
       folder: await outputs.reserveFolder(sessionId: "s1"),
@@ -57,6 +61,7 @@ void main() {
       environment: environment,
       timeout: timeout,
       stop: stop ?? Completer<void>().future,
+      redactor: redactor,
     );
   }
 
@@ -91,6 +96,45 @@ void main() {
       case final other:
         fail("ran as $other");
     }
+  });
+
+  group("with a redactor", () {
+    const secret = "Split-Secret-Value-42";
+    const redactor = SecretOutputRedactor(value: SecretKeyValue(key: secret));
+
+    test("a value split across two chunks is hidden in the text and the file", () async {
+      // The pause sends the value's two halves as two chunks, the first past
+      // what the redactor holds back.
+      final result = await run(
+        command: r"printf '%0300d token=Split-Se' 0; sleep 0.3; printf 'cret-Value-42 done\n'",
+        redactor: redactor,
+      );
+
+      switch (result) {
+        case ScheduledCommandExited(:final stdout):
+          final expected = "${"0" * 300} token=[secret hidden] done\n";
+          expect(stdout.text, expected);
+          expect(File(stdout.path ?? fail("stdout was not saved")).readAsStringSync(), expected);
+        case final other:
+          fail("ran as $other");
+      }
+    });
+
+    test("a value in an unterminated last line is hidden in the text, the last lines and the file", () async {
+      final result = await run(command: "printf 'line\\nlast $secret' >&2", redactor: redactor);
+
+      switch (result) {
+        case ScheduledCommandExited(:final stderr):
+          expect(stderr.text, "line\nlast [secret hidden]");
+          expect(stderr.lastLines, ["line", "last [secret hidden]"]);
+          expect(
+            File(stderr.path ?? fail("stderr was not saved")).readAsStringSync(),
+            "line\nlast [secret hidden]",
+          );
+        case final other:
+          fail("ran as $other");
+      }
+    });
   });
 
   test("a command past its timeout is killed", () async {
@@ -144,6 +188,7 @@ void main() {
           environment: null,
           timeout: const Duration(seconds: 30),
           stop: Completer<void>().future,
+          redactor: null,
         )
         .timeout(const Duration(seconds: 10));
 
@@ -176,6 +221,7 @@ void main() {
           environment: null,
           timeout: const Duration(milliseconds: 300),
           stop: Completer<void>().future,
+          redactor: null,
         )
         .timeout(const Duration(seconds: 10));
 
@@ -225,6 +271,7 @@ void main() {
       environment: null,
       timeout: const Duration(seconds: 30),
       stop: Completer<void>().future,
+      redactor: null,
     );
 
     expect(
@@ -247,6 +294,7 @@ void main() {
       environment: null,
       timeout: const Duration(seconds: 30),
       stop: Completer<void>().future,
+      redactor: null,
     );
 
     expect(result, isA<ScheduledCommandCouldNotStart>());
