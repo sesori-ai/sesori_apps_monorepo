@@ -30,11 +30,18 @@ class LowDiskSpaceService({
   static const int criticalBelowBytes = 1 * _gibibyte;
   static const int rearmMarginBytes = _gibibyte ~/ 2;
 
+  /// The collapse key of the phone alert.
+  static const String _alertKey = "bridge-alert-disk-space";
+
   /// The warning sent for the current fall below each line, or null while
   /// that line is armed. A critical warning also takes the low line, so a
   /// queued low warning is dropped once it is superseded.
   _SentWarning? _low;
   _SentWarning? _critical;
+
+  /// Whether the current critical fall's phone alert failed to send, so the
+  /// next check sends it again.
+  bool _phonePending = false;
 
   /// Reads the free space once and sends the warnings a fall below a line
   /// calls for. Never throws.
@@ -42,18 +49,20 @@ class LowDiskSpaceService({
     try {
       final free = await _disk.homeFreeBytes();
       if (_low != null && free >= warnBelowBytes + rearmMarginBytes) _low = null;
-      if (_critical != null && free >= criticalBelowBytes + rearmMarginBytes) _critical = null;
+      if (_critical != null && free >= criticalBelowBytes + rearmMarginBytes) {
+        _critical = null;
+        _phonePending = false;
+      }
       // A fall straight past both lines sends only the critical warning.
-      final DiskSpaceLevel level;
+      final DiskSpaceLevel? level;
       if (_critical == null && free < criticalBelowBytes) {
         level = DiskSpaceLevel.critical;
       } else if (_low == null && free < warnBelowBytes) {
         level = DiskSpaceLevel.low;
       } else {
-        return;
+        level = null;
       }
-      final gib = (free / _gibibyte).toStringAsFixed(1);
-      Log.w("Only $gib GiB free on the disk holding ${_disk.homePath}");
+      if (level == null && !_phonePending) return;
       final orchestrators = <SesoriAgent>[
         for (final profile in await _profiles.listProfiles())
           if (profile.archivedAt == null) ?await _agents.orchestratorOf(profileId: profile.id),
@@ -61,16 +70,21 @@ class LowDiskSpaceService({
       final first = orchestrators.firstOrNull;
       // Left armed, so a later check warns once Sesori has an orchestrator.
       if (first == null) return;
+      final gib = (free / _gibibyte).toStringAsFixed(1);
+      if (level == null) {
+        await _alertPhone(profileId: first.profileId, gib: gib);
+        return;
+      }
+      Log.w("Only $gib GiB free on the disk holding ${_disk.homePath}");
       final warning = _SentWarning(level: level);
       _low = warning;
-      if (level == DiskSpaceLevel.critical) _critical = warning;
+      if (level == DiskSpaceLevel.critical) {
+        _critical = warning;
+        _phonePending = true;
+      }
       final phone = switch (level) {
         DiskSpaceLevel.low => null,
-        DiskSpaceLevel.critical => await _notifications.notifyFromBridge(
-          profileId: first.profileId,
-          title: "Disk almost full",
-          body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
-        ),
+        DiskSpaceLevel.critical => await _alertPhone(profileId: first.profileId, gib: gib),
       };
       for (final orchestrator in orchestrators) {
         unawaited(_tell(orchestrator: orchestrator, warning: warning, gib: gib, phone: phone));
@@ -78,6 +92,18 @@ class LowDiskSpaceService({
     } on Object catch (error, stackTrace) {
       Log.w("Could not check the free disk space of ${_disk.homePath}", error, stackTrace);
     }
+  }
+
+  /// Sends the phone alert, leaving it pending when the send failed.
+  Future<PushSendOutcome> _alertPhone({required String profileId, required String gib}) async {
+    final outcome = await _notifications.notifyFromBridge(
+      profileId: profileId,
+      alertKey: _alertKey,
+      title: "Disk almost full",
+      body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
+    );
+    _phonePending = outcome is PushNotDelivered && outcome.reason == PushUndeliveredReason.pushError;
+    return outcome;
   }
 
   /// Whether [warning] still stands: its line has not re-armed since, nor has
@@ -96,8 +122,9 @@ class LowDiskSpaceService({
     final phoneText = switch (phone) {
       null => "",
       PushSent() => " Sesori told the user's phone.",
-      PushNotDelivered(:final reason) =>
-        " Sesori's phone alert reached no device (${reason.name}); it waits as an urgent To-do in the Sesori app.",
+      PushNotDelivered(reason: PushUndeliveredReason.pushError) =>
+        " Sesori's phone alert failed to send; it tries again at the next check.",
+      PushNotDelivered(:final reason) => " Sesori's phone alert reached no device (${reason.name}).",
     };
     final outcome = await _notices.deliver(
       sessionId: orchestrator.sessionId,

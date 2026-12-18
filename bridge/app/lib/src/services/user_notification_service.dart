@@ -129,18 +129,22 @@ class UserNotificationService({
     return UserNotificationFiled(outcome: outcome);
   }
 
-  /// Files and pushes an urgent alert the bridge itself raises, such as a
-  /// disk about to fill, as Sesori in [profileId]. Its To-do is an ordinary
-  /// one, so the alert neither waits on nor counts toward notify_user's
-  /// urgent cap. Completes once the auth server answered.
+  /// Pushes an urgent alert the bridge itself raises, such as a disk about
+  /// to fill, as Sesori, collapsed under [alertKey], then keeps it as an
+  /// urgent ordinary To-do in [profileId]. The push goes first and filing is
+  /// best effort, so a full disk that fails the database write still reaches
+  /// the phone. A push that failed to send ([PushUndeliveredReason.pushError])
+  /// files nothing, since the caller sends it again. The ordinary To-do
+  /// neither waits on nor counts toward notify_user's urgent cap. Completes
+  /// once the auth server answered; never throws.
   Future<PushSendOutcome> notifyFromBridge({
     required String profileId,
+    required String alertKey,
     required String title,
     required String body,
   }) async {
-    final todo = await _inbox.fileBridgeAlertTodo(profileId: profileId, title: title, details: body);
     final outcome = await _push.sendAgentNotification(
-      todoId: todo.id,
+      todoId: alertKey,
       kind: SesoriNotificationKind.urgent,
       agentId: null,
       senderName: "Sesori",
@@ -148,9 +152,15 @@ class UserNotificationService({
       body: body,
     );
     Log.i(switch (outcome) {
-      PushSent(:final devices) => "Bridge alert ${todo.id} went to $devices devices",
-      PushNotDelivered(:final reason) => "Bridge alert ${todo.id} was not delivered: ${reason.name}",
+      PushSent(:final devices) => "Bridge alert $alertKey went to $devices devices",
+      PushNotDelivered(:final reason) => "Bridge alert $alertKey was not delivered: ${reason.name}",
     });
+    if (outcome case PushNotDelivered(reason: PushUndeliveredReason.pushError)) return outcome;
+    try {
+      await _inbox.fileBridgeAlertTodo(profileId: profileId, title: title, details: body);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not keep bridge alert $alertKey as a To-do", error, stackTrace);
+    }
     return outcome;
   }
 }

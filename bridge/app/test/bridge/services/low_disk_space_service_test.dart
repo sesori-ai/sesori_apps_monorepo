@@ -1,15 +1,21 @@
 import "dart:async";
+import "dart:io";
 
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/repositories/disk_space_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/low_disk_space_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/user_notification_service.dart";
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotificationKind;
 import "package:test/test.dart";
 
 import "../../helpers/sesori_roster_test_support.dart";
@@ -134,6 +140,41 @@ void main() {
       expect(guidance, contains("phone alert reached no device (noDevice)"));
     });
 
+    test("a phone alert that failed to send is sent again at the next check, then not again", () async {
+      notifications.outcome = const PushNotDelivered(reason: PushUndeliveredReason.pushError);
+      await checkAt(free: _gib ~/ 2);
+      expect(notices.sent.single.notice.guidance, contains("phone alert failed to send"));
+
+      notifications.outcome = const PushSent(devices: 1);
+      await checkAt(free: _gib ~/ 2);
+      await checkAt(free: _gib ~/ 2);
+
+      expect(notifications.sent, hasLength(2));
+      expect(notices.sent, hasLength(1));
+    });
+
+    test("a To-do insert failing on the full disk still pushes the phone and tells Sesori", () async {
+      final push = _Push();
+      service = LowDiskSpaceService(
+        disk: disk,
+        profiles: profiles,
+        agents: agents,
+        notices: notices,
+        notifications: UserNotificationService(
+          agents: agents,
+          todos: _UnusedTodos(),
+          inbox: _FullDiskInbox(),
+          push: push,
+        ),
+      );
+
+      await checkAt(free: _gib ~/ 2);
+
+      expect(push.titles, ["Disk almost full"]);
+      expect(summaries(), ["Disk almost full · 0.5 GiB free"]);
+      expect(notices.sent.single.notice.guidance, contains("Sesori told the user's phone."));
+    });
+
     test("a fall straight past both lines sends only the critical warning", () async {
       await checkAt(free: _gib ~/ 2);
       await checkAt(free: 3 * _gib);
@@ -249,6 +290,7 @@ class _Notifications() implements UserNotificationService {
   @override
   Future<PushSendOutcome> notifyFromBridge({
     required String profileId,
+    required String alertKey,
     required String title,
     required String body,
   }) async {
@@ -256,6 +298,44 @@ class _Notifications() implements UserNotificationService {
     return outcome;
   }
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Push() implements PushDispatcher {
+  final List<String> titles = [];
+
+  @override
+  Future<PushSendOutcome> sendAgentNotification({
+    required String todoId,
+    required SesoriNotificationKind kind,
+    required String? agentId,
+    required String senderName,
+    required String title,
+    required String body,
+  }) async {
+    titles.add(title);
+    return const PushSent(devices: 1);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Fails every write, as SQLite does with SQLITE_FULL.
+class _FullDiskInbox() implements InboxService {
+  @override
+  Future<Todo> fileBridgeAlertTodo({
+    required String profileId,
+    required String title,
+    required String details,
+  }) async => throw const FileSystemException("database or disk is full");
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedTodos() implements TodoRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

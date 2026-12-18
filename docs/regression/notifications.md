@@ -130,8 +130,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - Low disk space: the bridge checks the free space on the volume holding the user's home folder at start and every 5
   minutes (`df -Pk` on macOS and Linux, PowerShell `PSDrive.Free` on Windows). Falling below 5 GiB sends each live
   profile's orchestrator one after-turn notice; falling below 1 GiB sends one more, plus an urgent push as Sesori in
-  the first orchestrator's profile, kept as an urgent ordinary To-do. That alert stays out of `notify_user`'s urgent
-  cap, and the critical notice says whether the push reached a device. A fall straight past both lines sends only the
+  the first orchestrator's profile, then kept as an urgent ordinary To-do on a best-effort basis (a full disk can fail
+  the write; the push and notice still go out). That alert stays out of `notify_user`'s urgent cap, the critical notice
+  says whether the push reached a device, and a push that failed to send is sent again at the next check. A fall straight past both lines sends only the
   critical one. Each warning goes out once per fall and re-arms only once free space is back 512 MiB above its line.
   A fall with no orchestrator yet stays pending for the next check, and a queued notice is dropped when space
   recovered or the fall went critical before delivery. The state is not persisted, so a bridge started on a low disk
