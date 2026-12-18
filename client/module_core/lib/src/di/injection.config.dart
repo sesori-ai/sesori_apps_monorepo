@@ -1093,6 +1093,7 @@ extension GetItInjectableX on _i174.GetIt {
         profileService: gh<_i831.SesoriProfileService>(),
         connectionService: gh<_i369.ConnectionService>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i210.McpSignInService>(
       () => _i210.McpSignInService(

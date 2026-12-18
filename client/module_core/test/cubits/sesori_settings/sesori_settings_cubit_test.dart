@@ -546,6 +546,71 @@ void main() {
       expect(writes.shown?.current, (pluginId: "claude", model: haiku, accountId: null));
     });
 
+    test("r4978209208: a move answered after its new chat loaded and changed keeps the change", () async {
+      when(() => sessionRepository.getSession(sessionId: "codex-session")).thenAnswer(
+        (_) async => ApiResponse.success(
+          sesoriSession(id: "codex-session", pluginId: "codex", model: null, accountId: "personal"),
+        ),
+      );
+      final move = Completer<AgentHarnessSwitch>();
+      when(
+        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: "personal"),
+      ).thenAnswer((_) => move.future);
+      final writes = createService().of(target: "sesori");
+      await writes.reload();
+
+      final moving = writes.writeMove(pluginId: "claude", to: (pluginId: "codex", model: null, accountId: "personal"));
+      await pumpEventQueue();
+      computer.add(movedTo(sessionId: "codex-session", sessionNumber: 2));
+      await pumpEventQueue();
+      // The computer's login is set on the new chat, from elsewhere.
+      events.add(
+        SseEvent(
+          data: SesoriSseEvent.sessionUpdated(
+            info: sesoriSession(id: "codex-session", pluginId: "codex", model: null),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(writes.shown?.current.accountId, isNull);
+
+      move.complete(
+        AgentHarnessSwitched(
+          agent: moved(id: "sesori", sessionId: "codex-session", sessionNumber: 2),
+        ),
+      );
+      expect(await moving, AgentHarnessSwitchOutcome.done);
+      expect(writes.shown?.current, (pluginId: "codex", model: null, accountId: null));
+    });
+
+    test("r4978209217: a move answered after a newer chat was reported says nothing moved the agent", () async {
+      when(() => sessionRepository.getSession(sessionId: "claude-again")).thenAnswer(
+        (_) async => ApiResponse.success(sesoriSession(id: "claude-again", pluginId: "claude", model: haiku)),
+      );
+      final move = Completer<AgentHarnessSwitch>();
+      when(
+        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+      ).thenAnswer((_) => move.future);
+      final writes = createService().of(target: "sesori");
+      await writes.reload();
+      final announced = <SesoriAgentSummary>[];
+      addTearDown(writes.moved.listen(announced.add).cancel);
+
+      final first = writes.writeMove(pluginId: "claude", to: (pluginId: "codex", model: null, accountId: null));
+      await pumpEventQueue();
+      computer.add(movedTo(sessionId: "claude-again", sessionNumber: 3));
+      await pumpEventQueue();
+      move.complete(
+        AgentHarnessSwitched(
+          agent: moved(id: "sesori", sessionId: "codex-session", sessionNumber: 2),
+        ),
+      );
+      expect(await first, AgentHarnessSwitchOutcome.done);
+      await pumpEventQueue();
+
+      expect(announced, isEmpty);
+    });
+
     test("r4977679653: a model change while the first read is out shows once the read lands", () async {
       final held = Completer<ApiResponse<Session>>();
       var reads = 0;

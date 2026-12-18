@@ -359,7 +359,7 @@ void main() {
   });
 
   test("moves the agent to another harness and shows its new session, or says why it could not", () async {
-    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
+    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved", sessionNumber: 2);
     when(
       () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work"),
     ).thenAnswer((_) async {
@@ -399,7 +399,7 @@ void main() {
   group("the reviewer's case: a move's result doesn't hang on the page loading again", () {
     const opus = AgentModel(providerID: "anthropic", modelID: "opus", variant: null);
     const claudeWork = HarnessAccountSummary(id: "claude-work", label: "Work", email: null);
-    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
+    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved", sessionNumber: 2);
     const to = (pluginId: "claude", model: opus, accountId: "claude-work");
 
     void moveThen({required void Function() pageFails}) {
@@ -472,7 +472,7 @@ void main() {
 
   group("the reviewer's case: a page load that lands late never brings back what the agent ran on", () {
     const claudeWork = HarnessAccountSummary(id: "claude-work", label: "Work", email: null);
-    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
+    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved", sessionNumber: 2);
     const toClaudeWork = (pluginId: "claude", model: null, accountId: "claude-work");
 
     /// The bridge, once [switched] lets the move answer, lists the agent on

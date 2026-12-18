@@ -422,8 +422,11 @@ class SesoriAiWrites({
         switch (await _move(pluginId: to.pluginId, model: to.model, accountId: to.accountId)) {
           case AgentHarnessSwitched(:final agent):
             // The new chat is current at once, ahead of the profile that
-            // names it, unless a newer one was reported meanwhile.
-            if (agent.sessionNumber >= _sessionNumber) {
+            // names it. When that profile came first, the move only fills in
+            // what is not loaded yet; a newer chat reported meanwhile makes
+            // the move old news, which answers its caller and nothing more.
+            if (agent.sessionNumber < _sessionNumber) return () => done.complete(AgentHarnessSwitchOutcome.done);
+            if (agent.sessionNumber > _sessionNumber || _stored == null) {
               _changes++;
               _stored = to;
               _sessionId = agent.sessionId;

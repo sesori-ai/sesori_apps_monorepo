@@ -111,7 +111,8 @@ class _Fixture() {
       stored = model;
       storedAccount = accountId;
       return AgentHarnessSwitched(
-        agent: agentSummary(id: "seo", pause: null).copyWith(pluginId: pluginId),
+        // A move always starts the agent's next session.
+        agent: agentSummary(id: "seo", pause: null).copyWith(pluginId: pluginId, sessionNumber: 2),
       );
     },
   );
@@ -640,7 +641,7 @@ void main() {
   });
 
   group("SesoriAiWrites", () {
-    final moved = AgentHarnessSwitched(agent: agentSummary(id: "seo", pause: null));
+    final moved = AgentHarnessSwitched(agent: agentSummary(id: "seo", pause: null).copyWith(sessionNumber: 2));
 
     /// A queue that read the agent on Codex, the computer's login and no model.
     Future<SesoriAiWrites> writes({
