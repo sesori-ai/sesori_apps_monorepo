@@ -282,10 +282,16 @@ class SecretRunService({
     return (todoId: todo.id, decision: run.decision.future);
   }
 
-  /// Withdraws the approval To-do [todoId] a script duty asked for before a
-  /// restart, which took its waiting run; the duty asks again when next due.
-  Future<void> withdrawDutyApproval({required String todoId}) async {
-    await _inbox.withdrawApproval(todoId: todoId, reason: "The bridge restarted.");
+  /// Withdraws the approval To-do [todoId] a script duty asked for, for
+  /// [reason]: a restart took its waiting run, or the duty was edited or
+  /// deleted. Its waiting run, if any, hears it was withdrawn. Nothing
+  /// happens once the user's answer settled it first.
+  Future<void> withdrawDutyApproval({required String todoId, required String reason}) async {
+    if (!await _inbox.withdrawApproval(todoId: todoId, reason: reason)) return;
+    if (_waiting[todoId] case final _DutyRun run) {
+      _waiting.remove(todoId);
+      run.decision.complete(DutySecretDecision.withdrawn);
+    }
   }
 
   /// Hands the user's [decision] to the duty waiting in [run], once an
@@ -344,9 +350,9 @@ class SecretRunService({
   /// waits for the user's approval, so its To-do leaves the inbox. The
   /// caller learns it from its tool result.
   Future<void> withdraw({required SesoriToolCaller caller, required String runId}) async {
-    if (_waiting[runId] case _CommandRun(:final sessionId) when sessionId == caller.sessionId) {
-    } else {
-      // A duty's run is no session's to withdraw.
+    final waiting = _waiting[runId];
+    // A duty's run is no session's to withdraw.
+    if (waiting is! _CommandRun || waiting.sessionId != caller.sessionId) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
     }
     final withdrawn = await _withdrawWaiting(

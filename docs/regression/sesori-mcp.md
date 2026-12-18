@@ -518,8 +518,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the duty and its interval too). While it is open, due runs are skipped quietly: no second To-do, no failure.
   Approve runs that one run now with the secret, and the next due run asks again; Always allow saves the secret as
   always allowed, then runs, and later runs go straight through; Deny tells the owner's session once ("The user denied
-  duty “<name>” a run with its secret.") and no run asks or runs until `update_duty` changes its script or secret.
-  The secret is masked as `[secret hidden]` in the fired output and the failure notice's last lines; it is never
+  duty “<name>” a run with its secret.") and no run asks or runs until `update_duty` changes its script or secret,
+  even once the secret is always allowed. An edit of the script or secret, or deleting the duty, withdraws its
+  waiting To-do. The secret is masked as `[secret hidden]` in the fired output and the failure notice's last lines; it is never
   logged or stored. The user removing the secret withdraws a waiting To-do, and the duty stops waiting. A restart
   withdraws a duty's waiting To-do quietly before the `run_with_secret` ones; the duty asks again when next due.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner

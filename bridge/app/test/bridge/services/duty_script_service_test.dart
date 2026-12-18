@@ -195,6 +195,7 @@ void main() {
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
       secrets: secrets.service,
+      secretRuns: secretRuns,
       clock: testClock,
     );
     scripts = _ScriptCommands();
@@ -1027,6 +1028,46 @@ void main() {
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(inbox.filed, hasLength(3), reason: "a new secret asks again");
       expect(scripts.runs, isEmpty);
+    });
+
+    test("an edit of the script or a delete withdraws the waiting To-do", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
+      await pumpEventQueue();
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2));
+      await dutyService.deleteDuty(caller: _sesori, dutyId: duty.id);
+      expect(inbox.withdrawn, ["todo-1", "todo-2"]);
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("a denial holds even once the secret is always allowed", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.deny);
+
+      await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(1));
     });
 
     test("a removed secret fails the run, counting toward the failure notice", () async {

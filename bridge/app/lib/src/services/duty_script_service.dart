@@ -88,12 +88,16 @@ class DutyScriptService({
     try {
       for (final duty in await _duties.waitingOnSecret()) {
         if (duty.secretTodoId case final todoId?) {
-          await _secretRuns.withdrawDutyApproval(todoId: todoId);
-          await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
+          try {
+            await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The bridge restarted.");
+            await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
+          } on Object catch (error, stackTrace) {
+            Log.w("Withdrawing approval To-do $todoId of duty ${duty.id} after a restart failed", error, stackTrace);
+          }
         }
       }
     } on Object catch (error, stackTrace) {
-      Log.w("Withdrawing the duty approvals a restart left failed", error, stackTrace);
+      Log.w("Listing the duty approvals a restart left failed", error, stackTrace);
     }
   }
 
@@ -194,6 +198,8 @@ class DutyScriptService({
           if (found == null) {
             return couldNotStart(error: _secrets.findLocked(id: secretId) == null ? secretGone : secretLocked);
           }
+          // The user's denial holds even once the secret is always allowed.
+          if (duty.secretDenied) return null;
           if (!found.alwaysAllowed && !approved) {
             await _ask(due: due, secret: found, folder: folder);
             return null;
@@ -223,11 +229,10 @@ class DutyScriptService({
   }
 
   /// Asks the user to approve one run of [due] with [secret], unless the
-  /// duty already waits for an answer or the user denied a run: then the
-  /// run is skipped quietly.
+  /// duty already waits for an answer: then the run is skipped quietly.
   Future<void> _ask({required DueScript due, required StoredSecret secret, required String folder}) async {
     final duty = due.duty;
-    if (duty.secretTodoId != null || duty.secretDenied) return;
+    if (duty.secretTodoId != null) return;
     final asked = await _secretRuns.askForDuty(
       owner: due.owner,
       secret: secret,

@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_gro
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
@@ -193,6 +194,8 @@ void main() {
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: commands,
       secrets: await loadTestSecretService(database: db),
+      // No duty here has a secret, so none waits on an approval.
+      secretRuns: _NoSecretRuns(),
       clock: testClock,
     );
 
@@ -1067,6 +1070,11 @@ class const _Sessions({required final Map<String, String> directories}) implemen
   @override
   Future<String?> getProjectPath({required String projectId}) async => projectId;
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoSecretRuns() implements SecretRunService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

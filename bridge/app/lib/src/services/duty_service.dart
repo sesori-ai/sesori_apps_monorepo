@@ -19,6 +19,7 @@ import "learning_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
+import "secret_run_service.dart";
 import "secret_service.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
@@ -142,6 +143,7 @@ class DutyService({
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final ScheduledCommandService _commands,
   required final SecretService _secrets,
+  required final SecretRunService _secretRuns,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 200;
@@ -234,7 +236,7 @@ class DutyService({
       null => null,
     };
     if (edit.cadence is DutyCadenceEditScript) await _checkMayScript(caller: caller);
-    return await _duties.transaction(
+    final (:updated, :staleTodoId) = await _duties.transaction(
       action: () async {
         final current = await _duty(member: member, dutyId: dutyId);
         final ownerAgentId = switch (edit.owner) {
@@ -297,9 +299,14 @@ class DutyService({
           updatedAt: now,
         );
         await _duties.save(duty: updated);
-        return updated;
+        return (updated: updated, staleTodoId: rearmed ? current.secretTodoId : null);
       },
     );
+    // Its answer would be for a script or secret the duty no longer has.
+    if (staleTodoId != null) {
+      await _secretRuns.withdrawDutyApproval(todoId: staleTodoId, reason: "The duty's script or secret changed.");
+    }
+    return updated;
   }
 
   /// Deletes the duty [dutyId] of the calling orchestrator's profile; returns
@@ -308,6 +315,9 @@ class DutyService({
     final orchestrator = await _orchestrator(caller: caller);
     final duty = await _duty(member: orchestrator, dutyId: dutyId);
     await _duties.delete(dutyId: duty.id);
+    if (duty.secretTodoId case final todoId?) {
+      await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The duty was deleted.");
+    }
     return duty;
   }
 

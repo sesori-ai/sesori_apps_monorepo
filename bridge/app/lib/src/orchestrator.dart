@@ -1239,6 +1239,29 @@ class Orchestrator({
       work: workListService,
       holds: sesoriMessageHolds,
     );
+    final inboxService = InboxService(
+      agents: _sesoriAgents,
+      profiles: _sesoriProfiles,
+      pages: questionPageRepository,
+      todos: todoRepository,
+      pageDrafts: pageDraftService,
+      validator: const PageSubmissionValidator(),
+      notices: sessionNoticeService,
+      answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      work: workListService,
+      messages: sesoriMessageService,
+      relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
+      secrets: secretService,
+      mcp: mcpRepository,
+    );
+    final secretRunService = SecretRunService(
+      secrets: secretService,
+      commands: SecretCommandRepository(shell: shellCommandApi),
+      inbox: inboxService,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      notices: sessionNoticeService,
+    );
     final dutyService = DutyService(
       agents: _sesoriAgents,
       sessions: sessionRepository,
@@ -1251,6 +1274,7 @@ class Orchestrator({
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
       secrets: secretService,
+      secretRuns: secretRunService,
       clock: clock,
     );
     final dutyStateRepository = DutyStateRepository(
@@ -1273,21 +1297,6 @@ class Orchestrator({
       calculator: const AgentWorktreeCleanupCalculator(),
       clock: clock,
     );
-    final inboxService = InboxService(
-      agents: _sesoriAgents,
-      profiles: _sesoriProfiles,
-      pages: questionPageRepository,
-      todos: todoRepository,
-      pageDrafts: pageDraftService,
-      validator: const PageSubmissionValidator(),
-      notices: sessionNoticeService,
-      answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
-      work: workListService,
-      messages: sesoriMessageService,
-      relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
-      secrets: secretService,
-      mcp: mcpRepository,
-    );
     final checkInTimer = CheckInTimerListener(
       service: checkInService,
       work: workListService,
@@ -1303,14 +1312,6 @@ class Orchestrator({
         network: networkReachability,
         clock: clock,
       ),
-    );
-    final secretRunService = SecretRunService(
-      secrets: secretService,
-      commands: SecretCommandRepository(shell: shellCommandApi),
-      inbox: inboxService,
-      agents: _sesoriAgents,
-      sessions: sessionRepository,
-      notices: sessionNoticeService,
     );
     final dutyScriptService = DutyScriptService(
       duties: dutyService,
