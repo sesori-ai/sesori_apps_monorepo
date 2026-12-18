@@ -32,10 +32,32 @@ if [[ "$AUTOMATIC" == true ]]; then
 
   BASELINE=$(git for-each-ref --format='%(objectname)' "refs/tags/${ATTEMPT_TAG}")
   if [[ "$BASELINE" == "$GITHUB_SHA" ]]; then
-    skip_release "Commit ${GITHUB_SHA} was already attempted. Use Run workflow to retry manually."
+    # A failed attempt whose jobs only lost their runners (cancelled, or never
+    # started a step) is retried; one with a failed step is final.
+    # ponytail: at most 3 automatic attempts per commit, so a commit stuck on
+    # runners stops retrying; Run workflow still retries by hand.
+    MAX_ATTEMPTS=3
+    FAILED_RUNS=$(gh api --paginate \
+      "repos/${GITHUB_REPOSITORY}/actions/workflows/release-all-platforms.yml/runs?head_sha=${GITHUB_SHA}&status=completed&per_page=100" \
+      | jq -r '.workflow_runs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+    ATTEMPTS=$(grep -c . <<< "$FAILED_RUNS" || true)
+    if [[ "$ATTEMPTS" -eq 0 || "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]]; then
+      skip_release "Commit ${GITHUB_SHA} was already attempted (${ATTEMPTS} failed runs). Use Run workflow to retry manually."
+    fi
+    for RUN_ID in $FAILED_RUNS; do
+      FAILED_STEPS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+        | jq -r '.jobs[].steps[]? | select(.conclusion == "failure") | .name')
+      if [[ -n "$FAILED_STEPS" ]]; then
+        skip_release "Commit ${GITHUB_SHA} was already attempted and run ${RUN_ID} had a failed step. Use Run workflow to retry manually."
+      fi
+    done
+    echo "Retrying commit ${GITHUB_SHA}: ${ATTEMPTS} earlier attempt(s) only lost their runners." >> "$GITHUB_STEP_SUMMARY"
+    # The batch was already judged release-relevant when it was first attempted.
+    BASELINE=""
+    SKIP_BATCH_CHECK=true
   fi
 
-  if [[ -z "$BASELINE" ]]; then
+  if [[ -z "$BASELINE" && "${SKIP_BATCH_CHECK:-}" != true ]]; then
     # Bootstrap from the nearest release on this history. --always returns an
     # abbreviated SHA (not v*) when no release exists yet; that first run builds.
     BASELINE=$(git describe --tags --match 'v[0-9]*' --abbrev=0 --always "$GITHUB_SHA")
