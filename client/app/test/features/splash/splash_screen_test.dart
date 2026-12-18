@@ -55,6 +55,8 @@ void main() {
       expect(find.byType(PregoPresence), findsOneWidget);
       expect(find.text("Sesori"), findsOneWidget);
       expect(find.text("YOUR AGENTS, IN ONE CONVERSATION"), findsOneWidget);
+      // Without a Material ancestor the text would fall back to the yellow-underlined debug style.
+      expect(find.ancestor(of: find.text("Sesori"), matching: find.byType(Material)), findsWidgets);
       expect(tester.takeException(), isNull);
     }
 
