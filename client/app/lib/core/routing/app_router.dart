@@ -515,7 +515,11 @@ ShellRoute buildHarnessSettingsRoute() {
             onClose: () => close(context: context),
             onBack: () => close(context: context),
             onOpenHarness: ({required pluginId}) => context.pushRoute(
-              AppRoute.settingsHarnessDetail(pluginId: pluginId, presentation: presentation),
+              AppRoute.settingsHarnessDetail(
+                pluginId: pluginId,
+                presentation: presentation,
+                back: HarnessSettingsBack.list,
+              ),
             ),
           );
         },
@@ -538,7 +542,10 @@ ShellRoute buildHarnessSettingsRoute() {
                 ),
                 chrome: _harnessChrome(presentation: route.presentation),
                 connectionBanner: ConnectionBanner.maybeFor(context),
-                onBack: () => context.pop(),
+                onBack: switch (route.back) {
+                  HarnessSettingsBack.list => () => context.pop(),
+                  HarnessSettingsBack.opener => () => close(context: context),
+                },
                 onClose: () => close(context: context),
               );
             },

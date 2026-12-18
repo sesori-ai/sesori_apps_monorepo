@@ -50,6 +50,9 @@ class const DesktopSesoriScreen({
 
   /// Opens harness settings, completing once they close.
   required final Future<void> Function() onOpenHarnessSettings,
+
+  /// Opens one harness's settings page, completing once it closes.
+  required final Future<void> Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onNewProfile,
 
   /// Opens a session, such as an agent's from its page.
@@ -116,6 +119,7 @@ class const DesktopSesoriScreen({
       onOpenSettings: onOpenSettings,
       onOpenAccountSettings: onOpenAccountSettings,
       onOpenHarnessSettings: onOpenHarnessSettings,
+      onOpenHarness: onOpenHarness,
       onNewProfile: onNewProfile,
       createPendingPageCubit: ({required profileId, required pageId}) => PendingPageCubit(
         source: getIt<InboxQuestionPageSource>(param1: profileId, param2: pageId),
@@ -169,6 +173,7 @@ class const DesktopSesoriView({
   /// Account settings, where a signed-out bridge's account is sorted out.
   required final VoidCallback onOpenAccountSettings,
   required final Future<void> Function() onOpenHarnessSettings,
+  required final Future<void> Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
   required final DesktopSesoriPanelContent panelContent,
@@ -181,9 +186,10 @@ class const DesktopSesoriView({
     final surface = context.select(
       (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
-    Future<void> openHarnessSettings() async {
+    // Opens harness settings with open, the list or one harness's page.
+    Future<void> openHarnessSettings({required Future<void> Function() open}) async {
       final cubit = context.read<SesoriHomeCubit>();
-      await onOpenHarnessSettings();
+      await open();
       // A harness set up there becomes one Sesori can use.
       if (!cubit.isClosed) await cubit.refresh();
     }
@@ -293,7 +299,9 @@ class const DesktopSesoriView({
         onUse: ({required pluginId}) => unawaited(
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
-        onOpenHarnessSettings: () => unawaited(openHarnessSettings()),
+        onOpenHarness: ({required pluginId}) =>
+            unawaited(openHarnessSettings(open: () => onOpenHarness(pluginId: pluginId))),
+        onOpenHarnessSettings: () => unawaited(openHarnessSettings(open: onOpenHarnessSettings)),
         onOpenSettings: onOpenSettings,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(

@@ -432,11 +432,13 @@ void main() {
     ),
   );
 
-  /// As every Harness settings entry point opens it.
-  Future<GoRouter> openHarnesses({required WidgetTester tester}) => openWith(
+  /// As every Harness settings entry point opens it: on the list, or on
+  /// [pluginId]'s own page.
+  Future<GoRouter> openHarnesses({required WidgetTester tester, String? pluginId}) => openWith(
     tester: tester,
     show: ({required context}) => showDesktopHarnessSettings(
       context: context,
+      pluginId: pluginId,
       onLogoutCompleted: () => logoutCompletions++,
     ),
   );
@@ -1350,6 +1352,34 @@ void main() {
     expect(cubit.isClosed, isTrue);
     expect(pluginSnapshots.hasListener, isFalse);
     expect(authenticationTerminal.hasListener, isFalse);
+  });
+
+  testWidgets("opened for one harness, the window shows its page, and Back leaves the window", (tester) async {
+    final router = await openHarnesses(tester: tester, pluginId: "opencode");
+    final opener = tester.element(find.text("open", skipOffstage: false));
+    expect(selected(tester: tester, tab: DesktopSettingsTab.bridge), isTrue);
+    expect(tester.widget<HarnessSettingsDetailView>(find.byType(HarnessSettingsDetailView)).pluginId, "opencode");
+
+    await tester.tap(find.bySemanticsLabel("Back"));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("desktop-settings-modal")), findsNothing);
+    expect(router.state.uri.path, "/session");
+    expect(tester.element(find.text("open")), same(opener));
+  });
+
+  testWidgets("opened for one harness, leaving the Bridge tab's pages forgets it", (tester) async {
+    await openHarnesses(tester: tester, pluginId: "opencode");
+
+    await select(tester: tester, tab: DesktopSettingsTab.bridge);
+    // The Bridge tab's own page, with no harness page left over it.
+    expect(find.text("YOLO mode"), findsOneWidget);
+    expect(find.byType(HarnessSettingsDetailView), findsNothing);
+    await tester.tap(find.text("Harnesses"));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HarnessesSettingsView), findsOneWidget);
+    expect(find.byType(HarnessSettingsDetailView), findsNothing);
   });
 
   testWidgets("closing the harness modal also dismisses its authentication sheet without cancellation", (tester) async {

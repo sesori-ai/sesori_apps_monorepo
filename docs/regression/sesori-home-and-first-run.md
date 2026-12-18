@@ -82,8 +82,11 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   the header keeps to one line at 1.5× and 2× text) lists every tool not on a card with its state: "Installed · needs sign-in" with a filled Sign in, "Not
   installed" with Install (OpenCode reads "Free models · Not installed"), or the bridge's reason (Installing, Needs an
   update, Can't run on this computer, Failed to start, Restarting, Turned off, or Not set up for an unknown or missing
-  reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens harness settings as a
-  modal (desktop: the settings window on harnesses); Sesori reloads when it closes.
+  reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens that tool's own settings
+  page as a modal (phone: `/settings/harnesses/‹id›?back=opener`, whose Back and Close both return to the first run;
+  desktop: the settings window on that tool's page, whose Back closes the window). The OpenCode card and a signed-out
+  tool's card do the same; the best pick's Set up names two tools, so it opens the harness list. Sesori reloads when
+  settings close, so a tool installed or signed in there shows Ready.
 - Under the choices, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
   computer". A Settings link sits under it.

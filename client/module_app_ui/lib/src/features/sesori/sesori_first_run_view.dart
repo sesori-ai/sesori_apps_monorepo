@@ -28,9 +28,10 @@ enum SesoriOtherToolsPresentation() {
 /// - Several ready: a pick list with the best one selected, then "Use ‹tool›".
 ///
 /// While a pick sets Sesori up, the ring waits and the choices give way to
-/// "Getting ‹tool› ready". Every setup action opens the existing harness
-/// settings ([onOpenHarnessSettings]); [onOpenSettings] leads to Settings, to
-/// switch computers or sign out.
+/// "Getting ‹tool› ready". A tool's Install, Sign in or Set up opens that
+/// tool's settings page ([onOpenHarness]); the best pick names two tools, so
+/// its Set up opens the harness list ([onOpenHarnessSettings]).
+/// [onOpenSettings] leads to Settings, to switch computers or sign out.
 class const SesoriFirstRunView({
   super.key,
   required final List<SesoriEligibleHarness> harnesses,
@@ -40,6 +41,9 @@ class const SesoriFirstRunView({
   required final String? computerName,
   required final SesoriOtherToolsPresentation otherTools,
   required final void Function({required String pluginId}) onUse,
+
+  /// Opens one tool's settings page, where it installs or signs in.
+  required final void Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onOpenHarnessSettings,
   required final VoidCallback onOpenSettings,
 }) extends StatelessWidget {
@@ -95,7 +99,7 @@ class const SesoriFirstRunView({
       harnesses: choice.others,
       computer: computer,
       presentation: otherTools,
-      onSetUp: onOpenHarnessSettings,
+      onSetUp: onOpenHarness,
     );
     final Widget choices = switch ((settingUp, choice)) {
       (_?, _) => const SizedBox(key: ValueKey("gettingReady"), width: double.infinity),
@@ -104,6 +108,7 @@ class const SesoriFirstRunView({
         signedOut: signedOut,
         computer: computer,
         others: others,
+        onOpenHarness: onOpenHarness,
         onOpenHarnessSettings: onOpenHarnessSettings,
       ),
       (null, SesoriFirstRunOneReady(:final ready)) => _OneReadyChoice(
@@ -222,6 +227,7 @@ class const _NothingReadyChoices({
   required final SesoriFirstRunTool? signedOut,
   required final String computer,
   required final _OtherTools others,
+  required final void Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onOpenHarnessSettings,
 }) extends StatelessWidget {
   @override
@@ -237,7 +243,10 @@ class const _NothingReadyChoices({
               Expanded(
                 child: switch (signedOut) {
                   null => _BestCard(onSetUp: onOpenHarnessSettings),
-                  final harness => _SignedOutCard(harness: harness, onSignIn: onOpenHarnessSettings),
+                  final harness => _SignedOutCard(
+                    harness: harness,
+                    onSignIn: () => onOpenHarness(pluginId: harness.pluginId),
+                  ),
                 },
               ),
               const SizedBox(width: PregoSpacing.md),
@@ -245,7 +254,11 @@ class const _NothingReadyChoices({
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _OpenCodeCard(onSetUp: onOpenHarnessSettings)),
+                    Expanded(
+                      child: _OpenCodeCard(
+                        onSetUp: () => onOpenHarness(pluginId: SesoriFirstRunChoice.freeModelsPluginId),
+                      ),
+                    ),
                     if (others.harnesses.isNotEmpty) ...[
                       const SizedBox(height: PregoSpacing.md),
                       Expanded(child: _OtherOptionsCard(others: others)),
@@ -776,13 +789,13 @@ class const _Radio({required final bool selected}) extends StatelessWidget {
 // ---------------------------------------------------------------- other options
 
 /// The tools behind "Other options", and how they open: a bottom sheet or a
-/// menu under the trigger. Each one's action opens harness settings, where it
-/// installs or signs in.
+/// menu under the trigger. Each one's action opens its own settings page,
+/// where it installs or signs in.
 class const _OtherTools({
   required final List<SesoriFirstRunTool> harnesses,
   required final String computer,
   required final SesoriOtherToolsPresentation presentation,
-  required final VoidCallback onSetUp,
+  required final void Function({required String pluginId}) onSetUp,
 }) {
   /// The sheet rises from below; the menu drops down.
   IconData get chevron => switch (presentation) {
@@ -810,10 +823,10 @@ class const _OtherTools({
               child: _OtherToolsBody(
                 harnesses: harnesses,
                 computer: computer,
-                onSetUp: () {
+                onSetUp: ({required pluginId}) {
                   // ignore: no_slop_linter/avoid_navigator_of, pops the sheet this trigger pushed
                   Navigator.of(sheetContext).pop();
-                  onSetUp();
+                  onSetUp(pluginId: pluginId);
                 },
               ),
             ),
@@ -843,9 +856,9 @@ class const _OtherTools({
                 _OtherToolsBody(
                   harnesses: harnesses,
                   computer: computer,
-                  onSetUp: () {
+                  onSetUp: ({required pluginId}) {
                     close();
-                    onSetUp();
+                    onSetUp(pluginId: pluginId);
                   },
                 ),
               ],
@@ -861,7 +874,7 @@ class const _OtherTools({
 class const _OtherToolsBody({
   required final List<SesoriFirstRunTool> harnesses,
   required final String computer,
-  required final VoidCallback onSetUp,
+  required final void Function({required String pluginId}) onSetUp,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -912,7 +925,7 @@ class const _OtherToolsBody({
                 ),
                 const SizedBox(width: PregoSpacing.md),
                 _TapTarget(
-                  onTap: onSetUp,
+                  onTap: () => onSetUp(pluginId: tool.pluginId),
                   child: PregoButtonsSolid(
                     key: Key("sesori-first-run-other-${tool.pluginId}"),
                     label: switch (tool.action) {
@@ -925,7 +938,7 @@ class const _OtherToolsBody({
                         ? PregoButtonsSolidHierarchy.primaryAlt
                         : PregoButtonsSolidHierarchy.secondary,
                     size: PregoButtonsSolidSize.sm,
-                    onPressed: onSetUp,
+                    onPressed: () => onSetUp(pluginId: tool.pluginId),
                   ),
                 ),
               ],

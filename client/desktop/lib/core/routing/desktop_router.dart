@@ -113,7 +113,10 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           ),
           onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
           onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),
-          onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
+          onOpenHarnessSettings: () =>
+              showDesktopHarnessSettings(context: context, pluginId: null, onLogoutCompleted: _goDesktopHome),
+          onOpenHarness: ({required pluginId}) =>
+              showDesktopHarnessSettings(context: context, pluginId: pluginId, onLogoutCompleted: _goDesktopHome),
           onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),
           onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
               _pushRoute(
@@ -132,7 +135,8 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
         path: AppRouteDef.sesoriNewProfile.path,
         builder: (BuildContext context, GoRouterState state) => DesktopSesoriNewProfileScreen(
           onBack: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
-          onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
+          onOpenHarnessSettings: () =>
+              showDesktopHarnessSettings(context: context, pluginId: null, onLogoutCompleted: _goDesktopHome),
         ),
       ),
       GoRoute(
@@ -256,6 +260,7 @@ void _openHarnessSettings({required BuildContext context}) {
   unawaited(
     showDesktopHarnessSettings(
       context: context,
+      pluginId: null,
       onLogoutCompleted: _goDesktopHome,
     ),
   );

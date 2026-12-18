@@ -6,6 +6,7 @@ const sessionIdPathParam = "sessionId";
 const pluginIdPathParam = "pluginId";
 const agentIdPathParam = "agentId";
 const harnessSettingsPresentationQueryParam = "presentation";
+const harnessSettingsBackQueryParam = "back";
 
 /// How the harness settings page was raised, which decides both its page
 /// transition and the way out of it.
@@ -23,6 +24,25 @@ enum HarnessSettingsPresentation() {
   static HarnessSettingsPresentation? tryParse(String? value) {
     for (final presentation in values) {
       if (presentation.name == value) return presentation;
+    }
+    return null;
+  }
+}
+
+/// Where a harness's own settings page leads back to.
+enum HarnessSettingsBack() {
+  /// The harness list, which the page was picked from.
+  list,
+
+  /// The screen that raised the page for this one harness, such as Sesori's
+  /// first run, so Back and Close both return there.
+  opener;
+
+  /// Reads a way back from its URL spelling, or null when the value is absent
+  /// or unknown.
+  static HarnessSettingsBack? tryParse(String? value) {
+    for (final back in values) {
+      if (back.name == value) return back;
     }
     return null;
   }
@@ -103,8 +123,11 @@ sealed class const AppRoute() {
   const factory settingsHarnesses({
     required HarnessSettingsPresentation presentation,
   }) = AppRouteSettingsHarnesses;
-  const factory settingsHarnessDetail({required String pluginId, required HarnessSettingsPresentation presentation}) =
-      AppRouteSettingsHarnessDetail;
+  const factory settingsHarnessDetail({
+    required String pluginId,
+    required HarnessSettingsPresentation presentation,
+    required HarnessSettingsBack back,
+  }) = AppRouteSettingsHarnessDetail;
   const factory settingsProfile() = AppRouteSettingsProfile;
   const factory settingsReportIssue() = AppRouteSettingsReportIssue;
   const factory sessionDetail({
@@ -328,6 +351,7 @@ class const AppRouteSettingsHarnesses({required final HarnessSettingsPresentatio
 class const AppRouteSettingsHarnessDetail({
   required final String pluginId,
   required final HarnessSettingsPresentation presentation,
+  required final HarnessSettingsBack back,
 }) extends AppRoute {
   factory fromParams({required Map<String, String> pathParams, required Map<String, String> queryParams}) =>
       AppRouteSettingsHarnessDetail(
@@ -335,6 +359,8 @@ class const AppRouteSettingsHarnessDetail({
         presentation:
             HarnessSettingsPresentation.tryParse(queryParams[harnessSettingsPresentationQueryParam]) ??
             HarnessSettingsPresentation.modal,
+        // A deep link arrives with the list below it, as a pick from the list.
+        back: HarnessSettingsBack.tryParse(queryParams[harnessSettingsBackQueryParam]) ?? HarnessSettingsBack.list,
       );
 
   @override
@@ -343,7 +369,10 @@ class const AppRouteSettingsHarnessDetail({
   @override
   String buildPath() => _appendQuery(
     path: "/settings/harnesses/${Uri.encodeComponent(pluginId)}",
-    queryParameters: {harnessSettingsPresentationQueryParam: presentation.name},
+    queryParameters: {
+      harnessSettingsPresentationQueryParam: presentation.name,
+      harnessSettingsBackQueryParam: back.name,
+    },
   );
 }
 
