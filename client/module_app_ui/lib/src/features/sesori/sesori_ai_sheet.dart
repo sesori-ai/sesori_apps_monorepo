@@ -260,45 +260,60 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
           ),
         ],
         const SizedBox(height: PregoSpacing.md),
+        // The chip under the list shares the fixed height, so the footer
+        // stays put whether it shows or not.
         SizedBox(
           height: _SesoriAiSheet.modelsHeight,
-          child: switch (catalog) {
-            SesoriAiCatalogFailed() => Center(
-              child: Text(
-                loc.sesoriAgentModelLoadFailed,
-                textAlign: TextAlign.center,
-                style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: switch (catalog) {
+                  SesoriAiCatalogFailed() => Center(
+                    child: Text(
+                      loc.sesoriAgentModelLoadFailed,
+                      textAlign: TextAlign.center,
+                      style: context.prego.textTheme.textSm.regular.copyWith(
+                        color: context.prego.colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  null || SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
+                  SesoriAiCatalogLoaded(:final sections) => ModelPicker(
+                    key: ValueKey(pluginId),
+                    sections: sections,
+                    showsEveryModel: _everyModel,
+                    selected: state.selectedModel,
+                    onModelSelected: _pickModel,
+                    onClose: _closeFromModels,
+                    account: null,
+                  ),
+                },
               ),
-            ),
-            null || SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
-            SesoriAiCatalogLoaded(:final sections) => ModelPicker(
-              key: ValueKey(pluginId),
-              sections: sections,
-              showsEveryModel: _everyModel,
-              selected: state.selectedModel,
-              onModelSelected: _pickModel,
-              onClose: _closeFromModels,
-              account: null,
-            ),
-          },
-        ),
-        // The full list is one tap away when the list shows one model per family.
-        if (!_everyModel && models.any((model) => !model.visibleByDefault)) ...[
-          const SizedBox(height: PregoSpacing.sm),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _Chip(
-              key: const Key("sesori-ai-every-model"),
-              leading: Icon(TablerRegular.list, size: PregoIconSize.sm, color: context.prego.colors.textTertiary),
-              label: loc.orbitsPickerAllModels(models.length),
-              detail: null,
-              selected: false,
-              current: false,
-              dimmed: false,
-              onTap: () => setState(() => _everyModel = true),
-            ),
+              // The full list is one tap away when the list shows one model per family.
+              if (!_everyModel && models.any((model) => !model.visibleByDefault)) ...[
+                const SizedBox(height: PregoSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _Chip(
+                    key: const Key("sesori-ai-every-model"),
+                    leading: Icon(
+                      TablerRegular.list,
+                      size: PregoIconSize.sm,
+                      color: context.prego.colors.textTertiary,
+                    ),
+                    label: loc.orbitsPickerAllModels(models.length),
+                    detail: null,
+                    selected: false,
+                    current: false,
+                    dimmed: false,
+                    onTap: () => setState(() => _everyModel = true),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
         AnimatedSize(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeInOut,

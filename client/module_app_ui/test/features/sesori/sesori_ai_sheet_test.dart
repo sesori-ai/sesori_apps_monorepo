@@ -391,7 +391,13 @@ void main() {
         ),
       ],
     );
+    // On another harness, so the switch footer shows under the list.
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+    await tester.pumpAndSettle();
     expect(find.text("GPT-6.2"), findsNothing);
+    final harnessChip = find.byKey(const Key("sesori-ai-harness-claude"));
+    final harnessAt = tester.getTopLeft(harnessChip);
+    final switchAt = tester.getTopLeft(_switchButton);
 
     expect(find.text("All 2 models"), findsOneWidget);
     await tester.tap(find.byKey(const Key("sesori-ai-every-model")));
@@ -399,6 +405,9 @@ void main() {
 
     expect(find.text("GPT-6.2"), findsOneWidget);
     expect(find.text("All 2 models"), findsNothing);
+    // The chip shares the list's fixed height: nothing under the finger moves.
+    expect(tester.getTopLeft(harnessChip), harnessAt);
+    expect(tester.getTopLeft(_switchButton), switchAt);
   });
 
   testWidgets("a tap near a chip's edge picks it", (tester) async {
