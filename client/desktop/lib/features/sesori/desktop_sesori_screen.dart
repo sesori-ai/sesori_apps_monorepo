@@ -136,6 +136,7 @@ class const DesktopSesoriScreen({
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
           abortService: getIt<SessionAbortService>(),
+          aiWrites: getIt<SesoriAiWriteService>().of(target: agentId),
         ),
         createCalendarCubit: () => CalendarCubit(
           profileService: getIt<SesoriProfileService>(),

@@ -135,6 +135,7 @@ class _AgentPageState() extends State<_AgentPage> {
       setAccount: cubit.setAccount,
       // A bridge that cannot move the agent lists no harnesses.
       switchHarness: page.harnesses.isEmpty ? null : cubit.setHarness,
+      writes: cubit.aiWrites,
     );
   }
 

@@ -379,6 +379,7 @@ void main() {
   Future<_MockAgentDetailCubit> openAgent(WidgetTester tester, {required AgentDetailState state}) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(state);
+    when(() => cubit.aiWrites).thenReturn(SesoriAiWrites());
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
@@ -513,6 +514,7 @@ void main() {
     addTearDown(states.close);
     final cubit = _MockAgentDetailCubit();
     whenListen(cubit, states.stream, initialState: loaded);
+    when(() => cubit.aiWrites).thenReturn(SesoriAiWrites());
     when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
     await tester.pumpWidget(
       _app(
