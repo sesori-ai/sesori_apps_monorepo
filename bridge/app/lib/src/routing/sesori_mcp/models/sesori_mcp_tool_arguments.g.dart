@@ -539,6 +539,17 @@ _AgentIdArguments _$AgentIdArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'agentId': 'agent_id'});
 
+_UpdateAgentArguments _$UpdateAgentArgumentsFromJson(Map json) =>
+    $checkedCreate('_UpdateAgentArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id', 'name', 'label']);
+      final val = _UpdateAgentArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String),
+        name: $checkedConvert('name', (v) => v as String?),
+        label: $checkedConvert('label', (v) => v as String?),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id'});
+
 _CreateWorktreeArguments _$CreateWorktreeArgumentsFromJson(Map json) =>
     $checkedCreate('_CreateWorktreeArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['folder', 'branch', 'base']);

@@ -2085,6 +2085,55 @@ void main() {
     );
   });
 
+  test("update_agent renames an agent and changes its label, with create_agent's checks", () async {
+    final seo = await createAgent(name: "SEO");
+    final billing = await createAgent(name: "Billing");
+    Future<String> update({required String agentId, required Map<String, Object?> change}) =>
+        succeeded(tool: "update_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agentId, ...change});
+
+    expect(
+      await update(agentId: seo.id, change: {"name": " Search "}),
+      "Updated the agent:\n- Search (id: ${seo.id})\n  harness: fake\n  running",
+    );
+    await update(agentId: seo.id, change: {"label": "growth"});
+    // A name in another case is its own, so the agent may take it.
+    await update(agentId: seo.id, change: {"name": "SEARCH", "label": ""});
+    final updated = await agents.agentById(agentId: seo.id);
+    expect((updated?.name, updated?.label), ("SEARCH", "growth"));
+
+    for (final (arguments, text) in [
+      ({"agent_id": billing.id, "name": "search"}, "Your profile already has a member of that name; pick another."),
+      ({"agent_id": billing.id, "name": "sesori"}, "Your profile already has a member of that name; pick another."),
+      ({"agent_id": billing.id, "name": "x" * 41}, "name is longer than 40 characters."),
+      ({"agent_id": billing.id, "label": "y" * 41}, "label is longer than 40 characters."),
+      (
+        {"agent_id": "agent-missing", "name": "Ledger"},
+        "Your profile has no agent of that id. Find ids with list_agents.",
+      ),
+    ]) {
+      expect(await refused(tool: "update_agent", sessionId: "orchestrator-a", arguments: arguments), text);
+    }
+    expect(
+      await refused(tool: "update_agent", sessionId: seo.sessionId, arguments: {"agent_id": billing.id, "name": "X"}),
+      "Only Sesori, the orchestrator, can do this.",
+    );
+    expect(
+      call(tool: "update_agent", sessionId: "orchestrator-a", arguments: {"agent_id": billing.id, "name": " "}),
+      throwsA(isA<InvalidToolArguments>().having((error) => error.reason, "reason", "Give name, label or both.")),
+    );
+    expect((await agents.agentById(agentId: billing.id))?.name, "Billing");
+
+    // The roster the app reloads once Sesori's turn ends.
+    final roster = await service.agentList(profileId: profileA);
+    expect(
+      [for (final agent in roster.agents) (agent.name, agent.label)],
+      [
+        ("SEARCH", "growth"),
+        ("Billing", null),
+      ],
+    );
+  });
+
   test("create_agent refuses a harness that turns out not to carry the tools once started", () async {
     final gate = Completer<void>();
     runtime.useGate = gate.future;

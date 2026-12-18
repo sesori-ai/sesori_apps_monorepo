@@ -153,6 +153,22 @@ void main() {
     verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
   });
 
+  test("shows an agent's new name and label once the Sesori turn that changed them ends", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    await pumpEventQueue();
+
+    final renamed = _seo.copyWith(name: "Search", label: "growth");
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([renamed, _billing]),
+    );
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+
+    expect([for (final row in (cubit.state as AgentsLoaded).agents) row.agent], [renamed, _billing]);
+  });
+
   test("lists the agents without next fires when the calendar fails", () async {
     when(
       () => calendarRepository.loadCalendar(profileId: any(named: "profileId")),

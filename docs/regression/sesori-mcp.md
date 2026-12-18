@@ -38,6 +38,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`), plus each harness's added accounts as `; accounts: Work (account: work), ...`. |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder`, `label` and `account` (an id from `list_harnesses`; without it the agent runs on the computer's login, and an unknown account is refused and creates no agent). |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
+| `update_agent` | Orchestrator: renames one of its profile's agents and/or changes its label, by `agent_id` with `name`, `label` or both; answers the agent's `list_agents` line. |
 | `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). With `account` (an added account id of the agent's harness, or of the given harness) or `computer_login: true`, puts the agent on that account or the computer's own login; model and account can be set together or alone. |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
@@ -115,7 +116,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor an
-  agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
+  agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `update_agent`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
   `list_profiles` and `move_agent` refuse an agent, and `pause_self` refuses the orchestrator. The orchestrator reaches
   only its own profile's agents; another profile's agent id reads as unknown.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
@@ -124,6 +125,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   unreadable model list lets it through, as for `update_task`), and a `folder` that is relative, missing or not a directory. With a `folder`, the agent
   works in that folder's catalog project (opened without git when new); without one, in Sesori's scratch folder. The
   session is created on the named model, set to Approve everything, and its role is saved as its instructions.
+- `update_agent` checks a new `name` and `label` as `create_agent` does (blank or over-40-character name, a name another
+  member of the profile uses, case-insensitive, a label over 40 characters); the agent may take its own name in another
+  case. Neither given (or both blank) is an argument error, and a blank `label` leaves the label as it is. An unknown
+  or another profile's agent id is refused. There is no wire event: the app's agent list and agent page reload
+  `GET /agents` when the orchestrator's turn ends, as they do after `create_agent` or `pause_agent`.
 - Instructions live at `<home>/.sesori/profiles/<profile>/learning/instructions/<agent id or orchestrator>.md`,
   owner-only. `get_brief` returns them; the `agents` group's `initialize` instructions and `get_brief`'s description
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.

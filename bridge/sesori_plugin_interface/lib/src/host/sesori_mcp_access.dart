@@ -80,6 +80,7 @@ const Set<String> sesoriToolNames = {
   "unblock_work_item",
   "unmark_pr_ready",
   "unwatch_pr",
+  "update_agent",
   "update_duty",
   "update_instructions",
   "update_question_page",
