@@ -215,7 +215,8 @@ class DutyService({
   /// its profile and alone gives one to another owner; an agent edits the
   /// duties it owns. A new schedule, time zone, script, interval or enabling
   /// starts the duty over from now. A new script or secret asks the user
-  /// again for a run with the secret, even after a denial; turning a duty
+  /// again for a run with the secret, even after a denial, and a new owner
+  /// asks again too; either withdraws a waiting approval. Turning a duty
   /// into a scheduled one drops its secret.
   Future<SesoriDuty> updateDuty({
     required SesoriToolCaller caller,
@@ -262,6 +263,9 @@ class DutyService({
         };
         // The user answered for this script with this secret only.
         final rearmed = scriptChanged || secretId != current.secretId;
+        // A waiting approval was asked for this script and secret, run in
+        // this owner's folder; a new owner keeps a denial but asks again.
+        final askAgain = rearmed || ownerAgentId != current.ownerAgentId;
         final now = _now();
         final DateTime? nextDueAt;
         if (!enabled) {
@@ -293,18 +297,21 @@ class DutyService({
           nextDueAt: nextDueAt,
           needsReassignment: current.needsReassignment,
           secretId: secretId,
-          secretTodoId: rearmed ? null : current.secretTodoId,
+          secretTodoId: askAgain ? null : current.secretTodoId,
           secretDenied: !rearmed && current.secretDenied,
           createdAt: current.createdAt,
           updatedAt: now,
         );
         await _duties.save(duty: updated);
-        return (updated: updated, staleTodoId: rearmed ? current.secretTodoId : null);
+        return (updated: updated, staleTodoId: askAgain ? current.secretTodoId : null);
       },
     );
     // Its answer would be for a script or secret the duty no longer has.
     if (staleTodoId != null) {
-      await _secretRuns.withdrawDutyApproval(todoId: staleTodoId, reason: "The duty's script or secret changed.");
+      await _secretRuns.withdrawDutyApproval(
+        todoId: staleTodoId,
+        reason: "The duty's script, secret or owner changed.",
+      );
     }
     return updated;
   }

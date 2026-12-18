@@ -1053,6 +1053,58 @@ void main() {
       expect(notices.sent, isEmpty);
     });
 
+    test("an owner change withdraws the waiting To-do, and the next due run asks again", () async {
+      await secrets.save(
+        secret: StoredSecret(
+          id: "sec-shared",
+          value: const SecretKeyValue(key: key),
+          title: "Shop key",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"seo", "orchestrator-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+      final duty = await createWithSecret(secretId: "sec-shared");
+      await runDueAt(at: now);
+      expect(
+        inbox.filed.single.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.sessionId, "sessionId", "seo"),
+      );
+
+      await dutyService.updateDuty(
+        caller: _sesori,
+        dutyId: duty.id,
+        edit: const DutyEdit(
+          name: null,
+          category: null,
+          projects: null,
+          owner: DutyOwnerSesori(),
+          cadence: null,
+          itemName: null,
+          itemSummary: null,
+          itemDetails: null,
+          itemSubtasks: null,
+          enabled: null,
+          secret: null,
+        ),
+      );
+      await pumpEventQueue();
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2));
+      expect(
+        inbox.filed.last.approval,
+        isA<SesoriApprovalSecretRun>()
+            .having((a) => a.sessionId, "sessionId", "orchestrator-a")
+            .having((a) => a.folder, "folder", p.join(root.path, "work", "orchestrator-a")),
+      );
+      expect(scripts.runs, isEmpty);
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
