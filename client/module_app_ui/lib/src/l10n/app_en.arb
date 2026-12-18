@@ -3237,6 +3237,8 @@
   "@sesoriPullRequestsRefreshFailed": {"description": "Alert when a pull to refresh of the pull requests fails while the last list keeps showing."},
   "sesoriAgentRefreshFailed": "Couldn't refresh this agent",
   "@sesoriAgentRefreshFailed": {"description": "Alert when a pull to refresh of an agent's page fails while the last page keeps showing."},
+  "sesoriAiLoadFailed": "Couldn't load this agent's AI settings. Try again.",
+  "@sesoriAiLoadFailed": {"description": "Alert when the AI chip is tapped and what the agent runs on (harness, model, account) cannot be read from the computer."},
   "sesoriAgentsRefreshFailed": "Couldn't refresh the agents",
   "@sesoriAgentsRefreshFailed": {"description": "Alert when a pull to refresh of the agents list fails while the last list keeps showing."},
   "sesoriCalendarRefreshFailed": "Couldn't refresh the calendar",

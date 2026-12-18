@@ -8488,6 +8488,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t refresh this agent'**
   String get sesoriAgentRefreshFailed;
 
+  /// Alert when the AI chip is tapped and what the agent runs on (harness, model, account) cannot be read from the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this agent\'s AI settings. Try again.'**
+  String get sesoriAiLoadFailed;
+
   /// Alert when a pull to refresh of the agents list fails while the last list keeps showing.
   ///
   /// In en, this message translates to:

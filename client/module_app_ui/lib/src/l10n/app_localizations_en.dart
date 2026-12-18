@@ -4987,6 +4987,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentRefreshFailed => 'Couldn\'t refresh this agent';
 
   @override
+  String get sesoriAiLoadFailed => 'Couldn\'t load this agent\'s AI settings. Try again.';
+
+  @override
   String get sesoriAgentsRefreshFailed => 'Couldn\'t refresh the agents';
 
   @override

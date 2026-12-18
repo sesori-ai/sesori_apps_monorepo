@@ -437,6 +437,31 @@ void main() {
     expect(find.textContaining("Codex (Work)"), findsNothing);
   });
 
+  testWidgets("a tap on the AI chip says so when what the agent runs on can't be read", (tester) async {
+    var reads = 0;
+    await openAgent(
+      tester,
+      state: loaded,
+      writes: SesoriAiWrites(
+        read: () async {
+          reads++;
+          return null;
+        },
+        setModel: ({required model}) async => true,
+        setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+        move: ({required pluginId, required model, required accountId}) async =>
+            const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.failed),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+    await tester.pumpAndSettle();
+
+    expect(reads, 1, reason: "the tap reads it again");
+    expect(find.text("Couldn't load this agent's AI settings. Try again."), findsOneWidget);
+    expect(find.text("SEO's AI"), findsNothing);
+  });
+
   testWidgets("the AI chip opens the AI sheet, which sets the model, effort and account on its harness", (
     tester,
   ) async {

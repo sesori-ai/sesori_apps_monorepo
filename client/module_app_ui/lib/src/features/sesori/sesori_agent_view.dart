@@ -120,10 +120,19 @@ class _AgentPageState() extends State<_AgentPage> {
         context,
       ).show(title: reason, variant: PregoPopupAlertsNotificationsVariant.error);
     }
-    // Until what the agent runs on is read, the tap reads it again, saying
-    // so when that fails.
     if (widget.aiWrites.shown case final shown?) return unawaited(_openAi(page: page, opened: shown));
-    unawaited(_refresh());
+    unawaited(_readAiThenOpen(page: page));
+  }
+
+  /// Before what the agent runs on is read, the tap reads it, then opens the
+  /// sheet, or says it could not be read.
+  Future<void> _readAiThenOpen({required AgentDetailLoaded page}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final failed = context.loc.sesoriAiLoadFailed;
+    await widget.aiWrites.reload();
+    if (!mounted) return;
+    if (widget.aiWrites.shown case final shown?) return await _openAi(page: page, opened: shown);
+    presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
   /// Opens the AI sheet: the agent's harness, model, effort and account,
