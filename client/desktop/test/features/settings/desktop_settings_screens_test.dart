@@ -1,6 +1,8 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/gestures.dart" show PointerDeviceKind;
+import "package:flutter/rendering.dart" show RendererBinding;
 import "package:flutter/services.dart" show FontLoader, LogicalKeyboardKey, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -638,6 +640,7 @@ void main() {
     ).thenAnswer(
       (_) async => ApiResponse.success(
         const SesoriOrchestratorAi(
+          sessionId: "sesori-session",
           pluginId: "claude",
           model: AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
           accountId: null,
@@ -664,6 +667,21 @@ void main() {
     expect(find.text("Claude Code · opus-5.5 · High"), findsOneWidget);
     // Check-ins and Skills are not on desktop yet.
     expect(find.text("Check-ins"), findsNothing);
+    final row = find.byKey(const Key("sesori-settings-ai"));
+    expect(tester.getSize(row).height, 52);
+    // The whole row is one click target: its name, its value and its far edge.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final point in [
+      tester.getCenter(find.text("Sesori's AI")),
+      tester.getCenter(find.text("Claude Code · opus-5.5 · High")),
+      tester.getTopRight(row) + const Offset(-4, 4),
+    ]) {
+      await mouse.moveTo(point);
+      await tester.pump();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    }
 
     await tester.tap(find.byKey(const Key("sesori-settings-ai")));
     await tester.pumpAndSettle();

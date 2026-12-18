@@ -216,6 +216,7 @@ class SesoriAgentsService({
       case SuccessResponse(data: final session):
         return ApiResponse.success(
           SesoriOrchestratorAi(
+            sessionId: orchestrator.sessionId,
             pluginId: session.pluginId,
             model: session.promptDefaults?.model,
             accountId: session.accountId,

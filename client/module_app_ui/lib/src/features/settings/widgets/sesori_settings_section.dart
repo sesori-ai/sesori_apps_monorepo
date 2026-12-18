@@ -43,6 +43,8 @@ class const SesoriSettingsSection({
                 PregoGroupedRow(
                   iconDot: null,
                   key: const Key("sesori-settings-ai"),
+                  // The touch row's height on desktop too: the row opens a sheet.
+                  minHeight: _aiRowHeight,
                   icon: TablerRegular.cpu,
                   // The value sits in the title's row, so it gives way first: the
                   // name stays whole and a long value ends in an ellipsis.
@@ -97,6 +99,9 @@ class const SesoriSettingsSection({
   }
 }
 
+/// The height of the Sesori's AI row, on touch and pointer alike.
+const double _aiRowHeight = 52;
+
 /// `Claude Code · Opus 5.5 · High`, or only the harness while the rest is not
 /// loaded.
 String _aiText({required AppLocalizations loc, required String pluginId, required SesoriSettingsAi ai}) => switch (ai) {
@@ -128,9 +133,16 @@ void _tapAi({required BuildContext context, required SesoriSettingsAi ai}) {
           busy: cubit.orchestratorBusy(),
           loadModels: cubit.loadModels,
           accountsOf: ({required pluginId}) => current.accounts[pluginId] ?? const [],
-          setModel: cubit.setModel,
-          setAccount: cubit.setAccount,
-          switchHarness: cubit.setHarness,
+          // Bound to the chat shown, so a sheet left open while Sesori moves
+          // elsewhere changes nothing there.
+          setModel: ({required model}) => cubit.setModel(sessionId: current.sessionId, model: model),
+          setAccount: ({required accountId}) => cubit.setAccount(sessionId: current.sessionId, accountId: accountId),
+          switchHarness: ({required pluginId, required model, required accountId}) => cubit.setHarness(
+            sessionId: current.sessionId,
+            pluginId: pluginId,
+            model: model,
+            accountId: accountId,
+          ),
         ),
       );
     case SesoriSettingsAiLoading():

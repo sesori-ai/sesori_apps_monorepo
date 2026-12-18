@@ -385,7 +385,9 @@ String toString() {
 /// @nodoc
 mixin _$SesoriOrchestratorAi {
 
-/// The harness its session runs on.
+/// The session this was read from; a change made for another one, such
+/// as before Sesori moved, does not apply here.
+ String get sessionId;/// The harness its session runs on.
  String get pluginId;/// The model and effort it runs on, or null while its session has none
 /// stored.
  AgentModel? get model;/// The added account it runs on, or null on the computer's own login.
@@ -403,20 +405,20 @@ $SesoriOrchestratorAiCopyWith<SesoriOrchestratorAi> get copyWith => _$SesoriOrch
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriOrchestratorAi;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorAi&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&const DeepCollectionEquality().equals(other.accounts, _this.accounts));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorAi&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&const DeepCollectionEquality().equals(other.accounts, _this.accounts));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SesoriOrchestratorAi;
-  return Object.hash(runtimeType,_this.pluginId,_this.model,_this.accountId,const DeepCollectionEquality().hash(_this.accounts));
+  return Object.hash(runtimeType,_this.sessionId,_this.pluginId,_this.model,_this.accountId,const DeepCollectionEquality().hash(_this.accounts));
 }
 
 @override
 String toString() {
   final _this = this as SesoriOrchestratorAi;
-  return 'SesoriOrchestratorAi(pluginId: ${_this.pluginId}, model: ${_this.model}, accountId: ${_this.accountId}, accounts: ${_this.accounts})';
+  return 'SesoriOrchestratorAi(sessionId: ${_this.sessionId}, pluginId: ${_this.pluginId}, model: ${_this.model}, accountId: ${_this.accountId}, accounts: ${_this.accounts})';
 }
 
 
@@ -427,7 +429,7 @@ abstract mixin class $SesoriOrchestratorAiCopyWith<$Res>  {
   factory $SesoriOrchestratorAiCopyWith(SesoriOrchestratorAi value, $Res Function(SesoriOrchestratorAi) _then) = _$SesoriOrchestratorAiCopyWithImpl;
 @useResult
 $Res call({
- String pluginId, AgentModel? model, String? accountId, Map<String, List<HarnessAccountSummary>> accounts
+ String sessionId, String pluginId, AgentModel? model, String? accountId, Map<String, List<HarnessAccountSummary>> accounts
 });
 
 
@@ -444,9 +446,10 @@ class _$SesoriOrchestratorAiCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorAi
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,Object? accounts = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sessionId = null,Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,Object? accounts = null,}) {
   return _then(SesoriOrchestratorAi(
-pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,accounts: null == accounts ? _self.accounts : accounts // ignore: cast_nullable_to_non_nullable
@@ -474,9 +477,12 @@ $AgentModelCopyWith<$Res>? get model {
 
 
 class _SesoriOrchestratorAi implements SesoriOrchestratorAi {
-  const _SesoriOrchestratorAi({required this.pluginId, required this.model, required this.accountId, required  Map<String, List<HarnessAccountSummary>> accounts}): _accounts = accounts;
+  const _SesoriOrchestratorAi({required this.sessionId, required this.pluginId, required this.model, required this.accountId, required  Map<String, List<HarnessAccountSummary>> accounts}): _accounts = accounts;
   
 
+/// The session this was read from; a change made for another one, such
+/// as before Sesori moved, does not apply here.
+@override final  String sessionId;
 /// The harness its session runs on.
 @override final  String pluginId;
 /// The model and effort it runs on, or null while its session has none
@@ -506,18 +512,18 @@ _$SesoriOrchestratorAiCopyWith<_SesoriOrchestratorAi> get copyWith => __$SesoriO
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorAi&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.model, model) || other.model == model)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&const DeepCollectionEquality().equals(other.accounts, _accounts));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorAi&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.model, model) || other.model == model)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&const DeepCollectionEquality().equals(other.accounts, _accounts));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pluginId,model,accountId,const DeepCollectionEquality().hash(_accounts));
+    return Object.hash(runtimeType,sessionId,pluginId,model,accountId,const DeepCollectionEquality().hash(_accounts));
 }
 
 @override
 String toString() {
-    return 'SesoriOrchestratorAi(pluginId: $pluginId, model: $model, accountId: $accountId, accounts: $accounts)';
+    return 'SesoriOrchestratorAi(sessionId: $sessionId, pluginId: $pluginId, model: $model, accountId: $accountId, accounts: $accounts)';
 }
 
 
@@ -528,7 +534,7 @@ abstract mixin class _$SesoriOrchestratorAiCopyWith<$Res> implements $SesoriOrch
   factory _$SesoriOrchestratorAiCopyWith(_SesoriOrchestratorAi value, $Res Function(_SesoriOrchestratorAi) _then) = __$SesoriOrchestratorAiCopyWithImpl;
 @override @useResult
 $Res call({
- String pluginId, AgentModel? model, String? accountId, Map<String, List<HarnessAccountSummary>> accounts
+ String sessionId, String pluginId, AgentModel? model, String? accountId, Map<String, List<HarnessAccountSummary>> accounts
 });
 
 
@@ -545,9 +551,10 @@ class __$SesoriOrchestratorAiCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorAi
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,Object? accounts = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? pluginId = null,Object? model = freezed,Object? accountId = freezed,Object? accounts = null,}) {
   return _then(_SesoriOrchestratorAi(
-pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,accounts: null == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable

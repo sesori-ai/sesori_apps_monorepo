@@ -53,6 +53,7 @@ const _harnesses = [
 
 const _loadedAi = SesoriSettingsAi.loaded(
   ai: SesoriOrchestratorAi(
+    sessionId: "sesori-session",
     pluginId: "claude",
     model: AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
     accountId: "work",

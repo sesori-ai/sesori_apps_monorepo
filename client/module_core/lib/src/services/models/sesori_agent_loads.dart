@@ -56,6 +56,10 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
 @Freezed()
 abstract class SesoriOrchestratorAi with _$SesoriOrchestratorAi {
   const factory({
+    /// The session this was read from; a change made for another one, such
+    /// as before Sesori moved, does not apply here.
+    required String sessionId,
+
     /// The harness its session runs on.
     required String pluginId,
 
