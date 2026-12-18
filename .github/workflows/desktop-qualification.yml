@@ -227,10 +227,10 @@ jobs:
       # No automatic uploads: interactive diagnostics may contain operator-entered data.
       # The Tailscale action's post step logs out; the job and isolated home are disposable.
 
+  # Not on pull_request: PR CI is Linux x64 only, and the hourly release runs this job for macOS packaging.
   macos-gui:
     needs: tooling
-    if: >-
-      github.event_name != 'workflow_dispatch' || inputs.mode == 'native-builds' || inputs.mode == 'macos-packaging'
+    if: inputs.mode == 'native-builds' || inputs.mode == 'macos-packaging'
     runs-on: xcode-27
     timeout-minutes: 40
     strategy:
@@ -1263,7 +1263,7 @@ jobs:
     # Retain native check names while the GUI compiler runs in the ARM producer.
     name: native-build (${{ matrix.runner }}, macos, ${{ matrix.arch }})
     needs: [tooling, macos-gui]
-    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'native-builds'
+    if: inputs.mode == 'native-builds'
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -1387,6 +1387,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: linux
             arch: arm64
+        # PR CI builds Linux only; the Windows legs run on a manual native-builds dispatch.
+        exclude:
+          - target: ${{ github.event_name == 'pull_request' && 'windows' || 'none' }}
     runs-on: ${{ matrix.runner }}
     env:
       CI: 'true'

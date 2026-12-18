@@ -12,7 +12,7 @@ import "package:sesori_bridge/src/server/repositories/process_repository.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
-// Runs in the Windows job of Bridge CI, over the real process table.
+// Runs in the hourly release's Windows bridge tests, over the real process table.
 void main() {
   test("stopping a child that shares helpers ends its tool command and leaves the helper running", () async {
     final host = BridgeHostProcessService(

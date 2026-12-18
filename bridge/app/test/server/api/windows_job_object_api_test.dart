@@ -8,7 +8,7 @@ import "dart:io";
 import "package:sesori_bridge/src/server/api/windows_job_object_api.dart";
 import "package:test/test.dart";
 
-// Runs in the Windows job of Bridge CI. The fixture stands in for the bridge:
+// Runs in the hourly release's Windows bridge tests. The fixture stands in for the bridge:
 // only the OS closing its job handle can end what it leaves running.
 void main() {
   test("a runtime cmd.exe starts inside the job ends when the bridge is killed", () async {

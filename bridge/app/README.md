@@ -355,8 +355,8 @@ SESORI_E2E_REQUIRED=1 dart test test/integration/supervised_e2e_test.dart
 ```
 
 Without a built helper, the integration test is skipped for ordinary local
-package test runs; desktop CI builds it natively on macOS, Windows, and Linux
-and sets required mode.
+package test runs; desktop CI builds it on Linux and the hourly release on macOS
+and Windows, each natively and in required mode.
 
 ## License
 

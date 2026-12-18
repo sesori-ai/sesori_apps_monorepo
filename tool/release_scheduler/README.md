@@ -199,6 +199,12 @@ manual retry and branch checkpoint behavior. A Scheduler delivery failure may be
 retried by Scheduler within its 45-minute window; operators can inspect logs and
 run job only when no GitHub run was created.
 
+Each release also runs the macOS- and Windows-only platform tests that PR CI no
+longer runs. They start steps like any build job, so a real test failure is final
+for that commit, exactly as a build failure is; only a lost runner is retried.
+The bridge platform tests gate the tag and pre-release. The Windows desktop build
+and supervised end-to-end test gate nothing, but a failure still turns the run red.
+
 ## GitHub App key rotation
 
 1. Create second private key in GitHub App settings; keep old key active.
