@@ -221,8 +221,13 @@ class const SesoriHomeView({
       ),
     };
     final reducedMotion = context.isReducedMotion;
+    final fade = reducedMotion ? Duration.zero : const Duration(milliseconds: 300);
     // The chat and its placeholder share one shape, so they only cross-fade.
     bool chatShaped(Widget child) => child.key == _chatKey || child.key == _pendingChatKey;
+    // The chat and its placeholder show the banner under their header; every
+    // other page sits below it, which keeps the status bar's inset.
+    final bannerAbove = surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat;
+    final statusBarInset = MediaQuery.paddingOf(context).top;
     return Scaffold(
       // The chat insets its own composer for the keyboard, which covers the
       // tab bar the way it covers any bottom bar.
@@ -234,7 +239,7 @@ class const SesoriHomeView({
             // Halo's field behind the connect screen, status bar included.
             Positioned.fill(
               child: AnimatedSwitcher(
-                duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                duration: fade,
                 child: surface is SesoriHomeSurfaceConnectSetup
                     ? PregoHaloField(arrived: arrived, settled: false, presenceAt: null)
                     : const SizedBox.shrink(),
@@ -242,10 +247,9 @@ class const SesoriHomeView({
             ),
             Column(
               children: [
-                // The chat and its placeholder show the banner under their header.
                 // The setup checklist keeps only the status bar's inset, which its
                 // header sits below, unless the computer was refused.
-                if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
+                if (bannerAbove)
                   SafeArea(
                     bottom: false,
                     // The animator stays mounted so a refusal grows in rather than jumping.
@@ -253,25 +257,35 @@ class const SesoriHomeView({
                   ),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: handingOff
-                        ? FirstRunHandOff.duration
-                        : reducedMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 300),
+                    duration: handingOff ? FirstRunHandOff.duration : fade,
+                    // Set once per page as it arrives, so the first chat leaves as quickly as any other.
+                    reverseDuration: fade,
                     switchInCurve: handingOff ? Curves.linear : Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
+                    transitionBuilder: (child, animation) {
                       // The first chat waits for the field to settle into its colour.
-                      opacity: handingOff && child.key == _chatKey
+                      final opacity = handingOff && child.key == _chatKey
                           ? FirstRunHandOff.chatOpacity(animation: animation)
-                          : animation,
-                      child: chatShaped(child)
-                          ? child
-                          : SlideTransition(
-                              position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
-                              child: child,
-                            ),
-                    ),
+                          : animation;
+                      return FadeTransition(
+                        opacity: opacity,
+                        // A page not yet visible takes no taps.
+                        child: ListenableBuilder(
+                          listenable: opacity,
+                          builder: (_, child) => IgnorePointer(ignoring: opacity.value == 0, child: child),
+                          child: chatShaped(child)
+                              ? child
+                              : SlideTransition(
+                                  position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                                  // A page leaving for the chat keeps the inset the banner gave it, so it stays put.
+                                  child: Padding(
+                                    padding: EdgeInsets.only(top: bannerAbove ? 0 : statusBarInset),
+                                    child: child,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
                     child: body,
                   ),
                 ),

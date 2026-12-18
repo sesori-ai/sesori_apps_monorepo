@@ -1110,10 +1110,45 @@ void main() {
       // The settled field stays under the chat, matching it.
       expect(field(tester).settled, isTrue);
 
-      // Leaving the chat takes the field away.
+      // The chat leaves as quickly as any other, taking the field away.
       homeStates.add(const SesoriHomeState.loadFailed());
+      // 300 ms of fade, plus the frames that take the state in and start it.
+      await pumpFor(tester, const Duration(milliseconds: 450));
+      expect(find.text("the chat"), findsNothing);
       await tester.pumpAndSettle();
       expect(find.byType(PregoHaloField), findsNothing);
+    });
+
+    testWidgets("the leaving first run's ring keeps its place under its light", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+      await openFirstRun(tester);
+      final ringBefore = tester.getCenter(find.byType(PregoPresence)).dy;
+
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      // From there it only takes the first run's small slide down as it fades.
+      expect(tester.getCenter(find.byType(PregoPresence)).dy, ringBefore);
+    });
+
+    testWidgets("a tap while the first chat is still invisible does nothing; once it shows, it works", (
+      tester,
+    ) async {
+      await openFirstRun(tester);
+      homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+      await tester.pump();
+      await pumpFor(tester, const Duration(milliseconds: 400));
+      expect(chatOpacity(tester), 0);
+
+      await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")), warnIfMissed: false);
+      await pumpFor(tester, const Duration(milliseconds: 1200));
+      expect(find.text("the chat").hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")));
+      await pumpFor(tester, const Duration(milliseconds: 500));
+      expect(find.text("the chat").hitTestable(), findsNothing);
     });
 
     testWidgets("with reduced motion, the first chat still dissolves in over the settling field", (tester) async {
