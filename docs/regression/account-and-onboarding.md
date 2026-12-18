@@ -242,7 +242,8 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
 - Relay availability or key exchange waiting on push registration or the check.
 - The bridge-offline banner alarming an account with no registered bridge.
 - The connect screen jumping straight to the next screen when the computer connects, with no arrival or
-  haptic, or holding the arrival forever; "Still waiting?" showing before about two minutes; or a stored user
+  haptic, or holding the arrival forever; an arrival for a computer registered while still offline, or one
+  that keeps saying "connected" after the connection dropped during the hold; "Still waiting?" showing before about two minutes; or a stored user
   without `email` failing to restore the session.
 - Deleting the bridge id file and restarting the bridge adding a second entry
   for the same computer, or a registration body carrying the raw machine id.

@@ -610,6 +610,51 @@ void main() {
     expect(haptics, hasLength(1));
   });
 
+  testWidgets("a first computer registered while still offline is no arrival", (tester) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "HapticFeedback.vibrate") haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // The account now has a computer, but it is not online.
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(haptics, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+  });
+
+  testWidgets("a connection lost during the arrival goes back to waiting", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    projectStates.add(const ProjectListState.loading());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("CONNECT YOUR COMPUTER"), findsOneWidget);
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.waiting);
+    // The cancelled hold never moves the home on.
+    await tester.pump(ConnectArrivalHold.holdDuration);
+    expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
+  });
+
   testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {
     when(projects.reconnectBridge).thenAnswer((_) async {});
     await launch(tester);
