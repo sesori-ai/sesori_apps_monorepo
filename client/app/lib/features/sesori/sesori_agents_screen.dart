@@ -59,6 +59,8 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
         abortService: getIt<SessionAbortService>(),
         aiWriteService: getIt<SesoriAiWriteService>(),
       ),
+      aiWrites: getIt<SesoriAiWriteService>().of(target: agentId),
+      loadModels: getIt<SesoriAgentsService>().loadModels,
       name: name,
       openExternalLink: openExternalLink,
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) => unawaited(

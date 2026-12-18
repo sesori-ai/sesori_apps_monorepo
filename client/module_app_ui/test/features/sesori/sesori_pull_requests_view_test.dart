@@ -8,6 +8,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -353,6 +354,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: ({required projectId, required pluginId}) async => const [],
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -385,6 +388,8 @@ void main() {
         child: BlocProvider<SesoriPullRequestsCubit>.value(
           value: pullRequests,
           child: SesoriAgentView(
+            aiWrites: testAiWrites(),
+            loadModels: ({required projectId, required pluginId}) async => const [],
             createCubit: () => cubit,
             name: "SEO",
             openSession: _noSession,
@@ -437,6 +442,8 @@ void main() {
           child: BlocProvider<SesoriPullRequestsCubit>.value(
             value: pullRequests,
             child: SesoriAgentView(
+              aiWrites: testAiWrites(),
+              loadModels: ({required projectId, required pluginId}) async => const [],
               createCubit: () => cubit,
               name: "SEO",
               openSession: _noSession,
@@ -507,6 +514,8 @@ void main() {
         child: BlocProvider<SesoriPullRequestsCubit>.value(
           value: pullRequests,
           child: SesoriAgentView(
+            aiWrites: testAiWrites(),
+            loadModels: ({required projectId, required pluginId}) async => const [],
             createCubit: () => cubit,
             name: "SEO",
             openSession: _noSession,
@@ -556,6 +565,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: ({required projectId, required pluginId}) async => const [],
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -619,6 +630,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: ({required projectId, required pluginId}) async => const [],
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,

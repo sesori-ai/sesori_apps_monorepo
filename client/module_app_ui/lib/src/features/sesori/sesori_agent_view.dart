@@ -40,11 +40,24 @@ class const SesoriAgentView({
 
   /// Opens the agent's session, from the ⋯ menu.
   required final SessionDetailSessionOpener openSession,
+
+  /// The agent's AI sheet write queue, which outlives every sheet.
+  required final SesoriAiWrites aiWrites,
+
+  /// Lists the models harness `pluginId` offers in project `projectId`, as
+  /// the composer's picker lists them, or null when they cannot load.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, openExternalLink: openExternalLink, openSession: openSession),
+    child: _AgentPage(
+      name: name,
+      openExternalLink: openExternalLink,
+      openSession: openSession,
+      aiWrites: aiWrites,
+      loadModels: loadModels,
+    ),
   );
 }
 
@@ -57,6 +70,8 @@ class const _AgentPage({
   required final String? name,
   required final ExternalLinkOpener openExternalLink,
   required final SessionDetailSessionOpener openSession,
+  required final SesoriAiWrites aiWrites,
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
 }) extends StatefulWidget {
   @override
   State<_AgentPage> createState() => _AgentPageState();
@@ -64,6 +79,10 @@ class const _AgentPage({
 
 class _AgentPageState() extends State<_AgentPage> {
   _AgentTab _tab = _AgentTab.work;
+
+  /// Set from an AI chip tap until the sheet it opened is dismissed, so a
+  /// tap meanwhile opens no second sheet.
+  bool _aiShowing = false;
 
   /// A pull to refresh that fails while the page shows says so, and why.
   Future<void> _refresh() async {
@@ -120,41 +139,42 @@ class _AgentPageState() extends State<_AgentPage> {
   }
 
   /// Opens the AI sheet, the agent's harness, model, effort and account
-  /// picked together, once the page's cubit says what it opens on; or says
-  /// what the agent runs on could not be read.
+  /// picked together, once what the agent runs on is read; or says it could
+  /// not be read. Nothing shows once the page is no longer on top, such as
+  /// after its session opened over it during the read.
   Future<void> _openAi({required AgentDetailLoaded page}) async {
-    final presenter = PregoPopupAlertPresenter.of(context);
-    final failed = context.loc.sesoriAiLoadFailed;
-    final cubit = context.read<AgentDetailCubit>();
-    switch (await cubit.openAi()) {
-      case AgentAiOpenNothing():
-        return;
-      case AgentAiOpenFailed():
-        if (mounted) presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
-      case AgentAiOpenSheet(:final shown, :final writes, :final loadModels):
-        try {
-          if (!mounted) return;
-          await showSesoriAiSheet(
-            context: context,
-            name: page.agent.name,
-            harnesses: page.harnesses,
-            opened: shown,
-            // Follows the agent while the sheet is open: a turn may start meanwhile.
-            busy: cubit.stream
-                .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
-                .shareValueSeeded(switch (cubit.state) {
-                  AgentDetailLoaded(:final activity) => activity is! SesoriAgentIdle,
-                  _ => false,
-                }),
-            loadModels: loadModels,
-            accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
-            // A bridge that cannot move the agent lists no harnesses.
-            canSwitch: page.harnesses.isNotEmpty,
-            writes: writes,
-          );
-        } finally {
-          cubit.aiClosed();
-        }
+    if (_aiShowing) return;
+    _aiShowing = true;
+    try {
+      final presenter = PregoPopupAlertPresenter.of(context);
+      final failed = context.loc.sesoriAiLoadFailed;
+      final cubit = context.read<AgentDetailCubit>();
+      final projectId = page.projectId;
+      final shown = await cubit.readAi();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (shown == null) {
+        return presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+      }
+      await showSesoriAiSheet(
+        context: context,
+        name: page.agent.name,
+        harnesses: page.harnesses,
+        opened: shown,
+        // Follows the agent while the sheet is open: a turn may start meanwhile.
+        busy: cubit.stream
+            .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
+            .shareValueSeeded(switch (cubit.state) {
+              AgentDetailLoaded(:final activity) => activity is! SesoriAgentIdle,
+              _ => false,
+            }),
+        loadModels: ({required pluginId}) => widget.loadModels(projectId: projectId, pluginId: pluginId),
+        accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
+        // A bridge that cannot move the agent lists no harnesses.
+        canSwitch: page.harnesses.isNotEmpty,
+        writes: widget.aiWrites,
+      );
+    } finally {
+      _aiShowing = false;
     }
   }
 

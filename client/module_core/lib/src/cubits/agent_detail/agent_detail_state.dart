@@ -94,24 +94,6 @@ enum AgentPauseOutcome() {
   olderBridge,
 }
 
-/// What an AI chip tap opens.
-sealed class const AgentAiOpen();
-
-/// The AI sheet, on what the agent runs on now ([shown]). [writes] is the
-/// agent's write queue; [loadModels] lists a harness's models in the agent's
-/// project, apart from the page.
-final class const AgentAiOpenSheet({
-  required final SesoriAiShown shown,
-  required final SesoriAiWrites writes,
-  required final Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
-}) extends AgentAiOpen;
-
-/// What the agent runs on could not be read.
-final class const AgentAiOpenFailed() extends AgentAiOpen;
-
-/// Nothing: an earlier tap's sheet opens or is open, or the page closed.
-final class const AgentAiOpenNothing() extends AgentAiOpen;
-
 /// How a Remove tap on one of the agent's worktrees went.
 sealed class const AgentWorktreeRemoveOutcome();
 

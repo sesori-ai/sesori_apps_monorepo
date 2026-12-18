@@ -54,10 +54,6 @@ class AgentDetailCubit({
   ({String pluginId, String? accountId})? _accountKey;
   HarnessAccountSummary? _account;
 
-  /// Set from an AI chip tap until the sheet it opened closes, so taps
-  /// meanwhile open no second sheet.
-  bool _aiOpening = false;
-
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
 
@@ -211,31 +207,13 @@ class AgentDetailCubit({
     }
   }
 
-  /// An AI chip tap: the AI sheet once what the agent runs on is read,
-  /// reading it first when no read has landed yet. One tap at a time opens
-  /// it: until [aiClosed], later taps open nothing.
-  Future<AgentAiOpen> openAi() async {
-    final page = state;
-    if (_aiOpening || page is! AgentDetailLoaded) return const AgentAiOpenNothing();
-    _aiOpening = true;
+  /// What the agent runs on, for an AI chip tap: read first when no read
+  /// has landed yet. Null when it could not be read or the page closed.
+  Future<SesoriAiShown?> readAi() async {
     if (_ai.shown == null) await _ai.reload();
-    if (isClosed) return const AgentAiOpenNothing();
-    final shown = _ai.shown;
-    if (shown == null) {
-      _aiOpening = false;
-      return const AgentAiOpenFailed();
-    }
-    final projectId = page.projectId;
-    return AgentAiOpenSheet(
-      shown: shown,
-      writes: _ai,
-      // The models the composer's picker lists for the harness.
-      loadModels: ({required pluginId}) => _agentsService.loadModels(projectId: projectId, pluginId: pluginId),
-    );
+    if (isClosed) return null;
+    return _ai.shown;
   }
-
-  /// The sheet [openAi] opened closed, or the page did not show it.
-  void aiClosed() => _aiOpening = false;
 
   void _onAi(SesoriAiShown shown) {
     if (state case final AgentDetailLoaded loaded) {

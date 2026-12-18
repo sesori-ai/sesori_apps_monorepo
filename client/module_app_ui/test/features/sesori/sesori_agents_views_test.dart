@@ -17,21 +17,14 @@ class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
 
 class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
 
-/// Has [cubit]'s AI chip tap read [writes] when no read landed yet, then open
-/// the sheet on it, listing models with [loadModels].
-void _stubOpenAi({
-  required _MockAgentDetailCubit cubit,
-  required SesoriAiWrites writes,
-  required Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
-}) => when(cubit.openAi).thenAnswer((_) async {
-  if (writes.shown == null) await writes.reload();
-  return switch (writes.shown) {
-    final shown? => AgentAiOpenSheet(shown: shown, writes: writes, loadModels: loadModels),
-    null => const AgentAiOpenFailed(),
-  };
-});
+/// Has [cubit] read [writes] for an AI chip tap when no read landed yet.
+void _stubReadAi({required _MockAgentDetailCubit cubit, required SesoriAiWrites writes}) =>
+    when(cubit.readAi).thenAnswer((_) async {
+      if (writes.shown == null) await writes.reload();
+      return writes.shown;
+    });
 
-Future<List<ProviderInfo>?> _noModels({required String pluginId}) async => const [];
+Future<List<ProviderInfo>?> _noModels({required String projectId, required String pluginId}) async => const [];
 
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
 
@@ -345,6 +338,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => pageCubit,
           name: "SEO",
           openSession: _noSession,
@@ -363,6 +358,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -385,6 +382,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -408,18 +407,17 @@ void main() {
     WidgetTester tester, {
     required AgentDetailState state,
     SesoriAiWrites? writes,
-    Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels = _noModels,
+    Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels = _noModels,
   }) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(state);
-    _stubOpenAi(
-      cubit: cubit,
-      writes: writes ?? testAiWrites(read: _readOf(state)),
-      loadModels: loadModels,
-    );
+    final aiWrites = writes ?? testAiWrites(read: _readOf(state));
+    _stubReadAi(cubit: cubit, writes: aiWrites);
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: aiWrites,
+          loadModels: loadModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -455,32 +453,67 @@ void main() {
     expect(find.textContaining("Codex (Work)"), findsNothing);
   });
 
-  testWidgets("the reviewer's case: a second chip tap opens no second sheet, and a dismissed sheet tells the page", (
+  testWidgets("the reviewer's case: a second chip tap opens no second sheet, and a dismissed one stays closed", (
     tester,
   ) async {
     final cubit = await openAgent(tester, state: loaded);
     final writes = testAiWrites(read: _readOf(loaded));
     await tester.pump();
-    final first = Completer<AgentAiOpen>();
-    var taps = 0;
-    // The page's cubit answers a tap while an earlier one opens with nothing.
-    when(cubit.openAi).thenAnswer((_) => ++taps == 1 ? first.future : Future.value(const AgentAiOpenNothing()));
+    final read = Completer<SesoriAiShown?>();
+    when(cubit.readAi).thenAnswer((_) => read.future);
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pump();
-    first.complete(AgentAiOpenSheet(shown: writes.shown ?? fail("read"), writes: writes, loadModels: _noModels));
+    verify(cubit.readAi).called(1);
+    read.complete(writes.shown);
     await tester.pumpAndSettle();
-    expect(taps, 2);
     expect(find.text("SEO's AI"), findsOneWidget);
-    verifyNever(cubit.aiClosed);
+
+    // A tap reaching the page while its sheet is open opens no second one.
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    verifyNever(cubit.readAi);
+    expect(find.text("SEO's AI"), findsOneWidget);
 
     // ignore: no_slop_linter/avoid_navigator_of, dismisses the sheet as a swipe would
     Navigator.of(tester.element(find.text("SEO's AI"))).pop();
     await tester.pumpAndSettle();
     expect(find.text("SEO's AI"), findsNothing);
-    verify(cubit.aiClosed).called(1);
+
+    // The next tap opens it again.
+    when(cubit.readAi).thenAnswer((_) async => writes.shown);
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+    await tester.pumpAndSettle();
+    expect(find.text("SEO's AI"), findsOneWidget);
+  });
+
+  testWidgets("the reviewer's case: a read that lands after another page opened over the agent's shows nothing", (
+    tester,
+  ) async {
+    for (final shown in [testAiWrites(read: _readOf(loaded)), null]) {
+      final cubit = await openAgent(tester, state: loaded);
+      await tester.pump();
+      final read = Completer<SesoriAiShown?>();
+      when(cubit.readAi).thenAnswer((_) => read.future);
+      await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+      await tester.pump();
+
+      // ignore: no_slop_linter/avoid_navigator_of, opens the agent's session over its page as the ⋯ menu does
+      Navigator.of(tester.element(find.byKey(const Key("sesori-agent-ai-chip")))).push(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text("session"))),
+      );
+      await tester.pumpAndSettle();
+      read.complete(shown?.shown);
+      await tester.pumpAndSettle();
+
+      expect(find.text("session"), findsOneWidget);
+      expect(find.text("SEO's AI"), findsNothing);
+      expect(find.text("Couldn't load this agent's AI settings. Try again."), findsNothing);
+      // A fresh page, so its BlocProvider takes the next cubit.
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets("the AI sheet warns that an account pick stops the agent's running turn", (tester) async {
@@ -543,6 +576,7 @@ void main() {
   ) async {
     final models = <AgentModel>[];
     final accounts = <String?>[];
+    final projects = <String>[];
     await openAgent(
       tester,
       state: loaded.copyWith(
@@ -561,31 +595,35 @@ void main() {
           return AgentAccountSwitchOutcome.done;
         },
       ),
-      loadModels: ({required pluginId}) async => const [
-        ProviderInfo(
-          id: "openai",
-          name: "OpenAI",
-          defaultModelID: "gpt-6.3-astra",
-          models: {
-            "gpt-6.3-astra": ProviderModel(
-              id: "gpt-6.3-astra",
-              providerID: "openai",
-              name: "GPT-6.3 Astra",
-              variants: ["low", "high"],
-              defaultVariant: "low",
-              family: null,
-              fastMode: null,
-              releaseDate: null,
-            ),
-          },
-        ),
-      ],
+      loadModels: ({required projectId, required pluginId}) async {
+        projects.add(projectId);
+        return const [
+          ProviderInfo(
+            id: "openai",
+            name: "OpenAI",
+            defaultModelID: "gpt-6.3-astra",
+            models: {
+              "gpt-6.3-astra": ProviderModel(
+                id: "gpt-6.3-astra",
+                providerID: "openai",
+                name: "GPT-6.3 Astra",
+                variants: ["low", "high"],
+                defaultVariant: "low",
+                family: null,
+                fastMode: null,
+                releaseDate: null,
+              ),
+            },
+          ),
+        ];
+      },
     );
     const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
     expect(find.text("SEO's AI"), findsOneWidget);
+    expect(projects, ["project-1"], reason: "the sheet lists the models of the agent's project");
     await tester.tap(find.byKey(const Key("sesori-ai-account-acc-work")));
     await tester.pumpAndSettle();
     expect(accounts, ["acc-work"]);
@@ -655,14 +693,13 @@ void main() {
     addTearDown(states.close);
     final cubit = _MockAgentDetailCubit();
     whenListen(cubit, states.stream, initialState: loaded);
-    _stubOpenAi(
-      cubit: cubit,
-      writes: testAiWrites(read: _readOf(loaded)),
-      loadModels: _noModels,
-    );
+    final aiWrites = testAiWrites(read: _readOf(loaded));
+    _stubReadAi(cubit: cubit, writes: aiWrites);
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: aiWrites,
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -721,7 +758,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("This agent is retired"), findsOneWidget);
     expect(find.text("SEO's AI"), findsNothing);
-    verifyNever(cubit.openAi);
+    verifyNever(cubit.readAi);
   });
 
   testWidgets("on a bridge that cannot set the model, a tap on the AI chip asks to update Sesori", (tester) async {
@@ -732,7 +769,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Update Sesori on your computer to change this"), findsOneWidget);
     expect(find.text("SEO's AI"), findsNothing);
-    verifyNever(cubit.openAi);
+    verifyNever(cubit.readAi);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
@@ -741,6 +778,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -795,6 +834,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -830,6 +871,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           key: const ValueKey("paused"),
           createCubit: () => cubit,
           name: "SEO",
@@ -856,6 +899,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -896,6 +941,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -927,6 +974,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -946,6 +995,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -981,6 +1032,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1014,6 +1067,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1040,6 +1095,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1100,6 +1157,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1175,6 +1234,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1206,6 +1267,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1230,6 +1293,8 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
