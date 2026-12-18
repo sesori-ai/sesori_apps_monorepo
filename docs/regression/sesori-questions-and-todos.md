@@ -194,7 +194,13 @@ provided" instead of the fields. The key field, on phone and desktop:
   and a bridge action page, tells no agent.
 - A page or To-do filed for one agent (`for_agent`) that the user answers, rejects, does or can't do also goes to that
   agent as a message from Sesori in its conversation: a page's full answers, or a To-do's title, details, outcome and
-  note, with the filed time and how to act on it. Once that message is stored, Sesori's notice marks the item "already
+  note, with the filed time and how to act on it. A page's answers are one block per question: the question's id,
+  title and answer (chosen option ids and labels, the text answer, or a secret's id, never its value), then for an
+  answered question its question text (`Asked:`) and each chosen option's description (`<option id> means:`), each
+  cut at 300 characters without splitting an emoji. These optional lines share 4,000 characters per page; past that
+  they are dropped, but every answer and note stays. Section bodies and unchosen options are left out, and a text
+  value on a non-text question (such as a secret one) shows as "no answer". Sesori's `pagesAnswered` notice and
+  `get_work_item` show the same blocks. Once that message is stored, Sesori's notice marks the item "already
   sent to it"; when a bridge restart cut the send short, it says "not sent to it" and Sesori forwards the answer. An
   agent that moved to another profile or retired gets nothing, and its item carries no "for" tag. Notice markers in
   the relayed text lose their brackets. A bridge action page (move approval) and Sesori's withdrawals send

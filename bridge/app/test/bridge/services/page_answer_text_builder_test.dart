@@ -1,0 +1,237 @@
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+const _text = PageAnswerTextBuilder();
+
+PendingPage _page({required List<PageQuestion> questions}) => PendingPage(
+  id: "page-1",
+  sessionId: "ses-1",
+  displaySessionId: null,
+  title: "Setup",
+  intro: null,
+  sections: [
+    PageSection(
+      heading: "Section",
+      body: "A long section body that never reaches the agent.",
+      images: const [],
+      questions: questions,
+    ),
+  ],
+);
+
+PageQuestion _question({
+  required String id,
+  required String title,
+  required String? body,
+  required PageQuestionKind kind,
+}) => PageQuestion(id: id, title: title, body: body, images: const [], kind: kind, isRequired: false);
+
+PageOption _option({required String id, required String label, required String? description}) =>
+    PageOption(id: id, label: label, description: description, image: null, recommended: false);
+
+final _database = _question(
+  id: "db",
+  title: "Database",
+  body: "Which database should the\nservice use?",
+  kind: PageQuestionKind.single(
+    options: [
+      _option(id: "pg", label: "Postgres", description: "Managed Postgres on RDS, about 40 USD a month."),
+      _option(id: "sqlite", label: "SQLite", description: "A file next to the binary."),
+    ],
+  ),
+);
+
+final _name = _question(
+  id: "name",
+  title: "Name",
+  body: "What should the service be called?",
+  kind: const PageQuestionKind.text(),
+);
+
+final _token = _question(
+  id: "token",
+  title: "API token",
+  body: "Paste the deploy token.",
+  kind: const PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.persistent),
+);
+
+void main() {
+  group("PageAnswerTextBuilder.answerLines", () {
+    test("an option answer carries the question text and the chosen option's description only", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_database]),
+        answers: const [
+          PageAnswer(
+            questionId: "db",
+            value: PageAnswerValue.choice(optionId: "pg"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines, [
+        "- db “Database”: pg “Postgres”",
+        "  Asked: “Which database should the service use?”",
+        "  pg means: “Managed Postgres on RDS, about 40 USD a month.”",
+      ]);
+    });
+
+    test("a free-text answer carries the question text and the user's text", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_name]),
+        answers: const [
+          PageAnswer(
+            questionId: "name",
+            value: PageAnswerValue.text(text: "billing-api"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines, ["- name “Name”: “billing-api”", "  Asked: “What should the service be called?”"]);
+    });
+
+    test("a secret answer carries its id and the question text, never a value", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_token]),
+        answers: const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretProvided(secretId: "sec-1"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines, [
+        "- token “API token”: secret provided as secret_id sec-1: a key, kept until the user deletes it; you never see its value",
+        "  Asked: “Paste the deploy token.”",
+      ]);
+    });
+
+    test("a multi-question page gives one block per question, trims long descriptions and skips section bodies", () {
+      final longDescription = "word " * 100;
+      final screens = _question(
+        id: "screens",
+        title: "Screens",
+        body: null,
+        kind: PageQuestionKind.multiple(
+          options: [
+            _option(id: "home", label: "Home", description: longDescription),
+            _option(id: "settings", label: "Settings", description: null),
+            _option(id: "about", label: "About", description: "Never chosen."),
+          ],
+        ),
+      );
+      final lines = _text.answerLines(
+        page: _page(questions: [_database, screens, _name]),
+        answers: const [
+          PageAnswer(
+            questionId: "db",
+            value: PageAnswerValue.choice(optionId: "sqlite"),
+            note: "Keep it local",
+          ),
+          PageAnswer(
+            questionId: "screens",
+            value: PageAnswerValue.choices(optionIds: ["home", "settings"]),
+            note: null,
+          ),
+        ],
+        note: "Ship it",
+      );
+
+      final trimmed = "${("word " * 100).trim().substring(0, 300).trimRight()}…";
+      expect(lines, [
+        "- db “Database”: sqlite “SQLite”; note: “Keep it local”",
+        "  Asked: “Which database should the service use?”",
+        "  sqlite means: “A file next to the binary.”",
+        "- screens “Screens”: home “Home”, settings “Settings”",
+        "  home means: “$trimmed”",
+        "- name “Name”: no answer",
+        "Anything else: “Ship it”",
+      ]);
+      expect(lines.join("\n"), isNot(contains("section body")));
+    });
+
+    test("the cut never splits an emoji", () {
+      final question = _question(
+        id: "q",
+        title: "Q",
+        body: "${"a" * 299}🚀 and more",
+        kind: const PageQuestionKind.text(),
+      );
+      final lines = _text.answerLines(
+        page: _page(questions: [question]),
+        answers: const [
+          PageAnswer(
+            questionId: "q",
+            value: PageAnswerValue.text(text: "x"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines[1], "  Asked: “${"a" * 299}🚀…”");
+    });
+
+    test("a large page keeps every answer and note but stops the optional lines at the shared budget", () {
+      final options = [
+        for (var o = 0; o < 12; o++) _option(id: "o$o", label: "Option $o", description: "d" * 300),
+      ];
+      final questions = [
+        for (var q = 0; q < 50; q++)
+          _question(
+            id: "q$q",
+            title: "Q$q",
+            body: "b" * 300,
+            kind: PageQuestionKind.multiple(options: options),
+          ),
+      ];
+      final lines = _text.answerLines(
+        page: _page(questions: questions),
+        answers: [
+          for (var q = 0; q < 50; q++)
+            PageAnswer(
+              questionId: "q$q",
+              value: PageAnswerValue.choices(optionIds: [for (final option in options) option.id]),
+              note: "note $q",
+            ),
+        ],
+        note: "Ship it",
+      );
+
+      final optional = lines.where((line) => line.startsWith("  "));
+      expect(optional.fold<int>(0, (sum, line) => sum + line.length), lessThanOrEqualTo(4000));
+      expect(optional, isNotEmpty);
+      expect(lines.where((line) => line.startsWith("- ")), hasLength(50));
+      for (var q = 0; q < 50; q++) {
+        expect(lines, contains(startsWith("- q$q “Q$q”: o0 “Option 0”")));
+        expect(lines, contains(endsWith("; note: “note $q”")));
+      }
+      expect(lines.last, "Anything else: “Ship it”");
+      expect(lines.length, lessThan(100));
+    });
+
+    test("a text value on a secret question is never shown", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_token]),
+        answers: const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.text(text: "sk-live-123"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines.first, "- token “API token”: no answer");
+      expect(lines.join("\n"), isNot(contains("sk-live-123")));
+    });
+  });
+}
