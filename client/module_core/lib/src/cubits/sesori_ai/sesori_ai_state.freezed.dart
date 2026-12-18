@@ -197,8 +197,10 @@ mixin _$SesoriAiState {
  String get currentPluginId;/// The harness the sheet shows.
  String get pluginId; Map<String, SesoriAiCatalog> get catalogs;/// The model on the current harness as last picked; a failed save puts
 /// back the last saved one.
- AgentModel? get model;/// The account on the current harness; null for the computer's login.
- String? get accountId;/// The picks on another harness, applied only by a switch.
+ AgentModel? get model;/// The account on the current harness as last picked; null for the
+/// computer's login. A failed save puts back the account it runs on.
+ String? get accountId;/// [accountId] is picked but not yet saved.
+ bool get accountPending;/// The picks on another harness, applied only by a switch.
  AgentModel? get targetModel; String? get targetAccountId;/// A switch to another harness awaits the computer.
  bool get switching;
 /// Create a copy of SesoriAiState
@@ -212,20 +214,20 @@ $SesoriAiStateCopyWith<SesoriAiState> get copyWith => _$SesoriAiStateCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAiState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAiState&&(identical(other.currentPluginId, _this.currentPluginId) || other.currentPluginId == _this.currentPluginId)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&const DeepCollectionEquality().equals(other.catalogs, _this.catalogs)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.targetModel, _this.targetModel) || other.targetModel == _this.targetModel)&&(identical(other.targetAccountId, _this.targetAccountId) || other.targetAccountId == _this.targetAccountId)&&(identical(other.switching, _this.switching) || other.switching == _this.switching));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAiState&&(identical(other.currentPluginId, _this.currentPluginId) || other.currentPluginId == _this.currentPluginId)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&const DeepCollectionEquality().equals(other.catalogs, _this.catalogs)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.accountPending, _this.accountPending) || other.accountPending == _this.accountPending)&&(identical(other.targetModel, _this.targetModel) || other.targetModel == _this.targetModel)&&(identical(other.targetAccountId, _this.targetAccountId) || other.targetAccountId == _this.targetAccountId)&&(identical(other.switching, _this.switching) || other.switching == _this.switching));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SesoriAiState;
-  return Object.hash(runtimeType,_this.currentPluginId,_this.pluginId,const DeepCollectionEquality().hash(_this.catalogs),_this.model,_this.accountId,_this.targetModel,_this.targetAccountId,_this.switching);
+  return Object.hash(runtimeType,_this.currentPluginId,_this.pluginId,const DeepCollectionEquality().hash(_this.catalogs),_this.model,_this.accountId,_this.accountPending,_this.targetModel,_this.targetAccountId,_this.switching);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAiState;
-  return 'SesoriAiState(currentPluginId: ${_this.currentPluginId}, pluginId: ${_this.pluginId}, catalogs: ${_this.catalogs}, model: ${_this.model}, accountId: ${_this.accountId}, targetModel: ${_this.targetModel}, targetAccountId: ${_this.targetAccountId}, switching: ${_this.switching})';
+  return 'SesoriAiState(currentPluginId: ${_this.currentPluginId}, pluginId: ${_this.pluginId}, catalogs: ${_this.catalogs}, model: ${_this.model}, accountId: ${_this.accountId}, accountPending: ${_this.accountPending}, targetModel: ${_this.targetModel}, targetAccountId: ${_this.targetAccountId}, switching: ${_this.switching})';
 }
 
 
@@ -236,7 +238,7 @@ abstract mixin class $SesoriAiStateCopyWith<$Res>  {
   factory $SesoriAiStateCopyWith(SesoriAiState value, $Res Function(SesoriAiState) _then) = _$SesoriAiStateCopyWithImpl;
 @useResult
 $Res call({
- String currentPluginId, String pluginId, Map<String, SesoriAiCatalog> catalogs, AgentModel? model, String? accountId, AgentModel? targetModel, String? targetAccountId, bool switching
+ String currentPluginId, String pluginId, Map<String, SesoriAiCatalog> catalogs, AgentModel? model, String? accountId, bool accountPending, AgentModel? targetModel, String? targetAccountId, bool switching
 });
 
 
@@ -253,14 +255,15 @@ class _$SesoriAiStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAiState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? currentPluginId = null,Object? pluginId = null,Object? catalogs = null,Object? model = freezed,Object? accountId = freezed,Object? targetModel = freezed,Object? targetAccountId = freezed,Object? switching = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? currentPluginId = null,Object? pluginId = null,Object? catalogs = null,Object? model = freezed,Object? accountId = freezed,Object? accountPending = null,Object? targetModel = freezed,Object? targetAccountId = freezed,Object? switching = null,}) {
   return _then(SesoriAiState(
 currentPluginId: null == currentPluginId ? _self.currentPluginId : currentPluginId // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,catalogs: null == catalogs ? _self.catalogs : catalogs // ignore: cast_nullable_to_non_nullable
 as Map<String, SesoriAiCatalog>,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
-as String?,targetModel: freezed == targetModel ? _self.targetModel : targetModel // ignore: cast_nullable_to_non_nullable
+as String?,accountPending: null == accountPending ? _self.accountPending : accountPending // ignore: cast_nullable_to_non_nullable
+as bool,targetModel: freezed == targetModel ? _self.targetModel : targetModel // ignore: cast_nullable_to_non_nullable
 as AgentModel?,targetAccountId: freezed == targetAccountId ? _self.targetAccountId : targetAccountId // ignore: cast_nullable_to_non_nullable
 as String?,switching: null == switching ? _self.switching : switching // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -299,7 +302,7 @@ $AgentModelCopyWith<$Res>? get targetModel {
 
 
 class _SesoriAiState extends SesoriAiState {
-  const _SesoriAiState({required this.currentPluginId, required this.pluginId, required  Map<String, SesoriAiCatalog> catalogs, required this.model, required this.accountId, required this.targetModel, required this.targetAccountId, required this.switching}): _catalogs = catalogs,super._();
+  const _SesoriAiState({required this.currentPluginId, required this.pluginId, required  Map<String, SesoriAiCatalog> catalogs, required this.model, required this.accountId, required this.accountPending, required this.targetModel, required this.targetAccountId, required this.switching}): _catalogs = catalogs,super._();
   
 
 @override final  String currentPluginId;
@@ -315,8 +318,11 @@ class _SesoriAiState extends SesoriAiState {
 /// The model on the current harness as last picked; a failed save puts
 /// back the last saved one.
 @override final  AgentModel? model;
-/// The account on the current harness; null for the computer's login.
+/// The account on the current harness as last picked; null for the
+/// computer's login. A failed save puts back the account it runs on.
 @override final  String? accountId;
+/// [accountId] is picked but not yet saved.
+@override final  bool accountPending;
 /// The picks on another harness, applied only by a switch.
 @override final  AgentModel? targetModel;
 @override final  String? targetAccountId;
@@ -333,18 +339,18 @@ _$SesoriAiStateCopyWith<_SesoriAiState> get copyWith => __$SesoriAiStateCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAiState&&(identical(other.currentPluginId, currentPluginId) || other.currentPluginId == currentPluginId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&const DeepCollectionEquality().equals(other.catalogs, _catalogs)&&(identical(other.model, model) || other.model == model)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.targetModel, targetModel) || other.targetModel == targetModel)&&(identical(other.targetAccountId, targetAccountId) || other.targetAccountId == targetAccountId)&&(identical(other.switching, switching) || other.switching == switching));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAiState&&(identical(other.currentPluginId, currentPluginId) || other.currentPluginId == currentPluginId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&const DeepCollectionEquality().equals(other.catalogs, _catalogs)&&(identical(other.model, model) || other.model == model)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.accountPending, accountPending) || other.accountPending == accountPending)&&(identical(other.targetModel, targetModel) || other.targetModel == targetModel)&&(identical(other.targetAccountId, targetAccountId) || other.targetAccountId == targetAccountId)&&(identical(other.switching, switching) || other.switching == switching));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,currentPluginId,pluginId,const DeepCollectionEquality().hash(_catalogs),model,accountId,targetModel,targetAccountId,switching);
+    return Object.hash(runtimeType,currentPluginId,pluginId,const DeepCollectionEquality().hash(_catalogs),model,accountId,accountPending,targetModel,targetAccountId,switching);
 }
 
 @override
 String toString() {
-    return 'SesoriAiState(currentPluginId: $currentPluginId, pluginId: $pluginId, catalogs: $catalogs, model: $model, accountId: $accountId, targetModel: $targetModel, targetAccountId: $targetAccountId, switching: $switching)';
+    return 'SesoriAiState(currentPluginId: $currentPluginId, pluginId: $pluginId, catalogs: $catalogs, model: $model, accountId: $accountId, accountPending: $accountPending, targetModel: $targetModel, targetAccountId: $targetAccountId, switching: $switching)';
 }
 
 
@@ -355,7 +361,7 @@ abstract mixin class _$SesoriAiStateCopyWith<$Res> implements $SesoriAiStateCopy
   factory _$SesoriAiStateCopyWith(_SesoriAiState value, $Res Function(_SesoriAiState) _then) = __$SesoriAiStateCopyWithImpl;
 @override @useResult
 $Res call({
- String currentPluginId, String pluginId, Map<String, SesoriAiCatalog> catalogs, AgentModel? model, String? accountId, AgentModel? targetModel, String? targetAccountId, bool switching
+ String currentPluginId, String pluginId, Map<String, SesoriAiCatalog> catalogs, AgentModel? model, String? accountId, bool accountPending, AgentModel? targetModel, String? targetAccountId, bool switching
 });
 
 
@@ -372,14 +378,15 @@ class __$SesoriAiStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAiState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? currentPluginId = null,Object? pluginId = null,Object? catalogs = null,Object? model = freezed,Object? accountId = freezed,Object? targetModel = freezed,Object? targetAccountId = freezed,Object? switching = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? currentPluginId = null,Object? pluginId = null,Object? catalogs = null,Object? model = freezed,Object? accountId = freezed,Object? accountPending = null,Object? targetModel = freezed,Object? targetAccountId = freezed,Object? switching = null,}) {
   return _then(_SesoriAiState(
 currentPluginId: null == currentPluginId ? _self.currentPluginId : currentPluginId // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,catalogs: null == catalogs ? _self._catalogs : catalogs // ignore: cast_nullable_to_non_nullable
 as Map<String, SesoriAiCatalog>,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
-as String?,targetModel: freezed == targetModel ? _self.targetModel : targetModel // ignore: cast_nullable_to_non_nullable
+as String?,accountPending: null == accountPending ? _self.accountPending : accountPending // ignore: cast_nullable_to_non_nullable
+as bool,targetModel: freezed == targetModel ? _self.targetModel : targetModel // ignore: cast_nullable_to_non_nullable
 as AgentModel?,targetAccountId: freezed == targetAccountId ? _self.targetAccountId : targetAccountId // ignore: cast_nullable_to_non_nullable
 as String?,switching: null == switching ? _self.switching : switching // ignore: cast_nullable_to_non_nullable
 as bool,

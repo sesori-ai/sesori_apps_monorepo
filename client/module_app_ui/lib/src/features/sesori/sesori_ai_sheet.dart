@@ -167,12 +167,14 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
         if (mounted) _refused(refusal: refusal, pluginId: pluginId);
       case SesoriAiAccountKept():
         return;
-      case SesoriAiAccountApplied(:final outcome):
+      case SesoriAiAccountApplied(:final accountId, :final outcome):
+        // Picks made meanwhile queue behind this one; the answer is the newest's.
+        final saved = widget.accountsOf(pluginId: pluginId).where((summary) => summary.id == accountId).firstOrNull;
         showSesoriAccountSwitchOutcome(
           presenter: presenter,
           loc: loc,
           outcome: outcome,
-          accountText: sesoriAccountText(loc: loc, pluginId: pluginId, account: account),
+          accountText: sesoriAccountText(loc: loc, pluginId: pluginId, account: saved),
         );
     }
   }
@@ -257,6 +259,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                               detail: null,
                               selected: harness.pluginId == pluginId,
                               current: harness.pluginId == state.currentPluginId,
+                              pending: false,
                               dimmed: !harness.available && harness.pluginId != state.currentPluginId,
                               onTap: () => _pickHarness(pluginId: harness.pluginId),
                             ),
@@ -285,6 +288,8 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                               detail: account?.email,
                               selected: account?.id == accountId,
                               current: false,
+                              // A pick queued behind a save in flight shows until it lands.
+                              pending: !state.onOther && state.accountPending && account?.id == accountId,
                               dimmed: false,
                               onTap: () => unawaited(_pickAccount(account: account)),
                             ),
@@ -350,6 +355,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                                 detail: null,
                                 selected: false,
                                 current: false,
+                                pending: false,
                                 dimmed: false,
                                 onTap: () => setState(() => _everyModel = true),
                               ),
@@ -445,6 +451,7 @@ class const _Chip({
   required final String? detail,
   required final bool selected,
   required final bool current,
+  required final bool pending,
   required final bool dimmed,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
@@ -495,6 +502,8 @@ class const _Chip({
                 ],
               ),
               if (current) Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+              if (pending)
+                const SizedBox.square(dimension: PregoIconSize.sm, child: PregoActivityIndicator(color: null)),
             ],
           ),
         ),

@@ -62,6 +62,7 @@ Future<_Calls> _open(
   Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
   List<HarnessAccountSummary> accounts = const [_work],
   Size screen = const Size(390, 844),
+  Future<AgentAccountSwitchOutcome> Function()? accountOutcome,
 }) async {
   tester.view
     ..physicalSize = screen * 3
@@ -97,9 +98,9 @@ Future<_Calls> _open(
                         calls.models.add(model);
                         return true;
                       },
-                      setAccount: ({required accountId}) async {
+                      setAccount: ({required accountId}) {
                         calls.accounts.add(accountId);
-                        return AgentAccountSwitchOutcome.done;
+                        return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
                       },
                       switchHarness: canSwitch
                           ? ({required pluginId, required model, required accountId}) {
@@ -532,4 +533,45 @@ void main() {
       expect(calls.switches, hasLength(1));
     });
   }
+
+  testWidgets("an account picked while a save runs shows as pending and is saved once that one lands", (tester) async {
+    final saves = <Completer<AgentAccountSwitchOutcome>>[];
+    final calls = await _open(
+      tester,
+      current: (pluginId: "claude", model: null, accountId: null),
+      accountOutcome: () {
+        final save = Completer<AgentAccountSwitchOutcome>();
+        saves.add(save);
+        return save.future;
+      },
+    );
+    final work = find.byKey(Key("sesori-ai-account-${_work.id}"));
+    final computer = find.byKey(const Key("sesori-ai-account-computer"));
+    bool pending(Finder chip) =>
+        find.descendant(of: chip, matching: find.byType(PregoActivityIndicator)).evaluate().isNotEmpty;
+    bool selected(Finder chip) =>
+        tester
+            .widget<Semantics>(find.descendant(of: chip, matching: find.byType(Semantics)).first)
+            .properties
+            .selected ??
+        false;
+
+    await tester.ensureVisible(work);
+    await tester.pumpAndSettle();
+    await tester.tap(work);
+    await tester.pump();
+    // Back to the computer's login before Work's save answers.
+    await tester.tap(computer);
+    await tester.pump();
+    expect(calls.accounts, [_work.id], reason: "one save at a time");
+    expect((selected(computer), pending(computer), pending(work)), (true, true, false));
+
+    saves[0].complete(AgentAccountSwitchOutcome.done);
+    await tester.pump();
+    expect(calls.accounts, [_work.id, null], reason: "the newest pick is saved, not dropped");
+
+    saves[1].complete(AgentAccountSwitchOutcome.done);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    expect((selected(computer), pending(computer)), (true, false));
+  });
 }

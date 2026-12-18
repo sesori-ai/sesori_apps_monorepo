@@ -49,6 +49,15 @@ class SesoriAiCubit({
   /// Counts model saves; picks are numbered in the order they were made.
   int _modelSaves = 0;
 
+  /// The account on the current harness the computer runs on.
+  late String? _confirmedAccountId;
+
+  /// An account save is in flight; picks meanwhile queue behind it.
+  bool _savingAccount = false;
+
+  /// The newest account picked while a save ran, saved when it ends.
+  ({String? accountId})? _queuedAccount;
+
   /// Whether the newest pick has had its answer. Until then the selection
   /// shows that pick; afterwards, what the computer took.
   bool _newestAnswered = true;
@@ -61,12 +70,14 @@ class SesoriAiCubit({
           catalogs: const {},
           model: current.model,
           accountId: current.accountId,
+          accountPending: false,
           targetModel: null,
           targetAccountId: null,
           switching: false,
         ),
       ) {
     _confirmed = (save: 0, model: current.model);
+    _confirmedAccountId = current.accountId;
     unawaited(_load(pluginId: current.pluginId));
   }
 
@@ -178,9 +189,26 @@ class SesoriAiCubit({
       return const SesoriAiAccountKept();
     }
     if (accountId == state.accountId) return const SesoriAiAccountKept();
-    final outcome = await _setAccount(accountId: accountId);
-    if (outcome == AgentAccountSwitchOutcome.done && !isClosed) emit(state.copyWith(accountId: accountId));
-    return SesoriAiAccountApplied(outcome: outcome);
+    emit(state.copyWith(accountId: accountId, accountPending: true));
+    if (_savingAccount) {
+      // One save at a time: the newest pick waits, replacing an older one.
+      _queuedAccount = (accountId: accountId);
+      return const SesoriAiAccountKept();
+    }
+    _savingAccount = true;
+    var saving = accountId;
+    AgentAccountSwitchOutcome outcome;
+    while (true) {
+      outcome = await _setAccount(accountId: saving);
+      if (outcome == AgentAccountSwitchOutcome.done) _confirmedAccountId = saving;
+      final queued = _queuedAccount;
+      _queuedAccount = null;
+      if (queued == null || queued.accountId == _confirmedAccountId) break;
+      saving = queued.accountId;
+    }
+    _savingAccount = false;
+    if (!isClosed) emit(state.copyWith(accountId: _confirmedAccountId, accountPending: false));
+    return SesoriAiAccountApplied(accountId: saving, outcome: outcome);
   }
 
   /// Moves to the picked harness with its model, effort and account. One

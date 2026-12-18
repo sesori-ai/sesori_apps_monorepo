@@ -36,11 +36,16 @@ sealed class const SesoriAiAccountPick();
 
 final class const SesoriAiAccountRefused({required final SesoriAiRefusal refusal}) extends SesoriAiAccountPick;
 
-/// Kept for the switch, or the account it runs on already: nothing to say.
+/// Kept for the switch, the account already picked, or queued behind a save
+/// in flight, whose pick then answers for it: nothing to say now.
 final class const SesoriAiAccountKept() extends SesoriAiAccountPick;
 
-final class const SesoriAiAccountApplied({required final AgentAccountSwitchOutcome outcome})
-    extends SesoriAiAccountPick;
+/// The last save of a run of picks: [accountId] is the account it tried,
+/// the newest pick when picks queued behind the first.
+final class const SesoriAiAccountApplied({
+  required final String? accountId,
+  required final AgentAccountSwitchOutcome outcome,
+}) extends SesoriAiAccountPick;
 
 /// What the AI sheet's switch did.
 sealed class const SesoriAiSwitch();

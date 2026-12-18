@@ -37,8 +37,12 @@ sealed class const SesoriAiState._() with _$SesoriAiState {
     /// back the last saved one.
     required AgentModel? model,
 
-    /// The account on the current harness; null for the computer's login.
+    /// The account on the current harness as last picked; null for the
+    /// computer's login. A failed save puts back the account it runs on.
     required String? accountId,
+
+    /// [accountId] is picked but not yet saved.
+    required bool accountPending,
 
     /// The picks on another harness, applied only by a switch.
     required AgentModel? targetModel,

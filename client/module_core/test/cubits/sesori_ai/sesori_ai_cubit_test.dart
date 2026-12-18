@@ -54,6 +54,12 @@ class _Fixture() {
   final List<({String pluginId, AgentModel? model, String? accountId})> switches = [];
   final Map<AgentModel, Completer<bool>> pendingSaves = {};
   Completer<AgentHarnessSwitchOutcome>? pendingSwitch;
+
+  /// Account saves in the order asked; while [holdAccounts], each waits for
+  /// its completer.
+  final List<String?> accountSaves = [];
+  final List<Completer<AgentAccountSwitchOutcome>> pendingAccounts = [];
+  bool holdAccounts = false;
   Completer<List<ProviderInfo>?>? pendingClaude;
 
   SesoriAiCubit build({bool canSwitch = true}) => SesoriAiCubit(
@@ -69,7 +75,13 @@ class _Fixture() {
       saves.add(model);
       return (pendingSaves[model] = Completer<bool>()).future;
     },
-    setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+    setAccount: ({required accountId}) {
+      accountSaves.add(accountId);
+      if (!holdAccounts) return Future.value(AgentAccountSwitchOutcome.done);
+      final pending = Completer<AgentAccountSwitchOutcome>();
+      pendingAccounts.add(pending);
+      return pending.future;
+    },
     switchHarness: canSwitch
         ? ({required pluginId, required model, required accountId}) {
             switches.add((pluginId: pluginId, model: model, accountId: accountId));
@@ -243,6 +255,68 @@ void main() {
       isA<SesoriAiAccountApplied>().having((it) => it.outcome, "outcome", AgentAccountSwitchOutcome.done),
     );
     expect(cubit.state.accountId, "work");
+    await cubit.close();
+  });
+
+  test("an account picked while a save runs waits for it, then saves: the newest pick wins", () async {
+    final fixture = _Fixture()..holdAccounts = true;
+    final cubit = fixture.build();
+    await _settle();
+
+    // On the computer's login: Work, then back to the computer's login and
+    // on to Personal before Work's save answers.
+    final first = cubit.pickAccount(accountId: "work");
+    await _settle();
+    expect(await cubit.pickAccount(accountId: null), isA<SesoriAiAccountKept>());
+    expect(await cubit.pickAccount(accountId: "personal"), isA<SesoriAiAccountKept>());
+    expect((cubit.state.accountId, cubit.state.accountPending), ("personal", true));
+    expect(fixture.accountSaves, ["work"], reason: "one save at a time");
+
+    fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.done);
+    await _settle();
+    expect(fixture.accountSaves, ["work", "personal"], reason: "the newest pick, not the one it replaced");
+    expect((cubit.state.accountId, cubit.state.accountPending), ("personal", true));
+
+    fixture.pendingAccounts[1].complete(AgentAccountSwitchOutcome.done);
+    expect(
+      await first,
+      isA<SesoriAiAccountApplied>()
+          .having((it) => it.accountId, "accountId", "personal")
+          .having((it) => it.outcome, "outcome", AgentAccountSwitchOutcome.done),
+    );
+    expect((cubit.state.accountId, cubit.state.accountPending), ("personal", false));
+    await cubit.close();
+  });
+
+  test("going back to the account it runs on while a save runs saves it again once that one lands", () async {
+    final fixture = _Fixture()..holdAccounts = true;
+    final cubit = fixture.build();
+    await _settle();
+
+    final first = cubit.pickAccount(accountId: "work");
+    await _settle();
+    await cubit.pickAccount(accountId: null);
+    fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.done);
+    await _settle();
+    expect(fixture.accountSaves, ["work", null]);
+    fixture.pendingAccounts[1].complete(AgentAccountSwitchOutcome.done);
+    await first;
+
+    expect((cubit.state.accountId, cubit.state.accountPending), (null, false));
+    await cubit.close();
+  });
+
+  test("a failed save puts back the account it runs on", () async {
+    final fixture = _Fixture()..holdAccounts = true;
+    final cubit = fixture.build();
+    await _settle();
+
+    final first = cubit.pickAccount(accountId: "work");
+    await _settle();
+    fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.failed);
+    await first;
+
+    expect((cubit.state.accountId, cubit.state.accountPending), (null, false));
     await cubit.close();
   });
 }
