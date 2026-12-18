@@ -134,6 +134,19 @@ void main() {
     expect(notice.notice.summary, isNot(contains(_key)));
   });
 
+  test("a run waiting while its agent moves to a new session tells the new session how it ended", () async {
+    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+
+    service.sessionMoved(from: "ses-a", to: "ses-b");
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await pumpEventQueue();
+
+    expect(commands.folders.single, "/work/tree", reason: "it runs where the user approved");
+    final notice = notices.sent.single;
+    expect(notice.sessionId, "ses-b");
+    expect("${notice.notice.summary} ${notice.notice.guidance}", contains("curl x"));
+  });
+
   test("a run that fails inside the bridge tells its session, and the bridge goes on", () async {
     // Several KB, as a key file: masking its error text once ended the bridge.
     final longKey = "FAKE-${"k" * 8000}";
@@ -221,11 +234,11 @@ void main() {
     expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), isA<SecretRunWaiting>());
   });
 
-  test("an always-allow answer runs its command only once the permission is saved", () async {
-    final gate = Completer<void>();
+  /// A service whose always-allow saves wait for [gate].
+  Future<SecretRunService> gatedService({required Future<void> gate}) async {
     final persistent = await PersistentSecretRepository.load(
       storage: storage,
-      dao: _GatedPermissionDao(database: database, gate: gate.future),
+      dao: _GatedPermissionDao(database: database, gate: gate),
     );
     final gatedSecrets = SecretService(
       ephemeral: EphemeralSecretRepository(),
@@ -254,6 +267,12 @@ void main() {
       notices: notices,
     );
     addTearDown(gated.dispose);
+    return gated;
+  }
+
+  test("an always-allow answer runs its command only once the permission is saved", () async {
+    final gate = Completer<void>();
+    final gated = await gatedService(gate: gate.future);
 
     await gated.run(caller: _receiver, secretId: "sec-p", command: "first");
     gated.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
@@ -265,6 +284,21 @@ void main() {
     expect(commands.environments, hasLength(1));
     expect(await gated.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
     expect(inbox.filed, hasLength(1));
+  });
+
+  test("a move while an always-allow answer saves tells the new session how the run ended", () async {
+    final gate = Completer<void>();
+    final gated = await gatedService(gate: gate.future);
+    await gated.run(caller: _receiver, secretId: "sec-p", command: "first");
+    gated.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await pumpEventQueue();
+
+    gated.sessionMoved(from: "ses-a", to: "ses-b");
+    gate.complete();
+    await pumpEventQueue();
+
+    expect(commands.folders.single, "/work/tree");
+    expect(notices.sent.single.sessionId, "ses-b");
   });
 
   test("a run waits for its answer before it is announced, and runs once", () async {

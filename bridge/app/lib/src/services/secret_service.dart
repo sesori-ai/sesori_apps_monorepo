@@ -131,6 +131,20 @@ class SecretService({
     await _persistent.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
   }
 
+  /// Gives every persistent secret the session [from] received to the
+  /// session [to] instead, as when an agent moves to a new session. It
+  /// writes only the database, so it may run in the move's transaction: once
+  /// that commits, [publishReceiverMove] finishes the move.
+  Future<void> moveReceiver({required String from, required String to}) => _persistent.moveReceiver(from: from, to: to);
+
+  /// Finishes the move [moveReceiver] stored, in memory, with the ephemeral
+  /// secrets too: they follow the agent, as its session lives on in the new
+  /// one.
+  void publishReceiverMove({required String from, required String to}) {
+    _ephemeral.moveReceiver(from: from, to: to);
+    _persistent.publishReceiverMove(from: from, to: to);
+  }
+
   /// Does nothing when no usable secret of [id] is kept.
   Future<void> delete({required String id}) async {
     await _ephemeral.delete(id: id);

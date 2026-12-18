@@ -144,6 +144,30 @@ class PersistentSecretRepository._({
     }
   }
 
+  /// Gives every secret the session [from] received, locked ones too, to the
+  /// session [to] instead. It writes only the database, so it may run in a
+  /// transaction that rolls back: once that commits, [publishReceiverMove]
+  /// does the same in memory.
+  Future<void> moveReceiver({required String from, required String to}) async {
+    for (final row in await _dao.getSecrets()) {
+      if (!row.receiverSessionIds.contains(from)) continue;
+      await _dao.setReceivers(
+        id: row.id,
+        receiverSessionIds: movedReceivers(receivers: row.receiverSessionIds, from: from, to: to),
+      );
+    }
+  }
+
+  /// Records in memory the move [moveReceiver] stored.
+  void publishReceiverMove({required String from, required String to}) {
+    for (final MapEntry(key: id, value: secret) in _secrets.entries.toList()) {
+      if (secret.receiverSessionIds.contains(from)) _secrets[id] = secret.withReceiverMoved(from: from, to: to);
+    }
+    for (final MapEntry(key: id, value: secret) in _locked.entries.toList()) {
+      if (secret.receiverSessionIds.contains(from)) _locked[id] = secret.withReceiverMoved(from: from, to: to);
+    }
+  }
+
   /// Only a secret usable on this start: a locked one stays until the store
   /// opens again. The secret stays kept until both durable deletes finish,
   /// so a failed delete can be retried and a finished one never comes back.

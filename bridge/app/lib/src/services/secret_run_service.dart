@@ -116,6 +116,10 @@ class SecretRunService({
   /// or the secret's removal reach it the same way.
   final Map<String, _Run> _waiting = <String, _Run>{};
 
+  /// The approved runs, from the user's answer until they end, so a harness
+  /// move can re-point them.
+  final Set<_CommandRun> _running = <_CommandRun>{};
+
   /// Characters a command may not hold: controls but tab and newline, bidi
   /// controls and zero-width characters.
   static final RegExp _hiddenCharacters = RegExp(
@@ -286,6 +290,15 @@ class SecretRunService({
     return (todoId: todo.id, decision: run.decision.future);
   }
 
+  /// An agent moved from the session [from] to [to] and the move committed:
+  /// the runs it asked for, waiting or going, tell [to] how they end. Their
+  /// folder and command stay as the user approved them.
+  void sessionMoved({required String from, required String to}) {
+    for (final run in [..._waiting.values, ..._running]) {
+      if (run case _CommandRun(:final sessionId) when sessionId == from) run.sessionId = to;
+    }
+  }
+
   /// Whether the session [sessionId] received the secret [secretId], usable
   /// or kept locked on this start.
   bool wasGiven({required String secretId, required String sessionId}) {
@@ -330,6 +343,8 @@ class SecretRunService({
   /// next run, which may come as soon as this one ends, needs no approval.
   /// Never throws.
   Future<void> _alwaysAllowAndStart({required _CommandRun run}) async {
+    // Tracked while the permission saves, so a move meanwhile re-points it.
+    _running.add(run);
     await _save(
       secretId: run.secretId,
       write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
@@ -501,6 +516,7 @@ class SecretRunService({
   /// Runs [run] in the background. Never throws, so a failure can't end the
   /// bridge.
   Future<void> _start({required _CommandRun run}) async {
+    _running.add(run);
     try {
       await _run(run: run);
     } on Object catch (error, stackTrace) {
@@ -518,6 +534,8 @@ class SecretRunService({
           error: "the bridge hit an unexpected error",
         ),
       );
+    } finally {
+      _running.remove(run);
     }
   }
 
@@ -590,13 +608,16 @@ class SecretRunService({
 /// script duty's run.
 sealed class const _Run();
 
-final class const _CommandRun({
+final class _CommandRun({
   required final String secretId,
   required final String secretTitle,
-  required final String sessionId,
+  required String sessionId,
   required final String command,
   required final String folder,
-}) extends _Run;
+}) extends _Run {
+  /// The session that hears how it ends; a harness move re-points it.
+  String sessionId = sessionId;
+}
 
 /// A script duty's run with [secretId], whose owner learns the answer from
 /// [decision].

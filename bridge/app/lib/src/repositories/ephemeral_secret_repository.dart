@@ -47,6 +47,14 @@ class EphemeralSecretRepository() {
     }
   }
 
+  /// Gives every secret the session [from] received to the session [to]
+  /// instead, as when an agent moves to a new session.
+  void moveReceiver({required String from, required String to}) {
+    for (final MapEntry(key: id, value: secret) in _secrets.entries.toList()) {
+      if (secret.receiverSessionIds.contains(from)) _secrets[id] = secret.withReceiverMoved(from: from, to: to);
+    }
+  }
+
   Future<void> delete({required String id}) async => _drop(id: id);
 
   /// Drops every secret and stops their expiry timers.

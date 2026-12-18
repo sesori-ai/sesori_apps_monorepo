@@ -1294,56 +1294,87 @@ void main() {
       );
     });
 
-    test(
-      "after a harness move to a session that never received the secret, the run fails and the duty keeps it",
-      () async {
-        await saveSecret(
-          id: "sec-key",
-          value: const SecretKeyValue(key: key),
-          retention: PageSecretRetention.persistent,
-          alwaysAllowed: true,
-        );
-        final duty = await createWithSecret(secretId: "sec-key");
-        await insertTestSession(
-          db: db,
-          sessionId: "seo-2",
-          backendSessionId: "backend-seo-2",
-          pluginId: "fake",
-          projectId: "/scratch",
-          isDedicated: false,
-          createdAt: 2,
-          worktreePath: null,
-          baseBranch: null,
-          baseCommit: null,
-          agent: null,
-          agentModel: null,
-        );
-        autoApproval.yoloSessionIds.add("seo-2");
+    Future<void> insertSeoSession({required String sessionId}) async {
+      await insertTestSession(
+        db: db,
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 2,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      autoApproval.yoloSessionIds.add(sessionId);
+    }
+
+    test("after a harness move, the run uses the secret the owner's new session got along", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await insertSeoSession(sessionId: "seo-2");
+      // As a harness move stores and then publishes it.
+      await db.transaction(() async {
         await agents.moveSession(
           agent: seo,
           sessionId: "seo-2",
           pluginId: "fake",
           movedImagePath: ({required path}) => path,
         );
-        agents.publishSessionMove(agent: seo, sessionId: "seo-2");
-        const moved =
-            "Could not start: “Price watch” can't use the secret “Shop key” since SEO moved to a new session; ask "
-            "Sesori to share the secret with it again";
+        await secrets.service.moveReceiver(from: "seo", to: "seo-2");
+      });
+      agents.publishSessionMove(agent: seo, sessionId: "seo-2");
+      secrets.service.publishReceiverMove(from: "seo", to: "seo-2");
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
 
-        for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
-          await runDueAt(at: now.add(const Duration(minutes: 1)));
-        }
-        expect(scripts.runs, isEmpty);
-        expect(
-          notices.sent.single.notice.detail,
-          SesoriNotice.dutyScriptFailing(
-            dutyId: duty.id,
-            lastLines: const [moved],
-          ),
-        );
-        expect((await duties.get(dutyId: duty.id))?.secretId, "sec-key", reason: "nothing is cleared");
-      },
-    );
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("when the owner's session never received the secret, the run fails and the duty keeps it", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await insertSeoSession(sessionId: "seo-2");
+      // The agent moves without its secrets, a state no flow leaves.
+      await agents.moveSession(
+        agent: seo,
+        sessionId: "seo-2",
+        pluginId: "fake",
+        movedImagePath: ({required path}) => path,
+      );
+      agents.publishSessionMove(agent: seo, sessionId: "seo-2");
+      const notReceived =
+          "Could not start: “Price watch” can't use the secret “Shop key” since SEO's session never received it; "
+          "ask Sesori to share the secret with it again";
+
+      for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+      }
+      expect(scripts.runs, isEmpty);
+      expect(
+        notices.sent.single.notice.detail,
+        SesoriNotice.dutyScriptFailing(
+          dutyId: duty.id,
+          lastLines: const [notReceived],
+        ),
+      );
+      expect((await duties.get(dutyId: duty.id))?.secretId, "sec-key", reason: "nothing is cleared");
+    });
 
     test("a script with hidden characters is refused with a secret, on create and on a script edit", () async {
       await saveSecret(
