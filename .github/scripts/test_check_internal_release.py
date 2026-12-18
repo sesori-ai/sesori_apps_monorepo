@@ -191,6 +191,14 @@ class InternalReleaseGateTest(unittest.TestCase):
         self.assertEqual(output, "should_release=false\n")
         self.assertIn("started steps", summary)
 
+    def test_started_step_without_a_conclusion_is_not_retried(self) -> None:
+        self.run_gate()
+        started = {**QUEUED_STEPS, "steps": [{"name": "Upload", "conclusion": None, "started_at": "2026-12-18T15:50:00Z"}]}
+        self.prior_runs(jobs_per_run=[[started]])
+        output, summary = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("started steps", summary)
+
     def test_failed_step_in_an_earlier_rerun_attempt_blocks_a_runner_retry(self) -> None:
         self.run_gate()
         # One run: attempt 1 failed a real step, its re-run (attempt 2) only lost runners.

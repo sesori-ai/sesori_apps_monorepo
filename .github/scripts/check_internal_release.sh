@@ -48,7 +48,7 @@ if [[ "$AUTOMATIC" == true ]]; then
     for RUN_ID in $FAILED_RUNS; do
       STARTED_JOBS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?filter=all&per_page=100" \
         | jq -r '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
-          | select(any(.steps[]?; .started_at != null and .conclusion != null)) | .name')
+          | select(any(.steps[]?; .started_at != null)) | .name')
       if [[ -n "$STARTED_JOBS" ]]; then
         skip_release "Commit ${GITHUB_SHA} was already attempted and run ${RUN_ID} had an unsuccessful job that started steps. Use Run workflow to retry manually."
       fi
