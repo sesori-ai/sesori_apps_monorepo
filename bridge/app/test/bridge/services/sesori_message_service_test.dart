@@ -12,6 +12,7 @@ import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -122,6 +123,7 @@ void main() {
         notices: notices,
         clock: ticking,
       ),
+      holds: SesoriMessageHoldTracker(),
     );
     group = MessageToolGroup(messages: service);
 

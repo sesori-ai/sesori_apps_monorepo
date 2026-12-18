@@ -25,6 +25,7 @@ import "../repositories/prompt_upload_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
+import "../repositories/trackers/sesori_message_hold_tracker.dart";
 import "harness_account_service.dart";
 import "harness_handoff_service.dart";
 import "inbox_service.dart";
@@ -230,6 +231,7 @@ class SesoriAgentService({
   required final HarnessAccountService _harnessAccounts,
   required final HarnessHandoffService _handoffs,
   required final HarnessHandoffRepository _handoffRecords,
+  required final SesoriMessageHoldTracker _messageHolds,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -755,8 +757,10 @@ class SesoriAgentService({
     }
     // Messages to Sesori wait from before its new session is stored until it
     // was told of the move.
-    final holdsMessages = agent.role == SesoriAgentRole.orchestrator;
-    if (holdsMessages) _agents.holdSesoriMessages(profileId: agent.profileId);
+    final hold = switch (agent.role) {
+      SesoriAgentRole.orchestrator => _messageHolds.hold(profileId: agent.profileId),
+      SesoriAgentRole.agent => null,
+    };
     try {
       return await _moveAgentSession(
         agent: agent,
@@ -766,12 +770,11 @@ class SesoriAgentService({
         model: model,
         projectId: projectId,
         selection: selection,
+        hold: hold,
       );
     } on Object {
-      // A failed move tells Sesori nothing; one still being told keeps the hold.
-      if (holdsMessages && !_handoffDestinations.containsKey(agent.id)) {
-        await _releaseSesoriMessages(profileId: agent.profileId);
-      }
+      // A failed move tells Sesori nothing; a move still telling it keeps its own hold.
+      if (hold != null) await _endMessageHold(profileId: agent.profileId, hold: hold, sent: false);
       rethrow;
     }
   }
@@ -784,6 +787,9 @@ class SesoriAgentService({
     required PromptModel? model,
     required String? projectId,
     required AgentModel? selection,
+
+    /// The hold on messages to Sesori this move took; null for an agent.
+    required SesoriMessageHold? hold,
   }) async {
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
@@ -864,6 +870,7 @@ class SesoriAgentService({
       handOff().then((move) async {
         if (_handoffDestinations[moved.id] != session.id) {
           Log.i("Dropped the hand-off of ${moved.id} to session ${session.id}: a newer move superseded it");
+          if (hold != null) await _endMessageHold(profileId: moved.profileId, hold: hold, sent: false);
           return;
         }
         switch (moved.role) {
@@ -880,17 +887,25 @@ class SesoriAgentService({
           case SesoriAgentRole.orchestrator:
             _handoffDestinations.remove(moved.id);
             await _tellOrchestratorMoved(orchestrator: moved, harnessName: harness.name, harnessMove: move);
-            await _releaseSesoriMessages(profileId: moved.profileId);
+            if (hold != null) await _endMessageHold(profileId: moved.profileId, hold: hold, sent: true);
         }
       }),
     );
     return moved;
   }
 
-  /// Lets messages to [profileId]'s Sesori go again, and sends the ones that
-  /// waited, queued for its old session too. Never throws.
-  Future<void> _releaseSesoriMessages({required String profileId}) async {
-    _agents.releaseSesoriMessages(profileId: profileId);
+  /// Ends [hold], [sent] once its move's notice went out, and sends the
+  /// messages to [profileId]'s Sesori that waited, queued for its old session
+  /// too, once no move holds them. Never throws.
+  Future<void> _endMessageHold({
+    required String profileId,
+    required SesoriMessageHold hold,
+    required bool sent,
+  }) async {
+    final free = sent
+        ? _messageHolds.release(profileId: profileId, hold: hold)
+        : _messageHolds.abandon(profileId: profileId, hold: hold);
+    if (!free) return;
     try {
       for (final member in await _agentsOf(profileId: profileId)) {
         unawaited(_messages.resumePending(agentId: member.id));
@@ -903,30 +918,56 @@ class SesoriAgentService({
   /// Tells [orchestrator], just moved to a new session on [harnessName], who
   /// it is. Its roster row holds no opening notice, so a bridge restart
   /// before this goes out loses it: Sesori reads its brief at the start of
-  /// every conversation anyway. Never throws.
+  /// every conversation anyway. A dropped send is tried again while the
+  /// orchestrator stays on that session; messages wait until this ends.
+  /// Never throws.
   Future<void> _tellOrchestratorMoved({
     required SesoriAgent orchestrator,
     required String harnessName,
     required _HarnessMove harnessMove,
   }) async {
-    await _send(
-      sessionId: orchestrator.sessionId,
-      notice: SessionNotice(
-        summary: "Sesori moved to a new conversation on $harnessName",
-        guidance: _withHandoff(
-          guidance:
-              "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
-              "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
-              "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
-              "your open work.",
-          handoff: harnessMove.handoff,
-        ),
-        reference: null,
-        detail: harnessMove.detail,
-      ),
-      what: "move notice of orchestrator ${orchestrator.id}",
-    );
+    for (var attempt = 0; ; attempt++) {
+      final outcome = await _sendOrchestratorMoved(
+        orchestrator: orchestrator,
+        harnessName: harnessName,
+        harnessMove: harnessMove,
+      );
+      if (outcome != null && outcome != SessionNoticeOutcome.dropped) return;
+      if (attempt + 1 >= openingNoticeRetries) {
+        Log.w("Gave up on the move notice of orchestrator ${orchestrator.id}; its messages go on");
+        return;
+      }
+      await Future<void>.delayed(openingNoticeRetryDelay * (1 << attempt));
+      try {
+        if ((await _agents.agentById(agentId: orchestrator.id))?.sessionId != orchestrator.sessionId) return;
+      } on Object catch (error, stackTrace) {
+        Log.w("Stopped retrying the move notice of orchestrator ${orchestrator.id}", error, stackTrace);
+        return;
+      }
+    }
   }
+
+  Future<SessionNoticeOutcome?> _sendOrchestratorMoved({
+    required SesoriAgent orchestrator,
+    required String harnessName,
+    required _HarnessMove harnessMove,
+  }) => _send(
+    sessionId: orchestrator.sessionId,
+    notice: SessionNotice(
+      summary: "Sesori moved to a new conversation on $harnessName",
+      guidance: _withHandoff(
+        guidance:
+            "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
+            "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
+            "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
+            "your open work.",
+        handoff: harnessMove.handoff,
+      ),
+      reference: null,
+      detail: harnessMove.detail,
+    ),
+    what: "move notice of orchestrator ${orchestrator.id}",
+  );
 
   /// [guidance] followed by what a moved member's notice says about its
   /// earlier conversation: nothing without a [handoff], as after a restart.
@@ -1626,7 +1667,13 @@ class SesoriAgentService({
   }
 
   /// Delivers [notice] to [sessionId] and logs how it went. Never throws.
-  Future<void> _send({required String sessionId, required SessionNotice notice, required String what}) async {
+  /// Delivers [notice]; answers its outcome, or null when the delivery
+  /// failed. Never throws.
+  Future<SessionNoticeOutcome?> _send({
+    required String sessionId,
+    required SessionNotice notice,
+    required String what,
+  }) async {
     try {
       final outcome = await _notices.deliver(
         sessionId: sessionId,
@@ -1635,8 +1682,10 @@ class SesoriAgentService({
         onSent: null,
       );
       Log.i("The $what: ${outcome.name}");
+      return outcome;
     } on Object catch (error, stackTrace) {
       Log.e("Could not deliver the $what", error, stackTrace);
+      return null;
     }
   }
 

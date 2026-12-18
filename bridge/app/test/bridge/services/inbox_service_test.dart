@@ -20,6 +20,7 @@ import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/answer_approval_handler.dart";
 import "package:sesori_bridge/src/routing/ask_todo_handler.dart";
@@ -227,7 +228,13 @@ void main() {
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
-      messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
+      messages: SesoriMessageService(
+        agents: agents,
+        messages: messages,
+        notices: notices,
+        work: work,
+        holds: SesoriMessageHoldTracker(),
+      ),
       secrets: secrets,
       mcp: mcp,
       relays: InboxRelayRepository(dao: records, clock: ticking),

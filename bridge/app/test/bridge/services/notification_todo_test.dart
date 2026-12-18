@@ -14,6 +14,7 @@ import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
@@ -107,7 +108,13 @@ void main() {
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
-      messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
+      messages: SesoriMessageService(
+        agents: agents,
+        messages: messages,
+        notices: notices,
+        work: work,
+        holds: SesoriMessageHoldTracker(),
+      ),
       secrets: secretService,
       mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(dao: records, clock: testClock),

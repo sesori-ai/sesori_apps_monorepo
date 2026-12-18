@@ -40,6 +40,7 @@ import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/post_agent_account_handler.dart";
@@ -123,6 +124,7 @@ void main() {
   late _Projects projects;
   late RecordingSessionNotices notices;
   late SesoriMessageService messages;
+  late SesoriMessageHoldTracker messageHolds;
   late WorkListService work;
   late SesoriAgentService service;
   late FakeSessionOptionsService optionsService;
@@ -273,6 +275,7 @@ void main() {
       notices: notices,
       clock: clock,
     );
+    messageHolds = SesoriMessageHoldTracker();
     messages = SesoriMessageService(
       agents: agents,
       messages: SesoriMessageRepository(
@@ -281,6 +284,7 @@ void main() {
       ),
       notices: notices,
       work: work,
+      holds: messageHolds,
     );
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
     duties = _Duties(dao: SesoriDutyDao(database: db));
@@ -367,6 +371,7 @@ void main() {
         dao: SesoriToolRecordDao(database: db),
         clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
       ),
+      messageHolds: messageHolds,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
@@ -823,6 +828,71 @@ void main() {
       await pumpEventQueue();
       final details = await toNewSesoriSession();
       expect(details, [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
+    });
+
+    test("a dropped move notice is sent again before the messages that waited for it", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final summarized = Completer<void>();
+      handoffs.hold = summarized.future;
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await messages.messageSesori(
+        caller: SesoriToolCaller(sessionId: agent.sessionId),
+        text: "Sent meanwhile.",
+      );
+      await pumpEventQueue();
+
+      notices.dropNextDelivers = 1;
+      summarized.complete();
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), isEmpty);
+
+      await Future<void>.delayed(SesoriAgentService.openingNoticeRetryDelay + const Duration(milliseconds: 200));
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
+    });
+
+    test("an earlier move's notice does not let messages past the next move's", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final firstNoticeHeld = Completer<void>();
+      final secondSummary = Completer<void>();
+      handoffs.nextHolds.addAll([Future<void>.value(), secondSummary.future]);
+      notices.hold = firstNoticeHeld.future;
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await pumpEventQueue();
+      notices.hold = null;
+      await service.changeHarnessForUser(
+        agentId: orchestrator.id,
+        pluginId: "fake",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+
+      // The first move's notice goes out while the second move's summary runs.
+      firstNoticeHeld.complete();
+      await pumpEventQueue();
+      await messages.messageSesori(
+        caller: SesoriToolCaller(sessionId: agent.sessionId),
+        text: "Sent meanwhile.",
+      );
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), isEmpty);
+
+      secondSummary.complete();
+      await pumpEventQueue();
+      expect(await toNewSesoriSession(), [isA<SesoriNoticeHarnessChanged>(), isA<SesoriNoticeAgentMessage>()]);
     });
 
     test("stops the running turn before it moves", () async {

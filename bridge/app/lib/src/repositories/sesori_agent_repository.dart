@@ -173,16 +173,6 @@ class SesoriAgentRepository._({
     );
   }
 
-  /// The profiles whose Sesori is moving or has not been told of its move
-  /// yet: messages to it wait meanwhile. Held only in this process.
-  final Set<String> _sesoriMessageHolds = {};
-
-  void holdSesoriMessages({required String profileId}) => _sesoriMessageHolds.add(profileId);
-
-  void releaseSesoriMessages({required String profileId}) => _sesoriMessageHolds.remove(profileId);
-
-  bool holdsSesoriMessages({required String profileId}) => _sesoriMessageHolds.contains(profileId);
-
   /// Records in memory, and announces, the move of [agent] to [sessionId]
   /// that [moveSession] stored.
   void publishSessionMove({required SesoriAgent agent, required String sessionId}) {

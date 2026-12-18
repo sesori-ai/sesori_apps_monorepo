@@ -160,6 +160,7 @@ import "repositories/session_unseen_repository.dart";
 import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
+import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/transcript_summary_repository.dart";
 import "repositories/weekly_allowance_repository.dart";
@@ -1231,11 +1232,13 @@ class Orchestrator({
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
     );
+    final sesoriMessageHolds = SesoriMessageHoldTracker();
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
       messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
       notices: sessionNoticeService,
       work: workListService,
+      holds: sesoriMessageHolds,
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
@@ -1406,6 +1409,7 @@ class Orchestrator({
         summaryTimeout: const Duration(minutes: 3),
       ),
       handoffRecords: HarnessHandoffRepository(dao: sesoriToolRecordDao, clock: clock),
+      messageHolds: sesoriMessageHolds,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
