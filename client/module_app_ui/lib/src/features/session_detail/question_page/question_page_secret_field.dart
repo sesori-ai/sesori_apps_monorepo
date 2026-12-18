@@ -225,6 +225,10 @@ class const _SecretInput({
 class _SecretInputState() extends State<_SecretInput> {
   bool _shown = false;
 
+  /// Counts edits, clears and pastes, so a paste whose clipboard read ends
+  /// after a newer change drops its result.
+  int _edits = 0;
+
   @override
   void didUpdateWidget(_SecretInput oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -234,8 +238,12 @@ class _SecretInputState() extends State<_SecretInput> {
   /// While masked, a paste replaces the whole value: a secret is pasted whole,
   /// and a masked field holds no selection to paste over.
   Future<void> _pasteWhole() async {
+    if (!widget.enabled) return;
+    final edit = ++_edits;
     final pasted = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    if (pasted == null || pasted.isEmpty || !mounted) return;
+    // The field may have closed, or been edited, cleared or pasted into, while
+    // the clipboard was read.
+    if (pasted == null || pasted.isEmpty || !mounted || !widget.enabled || edit != _edits) return;
     widget.controller.value = TextEditingValue(
       text: pasted,
       selection: TextSelection.collapsed(offset: pasted.length),
@@ -244,6 +252,7 @@ class _SecretInputState() extends State<_SecretInput> {
   }
 
   void _clear() {
+    _edits++;
     widget.controller.clear();
     widget.onChanged();
   }
@@ -287,7 +296,10 @@ class _SecretInputState() extends State<_SecretInput> {
               ),
         ],
       ),
-      onChanged: (_) => widget.onChanged(),
+      onChanged: (_) {
+        _edits++;
+        widget.onChanged();
+      },
     );
     return DecoratedBox(
       decoration: BoxDecoration(

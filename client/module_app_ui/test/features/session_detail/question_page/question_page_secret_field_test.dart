@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/semantics.dart";
 import "package:flutter/services.dart";
@@ -66,13 +68,15 @@ void main() {
   ).controller?.buildTextSpan(context: tester.element(find.byKey(Key(key))), withComposing: false).toPlainText();
 
   /// Fakes the clipboard: it holds [text], and every copy lands in the returned list.
-  List<Object?> mockClipboard(WidgetTester tester, {required String? text}) {
+  /// A [hold] keeps every read waiting until it completes.
+  List<Object?> mockClipboard(WidgetTester tester, {required String? text, Completer<void>? hold}) {
     final copied = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       switch (call.method) {
         case "Clipboard.setData":
           copied.add(call.arguments);
         case "Clipboard.getData":
+          await hold?.future;
           return text == null ? null : {"text": text};
         case "Clipboard.hasStrings":
           return {"value": text != null};
@@ -190,6 +194,64 @@ void main() {
 
       expect(field(tester, "question-page-secret-key-q").controller?.text, pasted);
       verify(() => cubit.setSecretKey(questionId: "q", key: pasted)).called(1);
+    });
+  });
+
+  group("a paste changes nothing", () {
+    const pasted = "NEW_ONE=1";
+
+    Future<void> pasteShortcut(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pump();
+    }
+
+    testWidgets("in a field that can't be edited", (tester) async {
+      mockClipboard(tester, text: pasted);
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      await tester.tap(find.byKey(const Key("question-page-secret-key-q")));
+      await tester.pump();
+
+      await pasteShortcut(tester);
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(
+        () => cubit.setSecretKey(
+          questionId: any(named: "questionId"),
+          key: any(named: "key"),
+        ),
+      );
+    });
+
+    testWidgets("when the field closes while the clipboard is read", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
+    });
+
+    testWidgets("when it ends after a clear", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await tester.tap(find.byKey(const Key("question-page-secret-clear")));
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
     });
   });
 
