@@ -127,6 +127,12 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   server's `outcome`: `sent` is delivered; `no_device`, `permission_denied`, `turned_off`, `inactive_devices` and
   `push_error` (also a failed request, no answer within 15 seconds, or an unknown outcome with no device notified) are
   not, and the tool says why.
+- Low disk space: the bridge checks the free space on the volume holding the user's home folder at start and every 5
+  minutes (`df -Pk` on macOS and Linux, PowerShell `PSDrive.Free` on Windows). Falling below 5 GiB sends each live
+  profile's orchestrator one after-turn notice; falling below 1 GiB sends one more and an urgent `notify_user`
+  notification through the first orchestrator, so the phone hears it. A fall straight past both lines sends only the
+  critical one. Each warning goes out once per fall and re-arms only once free space is back 512 MiB above its line;
+  the state is not persisted, so a bridge started on a low disk warns again.
 - Desktop attention listens directly to relay SSE without registering a push token. A permission-asked or
   question-asked event uses `displaySessionId` when present, resolves that session's title/project, and shows only while
   the desktop window is hidden or unfocused and the desktop-owned Settings → Notifications switch is enabled.
