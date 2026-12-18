@@ -112,8 +112,8 @@ void main() {
     );
     final close = find.ancestor(of: find.byIcon(TablerRegular.x), matching: find.byType(PregoTappable));
     final hit = tester.getRect(close);
-    // The glyph plus its padding on every side: the target stays as it was.
-    expect(hit.size, const Size.square(20 + 2 * PregoSpacing.md));
+    // The glyph plus its padding on every side fills the 44pt minimum target.
+    expect(hit.size, const Size.square(PregoTappable.minHitSize));
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);

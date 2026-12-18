@@ -1,7 +1,9 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart" show kPrimaryButton;
+import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -50,6 +52,10 @@ final class const _StateAwareBuilders({
 ///
 /// Pass `onTap: null` to disable interaction (renders `containerBuilder(child)`).
 ///
+/// Every tappable has a hit area of at least [minHitSize] square, with the
+/// click cursor over all of it. A smaller control keeps its look and sits
+/// centred in that area; under tight constraints it fills them as before.
+///
 /// Use [PregoTappable.stateAware] when the component needs to control its own
 /// interaction styling (e.g. background colour changes on hover, underline, etc.)
 /// instead of relying on the default overlay.
@@ -91,6 +97,9 @@ class PregoTappable extends StatelessWidget {
          containerBuilder: containerBuilder,
        );
 
+  /// The smallest hit area a tappable gets, the 44 pt a finger needs.
+  static const minHitSize = 44.0;
+
   final _TappableBuilders _builders;
 
   /// Called when the user taps the element. Pass `null` to disable interaction.
@@ -119,7 +128,12 @@ class PregoTappable extends StatelessWidget {
   final bool selectableText;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _MinimumHitArea(
+    onTap: onTap,
+    child: _buildTappable(context: context),
+  );
+
+  Widget _buildTappable({required BuildContext context}) {
     // Unwrap sealed builders into unified types.
     final Widget Function({required Set<WidgetState> state}) contentBuilder;
     final Widget Function({required Widget child, required Set<WidgetState> state}) containerBuilder;
@@ -765,4 +779,149 @@ List<BoxShadow> _scaledShadows(List<BoxShadow> target, double t) {
         ),
       )
       .toList();
+}
+
+// ---------------------------------------------------------------------------
+// Minimum hit area
+// ---------------------------------------------------------------------------
+
+/// Grows a tappable's hit area to [PregoTappable.minHitSize] around it. Taps
+/// and the click cursor reach the margin; the control inside handles its own.
+class const _MinimumHitArea({required final VoidCallback? onTap, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    // One shape whether enabled or not, so disabling a held control keeps the
+    // tappable's state below.
+    return MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.translucent,
+        // The tappable inside speaks for itself.
+        excludeFromSemantics: true,
+        child: _MinimumSize(child: child),
+      ),
+    );
+  }
+}
+
+/// Lays its child out under the incoming constraints, then takes at least
+/// [PregoTappable.minHitSize] each way where they allow, with the child
+/// centred. Tight constraints pass through unchanged.
+class const _MinimumSize({required super.child}) extends SingleChildRenderObjectWidget {
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMinimumSize();
+}
+
+class _RenderMinimumSize() extends RenderShiftedBox {
+  this : super(null);
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.constrain(const Size.square(PregoTappable.minHitSize));
+      return;
+    }
+    child.layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(
+      Size(
+        math.max(child.size.width, PregoTappable.minHitSize),
+        math.max(child.size.height, PregoTappable.minHitSize),
+      ),
+    );
+    final parentData = child.parentData;
+    if (parentData is BoxParentData) {
+      parentData.offset = Offset((size.width - child.size.width) / 2, (size.height - child.size.height) / 2);
+    }
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(super.computeMinIntrinsicWidth(height), PregoTappable.minHitSize);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(super.computeMaxIntrinsicWidth(height), PregoTappable.minHitSize);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      math.max(super.computeMinIntrinsicHeight(width), PregoTappable.minHitSize);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      math.max(super.computeMaxIntrinsicHeight(width), PregoTappable.minHitSize);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final childSize = child?.getDryLayout(constraints) ?? Size.zero;
+    return constraints.constrain(
+      Size(
+        math.max(childSize.width, PregoTappable.minHitSize),
+        math.max(childSize.height, PregoTappable.minHitSize),
+      ),
+    );
+  }
+}
+
+/// Lays [child], a tappable, out at its full minimum hit area but takes only
+/// [width] of layout, centred on it, so a row of small controls keeps its
+/// designed pitch while their 44pt areas reach into the gaps and padding
+/// around them. Where two areas overlap, the later one takes the tap. Taps
+/// land only inside the ancestors' bounds, so a parent that wants the whole
+/// area must reach past it.
+class const PregoHitAreaOverhang({super.key, required final double width, required super.child})
+    extends SingleChildRenderObjectWidget {
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHitAreaOverhang(width: width);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    if (renderObject is _RenderHitAreaOverhang && renderObject.width != width) {
+      renderObject
+        ..width = width
+        ..markNeedsLayout();
+    }
+  }
+}
+
+class _RenderHitAreaOverhang({required var double width}) extends RenderShiftedBox {
+  this : super(null);
+
+  BoxConstraints _childConstraints(BoxConstraints constraints) => BoxConstraints(maxHeight: constraints.maxHeight);
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.constrain(Size(width, 0));
+      return;
+    }
+    child.layout(_childConstraints(constraints), parentUsesSize: true);
+    size = constraints.constrain(Size(width, child.size.height));
+    final parentData = child.parentData;
+    if (parentData is BoxParentData) {
+      parentData.offset = Offset((size.width - child.size.width) / 2, (size.height - child.size.height) / 2);
+    }
+  }
+
+  /// Unlike a plain box, takes taps anywhere the child does, past its own size.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => width;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => width;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final childSize = child?.getDryLayout(_childConstraints(constraints)) ?? Size.zero;
+    return constraints.constrain(Size(width, childSize.height));
+  }
 }
