@@ -233,6 +233,9 @@ class _SecretInputState() extends State<_SecretInput> {
   void didUpdateWidget(_SecretInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) _shown = false;
+    // A field that closes drops the pastes still reading the clipboard, so
+    // one can't overwrite the draft a failed send gives back.
+    if (oldWidget.enabled && !widget.enabled) _edits++;
   }
 
   /// While masked, a paste replaces the whole value: a secret is pasted whole,

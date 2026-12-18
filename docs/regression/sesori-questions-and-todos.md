@@ -151,7 +151,8 @@ provided" instead of the fields. The key field, on phone and desktop:
 - While it holds a value, a × Clear button (44 pt hit area, labelled "Clear") empties the field and the draft.
   Verify: Clear, then Submit reports the question unanswered.
 - A paste into a field that can't be edited (sending, settled or closed), or one whose clipboard read ends after a
-  newer edit, Clear or paste, changes nothing.
+  newer edit, Clear or paste, or after the field closed for a send (so a failed send's restored key stays), changes
+  nothing.
 - The eye reveals the value: normal editing, selection, copy and cut come back. Hiding again drops the selection.
   Verify: reveal, select all and copy, then check the clipboard holds the value.
 - The username and password fields stay one line; the password is masked by the platform with its own eye.

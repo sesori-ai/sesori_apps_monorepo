@@ -239,6 +239,30 @@ void main() {
       verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
     });
 
+    testWidgets("when it ends after a failed send gave the draft back", (tester) async {
+      final hold = Completer<void>();
+      mockClipboard(tester, text: pasted, hold: hold);
+      await pump(tester, form: PageSecretForm.key);
+      await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
+      await pasteShortcut(tester);
+
+      await pump(tester, form: PageSecretForm.key, enabled: false);
+      await pump(
+        tester,
+        form: PageSecretForm.key,
+        answer: const PageAnswer(
+          questionId: "q",
+          value: PageSecretKeyAnswer(key: "OLD_VALUE"),
+          note: null,
+        ),
+      );
+      hold.complete();
+      await tester.pump();
+
+      expect(field(tester, "question-page-secret-key-q").controller?.text, "OLD_VALUE");
+      verifyNever(() => cubit.setSecretKey(questionId: "q", key: pasted));
+    });
+
     testWidgets("when it ends after a clear", (tester) async {
       final hold = Completer<void>();
       mockClipboard(tester, text: pasted, hold: hold);
