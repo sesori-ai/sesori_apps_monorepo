@@ -6,7 +6,6 @@ import "package:material_ui/material_ui.dart";
 import "package:rxdart/rxdart.dart" show ValueStream;
 import "package:sesori_dart_core/sesori_dart_core.dart"
     show
-        AgentAccountSwitchOutcome,
         AgentHarnessSwitchOutcome,
         SesoriAiAccountApplied,
         SesoriAiAccountKept,
@@ -21,8 +20,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
         SesoriAiRefusal,
         SesoriAiSwitchEnded,
         SesoriAiSwitchRefused,
-        SesoriAiWrites,
-        SesoriHarnessSwitch;
+        SesoriAiWrites;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/interactions/prego_tappable.dart";
@@ -58,14 +56,14 @@ String sesoriAiText({
 /// Sesori, runs on, picked together.
 ///
 /// On its [current] harness a model, effort or account pick applies at once,
-/// through [setModel] and [setAccount], from the next turn. Another harness
-/// from [harnesses] applies nothing on tap: the sheet's footer says what a
-/// switch does, and its button hands the harness, model, effort and account
-/// to [switchHarness] in one go. [switchHarness] is null when the computer's
-/// Sesori cannot switch it; a tap on another harness then says so. [busy] says,
-/// as it changes while the sheet is open, whether a turn is running, which a
-/// switch stops. [writes] is the agent's or Sesori's queue from
-/// [SesoriAiWriteService], which keeps writes in pick order across sheets.
+/// from the next turn. Another harness from [harnesses] applies nothing on
+/// tap: the sheet's footer says what a switch does, and its button moves to
+/// the harness, model, effort and account in one go. [canSwitch] is false when
+/// the computer's Sesori cannot switch it; a tap on another harness then says
+/// so. [busy] says, as it changes while the sheet is open, whether a turn is
+/// running, which a switch stops. [writes] is the agent's queue from
+/// [SesoriAiWriteService], which writes every pick and move in pick order
+/// across sheets.
 Future<void> showSesoriAiSheet({
   required BuildContext context,
   required String name,
@@ -74,9 +72,7 @@ Future<void> showSesoriAiSheet({
   required ValueStream<bool> busy,
   required Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
   required List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
-  required Future<bool> Function({required AgentModel model}) setModel,
-  required Future<AgentAccountSwitchOutcome> Function({required String? accountId}) setAccount,
-  required SesoriHarnessSwitch? switchHarness,
+  required bool canSwitch,
   required SesoriAiWrites writes,
 }) => showPregoModal<void>(
   context: context,
@@ -91,9 +87,7 @@ Future<void> showSesoriAiSheet({
       current: current,
       harnesses: harnesses,
       loadModels: loadModels,
-      setModel: setModel,
-      setAccount: setAccount,
-      switchHarness: switchHarness,
+      canSwitch: canSwitch,
       writes: writes,
     ),
     child: _SesoriAiSheet(name: name, harnesses: harnesses, busy: busy, accountsOf: accountsOf),

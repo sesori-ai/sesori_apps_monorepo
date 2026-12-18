@@ -57,6 +57,7 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
         sseEventTracker: getIt<SseEventTracker>(),
         connectionService: getIt<ConnectionService>(),
         abortService: getIt<SessionAbortService>(),
+        aiWriteService: getIt<SesoriAiWriteService>(),
       ),
       aiWrites: getIt<SesoriAiWriteService>().of(target: agentId),
       name: name,

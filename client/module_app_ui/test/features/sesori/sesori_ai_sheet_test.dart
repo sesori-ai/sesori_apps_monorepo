@@ -6,6 +6,7 @@ import "package:material_ui/material_ui.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -73,7 +74,34 @@ Future<_Calls> _open(
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final calls = _Calls();
-  final writes = SesoriAiWrites();
+  // One queue for the agent however often the sheet opens.
+  final writes = testAiWrites(
+    setModel: ({required model}) {
+      calls.models.add(model);
+      return modelOutcome?.call(model: model) ?? Future.value(true);
+    },
+    setAccount: ({required accountId}) {
+      calls.accounts.add(accountId);
+      return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
+    },
+    move: ({required pluginId, required model, required accountId}) async {
+      calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
+      return switch (await switchOutcome()) {
+        AgentHarnessSwitchOutcome.done => AgentHarnessSwitched(
+          agent: SesoriAgentSummary(
+            id: "sesori",
+            name: "Sesori",
+            label: null,
+            pluginId: pluginId,
+            sessionId: "moved",
+            pause: null,
+            retiredAt: null,
+          ),
+        ),
+        final outcome => AgentHarnessSwitchNotDone(outcome: outcome),
+      };
+    },
+  );
   await tester.pumpWidget(
     MaterialApp(
       theme: buildPregoThemeData(brightness: Brightness.light),
@@ -99,22 +127,8 @@ Future<_Calls> _open(
                         return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
                       },
                       accountsOf: ({required pluginId}) => pluginId == "claude" ? accounts : const [],
-                      setModel: ({required model}) {
-                        calls.models.add(model);
-                        return modelOutcome?.call(model: model) ?? Future.value(true);
-                      },
-                      setAccount: ({required accountId}) {
-                        calls.accounts.add(accountId);
-                        return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
-                      },
-                      // One queue for the agent however often the sheet opens.
                       writes: writes,
-                      switchHarness: canSwitch
-                          ? ({required pluginId, required model, required accountId}) {
-                              calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
-                              return switchOutcome();
-                            }
-                          : null,
+                      canSwitch: canSwitch,
                     ),
                     child: const Text("open"),
                   ),

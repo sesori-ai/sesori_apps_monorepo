@@ -9,14 +9,13 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
-import "../../repositories/models/agent_account_switch.dart";
-import "../../repositories/models/agent_harness_switch.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
+import "../../services/sesori_ai_write_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/session_abort_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -35,6 +34,9 @@ class AgentDetailCubit({
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
   required final SessionAbortService _abortService,
+
+  /// Writes the AI sheet's picks; the page shows what the computer took.
+  required final SesoriAiWriteService _aiWriteService,
 }) extends Cubit<AgentDetailState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
@@ -42,6 +44,7 @@ class AgentDetailCubit({
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
   late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
+  late final StreamSubscription<SesoriAiWritten> _writtenSubscription;
 
   /// Follows the added account the agent's session runs on, so its label
   /// shows once the harness snapshots list it.
@@ -69,9 +72,6 @@ class AgentDetailCubit({
   /// failed one runs again after the next full load.
   bool _workChangedWhileLoading = false;
   bool _pullRequestsChangedWhileLoading = false;
-
-  /// Set while an account switch awaits the bridge.
-  bool _switchingAccount = false;
 
   /// Bumped by every full load and every cancelled wake-up, so a load that
   /// read the wake-ups before a cancel never brings the cancelled one back.
@@ -113,6 +113,7 @@ class AgentDetailCubit({
         .listen((_) => unawaited(_loadWork()));
     // Sesori's set_agent_model, or the agent's composer, changing the model.
     _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
+    _writtenSubscription = _aiWriteService.of(target: _agentId).written.listen(_onWritten);
   }
 
   /// Loads the page again, such as after a failed first load. A failed first
@@ -217,72 +218,41 @@ class AgentDetailCubit({
     return await _agentsService.loadModels(projectId: current.projectId, pluginId: pluginId);
   }
 
-  /// Moves the agent to a new conversation on the harness [pluginId], on
-  /// [model] or the harness's default and its added account [accountId] or
-  /// the computer's own login, and says how that went. Its running turn
-  /// stops first; the page then shows its new session.
-  Future<AgentHarnessSwitchOutcome> setHarness({
-    required String pluginId,
-    required AgentModel? model,
-    required String? accountId,
-  }) async {
-    switch (await _agentsService.setHarness(
-      agentId: _agentId,
-      pluginId: pluginId,
-      model: model,
-      accountId: accountId,
-    )) {
-      case AgentHarnessSwitched(:final agent):
-        _agentLoads++;
-        final latest = state;
-        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
-        if (!isClosed) await _load();
-        return AgentHarnessSwitchOutcome.done;
-      case AgentHarnessSwitchNotDone(:final outcome):
-        return outcome;
-    }
-  }
-
-  /// Sets the model and effort the agent runs on from its next turn, its
-  /// duties, wake-ups and Sesori's messages included, and says whether that
-  /// took.
-  Future<bool> setModel({required AgentModel model}) async {
-    switch (await _agentsService.setModel(agentId: _agentId, model: model)) {
-      case SuccessResponse(data: final applied):
+  /// Shows what the computer took from the AI sheet. After a move the page
+  /// loads again for the new session; until that lands, or when it fails, it
+  /// shows the move's result.
+  void _onWritten(SesoriAiWritten written) {
+    final current = state;
+    if (current is! AgentDetailLoaded) return;
+    switch (written) {
+      case SesoriAiModelSet(:final model):
         _modelLoads++;
-        final latest = state;
-        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(model: applied));
-        return true;
-      case ErrorResponse(:final error):
-        logw("Could not set the model of Sesori's agent $_agentId", error);
-        return false;
+        emit(current.copyWith(model: model));
+      case SesoriAiAccountSet(:final pluginId, :final accountId):
+        emit(
+          current.copyWith(
+            account: _followAccount(pluginId: pluginId, accountId: accountId),
+          ),
+        );
+      case SesoriAiMoved(:final agent, :final to):
+        _agentLoads++;
+        _modelLoads++;
+        emit(
+          current.copyWith(
+            agent: agent,
+            model: to.model,
+            account: _followAccount(pluginId: to.pluginId, accountId: to.accountId),
+          ),
+        );
+        unawaited(_loadAfterMove());
     }
   }
 
-  /// Puts the agent on its harness's added account [accountId], or on the
-  /// computer's own login when it is null, from its next turn. Its running
-  /// turn stops first. A switch while another one awaits the bridge is not
-  /// sent.
-  Future<AgentAccountSwitchOutcome> setAccount({required String? accountId}) async {
-    if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
-    _switchingAccount = true;
+  Future<void> _loadAfterMove() async {
     try {
-      switch (await _agentsService.setAccount(agentId: _agentId, accountId: accountId)) {
-        case AgentAccountSwitched(:final session):
-          final latest = state;
-          if (!isClosed && latest is AgentDetailLoaded) {
-            emit(
-              latest.copyWith(
-                account: _followAccount(pluginId: session.pluginId, accountId: session.accountId),
-              ),
-            );
-          }
-          return AgentAccountSwitchOutcome.done;
-        case AgentAccountSwitchNotDone(:final outcome):
-          return outcome;
-      }
-    } finally {
-      _switchingAccount = false;
+      await _load();
+    } on Object catch (error, stackTrace) {
+      logw("Could not load Sesori's agent $_agentId after its move", error, stackTrace);
     }
   }
 
@@ -541,6 +511,7 @@ class AgentDetailCubit({
     await _pullRequestsSubscription.cancel();
     await _workSubscription.cancel();
     await _promptDefaultsSubscription.cancel();
+    await _writtenSubscription.cancel();
     await super.close();
   }
 }

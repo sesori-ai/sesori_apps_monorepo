@@ -135,10 +135,8 @@ class _AgentPageState() extends State<_AgentPage> {
           .shareValueSeeded(page.activity is! SesoriAgentIdle),
       loadModels: cubit.loadModels,
       accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
-      setModel: cubit.setModel,
-      setAccount: cubit.setAccount,
       // A bridge that cannot move the agent lists no harnesses.
-      switchHarness: page.harnesses.isEmpty ? null : cubit.setHarness,
+      canSwitch: page.harnesses.isNotEmpty,
       writes: widget.aiWrites,
     );
   }

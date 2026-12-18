@@ -3,7 +3,6 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../../repositories/models/agent_account_switch.dart";
 import "../../services/sesori_ai_write_service.dart";
 import "../../services/session_selection_calculator.dart";
 import "../../utils/model_filter/model_picker_section_builder.dart";
@@ -16,18 +15,15 @@ import "sesori_ai_state.dart";
 /// keeps the computer's writes in pick order across sheets, and says what the
 /// current harness, its model and account, and a running switch show.
 ///
-/// The caller hands in what to load and save, so the agent page and Settings
-/// share the sheet without sharing state. On the current harness a model or
+/// The caller hands in what to load. On the current harness a model or
 /// account pick saves at once, from the next turn; on another, picks wait for
-/// [switchHarness]. [switchHarness] is null when the computer's Sesori cannot
+/// [switchHarness]. [_canSwitch] is false when the computer's Sesori cannot
 /// switch harnesses.
 class SesoriAiCubit({
   required SesoriAiCurrent current,
   required final List<SesoriEligibleHarness> _harnesses,
   required final Future<List<ProviderInfo>?> Function({required String pluginId}) _loadModels,
-  required final Future<bool> Function({required AgentModel model}) _setModel,
-  required final Future<AgentAccountSwitchOutcome> Function({required String? accountId}) _setAccount,
-  required final SesoriHarnessSwitch? _switchHarness,
+  required final bool _canSwitch,
   required final SesoriAiWrites _writes,
 }) extends Cubit<SesoriAiState> {
   static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
@@ -113,7 +109,7 @@ class SesoriAiCubit({
     if (pluginId != state.currentPluginId) {
       final available = _harnesses.any((harness) => harness.pluginId == pluginId && harness.available);
       if (!available) return SesoriAiRefusal.harnessUnavailable;
-      if (_switchHarness == null) return SesoriAiRefusal.olderBridge;
+      if (!_canSwitch) return SesoriAiRefusal.olderBridge;
     }
     final catalog = state.catalogs[pluginId];
     emit(
@@ -154,7 +150,7 @@ class SesoriAiCubit({
       emit(state.copyWith(targetModel: picked));
       return SesoriAiModelPicked(model: picked, saved: null);
     }
-    final saved = _writes.writeModel(pluginId: state.currentPluginId, model: picked, write: _setModel);
+    final saved = _writes.writeModel(pluginId: state.currentPluginId, model: picked);
     // A pick dropped or replaced before it was written had nothing go wrong.
     return SesoriAiModelPicked(model: picked, saved: saved.then((saved) => saved ?? true));
   }
@@ -169,11 +165,7 @@ class SesoriAiCubit({
     }
     // The shown account counts a pick still pending, perhaps from an earlier sheet.
     if (accountId == state.accountId) return const SesoriAiAccountKept();
-    final outcome = await _writes.writeAccount(
-      pluginId: state.currentPluginId,
-      accountId: accountId,
-      write: _setAccount,
-    );
+    final outcome = await _writes.writeAccount(pluginId: state.currentPluginId, accountId: accountId);
     return switch (outcome) {
       null => const SesoriAiAccountKept(),
       final outcome => SesoriAiAccountApplied(accountId: accountId, outcome: outcome),
@@ -184,8 +176,7 @@ class SesoriAiCubit({
   /// switch at a time; it waits for the harness's models, whose default it
   /// takes.
   Future<SesoriAiSwitch> switchHarness() async {
-    final switchHarness = _switchHarness;
-    if (switchHarness == null) return const SesoriAiSwitchRefused(refusal: SesoriAiRefusal.olderBridge);
+    if (!_canSwitch) return const SesoriAiSwitchRefused(refusal: SesoriAiRefusal.olderBridge);
     if (state.switching) return const SesoriAiSwitchRefused(refusal: SesoriAiRefusal.switching);
     if (state.catalogs[state.pluginId] is SesoriAiCatalogLoading) {
       return const SesoriAiSwitchRefused(refusal: SesoriAiRefusal.loadingModels);
@@ -193,7 +184,6 @@ class SesoriAiCubit({
     final outcome = await _writes.writeMove(
       pluginId: state.currentPluginId,
       to: (pluginId: state.pluginId, model: state.targetModel, accountId: state.targetAccountId),
-      write: switchHarness,
     );
     return switch (outcome) {
       // The agent left this harness before the switch's turn came.

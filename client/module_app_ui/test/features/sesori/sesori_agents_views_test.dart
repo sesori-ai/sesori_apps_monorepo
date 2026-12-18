@@ -9,6 +9,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -317,7 +318,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => pageCubit,
           name: "SEO",
           openSession: _noSession,
@@ -336,7 +337,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -359,7 +360,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -379,13 +380,17 @@ void main() {
     expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
   });
 
-  Future<_MockAgentDetailCubit> openAgent(WidgetTester tester, {required AgentDetailState state}) async {
+  Future<_MockAgentDetailCubit> openAgent(
+    WidgetTester tester, {
+    required AgentDetailState state,
+    SesoriAiWrites? writes,
+  }) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(state);
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: writes ?? testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -421,11 +426,23 @@ void main() {
   testWidgets("the AI chip opens the AI sheet, which sets the model, effort and account on its harness", (
     tester,
   ) async {
+    final models = <AgentModel>[];
+    final accounts = <String?>[];
     final cubit = await openAgent(
       tester,
       state: loaded.copyWith(
         accounts: const {
           "codex": [work],
+        },
+      ),
+      writes: testAiWrites(
+        setModel: ({required model}) async {
+          models.add(model);
+          return true;
+        },
+        setAccount: ({required accountId}) async {
+          accounts.add(accountId);
+          return AgentAccountSwitchOutcome.done;
         },
       ),
     );
@@ -451,23 +468,23 @@ void main() {
       ],
     );
     const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
-    when(() => cubit.setModel(model: low)).thenAnswer((_) async => true);
-    when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
     expect(find.text("SEO's AI"), findsOneWidget);
     await tester.tap(find.byKey(const Key("sesori-ai-account-acc-work")));
     await tester.pumpAndSettle();
-    verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
+    expect(accounts, ["acc-work"]);
     await tester.tap(find.text("Low"));
     await tester.pumpAndSettle();
-    verify(() => cubit.setModel(model: low)).called(1);
+    expect(models, [low]);
   });
 
   testWidgets("the AI sheet moves an agent to another harness and account in one go, saying what that does", (
     tester,
   ) async {
+    final accounts = <String?>[];
+    final moves = <(String, AgentModel?, String?)>[];
     final cubit = await openAgent(
       tester,
       state: loaded.copyWith(
@@ -477,11 +494,18 @@ void main() {
           "claude": [personal],
         },
       ),
+      writes: testAiWrites(
+        setAccount: ({required accountId}) async {
+          accounts.add(accountId);
+          return AgentAccountSwitchOutcome.done;
+        },
+        move: ({required pluginId, required model, required accountId}) async {
+          moves.add((pluginId, model, accountId));
+          return AgentHarnessSwitched(agent: loaded.agent.copyWith(pluginId: pluginId));
+        },
+      ),
     );
     when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
-    when(
-      () => cubit.setHarness(pluginId: "claude", model: null, accountId: "acc-personal"),
-    ).thenAnswer((_) async => AgentHarnessSwitchOutcome.done);
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
@@ -494,7 +518,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Pi cannot start now. Check it in Settings > Harnesses."), findsOneWidget);
     // Nothing applies until the switch.
-    verifyNever(() => cubit.setAccount(accountId: any(named: "accountId")));
+    expect(accounts, isEmpty);
     expect(
       find.text(
         "SEO continues in a new conversation on Claude Code, with this one handed over. Its running turn stops.",
@@ -506,7 +530,7 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-ai-switch")));
     await tester.pumpAndSettle();
 
-    verify(() => cubit.setHarness(pluginId: "claude", model: null, accountId: "acc-personal")).called(1);
+    expect(moves, [("claude", null, "acc-personal")]);
     expect(find.text("SEO moved to Claude Code"), findsOneWidget);
   });
 
@@ -521,7 +545,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -596,7 +620,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -651,7 +675,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -687,7 +711,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           key: const ValueKey("paused"),
           createCubit: () => cubit,
           name: "SEO",
@@ -714,7 +738,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -755,7 +779,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -787,7 +811,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -807,7 +831,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -843,7 +867,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -877,7 +901,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -904,7 +928,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -965,7 +989,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1041,7 +1065,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1073,7 +1097,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,
@@ -1098,7 +1122,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
-          aiWrites: SesoriAiWrites(),
+          aiWrites: testAiWrites(),
           createCubit: () => cubit,
           name: "SEO",
           openSession: _noSession,

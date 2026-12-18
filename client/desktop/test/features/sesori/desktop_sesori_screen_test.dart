@@ -10,6 +10,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_desktop/core/routing/desktop_router.dart";
 import "package:sesori_desktop/core/widgets/desktop_bridge_recovery_card.dart";
 import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
@@ -294,7 +295,7 @@ void main() {
                     panelContent: DesktopSesoriPanelContent(
                       createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
                       createAgentCubit: ({required agentId}) => agent,
-                      aiWritesOf: ({required agentId}) => SesoriAiWrites(),
+                      aiWritesOf: ({required agentId}) => testAiWrites(),
                       createCalendarCubit: () => calendar,
                       createSesoriWorkCubit: () => sesoriWork,
                       openSession: ({

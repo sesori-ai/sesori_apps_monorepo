@@ -33,6 +33,8 @@ import "../platform/route_source.dart";
 import "../platform/url_launcher.dart";
 import "../repositories/bridge_repository.dart";
 import "../repositories/composer_draft_repository.dart";
+import "../repositories/models/agent_account_switch.dart";
+import "../repositories/models/agent_harness_switch.dart";
 import "../repositories/models/plugin_discovery_snapshot.dart";
 import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
@@ -60,6 +62,7 @@ import "../services/product_analytics_service.dart";
 import "../services/registered_bridges_service.dart";
 import "../services/selected_computer_service.dart";
 import "../services/sesori_agents_service.dart";
+import "../services/sesori_ai_write_service.dart";
 import "../services/sesori_funnel_analytics_service.dart";
 import "../services/session_detail_load_service.dart";
 import "../services/session_launch_service.dart";
@@ -104,6 +107,21 @@ MockPluginManagementService stubbedPluginManagementService() {
   when(mock.onDispose).thenAnswer((_) async {});
   return mock;
 }
+
+/// An AI sheet write queue whose model and account writes take and whose
+/// moves fail, unless the test hands in its own.
+SesoriAiWrites testAiWrites({
+  Future<bool> Function({required AgentModel model})? setModel,
+  Future<AgentAccountSwitchOutcome> Function({required String? accountId})? setAccount,
+  SesoriHarnessSwitch? move,
+}) => SesoriAiWrites(
+  setModel: setModel ?? ({required model}) async => true,
+  setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
+  move:
+      move ??
+      ({required pluginId, required model, required accountId}) async =>
+          const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.failed),
+);
 
 /// A [stubbedPluginManagementService] whose snapshot lists harness
 /// [pluginId] with the added [accounts].

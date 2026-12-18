@@ -110,22 +110,29 @@ void main() {
   late BehaviorSubject<ConnectionStatus> status;
   late MockPluginManagementService pluginManagement;
 
+  /// The AI sheet's queue for the agent, opened as a sheet on its first page.
+  late SesoriAiWrites aiWrites;
+
   AgentDetailCubit createCubit({PluginManagementService? pluginManagementService}) {
+    final agentsService = SesoriAgentsService(
+      agentsRepository: agentsRepository,
+      calendarRepository: calendarRepository,
+      pullRequestWatchRepository: pullRequestWatchRepository,
+      sessionRepository: sessionRepository,
+      pluginManagementService: pluginManagementService ?? pluginManagement,
+      profileService: profileService,
+      connectionService: MockConnectionService(),
+    );
+    final aiWriteService = SesoriAiWriteService(agentsService: agentsService);
+    aiWrites = aiWriteService.of(target: "seo")..open(current: (pluginId: "codex", model: _astra, accountId: null));
     final cubit = AgentDetailCubit(
       agentId: "seo",
       profileService: profileService,
-      agentsService: SesoriAgentsService(
-        agentsRepository: agentsRepository,
-        calendarRepository: calendarRepository,
-        pullRequestWatchRepository: pullRequestWatchRepository,
-        sessionRepository: sessionRepository,
-        pluginManagementService: pluginManagementService ?? pluginManagement,
-        profileService: profileService,
-        connectionService: MockConnectionService(),
-      ),
+      agentsService: agentsService,
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
       abortService: abortService,
+      aiWriteService: aiWriteService,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -333,13 +340,15 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    expect(await cubit.setModel(model: low), isTrue);
+    expect(await aiWrites.writeModel(pluginId: "codex", model: low), isTrue);
+    await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).model, low);
 
     when(
       () => agentsRepository.setModel(agentId: "seo", model: _astra),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
-    expect(await cubit.setModel(model: _astra), isFalse);
+    expect(await aiWrites.writeModel(pluginId: "codex", model: _astra), isFalse);
+    await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).model, low);
   });
 
@@ -360,7 +369,11 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    expect(await cubit.setHarness(pluginId: "claude", model: null, accountId: "work"), AgentHarnessSwitchOutcome.done);
+    expect(
+      await aiWrites.writeMove(pluginId: "codex", to: (pluginId: "claude", model: null, accountId: "work")),
+      AgentHarnessSwitchOutcome.done,
+    );
+    await pumpEventQueue();
     final loaded = cubit.state as AgentDetailLoaded;
     expect(loaded.agent, moved);
     // Its new session has no wake-ups and runs the harness's default model.
@@ -371,10 +384,70 @@ void main() {
       () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra, accountId: null),
     ).thenAnswer((_) async => const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.refused));
     expect(
-      await cubit.setHarness(pluginId: "codex", model: _astra, accountId: null),
+      await aiWrites.writeMove(pluginId: "claude", to: (pluginId: "codex", model: _astra, accountId: null)),
       AgentHarnessSwitchOutcome.refused,
     );
     expect((cubit.state as AgentDetailLoaded).agent, moved);
+  });
+
+  group("the reviewer's case: a move's result doesn't hang on the page loading again", () {
+    const opus = AgentModel(providerID: "anthropic", modelID: "opus", variant: null);
+    const claudeWork = HarnessAccountSummary(id: "claude-work", label: "Work", email: null);
+    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
+    const to = (pluginId: "claude", model: opus, accountId: "claude-work");
+
+    void moveThen({required void Function() pageFails}) {
+      pluginManagement = pluginManagementServiceWithAccounts(pluginId: "claude", accounts: const [claudeWork]);
+      when(
+        () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: opus, accountId: "claude-work"),
+      ).thenAnswer((_) async {
+        pageFails();
+        return AgentHarnessSwitched(agent: moved);
+      });
+    }
+
+    test("the work failing to load leaves the page on the move's harness, model and account", () async {
+      moveThen(
+        pageFails: () => when(
+          () => agentsRepository.loadWork(agentId: "seo"),
+        ).thenAnswer((_) async => ApiResponse.error(GenericError())),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await aiWrites.writeMove(pluginId: "codex", to: to), AgentHarnessSwitchOutcome.done);
+      await pumpEventQueue();
+
+      // What a sheet opened from the page now starts on.
+      final page = cubit.state as AgentDetailLoaded;
+      expect((page.agent.pluginId, page.model, page.account?.id), ("claude", opus, "claude-work"));
+    });
+
+    test("the page load throwing still answers the move and frees the queue", () async {
+      moveThen(
+        pageFails: () => when(() => agentsRepository.loadAgentList(profileId: "main")).thenThrow(StateError("gone")),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final shown = <SesoriAiShown>[];
+      aiWrites.changes.listen(shown.add);
+
+      expect(await aiWrites.writeMove(pluginId: "codex", to: to), AgentHarnessSwitchOutcome.done);
+      await pumpEventQueue();
+
+      expect(shown.last.moving, isFalse);
+      expect((cubit.state as AgentDetailLoaded).agent, moved);
+      when(
+        () => agentsRepository.setModel(agentId: "seo", model: opus),
+      ).thenAnswer(
+        (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: opus, fastMode: false)),
+      );
+      expect(
+        await aiWrites.writeModel(pluginId: "claude", model: opus),
+        isTrue,
+        reason: "the queue still runs",
+      );
+    });
   });
 
   test("shows a model Sesori sets for the agent while its page is open", () async {
@@ -821,7 +894,7 @@ void main() {
         }),
       );
 
-      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.done);
+      expect(await aiWrites.writeAccount(pluginId: "codex", accountId: "work"), AgentAccountSwitchOutcome.done);
       await pumpEventQueue();
       expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.account, "account", work));
     });
@@ -838,33 +911,12 @@ void main() {
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
         (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.processKept),
       );
-      when(() => agentsRepository.setAccount(agentId: "seo", accountId: null)).thenAnswer(
-        (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.notFound),
-      );
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.processKept);
-      expect(await cubit.setAccount(accountId: null), AgentAccountSwitchOutcome.notFound);
+      expect(await aiWrites.writeAccount(pluginId: "codex", accountId: "work"), AgentAccountSwitchOutcome.processKept);
+      await pumpEventQueue();
       expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.account, "account", isNull));
-    });
-
-    test("a switch while another one awaits the bridge is not sent", () async {
-      bridgeSwitchesAccounts(supported: true);
-      final answer = Completer<AgentAccountSwitch>();
-      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer((_) => answer.future);
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      final first = cubit.setAccount(accountId: "work");
-      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.busy);
-      answer.complete(
-        AgentAccountSwitched(
-          session: testSession(id: "seo-session").copyWith(accountId: "work"),
-        ),
-      );
-      expect(await first, AgentAccountSwitchOutcome.done);
-      verify(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).called(1);
     });
   });
 }
