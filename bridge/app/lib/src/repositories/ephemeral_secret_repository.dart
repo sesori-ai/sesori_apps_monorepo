@@ -32,9 +32,19 @@ class EphemeralSecretRepository() {
 
   int get count => _secrets.length;
 
-  /// Replaces the kept secret of [secret]'s id, keeping its expiry.
-  Future<void> update({required StoredSecret secret}) async {
-    if (_secrets.containsKey(secret.id)) _secrets[secret.id] = secret;
+  /// Records that the secret [id] ran at [at], changing nothing else.
+  Future<void> markUsed({required String id, required DateTime at}) async {
+    if (_secrets[id] case final secret?) {
+      _secrets[id] = secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: at);
+    }
+  }
+
+  /// Sets whether runs with the secret [id] go ahead without asking, changing
+  /// nothing else.
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+    if (_secrets[id] case final secret?) {
+      _secrets[id] = secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt);
+    }
   }
 
   Future<void> delete({required String id}) async => _drop(id: id);

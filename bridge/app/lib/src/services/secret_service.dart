@@ -117,12 +117,19 @@ class SecretService({
 
   List<StoredSecret> all() => [..._ephemeral.all(), ..._persistent.all()];
 
-  /// Replaces the kept secret of [secret]'s id. Does nothing once that
-  /// secret is gone.
-  Future<void> update({required StoredSecret secret}) => switch (secret.retention) {
-    PageSecretRetention.persistent => _persistent.update(secret: secret),
-    PageSecretRetention.ephemeral || PageSecretRetention.unknown => _ephemeral.update(secret: secret),
-  };
+  /// Records that the secret [id] ran at [at]. Only that is written, so a
+  /// permission change saved meanwhile stays. Does nothing once it is gone.
+  Future<void> markUsed({required String id, required DateTime at}) async {
+    await _ephemeral.markUsed(id: id, at: at);
+    await _persistent.markUsed(id: id, at: at);
+  }
+
+  /// Sets whether runs with the secret [id] go ahead without asking. Only
+  /// that is written. Does nothing once it is gone.
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+    await _ephemeral.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+    await _persistent.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+  }
 
   /// Does nothing when no usable secret of [id] is kept.
   Future<void> delete({required String id}) async {

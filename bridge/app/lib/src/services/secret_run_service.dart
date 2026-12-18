@@ -195,14 +195,22 @@ class SecretRunService({
         );
         return;
       case SesoriApprovalDecision.alwaysAllow:
-        if (_secrets.find(id: run.secretId) case final secret?) {
-          unawaited(_save(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt)));
-          Log.i("The user always allows secret ${run.secretId}");
-        }
+        unawaited(_alwaysAllowAndStart(run: run));
       case SesoriApprovalDecision.approve:
-        break;
+        unawaited(_start(run: run));
     }
-    unawaited(_start(run: run));
+  }
+
+  /// Saves that the user always allows [run]'s secret, then runs it, so the
+  /// next run, which may come as soon as this one ends, needs no approval.
+  /// Never throws.
+  Future<void> _alwaysAllowAndStart({required _Run run}) async {
+    await _save(
+      secretId: run.secretId,
+      write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
+    );
+    Log.i("The user always allows secret ${run.secretId}");
+    await _start(run: run);
   }
 
   /// Forgets the ephemeral secret [secretId], which the calling session
@@ -262,11 +270,8 @@ class SecretRunService({
   /// Sets whether runs with the secret [secretId] skip approval. Nothing
   /// happens when it is already gone.
   Future<void> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {
-    final secret = _secrets.find(id: secretId);
-    if (secret == null) return;
-    await _secrets.update(
-      secret: secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt),
-    );
+    if (_secrets.find(id: secretId) == null) return;
+    await _secrets.setAlwaysAllowed(id: secretId, alwaysAllowed: alwaysAllowed);
     Log.i("The user ${alwaysAllowed ? "always allows" : "no longer always allows"} secret $secretId");
   }
 
@@ -286,13 +291,13 @@ class SecretRunService({
     throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
   }
 
-  /// Saves [secret]'s new run state; a failed write is logged, as the run
-  /// goes on with the state in memory.
-  Future<void> _save({required StoredSecret secret}) async {
+  /// Saves one field of the secret [secretId]'s run state with [write]. A
+  /// failed write is logged, as the run goes on without it.
+  Future<void> _save({required String secretId, required Future<void> Function() write}) async {
     try {
-      await _secrets.update(secret: secret);
+      await write();
     } on Object catch (error, stackTrace) {
-      Log.w("Saving the state of secret ${secret.id} failed", error, stackTrace);
+      Log.w("Saving the state of secret $secretId failed: ${error.runtimeType}", null, stackTrace);
     }
   }
 
@@ -373,7 +378,8 @@ class SecretRunService({
       return;
     }
     await _save(
-      secret: secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: clock.now()),
+      secretId: run.secretId,
+      write: () => _secrets.markUsed(id: run.secretId, at: clock.now()),
     );
     final result = await _commands.run(
       command: run.command,

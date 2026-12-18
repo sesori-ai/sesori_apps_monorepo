@@ -123,11 +123,25 @@ class PersistentSecretRepository._({
 
   List<StoredSecret> all() => _secrets.values.toList();
 
-  /// Does nothing once that secret is gone.
-  Future<void> update({required StoredSecret secret}) async {
-    if (!_secrets.containsKey(secret.id)) return;
-    await _dao.upsertSecret(secret: _row(secret: secret));
-    _secrets[secret.id] = secret;
+  /// Records that the secret [id] ran at [at], changing nothing else. Does
+  /// nothing once that secret is gone.
+  Future<void> markUsed({required String id, required DateTime at}) async {
+    if (!_secrets.containsKey(id)) return;
+    await _dao.setLastUsedAt(id: id, lastUsedAt: at.millisecondsSinceEpoch);
+    // The secret as it is now: a permission change may have landed meanwhile.
+    if (_secrets[id] case final secret?) {
+      _secrets[id] = secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: at);
+    }
+  }
+
+  /// Sets whether runs with the secret [id] go ahead without asking, changing
+  /// nothing else. Does nothing once that secret is gone.
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+    if (!_secrets.containsKey(id)) return;
+    await _dao.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+    if (_secrets[id] case final secret?) {
+      _secrets[id] = secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt);
+    }
   }
 
   /// Only a secret usable on this start: a locked one stays until the store

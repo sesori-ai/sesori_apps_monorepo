@@ -66,7 +66,8 @@ void main() {
     );
     await first.save(secret: key);
     await first.save(secret: login);
-    await first.update(secret: key.copyWith(alwaysAllowed: true, lastUsedAt: DateTime.utc(2026, 12, 2)));
+    await first.setAlwaysAllowed(id: "key", alwaysAllowed: true);
+    await first.markUsed(id: "key", at: DateTime.utc(2026, 12, 2));
 
     final next = await load();
 
