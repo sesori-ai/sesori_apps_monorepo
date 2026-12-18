@@ -5,9 +5,9 @@ import "package:sesori_shared/sesori_shared.dart";
 ///
 /// When a plugin publishes a trustworthy [ProviderInfo.defaultModelID]
 /// (and that model is available), [pickFromProvider] uses it. Plugins that
-/// do not trust their backend default — OpenCode, whose API default is
-/// frequently stale — omit the field so the selector falls through to the
-/// date-based ranking below.
+/// do not trust their backend default — OpenCode v1, whose per-provider API
+/// default is frequently stale — omit the field so the selector falls through
+/// to the date-based ranking below.
 ///
 /// Absent a published default, ranking uses only signals already present in
 /// the upstream data, so the same logic works for every provider without
