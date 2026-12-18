@@ -157,7 +157,7 @@ class AgentToolGroup({
           (null, true) => (accountId: null),
           (null, false) => null,
         };
-        final (:agent, :moved) = await _agents.setAgentModel(
+        final (:agent, :moved, account: runsOnAccount) = await _agents.setAgentModel(
           caller: caller,
           agentId: args.agentId,
           model: model,
@@ -169,7 +169,8 @@ class AgentToolGroup({
             ? "the harness's default model"
             : "${model.providerID}/${model.modelID} at "
                   "${effort == null ? "the model's default effort" : "$effort effort"}";
-        final onAccount = switch (account) {
+        // The login it runs on now: a move falls back to the computer's own one when the account was removed.
+        final onAccount = switch (runsOnAccount) {
           (accountId: final String id) => " on the account $id",
           (accountId: null) => " on the computer's own login",
           null => "",
@@ -480,6 +481,9 @@ class AgentToolGroup({
       SesoriAgentRefusal.turnNotStopped =>
         "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
       SesoriAgentRefusal.moveInProgress => "The agent is moving to another harness already.",
+      SesoriAgentRefusal.agentMoved =>
+        "The agent moved to another conversation meanwhile, so nothing changed. Check it with list_agents and try "
+            "again.",
       SesoriAgentRefusal.processKept =>
         "The agent's harness process is still held, so it stays on its account. Try again in a moment.",
       SesoriAgentRefusal.targetPaused =>

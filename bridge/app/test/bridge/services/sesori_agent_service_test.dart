@@ -1925,6 +1925,66 @@ void main() {
         expect(creation.accountIds.last, "elsewhere");
       });
 
+      test("a move by the user during the call is refused, so the call lands on the session it started on", () async {
+        final agent = await createAgent(name: "Reviewer");
+        final held = Completer<void>();
+        final release = Completer<void>();
+        optionsService.whileLoadingDynamic = () async {
+          if (!held.isCompleted) held.complete();
+          await release.future;
+        };
+
+        final call = succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "model": "provider/model/large", "computer_login": true},
+        );
+        await held.future;
+        await expectLater(
+          service.changeHarnessForUser(
+            agentId: agent.id,
+            pluginId: "other",
+            accountId: "elsewhere",
+            model: null,
+            variant: null,
+          ),
+          throwsA(
+            isA<SesoriAgentRefusedException>().having(
+              (error) => error.reason,
+              "reason",
+              SesoriAgentRefusal.moveInProgress,
+            ),
+          ),
+        );
+        release.complete();
+
+        expect(
+          await call,
+          "Reviewer runs on provider/model/large at the model's default effort on the computer's own login from its "
+          "next turn.",
+        );
+        final stayed = await agents.agentById(agentId: agent.id);
+        expect((stayed?.pluginId, stayed?.sessionId), (agent.pluginId, agent.sessionId));
+        expect(creation.created, hasLength(1));
+      });
+
+      test("a move reports the computer's login when the account is removed during it", () async {
+        final agent = await createAgent(name: "Reviewer");
+        creation.whileCreating = () => accounts.delete(accountId: "elsewhere");
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other", "account": "elsewhere"},
+          ),
+          "Reviewer moved to other on the computer's own login in a new conversation and runs on the harness's "
+          "default model. It was told to read its brief and go on with its open work.",
+        );
+        final moved = await agents.agentById(agentId: agent.id) ?? fail("the agent left the roster");
+        expect(await accountOf(agent: moved), isNull);
+      });
+
       test("refuses an unknown account, naming the harness's accounts, and changes nothing", () async {
         final agent = await createAgent(name: "Reviewer");
         final before = await storedDefaults(agent: agent);

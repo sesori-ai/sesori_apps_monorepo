@@ -213,11 +213,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - `set_agent_model` with `account` (an account id of the agent's harness) or `computer_login: true` (the harness's
   computer login) switches the agent's account through the same path as the app's `POST /agents/:id/account`: its
   running turn stops, its harness process is released, and its next turn runs on the account in the same session.
-  Model and account can be set together or alone; a model is stored first and the account then switched. Both
+  Model and account can be set together or alone; a model is stored first and the account then switched, both under
+  the agent's move lock, so a move started meanwhile is refused, and one that ended since the call started refuses
+  the call ("The agent moved to another conversation meanwhile, so nothing changed."). Both
   `account` and `computer_login: true` are an argument error (a blank `account` or `computer_login: false` counts as
   left out). An account the harness lacks is refused before anything changes, naming the harness's account labels and
   ids ("That harness has no such account. Its accounts: Work (account: work)."). With another `harness`, `account`
-  names an account of that harness, checked the same way; left out, the moved agent runs on its computer login.
+  names an account of that harness, checked the same way; left out, the moved agent runs on its computer login. The
+  answer names the login the agent runs on now: the computer login when the account was removed during the move.
 - `set_agent_model` with another `harness`, and the app's `POST /agents/:id/harness` (body `SetAgentHarnessRequest`,
   answering the moved `SesoriAgentSummary`; `GET /agents` lists the eligible `harnesses`, empty from an older bridge),
   move an agent to a new session on that harness, in its old session's project and folder (its dedicated worktree or

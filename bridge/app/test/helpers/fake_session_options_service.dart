@@ -18,9 +18,14 @@ final class FakeSessionOptionsService() implements SessionOptionsService {
   @override
   Future<void> refreshActiveOnlyForCachedProjects({required String pluginId, required int generation}) async {}
 
+  /// Runs before [loadDynamic] answers, so a test can hold a model check.
+  Future<void> Function()? whileLoadingDynamic;
+
   @override
-  Future<SessionOptionsOutcome> loadDynamic({required String pluginId, required String projectId}) async =>
-      dynamicOutcome;
+  Future<SessionOptionsOutcome> loadDynamic({required String pluginId, required String projectId}) async {
+    await whileLoadingDynamic?.call();
+    return dynamicOutcome;
+  }
 
   @override
   Future<SessionOptionsOutcome> loadCacheOnly({required String pluginId, required String projectId}) async =>
