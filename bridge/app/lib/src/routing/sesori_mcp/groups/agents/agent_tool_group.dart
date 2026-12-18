@@ -10,6 +10,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/agent_worktree_service.dart";
 import "../../../../services/harness_account_not_found_exception.dart";
 import "../../../../services/outside_session_service.dart";
+import "../../../../services/sesori_agent_account_choice.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
@@ -149,13 +150,13 @@ class AgentToolGroup({
         final effort = optionalToolText(value: args.effort);
         final harness = optionalToolText(value: args.harness);
         final accountId = optionalToolText(value: args.account);
-        final ({String? accountId})? account = switch ((accountId, args.computerLogin ?? false)) {
+        final account = switch ((accountId, args.computerLogin ?? false)) {
           (final String _, true) => throw const InvalidToolArguments(
             reason: "Give account or computer_login, not both.",
           ),
-          (final String id, false) => (accountId: id),
-          (null, true) => (accountId: null),
-          (null, false) => null,
+          (final String id, false) => SesoriAgentAccountChoice.named(accountId: id),
+          (null, true) => const SesoriAgentAccountChoice.computerLogin(),
+          (null, false) => const SesoriAgentAccountChoice.keep(),
         };
         final (:agent, :moved, account: runsOnAccount) = await _agents.setAgentModel(
           caller: caller,
@@ -171,9 +172,9 @@ class AgentToolGroup({
                   "${effort == null ? "the model's default effort" : "$effort effort"}";
         // The login it runs on now: a move falls back to the computer's own one when the account was removed.
         final onAccount = switch (runsOnAccount) {
-          (accountId: final String id) => " on the account $id",
-          (accountId: null) => " on the computer's own login",
-          null => "",
+          SesoriAgentNamedAccount(accountId: final id) => " on the account $id",
+          SesoriAgentComputerLogin() => " on the computer's own login",
+          SesoriAgentKeepAccount() => "",
         };
         if (moved) {
           return "${agent.name} moved to $harness$onAccount in a new conversation and runs on $runsOn. It was told to "
