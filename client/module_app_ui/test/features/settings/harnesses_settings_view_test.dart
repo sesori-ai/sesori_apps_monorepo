@@ -1428,6 +1428,56 @@ void main() {
       verify(() => service.cancelAuthentication(pluginId: Harness.codex.name)).called(1);
     });
 
+    testWidgets("Finish sign-in answers taps across a 44 pt target", (tester) async {
+      phone(tester: tester);
+      await openSignIn(
+        tester: tester,
+        target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+        plugins: [codex],
+      );
+
+      final target = find.byKey(const Key("harness_finish_sign_in_target_work"));
+      final size = tester.getSize(target);
+      expect(size.height, greaterThanOrEqualTo(44));
+      // A tap near the target's edge, outside the compact button, still opens the sheet.
+      await tester.tapAt(tester.getCenter(target) + Offset(0, size.height / 2 - 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
+    for (final (name, failure, message) in [
+      (
+        "unconfirmed",
+        const PluginAuthenticationFailure.uncertain(),
+        "Cancellation was sent, but the response was lost. Waiting for the bridge to confirm…",
+      ),
+      ("failed", const PluginAuthenticationFailure.notFound(), "The harness is no longer registered on this bridge."),
+    ]) {
+      testWidgets("an $name Cancel sign-in from the row says why and reloads from the bridge", (tester) async {
+        phone(tester: tester);
+        await openSignIn(
+          tester: tester,
+          target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+          plugins: [codex],
+        );
+        when(
+          () => service.cancelAuthentication(pluginId: Harness.codex.name),
+        ).thenAnswer((_) async => PluginAuthenticationCancelResult.failed(failure: failure));
+        when(() => service.refresh()).thenAnswer((_) async {});
+
+        await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("harness_cancel_sign_in_work")));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(of: find.byType(PregoPopupAlertsNotifications), matching: find.text(message)),
+          findsOneWidget,
+        );
+        verify(() => service.refresh()).called(1);
+      });
+    }
+
     testWidgets("a new account's open sign-in gets its own row until the account is added", (tester) async {
       phone(tester: tester);
       await openSignIn(

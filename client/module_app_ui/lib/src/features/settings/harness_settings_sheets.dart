@@ -872,6 +872,28 @@ Future<void> _addAccount({
   );
 }
 
+/// Cancels the open sign-in from its row's menu. With the sign-in sheet closed,
+/// a cancel the bridge did not confirm would leave the row as it was, so the
+/// row says why and reloads from the bridge.
+Future<void> _cancelSignIn({required BuildContext context, required PluginManagementCubit cubit}) async {
+  await cubit.cancelAuthentication();
+  if (!context.mounted) return;
+  final reason = switch (cubit.state) {
+    PluginManagementReady(authentication: PluginAuthenticationPresentationCancellingUncertain()) => (
+      title: context.loc.harnessAuthenticationCancellingUncertain,
+      variant: PregoPopupAlertsNotificationsVariant.info,
+    ),
+    PluginManagementReady(authentication: PluginAuthenticationPresentationFailed(:final error)) => (
+      title: _authenticationErrorDescription(context: context, error: error),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    ),
+    _ => null,
+  };
+  if (reason == null) return;
+  PregoPopupAlertPresenter.of(context).show(title: reason.title, variant: reason.variant);
+  await cubit.refresh();
+}
+
 /// Asks for the account's new name, then renames it. An empty or unchanged
 /// name keeps the one it has.
 Future<void> _renameAccount({

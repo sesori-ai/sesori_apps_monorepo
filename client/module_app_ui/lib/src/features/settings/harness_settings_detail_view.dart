@@ -185,6 +185,11 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationCancelled() ||
       PluginAuthenticationPresentationFailed() => false,
     };
+    // A cancel waiting for the bridge's answer holds this harness's sign-in row.
+    final authenticationCancelling = switch (authentication) {
+      PluginAuthenticationPresentationCancelling(pluginId: final targetPluginId) => targetPluginId == pluginId,
+      _ => false,
+    };
     final authenticationActive = switch (authentication) {
       PluginAuthenticationPresentationIdle() ||
       PluginAuthenticationPresentationSucceeded() ||
@@ -359,7 +364,7 @@ class const _HarnessControlCard({
               // the setup rows instead.
               openSignIn: authenticationForThisHarness && !showAuthentication ? (target: authenticationTarget) : null,
               signInHold: accountHold,
-              signInStarting: authenticationStarting,
+              signInStarting: authenticationStarting || authenticationCancelling,
             ),
           ],
           if (showSetupRefresh || showRestart) ...[
@@ -460,6 +465,8 @@ class const _HarnessAccounts({
   /// What holds a sign-in back, or null when one can start. Signing in needs
   /// a ready harness; removing an account does not.
   required final _HarnessHold? signInHold,
+
+  /// The open sign-in is being prepared or cancelled, so its row waits.
   required final bool signInStarting,
 }) extends StatelessWidget {
   @override
@@ -500,7 +507,7 @@ class const _HarnessAccounts({
       leadingIcon: TablerRegular.x,
       isSelected: false,
       shortcutLabel: null,
-      onTap: () => unawaited(cubit.cancelAuthentication()),
+      onTap: () => unawaited(_cancelSignIn(context: context, cubit: cubit)),
     );
     PregoMenuItem rename({required String keySuffix, required VoidCallback onTap, required bool unavailable}) =>
         PregoMenuItem(
@@ -722,6 +729,9 @@ class const _AccountActionsMenu({
   );
 }
 
+/// Pads the 36 pt "Finish sign-in" button to a 44 pt touch target.
+const double _finishSignInTouchInset = 4;
+
 /// The trailing end of the row whose login is signing in: "Finish sign-in",
 /// which reopens the sign-in sheet, beside the row's "⋯" menu. While the
 /// sign-in is still being prepared, a spinner stands in for both.
@@ -739,12 +749,22 @@ class const _SignInOpenTrailing({
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PregoButtonsSolid(
-          key: Key("harness_finish_sign_in_$keySuffix"),
-          label: context.loc.harnessAccountsFinishSignIn,
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.sm,
-          onPressed: onFinish,
+        // The button keeps its compact look; the padding around it answers
+        // taps too, for a 44 pt touch target.
+        GestureDetector(
+          key: Key("harness_finish_sign_in_target_$keySuffix"),
+          behavior: HitTestBehavior.opaque,
+          onTap: onFinish,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: _finishSignInTouchInset),
+            child: PregoButtonsSolid(
+              key: Key("harness_finish_sign_in_$keySuffix"),
+              label: context.loc.harnessAccountsFinishSignIn,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.sm,
+              onPressed: onFinish,
+            ),
+          ),
         ),
         const SizedBox(width: PregoSpacing.xs),
         _AccountActionsMenu(actionsKey: actionsKey, label: label, entriesBuilder: entriesBuilder),
