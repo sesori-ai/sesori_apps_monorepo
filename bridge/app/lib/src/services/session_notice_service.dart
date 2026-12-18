@@ -100,7 +100,11 @@ class const SessionNoticeService({
         // has nothing to observe for a failed event.
         onError: (Object _) {},
         onDone: () {
-          if (!idle.isCompleted) idle.completeError(StateError("the bridge is shutting down"));
+          if (idle.isCompleted) return;
+          // Nothing may be waiting for it yet, as while a notice is built: an
+          // unheard error would end the bridge.
+          idle.future.ignore();
+          idle.completeError(StateError("the bridge is shutting down"));
         },
       );
       final afterTurn = switch (timing) {

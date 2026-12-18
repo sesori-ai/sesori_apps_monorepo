@@ -288,6 +288,25 @@ void main() {
     expect(prompts.sent, isEmpty);
   });
 
+  test("a shutdown while a notice is being built neither escapes nor stops the send", () async {
+    final building = Completer<void>();
+    final delivery = service.deliver(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.derived,
+      build: () async {
+        await building.future;
+        return _notice;
+      },
+      onSent: null,
+    );
+    await pumpEventQueue();
+
+    // Nothing waits for an idle now, so the shutdown error has no listener.
+    await events.close();
+    building.complete();
+    expect(await delivery, SessionNoticeOutcome.sent);
+  });
+
   test("an after-turn notice waits for the turn even on a steering harness", () async {
     sessions.quietness = SessionQuietness.working;
     final delivery = service.deliver(
