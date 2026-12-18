@@ -20,6 +20,7 @@ import "package:sesori_desktop/core/widgets/desktop_cockpit_shell.dart";
 import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/core/widgets/desktop_escape_dismissal.dart";
 import "package:sesori_desktop/features/auth_gate/auth_gate.dart";
+import "package:sesori_desktop/features/settings/desktop_general_settings_screen.dart";
 import "package:sesori_desktop/features/settings/desktop_settings_modal.dart";
 import "package:sesori_desktop/features/settings/desktop_update_section.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
@@ -28,6 +29,27 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 /// Reads no waiting counts, as if every other computer were unreachable.
+const _seo = SesoriAgentSummary(
+  id: "seo",
+  name: "SEO",
+  label: null,
+  pluginId: "claude",
+  sessionNumber: 1,
+  sessionId: "s-seo",
+  pause: null,
+  retiredAt: null,
+);
+
+final _consoleSkill = SesoriSkill(
+  id: "console",
+  name: "Search Console",
+  description: "",
+  audience: const SesoriSkillAudience.sesori(),
+  learnedByAgentId: "seo",
+  createdAt: DateTime(2026, 12, 2).millisecondsSinceEpoch,
+  text: "",
+);
+
 class _NoCountsSesoriRepository() extends Fake implements SesoriRepository {
   @override
   Future<int?> waitingCountOn({required String bridgeId}) async => null;
@@ -42,6 +64,7 @@ class _MockDesktopTextSizeCubit() extends MockCubit<DesktopTextSize> implements 
 class _MockBridgeSettingsService() extends Mock implements BridgeSettingsService;
 class _MockConnectionService() extends Mock implements ConnectionService;
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
+class _MockRouteDispatcher() extends Mock implements RouteDispatcher;
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 class _MockPluginManagementService() extends Mock implements PluginManagementService;
 class _MockDesktopAttentionService() extends Mock implements DesktopAttentionService;
@@ -131,6 +154,7 @@ void main() {
     }
     await font.load();
     registerFallbackValue(AppearanceMode.system);
+    registerFallbackValue(RouteStack(paths: const []));
     registerFallbackValue(ChatInputMode.voiceFirst);
     registerFallbackValue(DesktopTextSize.standard);
     registerFallbackValue(DesktopAttentionPreference.enabled);
@@ -150,6 +174,7 @@ void main() {
   late BehaviorSubject<ConnectionStatus> connectionStatuses;
   late BehaviorSubject<SesoriComputerState> sesoriComputer;
   late MockSesoriAgentsService sesoriAgents;
+  late _MockRouteDispatcher routeDispatcher;
   late BehaviorSubject<DesktopAttentionPreference> attentionPreferences;
   late _MockDesktopUpdateService desktopUpdateService;
   late BehaviorSubject<DesktopUpdateState> updateStates;
@@ -623,7 +648,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("General leads with Sesori's AI once a profile is open, and its row opens the AI sheet", (tester) async {
+  /// Opens Sesori profile Main, with agent SEO, on the connected computer.
+  void openSesoriProfile() {
     const profile = SesoriProfileSummary(
       id: "main",
       name: "Main",
@@ -658,9 +684,18 @@ void main() {
     when(
       () => sesoriAgents.switchableAccounts(pluginIds: {"claude"}),
     ).thenAnswer((_) async => {"claude": const <HarnessAccountSummary>[]});
-    when(
-      () => sesoriAgents.loadProfileSkills(profileId: "main"),
-    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(() => sesoriAgents.loadProfileSkills(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriProfileSkills(
+          agents: const [_seo],
+          everyone: const [],
+          sesoriOnly: const [],
+          byAgent: {
+            "seo": [_consoleSkill],
+          },
+        ),
+      ),
+    );
     when(
       () => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude"),
     ).thenAnswer((_) async => const <ProviderInfo>[]);
@@ -671,14 +706,57 @@ void main() {
         openProfile: profile,
       ),
     );
+  }
+
+  /// Agent SEO's page loads, with its ⋯ menu, and the main window's routes
+  /// land in [replacedStacks].
+  void stubSeoPage() {
+    final sessionRepository = MockSessionRepository();
+    routeDispatcher = _MockRouteDispatcher();
+    getIt
+      ..registerSingleton<SessionRepository>(sessionRepository)
+      ..registerSingleton<SessionAbortService>(SessionAbortService(repository: sessionRepository))
+      ..registerSingleton<RouteDispatcher>(routeDispatcher);
+    when(() => routeDispatcher.homePath).thenReturn("/sesori");
+    when(() => sesoriAgents.loadAgentPage(profileId: "main", agentId: "seo")).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriAgentPage.found(
+          agent: _seo,
+          projectId: "project-1",
+          canSetModel: false,
+          accounts: const {},
+          harnesses: const [],
+          work: const [],
+          wakeUps: const [],
+          pullRequests: ApiResponse.success(const []),
+          recurring: const [],
+          skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),
+        ),
+      ),
+    );
+    when(
+      () => sesoriAgents.loadPullRequests(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.success(const <SesoriPullRequest>[]));
+    when(
+      () => sesoriAgents.loadWorktrees(agentId: "seo"),
+    ).thenAnswer((_) async => ApiResponse.success(const <SesoriAgentWorktree>[]));
+    when(
+      () => sesoriAgents.loadAi(
+        agentId: "seo",
+        known: any(named: "known"),
+      ),
+    ).thenAnswer((_) async => null);
+  }
+
+  testWidgets("General leads with Sesori's AI once a profile is open, and its row opens the AI sheet", (tester) async {
+    openSesoriProfile();
 
     await open(tester: tester, tab: DesktopSettingsTab.general);
     expect(find.text("Sesori · Main"), findsOneWidget);
     expect(find.text("Claude Code · opus-5.5 · High"), findsOneWidget);
-    // Check-ins and Skills are not on desktop yet.
-    expect(find.text("Check-ins"), findsNothing);
     final row = find.byKey(const Key("sesori-settings-ai"));
-    expect(tester.getSize(row).height, 52);
+    // 52, and the divider above Check-ins.
+    expect(tester.getSize(row).height, 53);
     // The whole row is one click target: its name, its value and its far edge.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
@@ -698,6 +776,76 @@ void main() {
     verify(() => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude")).called(1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets("Check-ins and Skills open inside the General tab, an agent's page over them, each with Back", (
+    tester,
+  ) async {
+    openSesoriProfile();
+    stubSeoPage();
+
+    await open(tester: tester, tab: DesktopSettingsTab.general);
+    expect(find.byKey(const Key("sesori-settings-check-ins")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-settings-skills")), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-settings-check-ins")));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckInsSettingsView), findsOneWidget);
+    expect(find.byType(DesktopGeneralSettingsScreen), findsNothing);
+
+    // An agent's row opens its page over Check-ins, and Back returns there.
+    await tester.tap(find.text("SEO"));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriAgentView), findsOneWidget);
+    expect(find.byType(CheckInsSettingsView), findsNothing);
+    await tester.tap(find.bySemanticsLabel("Back"));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriAgentView), findsNothing);
+    expect(find.byType(CheckInsSettingsView), findsOneWidget);
+
+    await tester.tap(find.text("Back"));
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopGeneralSettingsScreen), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-settings-skills")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SkillsSettingsView), findsOneWidget);
+
+    // Picking a tab leaves the page.
+    await select(tester: tester, tab: DesktopSettingsTab.general);
+    expect(find.byType(SkillsSettingsView), findsNothing);
+    expect(find.byType(DesktopGeneralSettingsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (name, rowKey) in [("Check-ins", "sesori-settings-check-ins"), ("Skills", "sesori-settings-skills")]) {
+    testWidgets("an agent's ⋯ on $name clears the window's close and opens its session in the main window", (
+      tester,
+    ) async {
+      openSesoriProfile();
+      stubSeoPage();
+      await open(tester: tester, tab: DesktopSettingsTab.general);
+      await tester.tap(find.byKey(Key(rowKey)));
+      await tester.pumpAndSettle();
+      // Skills names the agent with its count.
+      await tester.tap(find.textContaining("SEO"));
+      await tester.pumpAndSettle();
+
+      final menu = find.byKey(const Key("sesori-agent-menu"));
+      final close = tester.getRect(find.byKey(const Key("desktop-settings-close")));
+      expect(close.overlaps(tester.getRect(menu)), isFalse);
+      await tester.tapAt(tester.getCenter(menu));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("desktop-settings-modal")), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-agent-open-session")));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key("desktop-settings-modal")), findsNothing);
+      final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
+      expect((stack as RouteStack).paths.first, "/sesori");
+      expect(stack.paths.last, contains("s-seo"));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets("Bridge distinguishes connected configuration from local diagnostics", (tester) async {
     await open(tester: tester, tab: DesktopSettingsTab.bridge);

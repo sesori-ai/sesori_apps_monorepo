@@ -12,12 +12,12 @@ import "../../sesori/sesori_ai_sheet.dart";
 import "settings_section.dart";
 
 /// The open Sesori profile's settings on the Settings landing page: the AI
-/// Sesori runs on, and the Check-ins and Skills pages when their callbacks
-/// are given. Shows nothing while no profile is open.
+/// Sesori runs on, and the Check-ins and Skills pages. Shows nothing while no
+/// profile is open.
 class const SesoriSettingsSection({
   super.key,
-  required final VoidCallback? onOpenCheckIns,
-  required final VoidCallback? onOpenSkills,
+  required final VoidCallback onOpenCheckIns,
+  required final VoidCallback onOpenSkills,
 
   /// The AI state and write queue of agent `agentId`, the one its agent page
   /// shares.
@@ -36,8 +36,6 @@ class const SesoriSettingsSection({
       case SesoriSettingsClosed():
         return const SizedBox.shrink();
       case SesoriSettingsOpen(:final profileName, :final pluginId, :final ai, :final checkIns):
-        final onOpenCheckIns = this.onOpenCheckIns;
-        final onOpenSkills = this.onOpenSkills;
         final checkInsValue = switch (checkIns) {
           SesoriCheckInsLoaded(:final settings) => checkInsSummary(loc: loc, settings: settings),
           SesoriCheckInsLoading() || SesoriCheckInsLoadFailed() => null,
@@ -68,31 +66,29 @@ class const SesoriSettingsSection({
                     onTap: () => _refuse(context: context, title: loc.settingsSesoriAiLoadFailed),
                   ),
                 },
-                if (onOpenCheckIns != null)
-                  PregoGroupedRow(
-                    iconDot: null,
-                    key: const Key("sesori-settings-check-ins"),
-                    icon: TablerRegular.clock,
-                    title: Text(loc.settingsCheckInsTitle),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: PregoSpacing.xl,
-                      children: [
-                        if (checkInsValue != null) Text(checkInsValue, style: valueStyle),
-                        const Icon(TablerRegular.chevron_right),
-                      ],
-                    ),
-                    onTap: onOpenCheckIns,
+                PregoGroupedRow(
+                  iconDot: null,
+                  key: const Key("sesori-settings-check-ins"),
+                  icon: TablerRegular.clock,
+                  title: Text(loc.settingsCheckInsTitle),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: PregoSpacing.xl,
+                    children: [
+                      if (checkInsValue != null) Text(checkInsValue, style: valueStyle),
+                      const Icon(TablerRegular.chevron_right),
+                    ],
                   ),
-                if (onOpenSkills != null)
-                  PregoGroupedRow(
-                    iconDot: null,
-                    key: const Key("sesori-settings-skills"),
-                    icon: TablerRegular.school,
-                    title: Text(loc.settingsSkillsTitle),
-                    trailing: const Icon(TablerRegular.chevron_right),
-                    onTap: onOpenSkills,
-                  ),
+                  onTap: onOpenCheckIns,
+                ),
+                PregoGroupedRow(
+                  iconDot: null,
+                  key: const Key("sesori-settings-skills"),
+                  icon: TablerRegular.school,
+                  title: Text(loc.settingsSkillsTitle),
+                  trailing: const Icon(TablerRegular.chevron_right),
+                  onTap: onOpenSkills,
+                ),
               ],
             ),
           ),
