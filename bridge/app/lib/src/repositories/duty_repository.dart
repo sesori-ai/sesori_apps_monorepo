@@ -44,8 +44,7 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       nextDueAt: nextDueAt,
       needsReassignment: needsReassignment,
       secretId: secretId,
-      secretTodoId: null,
-      secretDenied: false,
+      secretApproval: const DutySecretApprovalNone(),
       createdAt: now,
       updatedAt: now,
     );
@@ -105,20 +104,28 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
   /// True when the duty existed.
   Future<bool> delete({required String dutyId}) => _dao.deleteDuty(id: dutyId);
 
+  /// The duties of the agent [agentId], oldest first.
+  Future<List<SesoriDuty>> ownedBy({required String agentId}) async {
+    return [for (final row in await _dao.listOwnedBy(ownerAgentId: agentId)) _fromRow(row: row)];
+  }
+
   /// Gives every duty of the agent [agentId] to the agent [toAgentId], or
-  /// with null back to its profile's orchestrator, edited [now], and returns
-  /// them, oldest first.
+  /// with null back to its profile's orchestrator, edited [now], each with
+  /// the secret binding [secretOf] gives it, and returns them, oldest first.
   Future<List<SesoriDuty>> reassign({
     required String agentId,
     required String? toAgentId,
     required DateTime now,
+    required DutySecretBinding Function(SesoriDuty duty) secretOf,
   }) async {
-    final rows = await _dao.reassignOwnedBy(
-      ownerAgentId: agentId,
-      newOwnerAgentId: toAgentId,
-      updatedAt: now.millisecondsSinceEpoch,
-    );
-    return [for (final row in rows) _fromRow(row: row)];
+    final handed = [
+      for (final duty in await ownedBy(agentId: agentId))
+        duty.handedTo(ownerAgentId: toAgentId, secret: secretOf(duty), updatedAt: now),
+    ];
+    for (final duty in handed) {
+      await save(duty: duty);
+    }
+    return handed;
   }
 
   /// Moves every duty of the agent [agentId] to the profile [toProfileId],
@@ -149,8 +156,11 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     nextDueAt: duty.nextDueAt?.millisecondsSinceEpoch,
     needsReassignment: duty.needsReassignment,
     secretId: duty.secretId,
-    secretTodoId: duty.secretTodoId,
-    secretDenied: duty.secretDenied,
+    secretTodoId: switch (duty.secretApproval) {
+      DutySecretApprovalWaiting(:final todoId) => todoId,
+      DutySecretApprovalNone() || DutySecretApprovalDenied() => null,
+    },
+    secretDenied: duty.secretApproval is DutySecretApprovalDenied,
     createdAt: duty.createdAt.millisecondsSinceEpoch,
     updatedAt: duty.updatedAt.millisecondsSinceEpoch,
   );
@@ -177,8 +187,11 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     },
     needsReassignment: row.needsReassignment,
     secretId: row.secretId,
-    secretTodoId: row.secretTodoId,
-    secretDenied: row.secretDenied,
+    secretApproval: switch ((row.secretTodoId, row.secretDenied)) {
+      (final todoId?, _) => DutySecretApprovalWaiting(todoId: todoId),
+      (null, true) => const DutySecretApprovalDenied(),
+      (null, false) => const DutySecretApprovalNone(),
+    },
     createdAt: _utc(milliseconds: row.createdAt),
     updatedAt: _utc(milliseconds: row.updatedAt),
   );

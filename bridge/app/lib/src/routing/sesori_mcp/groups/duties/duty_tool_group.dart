@@ -220,7 +220,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           "  runs every $everyMinutes min, firing when it prints something: $script",
       },
       if (duty.secretId case final secretId?)
-        "  runs with secret $secretId${duty.secretDenied ? " (the user denied it; edit the script or secret to ask again)" : ""}",
+        "  runs with secret $secretId${duty.secretApproval is DutySecretApprovalDenied ? " (the user denied it; edit the script or secret to ask again)" : ""}",
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
       if (template.command case final command?) "  runs first, in ${command.workingDirectory}: ${command.command}",

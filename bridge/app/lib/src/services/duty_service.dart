@@ -297,13 +297,20 @@ class DutyService({
           nextDueAt: nextDueAt,
           needsReassignment: current.needsReassignment,
           secretId: secretId,
-          secretTodoId: askAgain ? null : current.secretTodoId,
-          secretDenied: !rearmed && current.secretDenied,
+          secretApproval: switch (current.secretApproval) {
+            _ when rearmed => const DutySecretApprovalNone(),
+            DutySecretApprovalWaiting() when askAgain => const DutySecretApprovalNone(),
+            final kept => kept,
+          },
           createdAt: current.createdAt,
           updatedAt: now,
         );
         await _duties.save(duty: updated);
-        return (updated: updated, staleTodoId: askAgain ? current.secretTodoId : null);
+        final staleTodoId = switch (current.secretApproval) {
+          DutySecretApprovalWaiting(:final todoId) when askAgain => todoId,
+          _ => null,
+        };
+        return (updated: updated, staleTodoId: staleTodoId);
       },
     );
     // Its answer would be for a script or secret the duty no longer has.
@@ -322,7 +329,7 @@ class DutyService({
     final orchestrator = await _orchestrator(caller: caller);
     final duty = await _duty(member: orchestrator, dutyId: dutyId);
     await _duties.delete(dutyId: duty.id);
-    if (duty.secretTodoId case final todoId?) {
+    if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) {
       await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The duty was deleted.");
     }
     return duty;
@@ -464,7 +471,7 @@ class DutyService({
     return _duties.transaction(
       action: () async {
         final current = await _duties.get(dutyId: asked.id);
-        if (current == null || current.secretTodoId != null) return false;
+        if (current == null || current.secretApproval is DutySecretApprovalWaiting) return false;
         final sameScript = switch ((asked.cadence, current.cadence)) {
           (DutyCadenceScript(script: final before), DutyCadenceScript(script: final now)) => before == now,
           _ => false,

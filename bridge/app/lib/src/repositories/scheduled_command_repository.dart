@@ -64,9 +64,13 @@ class ScheduledCommandRepository({
     } on ProcessException catch (error) {
       return ScheduledCommandCouldNotStart(error: error.message);
     }
+    final killed = switch (run.ending) {
+      ShellCommandExited() => false,
+      ShellCommandTimedOut() || ShellCommandStopped() || ShellCommandInterruptedBySleep() => true,
+    };
     final (stdout, stderr) = await (
-      run.output.stdout.finish(grace: _drainGrace),
-      run.output.stderr.finish(grace: _drainGrace),
+      run.output.stdout.finish(grace: _drainGrace, killed: killed),
+      run.output.stderr.finish(grace: _drainGrace, killed: killed),
     ).wait;
     final failed = switch (run.ending) {
       ShellCommandExited(exitCode: 0) || ShellCommandStopped() || ShellCommandInterruptedBySleep() => false,
@@ -99,19 +103,20 @@ final class _StreamCapture({
   required final OutputRedactor? _redactor,
 }) {
   final _OutputTally _tally = _OutputTally();
-  late final Sink<List<int>> _text = const Utf8Decoder(allowMalformed: true).startChunkedConversion(
-    switch (_redactor) {
-      null => _tally,
-      final redactor => _RedactingSink(
-        redactor: redactor,
-        tally: _tally,
-        onText: (text) {
-          final previous = _lastWrite;
-          _lastWrite = previous.then((_) => _write(chunk: utf8.encode(text)));
-        },
-      ),
-    },
-  );
+  late final _RedactingSink? _redacting = switch (_redactor) {
+    null => null,
+    final redactor => _RedactingSink(
+      redactor: redactor,
+      tally: _tally,
+      onText: (text) {
+        final previous = _lastWrite;
+        _lastWrite = previous.then((_) => _write(chunk: utf8.encode(text)));
+      },
+    ),
+  };
+  late final Sink<List<int>> _text = const Utf8Decoder(
+    allowMalformed: true,
+  ).startChunkedConversion(_redacting ?? _tally);
   final Completer<void> _ended = Completer<void>();
   late final Future<RandomAccessFile?> _file;
   late final StreamSubscription<List<int>> _subscription;
@@ -132,9 +137,19 @@ final class _StreamCapture({
     );
   }
 
-  /// Waits up to [grace] for the stream to end, then closes the file.
-  Future<CommandStreamOutput> finish({required Duration grace}) async {
-    await _ended.future.timeout(grace, onTimeout: _subscription.cancel);
+  /// Waits up to [grace] for the stream to end, then closes the file. The
+  /// output of a [killed] command, or a stream still open, may end partway
+  /// through a value the redactor hides, so its end is redacted as cut.
+  Future<CommandStreamOutput> finish({required Duration grace, required bool killed}) async {
+    var open = false;
+    await _ended.future.timeout(
+      grace,
+      onTimeout: () {
+        open = true;
+        return _subscription.cancel();
+      },
+    );
+    _redacting?.cut = killed || open;
     _text.close();
     await _lastWrite;
     if (await _file case final file?) {
@@ -187,6 +202,9 @@ final class _RedactingSink({
 }) implements Sink<String> {
   String _rest = "";
 
+  /// Set before [close] when the output may end partway through a value.
+  bool cut = false;
+
   @override
   void add(String data) {
     final (:masked, :rest) = _redactor.redactChunk(text: "$_rest$data");
@@ -196,7 +214,9 @@ final class _RedactingSink({
 
   @override
   void close() {
-    _emit(text: _redactor.redactEnd(text: _rest));
+    _emit(
+      text: _redactor.redactEnd(text: _rest, cut: cut),
+    );
     _rest = "";
     _tally.close();
   }

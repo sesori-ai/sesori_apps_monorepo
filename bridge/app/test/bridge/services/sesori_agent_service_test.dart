@@ -2819,7 +2819,45 @@ void main() {
     expect(secretRuns.withdrawn, ["todo-1"]);
     final reassigned = await duties.get(dutyId: duty.id);
     expect(reassigned?.ownerAgentId, isNull);
-    expect(reassigned?.secretTodoId, isNull, reason: "the new owner is asked again");
+    expect(reassigned?.secretApproval, isA<DutySecretApprovalNone>(), reason: "the new owner is asked again");
+  });
+
+  test("a duty handed to an owner that never received its secret loses it, and the owner is told", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    Future<SesoriDuty> scriptDuty({required String name, required String secretId}) async {
+      final duty = await duties.create(
+        profileId: profileA,
+        ownerAgentId: seo.id,
+        name: name,
+        category: null,
+        projects: const [],
+        cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 5),
+        template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+        enabled: true,
+        nextDueAt: null,
+        needsReassignment: false,
+        now: DateTime.utc(2026, 12, 8, 8),
+        secretId: secretId,
+      );
+      return duty;
+    }
+
+    final shared = await scriptDuty(name: "Shared watch", secretId: "sec-shared");
+    final private = await scriptDuty(name: "Private watch", secretId: "sec-private");
+    secretRuns.given["sec-shared"] = {seo.sessionId, "orchestrator-a"};
+    secretRuns.given["sec-private"] = {seo.sessionId, docs.sessionId};
+
+    await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id});
+    await pumpEventQueue();
+
+    expect((await duties.get(dutyId: shared.id))?.secretId, "sec-shared", reason: "Sesori received it");
+    final lost = await duties.get(dutyId: private.id);
+    expect(lost?.secretId, isNull);
+    expect(lost?.enabled, isTrue);
+    final told = notices.delivered.where((delivery) => delivery.notice.summary.contains("needs a new secret"));
+    expect(told.single.sessionId, "orchestrator-a");
+    expect(told.single.notice.summary, "Duty “Private watch” needs a new secret.");
   });
 
   test("get_brief gives the orchestrator its playbook, and its instructions once it has some", () async {
@@ -4105,6 +4143,12 @@ class _Continuations() implements SessionContinuationService {
 class _SecretRuns() implements SecretRunService {
   final List<String> withdrawn = [];
 
+  /// The sessions that received each secret, by id.
+  final Map<String, Set<String>> given = {};
+
+  @override
+  bool wasGiven({required String secretId, required String sessionId}) => given[secretId]?.contains(sessionId) ?? false;
+
   @override
   Future<void> withdrawDutyApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
 
@@ -4124,9 +4168,10 @@ class _Duties({required super.dao}) extends DutyRepository {
     required String agentId,
     required String? toAgentId,
     required DateTime now,
+    required DutySecretBinding Function(SesoriDuty duty) secretOf,
   }) async {
     if (reassignFailure case final failure?) throw failure;
-    return await super.reassign(agentId: agentId, toAgentId: toAgentId, now: now);
+    return await super.reassign(agentId: agentId, toAgentId: toAgentId, now: now, secretOf: secretOf);
   }
 
   @override

@@ -6,6 +6,8 @@ abstract interface class OutputRedactor() {
   /// the next output completes may start in it.
   ({String masked, String rest}) redactChunk({required String text});
 
-  /// [text], the output's last part, redacted whole.
-  String redactEnd({required String text});
+  /// [text], the output's last part, redacted whole; when [cut], as the
+  /// command was killed or its stream left open, without the end a value
+  /// could start in.
+  String redactEnd({required String text, required bool cut});
 }

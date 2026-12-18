@@ -942,7 +942,10 @@ void main() {
         ),
       );
       expect(inbox.pushTitles, [SecretRunService.approvalPushTitle]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, "todo-1");
+      expect(
+        (await duties.get(dutyId: duty.id))?.secretApproval,
+        isA<DutySecretApprovalWaiting>().having((approval) => approval.todoId, "todoId", "todo-1"),
+      );
 
       for (var minute = 1; minute <= DutyScriptService.failuresBeforeNotice + 1; minute++) {
         await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -955,7 +958,7 @@ void main() {
       await answer(todoId: "todo-1", decision: SesoriApprovalDecision.approve);
       expect(scripts.runs.single.environment["SESORI_SECRET"], key);
       expect(await work.itemsOf(sessionId: "seo"), hasLength(1));
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
       expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isFalse);
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -1006,7 +1009,7 @@ void main() {
       final denied = notices.sent.single;
       expect(denied.sessionId, "seo");
       expect(denied.notice.summary, "The user denied duty “Price watch” a run with its secret.");
-      expect((await duties.get(dutyId: duty.id))?.secretDenied, isTrue);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalDenied>());
 
       for (var minute = 1; minute <= DutyScriptService.failuresBeforeNotice + 1; minute++) {
         await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -1046,7 +1049,7 @@ void main() {
       await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
       await pumpEventQueue();
       expect(inbox.withdrawn, ["todo-1"]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(inbox.filed, hasLength(2));
@@ -1095,7 +1098,7 @@ void main() {
       );
       await pumpEventQueue();
       expect(inbox.withdrawn, ["todo-1"]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(inbox.filed, hasLength(2));
@@ -1129,15 +1132,38 @@ void main() {
         isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices"),
       );
       expect(inbox.withdrawn, ["todo-1"]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(
         inbox.filed.last.approval,
         isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices --eu"),
       );
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, "todo-2");
+      expect(
+        (await duties.get(dutyId: duty.id))?.secretApproval,
+        isA<DutySecretApprovalWaiting>().having((approval) => approval.todoId, "todoId", "todo-2"),
+      );
       expect(scripts.runs, isEmpty);
+    });
+
+    test("a secret always allowed while a run waits withdraws the To-do, and the next run goes ahead", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+      expect(inbox.filed, hasLength(1));
+
+      await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(inbox.filed, hasLength(1));
     });
 
     test("a denial holds even once the secret is always allowed", () async {
@@ -1193,7 +1219,7 @@ void main() {
       await secretRuns.remove(secretId: "sec-key");
       await pumpEventQueue();
       expect(inbox.withdrawn, ["todo-1"]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
       expect(notices.sent, isEmpty, reason: "no run_with_secret notice for a duty");
     });
 
@@ -1212,7 +1238,7 @@ void main() {
 
       await service.start();
       expect(inbox.withdrawn, ["todo-before-restart"]);
-      expect((await duties.get(dutyId: duty.id))?.secretTodoId, isNull);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
       expect(notices.sent, isEmpty);
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));

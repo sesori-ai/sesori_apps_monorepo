@@ -87,7 +87,7 @@ class DutyScriptService({
   Future<void> start() async {
     try {
       for (final duty in await _duties.waitingOnSecret()) {
-        if (duty.secretTodoId case final todoId?) {
+        if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) {
           try {
             await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The bridge restarted.");
             await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
@@ -198,11 +198,22 @@ class DutyScriptService({
           if (found == null) {
             return couldNotStart(error: _secrets.findLocked(id: secretId) == null ? secretGone : secretLocked);
           }
-          // The user's denial holds even once the secret is always allowed.
-          if (duty.secretDenied) return null;
-          if (!found.alwaysAllowed && !approved) {
-            await _ask(due: due, secret: found, folder: folder);
-            return null;
+          switch (duty.secretApproval) {
+            // The user's denial holds even once the secret is always allowed.
+            case DutySecretApprovalDenied():
+              return null;
+            case DutySecretApprovalWaiting() when !found.alwaysAllowed:
+              return null;
+            // The user always allows the secret since this run asked, so the
+            // question is moot: it leaves the inbox and the run goes ahead.
+            case DutySecretApprovalWaiting(:final todoId):
+              await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
+              await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The user now always allows the secret.");
+            case DutySecretApprovalNone() when !found.alwaysAllowed && !approved:
+              await _ask(due: due, secret: found, folder: folder);
+              return null;
+            case DutySecretApprovalNone():
+              break;
           }
           secret = found;
       }
@@ -233,11 +244,9 @@ class DutyScriptService({
     }
   }
 
-  /// Asks the user to approve one run of [due] with [secret], unless the
-  /// duty already waits for an answer: then the run is skipped quietly.
+  /// Asks the user to approve one run of [due] with [secret].
   Future<void> _ask({required DueScript due, required StoredSecret secret, required String folder}) async {
     final duty = due.duty;
-    if (duty.secretTodoId != null) return;
     final asked = await _secretRuns.askForDuty(
       owner: due.owner,
       secret: secret,

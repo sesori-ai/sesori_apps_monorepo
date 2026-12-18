@@ -508,20 +508,24 @@ active Hermes profile has no MCP servers of its own, because a session given one
   a scheduled duty, for a secret the owner's session did not receive, for a session-only (ephemeral) secret ("kept
   only until the bridge restarts") and while the secret store is locked. Only the id is stored (`sesori_duties`
   columns `secret_id`, `secret_todo_id`, `secret_denied`, schema 58). `update_duty` with `secret_id: "none"` takes it
-  away; turning the duty into a scheduled one drops it; a change of owner checks it again. `list_duties` shows
+  away; turning the duty into a scheduled one drops it; a change of owner checks it again: `update_duty` refuses an owner whose session did not receive it, and a
+  retirement or merge that hands the duty to such an owner clears its secret and tells the new owner after its turn
+  ("Duty “<name>” needs a new secret."). `list_duties` shows
   "runs with secret <id>". After the approve-everything check, each run checks the secret: removed fails the run as
   "Could not start: the secret is gone…", a locked store as "…the secret store is locked…", both counting toward
   the failure notice. When the user always allows the secret, the script runs with `SESORI_SECRET` (a key) or
   `SESORI_USERNAME`/`SESORI_PASSWORD` (a login) added to its `SESORI_DUTY_*` environment and the secret is marked
   used. Otherwise the run does not run: it files one secret-run approval To-do (the same card and push as
   `run_with_secret`; title "Duty “<name>”, runs every <interval>: run its script with “<secret>”", the details naming
-  the duty and its interval too). While it is open, due runs are skipped quietly: no second To-do, no failure.
+  the duty and its interval too). While it is open, due runs are skipped quietly: no second To-do, no failure; once the secret is always allowed
+  meanwhile, the next due run withdraws the To-do and runs.
   Approve runs that one run now with the secret, and the next due run asks again; Always allow saves the secret as
   always allowed, then runs, and later runs go straight through; Deny tells the owner's session once ("The user denied
   duty “<name>” a run with its secret.") and no run asks or runs until `update_duty` changes its script or secret,
   even once the secret is always allowed. An edit of the script, secret or owner (by `update_duty`, or a retirement or merge handing the duty on), deleting the duty, or such a change while the To-do is still being filed withdraws its
   waiting To-do. The script's output is redacted as it streams, before its output files, the fired output or the failure notice's
-  last lines get it (a value split across chunks or in an unterminated last line included): the secret shows as
+  last lines get it (a value split across chunks or in an unterminated last line included; a killed run's output also loses the end a
+  value could start in): the secret shows as
   `[secret hidden]` and is never written to disk, logged or stored. The user removing the secret withdraws a waiting To-do, and the duty stops waiting. A restart
   withdraws a duty's waiting To-do quietly before the `run_with_secret` ones; the duty asks again when next due.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner

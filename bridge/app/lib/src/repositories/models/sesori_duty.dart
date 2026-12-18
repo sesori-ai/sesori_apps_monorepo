@@ -34,16 +34,40 @@ final class const SesoriDuty({
   /// the id is stored. Null for no secret, and always for a scheduled duty.
   required final String? secretId,
 
-  /// The open To-do asking the user to approve a run with [secretId]; runs
-  /// that come due while it is open are skipped.
-  required final String? secretTodoId,
-
-  /// Whether the user denied a run with [secretId]: no run asks again until
-  /// the script or the secret changes.
-  required final bool secretDenied,
+  /// Where the user stands on runs with [secretId] while it is not always
+  /// allowed.
+  required final DutySecretApproval secretApproval,
   required final DateTime createdAt,
   required final DateTime updatedAt,
-});
+}) {
+  /// This duty given to the agent [ownerAgentId], or with null to its
+  /// profile's orchestrator, with the secret binding [secret], edited at
+  /// [updatedAt].
+  SesoriDuty handedTo({
+    required String? ownerAgentId,
+    required DutySecretBinding secret,
+    required DateTime updatedAt,
+  }) => SesoriDuty(
+    id: id,
+    profileId: profileId,
+    ownerAgentId: ownerAgentId,
+    name: name,
+    category: category,
+    projects: projects,
+    cadence: cadence,
+    template: template,
+    enabled: enabled,
+    nextDueAt: nextDueAt,
+    needsReassignment: needsReassignment,
+    secretId: secret.secretId,
+    secretApproval: secret.approval,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
+}
+
+/// A duty's secret and where the user stands on runs with it.
+typedef DutySecretBinding = ({String? secretId, DutySecretApproval approval});
 
 /// When a duty fires. Rows saved while `scheduled` was the only kind carry no
 /// `kind`, hence the fallback.
@@ -59,6 +83,20 @@ sealed class DutyCadence with _$DutyCadence {
 
   factory fromJson(Map<String, dynamic> json) => _$DutyCadenceFromJson(json);
 }
+
+/// Where the user stands on a script duty's runs with its secret.
+sealed class const DutySecretApproval();
+
+/// Nothing is asked: the next run that needs the user's approval asks.
+final class const DutySecretApprovalNone() extends DutySecretApproval;
+
+/// The approval To-do [todoId] is open; runs that come due meanwhile are
+/// skipped.
+final class const DutySecretApprovalWaiting({required final String todoId}) extends DutySecretApproval;
+
+/// The user denied a run: none asks or runs until the script or the secret
+/// changes.
+final class const DutySecretApprovalDenied() extends DutySecretApproval;
 
 /// The work item each fire of a duty adds.
 @Freezed(fromJson: true, toJson: true)

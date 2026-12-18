@@ -1426,7 +1426,7 @@ class SesoriAgentService({
     // One transaction, so a restart never leaves duties on a retired agent,
     // and both agents are read inside it, so a retirement or move meanwhile
     // is seen.
-    final (duties, dutiesTo, waitingTodoIds) = await _duties
+    final (duties, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId) = await _duties
         .transaction(
           action: () async {
             final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
@@ -1442,15 +1442,44 @@ class SesoriAgentService({
               }
             }
             await _agents.retire(agentId: agent.id);
+            final newOwnerSessionId =
+                dutiesTo?.sessionId ?? (await _agents.orchestratorOf(profileId: agent.profileId))?.sessionId;
+            // A duty keeps its secret only when its new owner's session
+            // received it.
+            bool keepsSecret({required SesoriDuty duty}) => switch ((duty.secretId, newOwnerSessionId)) {
+              (null, _) => true,
+              (final secretId?, final sessionId?) => _secretRuns.wasGiven(secretId: secretId, sessionId: sessionId),
+              (_?, null) => false,
+            };
+            final owned = await _duties.ownedBy(agentId: agent.id);
             // Asked for the retired owner; the new one is asked again.
             final waitingTodoIds = [
-              for (final duty in await _duties.waitingOnSecretTodo())
-                if (duty.ownerAgentId == agent.id) ?duty.secretTodoId,
+              for (final duty in owned)
+                if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) todoId,
             ];
+            final duties = await _duties.reassign(
+              agentId: agent.id,
+              toAgentId: dutiesTo?.id,
+              now: _clock.now(),
+              secretOf: (duty) => keepsSecret(duty: duty)
+                  ? (
+                      secretId: duty.secretId,
+                      approval: switch (duty.secretApproval) {
+                        DutySecretApprovalDenied() => const DutySecretApprovalDenied(),
+                        DutySecretApprovalWaiting() || DutySecretApprovalNone() => const DutySecretApprovalNone(),
+                      },
+                    )
+                  : (secretId: null, approval: const DutySecretApprovalNone()),
+            );
             return (
-              await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
+              duties,
               dutiesTo,
               waitingTodoIds,
+              [
+                for (final duty in owned)
+                  if (!keepsSecret(duty: duty)) duty,
+              ],
+              newOwnerSessionId,
             );
           },
         )
@@ -1466,6 +1495,11 @@ class SesoriAgentService({
         Log.w("Withdrawing approval To-do $todoId of a duty of retired agent ${agent.id} failed", error, stackTrace);
       }
     }
+    if (newOwnerSessionId != null) {
+      for (final duty in secretsLost) {
+        unawaited(_tellSecretLost(sessionId: newOwnerSessionId, duty: duty));
+      }
+    }
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");
@@ -1475,6 +1509,28 @@ class SesoriAgentService({
       dutiesOwner: dutiesTo,
       openWork: await _work.openItemsOf(member: agent),
     );
+  }
+
+  /// Tells the session [sessionId] after its turn that [duty] came to it
+  /// without its secret, which the session never received. Never throws.
+  Future<void> _tellSecretLost({required String sessionId, required SesoriDuty duty}) async {
+    try {
+      await _notices.deliver(
+        sessionId: sessionId,
+        timing: SessionNoticeTiming.afterTurn,
+        build: () => SessionNotice(
+          summary: "Duty “${duty.name}” needs a new secret.",
+          guidance:
+              "Duty “${duty.name}” (id: ${duty.id}) came to you without its secret, as your session never received "
+              "it; get the secret on a secret question and give it to the duty with update_duty secret_id.",
+          reference: null,
+          detail: null,
+        ),
+        onSent: null,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Telling session $sessionId that duty ${duty.id} lost its secret failed", error, stackTrace);
+    }
   }
 
   /// Stops [agent]'s running turn the way Stop does, sub-agents included, and

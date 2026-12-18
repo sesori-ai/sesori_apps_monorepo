@@ -282,6 +282,14 @@ class SecretRunService({
     return (todoId: todo.id, decision: run.decision.future);
   }
 
+  /// Whether the session [sessionId] received the secret [secretId], usable
+  /// or kept locked on this start.
+  bool wasGiven({required String secretId, required String sessionId}) {
+    final receivers =
+        _secrets.find(id: secretId)?.receiverSessionIds ?? _secrets.findLocked(id: secretId)?.receiverSessionIds;
+    return receivers?.contains(sessionId) ?? false;
+  }
+
   /// Withdraws the approval To-do [todoId] a script duty asked for, for
   /// [reason]: a restart took its waiting run, or the duty was edited or
   /// deleted. Its waiting run, if any, hears it was withdrawn. Nothing

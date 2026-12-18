@@ -120,6 +120,23 @@ void main() {
       }
     });
 
+    test("a command killed partway through a value leaves none of it in the text or the file", () async {
+      final result = await run(
+        command: "printf 'begin Split-Secr'; exec sleep 30",
+        timeout: const Duration(milliseconds: 500),
+        redactor: redactor,
+      );
+
+      switch (result) {
+        case ScheduledCommandTimedOut(:final stdout):
+          expect(stdout.text, isNot(contains("Split")));
+          expect(stdout.lastLines.join(), isNot(contains("Split")));
+          expect(File(stdout.path ?? fail("stdout was not saved")).readAsStringSync(), isNot(contains("Split")));
+        case final other:
+          fail("ran as $other");
+      }
+    });
+
     test("a value in an unterminated last line is hidden in the text, the last lines and the file", () async {
       final result = await run(command: "printf 'line\\nlast $secret' >&2", redactor: redactor);
 

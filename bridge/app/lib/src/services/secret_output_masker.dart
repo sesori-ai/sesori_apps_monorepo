@@ -218,5 +218,6 @@ final class const SecretOutputRedactor({required final SecretValue _value}) impl
       _masker.maskStreaming(text: text, value: _value);
 
   @override
-  String redactEnd({required String text}) => _masker.mask(text: text, value: _value);
+  String redactEnd({required String text, required bool cut}) =>
+      cut ? _masker.maskCut(text: text, value: _value) : _masker.mask(text: text, value: _value);
 }
