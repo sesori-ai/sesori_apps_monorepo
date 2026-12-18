@@ -1057,7 +1057,8 @@ class SesoriAgentService({
       if (release == PluginSessionRelease.kept) {
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.processKept);
       }
-      return await _sessions.setAccount(
+      final updated =
+          await _sessions.setAccount(
             sessionId: agent.sessionId,
             accountId: accountId,
             alongside: agent.role == SesoriAgentRole.orchestrator
@@ -1065,6 +1066,9 @@ class SesoriAgentService({
                 : null,
           ) ??
           (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
+      // Settings and the agent page on other devices show the account too.
+      _sessionMutations.accountUpdated(session: updated);
+      return updated;
     } finally {
       _moving.remove(agentId);
     }

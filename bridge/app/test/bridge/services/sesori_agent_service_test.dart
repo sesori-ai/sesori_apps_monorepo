@@ -585,10 +585,22 @@ void main() {
     test("switching the orchestrator also keeps the account for its profile", () async {
       final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a");
       if (orchestrator == null) fail("profile A has no orchestrator");
+      final announced = <LocalSessionMutation>[];
+      final subscription = mutations.mutations.listen(announced.add);
+      addTearDown(subscription.cancel);
 
       expect((await post(agentId: orchestrator.id, accountId: "work")).status, 200);
       expect(await accountOf(sessionId: "orchestrator-a"), "work");
       expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, "work");
+      // Other devices showing Sesori follow the account.
+      await pumpEventQueue();
+      expect(
+        [
+          for (final mutation in announced)
+            if (mutation is SessionAccountUpdated) (mutation.session.id, mutation.session.accountId),
+        ],
+        [("orchestrator-a", "work")],
+      );
       expect((await profiles.profileById(id: profileB))?.orchestratorAccountId, isNull);
 
       expect((await post(agentId: orchestrator.id, accountId: null)).status, 200);

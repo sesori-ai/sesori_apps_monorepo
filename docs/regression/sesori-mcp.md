@@ -529,8 +529,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open; desktop Settings
   shows it, with only its "Sesori's AI" row, at the top of General. "Sesori's AI" reads `Claude Code · opus-5.5 · High`
-  (plus `· <account>` on an added account) from the orchestrator's session, and its model follows
-  `session.prompt_defaults_changed`. A tap opens the shared AI sheet for Sesori: a model, effort or account pick applies
+  (plus `· <account>` on an added account) from the orchestrator's session. Its model follows
+  `session.prompt_defaults_changed` and its account the `session.updated` an account switch now sends, for Sesori's
+  session only. A tap opens the shared AI sheet for Sesori: a model, effort or account pick applies
   from the next turn through `POST /agents/:id/model` and `/account`, and a switch to another harness goes through
   `POST /agents/:id/harness`, then reloads `GET /sesori`, and the row follows Sesori's new chat. After an orchestrator
   move the bridge sends `sesori.profiles.changed`, so every other surface reloads too. A bridge whose `GET /sesori` lacks

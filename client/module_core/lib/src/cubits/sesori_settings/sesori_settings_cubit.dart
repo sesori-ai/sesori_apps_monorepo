@@ -45,7 +45,7 @@ class SesoriSettingsCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<CheckInSettings> _savedCheckInsSubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
-  late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
+  late final StreamSubscription<SseEvent> _sessionEventsSubscription;
 
   /// The computer and profile shown, or null while no profile is open.
   String? _bridgeId;
@@ -95,7 +95,7 @@ class SesoriSettingsCubit({
         .skip(1)
         .where((status) => status is ConnectionConnected)
         .listen((_) => unawaited(refresh()));
-    _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
+    _sessionEventsSubscription = _connectionService.events.listen(_onSessionEvent);
   }
 
   /// Loads Sesori's AI, the check-ins, agents and skills again.
@@ -405,9 +405,22 @@ class SesoriSettingsCubit({
     );
   }
 
-  void _onPromptDefaults(SseEvent event) {
-    if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)) {
-      _modelChanged(sessionId: sessionID, model: promptDefaults.model);
+  /// Follows changes made to Sesori's chat elsewhere, such as in its
+  /// composer or on another device. Other chats' changes are not Sesori's.
+  void _onSessionEvent(SseEvent event) {
+    final sesoriSessionId = _profile?.orchestrator?.sessionId;
+    if (sesoriSessionId == null) return;
+    switch (event.data) {
+      case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
+          when sessionID == sesoriSessionId:
+        _modelChanged(sessionId: sessionID, model: promptDefaults.model);
+      case SesoriSessionUpdated(:final info) when info.id == sesoriSessionId:
+        _updateAi(
+          sessionId: info.id,
+          update: (ai) => ai.copyWith(accountId: info.accountId),
+        );
+      default:
+        return;
     }
   }
 
@@ -435,7 +448,7 @@ class SesoriSettingsCubit({
     await _computerSubscription.cancel();
     await _savedCheckInsSubscription.cancel();
     await _statusSubscription.cancel();
-    await _promptDefaultsSubscription.cancel();
+    await _sessionEventsSubscription.cancel();
     await super.close();
   }
 

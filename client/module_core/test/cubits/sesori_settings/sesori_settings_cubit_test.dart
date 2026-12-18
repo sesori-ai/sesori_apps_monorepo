@@ -301,6 +301,15 @@ void main() {
           ),
         ),
       );
+      // Another chat's change, which arrives last, is not Sesori's.
+      events.add(
+        SseEvent(
+          data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+            sessionID: "other-chat",
+            promptDefaults: SessionPromptDefaults(agent: null, model: opus, fastMode: false),
+          ),
+        ),
+      );
       await pumpEventQueue();
       read.complete(
         ApiResponse.success(
@@ -313,6 +322,31 @@ void main() {
       await pumpEventQueue();
 
       expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
+    });
+
+    test("follows an account set for Sesori's chat elsewhere, and not another chat's", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      events.add(
+        SseEvent(
+          data: SesoriSseEvent.sessionUpdated(
+            info: testSession(id: "other-chat", pluginId: "claude").copyWith(accountId: "personal"),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.accountId, isNull);
+
+      events.add(
+        SseEvent(
+          data: SesoriSseEvent.sessionUpdated(
+            info: testSession(id: "sesori-session", pluginId: "claude").copyWith(accountId: "work"),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.accountId, "work");
     });
 
     test("a save that answers after Sesori moved leaves its new chat alone", () async {
