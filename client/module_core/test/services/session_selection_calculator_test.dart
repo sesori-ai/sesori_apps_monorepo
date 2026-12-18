@@ -169,7 +169,7 @@ void main() {
       ),
     ];
 
-    test("takes the first provider with a model, at the first variant candidate it offers", () {
+    test("takes the reported default, at the first variant candidate it offers", () {
       expect(
         _calculator.catalogDefault(providers: providers, variantCandidates: ["xhigh", "high"]),
         const AgentModel(providerID: "anthropic", modelID: "opus", variant: "high"),
@@ -185,6 +185,49 @@ void main() {
 
     test("is null when no provider has a model", () {
       expect(_calculator.catalogDefault(providers: [providers.first], variantCandidates: const []), isNull);
+    });
+
+    final hosted = _provider(
+      id: "opencode",
+      models: {"free": _model(id: "free", providerID: "opencode")},
+    );
+
+    test("a configured default on a later provider wins over the first provider's model", () {
+      final configured = _provider(
+        id: "router",
+        defaultModelID: "test-oai",
+        models: {
+          "other": _model(id: "other", providerID: "router"),
+          "test-oai": _model(id: "test-oai", providerID: "router"),
+        },
+      );
+      expect(
+        _calculator.catalogDefault(providers: [hosted, configured], variantCandidates: const []),
+        const AgentModel(providerID: "router", modelID: "test-oai", variant: null),
+      );
+    });
+
+    test("with no default reported, the first provider's model is used", () {
+      final unflagged = _provider(
+        id: "router",
+        models: {"test-oai": _model(id: "test-oai", providerID: "router")},
+      );
+      expect(
+        _calculator.catalogDefault(providers: [hosted, unflagged], variantCandidates: const []),
+        const AgentModel(providerID: "opencode", modelID: "free", variant: null),
+      );
+    });
+
+    test("an unavailable reported default does not win", () {
+      final retired = _provider(
+        id: "router",
+        defaultModelID: "test-oai",
+        models: {"test-oai": _model(id: "test-oai", providerID: "router", isAvailable: false)},
+      );
+      expect(
+        _calculator.catalogDefault(providers: [hosted, retired], variantCandidates: const []),
+        const AgentModel(providerID: "opencode", modelID: "free", variant: null),
+      );
     });
   });
 

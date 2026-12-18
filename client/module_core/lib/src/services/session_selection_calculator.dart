@@ -122,9 +122,19 @@ class const SessionSelectionCalculator() extends SessionOptionsCatalogCalculator
     );
   }
 
-  /// Walks every provider: the first may be misconfigured or fully deprecated
-  /// and therefore have no selectable model.
+  /// The model a provider reports as the backend's default wins, wherever that
+  /// provider is listed: OpenCode, for one, flags its configured default on the
+  /// configured model's provider, which is rarely the first one listed.
+  ///
+  /// Without a reported default, walks every provider: the first may be
+  /// misconfigured or fully deprecated and therefore have no selectable model.
   AgentModel? _catalogDefault({required List<ProviderInfo> providers}) {
+    for (final provider in providers) {
+      final reported = provider.models[provider.defaultModelID];
+      if (reported != null && reported.isAvailable) {
+        return AgentModel(providerID: provider.id, modelID: reported.id, variant: null);
+      }
+    }
     for (final provider in providers) {
       final picked = _defaultModelSelector.pickFromProvider(
         models: provider.models,
