@@ -57,6 +57,7 @@ export "src/foundation/platform/launch_at_login.dart";
 export "src/foundation/platform/sparkle_update_engine.dart";
 export "src/foundation/platform/system_tray.dart";
 export "src/foundation/platform/window_host.dart";
+export "src/orchestration/desktop_bridge_crash_report_orchestrator.dart";
 export "src/orchestration/desktop_bridge_takeover_orchestrator.dart";
 export "src/orchestration/desktop_computer_target_orchestrator.dart";
 export "src/orchestration/desktop_exit_orchestrator.dart";

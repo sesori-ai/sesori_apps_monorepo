@@ -54,6 +54,8 @@ import 'package:sesori_desktop_core/src/foundation/platform/sparkle_update_engin
     as _i1069;
 import 'package:sesori_desktop_core/src/foundation/platform/window_host.dart'
     as _i732;
+import 'package:sesori_desktop_core/src/orchestration/desktop_bridge_crash_report_orchestrator.dart'
+    as _i932;
 import 'package:sesori_desktop_core/src/orchestration/desktop_bridge_takeover_orchestrator.dart'
     as _i850;
 import 'package:sesori_desktop_core/src/orchestration/desktop_computer_target_orchestrator.dart'
@@ -307,6 +309,17 @@ extension GetItInjectableX on _i174.GetIt {
         promptTracker: gh<_i686.BridgePromptTracker>(),
       ),
     );
+    gh.lazySingleton<_i765.BridgeProcessService>(
+      () => _i765.BridgeProcessService(
+        repository: gh<_i209.BridgeProcessRepository>(),
+        logTracker: gh<_i866.BridgeProcessLogTracker>(),
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+        controlChannelServer: gh<_i464.ControlChannelServer>(),
+        authSession: gh<_i948.AuthSession>(),
+        executablePathResolver: gh<_i962.BridgeExecutablePathResolver>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i21.ControlMessageDispatcher>(
       () => _i21.ControlMessageDispatcher(
         server: gh<_i464.ControlChannelServer>(),
@@ -319,17 +332,18 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i765.BridgeProcessService>(
-      () => _i765.BridgeProcessService(
-        repository: gh<_i209.BridgeProcessRepository>(),
-        logTracker: gh<_i866.BridgeProcessLogTracker>(),
+    gh.lazySingleton<_i165.DesktopLogoutOrchestrator>(
+      () => _i165.DesktopLogoutOrchestrator(
+        processService: gh<_i765.BridgeProcessService>(),
+        controlCommandService: gh<_i175.ControlCommandService>(),
+        instanceService: gh<_i494.DesktopInstanceService>(),
+        bridgeRepository: gh<_i948.BridgeRepository>(),
         statusTracker: gh<_i227.BridgeStatusTracker>(),
-        controlChannelServer: gh<_i464.ControlChannelServer>(),
+        logoutTracker: gh<_i786.DesktopLogoutTracker>(),
+        productAnalyticsService: gh<_i948.ProductAnalyticsService>(),
+        attentionService: gh<_i404.DesktopAttentionService>(),
         authSession: gh<_i948.AuthSession>(),
-        executablePathResolver: gh<_i962.BridgeExecutablePathResolver>(),
-        crashReportService: gh<_i499.BridgeCrashReportService>(),
       ),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i240.DesktopExitOrchestrator>(
       () => _i240.DesktopExitOrchestrator(
@@ -356,6 +370,13 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i932.DesktopBridgeCrashReportOrchestrator>(
+      () => _i932.DesktopBridgeCrashReportOrchestrator(
+        processService: gh<_i765.BridgeProcessService>(),
+        crashReportService: gh<_i499.BridgeCrashReportService>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i850.DesktopBridgeTakeoverOrchestrator>(
       () => _i850.DesktopBridgeTakeoverOrchestrator(
         processService: gh<_i765.BridgeProcessService>(),
@@ -364,19 +385,6 @@ extension GetItInjectableX on _i174.GetIt {
         promptTracker: gh<_i686.BridgePromptTracker>(),
         statusTracker: gh<_i227.BridgeStatusTracker>(),
         logoutTracker: gh<_i786.DesktopLogoutTracker>(),
-      ),
-    );
-    gh.lazySingleton<_i165.DesktopLogoutOrchestrator>(
-      () => _i165.DesktopLogoutOrchestrator(
-        processService: gh<_i765.BridgeProcessService>(),
-        controlCommandService: gh<_i175.ControlCommandService>(),
-        instanceService: gh<_i494.DesktopInstanceService>(),
-        bridgeRepository: gh<_i948.BridgeRepository>(),
-        statusTracker: gh<_i227.BridgeStatusTracker>(),
-        logoutTracker: gh<_i786.DesktopLogoutTracker>(),
-        productAnalyticsService: gh<_i948.ProductAnalyticsService>(),
-        attentionService: gh<_i404.DesktopAttentionService>(),
-        authSession: gh<_i948.AuthSession>(),
       ),
     );
     return this;

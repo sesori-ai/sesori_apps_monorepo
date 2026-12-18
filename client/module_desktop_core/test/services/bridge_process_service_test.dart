@@ -22,7 +22,6 @@ void main() {
     late _FakeBridgeExecutablePathResolver executablePathResolver;
     late DateTime now;
     late List<String> warnings;
-    late _CountingCrashReportService crashReportService;
     late BridgeProcessService service;
 
     setUp(() {
@@ -35,7 +34,6 @@ void main() {
       executablePathResolver = _FakeBridgeExecutablePathResolver(path: "/repo/bridge");
       now = DateTime.utc(2026, 8, 28);
       warnings = <String>[];
-      crashReportService = _CountingCrashReportService();
       service = BridgeProcessService.forTesting(
         repository: repository,
         logTracker: logTracker,
@@ -43,7 +41,6 @@ void main() {
         controlChannelServer: controlServer,
         authSession: authSession,
         executablePathResolver: executablePathResolver,
-        crashReportService: crashReportService,
         crashBackoffDelays: const <Duration>[Duration(hours: 1)],
         stableRuntime: const Duration(minutes: 5),
         now: () => now,
@@ -67,7 +64,6 @@ void main() {
         controlChannelServer: controlServer,
         authSession: authSession,
         executablePathResolver: executablePathResolver,
-        crashReportService: crashReportService,
         crashBackoffDelays: crashBackoffDelays,
         stableRuntime: stableRuntime,
         now: () => now,
@@ -199,16 +195,6 @@ void main() {
             .having((state) => state.crashCount, "crashCount", 1)
             .having((state) => state.delay, "delay", const Duration(hours: 1)),
       );
-    });
-
-    test("every bridge exit checks for a crash record once", () async {
-      authSession.state = _authenticatedState;
-      await service.start();
-
-      repository.emitExit(exitCode: 255, expected: false);
-      await pumpEventQueue();
-
-      expect(crashReportService.checks, 1);
     });
 
     test("environment resolution failure is cleaned up and permits retry", () async {
@@ -752,7 +738,6 @@ void main() {
       controlChannelServer: server,
       authSession: authSession,
       executablePathResolver: _FakeBridgeExecutablePathResolver(path: "/repo/bridge"),
-      crashReportService: _CountingCrashReportService(),
       crashBackoffDelays: const <Duration>[Duration(hours: 1)],
       stableRuntime: const Duration(minutes: 5),
       now: DateTime.now,
@@ -1074,13 +1059,4 @@ class _FakeAuthTokenProvider() implements AuthTokenProvider {
     Duration minTtl = const Duration(seconds: 30),
     bool forceRefresh = false,
   }) async => "fresh-token";
-}
-
-class _CountingCrashReportService() implements BridgeCrashReportService {
-  int checks = 0;
-
-  @override
-  Future<void> reportPendingCrash() async {
-    checks++;
-  }
 }

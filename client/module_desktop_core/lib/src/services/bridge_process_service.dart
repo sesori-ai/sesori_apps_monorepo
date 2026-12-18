@@ -12,7 +12,6 @@ import "../foundation/platform/bridge_executable_path_resolver.dart";
 import "../repositories/bridge_process_repository.dart";
 import "../trackers/bridge_process_log_tracker.dart";
 import "../trackers/bridge_status_tracker.dart";
-import "bridge_crash_report_service.dart";
 import "bridge_process_state.dart";
 
 /// Reports a lifecycle warning without coupling tests to the global logger.
@@ -58,7 +57,6 @@ class BridgeProcessService.forTesting({
   required final ControlChannelServer _controlChannelServer,
   required final AuthSession _authSession,
   required final BridgeExecutablePathResolver _executablePathResolver,
-  required final BridgeCrashReportService _crashReportService,
   required final List<Duration> _crashBackoffDelays,
   required final Duration _stableRuntime,
   required final DateTime Function() _now,
@@ -71,7 +69,6 @@ class BridgeProcessService.forTesting({
     required ControlChannelServer controlChannelServer,
     required AuthSession authSession,
     required BridgeExecutablePathResolver executablePathResolver,
-    required BridgeCrashReportService crashReportService,
   }) : this.forTesting(
          repository: repository,
          logTracker: logTracker,
@@ -79,7 +76,6 @@ class BridgeProcessService.forTesting({
          controlChannelServer: controlChannelServer,
          authSession: authSession,
          executablePathResolver: executablePathResolver,
-         crashReportService: crashReportService,
          crashBackoffDelays: defaultCrashBackoffDelays,
          stableRuntime: defaultStableRuntime,
          now: DateTime.now,
@@ -434,9 +430,6 @@ class BridgeProcessService.forTesting({
   }
 
   void _onExit(BridgeProcessExit exit) {
-    // A crashed bridge leaves a record before it exits; any other exit leaves
-    // none, so checking on every exit needs no crash classification here.
-    unawaited(_crashReportService.reportPendingCrash());
     if (_activePid != exit.pid) {
       if (_activePid == null && state is BridgeProcessStarting) {
         _pendingStartupExit = exit;
