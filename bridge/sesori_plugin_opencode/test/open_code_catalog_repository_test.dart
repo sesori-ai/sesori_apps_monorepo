@@ -6,6 +6,7 @@ import "package:opencode_plugin/src/message_part_mapper.dart";
 import "package:opencode_plugin/src/plugin_model_mapper.dart";
 import "package:opencode_plugin/src/repositories/open_code_catalog_repository.dart";
 import "package:opencode_plugin/src/repositories/open_code_catalog_snapshot_mapper.dart";
+import "package:opencode_plugin/src/repositories/open_code_transcript_summary_repository.dart";
 import "package:opencode_plugin/src/runtime/open_code_plugin_descriptor.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -203,6 +204,22 @@ void main() {
         projects.singleWhere((family) => family.project.directory == "${temporaryDirectory.path}/standalone").sessions,
         hasLength(1),
       );
+    });
+
+    test("leaves out the folder transcript summaries run in", () async {
+      final database = sqlite3.open(databasePath);
+      _createSchema(database: database);
+      _insertProject(database: database, id: "real", worktree: "${temporaryDirectory.path}/repo");
+      _insertProject(database: database, id: "summary", worktree: OpenCodeTranscriptSummaryRepository.summaryDirectory);
+      database.close();
+
+      final result = await _repository().read(
+        environment: {"OPENCODE_DB": databasePath, "HOME": temporaryDirectory.path},
+        cancellation: const _NeverCancelled(),
+      );
+
+      final projects = (result as PluginCatalogSnapshotAvailable).snapshot.projects;
+      expect(projects.map((family) => family.project.directory), ["${temporaryDirectory.path}/repo"]);
     });
 
     test("retains non-global roots outside aliases with descendants and timestamps", () async {

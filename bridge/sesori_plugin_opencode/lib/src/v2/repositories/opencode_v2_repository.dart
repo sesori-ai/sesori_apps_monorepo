@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart" as shared;
 
 import "../../models/open_code_mcp_login_challenge.dart";
 import "../../opencode_message_id.dart";
+import "../../repositories/open_code_transcript_summary_repository.dart";
 import "../api/opencode_v2_api.dart";
 import "../models/openapi/connection_info.g.dart";
 import "../models/openapi/form_info.g.dart";
@@ -183,10 +184,12 @@ class OpenCodeV2Repository({
     );
     return [
       for (final project in projects)
-        _modelMapper.mapProject(
-          project: project,
-          activity: _activity(sessions: sessions.where((session) => session.projectID == project.id).toList()),
-        ),
+        // The folder transcript summaries run in is no project of the user's.
+        if (!OpenCodeTranscriptSummaryRepository.isSummaryDirectory(path: project.canonical))
+          _modelMapper.mapProject(
+            project: project,
+            activity: _activity(sessions: sessions.where((session) => session.projectID == project.id).toList()),
+          ),
     ];
   }
 

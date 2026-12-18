@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:opencode_plugin/src/repositories/open_code_transcript_summary_repository.dart";
 import "package:opencode_plugin/src/v2/api/opencode_v2_api.dart";
 import "package:opencode_plugin/src/v2/models/openapi/agent_info.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/command_info.g.dart";
@@ -28,6 +29,7 @@ import "package:opencode_plugin/src/v2/models/v2_request_bodies.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonCastMap, jsonDecodeMap;
 import "package:test/test.dart";
@@ -80,6 +82,21 @@ void main() {
     expect(activity.updatedAt, 40);
     expect(projects.last.activity, isNull);
     expect(api.rootQueries, <String?>[null]);
+  });
+
+  test("leaves out the folder transcript summaries run in", () async {
+    api.projects = [
+      api.project,
+      api.project.copyWith(id: "summary", canonical: OpenCodeTranscriptSummaryRepository.summaryDirectory),
+      api.project.copyWith(
+        id: "summary-resolved",
+        canonical: p.join(Directory.systemTemp.resolveSymbolicLinksSync(), "sesori-summary"),
+      ),
+    ];
+
+    final projects = await repository.getProjects();
+
+    expect(projects.map((project) => project.id), [directory]);
   });
 
   test("keeps opened worktree directory separate from canonical project identity", () async {

@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io" as io;
 import "dart:math";
 
+import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../models/open_code_run_event_dto.dart";
@@ -21,6 +22,22 @@ class OpenCodeTranscriptSummaryRepository({
   static const _operation = "summarizeTranscript";
   static const _killGrace = Duration(seconds: 5);
   static const _deleteTimeout = Duration(seconds: 15);
+
+  /// The one folder every summary runs in. OpenCode keeps a project for each
+  /// folder it ran in, so the project lists leave this one out
+  /// ([isSummaryDirectory]).
+  static String get summaryDirectory => p.join(io.Directory.systemTemp.path, "sesori-summary");
+
+  /// Whether [path] is [summaryDirectory], as given or as OpenCode records it,
+  /// with symbolic links resolved (`/tmp` is `/private/tmp` on macOS).
+  static bool isSummaryDirectory({required String path}) {
+    if (p.equals(path, summaryDirectory)) return true;
+    try {
+      return p.equals(path, p.join(io.Directory.systemTemp.resolveSymbolicLinksSync(), "sesori-summary"));
+    } on io.FileSystemException {
+      return false;
+    }
+  }
 
   /// Verified live on OpenCode 2.5.1: with no message argument the prompt is
   /// read from stdin, `--standalone` keeps the run off the shared background
@@ -68,10 +85,7 @@ class OpenCodeTranscriptSummaryRepository({
       "OPENCODE_CONFIG_CONTENT": configContent,
     };
     final sessionId = _newSessionId();
-    // One folder for every run: OpenCode may keep a project for each folder it
-    // ran in, so a fresh one per run could pile up in the project list.
-    final directory = await io.Directory("${io.Directory.systemTemp.path}${io.Platform.pathSeparator}sesori-summary")
-        .create(recursive: true);
+    final directory = await io.Directory(summaryDirectory).create(recursive: true);
     final lines = <String>[];
     try {
       final code = await _run(
