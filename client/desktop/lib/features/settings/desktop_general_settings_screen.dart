@@ -16,6 +16,8 @@ import "desktop_update_section.dart";
 class const DesktopGeneralSettingsScreen({
   super.key,
   required final VoidCallback onReportIssue,
+  required final VoidCallback onOpenCheckIns,
+  required final VoidCallback onOpenSkills,
 
   /// The AI state and write queue of agent `agentId`, shared with its page.
   required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
@@ -53,11 +55,10 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
           sliver: SliverMainAxisGroup(
             slivers: [
               // Spaced on its own, so it leaves no gap while no profile is open.
-              // Check-ins and Skills join it once desktop hosts their pages.
               SliverToBoxAdapter(
                 child: SesoriSettingsSection(
-                  onOpenCheckIns: null,
-                  onOpenSkills: null,
+                  onOpenCheckIns: widget.onOpenCheckIns,
+                  onOpenSkills: widget.onOpenSkills,
                   aiWritesOf: widget.aiWritesOf,
                   loadModels: widget.loadModels,
                 ),

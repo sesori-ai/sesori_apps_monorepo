@@ -14,6 +14,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
+import "../../core/external_link.dart";
 import "desktop_attention_preference_section.dart";
 import "desktop_general_settings_screen.dart";
 import "desktop_harnesses_settings_screen.dart";
@@ -31,6 +32,13 @@ enum _BridgeSubpage() {
   harnesses,
   computers,
   secrets,
+}
+
+/// A page the General tab pushes over its own settings page.
+enum _GeneralSubpage() {
+  reportIssue,
+  checkIns,
+  skills,
 }
 
 /// Root presentation, not a product route: the underlying session stays mounted.
@@ -167,9 +175,13 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   /// Picking any tab, including the Bridge tab again, leaves it.
   late _BridgeSubpage? _bridgeSubpage = widget.initialBridgeSubpage;
 
-  /// Whether the General tab shows the issue report editor over its own page.
+  /// The page the General tab shows over its own, or null for its own page.
   /// Picking any tab leaves it, like [_bridgeSubpage].
-  bool _reportingIssue = false;
+  _GeneralSubpage? _generalSubpage;
+
+  /// The agent page shown over Check-ins or Skills, or null for none. Leaves
+  /// with [_generalSubpage].
+  SesoriAgentSummary? _generalAgent;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +289,8 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                           onPressed: () => setState(() {
                                             _tab = tab;
                                             _bridgeSubpage = null;
-                                            _reportingIssue = false;
+                                            _generalSubpage = null;
+                                            _generalAgent = null;
                                           }),
                                         ),
                                     ],
@@ -291,7 +304,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                   KeyedSubtree(key: ValueKey(_tab), child: _page()),
                                   // The page's name, at one height on every tab, with the page
                                   // scrolling beneath it. A pushed page brings its own bar.
-                                  if (_bridgeSubpage == null && !_reportingIssue)
+                                  if (_bridgeSubpage == null && _generalSubpage == null)
                                     PositionedDirectional(
                                       start: 0,
                                       end: 0,
@@ -364,8 +377,14 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
 
   Widget _page() => switch (_tab) {
     DesktopSettingsTab.general => _DesktopGeneralSettingsTab(
-      reportingIssue: _reportingIssue,
-      onShowReportIssue: ({required show}) => setState(() => _reportingIssue = show),
+      onClose: widget.onClose,
+      subpage: _generalSubpage,
+      agent: _generalAgent,
+      onShowSubpage: ({required subpage}) => setState(() {
+        _generalSubpage = subpage;
+        _generalAgent = null;
+      }),
+      onShowAgent: ({required agent}) => setState(() => _generalAgent = agent),
     ),
     DesktopSettingsTab.bridge => MultiBlocProvider(
       providers: [
@@ -466,55 +485,133 @@ class const _SettingsTabRow({
   }
 }
 
-/// The General tab: its settings page, with the issue report editor pushed
-/// over it from the Support section's Report an issue row.
+/// The General tab: its settings page, with the issue report editor, Check-ins
+/// or Skills pushed over it from their rows, and an agent's page over Check-ins
+/// or Skills from its row there.
 class const _DesktopGeneralSettingsTab({
-  required final bool reportingIssue,
-  required final void Function({required bool show}) onShowReportIssue,
+  required final VoidCallback onClose,
+  required final _GeneralSubpage? subpage,
+  required final SesoriAgentSummary? agent,
+  required final void Function({required _GeneralSubpage? subpage}) onShowSubpage,
+  required final void Function({required SesoriAgentSummary? agent}) onShowAgent,
 }) extends StatelessWidget {
-  static const _reportIssueKey = ValueKey("report-issue");
+  static const _agentKey = ValueKey("agent");
 
-  void _back() => onShowReportIssue(show: false);
+  void _back() => onShowSubpage(subpage: null);
+
+  void _openAgent({required SesoriAgentSummary agent}) => onShowAgent(agent: agent);
+
+  /// A session opened from an agent's page takes the main window, as a
+  /// notification's does, so the window steps aside for it.
+  void _openSession({
+    required String projectId,
+    required String sessionId,
+    required String? sessionTitle,
+    required bool readOnly,
+  }) {
+    onClose();
+    final dispatcher = getIt<RouteDispatcher>();
+    final session = AppRoute.sessionDetail(
+      projectId: projectId,
+      projectName: null,
+      sessionId: sessionId,
+      sessionTitle: sessionTitle,
+      readOnly: readOnly,
+    );
+    dispatcher.replaceStack(stack: RouteStack(paths: [dispatcher.homePath, session.buildPath()]));
+  }
+
+  SesoriSettingsCubit _createSettingsCubit() => SesoriSettingsCubit(
+    profileService: getIt<SesoriProfileService>(),
+    bridgeSettings: getIt<BridgeSettingsService>(),
+    agentsService: getIt<SesoriAgentsService>(),
+    connectionService: getIt<ConnectionService>(),
+    sseEventTracker: getIt<SseEventTracker>(),
+  );
 
   @override
   Widget build(BuildContext context) => _FadeThroughPages(
     child: Navigator(
       onDidRemovePage: (page) {
-        if (page.key == _reportIssueKey) _back();
+        if (page.key == _agentKey) {
+          onShowAgent(agent: null);
+        } else if (page.key case ValueKey<_GeneralSubpage>()) {
+          _back();
+        }
       },
       pages: [
         MaterialPage<void>(
           child: MultiBlocProvider(
             providers: [
               BlocProvider(create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>())),
-              BlocProvider(
-                create: (_) => SesoriSettingsCubit(
-                  profileService: getIt<SesoriProfileService>(),
-                  bridgeSettings: getIt<BridgeSettingsService>(),
-                  agentsService: getIt<SesoriAgentsService>(),
-                  connectionService: getIt<ConnectionService>(),
-                  sseEventTracker: getIt<SseEventTracker>(),
-                ),
-              ),
+              BlocProvider(create: (_) => _createSettingsCubit()),
             ],
             child: DesktopGeneralSettingsScreen(
-              onReportIssue: () => onShowReportIssue(show: true),
+              onReportIssue: () => onShowSubpage(subpage: _GeneralSubpage.reportIssue),
+              onOpenCheckIns: () => onShowSubpage(subpage: _GeneralSubpage.checkIns),
+              onOpenSkills: () => onShowSubpage(subpage: _GeneralSubpage.skills),
               aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
               loadModels: getIt<SesoriAgentsService>().loadModels,
             ),
           ),
         ),
-        if (reportingIssue)
+        if (subpage case final subpage?)
           MaterialPage<void>(
-            key: _reportIssueKey,
-            child: BlocProvider(
-              create: (_) => IssueReportCubit(
-                service: getIt<IssueReportService>(),
-                origin: const IssueReportFromSettings(),
+            key: ValueKey(subpage),
+            child: switch (subpage) {
+              _GeneralSubpage.reportIssue => BlocProvider(
+                create: (_) => IssueReportCubit(
+                  service: getIt<IssueReportService>(),
+                  origin: const IssueReportFromSettings(),
+                ),
+                child: IssueReportEditorView(
+                  chrome: SettingsPageInWindowSubpage(title: context.loc.issueReportPageTitle, onBack: _back),
+                  onDone: _back,
+                ),
               ),
-              child: IssueReportEditorView(
-                chrome: SettingsPageInWindowSubpage(title: context.loc.issueReportPageTitle, onBack: _back),
-                onDone: _back,
+              _GeneralSubpage.checkIns => BlocProvider(
+                create: (_) => _createSettingsCubit(),
+                child: CheckInsSettingsView(
+                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsCheckInsTitle, onBack: _back),
+                  onOpenAgent: _openAgent,
+                ),
+              ),
+              _GeneralSubpage.skills => BlocProvider(
+                create: (_) => _createSettingsCubit(),
+                child: SkillsSettingsView(
+                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSkillsTitle, onBack: _back),
+                  onOpenAgent: _openAgent,
+                ),
+              ),
+            },
+          ),
+        if ((subpage, agent) case (_GeneralSubpage.checkIns || _GeneralSubpage.skills, final agent?))
+          MaterialPage<void>(
+            key: _agentKey,
+            child: BlocProvider(
+              // Its pull request cards follow this, as on the agent's own page.
+              lazy: false,
+              create: (_) => SesoriPullRequestsCubit(
+                profileService: getIt<SesoriProfileService>(),
+                agentsService: getIt<SesoriAgentsService>(),
+                sessionRepository: getIt<SessionRepository>(),
+                connectionService: getIt<ConnectionService>(),
+              ),
+              child: SesoriAgentView(
+                createCubit: () => AgentDetailCubit(
+                  agentId: agent.id,
+                  profileService: getIt<SesoriProfileService>(),
+                  agentsService: getIt<SesoriAgentsService>(),
+                  sseEventTracker: getIt<SseEventTracker>(),
+                  connectionService: getIt<ConnectionService>(),
+                  abortService: getIt<SessionAbortService>(),
+                  aiWriteService: getIt<SesoriAiWriteService>(),
+                ),
+                name: agent.name,
+                openExternalLink: openDesktopExternalLink,
+                openSession: _openSession,
+                aiWrites: getIt<SesoriAiWriteService>().of(target: agent.id),
+                loadModels: getIt<SesoriAgentsService>().loadModels,
               ),
             ),
           ),

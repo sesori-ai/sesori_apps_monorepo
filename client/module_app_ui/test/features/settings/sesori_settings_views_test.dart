@@ -195,8 +195,8 @@ void main() {
       state: _open(checkIns: const SesoriCheckIns.loading(), ai: ai),
       child: Scaffold(
         body: SesoriSettingsSection(
-          onOpenCheckIns: null,
-          onOpenSkills: null,
+          onOpenCheckIns: () {},
+          onOpenSkills: () {},
           aiWritesOf: ({required agentId}) {
             writesAskedFor?.add(agentId);
             return writes;
@@ -220,9 +220,6 @@ void main() {
 
       expect(asked.toSet(), {"sesori"});
       expect(find.text("Claude Code · opus-5.5 · High · Work"), findsOneWidget);
-      // Desktop hosts neither page yet.
-      expect(find.byKey(const Key("sesori-settings-check-ins")), findsNothing);
-      expect(find.byKey(const Key("sesori-settings-skills")), findsNothing);
 
       await tester.tap(find.byKey(const Key("sesori-settings-ai")));
       await tester.pumpAndSettle();
