@@ -9730,16 +9730,10 @@ abstract class AppLocalizations {
   /// **'Sesori\'s AI'**
   String get settingsSesoriAi;
 
-  /// Alert when the user taps the Sesori's AI settings row while what Sesori runs on still loads.
+  /// Alert when the user taps the Sesori's AI settings row and what Sesori runs on (harness, model, account) cannot be read from the computer.
   ///
   /// In en, this message translates to:
-  /// **'Loading Sesori\'s AI…'**
-  String get settingsSesoriAiLoading;
-
-  /// Alert when the user taps the Sesori's AI settings row after its load failed; the tap loads it again.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load Sesori\'s AI. Trying again.'**
+  /// **'Couldn\'t load Sesori\'s AI settings. Try again.'**
   String get settingsSesoriAiLoadFailed;
 
   /// Shown on Settings › Check-ins or Skills while no Sesori profile is open.

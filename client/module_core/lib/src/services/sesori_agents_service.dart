@@ -122,7 +122,7 @@ class SesoriAgentsService({
         (list) async => switch (list) {
           SuccessResponse(data: SesoriAgentList(:final agents, :final harnesses, supportsSetAccount: true)) =>
             switch (agents.where((agent) => agent.id == agentId).firstOrNull) {
-              final agent? => await _switchableAccounts(
+              final agent? => await switchableAccounts(
                 pluginIds: {agent.pluginId, for (final harness in harnesses) harness.pluginId},
               ),
               null => const <String, List<HarnessAccountSummary>>{},
@@ -176,25 +176,31 @@ class SesoriAgentsService({
     };
   }
 
-  /// What the open profile's agent [agentId] runs on: its session, harness,
-  /// model and account; null when that cannot be read.
+  /// What the open profile's agent or orchestrator [agentId] runs on: its
+  /// session, harness, model and account; null when that cannot be read.
   Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> loadAi({
     required String agentId,
   }) async {
-    final profileId = switch (_profileService.computer.value) {
-      SesoriComputerReady(:final openProfile) => openProfile.id,
+    final profile = switch (_profileService.computer.value) {
+      SesoriComputerReady(:final openProfile) => openProfile,
       _ => null,
     };
-    if (profileId == null) return null;
-    final agent = switch (await _agentsRepository.loadAgentList(profileId: profileId)) {
-      SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull,
-      ErrorResponse(:final error) => () {
-        logw("Could not read what Sesori's agent $agentId runs on", error);
-        return null;
-      }(),
-    };
-    if (agent == null) return null;
-    switch (await _sessionRepository.getSession(sessionId: agent.sessionId)) {
+    if (profile == null) return null;
+    final String? sessionId;
+    // The roster leaves the orchestrator out; its profile names its chat.
+    if (profile.orchestrator case SesoriOrchestratorSummary(agentId: final id, sessionId: final chat) when id == agentId) {
+      sessionId = chat;
+    } else {
+      sessionId = switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
+        SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull?.sessionId,
+        ErrorResponse(:final error) => () {
+          logw("Could not read what Sesori's agent $agentId runs on", error);
+          return null;
+        }(),
+      };
+    }
+    if (sessionId == null) return null;
+    switch (await _sessionRepository.getSession(sessionId: sessionId)) {
       case SuccessResponse(data: final session):
         return (
           sessionId: session.id,
@@ -205,28 +211,6 @@ class SesoriAgentsService({
       case ErrorResponse(:final error):
         logw("Could not read the session of Sesori's agent $agentId", error);
         return null;
-  /// What the [orchestrator] runs on, its session read the way an agent's
-  /// page reads its own, with the added accounts of its harness and of each
-  /// of [harnesses].
-  Future<ApiResponse<SesoriOrchestratorAi>> loadOrchestratorAi({
-    required SesoriOrchestratorSummary orchestrator,
-    required List<SesoriEligibleHarness> harnesses,
-  }) async {
-    switch (await _sessionRepository.getSession(sessionId: orchestrator.sessionId)) {
-      case SuccessResponse(data: final session):
-        return ApiResponse.success(
-          SesoriOrchestratorAi(
-            sessionId: orchestrator.sessionId,
-            pluginId: session.pluginId,
-            model: session.promptDefaults?.model,
-            accountId: session.accountId,
-            accounts: await _switchableAccounts(
-              pluginIds: {session.pluginId, for (final harness in harnesses) harness.pluginId},
-            ),
-          ),
-        );
-      case ErrorResponse(:final error):
-        return ApiResponse.error(error);
     }
   }
 
@@ -313,7 +297,7 @@ class SesoriAgentsService({
 
   /// The added accounts of each harness in [pluginIds], reading the harness
   /// snapshot once more when none has loaded.
-  Future<Map<String, List<HarnessAccountSummary>>> _switchableAccounts({required Set<String> pluginIds}) async {
+  Future<Map<String, List<HarnessAccountSummary>>> switchableAccounts({required Set<String> pluginIds}) async {
     final snapshots = _pluginManagementService.snapshots;
     if (snapshots.valueOrNull is! PluginManagementLoadResultSupported) await _pluginManagementService.refresh();
     final snapshot = snapshots.valueOrNull;

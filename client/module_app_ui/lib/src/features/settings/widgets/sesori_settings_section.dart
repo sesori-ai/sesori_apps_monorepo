@@ -18,6 +18,14 @@ class const SesoriSettingsSection({
   super.key,
   required final VoidCallback? onOpenCheckIns,
   required final VoidCallback? onOpenSkills,
+
+  /// The AI state and write queue of agent `agentId`, the one its agent page
+  /// shares.
+  required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
+
+  /// Lists the models harness `pluginId` offers in project `projectId`, as
+  /// the composer's picker lists them, or null when they cannot load.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -40,32 +48,26 @@ class const SesoriSettingsSection({
             title: loc.settingsSesoriSection(profileName),
             child: PregoGroupedRows(
               children: [
-                PregoGroupedRow(
-                  iconDot: null,
-                  key: const Key("sesori-settings-ai"),
-                  // The touch row's height on desktop too: the row opens a sheet.
-                  minHeight: _aiRowHeight,
-                  icon: TablerRegular.cpu,
-                  // The value sits in the title's row, so it gives way first: the
-                  // name stays whole and a long value ends in an ellipsis.
-                  title: Row(
-                    spacing: PregoSpacing.xl,
-                    children: [
-                      Text(loc.settingsSesoriAi),
-                      Expanded(
-                        child: Text(
-                          _aiText(loc: loc, pluginId: pluginId, ai: ai),
-                          style: valueStyle,
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                switch (ai) {
+                  SesoriSettingsAiReady(:final agentId) => _SesoriAiRow(
+                    // Another profile's Sesori has its own state and queue.
+                    key: ValueKey(agentId),
+                    ai: ai,
+                    pluginId: pluginId,
+                    writes: aiWritesOf(agentId: agentId),
+                    loadModels: loadModels,
                   ),
-                  trailing: const Icon(TablerRegular.chevron_right),
-                  onTap: () => _tapAi(context: context, ai: ai),
-                ),
+                  SesoriSettingsAiOlderBridge() => _aiRow(
+                    context: context,
+                    value: PregoBrandLogo.displayNameFor(pluginId),
+                    onTap: () => _refuse(context: context, title: loc.sesoriAiOlderBridge),
+                  ),
+                  SesoriSettingsAiMissing() => _aiRow(
+                    context: context,
+                    value: PregoBrandLogo.displayNameFor(pluginId),
+                    onTap: () => _refuse(context: context, title: loc.settingsSesoriAiLoadFailed),
+                  ),
+                },
                 if (onOpenCheckIns != null)
                   PregoGroupedRow(
                     iconDot: null,
@@ -102,57 +104,136 @@ class const SesoriSettingsSection({
 /// The height of the Sesori's AI row, on touch and pointer alike.
 const double _aiRowHeight = 52;
 
-/// `Claude Code · Opus 5.5 · High`, or only the harness while the rest is not
-/// loaded.
-String _aiText({required AppLocalizations loc, required String pluginId, required SesoriSettingsAi ai}) => switch (ai) {
-  SesoriSettingsAiLoaded(ai: SesoriOrchestratorAi(:final pluginId, :final model, :final accountId, :final accounts)) =>
-    sesoriAiText(
-      loc: loc,
-      pluginId: pluginId,
-      model: model,
-      account: accounts[pluginId]?.where((account) => account.id == accountId).firstOrNull,
-    ),
-  SesoriSettingsAiLoading() ||
-  SesoriSettingsAiLoadFailed() ||
-  SesoriSettingsAiOlderBridge() => PregoBrandLogo.displayNameFor(pluginId),
-};
-
-/// Opens Sesori's AI sheet, or says why it cannot open now.
-void _tapAi({required BuildContext context, required SesoriSettingsAi ai}) {
-  final loc = context.loc;
-  final cubit = context.read<SesoriSettingsCubit>();
-  final presenter = PregoPopupAlertPresenter.of(context);
-  switch (ai) {
-    case SesoriSettingsAiLoaded(ai: final current, :final harnesses):
-      unawaited(
-        showSesoriAiSheet(
-          context: context,
-          name: loc.settingsAppName,
-          harnesses: harnesses,
-          current: (pluginId: current.pluginId, model: current.model, accountId: current.accountId),
-          busy: cubit.orchestratorBusy(),
-          loadModels: cubit.loadModels,
-          accountsOf: ({required pluginId}) => current.accounts[pluginId] ?? const [],
-          // Bound to the chat shown, so a sheet left open while Sesori moves
-          // elsewhere changes nothing there.
-          setModel: ({required model}) => cubit.setModel(sessionId: current.sessionId, model: model),
-          setAccount: ({required accountId}) => cubit.setAccount(sessionId: current.sessionId, accountId: accountId),
-          switchHarness: ({required pluginId, required model, required accountId}) => cubit.setHarness(
-            sessionId: current.sessionId,
-            pluginId: pluginId,
-            model: model,
-            accountId: accountId,
+/// The Sesori's AI row: its name, then [value], which gives way first.
+Widget _aiRow({required BuildContext context, required String value, required VoidCallback onTap}) {
+  final prego = context.prego;
+  return PregoGroupedRow(
+    iconDot: null,
+    key: const Key("sesori-settings-ai"),
+    // The touch row's height on desktop too: the row opens a sheet.
+    minHeight: _aiRowHeight,
+    icon: TablerRegular.cpu,
+    // The value sits in the title's row, so it gives way first: the name
+    // stays whole and a long value ends in an ellipsis.
+    title: Row(
+      spacing: PregoSpacing.xl,
+      children: [
+        Text(context.loc.settingsSesoriAi),
+        Expanded(
+          child: Text(
+            value,
+            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textTertiary),
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      );
-    case SesoriSettingsAiLoading():
-      presenter.show(title: loc.settingsSesoriAiLoading, variant: PregoPopupAlertsNotificationsVariant.info);
-    case SesoriSettingsAiLoadFailed():
-      unawaited(cubit.refresh());
-      presenter.show(title: loc.settingsSesoriAiLoadFailed, variant: PregoPopupAlertsNotificationsVariant.error);
-    case SesoriSettingsAiOlderBridge():
-      presenter.show(title: loc.sesoriAiOlderBridge, variant: PregoPopupAlertsNotificationsVariant.error);
+      ],
+    ),
+    trailing: const Icon(TablerRegular.chevron_right),
+    onTap: onTap,
+  );
+}
+
+void _refuse({required BuildContext context, required String title}) =>
+    PregoPopupAlertPresenter.of(context).show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
+
+/// The Sesori's AI row while the bridge can change it: it reads what Sesori
+/// runs on from [writes], which Sesori's agent page shares, and follows it.
+class const _SesoriAiRow({
+  super.key,
+  required final SesoriSettingsAiReady ai,
+  required final String pluginId,
+  required final SesoriAiWrites writes,
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
+}) extends StatefulWidget {
+  @override
+  State<_SesoriAiRow> createState() => _SesoriAiRowState();
+}
+
+class _SesoriAiRowState() extends State<_SesoriAiRow> {
+  late final StreamSubscription<SesoriAiShown> _changes;
+
+  /// The added accounts Sesori can run on, by harness, which name its account.
+  Map<String, List<HarnessAccountSummary>> _accounts = const {};
+
+  /// Set from a tap until the sheet it opened is dismissed, so a tap
+  /// meanwhile opens no second sheet.
+  bool _aiShowing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.writes.changes.listen((_) => setState(() {}));
+    unawaited(_load());
   }
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final (_, accounts) = await (widget.writes.reload(), context.read<SesoriSettingsCubit>().loadAccounts()).wait;
+    if (mounted) setState(() => _accounts = accounts);
+  }
+
+  /// Opens the AI sheet once what Sesori runs on is read, or says it could
+  /// not be read. Nothing shows once Settings is no longer on top.
+  Future<void> _openAi() async {
+    if (_aiShowing) return;
+    _aiShowing = true;
+    try {
+      final presenter = PregoPopupAlertPresenter.of(context);
+      final loc = context.loc;
+      final cubit = context.read<SesoriSettingsCubit>();
+      final writes = widget.writes;
+      final ai = widget.ai;
+      final (_, accounts) = await (
+        writes.shown == null ? writes.reload() : Future<void>.value(),
+        cubit.loadAccounts(),
+      ).wait;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      setState(() => _accounts = accounts);
+      final shown = writes.shown;
+      if (shown == null) {
+        return presenter.show(
+          title: loc.settingsSesoriAiLoadFailed,
+          variant: PregoPopupAlertsNotificationsVariant.error,
+        );
+      }
+      await showSesoriAiSheet(
+        context: context,
+        name: loc.settingsAppName,
+        harnesses: ai.harnesses,
+        opened: shown,
+        busy: cubit.orchestratorBusy(),
+        loadModels: ({required pluginId}) => widget.loadModels(projectId: ai.projectId, pluginId: pluginId),
+        accountsOf: ({required pluginId}) => accounts[pluginId] ?? const [],
+        canSwitch: ai.harnesses.isNotEmpty,
+        writes: writes,
+      );
+    } finally {
+      _aiShowing = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _aiRow(
+    context: context,
+    // `Claude Code · Opus 5.5 · High`, or only the harness until it is read.
+    value: switch (widget.writes.shown?.current) {
+      (:final pluginId, :final model, :final accountId) => sesoriAiText(
+        loc: context.loc,
+        pluginId: pluginId,
+        model: model,
+        account: _accounts[pluginId]?.where((account) => account.id == accountId).firstOrNull,
+      ),
+      null => PregoBrandLogo.displayNameFor(widget.pluginId),
+    },
+    onTap: () => unawaited(_openAi()),
+  );
 }
 
 /// "Every 2 hours", or "Off" when no check-in may run.

@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../services/models/sesori_agent_loads.dart";
+import "../../services/sesori_ai_write_service.dart";
 
 part "sesori_settings_state.freezed.dart";
 
@@ -19,31 +20,33 @@ sealed class SesoriSettingsState with _$SesoriSettingsState {
     /// The harness Sesori runs on in the open profile.
     required String pluginId,
 
-    /// What Sesori runs on in the open profile, which its AI sheet changes.
+    /// How its AI sheet opens.
     required SesoriSettingsAi ai,
     required SesoriCheckIns checkIns,
     required SesoriSettingsAgents agents,
   }) = SesoriSettingsOpen;
 }
 
-/// The harness, model, effort and account Sesori runs on in the open
-/// profile.
+/// How Settings reaches Sesori's AI sheet in the open profile. What Sesori
+/// runs on comes from its [SesoriAiWrites], shared with its agent page.
 @Freezed()
 sealed class SesoriSettingsAi with _$SesoriSettingsAi {
-  const factory loading() = SesoriSettingsAiLoading;
-
-  /// The last load failed, or the profile has no orchestrator now.
-  const factory loadFailed() = SesoriSettingsAiLoadFailed;
-
   /// The computer's Sesori cannot move Sesori or set its model.
   const factory olderBridge() = SesoriSettingsAiOlderBridge;
 
-  const factory loaded({
-    required SesoriOrchestratorAi ai,
+  /// The open profile has no Sesori chat now.
+  const factory missing() = SesoriSettingsAiMissing;
+
+  const factory ready({
+    /// Sesori's agent id, the target of its [SesoriAiWrites].
+    required String agentId,
+
+    /// The project Sesori's chat runs in, whose models the sheet lists.
+    required String projectId,
 
     /// The harnesses Sesori can move to, its own included.
     required List<SesoriEligibleHarness> harnesses,
-  }) = SesoriSettingsAiLoaded;
+  }) = SesoriSettingsAiReady;
 }
 
 /// The check-in settings of the whole computer.
