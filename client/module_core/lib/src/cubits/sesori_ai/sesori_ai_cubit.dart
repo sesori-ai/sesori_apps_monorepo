@@ -4,7 +4,7 @@ import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../repositories/models/agent_account_switch.dart";
-import "../../repositories/models/agent_harness_switch_outcome.dart";
+import "../../repositories/models/agent_harness_switch.dart";
 import "../../services/sesori_ai_write_service.dart";
 import "../../services/session_selection_calculator.dart";
 import "../../utils/model_filter/model_picker_section_builder.dart";

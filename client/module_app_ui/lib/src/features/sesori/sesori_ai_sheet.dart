@@ -28,9 +28,30 @@ import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+import "../session_detail/widgets/model_effort/model_effort_chip.dart";
 import "../session_detail/widgets/model_picker.dart";
 import "sesori_agent_account_sheet.dart";
 import "sesori_first_run_view.dart";
+
+/// What an agent or Sesori runs on, as the control opening its AI sheet reads
+/// it: `Codex · gpt-6.3-astra · High · Work`, its harness, model and effort
+/// (the harness's default while its session has none stored), and its added
+/// account when it runs on one.
+String sesoriAiText({
+  required AppLocalizations loc,
+  required String pluginId,
+  required AgentModel? model,
+  required HarnessAccountSummary? account,
+}) {
+  final variant = model?.variant;
+  return [
+    PregoBrandLogo.displayNameFor(pluginId),
+    model?.modelID ?? loc.sesoriAgentModelDefault,
+    if (variant != null) effortLevelWord(level: variant),
+    if (account != null) account.label,
+  ].join(" · ");
+}
 
 /// The AI sheet: the harness, model, effort and account the agent [name], or
 /// Sesori, runs on, picked together.

@@ -3058,49 +3058,20 @@
   "@sesoriAgentMoreActions": {"description": "Screen-reader label of the agent page's ⋯ button, which opens its menu."},
   "sesoriAgentOpenSession": "Open session",
   "@sesoriAgentOpenSession": {"description": "Agent page ⋯ menu entry that opens the agent's own session (its chat)."},
-  "sesoriAgentModel": "Model and effort",
-  "@sesoriAgentModel": {"description": "Agent page ⋯ menu entry, and the title of the sheet it opens, that sets the model and effort the agent runs on."},
   "sesoriAgentModelDefault": "Harness default",
-  "@sesoriAgentModelDefault": {"description": "Subtitle of the agent page's Model and effort entry when the agent has no model stored yet."},
+  "@sesoriAgentModelDefault": {"description": "Stands for the model in the agent page's AI chip, like `Codex · Harness default`, when the agent has no model stored yet."},
   "sesoriAgentModelLoadFailed": "Could not load the models. Reconnect and try again.",
   "sesoriAgentModelSetFailed": "Could not change the model. Reconnect and try again.",
-  "sesoriAgentModelSet": "Runs on {model} from its next turn",
-  "@sesoriAgentModelSet": {
-    "description": "Alert after the user picks a model and effort for an agent. model reads like `gpt-6.3-astra · High`.",
-    "placeholders": {"model": {"type": "String"}}
-  },
-  "sesoriAgentHarness": "Harness",
-  "@sesoriAgentHarness": {"description": "Agent page ⋯ menu entry, and the title of the sheet it opens, that moves the agent to another harness (the AI tool it runs on, such as Claude Code or Codex). Its subtitle names the current one."},
-  "sesoriAgentHarnessIntro": "{name} moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.",
-  "@sesoriAgentHarnessIntro": {
-    "description": "Text above the harnesses in the agent page's Harness sheet.",
-    "placeholders": {"name": {"type": "String"}}
-  },
   "sesoriAgentHarnessUnavailable": "{harness} cannot start now. Check it in Settings > Harnesses.",
   "@sesoriAgentHarnessUnavailable": {
-    "description": "Alert when the user taps a harness in the agent page's Harness sheet that cannot run now.",
+    "description": "Alert when the user taps a harness in the AI sheet that cannot run now.",
     "placeholders": {"harness": {"type": "String"}}
   },
-  "sesoriAgentMoveTitle": "Move {name} to {harness}?",
-  "@sesoriAgentMoveTitle": {
-    "description": "Title of the dialog confirming an agent's move to another harness.",
-    "placeholders": {"name": {"type": "String"}, "harness": {"type": "String"}}
-  },
-  "sesoriAgentMoveBody": "It starts a new conversation there on {model}. Its old conversation stays in your sessions.",
-  "@sesoriAgentMoveBody": {
-    "description": "Body of the dialog confirming an agent's move to another harness. model reads like `gpt-6.3-astra · High`, or Harness default.",
-    "placeholders": {"model": {"type": "String"}}
-  },
-  "sesoriAgentMoveBusy": "Its running turn will stop.",
-  "@sesoriAgentMoveBusy": {"description": "Added to the move dialog's body while the agent is working."},
-  "sesoriAgentMove": "Move",
-  "sesoriAgentMoveCancel": "Cancel",
   "sesoriAgentMoved": "{name} moved to {harness}",
   "@sesoriAgentMoved": {
     "description": "Alert after an agent moved to another harness.",
     "placeholders": {"name": {"type": "String"}, "harness": {"type": "String"}}
   },
-  "sesoriAgentMoveFailed": "Could not move the agent. Reconnect and try again.",
   "sesoriAiTitle": "{name}'s AI",
   "@sesoriAiTitle": {"description": "Title of the AI sheet, which picks the harness, model, effort and account an agent or Sesori runs on. name is the agent's name, or Sesori.", "placeholders": {"name": {"type": "String"}}},
   "sesoriAiSwitchNote": "{name} continues in a new conversation on {harness}, with this one handed over.",

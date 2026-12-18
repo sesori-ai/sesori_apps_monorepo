@@ -11,6 +11,7 @@ import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
 import "../repositories/models/agent_account_switch.dart";
+import "../repositories/models/agent_harness_switch.dart";
 import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
@@ -119,13 +120,14 @@ class SesoriAgentsService({
       _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
       agentsLoad.then(
         (list) async => switch (list) {
-          SuccessResponse(data: SesoriAgentList(:final agents, supportsSetAccount: true)) => switch (agents
-              .where((agent) => agent.id == agentId)
-              .firstOrNull) {
-            final agent? => await _switchableAccounts(pluginId: agent.pluginId),
-            null => (accounts: const <HarnessAccountSummary>[], computerEmail: null),
-          },
-          SuccessResponse() || ErrorResponse() => (accounts: const <HarnessAccountSummary>[], computerEmail: null),
+          SuccessResponse(data: SesoriAgentList(:final agents, :final harnesses, supportsSetAccount: true)) =>
+            switch (agents.where((agent) => agent.id == agentId).firstOrNull) {
+              final agent? => await _switchableAccounts(
+                pluginIds: {agent.pluginId, for (final harness in harnesses) harness.pluginId},
+              ),
+              null => const <String, List<HarnessAccountSummary>>{},
+            },
+          SuccessResponse() || ErrorResponse() => const <String, List<HarnessAccountSummary>>{},
         },
       ),
     ).wait;
@@ -156,8 +158,7 @@ class SesoriAgentsService({
             accountId: session.accountId,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
-            accounts: accounts.accounts,
-            computerAccountEmail: accounts.computerEmail,
+            accounts: accounts,
             harnesses: harnesses,
             work: work,
             wakeUps: session.wakeUps,
@@ -259,27 +260,27 @@ class SesoriAgentsService({
     }
   }
 
-  /// The added accounts of harness [pluginId] and its computer login's email,
-  /// reading the harness snapshot once more when none has loaded.
-  Future<({List<HarnessAccountSummary> accounts, String? computerEmail})> _switchableAccounts({
-    required String pluginId,
-  }) async {
+  /// The added accounts of each harness in [pluginIds], reading the harness
+  /// snapshot once more when none has loaded.
+  Future<Map<String, List<HarnessAccountSummary>>> _switchableAccounts({required Set<String> pluginIds}) async {
     final snapshots = _pluginManagementService.snapshots;
     if (snapshots.valueOrNull is! PluginManagementLoadResultSupported) await _pluginManagementService.refresh();
     final snapshot = snapshots.valueOrNull;
-    return (
-      accounts: snapshot?.harnessAccounts(pluginId: pluginId) ?? const <HarnessAccountSummary>[],
-      computerEmail: snapshot?.computerAccountEmail(pluginId: pluginId),
-    );
+    return {
+      for (final pluginId in pluginIds)
+        pluginId: snapshot?.harnessAccounts(pluginId: pluginId) ?? const <HarnessAccountSummary>[],
+    };
   }
 
   /// Moves [agentId] to a new conversation on the harness [pluginId], on
-  /// [model] or the harness's default. Its running turn stops first.
-  Future<ApiResponse<SesoriAgentSummary>> setHarness({
+  /// [model] or the harness's default and the added account [accountId] or
+  /// the computer's own login. Its running turn stops first.
+  Future<AgentHarnessSwitch> setHarness({
     required String agentId,
     required String pluginId,
     required AgentModel? model,
-  }) => _agentsRepository.setHarness(agentId: agentId, pluginId: pluginId, model: model);
+    required String? accountId,
+  }) => _agentsRepository.setHarness(agentId: agentId, pluginId: pluginId, model: model, accountId: accountId);
 
   /// The models [pluginId] offers in [projectId], as the composer's picker
   /// lists them, or null when they cannot load.

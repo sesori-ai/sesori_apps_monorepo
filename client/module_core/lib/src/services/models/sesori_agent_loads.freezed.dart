@@ -197,7 +197,7 @@ $SesoriAgentPageCopyWith(SesoriAgentPage _, $Res Function(SesoriAgentPage) __);
 
 
 class SesoriAgentPageFound implements SesoriAgentPage {
-  const SesoriAgentPageFound({required this.agent, required this.projectId, required this.pluginId, required this.accountId, required this.model, required this.canSetModel, required  List<HarnessAccountSummary> accounts, required this.computerAccountEmail, required  List<SesoriEligibleHarness> harnesses, required  List<SesoriWorkItem> work, required  List<SessionWakeUp> wakeUps, required this.pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _accounts = accounts,_harnesses = harnesses,_work = work,_wakeUps = wakeUps,_recurring = recurring;
+  const SesoriAgentPageFound({required this.agent, required this.projectId, required this.pluginId, required this.accountId, required this.model, required this.canSetModel, required  Map<String, List<HarnessAccountSummary>> accounts, required  List<SesoriEligibleHarness> harnesses, required  List<SesoriWorkItem> work, required  List<SessionWakeUp> wakeUps, required this.pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _accounts = accounts,_harnesses = harnesses,_work = work,_wakeUps = wakeUps,_recurring = recurring;
   
 
  final  SesoriAgentSummary agent;
@@ -212,21 +212,19 @@ class SesoriAgentPageFound implements SesoriAgentPage {
  final  AgentModel? model;
 /// Whether the bridge can set [model] from the app.
  final  bool canSetModel;
-/// The added accounts of its harness it can switch to, beside the
-/// computer's own login; empty when there are none or the bridge cannot
-/// switch it.
- final  List<HarnessAccountSummary> _accounts;
-/// The added accounts of its harness it can switch to, beside the
-/// computer's own login; empty when there are none or the bridge cannot
-/// switch it.
- List<HarnessAccountSummary> get accounts {
-  if (_accounts is EqualUnmodifiableListView) return _accounts;
+/// The added accounts it can run on beside the computer's own login, by
+/// harness plugin id, for its harness and the ones in [harnesses]; empty
+/// when the bridge cannot switch its account.
+ final  Map<String, List<HarnessAccountSummary>> _accounts;
+/// The added accounts it can run on beside the computer's own login, by
+/// harness plugin id, for its harness and the ones in [harnesses]; empty
+/// when the bridge cannot switch its account.
+ Map<String, List<HarnessAccountSummary>> get accounts {
+  if (_accounts is EqualUnmodifiableMapView) return _accounts;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_accounts);
+  return EqualUnmodifiableMapView(_accounts);
 }
 
-/// The email the computer's own login keeps, when its harness says.
- final  String? computerAccountEmail;
 /// The harnesses the agent can move to, its own included; empty from a
 /// bridge that cannot move it.
  final  List<SesoriEligibleHarness> _harnesses;
@@ -274,18 +272,18 @@ $SesoriAgentPageFoundCopyWith<SesoriAgentPageFound> get copyWith => _$SesoriAgen
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPageFound&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&(identical(other.computerAccountEmail, computerAccountEmail) || other.computerAccountEmail == computerAccountEmail)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&const DeepCollectionEquality().equals(other.work, _work)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&(identical(other.pullRequests, pullRequests) || other.pullRequests == pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPageFound&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&const DeepCollectionEquality().equals(other.work, _work)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&(identical(other.pullRequests, pullRequests) || other.pullRequests == pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agent,projectId,pluginId,accountId,model,canSetModel,const DeepCollectionEquality().hash(_accounts),computerAccountEmail,const DeepCollectionEquality().hash(_harnesses),const DeepCollectionEquality().hash(_work),const DeepCollectionEquality().hash(_wakeUps),pullRequests,const DeepCollectionEquality().hash(_recurring),skills);
+    return Object.hash(runtimeType,agent,projectId,pluginId,accountId,model,canSetModel,const DeepCollectionEquality().hash(_accounts),const DeepCollectionEquality().hash(_harnesses),const DeepCollectionEquality().hash(_work),const DeepCollectionEquality().hash(_wakeUps),pullRequests,const DeepCollectionEquality().hash(_recurring),skills);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentPage.found(agent: $agent, projectId: $projectId, pluginId: $pluginId, accountId: $accountId, model: $model, canSetModel: $canSetModel, accounts: $accounts, computerAccountEmail: $computerAccountEmail, harnesses: $harnesses, work: $work, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
+    return 'SesoriAgentPage.found(agent: $agent, projectId: $projectId, pluginId: $pluginId, accountId: $accountId, model: $model, canSetModel: $canSetModel, accounts: $accounts, harnesses: $harnesses, work: $work, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
 }
 
 
@@ -296,7 +294,7 @@ abstract mixin class $SesoriAgentPageFoundCopyWith<$Res> implements $SesoriAgent
   factory $SesoriAgentPageFoundCopyWith(SesoriAgentPageFound value, $Res Function(SesoriAgentPageFound) _then) = _$SesoriAgentPageFoundCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, String projectId, String pluginId, String? accountId, AgentModel? model, bool canSetModel, List<HarnessAccountSummary> accounts, String? computerAccountEmail, List<SesoriEligibleHarness> harnesses, List<SesoriWorkItem> work, List<SessionWakeUp> wakeUps, ApiResponse<List<SesoriPullRequest>> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
+ SesoriAgentSummary agent, String projectId, String pluginId, String? accountId, AgentModel? model, bool canSetModel, Map<String, List<HarnessAccountSummary>> accounts, List<SesoriEligibleHarness> harnesses, List<SesoriWorkItem> work, List<SessionWakeUp> wakeUps, ApiResponse<List<SesoriPullRequest>> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
 });
 
 
@@ -313,7 +311,7 @@ class _$SesoriAgentPageFoundCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? pluginId = null,Object? accountId = freezed,Object? model = freezed,Object? canSetModel = null,Object? accounts = null,Object? computerAccountEmail = freezed,Object? harnesses = null,Object? work = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? pluginId = null,Object? accountId = freezed,Object? model = freezed,Object? canSetModel = null,Object? accounts = null,Object? harnesses = null,Object? work = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
   return _then(SesoriAgentPageFound(
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
@@ -322,8 +320,7 @@ as String,accountId: freezed == accountId ? _self.accountId : accountId // ignor
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
 as bool,accounts: null == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable
-as List<HarnessAccountSummary>,computerAccountEmail: freezed == computerAccountEmail ? _self.computerAccountEmail : computerAccountEmail // ignore: cast_nullable_to_non_nullable
-as String?,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as Map<String, List<HarnessAccountSummary>>,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,work: null == work ? _self._work : work // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,wakeUps: null == wakeUps ? _self._wakeUps : wakeUps // ignore: cast_nullable_to_non_nullable
 as List<SessionWakeUp>,pullRequests: null == pullRequests ? _self.pullRequests : pullRequests // ignore: cast_nullable_to_non_nullable

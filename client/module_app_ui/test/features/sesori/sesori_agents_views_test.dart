@@ -126,8 +126,7 @@ final _page = AgentDetailState.loaded(
   account: null,
   model: _astra,
   canSetModel: true,
-  accounts: const [],
-  computerAccountEmail: null,
+  accounts: const {},
   harnesses: const [
     SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
     SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
@@ -376,9 +375,55 @@ void main() {
     expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
   });
 
-  testWidgets("an agent's ⋯ menu sets its model and effort with the composer's picker", (tester) async {
+  Future<_MockAgentDetailCubit> openAgent(WidgetTester tester, {required AgentDetailState state}) async {
     final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn(_page);
+    when(() => cubit.state).thenReturn(state);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return cubit;
+  }
+
+  final loaded = switch (_page) {
+    final AgentDetailLoaded page => page,
+    _ => throw StateError("the agent page fixture is loaded"),
+  };
+  const work = HarnessAccountSummary(id: "acc-work", label: "Work", email: null);
+  const personal = HarnessAccountSummary(id: "acc-personal", label: "Personal", email: null);
+  Finder aiChipText(String text) =>
+      find.descendant(of: find.byKey(const Key("sesori-agent-ai-chip")), matching: find.text(text));
+
+  testWidgets("the AI chip under an agent's name reads its harness, model, effort and account", (tester) async {
+    await openAgent(tester, state: loaded);
+    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
+
+    // A fresh page, so its BlocProvider takes the new cubit.
+    await tester.pumpWidget(const SizedBox());
+    await openAgent(tester, state: loaded.copyWith(model: null, account: work));
+    expect(aiChipText("Codex · Harness default · Work"), findsOneWidget);
+    // The header keeps the harness and state; the account moved to the chip.
+    expect(find.textContaining("Codex (Work)"), findsNothing);
+  });
+
+  testWidgets("the AI chip opens the AI sheet, which sets the model, effort and account on its harness", (
+    tester,
+  ) async {
+    final cubit = await openAgent(
+      tester,
+      state: loaded.copyWith(
+        accounts: const {
+          "codex": [work],
+        },
+      ),
+    );
     when(() => cubit.loadModels(pluginId: "codex")).thenAnswer(
       (_) async => const [
         ProviderInfo(
@@ -402,209 +447,73 @@ void main() {
     );
     const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
     when(() => cubit.setModel(model: low)).thenAnswer((_) async => true);
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(
-          createCubit: () => cubit,
-          name: "SEO",
-          openSession: _noSession,
-          openExternalLink: _noLink,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
 
-    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
-    expect(find.text("gpt-6.3-astra · High"), findsOneWidget);
-    await tester.tap(find.byKey(const Key("sesori-agent-model")));
+    expect(find.text("SEO's AI"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-ai-account-acc-work")));
     await tester.pumpAndSettle();
+    verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
     await tester.tap(find.text("Low"));
     await tester.pumpAndSettle();
-
     verify(() => cubit.setModel(model: low)).called(1);
   });
 
-  testWidgets("an agent's page names the added account its session runs on beside its harness", (tester) async {
-    final page = switch (_page) {
-      final AgentDetailLoaded loaded => loaded,
-      _ => fail("the agent page fixture is loaded"),
-    };
-    final cubit = _MockAgentDetailCubit();
+  testWidgets("the AI sheet moves an agent to another harness and account in one go, saying what that does", (
+    tester,
+  ) async {
+    final cubit = await openAgent(
+      tester,
+      state: loaded.copyWith(
+        activity: const SesoriAgentActivity.working(backgroundTasks: 0),
+        accounts: const {
+          "codex": [],
+          "claude": [personal],
+        },
+      ),
+    );
+    when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
     when(
-      () => cubit.state,
-    ).thenReturn(
-      page.copyWith(
-        account: const HarnessAccountSummary(id: "account-1", label: "Work", email: null),
-      ),
-    );
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(
-          createCubit: () => cubit,
-          name: "SEO",
-          openSession: _noSession,
-          openExternalLink: _noLink,
-        ),
-      ),
-    );
+      () => cubit.setHarness(pluginId: "claude", model: null, accountId: "acc-personal"),
+    ).thenAnswer((_) async => AgentHarnessSwitchOutcome.done);
+
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
-
-    expect(find.textContaining("Codex (Work) · "), findsOneWidget);
-  });
-
-  testWidgets("an agent's ⋯ menu leaves out the model on a bridge that cannot set it", (tester) async {
-    final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn((_page as AgentDetailLoaded).copyWith(canSetModel: false));
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(
-          createCubit: () => cubit,
-          name: "SEO",
-          openSession: _noSession,
-          openExternalLink: _noLink,
-        ),
-      ),
-    );
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.tap(find.byKey(const Key("sesori-ai-account-acc-personal")));
     await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
-    expect(find.byKey(const Key("sesori-agent-model")), findsNothing);
-    // No added accounts, or a bridge that cannot switch them: no Account entry.
-    expect(find.byKey(const Key("sesori-agent-account")), findsNothing);
-    expect(find.byKey(const Key("sesori-agent-account-chip")), findsNothing);
-  });
-
-  group("an agent's Account entry", () {
-    const work = HarnessAccountSummary(id: "acc-work", label: "Work", email: "work@example.com");
-    Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester, {bool viaChip = false}) async {
-      final cubit = _MockAgentDetailCubit();
-      when(() => cubit.state).thenReturn(switch (_page) {
-        final AgentDetailLoaded page => page.copyWith(accounts: const [work], computerAccountEmail: "me@example.com"),
-        final other => other,
-      });
-      await tester.pumpWidget(
-        _app(
-          child: SesoriAgentView(
-            createCubit: () => cubit,
-            name: "SEO",
-            openSession: _noSession,
-            openExternalLink: _noLink,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      if (viaChip) {
-        // The chip names the current account: the computer's own login.
-        expect(
-          find.descendant(
-            of: find.byKey(const Key("sesori-agent-account-chip")),
-            matching: find.text("This computer's login"),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const Key("sesori-agent-account-chip")));
-      } else {
-        await tester.tap(find.bySemanticsLabel("More actions"));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key("sesori-agent-account")));
-      }
-      await tester.pumpAndSettle();
-      return cubit;
-    }
-
-    testWidgets("the chip opens the chooser and switches to the picked account", (tester) async {
-      final cubit = await openAccounts(tester, viaChip: true);
-      when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
-      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
-      await tester.pumpAndSettle();
-
-      verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
-    });
-
-    testWidgets("the chooser shows each login's email under it when the harness keeps one", (tester) async {
-      await openAccounts(tester, viaChip: true);
-
-      expect(find.byKey(const Key("sesori-account-email-acc-work")), findsOneWidget);
-      expect(find.text("work@example.com"), findsOneWidget);
-      expect(find.byKey(const Key("sesori-account-email-computer")), findsOneWidget);
-      expect(find.text("me@example.com"), findsOneWidget);
-    });
-
-    testWidgets("picking the current account closes the chooser without a switch", (tester) async {
-      final cubit = await openAccounts(tester, viaChip: true);
-      await tester.tap(find.byKey(const Key("sesori-account-computer")));
-      await tester.pumpAndSettle();
-
-      verifyNever(() => cubit.setAccount(accountId: any(named: "accountId")));
-      expect(find.byKey(const Key("sesori-account-computer")), findsNothing);
-    });
-
-    testWidgets("switches to the picked account", (tester) async {
-      final cubit = await openAccounts(tester);
-      when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
-      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
-      await tester.pumpAndSettle();
-
-      verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
-      expect(find.text("Uses Codex (Work) from its next turn"), findsOneWidget);
-    });
-
-    testWidgets("says why the computer refused the switch", (tester) async {
-      final cubit = await openAccounts(tester);
-      when(
-        () => cubit.setAccount(accountId: "acc-work"),
-      ).thenAnswer((_) async => AgentAccountSwitchOutcome.turnNotStopped);
-      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
-      await tester.pumpAndSettle();
-
-      expect(find.text("Couldn't switch the account"), findsOneWidget);
-      expect(find.text("Its running turn didn't stop. Wait for the turn to finish, then try again."), findsOneWidget);
-    });
-  });
-
-  testWidgets("an agent's ⋯ menu moves it to another harness once the user confirms", (tester) async {
-    final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn(
-      (_page as AgentDetailLoaded).copyWith(activity: const SesoriAgentActivity.working(backgroundTasks: 0)),
-    );
-    when(() => cubit.loadModels(pluginId: "claude")).thenAnswer((_) async => const []);
-    when(() => cubit.setHarness(pluginId: "claude", model: null)).thenAnswer((_) async => true);
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(
-          createCubit: () => cubit,
-          name: "SEO",
-          openSession: _noSession,
-          openExternalLink: _noLink,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.bySemanticsLabel("More actions"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("sesori-agent-harness")));
-    await tester.pumpAndSettle();
-    // Its own harness is not offered; one that cannot start says why.
-    expect(find.byKey(const Key("sesori-agent-harness-codex")), findsNothing);
-    await tester.tap(find.byKey(const Key("sesori-agent-harness-pi")));
+    // A harness that cannot start says why, and keeps the pick.
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-pi")));
     await tester.pumpAndSettle();
     expect(find.text("Pi cannot start now. Check it in Settings > Harnesses."), findsOneWidget);
-    await tester.tap(find.byKey(const Key("sesori-agent-harness-claude")));
+    // Nothing applies until the switch.
+    verifyNever(() => cubit.setAccount(accountId: any(named: "accountId")));
+    expect(
+      find.text(
+        "SEO continues in a new conversation on Claude Code, with a summary of this one. Its running turn stops.",
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const Key("sesori-ai-switch")));
     await tester.pumpAndSettle();
-    // No model picked: the harness's default.
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byKey(const Key("sesori-ai-switch")));
     await tester.pumpAndSettle();
 
-    expect(find.text("Move SEO to Claude Code?"), findsOneWidget);
-    expect(find.textContaining("Its running turn will stop."), findsOneWidget);
-    await tester.tap(find.byKey(const Key("sesori-agent-move")));
+    verify(() => cubit.setHarness(pluginId: "claude", model: null, accountId: "acc-personal")).called(1);
+    expect(find.text("SEO moved to Claude Code"), findsOneWidget);
+  });
+
+  testWidgets("a bridge that cannot set the model shows no AI chip, and the ⋯ menu only opens the session", (
+    tester,
+  ) async {
+    await openAgent(tester, state: loaded.copyWith(canSetModel: false));
+    expect(find.byKey(const Key("sesori-agent-ai-chip")), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel("More actions"));
     await tester.pumpAndSettle();
-    verify(() => cubit.setHarness(pluginId: "claude", model: null)).called(1);
+    expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {

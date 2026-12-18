@@ -10,6 +10,7 @@ import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
 import "../../repositories/models/agent_account_switch.dart";
+import "../../repositories/models/agent_harness_switch.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -217,19 +218,28 @@ class AgentDetailCubit({
   }
 
   /// Moves the agent to a new conversation on the harness [pluginId], on
-  /// [model] or the harness's default, and says whether that took. Its
-  /// running turn stops first; the page then shows its new session.
-  Future<bool> setHarness({required String pluginId, required AgentModel? model}) async {
-    switch (await _agentsService.setHarness(agentId: _agentId, pluginId: pluginId, model: model)) {
-      case SuccessResponse(data: final agent):
+  /// [model] or the harness's default and its added account [accountId] or
+  /// the computer's own login, and says how that went. Its running turn
+  /// stops first; the page then shows its new session.
+  Future<AgentHarnessSwitchOutcome> setHarness({
+    required String pluginId,
+    required AgentModel? model,
+    required String? accountId,
+  }) async {
+    switch (await _agentsService.setHarness(
+      agentId: _agentId,
+      pluginId: pluginId,
+      model: model,
+      accountId: accountId,
+    )) {
+      case AgentHarnessSwitched(:final agent):
         _agentLoads++;
         final latest = state;
         if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
         if (!isClosed) await _load();
-        return true;
-      case ErrorResponse(:final error):
-        logw("Could not move Sesori's agent $_agentId to harness $pluginId", error);
-        return false;
+        return AgentHarnessSwitchOutcome.done;
+      case AgentHarnessSwitchNotDone(:final outcome):
+        return outcome;
     }
   }
 
@@ -361,7 +371,6 @@ class AgentDetailCubit({
           :final model,
           :final canSetModel,
           :final accounts,
-          :final computerAccountEmail,
           :final harnesses,
           :final work,
           :final wakeUps,
@@ -400,7 +409,6 @@ class AgentDetailCubit({
             },
             canSetModel: canSetModel,
             accounts: accounts,
-            computerAccountEmail: computerAccountEmail,
             harnesses: harnesses,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,

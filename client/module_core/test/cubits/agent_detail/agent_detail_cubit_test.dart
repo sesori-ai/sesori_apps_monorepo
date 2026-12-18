@@ -211,8 +211,7 @@ void main() {
         account: null,
         model: _astra,
         canSetModel: true,
-        accounts: const [],
-        computerAccountEmail: null,
+        accounts: const {},
         harnesses: const [_codex, _claude],
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],
@@ -344,14 +343,16 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).model, low);
   });
 
-  test("moves the agent to another harness and shows its new session, or says it could not", () async {
+  test("moves the agent to another harness and shows its new session, or says why it could not", () async {
     final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
-    when(() => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null)).thenAnswer((_) async {
+    when(
+      () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work"),
+    ).thenAnswer((_) async {
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
         (_) async =>
             ApiResponse.success(SesoriAgentList(agents: [moved], supportsSetModel: true, harnesses: [_codex, _claude])),
       );
-      return ApiResponse.success(moved);
+      return AgentHarnessSwitched(agent: moved);
     });
     when(() => sessionRepository.getSession(sessionId: "seo-moved")).thenAnswer(
       (_) async => ApiResponse.success(testSession(id: "seo-moved")),
@@ -359,7 +360,7 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    expect(await cubit.setHarness(pluginId: "claude", model: null), isTrue);
+    expect(await cubit.setHarness(pluginId: "claude", model: null, accountId: "work"), AgentHarnessSwitchOutcome.done);
     final loaded = cubit.state as AgentDetailLoaded;
     expect(loaded.agent, moved);
     // Its new session has no wake-ups and runs the harness's default model.
@@ -367,9 +368,12 @@ void main() {
     expect(loaded.model, isNull);
 
     when(
-      () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra),
-    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
-    expect(await cubit.setHarness(pluginId: "codex", model: _astra), isFalse);
+      () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra, accountId: null),
+    ).thenAnswer((_) async => const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.refused));
+    expect(
+      await cubit.setHarness(pluginId: "codex", model: _astra, accountId: null),
+      AgentHarnessSwitchOutcome.refused,
+    );
     expect((cubit.state as AgentDetailLoaded).agent, moved);
   });
 
@@ -789,13 +793,18 @@ void main() {
     void bridgeSwitchesAccounts({required bool supported}) {
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
         (_) async => ApiResponse.success(
-          SesoriAgentList(agents: [_seo], supportsSetModel: true, supportsSetAccount: supported),
+          SesoriAgentList(
+            agents: [_seo],
+            supportsSetModel: true,
+            harnesses: const [_codex, _claude],
+            supportsSetAccount: supported,
+          ),
         ),
       );
       pluginManagement = pluginManagementServiceWithAccounts(pluginId: "codex", accounts: const [work]);
     }
 
-    test("lists the harness's added accounts and shows the one a switch set", () async {
+    test("lists each harness's added accounts and shows the one a switch set", () async {
       bridgeSwitchesAccounts(supported: true);
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
         (_) async => AgentAccountSwitched(
@@ -804,7 +813,13 @@ void main() {
       );
       final cubit = createCubit();
       await pumpEventQueue();
-      expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.accounts, "accounts", const [work]));
+      expect(
+        cubit.state,
+        isA<AgentDetailLoaded>().having((s) => s.accounts, "accounts", const {
+          "codex": [work],
+          "claude": <HarnessAccountSummary>[],
+        }),
+      );
 
       expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.done);
       await pumpEventQueue();

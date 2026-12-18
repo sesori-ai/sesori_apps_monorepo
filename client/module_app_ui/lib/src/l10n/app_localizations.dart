@@ -7906,13 +7906,7 @@ abstract class AppLocalizations {
   /// **'Open session'**
   String get sesoriAgentOpenSession;
 
-  /// Agent page ⋯ menu entry, and the title of the sheet it opens, that sets the model and effort the agent runs on.
-  ///
-  /// In en, this message translates to:
-  /// **'Model and effort'**
-  String get sesoriAgentModel;
-
-  /// Subtitle of the agent page's Model and effort entry when the agent has no model stored yet.
+  /// Stands for the model in the agent page's AI chip, like `Codex · Harness default`, when the agent has no model stored yet.
   ///
   /// In en, this message translates to:
   /// **'Harness default'**
@@ -7930,71 +7924,17 @@ abstract class AppLocalizations {
   /// **'Could not change the model. Reconnect and try again.'**
   String get sesoriAgentModelSetFailed;
 
-  /// Alert after the user picks a model and effort for an agent. model reads like `gpt-6.3-astra · High`.
-  ///
-  /// In en, this message translates to:
-  /// **'Runs on {model} from its next turn'**
-  String sesoriAgentModelSet(String model);
-
-  /// Agent page ⋯ menu entry, and the title of the sheet it opens, that moves the agent to another harness (the AI tool it runs on, such as Claude Code or Codex). Its subtitle names the current one.
-  ///
-  /// In en, this message translates to:
-  /// **'Harness'**
-  String get sesoriAgentHarness;
-
-  /// Text above the harnesses in the agent page's Harness sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.'**
-  String sesoriAgentHarnessIntro(String name);
-
-  /// Alert when the user taps a harness in the agent page's Harness sheet that cannot run now.
+  /// Alert when the user taps a harness in the AI sheet that cannot run now.
   ///
   /// In en, this message translates to:
   /// **'{harness} cannot start now. Check it in Settings > Harnesses.'**
   String sesoriAgentHarnessUnavailable(String harness);
-
-  /// Title of the dialog confirming an agent's move to another harness.
-  ///
-  /// In en, this message translates to:
-  /// **'Move {name} to {harness}?'**
-  String sesoriAgentMoveTitle(String name, String harness);
-
-  /// Body of the dialog confirming an agent's move to another harness. model reads like `gpt-6.3-astra · High`, or Harness default.
-  ///
-  /// In en, this message translates to:
-  /// **'It starts a new conversation there on {model}. Its old conversation stays in your sessions.'**
-  String sesoriAgentMoveBody(String model);
-
-  /// Added to the move dialog's body while the agent is working.
-  ///
-  /// In en, this message translates to:
-  /// **'Its running turn will stop.'**
-  String get sesoriAgentMoveBusy;
-
-  /// No description provided for @sesoriAgentMove.
-  ///
-  /// In en, this message translates to:
-  /// **'Move'**
-  String get sesoriAgentMove;
-
-  /// No description provided for @sesoriAgentMoveCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get sesoriAgentMoveCancel;
 
   /// Alert after an agent moved to another harness.
   ///
   /// In en, this message translates to:
   /// **'{name} moved to {harness}'**
   String sesoriAgentMoved(String name, String harness);
-
-  /// No description provided for @sesoriAgentMoveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not move the agent. Reconnect and try again.'**
-  String get sesoriAgentMoveFailed;
 
   /// Title of the AI sheet, which picks the harness, model, effort and account an agent or Sesori runs on. name is the agent's name, or Sesori.
   ///
