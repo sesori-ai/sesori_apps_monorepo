@@ -41,85 +41,92 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
             PregoSpacing.xl,
             PregoSpacing.xl,
           ),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: PregoSpacing.xl,
-              children: [
-                SettingsSection(
-                  title: loc.settingsSectionAppearance,
-                  child: PregoGroupedRows(
-                    children: [
-                      PregoGroupedRow(
-                        iconDot: null,
-                        icon: TablerRegular.palette,
-                        // A wrap rather than a trailing slot: at large text sizes the
-                        // segments drop below the label instead of overflowing.
-                        title: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: PregoSpacing.md,
-                            runSpacing: PregoSpacing.sm,
-                            children: [Text(loc.desktopSettingsTheme), const _ThemeSegments()],
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              // Spaced on its own, so it leaves no gap while no profile is open.
+              // Check-ins and Skills join it once desktop hosts their pages.
+              const SliverToBoxAdapter(child: SesoriSettingsSection(onOpenCheckIns: null, onOpenSkills: null)),
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: PregoSpacing.xl,
+                  children: [
+                    SettingsSection(
+                      title: loc.settingsSectionAppearance,
+                      child: PregoGroupedRows(
+                        children: [
+                          PregoGroupedRow(
+                            iconDot: null,
+                            icon: TablerRegular.palette,
+                            // A wrap rather than a trailing slot: at large text sizes the
+                            // segments drop below the label instead of overflowing.
+                            title: SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: PregoSpacing.md,
+                                runSpacing: PregoSpacing.sm,
+                                children: [Text(loc.desktopSettingsTheme), const _ThemeSegments()],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      PregoGroupedRow(
-                        iconDot: null,
-                        icon: TablerRegular.typography,
-                        title: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: PregoSpacing.md,
-                            runSpacing: PregoSpacing.sm,
-                            children: [Text(loc.desktopSettingsTextSize), const _TextSizeSegments()],
+                          PregoGroupedRow(
+                            iconDot: null,
+                            icon: TablerRegular.typography,
+                            title: SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: PregoSpacing.md,
+                                runSpacing: PregoSpacing.sm,
+                                children: [Text(loc.desktopSettingsTextSize), const _TextSizeSegments()],
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                SettingsSection(
-                  title: loc.desktopSettingsStartup,
-                  child: PregoGroupedRows(
-                    children: [
-                      MergeSemantics(
-                        child: PregoGroupedRow(
-                          iconDot: null,
-                          icon: TablerRegular.power,
-                          title: Text(loc.desktopSettingsLaunchAtLogin),
-                          subtitle: Text(loc.desktopSettingsLaunchAtLoginDescription),
-                          trailing: PregoSwitch(
-                            value: state.launchAtLoginEnabled,
-                            onChanged: state.activity.locksCommands
-                                ? null
-                                : (enabled) => unawaited(control.setLaunchAtLogin(enabled: enabled)),
+                    ),
+                    SettingsSection(
+                      title: loc.desktopSettingsStartup,
+                      child: PregoGroupedRows(
+                        children: [
+                          MergeSemantics(
+                            child: PregoGroupedRow(
+                              iconDot: null,
+                              icon: TablerRegular.power,
+                              title: Text(loc.desktopSettingsLaunchAtLogin),
+                              subtitle: Text(loc.desktopSettingsLaunchAtLoginDescription),
+                              trailing: PregoSwitch(
+                                value: state.launchAtLoginEnabled,
+                                onChanged: state.activity.locksCommands
+                                    ? null
+                                    : (enabled) => unawaited(control.setLaunchAtLogin(enabled: enabled)),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const DesktopUpdateSection(),
+                    SettingsAppInfo(
+                      // Desktop does not offer the CEO call yet.
+                      onBookCall: null,
+                      onReportIssue: widget.onReportIssue,
+                      openSupportLink: ({required url}) =>
+                          openDesktopExternalLink(url: url, mode: UrlLaunchMode.externalApp),
+                      openLegalDocument: ({required document}) => openDesktopExternalLink(
+                        url: LegalLinks.uriFor(document: document),
+                        mode: UrlLaunchMode.externalApp,
+                      ),
+                      loadAppVersionInfo: _loadAppVersionInfo,
+                      logo: null,
+                    ),
+                  ],
                 ),
-                const DesktopUpdateSection(),
-                SettingsAppInfo(
-                  // Desktop does not offer the CEO call yet.
-                  onBookCall: null,
-                  onReportIssue: widget.onReportIssue,
-                  openSupportLink: ({required url}) =>
-                      openDesktopExternalLink(url: url, mode: UrlLaunchMode.externalApp),
-                  openLegalDocument: ({required document}) => openDesktopExternalLink(
-                    url: LegalLinks.uriFor(document: document),
-                    mode: UrlLaunchMode.externalApp,
-                  ),
-                  loadAppVersionInfo: _loadAppVersionInfo,
-                  logo: null,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],

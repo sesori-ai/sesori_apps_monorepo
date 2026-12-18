@@ -6,7 +6,7 @@ import "../../services/models/sesori_agent_loads.dart";
 part "sesori_settings_state.freezed.dart";
 
 /// Sesori's settings: the check-ins of the whole computer, and the open
-/// profile's harness, agents and skills.
+/// profile's AI, agents and skills.
 @Freezed()
 sealed class SesoriSettingsState with _$SesoriSettingsState {
   /// No profile is open: Sesori is not set up or not reachable on this
@@ -18,9 +18,32 @@ sealed class SesoriSettingsState with _$SesoriSettingsState {
 
     /// The harness Sesori runs on in the open profile.
     required String pluginId,
+
+    /// What Sesori runs on in the open profile, which its AI sheet changes.
+    required SesoriSettingsAi ai,
     required SesoriCheckIns checkIns,
     required SesoriSettingsAgents agents,
   }) = SesoriSettingsOpen;
+}
+
+/// The harness, model, effort and account Sesori runs on in the open
+/// profile.
+@Freezed()
+sealed class SesoriSettingsAi with _$SesoriSettingsAi {
+  const factory loading() = SesoriSettingsAiLoading;
+
+  /// The last load failed, or the profile has no orchestrator now.
+  const factory loadFailed() = SesoriSettingsAiLoadFailed;
+
+  /// The computer's Sesori cannot move Sesori or set its model.
+  const factory olderBridge() = SesoriSettingsAiOlderBridge;
+
+  const factory loaded({
+    required SesoriOrchestratorAi ai,
+
+    /// The harnesses Sesori can move to, its own included.
+    required List<SesoriEligibleHarness> harnesses,
+  }) = SesoriSettingsAiLoaded;
 }
 
 /// The check-in settings of the whole computer.

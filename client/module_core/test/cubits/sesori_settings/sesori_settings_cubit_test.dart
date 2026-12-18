@@ -51,6 +51,9 @@ void main() {
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
   late MockConnectionService connectionService;
+  late MockSessionRepository sessionRepository;
+  late PublishSubject<SseEvent> events;
+  late MockSseEventTracker sseEventTracker;
 
   SesoriSettingsCubit createCubit() {
     final cubit = SesoriSettingsCubit(
@@ -60,12 +63,13 @@ void main() {
         agentsRepository: agentsRepository,
         calendarRepository: MockCalendarRepository(),
         pullRequestWatchRepository: MockPullRequestWatchRepository(),
-        sessionRepository: MockSessionRepository(),
+        sessionRepository: sessionRepository,
         pluginManagementService: stubbedPluginManagementService(),
         profileService: profileService,
         connectionService: MockConnectionService(),
       ),
       connectionService: connectionService,
+      sseEventTracker: sseEventTracker,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -79,6 +83,11 @@ void main() {
     connectionService = MockConnectionService();
     status = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
     when(() => connectionService.status).thenAnswer((_) => status);
+    events = PublishSubject();
+    addTearDown(events.close);
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
+    sessionRepository = MockSessionRepository();
+    sseEventTracker = MockSseEventTracker();
     bridgeSettings = BridgeSettingsService(repository: settingsRepository, connectionService: connectionService);
     addTearDown(bridgeSettings.onDispose);
     agentsRepository = MockAgentsRepository();
@@ -128,6 +137,8 @@ void main() {
       const SesoriSettingsState.open(
         profileName: "Main",
         pluginId: "claude",
+        // The fixture's bridge predates moving Sesori.
+        ai: SesoriSettingsAi.olderBridge(),
         checkIns: SesoriCheckIns.loading(),
         agents: SesoriSettingsAgents.loading(),
       ),
@@ -144,6 +155,139 @@ void main() {
     expect(agents.byAgent.map((id, skills) => MapEntry(id, skills.map((skill) => skill.id).toList())), {
       "seo": ["release", "console"],
       "dev": ["release"],
+    });
+  });
+
+  group("Sesori's AI", () {
+    const opus = AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high");
+    const sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant: null);
+    const harnesses = [
+      SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
+      SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+    ];
+
+    SesoriComputerState movable({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
+      bridgeId: "computer-a",
+      sesori: SesoriState(
+        profiles: [profile, workProfile],
+        eligibleHarnesses: harnesses,
+        supportsOrchestratorHarness: true,
+      ),
+      openProfile: profile,
+    );
+
+    void stubSession({required String sessionId, required String pluginId, required AgentModel? model}) {
+      when(() => sessionRepository.getSession(sessionId: sessionId)).thenAnswer(
+        (_) async => ApiResponse.success(
+          testSession(id: sessionId, pluginId: pluginId).copyWith(
+            accountId: null,
+            promptDefaults: SessionPromptDefaults(agent: null, model: model, fastMode: false),
+          ),
+        ),
+      );
+    }
+
+    setUp(() {
+      computer.add(movable(profile: mainProfile));
+      stubSession(sessionId: "sesori-session", pluginId: "claude", model: opus);
+    });
+
+    test("loads what Sesori's session runs on, and follows a model set in its chat", () async {
+      final cubit = createCubit();
+      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.loading());
+      await pumpEventQueue();
+
+      expect(
+        (cubit.state as SesoriSettingsOpen).ai,
+        const SesoriSettingsAi.loaded(
+          ai: SesoriOrchestratorAi(
+            pluginId: "claude",
+            model: opus,
+            accountId: null,
+            accounts: {"claude": [], "codex": []},
+          ),
+          harnesses: harnesses,
+        ),
+      );
+
+      events.add(
+        SseEvent(
+          data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+            sessionID: "sesori-session",
+            promptDefaults: SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
+    });
+
+    test("a profile without Sesori fails to load, and an older bridge says so", () async {
+      computer.add(movable(profile: workProfile));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.loadFailed());
+
+      computer.add(readyComputer(profile: mainProfile));
+      await pumpEventQueue();
+      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.olderBridge());
+    });
+
+    test("sets the model on Sesori's roster id", () async {
+      when(() => agentsRepository.setModel(agentId: "sesori", model: sonnet)).thenAnswer(
+        (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: sonnet, fastMode: false)),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.setModel(model: sonnet), isTrue);
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
+    });
+
+    test("a harness switch reloads Sesori and then shows its new chat", () async {
+      when(
+        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+      ).thenAnswer((_) async => AgentHarnessSwitched(agent: agentSummary(id: "sesori", pause: null)));
+      when(() => profileService.refresh()).thenAnswer((_) async {
+        computer.add(
+          movable(
+            profile: mainProfile.copyWith(
+              pluginId: "codex",
+              orchestrator: const SesoriOrchestratorSummary(
+                agentId: "sesori",
+                projectId: "scratch",
+                sessionId: "sesori-moved",
+              ),
+            ),
+          ),
+        );
+      });
+      stubSession(sessionId: "sesori-moved", pluginId: "codex", model: null);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(
+        await cubit.setHarness(pluginId: "codex", model: null, accountId: null),
+        AgentHarnessSwitchOutcome.done,
+      );
+      await pumpEventQueue();
+      final ai = ((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai;
+      expect((ai.pluginId, ai.model), ("codex", null));
+    });
+
+    test("a refused switch says why and changes nothing", () async {
+      when(
+        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+      ).thenAnswer((_) async => const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.refused));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(
+        await cubit.setHarness(pluginId: "codex", model: null, accountId: null),
+        AgentHarnessSwitchOutcome.refused,
+      );
+      verifyNever(() => profileService.refresh());
+      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.pluginId, "claude");
     });
   });
 

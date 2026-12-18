@@ -205,6 +205,27 @@ class SesoriAgentsService({
       case ErrorResponse(:final error):
         logw("Could not read the session of Sesori's agent $agentId", error);
         return null;
+  /// What the [orchestrator] runs on, its session read the way an agent's
+  /// page reads its own, with the added accounts of its harness and of each
+  /// of [harnesses].
+  Future<ApiResponse<SesoriOrchestratorAi>> loadOrchestratorAi({
+    required SesoriOrchestratorSummary orchestrator,
+    required List<SesoriEligibleHarness> harnesses,
+  }) async {
+    switch (await _sessionRepository.getSession(sessionId: orchestrator.sessionId)) {
+      case SuccessResponse(data: final session):
+        return ApiResponse.success(
+          SesoriOrchestratorAi(
+            pluginId: session.pluginId,
+            model: session.promptDefaults?.model,
+            accountId: session.accountId,
+            accounts: await _switchableAccounts(
+              pluginIds: {session.pluginId, for (final harness in harnesses) harness.pluginId},
+            ),
+          ),
+        );
+      case ErrorResponse(:final error):
+        return ApiResponse.error(error);
     }
   }
 

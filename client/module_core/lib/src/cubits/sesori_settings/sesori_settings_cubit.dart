@@ -6,20 +6,28 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
+import "../../repositories/models/agent_account_switch.dart";
+import "../../repositories/models/agent_harness_switch.dart";
 import "../../repositories/models/bridge_settings_result.dart";
 import "../../services/bridge_settings_service.dart";
+import "../../services/models/sesori_agent_activity.dart";
+import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
+import "../../services/sse_event_tracker.dart";
 import "sesori_settings_state.dart";
 
-/// Sesori's settings for the open profile: which harness Sesori runs on, the
-/// check-ins of the whole computer, and the profile's agents and skills.
+/// Sesori's settings for the open profile: the harness, model, effort and
+/// account Sesori runs on, the check-ins of the whole computer, and the
+/// profile's agents and skills.
 ///
 /// The check-ins load when a computer's profile opens, the agents and skills
-/// whenever another profile opens, and both again on [refresh] or a
-/// reconnect. The check-ins also follow every save, so a Settings page under
+/// whenever another profile opens, Sesori's AI whenever its chat moves too,
+/// and all of them again on [refresh] or a reconnect. Sesori's model follows
+/// every change made elsewhere, such as in its chat's composer. The check-ins also follow every save, so a Settings page under
 /// the one edited shows the edit on return. An edit shows at once and saves
 /// once the edits settle, so turning a time wheel saves once.
 class SesoriSettingsCubit({
@@ -27,6 +35,7 @@ class SesoriSettingsCubit({
   required final BridgeSettingsService _bridgeSettings,
   required final SesoriAgentsService _agentsService,
   required final ConnectionService _connectionService,
+  required final SseEventTracker _sseEventTracker,
 }) extends Cubit<SesoriSettingsState> {
   /// How long the check-ins wait after an edit before they save.
   static const Duration checkInsSaveDelay = Duration(milliseconds: 600);
@@ -34,10 +43,19 @@ class SesoriSettingsCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<CheckInSettings> _savedCheckInsSubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
 
   /// The computer and profile shown, or null while no profile is open.
   String? _bridgeId;
   SesoriProfileSummary? _profile;
+
+  /// Sesori on the computer shown, or null while no profile is open.
+  SesoriState? _sesori;
+
+  SesoriSettingsAi _ai = const SesoriSettingsAi.loading();
+
+  /// Whether an account switch awaits the bridge.
+  bool _switchingAccount = false;
 
   SesoriCheckIns _checkIns = const SesoriCheckIns.loading();
   SesoriSettingsAgents _agents = const SesoriSettingsAgents.loading();
@@ -58,6 +76,7 @@ class SesoriSettingsCubit({
   /// Bumped by every load, so only the newest one lands.
   int _checkInLoads = 0;
   int _agentLoads = 0;
+  int _aiLoads = 0;
 
   this : super(const SesoriSettingsState.closed()) {
     // The open profile is known now, so the first frame already shows it.
@@ -69,12 +88,91 @@ class SesoriSettingsCubit({
         .skip(1)
         .where((status) => status is ConnectionConnected)
         .listen((_) => unawaited(refresh()));
+    _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
   }
 
-  /// Loads the check-ins, agents and skills again.
+  /// Loads Sesori's AI, the check-ins, agents and skills again.
   Future<void> refresh() async {
     if (_profile == null) return;
-    await (_loadCheckIns(), _loadAgents()).wait;
+    await (_loadAi(), _loadCheckIns(), _loadAgents()).wait;
+  }
+
+  /// Whether Sesori's turn runs now, which a harness switch stops.
+  bool get orchestratorBusy => switch (_profile?.orchestrator) {
+    final orchestrator? =>
+      _sseEventTracker.currentSessionActivity.activityOf(sessionId: orchestrator.sessionId) is! SesoriAgentIdle,
+    null => false,
+  };
+
+  /// The models the harness [pluginId] offers in Sesori's project, as the
+  /// composer's picker lists them, or null when they cannot load.
+  Future<List<ProviderInfo>?> loadModels({required String pluginId}) async {
+    final orchestrator = _profile?.orchestrator;
+    if (orchestrator == null) return null;
+    return await _agentsService.loadModels(projectId: orchestrator.projectId, pluginId: pluginId);
+  }
+
+  /// Sets the model and effort Sesori runs on from its next turn, and says
+  /// whether that took.
+  Future<bool> setModel({required AgentModel model}) async {
+    final orchestrator = _profile?.orchestrator;
+    if (orchestrator == null) return false;
+    switch (await _agentsService.setModel(agentId: orchestrator.agentId, model: model)) {
+      case SuccessResponse(data: final applied):
+        _updateAi(update: (ai) => ai.copyWith(model: applied));
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not set the model of Sesori ${orchestrator.agentId}", error);
+        return false;
+    }
+  }
+
+  /// Puts Sesori on its harness's added account [accountId], or on the
+  /// computer's own login when it is null, from its next turn. Its running
+  /// turn stops first. A switch while another one awaits the bridge is not
+  /// sent.
+  Future<AgentAccountSwitchOutcome> setAccount({required String? accountId}) async {
+    final orchestrator = _profile?.orchestrator;
+    if (orchestrator == null) return AgentAccountSwitchOutcome.notFound;
+    if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
+    _switchingAccount = true;
+    try {
+      switch (await _agentsService.setAccount(agentId: orchestrator.agentId, accountId: accountId)) {
+        case AgentAccountSwitched(:final session):
+          _updateAi(update: (ai) => ai.copyWith(accountId: session.accountId));
+          return AgentAccountSwitchOutcome.done;
+        case AgentAccountSwitchNotDone(:final outcome):
+          return outcome;
+      }
+    } finally {
+      _switchingAccount = false;
+    }
+  }
+
+  /// Moves Sesori to a new conversation on the harness [pluginId], on
+  /// [model] or the harness's default and its added account [accountId] or
+  /// the computer's own login, and says how that went. Its running turn
+  /// stops first; Sesori's chat then follows the new conversation.
+  Future<AgentHarnessSwitchOutcome> setHarness({
+    required String pluginId,
+    required AgentModel? model,
+    required String? accountId,
+  }) async {
+    final orchestrator = _profile?.orchestrator;
+    if (orchestrator == null) return AgentHarnessSwitchOutcome.notFound;
+    switch (await _agentsService.setHarness(
+      agentId: orchestrator.agentId,
+      pluginId: pluginId,
+      model: model,
+      accountId: accountId,
+    )) {
+      case AgentHarnessSwitched():
+        // The new chat reloads Sesori's AI through [_onComputer].
+        await _profileService.refresh();
+        return AgentHarnessSwitchOutcome.done;
+      case AgentHarnessSwitchNotDone(:final outcome):
+        return outcome;
+    }
   }
 
   /// Shows [settings] at once and saves them once the edits settle.
@@ -95,16 +193,19 @@ class SesoriSettingsCubit({
   }
 
   void _onComputer(SesoriComputerState computer) {
-    final (bridgeId, profile) = switch (computer) {
-      SesoriComputerReady(:final bridgeId, :final openProfile) => (bridgeId, openProfile),
+    final (bridgeId, sesori, profile) = switch (computer) {
+      SesoriComputerReady(:final bridgeId, :final sesori, :final openProfile) => (bridgeId, sesori, openProfile),
       SesoriComputerPending() ||
       SesoriComputerBridgeOutdated() ||
       SesoriComputerLoadFailed() ||
-      SesoriComputerNotSetUp() => (null, null),
+      SesoriComputerNotSetUp() => (null, null, null),
     };
     final otherComputer = bridgeId != _bridgeId;
     final otherProfile = otherComputer || profile?.id != _profile?.id;
+    // A harness switch moves Sesori to a new chat in the same profile.
+    final otherChat = otherProfile || profile?.orchestrator?.sessionId != _profile?.orchestrator?.sessionId;
     _bridgeId = bridgeId;
+    _sesori = sesori;
     _profile = profile;
     if (profile == null) {
       _closeProfile();
@@ -121,6 +222,13 @@ class SesoriSettingsCubit({
       _agents = const SesoriSettingsAgents.loading();
       unawaited(_loadAgents());
     }
+    if (otherChat) {
+      _ai = const SesoriSettingsAi.loading();
+      unawaited(_loadAi());
+    } else if (_ai case SesoriSettingsAiLoaded(:final ai) when sesori != null) {
+      // Which harnesses can start changes without a reload.
+      _ai = SesoriSettingsAi.loaded(ai: ai, harnesses: sesori.eligibleHarnesses);
+    }
     _emitOpen();
   }
 
@@ -129,9 +237,11 @@ class SesoriSettingsCubit({
     _savedCheckIns = null;
     _checkIns = const SesoriCheckIns.loading();
     _agents = const SesoriSettingsAgents.loading();
+    _ai = const SesoriSettingsAi.loading();
     // Loads still on their way belong to the profile that closed.
     _checkInLoads++;
     _agentLoads++;
+    _aiLoads++;
     if (!isClosed) emit(const SesoriSettingsState.closed());
   }
 
@@ -212,6 +322,51 @@ class SesoriSettingsCubit({
     _emitOpen();
   }
 
+  Future<void> _loadAi() async {
+    final sesori = _sesori;
+    final orchestrator = _profile?.orchestrator;
+    if (sesori == null) return;
+    final load = ++_aiLoads;
+    if (!sesori.supportsOrchestratorHarness) {
+      _ai = const SesoriSettingsAi.olderBridge();
+      _emitOpen();
+      return;
+    }
+    if (orchestrator == null) {
+      _ai = const SesoriSettingsAi.loadFailed();
+      _emitOpen();
+      return;
+    }
+    final result = await _agentsService.loadOrchestratorAi(
+      orchestrator: orchestrator,
+      harnesses: sesori.eligibleHarnesses,
+    );
+    if (isClosed || load != _aiLoads) return;
+    switch (result) {
+      case SuccessResponse(data: final ai):
+        _ai = SesoriSettingsAi.loaded(ai: ai, harnesses: _sesori?.eligibleHarnesses ?? sesori.eligibleHarnesses);
+      case ErrorResponse(:final error):
+        logw("Could not load what Sesori ${orchestrator.agentId} runs on", error);
+        if (_ai is! SesoriSettingsAiLoaded) _ai = const SesoriSettingsAi.loadFailed();
+    }
+    _emitOpen();
+  }
+
+  /// Shows a change of Sesori's AI the bridge confirmed.
+  void _updateAi({required SesoriOrchestratorAi Function(SesoriOrchestratorAi ai) update}) {
+    if (_ai case SesoriSettingsAiLoaded(:final ai, :final harnesses)) {
+      _ai = SesoriSettingsAi.loaded(ai: update(ai), harnesses: harnesses);
+      _emitOpen();
+    }
+  }
+
+  void _onPromptDefaults(SseEvent event) {
+    if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
+        when sessionID == _profile?.orchestrator?.sessionId) {
+      _updateAi(update: (ai) => ai.copyWith(model: promptDefaults.model));
+    }
+  }
+
   void _emitOpen() {
     final profile = _profile;
     if (isClosed || profile == null) return;
@@ -219,6 +374,7 @@ class SesoriSettingsCubit({
       SesoriSettingsState.open(
         profileName: profile.name,
         pluginId: profile.pluginId,
+        ai: _ai,
         checkIns: _checkIns,
         agents: _agents,
       ),
@@ -235,6 +391,7 @@ class SesoriSettingsCubit({
     await _computerSubscription.cancel();
     await _savedCheckInsSubscription.cancel();
     await _statusSubscription.cancel();
+    await _promptDefaultsSubscription.cancel();
     await super.close();
   }
 

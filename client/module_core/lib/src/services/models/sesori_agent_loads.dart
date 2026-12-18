@@ -51,6 +51,27 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
   const factory missing() = SesoriAgentPageMissing;
 }
 
+/// What a profile's orchestrator runs on, as its AI sheet in Settings shows
+/// it.
+@Freezed()
+abstract class SesoriOrchestratorAi with _$SesoriOrchestratorAi {
+  const factory({
+    /// The harness its session runs on.
+    required String pluginId,
+
+    /// The model and effort it runs on, or null while its session has none
+    /// stored.
+    required AgentModel? model,
+
+    /// The added account it runs on, or null on the computer's own login.
+    required String? accountId,
+
+    /// The added accounts it can run on beside the computer's own login, by
+    /// harness plugin id, for its harness and every harness it can move to.
+    required Map<String, List<HarnessAccountSummary>> accounts,
+  }) = _SesoriOrchestratorAi;
+}
+
 /// A profile's calendar with the names of its agents that are not retired,
 /// which own its duties.
 @Freezed()

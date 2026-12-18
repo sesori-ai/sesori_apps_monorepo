@@ -48,6 +48,7 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
             bridgeSettings: getIt<BridgeSettingsService>(),
             agentsService: getIt<SesoriAgentsService>(),
             connectionService: getIt<ConnectionService>(),
+            sseEventTracker: getIt<SseEventTracker>(),
           ),
         ),
       ],

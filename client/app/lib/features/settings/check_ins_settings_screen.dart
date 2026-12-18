@@ -17,6 +17,7 @@ class const CheckInsSettingsScreen({super.key}) extends StatelessWidget {
       bridgeSettings: getIt<BridgeSettingsService>(),
       agentsService: getIt<SesoriAgentsService>(),
       connectionService: getIt<ConnectionService>(),
+      sseEventTracker: getIt<SseEventTracker>(),
     ),
     child: Builder(
       builder: (context) => CheckInsSettingsView(

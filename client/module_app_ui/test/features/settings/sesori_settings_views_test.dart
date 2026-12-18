@@ -46,9 +46,27 @@ final _console = _skill(name: "Search Console", learnedBy: "seo");
 final _updates = _skill(name: "Weekly updates", learnedBy: null);
 final _handOff = _skill(name: "Handing out work", learnedBy: "gone");
 
-SesoriSettingsState _open({required SesoriCheckIns checkIns}) => SesoriSettingsState.open(
+const _harnesses = [
+  SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
+  SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+];
+
+const _loadedAi = SesoriSettingsAi.loaded(
+  ai: SesoriOrchestratorAi(
+    pluginId: "claude",
+    model: AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
+    accountId: "work",
+    accounts: {
+      "claude": [HarnessAccountSummary(id: "work", label: "Work", email: null)],
+    },
+  ),
+  harnesses: _harnesses,
+);
+
+SesoriSettingsState _open({required SesoriCheckIns checkIns, required SesoriSettingsAi ai}) => SesoriSettingsState.open(
   profileName: "Main",
   pluginId: "claude",
+  ai: ai,
   checkIns: checkIns,
   agents: SesoriSettingsAgents.loaded(
     skills: SesoriProfileSkills(
@@ -113,18 +131,62 @@ void main() {
     var openedCheckIns = 0;
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null)),
+      state: _open(
+        checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null),
+        ai: _loadedAi,
+      ),
       child: Scaffold(
         body: SesoriSettingsSection(onOpenCheckIns: () => openedCheckIns++, onOpenSkills: () {}),
       ),
     );
 
     expect(find.text("Sesori · Main"), findsOneWidget);
-    expect(find.text(PregoBrandLogo.displayNameFor("claude")), findsOneWidget);
     expect(find.text("Every 2 hours"), findsOneWidget);
     await tester.tap(find.byKey(const Key("sesori-settings-check-ins")));
     expect(openedCheckIns, 1);
   });
+
+  testWidgets("Sesori's AI row reads what Sesori runs on and opens its AI sheet", (tester) async {
+    when(() => cubit.orchestratorBusy).thenReturn(false);
+    when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
+    await pump(
+      tester: tester,
+      state: _open(checkIns: const SesoriCheckIns.loading(), ai: _loadedAi),
+      child: const Scaffold(body: SesoriSettingsSection(onOpenCheckIns: null, onOpenSkills: null)),
+    );
+
+    expect(find.text("Claude Code · opus-5.5 · High · Work"), findsOneWidget);
+    // Desktop hosts neither page yet.
+    expect(find.byKey(const Key("sesori-settings-check-ins")), findsNothing);
+    expect(find.byKey(const Key("sesori-settings-skills")), findsNothing);
+
+    await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+    await tester.pumpAndSettle();
+    expect(find.text("Codex"), findsOneWidget);
+    verify(() => cubit.loadModels(pluginId: "claude")).called(1);
+  });
+
+  for (final (ai, says) in [
+    (const SesoriSettingsAi.olderBridge(), "Update Sesori on your computer to change this"),
+    (const SesoriSettingsAi.loading(), "Loading Sesori's AI…"),
+    (const SesoriSettingsAi.loadFailed(), "Could not load Sesori's AI. Trying again."),
+  ]) {
+    testWidgets("a tap on Sesori's AI row says why it does not open: $says", (tester) async {
+      await pump(
+        tester: tester,
+        state: _open(checkIns: const SesoriCheckIns.loading(), ai: ai),
+        child: Scaffold(
+          body: SesoriSettingsSection(onOpenCheckIns: () {}, onOpenSkills: () {}),
+        ),
+      );
+      expect(find.text("Claude Code"), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsOneWidget);
+      verifyNever(() => cubit.loadModels(pluginId: any(named: "pluginId")));
+    });
+  }
 
   testWidgets("the Sesori section shows nothing while no profile is open", (tester) async {
     await pump(
@@ -141,7 +203,10 @@ void main() {
   testWidgets("check-ins step through their intervals and limits, and the window switches off", (tester) async {
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null)),
+      state: _open(
+        checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null),
+        ai: _loadedAi,
+      ),
       child: checkInsView,
     );
 
@@ -176,6 +241,7 @@ void main() {
           settings: CheckInSettings.defaults,
           problem: SesoriCheckInsProblem.saveFailed,
         ),
+        ai: _loadedAi,
       ),
       child: checkInsView,
     );
@@ -188,7 +254,7 @@ void main() {
   testWidgets("a failed check-in load retries", (tester) async {
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loadFailed()),
+      state: _open(checkIns: const SesoriCheckIns.loadFailed(), ai: _loadedAi),
       child: checkInsView,
     );
 
@@ -200,7 +266,7 @@ void main() {
     final opened = <String>[];
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loading()),
+      state: _open(checkIns: const SesoriCheckIns.loading(), ai: _loadedAi),
       child: SkillsSettingsView(
         chrome: SettingsPageOwnBar(title: "Skills", connectionBanner: null),
         onOpenAgent: ({required agent}) => opened.add(agent.id),

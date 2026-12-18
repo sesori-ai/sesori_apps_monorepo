@@ -484,8 +484,19 @@ class const _DesktopGeneralSettingsTab({
       },
       pages: [
         MaterialPage<void>(
-          child: BlocProvider(
-            create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>()),
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>())),
+              BlocProvider(
+                create: (_) => SesoriSettingsCubit(
+                  profileService: getIt<SesoriProfileService>(),
+                  bridgeSettings: getIt<BridgeSettingsService>(),
+                  agentsService: getIt<SesoriAgentsService>(),
+                  connectionService: getIt<ConnectionService>(),
+                  sseEventTracker: getIt<SseEventTracker>(),
+                ),
+              ),
+            ],
             child: DesktopGeneralSettingsScreen(onReportIssue: () => onShowReportIssue(show: true)),
           ),
         ),

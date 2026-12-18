@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -6,15 +8,16 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../sesori/sesori_ai_sheet.dart";
 import "settings_section.dart";
 
-/// The open Sesori profile's settings on the Settings landing page: the
-/// harness Sesori runs on, and the Check-ins and Skills pages. Shows nothing
-/// while no profile is open.
+/// The open Sesori profile's settings on the Settings landing page: the AI
+/// Sesori runs on, and the Check-ins and Skills pages when their callbacks
+/// are given. Shows nothing while no profile is open.
 class const SesoriSettingsSection({
   super.key,
-  required final VoidCallback onOpenCheckIns,
-  required final VoidCallback onOpenSkills,
+  required final VoidCallback? onOpenCheckIns,
+  required final VoidCallback? onOpenSkills,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -24,7 +27,9 @@ class const SesoriSettingsSection({
     switch (context.watch<SesoriSettingsCubit>().state) {
       case SesoriSettingsClosed():
         return const SizedBox.shrink();
-      case SesoriSettingsOpen(:final profileName, :final pluginId, :final checkIns):
+      case SesoriSettingsOpen(:final profileName, :final pluginId, :final ai, :final checkIns):
+        final onOpenCheckIns = this.onOpenCheckIns;
+        final onOpenSkills = this.onOpenSkills;
         final checkInsValue = switch (checkIns) {
           SesoriCheckInsLoaded(:final settings) => checkInsSummary(loc: loc, settings: settings),
           SesoriCheckInsLoading() || SesoriCheckInsLoadFailed() => null,
@@ -35,41 +40,104 @@ class const SesoriSettingsSection({
             title: loc.settingsSesoriSection(profileName),
             child: PregoGroupedRows(
               children: [
-                // ponytail: read-only until switching Sesori's harness lands.
                 PregoGroupedRow(
                   iconDot: null,
+                  key: const Key("sesori-settings-ai"),
                   icon: TablerRegular.cpu,
                   title: Text(loc.settingsSesoriAi),
-                  trailing: Text(PregoBrandLogo.displayNameFor(pluginId), style: valueStyle),
-                ),
-                PregoGroupedRow(
-                  iconDot: null,
-                  key: const Key("sesori-settings-check-ins"),
-                  icon: TablerRegular.clock,
-                  title: Text(loc.settingsCheckInsTitle),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: PregoSpacing.xl,
                     children: [
-                      if (checkInsValue != null) Text(checkInsValue, style: valueStyle),
+                      Flexible(
+                        child: Text(
+                          _aiText(loc: loc, pluginId: pluginId, ai: ai),
+                          style: valueStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       const Icon(TablerRegular.chevron_right),
                     ],
                   ),
-                  onTap: onOpenCheckIns,
+                  onTap: () => _tapAi(context: context, ai: ai),
                 ),
-                PregoGroupedRow(
-                  iconDot: null,
-                  key: const Key("sesori-settings-skills"),
-                  icon: TablerRegular.school,
-                  title: Text(loc.settingsSkillsTitle),
-                  trailing: const Icon(TablerRegular.chevron_right),
-                  onTap: onOpenSkills,
-                ),
+                if (onOpenCheckIns != null)
+                  PregoGroupedRow(
+                    iconDot: null,
+                    key: const Key("sesori-settings-check-ins"),
+                    icon: TablerRegular.clock,
+                    title: Text(loc.settingsCheckInsTitle),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: PregoSpacing.xl,
+                      children: [
+                        if (checkInsValue != null) Text(checkInsValue, style: valueStyle),
+                        const Icon(TablerRegular.chevron_right),
+                      ],
+                    ),
+                    onTap: onOpenCheckIns,
+                  ),
+                if (onOpenSkills != null)
+                  PregoGroupedRow(
+                    iconDot: null,
+                    key: const Key("sesori-settings-skills"),
+                    icon: TablerRegular.school,
+                    title: Text(loc.settingsSkillsTitle),
+                    trailing: const Icon(TablerRegular.chevron_right),
+                    onTap: onOpenSkills,
+                  ),
               ],
             ),
           ),
         );
     }
+  }
+}
+
+/// `Claude Code · Opus 5.5 · High`, or only the harness while the rest is not
+/// loaded.
+String _aiText({required AppLocalizations loc, required String pluginId, required SesoriSettingsAi ai}) => switch (ai) {
+  SesoriSettingsAiLoaded(ai: SesoriOrchestratorAi(:final pluginId, :final model, :final accountId, :final accounts)) =>
+    sesoriAiText(
+      loc: loc,
+      pluginId: pluginId,
+      model: model,
+      account: accounts[pluginId]?.where((account) => account.id == accountId).firstOrNull,
+    ),
+  SesoriSettingsAiLoading() ||
+  SesoriSettingsAiLoadFailed() ||
+  SesoriSettingsAiOlderBridge() => PregoBrandLogo.displayNameFor(pluginId),
+};
+
+/// Opens Sesori's AI sheet, or says why it cannot open now.
+void _tapAi({required BuildContext context, required SesoriSettingsAi ai}) {
+  final loc = context.loc;
+  final cubit = context.read<SesoriSettingsCubit>();
+  final presenter = PregoPopupAlertPresenter.of(context);
+  switch (ai) {
+    case SesoriSettingsAiLoaded(ai: final current, :final harnesses):
+      unawaited(
+        showSesoriAiSheet(
+          context: context,
+          name: loc.settingsAppName,
+          harnesses: harnesses,
+          current: (pluginId: current.pluginId, model: current.model, accountId: current.accountId),
+          busy: cubit.orchestratorBusy,
+          loadModels: cubit.loadModels,
+          accountsOf: ({required pluginId}) => current.accounts[pluginId] ?? const [],
+          setModel: cubit.setModel,
+          setAccount: cubit.setAccount,
+          switchHarness: cubit.setHarness,
+        ),
+      );
+    case SesoriSettingsAiLoading():
+      presenter.show(title: loc.settingsSesoriAiLoading, variant: PregoPopupAlertsNotificationsVariant.info);
+    case SesoriSettingsAiLoadFailed():
+      unawaited(cubit.refresh());
+      presenter.show(title: loc.settingsSesoriAiLoadFailed, variant: PregoPopupAlertsNotificationsVariant.error);
+    case SesoriSettingsAiOlderBridge():
+      presenter.show(title: loc.sesoriAiOlderBridge, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 }
 
