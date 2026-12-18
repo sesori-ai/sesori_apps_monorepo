@@ -4682,6 +4682,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriAiAgentRetired => 'This agent is retired';
+
+  @override
+  String get sesoriAiOlderBridge => 'Update Sesori on your computer to change this';
+
+  @override
   String get sesoriAiSwitchOlderBridge => 'Update Sesori on this computer to switch harnesses.';
 
   @override

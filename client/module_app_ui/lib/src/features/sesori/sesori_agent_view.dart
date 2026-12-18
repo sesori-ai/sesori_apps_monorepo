@@ -100,6 +100,20 @@ class _AgentPageState() extends State<_AgentPage> {
     presenter.show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
+  /// Opens the AI sheet, or says why a retired agent or an older bridge
+  /// changes nothing.
+  void _tapAi({required AgentDetailLoaded page}) {
+    final loc = context.loc;
+    final reason = switch (page) {
+      AgentDetailLoaded(agent: SesoriAgentSummary(retiredAt: _?)) => loc.sesoriAiAgentRetired,
+      // A bridge that cannot set the model can change nothing the sheet offers.
+      AgentDetailLoaded(canSetModel: false) => loc.sesoriAiOlderBridge,
+      _ => null,
+    };
+    if (reason == null) return unawaited(_openAi(page: page));
+    PregoPopupAlertPresenter.of(context).show(title: reason, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
   /// Opens the AI sheet: the agent's harness, model, effort and account,
   /// picked together.
   Future<void> _openAi({required AgentDetailLoaded page}) {
@@ -197,30 +211,28 @@ class _AgentPageState() extends State<_AgentPage> {
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
         ],
         final AgentDetailLoaded page => [
-          // A bridge that cannot set the model can change nothing the sheet offers.
-          if (page.canSetModel && page.agent.retiredAt == null)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
-              sliver: SliverToBoxAdapter(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: PregoComposerChip(
-                    key: const Key("sesori-agent-ai-chip"),
-                    icon: TablerRegular.cpu,
-                    label: sesoriAiText(
-                      loc: loc,
-                      pluginId: page.agent.pluginId,
-                      model: page.model,
-                      account: page.account,
-                    ),
-                    showLabel: true,
-                    isWarning: false,
-                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
-                    onPressed: () => unawaited(_openAi(page: page)),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+            sliver: SliverToBoxAdapter(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: PregoComposerChip(
+                  key: const Key("sesori-agent-ai-chip"),
+                  icon: TablerRegular.cpu,
+                  label: sesoriAiText(
+                    loc: loc,
+                    pluginId: page.agent.pluginId,
+                    model: page.model,
+                    account: page.account,
                   ),
+                  showLabel: true,
+                  isWarning: false,
+                  surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                  onPressed: () => _tapAi(page: page),
                 ),
               ),
             ),
+          ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(

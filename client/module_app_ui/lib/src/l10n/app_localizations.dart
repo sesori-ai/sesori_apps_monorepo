@@ -7990,6 +7990,18 @@ abstract class AppLocalizations {
   /// **'Loading {harness} models…'**
   String sesoriAiSwitchLoading(String harness);
 
+  /// Alert when the user taps a retired agent's AI chip, which shows what it ran on but changes nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'This agent is retired'**
+  String get sesoriAiAgentRetired;
+
+  /// Alert when the user taps an agent's AI chip while the computer's Sesori cannot change its model.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on your computer to change this'**
+  String get sesoriAiOlderBridge;
+
   /// Toast answering a tap on another harness in the AI sheet when the computer's Sesori cannot switch it.
   ///
   /// In en, this message translates to:

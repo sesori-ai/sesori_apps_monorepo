@@ -505,15 +505,26 @@ void main() {
     expect(find.text("SEO moved to Claude Code"), findsOneWidget);
   });
 
-  testWidgets("a bridge that cannot set the model shows no AI chip, and the ⋯ menu only opens the session", (
-    tester,
-  ) async {
-    await openAgent(tester, state: loaded.copyWith(canSetModel: false));
-    expect(find.byKey(const Key("sesori-agent-ai-chip")), findsNothing);
+  testWidgets("a retired agent's AI chip still shows what it ran on, and a tap says it is retired", (tester) async {
+    final cubit = await openAgent(tester, state: loaded.copyWith(agent: _seo.copyWith(retiredAt: 1)));
+    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
+    expect(find.text("This agent is retired"), findsOneWidget);
+    expect(find.text("SEO's AI"), findsNothing);
+    verifyNever(() => cubit.loadModels(pluginId: any(named: "pluginId")));
+  });
+
+  testWidgets("on a bridge that cannot set the model, a tap on the AI chip asks to update Sesori", (tester) async {
+    final cubit = await openAgent(tester, state: loaded.copyWith(canSetModel: false));
+    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+    await tester.pumpAndSettle();
+    expect(find.text("Update Sesori on your computer to change this"), findsOneWidget);
+    expect(find.text("SEO's AI"), findsNothing);
+    verifyNever(() => cubit.loadModels(pluginId: any(named: "pluginId")));
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
