@@ -534,7 +534,7 @@ void main() {
 
   test("start withdraws the secret run approvals a restart left and tells their sessions", () async {
     inbox.open = [
-      _todo(id: "old", sessionId: "ses-a", approval: null),
+      _todo(id: "old", sessionId: "ses-a", forAgentId: "agent-ses-a", approval: null),
       _todo(
         id: "token",
         sessionId: "ses-b",
@@ -806,6 +806,7 @@ void main() {
         _todo(
           id: "old-save",
           sessionId: "ses-a",
+          forAgentId: "agent-ses-a",
           approval: const SesoriInboxApproval.secretSave(
             command: "sops -d x",
             folder: "/work",
@@ -911,6 +912,33 @@ void main() {
 
       expect(savedSecret(), isNull);
       expect(noticeText(), contains("is gone"));
+    });
+
+    test("start withdraws the save and run of an agent that moved and then retired, telling no session", () async {
+      agents.movedTo["agent-ses-a"] = "ses-b";
+      agents.retired.add("agent-ses-a");
+      inbox.open = [
+        _todo(
+          id: "retired-save",
+          sessionId: "ses-a",
+          forAgentId: "agent-ses-a",
+          approval: const SesoriInboxApproval.secretSave(
+            command: "sops -d x",
+            folder: "/work",
+            secretTitle: "Prod token",
+            retention: PageSecretRetention.ephemeral,
+            sessionId: "ses-a",
+            sessionTitle: null,
+          ),
+        ),
+        _todo(id: "retired-run", sessionId: "ses-a", forAgentId: "agent-ses-a", approval: null),
+      ];
+
+      await service.start();
+      await pumpEventQueue();
+
+      expect(inbox.withdrawn, ["retired-save", "retired-run"]);
+      expect(notices.sent, isEmpty);
     });
 
     test("start tells the session an agent or orchestrator moved to that its save or run was withdrawn", () async {

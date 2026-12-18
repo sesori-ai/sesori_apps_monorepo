@@ -152,47 +152,52 @@ class SecretRunService({
   /// user reading it on an approval card.
   static bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
 
-  /// Withdraws the secret run approval To-dos an earlier bridge left open:
-  /// their runs went with it, and so did their secrets unless persistent.
-  /// Never throws.
+  /// Withdraws the secret run and save approval To-dos an earlier bridge
+  /// left open: their runs went with it, and so did their secrets unless
+  /// persistent. The agent or orchestrator that asked hears it in its
+  /// session now; one retired since hears nothing. Never throws.
   Future<void> start() async {
     try {
       for (final todo in await _inbox.openApprovals()) {
         // Filed by this bridge, as a script duty may before this runs.
         if (_waiting.containsKey(todo.id)) continue;
         if (todo.kind case TodoApproval(
-          approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command, :final retention),
+          approval: SesoriApprovalSecretRun(:final secretTitle, :final command, :final retention),
         )) {
           final kept = retention == PageSecretRetention.persistent;
           await _inbox.withdrawApproval(
             todoId: todo.id,
             reason: kept ? "The bridge restarted." : "The bridge restarted, so the secret is gone.",
           );
-          _notify(
-            sessionId: await _askerSessionNow(todo: todo) ?? sessionId,
-            notice: _builder.cancelled(
-              secretTitle: secretTitle,
-              command: command,
-              reason: kept
-                  ? "the bridge restarted before the user answered. Call run_with_secret again if you still need it."
-                  : "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
-            ),
-          );
+          if (await _askerSessionNow(todo: todo) case final sessionId?) {
+            _notify(
+              sessionId: sessionId,
+              notice: _builder.cancelled(
+                secretTitle: secretTitle,
+                command: command,
+                reason: kept
+                    ? "the bridge restarted before the user answered. Call run_with_secret again if you still need it."
+                    : "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
+              ),
+            );
+          }
         }
         if (todo.kind case TodoApproval(
-          approval: SesoriApprovalSecretSave(:final sessionId, :final secretTitle, :final command),
+          approval: SesoriApprovalSecretSave(:final secretTitle, :final command),
         )) {
           await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted.");
-          _notify(
-            sessionId: await _askerSessionNow(todo: todo) ?? sessionId,
-            notice: _builder.saveCancelled(
-              secretTitle: secretTitle,
-              command: command,
-              reason:
-                  "the bridge restarted before the user answered. Call save_secret_from_command again if you still "
-                  "need it.",
-            ),
-          );
+          if (await _askerSessionNow(todo: todo) case final sessionId?) {
+            _notify(
+              sessionId: sessionId,
+              notice: _builder.saveCancelled(
+                secretTitle: secretTitle,
+                command: command,
+                reason:
+                    "the bridge restarted before the user answered. Call save_secret_from_command again if you still "
+                    "need it.",
+              ),
+            );
+          }
         }
       }
     } on Object catch (error, stackTrace) {
