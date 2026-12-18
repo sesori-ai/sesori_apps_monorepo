@@ -118,7 +118,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
         final harness = widget.harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull;
         _say(
           title: loc.sesoriAgentHarnessUnavailable(_nameOf(pluginId: pluginId)),
-          message: harness == null ? null : sesoriHarnessUnavailableText(loc: loc, harness: harness),
+          message: harness == null ? null : sesoriHarnessUnavailableText(loc: loc, reason: harness.unavailableReason),
         );
     }
   }
