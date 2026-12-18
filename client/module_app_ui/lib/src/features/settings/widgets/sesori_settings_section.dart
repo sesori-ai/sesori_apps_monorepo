@@ -44,22 +44,24 @@ class const SesoriSettingsSection({
                   iconDot: null,
                   key: const Key("sesori-settings-ai"),
                   icon: TablerRegular.cpu,
-                  title: Text(loc.settingsSesoriAi),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // The value sits in the title's row, so it gives way first: the
+                  // name stays whole and a long value ends in an ellipsis.
+                  title: Row(
                     spacing: PregoSpacing.xl,
                     children: [
-                      Flexible(
+                      Text(loc.settingsSesoriAi),
+                      Expanded(
                         child: Text(
                           _aiText(loc: loc, pluginId: pluginId, ai: ai),
                           style: valueStyle,
+                          textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const Icon(TablerRegular.chevron_right),
                     ],
                   ),
+                  trailing: const Icon(TablerRegular.chevron_right),
                   onTap: () => _tapAi(context: context, ai: ai),
                 ),
                 if (onOpenCheckIns != null)
