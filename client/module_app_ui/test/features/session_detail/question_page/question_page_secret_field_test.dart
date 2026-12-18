@@ -57,11 +57,16 @@ void main() {
   TextField field(WidgetTester tester, String key) =>
       tester.widget<TextField>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)));
 
+  /// The text the field draws, which is dots while it is masked.
+  String? drawn(WidgetTester tester, String key) => field(
+    tester,
+    key,
+  ).controller?.buildTextSpan(context: tester.element(find.byKey(Key(key))), withComposing: false).toPlainText();
+
   testWidgets("a key is masked, never corrected or suggested, and the eye shows it", (tester) async {
     await pump(tester, form: PageSecretForm.key);
 
     final key = field(tester, "question-page-secret-key-q");
-    expect(key.obscureText, isTrue);
     expect(key.autocorrect, isFalse);
     expect(key.enableSuggestions, isFalse);
     expect(key.enableIMEPersonalizedLearning, isFalse);
@@ -75,10 +80,24 @@ void main() {
 
     await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "sk-1");
     verify(() => cubit.setSecretKey(questionId: "q", key: "sk-1")).called(1);
+    expect(drawn(tester, "question-page-secret-key-q"), "••••");
 
     await tester.tap(find.byKey(const Key("question-page-secret-eye")));
     await tester.pump();
-    expect(field(tester, "question-page-secret-key-q").obscureText, isFalse);
+    expect(drawn(tester, "question-page-secret-key-q"), "sk-1");
+  });
+
+  testWidgets("a multi-line key paste keeps its line breaks, masked line by line", (tester) async {
+    await pump(tester, form: PageSecretForm.key);
+    const pasted = "-----BEGIN TEST KEY-----\nZmFrZQ==\n-----END TEST KEY-----\n";
+
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), pasted);
+
+    verify(() => cubit.setSecretKey(questionId: "q", key: pasted)).called(1);
+    expect(
+      drawn(tester, "question-page-secret-key-q"),
+      "${"•" * 24}\n${"•" * 8}\n${"•" * 22}\n",
+    );
   });
 
   testWidgets("a login sends its username and password together, the password masked", (tester) async {
@@ -114,10 +133,19 @@ void main() {
 
     await pump(tester, form: PageSecretForm.key, enabled: false);
 
-    final key = field(tester, "question-page-secret-key-q");
-    expect(key.controller?.text, isEmpty);
-    expect(key.obscureText, isTrue);
+    expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
     expect(find.byKey(const Key("question-page-secret-eye")), findsNothing);
+
+    await pump(
+      tester,
+      form: PageSecretForm.key,
+      answer: const PageAnswer(
+        questionId: "q",
+        value: PageSecretKeyAnswer(key: "sk-1"),
+        note: null,
+      ),
+    );
+    expect(drawn(tester, "question-page-secret-key-q"), "••••");
   });
 
   testWidgets("a failed send gives the fields back their draft", (tester) async {

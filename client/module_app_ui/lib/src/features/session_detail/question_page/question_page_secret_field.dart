@@ -28,9 +28,9 @@ class const QuestionPageSecretField({
 }
 
 class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
-  final TextEditingController _key = TextEditingController();
-  final TextEditingController _username = TextEditingController();
-  final TextEditingController _password = TextEditingController();
+  final _SecretController _key = _SecretController();
+  final _SecretController _username = _SecretController();
+  final _SecretController _password = _SecretController();
 
   @override
   void didUpdateWidget(QuestionPageSecretField oldWidget) {
@@ -107,6 +107,7 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
               controller: _username,
               hint: hint ?? loc.questionPageSecretUsernameHint,
               obscures: false,
+              multiline: false,
               enabled: widget.enabled,
               isFlagged: widget.isFlagged,
               onChanged: _changed,
@@ -118,6 +119,7 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
               controller: _password,
               hint: hint ?? loc.questionPageSecretPassword,
               obscures: true,
+              multiline: false,
               enabled: widget.enabled,
               isFlagged: widget.isFlagged,
               onChanged: _changed,
@@ -129,6 +131,8 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
               controller: _key,
               hint: hint ?? loc.questionPageSecretKeyHint,
               obscures: true,
+              // A pasted PEM key, JSON key file or .env block keeps its lines.
+              multiline: true,
               enabled: widget.enabled,
               isFlagged: widget.isFlagged,
               onChanged: _changed,
@@ -170,13 +174,30 @@ class const _Label({required final String text}) extends StatelessWidget {
   );
 }
 
+/// Draws its text as dots while [masked], line breaks kept. Flutter obscures
+/// only a one-line field, and a one-line field drops the line breaks of a
+/// paste, so a multi-line field masks this way instead.
+class _SecretController() extends TextEditingController {
+  bool masked = false;
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    if (!masked) return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+    // One dot per UTF-16 unit keeps every offset, so the caret and selection
+    // stay where the real text has them.
+    return TextSpan(style: style, text: text.replaceAll(RegExp(r"[^\n]"), "•"));
+  }
+}
+
 /// One masked or plain field. A masked, editable one has an eye that shows
-/// the value while the user checks it.
+/// the value while the user checks it. A [multiline] one grows up to six
+/// lines and keeps the line breaks of a paste.
 class const _SecretInput({
   super.key,
-  required final TextEditingController controller,
+  required final _SecretController controller,
   required final String hint,
   required final bool obscures,
+  required final bool multiline,
   required final bool enabled,
   required final bool isFlagged,
   required final VoidCallback onChanged,
@@ -198,6 +219,36 @@ class _SecretInputState() extends State<_SecretInput> {
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
+    final hidden = widget.obscures && !_shown;
+    final masked = hidden && widget.multiline;
+    widget.controller.masked = masked;
+    final field = TextField(
+      controller: widget.controller,
+      readOnly: !widget.enabled,
+      obscureText: hidden && !widget.multiline,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      keyboardType: TextInputType.visiblePassword,
+      autofillHints: null,
+      minLines: 1,
+      maxLines: widget.multiline ? 6 : 1,
+      style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+      decoration: InputDecoration(hintText: widget.hint, border: InputBorder.none, isCollapsed: true),
+      // Like an obscured field, a masked one offers no copy, cut, share or
+      // look up: only paste and select all.
+      contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: state.contextMenuAnchors,
+        buttonItems: [
+          for (final item in state.contextMenuButtonItems)
+            if (!masked || item.type == ContextMenuButtonType.paste || item.type == ContextMenuButtonType.selectAll)
+              item,
+        ],
+      ),
+      onChanged: (_) => widget.onChanged(),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: prego.colors.bgSecondary,
@@ -212,22 +263,11 @@ class _SecretInputState() extends State<_SecretInput> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 // A secret is typed fresh each time: no autocorrect,
-                // suggestions, autofill or clipboard history hints.
-                child: TextField(
-                  controller: widget.controller,
-                  readOnly: !widget.enabled,
-                  obscureText: widget.obscures && !_shown,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enableIMEPersonalizedLearning: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  keyboardType: TextInputType.visiblePassword,
-                  autofillHints: null,
-                  maxLines: 1,
-                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
-                  decoration: InputDecoration(hintText: widget.hint, border: InputBorder.none, isCollapsed: true),
-                  onChanged: (_) => widget.onChanged(),
+                // suggestions, autofill or clipboard history hints. A masked
+                // one can't be copied by keyboard either.
+                child: Actions(
+                  actions: {if (masked) CopySelectionTextIntent: DoNothingAction()},
+                  child: field,
                 ),
               ),
             ),

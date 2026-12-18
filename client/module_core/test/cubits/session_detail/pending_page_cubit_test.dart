@@ -175,6 +175,16 @@ void main() {
     expect(settled.draft.answers.keys, unorderedEquals(["plan", "why"]));
   });
 
+  test("a multi-line key is trimmed at its ends only, keeping its inner line breaks", () async {
+    final cubit = create();
+    await editing(cubit);
+    cubit.setSecretKey(questionId: "token", key: "\n-----BEGIN TEST KEY-----\nZmFrZQ==\n-----END TEST KEY-----\n");
+    expect(
+      (cubit.state as PageEditing).draft.answers["token"]?.value,
+      const PageSecretKeyAnswer(key: "-----BEGIN TEST KEY-----\nZmFrZQ==\n-----END TEST KEY-----"),
+    );
+  });
+
   test("a login needs both its username and password", () async {
     final cubit = create();
     await editing(cubit);
