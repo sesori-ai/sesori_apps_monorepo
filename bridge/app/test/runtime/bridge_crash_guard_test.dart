@@ -1,38 +1,27 @@
-import "dart:io";
+import "dart:convert";
 
-import "package:sesori_bridge/src/foundation/bridge_crash_recorder.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion, sesoriDataDirectory;
+import "package:sesori_bridge/src/runtime/bridge_crash_guard.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
-  late Directory dataDirectory;
-
-  setUp(() {
-    dataDirectory = Directory.systemTemp.createTempSync("bridge_crash_recorder_test");
-  });
-
-  tearDown(() {
-    dataDirectory.deleteSync(recursive: true);
-  });
-
-  test("writes the type and frames only, even when the message looks like a type and frames", () {
+  test("the record holds the type and frames only, even when the message looks like a type and frames", () {
     final DateTime at = DateTime.utc(2026, 12, 18, 10);
-    final BridgeCrashRecorder recorder = BridgeCrashRecorder(now: () => at)..dataDirectory = dataDirectory.path;
     final StackTrace stackTrace = StackTrace.fromString(
       "#0      _parseEnvelope (package:sesori_bridge/src/secrets/envelope.dart:41:7)\n"
       "#1      SecretStore.read (package:sesori_bridge/src/secrets/secret_store.dart:88:12)\n",
     );
 
-    recorder.record(
+    final BridgeCrashRecord record = BridgeCrashGuard.recordFor(
       error: const FormatException("SecretType: sk-live-SECRETPART\n#0 fake (package:leak/leak.dart:1:1)"),
       stackTrace: stackTrace,
+      at: at,
     );
 
-    final String contents = File(BridgeCrashRecord.pathIn(dataDirectory: dataDirectory.path)).readAsStringSync();
-    expect(contents, isNot(contains("SECRET")));
-    expect(contents, isNot(contains("leak")));
-    final BridgeCrashRecord record = BridgeCrashRecord.fromJson(jsonDecodeMap(contents));
+    final String json = jsonEncode(record.toJson());
+    expect(json, isNot(contains("SECRET")));
+    expect(json, isNot(contains("leak")));
     expect(
       record,
       BridgeCrashRecord(
@@ -52,7 +41,7 @@ void main() {
       List<String>.generate(BridgeCrashRecord.maxFrames + 10, (index) => "#$index frame").join("\n"),
     );
 
-    final BridgeCrashRecord record = BridgeCrashRecorder.recordFor(
+    final BridgeCrashRecord record = BridgeCrashGuard.recordFor(
       error: StateError("boom"),
       stackTrace: stackTrace,
       at: DateTime.utc(2026),
@@ -60,12 +49,5 @@ void main() {
 
     expect(record.type, "StateError");
     expect(record.frames, hasLength(BridgeCrashRecord.maxFrames));
-  });
-
-  test("the desktop resolves the same default data directory as the bridge", () {
-    expect(
-      defaultBridgeDataDirectory(environment: Platform.environment, isWindows: Platform.isWindows),
-      sesoriDataDirectory(),
-    );
   });
 }

@@ -52,13 +52,21 @@ void main() {
     expect(failure.reason, contains("2.0.0"));
   });
 
-  test("a malformed record is deleted and not reported", () async {
-    recordFile.writeAsStringSync("{not json");
+  test("an unreadable record is deleted at the first check and never reported", () async {
+    for (final List<int> contents in <List<int>>[
+      // A UTF-8 sequence cut off halfway through a character.
+      <int>[0x7B, 0x22, 0xE2, 0x82],
+      utf8.encode("{not json"),
+      utf8.encode(jsonEncode(<String, Object>{"type": 7})),
+    ]) {
+      recordFile.writeAsBytesSync(contents);
 
-    await service.reportPendingCrash();
+      await service.reportPendingCrash();
+      expect(recordFile.existsSync(), isFalse);
 
-    expect(recordFile.existsSync(), isFalse);
-    expect(failureReporter.calls, isEmpty);
+      await service.reportPendingCrash();
+      expect(failureReporter.calls, isEmpty);
+    }
   });
 
   test("no record means no report", () async {

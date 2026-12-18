@@ -18,12 +18,12 @@ import 'package:sesori_bridge/src/auth/token.dart';
 import 'package:sesori_bridge/src/auth/token_refresh_exception.dart';
 import 'package:sesori_bridge/src/auth/token_service.dart';
 import 'package:sesori_bridge/src/foundation/abortable_request.dart';
-import 'package:sesori_bridge/src/foundation/bridge_crash_recorder.dart';
 import 'package:sesori_bridge/src/foundation/bridge_startup_banner_formatter.dart';
 import 'package:sesori_bridge/src/foundation/data_directory_hardening.dart';
 import 'package:sesori_bridge/src/foundation/process_group_isolation.dart';
 import 'package:sesori_bridge/src/foundation/process_runner.dart';
 import 'package:sesori_bridge/src/foundation/process_runner_command_executor.dart';
+import 'package:sesori_bridge/src/persistence/bridge_crash_record_storage.dart';
 import 'package:sesori_bridge/src/repositories/app_onboarding_state_repository.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings_repository.dart';
@@ -31,6 +31,7 @@ import 'package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart
 import 'package:sesori_bridge/src/repositories/secret_store_probe_repository.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_dispatch.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_options.dart';
+import 'package:sesori_bridge/src/runtime/bridge_crash_guard.dart';
 import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
 import 'package:sesori_bridge/src/runtime/bridge_runtime_runner.dart';
 import 'package:sesori_bridge/src/runtime/plugin_cli_options_mapper.dart';
@@ -149,7 +150,7 @@ class RunCommand() extends cli.Command<void> {
     } on PluginConfigException catch (e) {
       usageException(e.message);
     }
-    _crashRecorder.dataDirectory = options.dataDirectory;
+    _crashRecordStorage.dataDirectory = options.dataDirectory;
     Log.level = LogLevel.values.byName(options.logLevelName);
 
     if (options.isSupervised) {
@@ -781,11 +782,12 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
   }
 }
 
-/// Installed before anything else runs, so every uncaught error leaves a
-/// crash record for the desktop supervisor.
-final BridgeCrashRecorder _crashRecorder = BridgeCrashRecorder(now: DateTime.now);
+/// Where an uncaught error leaves its crash record for the desktop supervisor.
+final BridgeCrashRecordStorage _crashRecordStorage = BridgeCrashRecordStorage();
 
-Future<void> main(List<String> args) => _crashRecorder.run(body: () => _runCli(args: args));
+/// Installed before anything else runs, so every uncaught error is recorded.
+Future<void> main(List<String> args) =>
+    BridgeCrashGuard(storage: _crashRecordStorage, now: DateTime.now).run(body: () => _runCli(args: args));
 
 Future<void> _runCli({required List<String> args}) async {
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
