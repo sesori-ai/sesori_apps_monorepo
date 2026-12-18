@@ -267,7 +267,8 @@ class SecretRunService({
     if (title.length > maxSecretTitleLength) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.titleTooLong);
     }
-    if (hasHiddenCharacters(text: title)) {
+    // A title is one line: the tabs and newlines a command may hold count too.
+    if (hasHiddenCharacters(text: title) || title.contains(RegExp("[\t\n]"))) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.hiddenCharactersInTitle);
     }
     if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {

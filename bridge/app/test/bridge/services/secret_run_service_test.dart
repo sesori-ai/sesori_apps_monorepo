@@ -600,15 +600,62 @@ void main() {
       expect(commands.environments.single, isEmpty, reason: "no secret goes into its environment");
       expect(commands.folders.single, "/work/tree");
       final secret = savedSecret();
-      expect(secret, isNotNull);
-      if (secret == null) return;
-      expect((secret.value as SecretKeyValue).key, "line one\nline two");
+      if (secret == null) fail("nothing was saved");
+      expect(secret.value, isA<SecretKeyValue>().having((value) => value.key, "key", "line one\nline two"));
       expect(secret.receiverSessionIds, {"ses-a"});
       expect(secret.retention, PageSecretRetention.ephemeral);
       final notice = notices.sent.single;
       expect(notice.sessionId, "ses-a");
       expect(noticeText(), allOf(contains(secret.id), contains("Prod token"), contains("17 bytes")));
       expect(noticeText(), isNot(contains("line one")));
+    });
+
+    test("an Always allow sent for a save runs it once and always allows nothing", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+
+      await call();
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+      await pumpEventQueue();
+
+      expect(savedSecret()?.alwaysAllowed, isFalse);
+      await call();
+      expect(inbox.filed, hasLength(2), reason: "the next save asks again");
+      expect(commands.folders, hasLength(1));
+    });
+
+    test("a save waiting while its agent moves goes to the new session, and so does its secret", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      await call();
+
+      service.sessionMoved(from: "ses-a", to: "ses-b");
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect(savedSecret()?.receiverSessionIds, {"ses-b"});
+      expect(notices.sent.single.sessionId, "ses-b");
+    });
+
+    test("a save the secret store refuses keeps nothing and says why", () async {
+      commands.result = exited(exitCode: 0, stdout: saved);
+      storage.maxValueBytes = 4;
+
+      await approvedSave(retention: "persistent");
+
+      expect(savedSecret(), isNull);
+      expect(storage.values, isEmpty);
+      expect(
+        noticeText(),
+        allOf(contains("longer than this computer's secret store keeps (4 bytes)"), isNot(contains(saved))),
+      );
+    });
+
+    test("a save that fails inside the bridge tells its session, and the bridge goes on", () async {
+      commands.failure = StateError("failed near $saved");
+
+      await approvedSave();
+
+      expect(savedSecret(), isNull);
+      expect(noticeText(), allOf(contains("unexpected error"), isNot(contains(saved))));
     });
 
     test("a denied save runs nothing and saves nothing", () async {
@@ -703,6 +750,7 @@ void main() {
         ((command: "  ", title: "Prod token"), "command is empty"),
         ((command: "x" * (SecretRunService.maxCommandLength + 1), title: "Prod token"), "command is longer"),
         ((command: "echo", title: "Prod\u200Btoken"), "title holds"),
+        ((command: "echo", title: "Prod\ntoken"), "title holds"),
         ((command: "echo", title: " "), "title is empty"),
         ((command: "echo", title: "t" * (SecretRunService.maxSecretTitleLength + 1)), "title is longer"),
       ]) {
@@ -801,9 +849,9 @@ void main() {
       service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
       final secret = await _eventually(find: savedSecret);
 
-      expect((secret.value as SecretKeyValue).key, saved);
+      expect(secret.value, isA<SecretKeyValue>().having((value) => value.key, "key", saved));
       await _eventually(find: () => notices.sent.firstOrNull);
-      expect((result as SesoriToolSuccess).text, isNot(contains(saved)));
+      expect(result, isA<SesoriToolSuccess>().having((r) => r.text, "text", isNot(contains(saved))));
       expect(noticeText(), allOf(contains(secret.id), isNot(contains(saved))));
       expect(inbox.filedText, isNot(contains(saved)));
       expect(logs.text, allOf(contains(secret.id), isNot(contains(saved))), reason: "the log is captured");

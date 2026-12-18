@@ -84,9 +84,12 @@ class const _ApprovalCard({
                       todo: todo,
                       send: send,
                       blocked: null,
-                      alwaysAllowLabel: approval is SesoriApprovalSecretRun
-                          ? loc.sesoriApprovalAlwaysAllowSecret
-                          : null,
+                      alwaysAllowLabel: switch (approval) {
+                        SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllowSecret,
+                        SesoriApprovalSecretSave() ||
+                        SesoriApprovalReplyTokenCommand() ||
+                        SesoriApprovalUnknown() => null,
+                      },
                       onSent: null,
                     ),
                   ],

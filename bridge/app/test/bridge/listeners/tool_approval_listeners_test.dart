@@ -22,6 +22,14 @@ const _secretRun = SesoriInboxApproval.secretRun(
   sessionId: "ses-a",
   sessionTitle: null,
 );
+const _secretSave = SesoriInboxApproval.secretSave(
+  command: "sops -d x",
+  folder: "/work",
+  secretTitle: "Prod token",
+  retention: PageSecretRetention.ephemeral,
+  sessionId: "ses-a",
+  sessionTitle: null,
+);
 
 void main() {
   late _FakeToolApprovals toolApprovals;
@@ -108,7 +116,7 @@ void main() {
     expect(toolApprovals.settled, [("todo-1", true), ("todo-2", false)]);
   });
 
-  test("secret run answers, and only those, go to the waiting run", () async {
+  test("secret run and save answers, and only those, go to the waiting run", () async {
     final runs = _FakeSecretRuns();
     final listener = SecretRunAnswerListener(inbox: inbox, runs: runs)..start();
     addTearDown(listener.dispose);
@@ -121,9 +129,15 @@ void main() {
           decision: SesoriApprovalDecision.alwaysAllow,
         ),
       )
-      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny));
+      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny))
+      ..add(
+        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretSave, decision: SesoriApprovalDecision.deny),
+      );
     await pumpEventQueue();
-    expect(runs.answered, [("todo-1", SesoriApprovalDecision.alwaysAllow)]);
+    expect(runs.answered, [
+      ("todo-1", SesoriApprovalDecision.alwaysAllow),
+      ("todo-3", SesoriApprovalDecision.deny),
+    ]);
   });
 }
 
