@@ -80,7 +80,8 @@ class _Fixture() {
   /// builds, as the service shares it across sheets. It reads what the
   /// computer runs on.
   late final SesoriAiWrites writes = SesoriAiWrites(
-    read: () async => (sessionId: "seo-session", pluginId: storedPlugin, model: stored, accountId: storedAccount),
+    read: ({required sessionId}) async =>
+        (sessionId: "seo-session", pluginId: storedPlugin, model: stored, accountId: storedAccount),
     setModel: ({required model}) async {
       saves.add(model);
       log.add("model ${model.modelID}");
@@ -651,7 +652,8 @@ void main() {
         setModel: setModel ?? ({required model}) async => true,
         setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: move ?? ({required pluginId, required model, required accountId}) async => moved,
-        read: () async => (sessionId: "seo-session", pluginId: "codex", model: null, accountId: null),
+        read: ({required sessionId}) async =>
+            (sessionId: "seo-session", pluginId: "codex", model: null, accountId: null),
       );
       await queue.reload();
       return queue;
@@ -721,7 +723,7 @@ void main() {
     test("the reviewer's case: a slower older read never lands over a newer one, unless the newer failed", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
-        read: () => (reads..add(Completer())).last.future,
+        read: ({required sessionId}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: ({required pluginId, required model, required accountId}) async => moved,
@@ -751,7 +753,7 @@ void main() {
     test("the reviewer's case: a model the bridge reports while an account write runs stays", () async {
       final account = Completer<AgentAccountSwitchOutcome>();
       final queue = SesoriAiWrites(
-        read: () async => (sessionId: "s", pluginId: "codex", model: _model("a"), accountId: null),
+        read: ({required sessionId}) async => (sessionId: "s", pluginId: "codex", model: _model("a"), accountId: null),
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) => account.future,
         move: ({required pluginId, required model, required accountId}) async => moved,
@@ -770,7 +772,7 @@ void main() {
     test("a read that a pick or a change overtook reads again rather than land over it", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
-        read: () => (reads..add(Completer())).last.future,
+        read: ({required sessionId}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: ({required pluginId, required model, required accountId}) async => moved,

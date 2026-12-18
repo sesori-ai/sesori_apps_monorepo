@@ -552,7 +552,7 @@ void main() {
       tester,
       state: loaded,
       writes: SesoriAiWrites(
-        read: () async {
+        read: ({required sessionId}) async {
           reads++;
           return null;
         },

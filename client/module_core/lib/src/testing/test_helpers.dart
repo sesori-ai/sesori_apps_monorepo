@@ -117,7 +117,7 @@ SesoriAiWrites testAiWrites({
   Future<AgentAccountSwitchOutcome> Function({required String? accountId})? setAccount,
   SesoriHarnessSwitch? move,
 }) => SesoriAiWrites(
-  read: () async => read,
+  read: ({required sessionId}) async => read,
   setModel: setModel ?? ({required model}) async => true,
   setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move:

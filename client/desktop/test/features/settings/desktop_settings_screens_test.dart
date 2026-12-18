@@ -636,7 +636,12 @@ void main() {
     const harnesses = [
       SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
     ];
-    when(() => sesoriAgents.loadAi(agentId: "sesori")).thenAnswer(
+    when(
+      () => sesoriAgents.loadAi(
+        agentId: "sesori",
+        sessionId: any(named: "sessionId"),
+      ),
+    ).thenAnswer(
       (_) async => (
         sessionId: "sesori-session",
         pluginId: "claude",

@@ -177,30 +177,41 @@ class SesoriAgentsService({
   }
 
   /// What the open profile's agent or orchestrator [agentId] runs on: its
-  /// session, harness, model and account; null when that cannot be read.
+  /// session, harness, model and account, read from its chat [sessionId]
+  /// when known; null when that cannot be read.
   Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> loadAi({
     required String agentId,
-  }) async {
+    required String? sessionId,
+  }) async => switch (sessionId ?? await _chatOf(agentId: agentId)) {
+    final chat? => await _aiIn(agentId: agentId, sessionId: chat),
+    null => null,
+  };
+
+  /// The chat of the open profile's agent or orchestrator [agentId].
+  Future<String?> _chatOf({required String agentId}) async {
     final profile = switch (_profileService.computer.value) {
       SesoriComputerReady(:final openProfile) => openProfile,
       _ => null,
     };
     if (profile == null) return null;
-    final String? sessionId;
     // The roster leaves the orchestrator out; its profile names its chat.
     if (profile.orchestrator case SesoriOrchestratorSummary(agentId: final id, sessionId: final chat)
         when id == agentId) {
-      sessionId = chat;
-    } else {
-      sessionId = switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
-        SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull?.sessionId,
-        ErrorResponse(:final error) => () {
-          logw("Could not read what Sesori's agent $agentId runs on", error);
-          return null;
-        }(),
-      };
+      return chat;
     }
-    if (sessionId == null) return null;
+    return switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
+      SuccessResponse(data: final list) => list.agents.where((agent) => agent.id == agentId).firstOrNull?.sessionId,
+      ErrorResponse(:final error) => () {
+        logw("Could not read what Sesori's agent $agentId runs on", error);
+        return null;
+      }(),
+    };
+  }
+
+  Future<({String sessionId, String pluginId, AgentModel? model, String? accountId})?> _aiIn({
+    required String agentId,
+    required String sessionId,
+  }) async {
     switch (await _sessionRepository.getSession(sessionId: sessionId)) {
       case SuccessResponse(data: final session):
         return (

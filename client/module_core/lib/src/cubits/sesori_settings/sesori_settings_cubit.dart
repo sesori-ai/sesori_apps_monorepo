@@ -12,7 +12,6 @@ import "../../repositories/models/bridge_settings_result.dart";
 import "../../services/bridge_settings_service.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_computer_state.dart";
-import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_ai_write_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -88,14 +87,16 @@ class SesoriSettingsCubit({
   }
 
   /// Whether Sesori's turn runs, which a harness switch stops, now and as it
-  /// changes.
+  /// changes, following Sesori's chat as it moves.
   ValueStream<bool> orchestratorBusy() {
-    final sessionId = _profile?.orchestrator?.sessionId;
-    bool busyIn(Map<String, Map<String, SessionActivityInfo>> activity) =>
-        sessionId != null && activity.activityOf(sessionId: sessionId) is! SesoriAgentIdle;
-    return _sseEventTracker.sessionActivity
-        .map(busyIn)
-        .shareValueSeeded(busyIn(_sseEventTracker.currentSessionActivity));
+    bool busy() => switch (_profile?.orchestrator?.sessionId) {
+      final sessionId? => _sseEventTracker.currentSessionActivity.activityOf(sessionId: sessionId) is! SesoriAgentIdle,
+      null => false,
+    };
+    return Rx.merge<Object>([_sseEventTracker.sessionActivity, stream])
+        .map((_) => busy())
+        .distinct()
+        .shareValueSeeded(busy());
   }
 
   /// The added accounts Sesori can run on beside the computer's own login,

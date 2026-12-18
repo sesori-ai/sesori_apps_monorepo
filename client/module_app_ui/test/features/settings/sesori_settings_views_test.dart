@@ -61,7 +61,7 @@ const _sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant
 /// Sesori's AI state and queue, as [SesoriAiWriteService] builds it, reading
 /// through [read].
 SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => SesoriAiWrites(
-  read: read,
+  read: ({required sessionId}) => read(),
   setModel: ({required model}) async => true,
   setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move: ({required pluginId, required model, required accountId}) async => const AgentHarnessSwitchNotDone(
