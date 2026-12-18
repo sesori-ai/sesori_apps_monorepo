@@ -648,6 +648,7 @@ void main() {
   group("moving Sesori to another harness", () {
     late SesoriAgent orchestrator;
     late List<({String from, String to})> moves;
+    late int orchestratorMoves;
 
     Future<RelayResponse> post({
       required String agentId,
@@ -677,6 +678,7 @@ void main() {
       final profile = await profiles.profileById(id: profileA);
       expect((profile?.orchestratorPluginId, profile?.orchestratorAccountId), ("fake", null));
       expect(moves, isEmpty);
+      expect(orchestratorMoves, 0);
     }
 
     setUp(() async {
@@ -686,6 +688,9 @@ void main() {
       moves = [];
       final subscription = agents.sessionMoves.listen(moves.add);
       addTearDown(subscription.cancel);
+      orchestratorMoves = 0;
+      final orchestratorSubscription = service.orchestratorMoves.listen((_) => orchestratorMoves++);
+      addTearDown(orchestratorSubscription.cancel);
     });
 
     test("moves Sesori to a new session on the harness and account, its profile along, as Sesori", () async {
@@ -727,6 +732,8 @@ void main() {
         const SesoriNotice.harnessChanged(pluginId: "other", harnessName: "other", previousSessionId: "orchestrator-a"),
       );
       expect(moves, [(from: "orchestrator-a", to: newSessionId)]);
+      // Every surface reloads Sesori and follows the new chat.
+      expect(orchestratorMoves, 1);
     });
 
     test("sends the messages its agents queued for the old session to the new one, after its move notice", () async {

@@ -2014,7 +2014,7 @@ class OrchestratorSession._({
           ),
         )
         .addTo(_subscriptions);
-    _sesoriSetupService.profileChanges
+    Rx.merge([_sesoriSetupService.profileChanges, _sesoriAgentService.orchestratorMoves])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged()))
         .addTo(_subscriptions);
     _desktopUpdateRestartService?.changes

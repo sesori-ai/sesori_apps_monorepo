@@ -99,8 +99,9 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
     required int? unread,
   }) = SesoriInboxCounts;
 
-  /// Invalidation only: a Sesori profile was added on this computer, so every
-  /// surface reloads `GET /sesori` and lists it.
+  /// Invalidation only: a Sesori profile was added on this computer, or its
+  /// orchestrator moved to another harness, so every surface reloads
+  /// `GET /sesori` and lists the profile or follows its new chat.
   // COMPATIBILITY 2026-12-17 (v2.0.0): Clients before this event skip the
   // unknown event type and list the profile after their next connect. Nothing
   // to remove.
