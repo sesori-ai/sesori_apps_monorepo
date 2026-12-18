@@ -25,7 +25,13 @@ void main() {
     },
   );
   const signedIn = AuthState.authenticated(
-    user: AuthUser(id: "user", provider: AuthProvider.github, providerUserId: "provider", providerUsername: "test"),
+    user: AuthUser(
+      id: "user",
+      provider: AuthProvider.github,
+      providerUserId: "provider",
+      providerUsername: "test",
+      email: null,
+    ),
   );
 
   setUp(() {

@@ -385,6 +385,7 @@ const AuthUser _userA = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "github-a",
   providerUsername: "account-a",
+  email: null,
 );
 
 const AuthUser _userB = AuthUser(
@@ -392,4 +393,5 @@ const AuthUser _userB = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "github-b",
   providerUsername: "account-b",
+  email: null,
 );

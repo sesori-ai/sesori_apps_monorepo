@@ -10,8 +10,20 @@ import "package:sesori_desktop/core/platform/desktop_firebase_analytics.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-const _userA = AuthUser(id: "user-a", provider: AuthProvider.github, providerUserId: "a", providerUsername: "alpha");
-const _userB = AuthUser(id: "user-b", provider: AuthProvider.github, providerUserId: "b", providerUsername: "beta");
+const _userA = AuthUser(
+  id: "user-a",
+  provider: AuthProvider.github,
+  providerUserId: "a",
+  providerUsername: "alpha",
+  email: null,
+);
+const _userB = AuthUser(
+  id: "user-b",
+  provider: AuthProvider.github,
+  providerUserId: "b",
+  providerUsername: "beta",
+  email: null,
+);
 const _userKey = "user-key-that-must-not-be-sent";
 const _identity = DesktopBundleIdentity(
   version: "1.11.0",

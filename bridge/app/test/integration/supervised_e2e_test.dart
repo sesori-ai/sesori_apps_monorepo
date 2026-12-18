@@ -617,6 +617,7 @@ class _FakeAuthServer() {
               provider: AuthProvider.github,
               providerUserId: 'supervised-e2e-provider-user',
               providerUsername: 'supervised-e2e',
+              email: null,
             ).toJson(),
           },
         );

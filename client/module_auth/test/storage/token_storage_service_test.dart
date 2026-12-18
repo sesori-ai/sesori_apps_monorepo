@@ -205,6 +205,7 @@ void main() {
         provider: AuthProvider.github,
         providerUserId: "gh-1",
         providerUsername: "octocat",
+        email: null,
       );
       final encoded = jsonEncode(testUser.toJson());
       when(() => mockStorage.write(key: AuthSecretKey.user, value: encoded)).thenAnswer((_) async {
@@ -238,6 +239,7 @@ void main() {
         provider: AuthProvider.github,
         providerUserId: "gh-1",
         providerUsername: "octocat",
+        email: null,
       );
       when(() => mockStorage.read(key: AuthSecretKey.user)).thenAnswer((_) async => jsonEncode(testUser.toJson()));
 
@@ -247,6 +249,38 @@ void main() {
       // then
       verify(() => mockStorage.read(key: AuthSecretKey.user)).called(1);
       expect(result, testUser);
+    });
+
+    test("getUser restores a user stored before the account email, with no email", () async {
+      // The stored shape every released app wrote before the email was sent.
+      when(() => mockStorage.read(key: AuthSecretKey.user)).thenAnswer(
+        (_) async =>
+            jsonEncode({"id": "user-1", "provider": "github", "providerUserId": "gh-1", "providerUsername": null}),
+      );
+
+      final result = await tokenStorageService.getUser();
+
+      expect(result?.id, "user-1");
+      expect(result?.email, isNull);
+    });
+
+    test("a stored user keeps its account email through saveUser and getUser", () async {
+      const testUser = AuthUser(
+        id: "user-1",
+        provider: AuthProvider.google,
+        providerUserId: "g-1",
+        providerUsername: null,
+        email: "ada@example.com",
+      );
+      final encoded = jsonEncode(testUser.toJson());
+      when(() => mockStorage.write(key: AuthSecretKey.user, value: encoded)).thenAnswer((_) async {});
+      when(() => mockStorage.read(key: AuthSecretKey.user)).thenAnswer((_) async => encoded);
+
+      await tokenStorageService.saveUser(testUser);
+
+      verify(() => mockStorage.write(key: AuthSecretKey.user, value: encoded)).called(1);
+      expect(encoded, contains("ada@example.com"));
+      expect(await tokenStorageService.getUser(), testUser);
     });
 
     test("getUser returns null when nothing is stored", () async {

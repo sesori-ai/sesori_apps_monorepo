@@ -106,12 +106,14 @@ const _userA = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "provider-a",
   providerUsername: "alice",
+  email: null,
 );
 const _userB = AuthUser(
   id: "account-b",
   provider: AuthProvider.github,
   providerUserId: "provider-b",
   providerUsername: "bob",
+  email: null,
 );
 const _pngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 const MessageAttachmentStoredImage _stored = MessageAttachment.storedImage(

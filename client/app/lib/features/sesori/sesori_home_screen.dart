@@ -69,6 +69,15 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // The signed-in account the connect screen names. Created only when
+        // that screen first reads it.
+        BlocProvider(
+          create: (_) => SettingsCubit(
+            authSession: getIt<AuthSession>(),
+            notificationRegistrationService: getIt<NotificationRegistrationService>(),
+            productAnalyticsService: getIt<ProductAnalyticsService>(),
+          ),
+        ),
         // The weekly allowance line under the header.
         BlocProvider(
           create: (_) => WeeklyAllowanceCubit(
@@ -101,12 +110,20 @@ class const SesoriHomeView({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final loc = context.loc;
     final home = context.watch<SesoriHomeCubit>().state;
     // Only a change of surface rebuilds the home, not every project update.
     final surface = context.select(
       (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
+    // The connect screen stays a moment once the computer connects, to say so.
+    return ConnectArrivalHold(
+      surface: surface,
+      builder: _home,
+    );
+  }
+
+  Widget _home({required BuildContext context, required SesoriHomeSurface surface, required bool arrived}) {
+    final loc = context.loc;
     // A refused handshake is not the offline case the pages explain, so its
     // banner shows over them too.
     final refused = context.select(
@@ -131,6 +148,7 @@ class const SesoriHomeView({
       // No computer was ever paired: set one up.
       SesoriHomeSurfaceConnectSetup() => _ConnectSetupHome(
         key: const ValueKey("connectSetup"),
+        arrived: arrived,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
       ),
@@ -187,33 +205,46 @@ class const SesoriHomeView({
       // The chat insets its own composer for the keyboard, which covers the
       // tab bar the way it covers any bottom bar.
       resizeToAvoidBottomInset: false,
-      body: Column(
+      body: Stack(
         children: [
-          // The chat and its placeholder show the banner under their header.
-          // The setup checklist keeps only the status bar's inset, which its
-          // header sits below, unless the computer was refused.
-          if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
-            SafeArea(
-              bottom: false,
-              // The animator stays mounted so a refusal grows in rather than jumping.
-              child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
-            ),
-          Expanded(
+          // Halo's field behind the connect screen, status bar included.
+          Positioned.fill(
             child: AnimatedSwitcher(
               duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: chatShaped(child)
-                    ? child
-                    : SlideTransition(
-                        position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
-                        child: child,
-                      ),
-              ),
-              child: body,
+              child: surface is SesoriHomeSurfaceConnectSetup
+                  ? PregoHaloField(arrived: arrived, settled: false, presenceAt: null)
+                  : const SizedBox.shrink(),
             ),
+          ),
+          Column(
+            children: [
+              // The chat and its placeholder show the banner under their header.
+              // The setup checklist keeps only the status bar's inset, which its
+              // header sits below, unless the computer was refused.
+              if (surface is! SesoriHomeSurfaceChat && surface is! SesoriHomeSurfacePendingChat)
+                SafeArea(
+                  bottom: false,
+                  // The animator stays mounted so a refusal grows in rather than jumping.
+                  child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
+                ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: chatShaped(child)
+                        ? child
+                        : SlideTransition(
+                            position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                            child: child,
+                          ),
+                  ),
+                  child: body,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -290,6 +321,9 @@ class const _HomeHeader({
 /// computer switcher and Settings. Pulling down reconnects.
 class const _ConnectSetupHome({
   super.key,
+
+  /// Whether the computer has just connected; see [ConnectArrivalHold].
+  required final bool arrived,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
 }) extends StatelessWidget {
@@ -301,9 +335,9 @@ class const _ConnectSetupHome({
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
-            child: const CustomScrollView(
-              physics: AlwaysScrollableScrollPhysics(),
-              slivers: [ConnectSetupSlivers()],
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [ConnectSetupSlivers(arrived: arrived)],
             ),
           ),
         ),

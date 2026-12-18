@@ -12,6 +12,7 @@ const _user = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "provider-user-1",
   providerUsername: "alex",
+  email: null,
 );
 
 const _otherUser = AuthUser(
@@ -19,6 +20,7 @@ const _otherUser = AuthUser(
   provider: AuthProvider.github,
   providerUserId: "provider-user-2",
   providerUsername: "sam",
+  email: null,
 );
 
 const _session = Session(

@@ -136,11 +136,24 @@ participates.
   [Sesori home and first run](sesori-home-and-first-run.md)). With no computer ever registered it shows the
   connect-a-computer onboarding instead, under the header's computer and Settings buttons, with pull to reconnect; a
   registered computer that is offline shows its offline status inside Sesori's chat.
-- With no bridge, the phone's home leads with Sesori Desktop: the `sesori.com/desktop`
-  address above "Send link to my computer" (share sheet) and "Copy link", both handing off
-  `https://sesori.com/desktop/`. The explainer and support links follow, and the install/start commands sit
-  behind a collapsed "Prefer the terminal?" disclosure; copy/share hand off the command unchanged. The desktop's
-  home instead offers supervised local bridge recovery (`DesktopDisconnectedStatus`) inside Sesori's chat.
+- With no bridge, the phone's home is the Halo connect screen: the Halo field behind it, the presence ring
+  waiting, "Connect your computer" above the two-tone "Open Sesori on your computer.", "Signed in as ‹email›
+  with ‹provider›" ("Signed in with ‹provider›" while the account has no email: an auth server that does not
+  send it yet, or a user stored before it did), and "Listening for your computer". Sesori Desktop leads: the
+  `sesori.com/desktop` address above "Send link to my computer" (share sheet) and "Copy link", both handing off
+  `https://sesori.com/desktop/`, then one line sending Windows to the terminal command. The explainer and
+  support links follow, and the install/start commands sit behind a collapsed "Prefer the terminal?"
+  disclosure; copy/share hand off the command unchanged. After about two minutes on the screen a quiet "Still
+  waiting?" checklist appears (Sesori open on the computer, the same account there, the computer online, pull
+  down to check again).
+- When the computer connects, the same screen says so in place: the ring arrives, the field flares once, the
+  label and headline turn to "Connected" and "Your computer is connected.", with one light haptic. About 1.6
+  seconds later the home moves on to Sesori's first run or chat. Under reduced motion the ring and field hold
+  still frames, the text changes without a cross-fade, and the hold still shows. The desktop's home instead
+  offers supervised local bridge recovery (`DesktopDisconnectedStatus`) inside Sesori's chat.
+- The signed-in account (`AuthUser`) carries an optional `email`, sent by newer auth servers on sign-in and
+  `/auth/me` and stored with the user in the encrypted auth store. A user stored before it, or an older
+  server's response, decodes with no email; `/auth/me` fills it in. Older apps and bridges ignore the key.
 - With the target computer offline, the phone's home names the computer in the
   header's computer button label and in a
   "<name> is offline" heading when the name is known
@@ -176,7 +189,7 @@ participates.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Signed-in launch restores the local session and reaches Sesori's home with no network work at splash; the macOS desktop restores a shared-store token using its classic-Keychain master; a bridge start reaches readiness. Client end to end plus headless bridge; no plugin. |
-| L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the phone's no-bridge home leading with the Sesori Desktop card (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics) over the collapsed terminal-commands disclosure; the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
+| L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the phone's no-bridge home leading with Sesori Desktop (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics, the Windows line) over the collapsed terminal-commands disclosure, its account line with and without an email, "Still waiting?" only after two minutes, and the arrival hold with its haptic before the next surface; `AuthUser` decoding with and without `email` (stored user, sign-in response, `/auth/me` in the app and the bridge); the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
 | L3 Release | Every sign-in option on a headless iOS simulator and on the macOS desktop, the no-bridge and offline home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. Client end to end plus relay integration; no plugin. |
 | L4 Extended | Android native storage failure without an automatic data reset, a startup step or splash session check held past its deadline (local-only injected hang) reaching the retry screen and then the app through Retry, background/resume mid sign-in, unreachable or rejecting auth server, expiry refresh, logout while connected, logout during restore/login persistence, refresh rejection followed by relaunch, withheld push registration, delayed status check, second mobile platform including the shared email form and one browser provider. Windows and Linux desktops: Apple and one other provider through the browser, and Copy link; the folded layout on Windows, and Copy link without a working browser opener on Linux. Client end to end where the app observes it, headless where the bridge owns it. |
 | L5 Full | Store builds: native Apple sign-in on a real device, email flow, legal and analytics-preference surfaces, marker rewrite after a fresh install, and the status-endpoint-unavailable path against an older auth deployment. Packaged or external; no plugin. |
@@ -228,6 +241,9 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   already has the app, or driving repeated status requests.
 - Relay availability or key exchange waiting on push registration or the check.
 - The bridge-offline banner alarming an account with no registered bridge.
+- The connect screen jumping straight to the next screen when the computer connects, with no arrival or
+  haptic, or holding the arrival forever; "Still waiting?" showing before about two minutes; or a stored user
+  without `email` failing to restore the session.
 - Deleting the bridge id file and restarting the bridge adding a second entry
   for the same computer, or a registration body carrying the raw machine id.
 - One tap on Log out signing the user out without the confirmation.

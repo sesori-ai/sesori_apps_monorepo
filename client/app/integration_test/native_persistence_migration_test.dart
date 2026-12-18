@@ -52,6 +52,7 @@ final _secrets = <String, String>{
       provider: AuthProvider.github,
       providerUserId: "native-fixture-provider",
       providerUsername: null,
+      email: null,
     ).toJson(),
   ),
   "pkce_verifier": "",

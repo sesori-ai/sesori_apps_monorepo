@@ -13,6 +13,10 @@ sealed class AuthUser with _$AuthUser {
     @authProviderConverter required AuthProvider provider,
     required String providerUserId,
     required String? providerUsername,
+
+    /// The account's own email address. Null when the auth server predates it,
+    /// or for a user stored before it was sent.
+    required String? email,
   }) = _AuthUser;
 
   factory fromJson(Map<String, dynamic> json) => _$AuthUserFromJson(json);

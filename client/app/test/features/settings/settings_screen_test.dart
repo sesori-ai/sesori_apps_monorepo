@@ -1335,7 +1335,13 @@ void main() {
     await tester.pumpAndSettle();
     authSession._authState.add(
       const AuthState.authenticated(
-        user: AuthUser(id: "u1", provider: AuthProvider.github, providerUserId: "gh1", providerUsername: "octocat"),
+        user: AuthUser(
+          id: "u1",
+          provider: AuthProvider.github,
+          providerUserId: "gh1",
+          providerUsername: "octocat",
+          email: null,
+        ),
       ),
     );
     await tester.pumpAndSettle();

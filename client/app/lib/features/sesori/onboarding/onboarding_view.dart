@@ -1,16 +1,21 @@
 part of "bridge_onboarding.dart";
 
-/// The not-yet-connected onboarding body ("Connect your computer"): the
-/// connection graphic in its "off" state with a "Waiting for your computer"
-/// caption, then the [_DesktopDownloadCard] leading with Sesori Desktop, which
-/// bundles the bridge. Below it, quiet "Why is this needed?" and "Prefer the
-/// terminal?" links, the latter a disclosure holding the two numbered command
-/// steps — install the bridge, then start it — each introduced by a label
-/// carrying an "ⓘ" info popover. The disclosure follows the bridge-offline
-/// "Install commands" one ([BridgeOfflineView]). The "Need help?" support menu
+/// The connect screen's body before any computer was paired, in Halo: the
+/// presence ring waiting, a small label over a two-tone headline, the account
+/// to sign in with on the computer, and that this phone listens for it. Sesori
+/// Desktop leads: its address, "Send link to my computer" (share sheet), "Copy
+/// link", then one line sending Windows to the terminal. Quiet "Why is this
+/// needed?" and "Prefer the terminal?" links follow, the latter a disclosure
+/// holding the two numbered command steps, each label carrying an "ⓘ" info
+/// popover. After about two minutes a quiet "Still waiting?" checklist joins
+/// them. When [arrived], the ring, label and headline say the computer
+/// connected (see [ConnectArrivalHold]). The "Need help?" support menu
 /// ([NeedHelpMenu]) closes the page below this body (see
 /// [ConnectSetupSlivers]).
-class const ConnectBridgeChecklist({super.key}) extends StatefulWidget {
+class const ConnectBridgeChecklist({super.key, required final bool arrived}) extends StatefulWidget {
+  /// How long the screen waits before suggesting what to check.
+  static const stillWaitingAfter = Duration(minutes: 2);
+
   @override
   State<ConnectBridgeChecklist> createState() => _ConnectBridgeChecklistState();
 }
@@ -19,10 +24,55 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
   /// Whether the "Prefer the terminal?" disclosure is expanded.
   bool _showTerminalSteps = false;
 
+  /// Whether [ConnectBridgeChecklist.stillWaitingAfter] has passed.
+  bool _stillWaiting = false;
+  late final Timer _stillWaitingTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _stillWaitingTimer = Timer(ConnectBridgeChecklist.stillWaitingAfter, () => setState(() => _stillWaiting = true));
+  }
+
+  @override
+  void dispose() {
+    _stillWaitingTimer.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
+    final colors = prego.colors;
+    final reducedMotion = context.isReducedMotion;
+    final arrived = widget.arrived;
+    final account = context.select((SettingsCubit cubit) => cubit.state.account);
+
+    /// Cross-fades the waiting and arrived versions of a line in place.
+    Widget arrivalSwitch({required Widget child}) => AnimatedSwitcher(
+      duration: reducedMotion ? Duration.zero : PregoMotion.standard,
+      switchInCurve: PregoMotion.standardCurve,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.topStart,
+        children: [...previous, ?current],
+      ),
+      child: KeyedSubtree(key: ValueKey(arrived), child: child),
+    );
+
+    final headlineStyle = prego.textTheme.displayXs.medium.copyWith(color: colors.textPrimary, height: 1.25);
+    final (label, headline, headlineRest) = arrived
+        ? (
+            loc.projectsOnboardingConnectedLabel,
+            loc.projectsOnboardingConnectedHeadline,
+            loc.projectsOnboardingConnectedHeadlineRest,
+          )
+        : (
+            loc.projectsOnboardingConnectLabel,
+            loc.projectsOnboardingConnectHeadline,
+            loc.projectsOnboardingConnectHeadlineRest,
+          );
+
     // maintainState keeps the command boxes mounted while collapsed so the
     // selected OS group and install method survive closing and reopening the
     // disclosure.
@@ -36,7 +86,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
           Text(
             loc.projectsOnboardingRunOnComputer,
             textAlign: TextAlign.center,
-            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+            style: prego.textTheme.textMd.regular.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: PregoSpacing.xl),
           // Step 1 — install: the OS segmented control drives the install-command
@@ -66,59 +116,168 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
       ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: PregoSpacing.x6l),
-        const Center(
-          child: ExcludeSemantics(child: ConnectionGraphic.connectionOff()),
-        ),
-        const SizedBox(height: PregoSpacing.sm),
-        Text(
-          loc.projectsOnboardingWaitingForComputer,
-          textAlign: TextAlign.center,
-          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-        ),
-        const SizedBox(height: PregoSpacing.x5l),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _DesktopDownloadCard(surface: OnboardingSurface.connectSetup),
-              const SizedBox(height: PregoSpacing.xl),
-              const _WhyBridgeButton(surface: OnboardingSurface.connectSetup),
-              const SizedBox(height: PregoSpacing.xs),
-              // expanded semantics so screen readers announce the open/closed
-              // state of the disclosure; MergeSemantics folds it onto the
-              // button's own node.
-              MergeSemantics(
-                child: Semantics(
-                  expanded: _showTerminalSteps,
-                  // A quiet link, the same weight as "Why is this needed?".
-                  child: Center(
-                    child: PregoButtonsSolid(
-                      label: loc.projectsOnboardingPreferTerminal,
-                      hierarchy: PregoButtonsSolidHierarchy.tertiary,
-                      size: PregoButtonsSolidSize.sm,
-                      trailingIcon: _showTerminalSteps ? TablerRegular.chevron_up : TablerRegular.chevron_down,
-                      fullWidth: false,
-                      onPressed: () => setState(() => _showTerminalSteps = !_showTerminalSteps),
-                    ),
+    // Under reduced motion no wrapper at all: a zero-length AnimatedSize would
+    // re-dirty itself mid-layout.
+    Widget growIn({required Widget child}) => reducedMotion
+        ? child
+        : AnimatedSize(
+            duration: PregoMotion.standard,
+            curve: PregoMotion.standardCurve,
+            alignment: Alignment.topCenter,
+            child: child,
+          );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.x2l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The ring's glow and arrival ripple spread half a diameter beyond
+          // it, inside this padding.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x4l),
+            child: Center(
+              child: PregoPresence(
+                phase: arrived ? PregoPresencePhase.arrived : PregoPresencePhase.waiting,
+                diameter: _presenceDiameter,
+              ),
+            ),
+          ),
+          arrivalSwitch(
+            child: Text(
+              label.toUpperCase(),
+              style: prego.textTheme.textXs.medium.copyWith(
+                color: arrived ? colors.fgSuccessPrimary : colors.textTertiary,
+                letterSpacing: 1.8,
+              ),
+            ),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          arrivalSwitch(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: "$headline "),
+                  TextSpan(
+                    text: headlineRest,
+                    style: headlineStyle.copyWith(color: colors.textTertiary),
                   ),
+                ],
+              ),
+              style: headlineStyle,
+            ),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          Text(
+            loc.projectsOnboardingConnectBody,
+            style: prego.textTheme.textMd.regular.copyWith(color: colors.textSecondary),
+          ),
+          if (account case final account?) ...[
+            const SizedBox(height: PregoSpacing.lg),
+            Text(
+              switch (account.email) {
+                final email? => loc.projectsOnboardingSignedInAs(email, account.provider.label),
+                null => loc.settingsAccountSignedInWith(account.provider.label),
+              },
+              style: prego.textTheme.textSm.medium.copyWith(color: colors.textPrimary),
+            ),
+          ],
+          const SizedBox(height: PregoSpacing.md),
+          _ListeningLine(arrived: arrived),
+          const SizedBox(height: PregoSpacing.x3l),
+          const _DesktopLinkRow(),
+          const SizedBox(height: PregoSpacing.xl),
+          Builder(
+            builder: (buttonContext) => PregoButtonsSolid(
+              fullWidth: true,
+              leadingIcon: TablerRegular.share_3,
+              label: loc.projectsOnboardingDesktopSendLink,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.xl,
+              onPressed: () => unawaited(
+                _shareDesktopLink(anchorContext: buttonContext, surface: OnboardingSurface.connectSetup),
+              ),
+            ),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          PregoButtonsSolid(
+            fullWidth: true,
+            leadingIcon: TablerRegular.copy,
+            label: loc.projectsOnboardingDesktopCopyLink,
+            hierarchy: PregoButtonsSolidHierarchy.secondary,
+            size: PregoButtonsSolidSize.xl,
+            onPressed: () => unawaited(_copyDesktopLink(context: context, surface: OnboardingSurface.connectSetup)),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          Text(
+            loc.projectsOnboardingWindowsLine,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
+          ),
+          growIn(
+            child: _stillWaiting
+                ? Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.x2l),
+                    child: _StillWaitingChecklist(provider: account?.provider),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          const _WhyBridgeButton(surface: OnboardingSurface.connectSetup),
+          const SizedBox(height: PregoSpacing.xs),
+          // expanded semantics so screen readers announce the open/closed
+          // state of the disclosure; MergeSemantics folds it onto the
+          // button's own node.
+          MergeSemantics(
+            child: Semantics(
+              expanded: _showTerminalSteps,
+              // A quiet link, the same weight as "Why is this needed?".
+              child: Center(
+                child: PregoButtonsSolid(
+                  label: loc.projectsOnboardingPreferTerminal,
+                  hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                  size: PregoButtonsSolidSize.sm,
+                  trailingIcon: _showTerminalSteps ? TablerRegular.chevron_up : TablerRegular.chevron_down,
+                  fullWidth: false,
+                  onPressed: () => setState(() => _showTerminalSteps = !_showTerminalSteps),
                 ),
               ),
-              // Under reduced motion no wrapper at all: a zero-length AnimatedSize
-              // would re-dirty itself mid-layout.
-              context.isReducedMotion
-                  ? terminalSteps
-                  : AnimatedSize(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOut,
-                      alignment: Alignment.topCenter,
-                      child: terminalSteps,
-                    ),
-            ],
+            ),
+          ),
+          growIn(child: terminalSteps),
+        ],
+      ),
+    );
+  }
+}
+
+/// The ring's size on the connect screen.
+const double _presenceDiameter = 104;
+
+/// A dot and what the phone is doing: listening for the computer, or that it
+/// connected.
+class const _ListeningLine({required final bool arrived}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final colors = prego.colors;
+    final loc = context.loc;
+    return Row(
+      spacing: PregoSpacing.sm,
+      children: [
+        ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: arrived ? colors.fgSuccessPrimary : colors.fgBrandPrimary,
+            ),
+            child: const SizedBox.square(dimension: 7),
+          ),
+        ),
+        Flexible(
+          child: Text(
+            arrived ? loc.projectsOnboardingConnectedLabel : loc.projectsOnboardingListening,
+            style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
           ),
         ),
       ],
@@ -126,38 +285,113 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
   }
 }
 
-/// The card leading the connect onboarding: Sesori Desktop bundles the
-/// bridge, so downloading it and signing in connects this phone with no
-/// terminal. Shows the download address to read off the phone, then hands the
-/// link to the computer through the share sheet (AirDrop, messages) or the
-/// clipboard. Shares the command boxes' bordered chrome ([_CommandBoxFrame]).
-/// The bridge-offline reinstall disclosure reuses it ([BridgeOfflineView]);
-/// [surface] tells their analytics apart.
-class const _DesktopDownloadCard({required final OnboardingSurface surface}) extends StatelessWidget {
-  Future<void> _copyLink({required BuildContext context}) async {
-    final popupAlertPresenter = PregoPopupAlertPresenter.of(context);
+/// The Sesori Desktop address between hairlines, to type straight into the
+/// computer's browser.
+class const _DesktopLinkRow() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final colors = prego.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: colors.borderSecondary)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: PregoSpacing.lg),
+        child: Row(
+          spacing: PregoSpacing.md,
+          children: [
+            Icon(TablerRegular.device_laptop, size: PregoIconSize.md, color: colors.textSecondary),
+            Flexible(
+              child: Text(
+                BridgeInstall.desktopDownloadLabel,
+                style: prego.textTheme.textMd.medium.copyWith(color: colors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What to check when no computer connected after
+/// [ConnectBridgeChecklist.stillWaitingAfter]. [provider] names the account
+/// to sign in with on the computer; without it that line is left out.
+class const _StillWaitingChecklist({required final AuthProvider? provider}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final colors = prego.colors;
     final loc = context.loc;
-    final cubit = context.read<ProjectListCubit>();
-    if (!await copyTextToClipboard(text: BridgeInstall.desktopDownloadUrl, operation: "desktop link")) return;
-    cubit.reportDesktopLinkCopied(surface: surface);
-    popupAlertPresenter.show(
-      title: loc.projectsOnboardingDesktopLinkCopied,
-      variant: PregoPopupAlertsNotificationsVariant.info,
+    final items = [
+      loc.projectsOnboardingStillWaitingOpen,
+      if (provider case final provider?) loc.projectsOnboardingStillWaitingAccount(provider.label),
+      loc.projectsOnboardingStillWaitingOnline,
+      loc.projectsOnboardingStillWaitingRefresh,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: PregoSpacing.sm,
+      children: [
+        Text(
+          loc.projectsOnboardingStillWaitingTitle,
+          style: prego.textTheme.textSm.bold.copyWith(color: colors.textPrimary),
+        ),
+        for (final item in items)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: PregoSpacing.sm,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(TablerRegular.circle_check, size: PregoIconSize.sm, color: colors.textTertiary),
+              ),
+              Expanded(
+                child: Text(item, style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary)),
+              ),
+            ],
+          ),
+      ],
     );
   }
+}
 
-  /// [anchorContext] is the button's own context, so the iPad popover points
-  /// at it.
-  Future<void> _shareLink({required BuildContext anchorContext}) async {
-    final cubit = anchorContext.read<ProjectListCubit>();
-    final shared = await _shareFromAnchor(
-      anchorContext: anchorContext,
-      params: (origin) => ShareParams(uri: Uri.parse(BridgeInstall.desktopDownloadUrl), sharePositionOrigin: origin),
-      failureMessage: "Failed to share desktop link",
-    );
-    if (shared) cubit.reportDesktopLinkShared(surface: surface);
-  }
+/// Copies the Sesori Desktop link, confirms it in a popup and reports it for
+/// [surface].
+Future<void> _copyDesktopLink({required BuildContext context, required OnboardingSurface surface}) async {
+  final popupAlertPresenter = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
+  final cubit = context.read<ProjectListCubit>();
+  if (!await copyTextToClipboard(text: BridgeInstall.desktopDownloadUrl, operation: "desktop link")) return;
+  cubit.reportDesktopLinkCopied(surface: surface);
+  popupAlertPresenter.show(
+    title: loc.projectsOnboardingDesktopLinkCopied,
+    variant: PregoPopupAlertsNotificationsVariant.info,
+  );
+}
 
+/// Hands the Sesori Desktop link to the share sheet and reports a confirmed
+/// share for [surface]. [anchorContext] is the button's own context, so the
+/// iPad popover points at it.
+Future<void> _shareDesktopLink({required BuildContext anchorContext, required OnboardingSurface surface}) async {
+  final cubit = anchorContext.read<ProjectListCubit>();
+  final shared = await _shareFromAnchor(
+    anchorContext: anchorContext,
+    params: (origin) => ShareParams(uri: Uri.parse(BridgeInstall.desktopDownloadUrl), sharePositionOrigin: origin),
+    failureMessage: "Failed to share desktop link",
+  );
+  if (shared) cubit.reportDesktopLinkShared(surface: surface);
+}
+
+/// The Sesori Desktop card in the bridge-offline reinstall disclosure
+/// ([BridgeOfflineView]): Sesori Desktop bundles the bridge, so downloading it
+/// and signing in connects this phone with no terminal. Shows the download
+/// address to read off the phone, then hands the link to the computer through
+/// the share sheet (AirDrop, messages) or the clipboard. Shares the command
+/// boxes' bordered chrome ([_CommandBoxFrame]). [surface] is reported with its
+/// analytics.
+class const _DesktopDownloadCard({required final OnboardingSurface surface}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -198,7 +432,7 @@ class const _DesktopDownloadCard({required final OnboardingSurface surface}) ext
                 label: loc.projectsOnboardingDesktopSendLink,
                 hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                 size: PregoButtonsSolidSize.xl,
-                onPressed: () => unawaited(_shareLink(anchorContext: buttonContext)),
+                onPressed: () => unawaited(_shareDesktopLink(anchorContext: buttonContext, surface: surface)),
               ),
             ),
             const SizedBox(height: PregoSpacing.md),
@@ -208,7 +442,7 @@ class const _DesktopDownloadCard({required final OnboardingSurface surface}) ext
               label: loc.projectsOnboardingDesktopCopyLink,
               hierarchy: PregoButtonsSolidHierarchy.secondary,
               size: PregoButtonsSolidSize.xl,
-              onPressed: () => unawaited(_copyLink(context: context)),
+              onPressed: () => unawaited(_copyDesktopLink(context: context, surface: surface)),
             ),
           ],
         ),

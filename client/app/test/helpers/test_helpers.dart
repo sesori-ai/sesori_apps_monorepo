@@ -15,6 +15,7 @@ import "package:sesori_dart_core/testing.dart";
 
 import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
+import "package:sesori_shared/sesori_shared.dart" show AuthUser;
 export "package:sesori_dart_core/testing.dart";
 
 // ---------------------------------------------------------------------------
@@ -168,6 +169,7 @@ Widget testHome() {
         BlocProvider<SesoriHomeCubit>.value(value: home),
         BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
+        BlocProvider<SettingsCubit>.value(value: testSettingsCubit(account: testAuthUser())),
         BlocProvider(
           create: (_) => BridgeIdentityCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
@@ -195,6 +197,15 @@ Widget testHome() {
 }
 
 class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
+
+class _MockSettingsCubit() extends MockCubit<SettingsState> implements SettingsCubit;
+
+/// The settings cubit as the connect screen reads it: signed in as [account].
+SettingsCubit testSettingsCubit({required AuthUser? account}) {
+  final cubit = _MockSettingsCubit();
+  whenListen(cubit, const Stream<SettingsState>.empty(), initialState: SettingsState(account: account));
+  return cubit;
+}
 
 class MockFirebaseCrashlytics() extends Mock implements FirebaseCrashlytics;
 

@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -19,12 +20,15 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         SesoriTodoDetail,
         SettingsGearButton;
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart" show ConnectBridgeChecklist;
+import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
+    show ConnectArrivalHold, ConnectBridgeChecklist;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/module_prego.dart" show PregoDesignSystem, PregoSkeletonBar;
+import "package:theme_prego/module_prego.dart"
+    show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
 
-import "../../helpers/test_helpers.dart" show StubConnectionOverlayCubit, testDesktopRestartOfferCubit;
+import "../../helpers/test_helpers.dart"
+    show StubConnectionOverlayCubit, testDesktopRestartOfferCubit, testSettingsCubit;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
@@ -122,8 +126,18 @@ void main() {
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
   late _MockSesoriHomeCubit home;
+  late SettingsCubit settings;
 
   setUp(() {
+    settings = testSettingsCubit(
+      account: const AuthUser(
+        id: "user-1",
+        provider: AuthProvider.google,
+        providerUserId: "google-1",
+        providerUsername: null,
+        email: "ada@example.com",
+      ),
+    );
     home = _MockSesoriHomeCubit();
     // Broadcast, so a test can start the home from another state.
     homeStates = StreamController<SesoriHomeState>.broadcast();
@@ -221,6 +235,7 @@ void main() {
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
+        BlocProvider<SettingsCubit>.value(value: settings),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -548,6 +563,51 @@ void main() {
       tester.getTopLeft(find.byType(ConnectBridgeChecklist)).dy,
       greaterThan(tester.getBottomLeft(find.byType(HomeComputerButton)).dy),
     );
+  });
+
+  testWidgets("the connect screen names the account by its email and provider", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("Signed in as ada@example.com with Google"), findsOneWidget);
+    expect(find.byType(PregoHaloField), findsOneWidget);
+  });
+
+  testWidgets("a computer connecting shows its arrival on the connect screen with one haptic, then moves on", (
+    tester,
+  ) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "HapticFeedback.vibrate") haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.waiting);
+
+    // The computer answers: the project list loads and the home would move on.
+    projectStates.add(const ProjectListState.loading());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey("pendingChat")), findsNothing);
+    expect(tester.widget<PregoPresence>(find.byType(PregoPresence)).phase, PregoPresencePhase.arrived);
+    expect(tester.widget<PregoHaloField>(find.byType(PregoHaloField)).arrived, isTrue);
+    expect(find.text("CONNECTED"), findsOneWidget);
+    expect(find.text("Your computer is connected.", findRichText: true), findsOneWidget);
+    expect(haptics, ["HapticFeedbackType.lightImpact"]);
+
+    await tester.pump(ConnectArrivalHold.holdDuration);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
+    expect(find.byType(ConnectBridgeChecklist), findsNothing);
+    expect(find.byType(PregoHaloField), findsNothing);
+    expect(haptics, hasLength(1));
   });
 
   testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {

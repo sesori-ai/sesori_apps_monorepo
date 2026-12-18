@@ -127,7 +127,13 @@ void main() {
 
       authStateController.add(
         const AuthState.authenticated(
-          user: AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u"),
+          user: AuthUser(
+            id: "u",
+            provider: AuthProvider.github,
+            providerUserId: "1",
+            providerUsername: "u",
+            email: null,
+          ),
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -160,7 +166,13 @@ void main() {
 
       authStateController.add(
         const AuthState.authenticated(
-          user: AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u"),
+          user: AuthUser(
+            id: "u",
+            provider: AuthProvider.github,
+            providerUserId: "1",
+            providerUsername: "u",
+            email: null,
+          ),
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -191,7 +203,13 @@ void main() {
 
       authStateController.add(
         const AuthState.authenticated(
-          user: AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u"),
+          user: AuthUser(
+            id: "u",
+            provider: AuthProvider.github,
+            providerUserId: "1",
+            providerUsername: "u",
+            email: null,
+          ),
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));
