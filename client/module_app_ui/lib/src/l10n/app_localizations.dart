@@ -2848,6 +2848,18 @@ abstract class AppLocalizations {
   /// **'You sent “{title}” back to refine'**
   String sesoriNoticeTodoQuestion(String title);
 
+  /// Title of the card that opens the new conversation after Sesori or an agent moved to another AI tool, such as Codex.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {harnessName}'**
+  String sesoriNoticeHarnessChanged(String harnessName);
+
+  /// Body of the moved card; tapping the card opens the conversation from before the move, read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier conversation'**
+  String get sesoriNoticeHarnessChangedBody;
+
   /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
   ///
   /// In en, this message translates to:

@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../../sesori/sesori_chat_actions.dart";
+import "../session_detail_presentation_scope.dart";
 import "text_part_widget.dart";
 
 /// A card in Sesori's chat for something that happened around it: a check-in,
@@ -197,6 +198,9 @@ Widget? sesoriNoticeRow({
   required SesoriNotice notice,
   required String summary,
   required int? createdAtMs,
+
+  /// The chat's project, where a moved conversation's earlier one stays.
+  required String? projectId,
 }) {
   final loc = context.loc;
   final actions = SesoriChatActions.maybeOf(context);
@@ -265,11 +269,25 @@ Widget? sesoriNoticeRow({
       body: question.trim().isEmpty ? null : question,
       onTap: actions == null ? null : () => actions.openTodo(todoId: todoId),
     ),
+    // The earlier conversation stays in this one's project.
+    SesoriNoticeHarnessChanged(:final harnessName, :final previousSessionId) => card(
+      icon: TablerRegular.arrows_exchange,
+      title: loc.sesoriNoticeHarnessChanged(harnessName),
+      body: projectId == null ? null : loc.sesoriNoticeHarnessChangedBody,
+      onTap: switch (projectId) {
+        null => null,
+        final projectId => () => SessionDetailPresentationScope.read(context).openSession(
+          projectId: projectId,
+          sessionId: previousSessionId,
+          sessionTitle: null,
+          readOnly: true,
+        ),
+      },
+    ),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
     SesoriNoticeContinueWork() ||
     SesoriNoticeAgentStalled() ||
-    SesoriNoticeHarnessChanged() ||
     SesoriNoticeQuestionGuidance() ||
     SesoriNoticeBridgeRestarted() ||
     SesoriNoticeUnknown() => null,
