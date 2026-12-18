@@ -1876,6 +1876,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         notice: notice,
         summary: message.parts.whereType<MessagePartText>().map((part) => part.text).join(),
         createdAtMs: createdAtMs,
+        projectId: widget.projectId,
       ),
       _ => null,
     };

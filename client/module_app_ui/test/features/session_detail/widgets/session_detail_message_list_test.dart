@@ -55,6 +55,9 @@ class const _SessionDetailMessageListHarness({
   final SessionForkOrigin? forkedFrom,
   final void Function({required String sessionId, required String? sessionTitle})? onOpenForkOrigin,
   final void Function({required MessageWithParts message, required MessageEditRefusal? refusal})? onEditMessage,
+
+  /// The chat's project; null as a list without one.
+  final String? projectId,
 }) extends StatefulWidget {
   @override
   State<_SessionDetailMessageListHarness> createState() => _SessionDetailMessageListHarnessState();
@@ -341,7 +344,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
               () => _bridgeQueuedPrompts = [..._bridgeQueuedPrompts.where((prompt) => prompt.id != promptId)],
             );
           },
-          projectId: null,
+          projectId: widget.projectId,
           onLoadOlderMessages: _hasOlderMessages ? widget.onLoadOlderMessages : null,
           promptIndex: _promptIndex,
           onLoadThrough:
@@ -644,11 +647,12 @@ Widget _presented({required PendingPageCubitFactory createPendingPageCubit, requ
     );
 
 /// [child] on a session page, as [_presented] has it, opening links with
-/// [openExternalLink].
+/// [openExternalLink] and sessions with [openSession].
 Widget _presentedOpening({
   required PendingPageCubitFactory createPendingPageCubit,
   required ExternalLinkOpener openExternalLink,
   required Widget child,
+  SessionDetailSessionOpener? openSession,
 }) => SessionDetailPresentationScope(
   messageImageRepository: _UnpreviewedImageRepository.new,
   imageSaver: () => throw UnimplementedError("Saving images is not under test"),
@@ -663,7 +667,7 @@ Widget _presentedOpening({
   createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
   canShareImages: false,
   openExternalLink: openExternalLink,
-  openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+  openSession: openSession ?? ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
   returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
   openHarnessSettings: () {},
   openBridgeSettings: () {},
@@ -2550,6 +2554,50 @@ void main() {
 
       expect(find.textContaining("Check /pricing.", findRichText: true), findsNothing);
       expect(find.textContaining("Sesori · Couldn't send", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("a move's card opens the earlier conversation read-only", (tester) async {
+      final opened = <({String projectId, String sessionId, bool readOnly})>[];
+      Future<void> pumpMoved({required String? projectId}) async {
+        await tester.pumpWidget(
+          _presentedOpening(
+            createPendingPageCubit: _unusedPage,
+            openExternalLink: ({required url, required mode}) async => false,
+            openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+                opened.add((projectId: projectId, sessionId: sessionId, readOnly: readOnly)),
+            child: _SessionDetailMessageListHarness(
+              projectId: projectId,
+              initialMessages: [
+                sesoriRow(
+                  "moved",
+                  notice: const SesoriNotice.harnessChanged(
+                    pluginId: "codex",
+                    harnessName: "Codex",
+                    previousSessionId: "session-before",
+                  ),
+                  parts: [text("moved", "Sesori moved to a new conversation on Codex")],
+                ),
+              ],
+              initialStreamingText: const {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpMoved(projectId: "project-1");
+      expect(find.byType(SystemMessageCard), findsNothing);
+      expect(find.text("Moved to Codex"), findsOneWidget);
+      expect(find.textContaining("Earlier conversation", findRichText: true), findsOneWidget);
+      expect(find.byIcon(TablerRegular.chevron_right), findsOneWidget);
+      await tester.tap(find.byType(SesoriNoticeCard));
+      expect(opened, [(projectId: "project-1", sessionId: "session-before", readOnly: true)]);
+
+      // Without the chat's project there is nothing to open, so nothing offers it.
+      await pumpMoved(projectId: null);
+      expect(find.text("Moved to Codex"), findsOneWidget);
+      expect(find.textContaining("Earlier conversation", findRichText: true), findsNothing);
+      expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     });
 
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {

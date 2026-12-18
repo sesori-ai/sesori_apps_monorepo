@@ -1573,6 +1573,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriNoticeHarnessChanged(String harnessName) {
+    return 'Moved to $harnessName';
+  }
+
+  @override
+  String get sesoriNoticeHarnessChangedBody => 'Earlier conversation';
+
+  @override
   String get sesoriNoticeDutyScriptFailing => 'A duty\'s script keeps failing';
 
   @override
