@@ -89,7 +89,9 @@ enum AgentTool({
         "notices included. It replaces what the user last picked in the agent's chat, and a later pick there "
         "replaces it. A running turn keeps its model. With another harness, the agent's running turn stops and it "
         "goes on in a new conversation on that harness, keeping its instructions, skills, duties, work list, "
-        "wake-ups and PR watches; its old conversation stays as history. Find ids with list_agents. Sesori only.",
+        "wake-ups and PR watches; its old conversation stays as history. With another account, for example when "
+        "the one it runs on fails to sign in, its running turn stops and its next turn runs on that account, in the "
+        "same conversation. Model and account can be set together or alone. Find ids with list_agents. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -97,8 +99,8 @@ enum AgentTool({
         "model": {
           "type": "string",
           "description":
-              "provider/model as the harness names it. Required unless harness is given; then the harness's default "
-              "when left out.",
+              "provider/model as the harness names it. Required unless harness, account or computer_login is given; "
+              "with another harness, the harness's default when left out.",
         },
         "effort": {
           "type": "string",
@@ -107,6 +109,17 @@ enum AgentTool({
         "harness": {
           "type": "string",
           "description": "A harness id from list_harnesses, to move the agent to. Its current one when left out.",
+        },
+        "account": {
+          "type": "string",
+          "description":
+              "An account id from list_harnesses, of the agent's harness or of the harness given, to put the agent "
+              "on. Leave it out, and computer_login too, to keep its current account, or the computer's own login "
+              "after a harness move.",
+        },
+        "computer_login": {
+          "type": "boolean",
+          "description": "true to put the agent on the computer's own login of its harness instead of an account.",
         },
       },
       "required": ["agent_id"],

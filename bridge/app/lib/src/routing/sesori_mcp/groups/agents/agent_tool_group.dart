@@ -10,6 +10,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/agent_worktree_service.dart";
 import "../../../../services/harness_account_not_found_exception.dart";
 import "../../../../services/outside_session_service.dart";
+import "../../../../services/sesori_agent_account_choice.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
@@ -76,9 +77,23 @@ class AgentToolGroup({
       return SesoriToolFailure(text: _moveRefusal(reason: error.reason));
     } on AgentWorktreeRefusedException catch (error) {
       return SesoriToolFailure(text: _worktreeRefusal(reason: error.reason));
-    } on HarnessAccountNotFoundException {
-      return const SesoriToolFailure(text: "That harness has no such account. Find account ids with list_harnesses.");
+    } on HarnessAccountNotFoundException catch (error) {
+      return SesoriToolFailure(
+        text: await _unknownAccount(caller: caller, pluginId: error.pluginId),
+      );
     }
+  }
+
+  /// Refuses an account [pluginId] lacks, naming the ones it has.
+  Future<String> _unknownAccount({required SesoriToolCaller caller, required String pluginId}) async {
+    final harnesses = await _agents.listHarnesses(caller: caller);
+    final accounts = [
+      for (final (:harness, blocker: _, :accounts) in harnesses)
+        if (harness.pluginId == pluginId)
+          for (final account in accounts) "${account.label} (account: ${account.id})",
+    ];
+    if (accounts.isEmpty) return "That harness has no such account; it has no added accounts.";
+    return "That harness has no such account. Its accounts: ${accounts.join(", ")}.";
   }
 
   String _moveRefusal({required SesoriAgentMoveRefusal reason}) {
@@ -134,22 +149,39 @@ class AgentToolGroup({
         final model = promptModelArgument(text: optionalToolText(value: args.model));
         final effort = optionalToolText(value: args.effort);
         final harness = optionalToolText(value: args.harness);
-        final (:agent, :moved) = await _agents.setAgentModel(
+        final accountId = optionalToolText(value: args.account);
+        final account = switch ((accountId, args.computerLogin ?? false)) {
+          (final String _, true) => throw const InvalidToolArguments(
+            reason: "Give account or computer_login, not both.",
+          ),
+          (final String id, false) => SesoriAgentAccountChoice.named(accountId: id),
+          (null, true) => const SesoriAgentAccountChoice.computerLogin(),
+          (null, false) => const SesoriAgentAccountChoice.keep(),
+        };
+        final (:agent, :moved, account: runsOnAccount) = await _agents.setAgentModel(
           caller: caller,
           agentId: args.agentId,
           model: model,
           variant: effort == null ? null : SessionVariant(id: effort),
           pluginId: harness,
+          account: account,
         );
         final runsOn = model == null
             ? "the harness's default model"
             : "${model.providerID}/${model.modelID} at "
                   "${effort == null ? "the model's default effort" : "$effort effort"}";
+        // The login it runs on now: a move falls back to the computer's own one when the account was removed.
+        final onAccount = switch (runsOnAccount) {
+          SesoriAgentNamedAccount(accountId: final id) => " on the account $id",
+          SesoriAgentComputerLogin() => " on the computer's own login",
+          SesoriAgentKeepAccount() => "",
+        };
         if (moved) {
-          return "${agent.name} moved to $harness in a new conversation and runs on $runsOn. It was told to read its "
-              "brief and go on with its open work.";
+          return "${agent.name} moved to $harness$onAccount in a new conversation and runs on $runsOn. It was told to "
+              "read its brief and go on with its open work.";
         }
-        return "${agent.name} runs on $runsOn from its next turn.";
+        if (model == null) return "${agent.name} runs$onAccount from its next turn.";
+        return "${agent.name} runs on $runsOn$onAccount from its next turn.";
       case AgentTool.pauseAgent:
         final args = _arguments.parse(json: arguments, fromJson: PauseAgentArguments.fromJson);
         final (:agent, :pause, :stopped) = await _agents.pauseAgent(
@@ -445,11 +477,14 @@ class AgentToolGroup({
         "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go "
             "on.",
       SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
-      SesoriAgentRefusal.modelRequired => "Give a model, a harness, or both.",
+      SesoriAgentRefusal.modelRequired => "Give a model, a harness, an account, or several.",
       SesoriAgentRefusal.sameHarness => "The agent runs on that harness already.",
       SesoriAgentRefusal.turnNotStopped =>
         "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
       SesoriAgentRefusal.moveInProgress => "The agent is moving to another harness already.",
+      SesoriAgentRefusal.agentMoved =>
+        "The agent moved to another conversation meanwhile, so nothing changed. Check it with list_agents and try "
+            "again.",
       SesoriAgentRefusal.processKept =>
         "The agent's harness process is still held, so it stays on its account. Try again in a moment.",
       SesoriAgentRefusal.targetPaused =>

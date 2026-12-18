@@ -101,13 +101,16 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - The profile remembers the orchestrator's account, so a recreated orchestrator never silently switches.
 - Agents:
   - The `create_agent` MCP tool takes an optional `account`. Without one, the agent uses the computer's login.
-  - An unknown account returns "That harness has no such account. Find account ids with list_harnesses." and creates no
-    agent.
+  - An unknown account returns "That harness has no such account. Its accounts: Work (account: work)." (or "...; it
+    has no added accounts.") and creates no agent.
+  - The `set_agent_model` MCP tool takes an optional `account` (an account id) or `computer_login: true`, alone or
+    with a model, and switches the agent's account the way `POST /agents/:id/account` does. An unknown account is
+    refused the same way, before the model or account changes; both together are an argument error.
   - `list_harnesses` lists each harness's accounts as `; accounts: Work (account: work), ...`.
 - Harness moves (`POST /agents/:id/harness`, for an agent or the orchestrator):
   - The request takes an optional `accountId` on the destination harness. With one, the new session runs on that
-    account; without one (`null` or omitted, as older apps and `set_agent_model` send), on the destination harness's
-    computer login.
+    account; without one (`null` or omitted, as older apps send and `set_agent_model` does without `account`), on
+    the destination harness's computer login.
   - An account the destination harness doesn't have returns 404 and moves nothing.
   - An account removed while the new session is created leaves the session on the computer's login, and the move
     still completes.

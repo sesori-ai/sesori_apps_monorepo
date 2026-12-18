@@ -1853,6 +1853,179 @@ void main() {
       expect(creation.created, hasLength(2));
     });
 
+    group("with an account", () {
+      Future<String?> accountOf({required SesoriAgent agent}) async =>
+          (await sessionRepository.getCatalogSession(sessionId: agent.sessionId))?.accountId;
+
+      setUp(() async {
+        await accounts.add(accountId: "home", pluginId: "fake", label: "Home");
+        await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
+        await accounts.add(accountId: "elsewhere", pluginId: "other", label: "Elsewhere");
+      });
+
+      test("puts the agent on an account alone, with a model, and back on the computer's login", () async {
+        final agent = await createAgent(name: "Reviewer");
+        final before = await storedDefaults(agent: agent);
+        continuations.cancelledSessions.clear();
+        plugin.releasedSessions.clear();
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "account": "work"},
+          ),
+          "Reviewer runs on the account work from its next turn.",
+        );
+        expect(await accountOf(agent: agent), "work");
+        // The account switch stops the turn and lets go of the process, as the app's switch does.
+        expect(continuations.cancelledSessions, [agent.sessionId]);
+        expect(plugin.releasedSessions, ["backend-${agent.sessionId}"]);
+        expect(await storedDefaults(agent: agent), before);
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "model": "provider/model/large", "effort": "high", "account": "home"},
+          ),
+          "Reviewer runs on provider/model/large at high effort on the account home from its next turn.",
+        );
+        expect(await accountOf(agent: agent), "home");
+        expect(
+          (await storedDefaults(agent: agent))?.model,
+          const AgentModel(providerID: "provider", modelID: "model/large", variant: "high"),
+        );
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            // A strict-schema provider sends a left-out account as blank.
+            arguments: {"agent_id": agent.id, "account": "", "computer_login": true},
+          ),
+          "Reviewer runs on the computer's own login from its next turn.",
+        );
+        expect(await accountOf(agent: agent), isNull);
+        expect((await agents.agentById(agentId: agent.id))?.sessionId, agent.sessionId);
+      });
+
+      test("moves the agent to another harness on an account of that harness", () async {
+        final agent = await createAgent(name: "Reviewer");
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other", "account": "elsewhere"},
+          ),
+          "Reviewer moved to other on the account elsewhere in a new conversation and runs on the harness's default "
+          "model. It was told to read its brief and go on with its open work.",
+        );
+        expect(creation.accountIds.last, "elsewhere");
+      });
+
+      test("a move by the user during the call is refused, so the call lands on the session it started on", () async {
+        final agent = await createAgent(name: "Reviewer");
+        final held = Completer<void>();
+        final release = Completer<void>();
+        optionsService.whileLoadingDynamic = () async {
+          if (!held.isCompleted) held.complete();
+          await release.future;
+        };
+
+        final call = succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "model": "provider/model/large", "computer_login": true},
+        );
+        await held.future;
+        await expectLater(
+          service.changeHarnessForUser(
+            agentId: agent.id,
+            pluginId: "other",
+            accountId: "elsewhere",
+            model: null,
+            variant: null,
+          ),
+          throwsA(
+            isA<SesoriAgentRefusedException>().having(
+              (error) => error.reason,
+              "reason",
+              SesoriAgentRefusal.moveInProgress,
+            ),
+          ),
+        );
+        release.complete();
+
+        expect(
+          await call,
+          "Reviewer runs on provider/model/large at the model's default effort on the computer's own login from its "
+          "next turn.",
+        );
+        final stayed = await agents.agentById(agentId: agent.id);
+        expect((stayed?.pluginId, stayed?.sessionId), (agent.pluginId, agent.sessionId));
+        expect(creation.created, hasLength(1));
+      });
+
+      test("a move reports the computer's login when the account is removed during it", () async {
+        final agent = await createAgent(name: "Reviewer");
+        creation.whileCreating = () => accounts.delete(accountId: "elsewhere");
+
+        expect(
+          await succeeded(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other", "account": "elsewhere"},
+          ),
+          "Reviewer moved to other on the computer's own login in a new conversation and runs on the harness's "
+          "default model. It was told to read its brief and go on with its open work.",
+        );
+        final moved = await agents.agentById(agentId: agent.id) ?? fail("the agent left the roster");
+        expect(await accountOf(agent: moved), isNull);
+      });
+
+      test("refuses an unknown account, naming the harness's accounts, and changes nothing", () async {
+        final agent = await createAgent(name: "Reviewer");
+        final before = await storedDefaults(agent: agent);
+        continuations.cancelledSessions.clear();
+
+        for (final arguments in [
+          {"agent_id": agent.id, "account": "missing"},
+          // Another harness's account is unknown to the agent's.
+          {"agent_id": agent.id, "account": "elsewhere"},
+          {"agent_id": agent.id, "model": "provider/model/large", "account": "missing"},
+        ]) {
+          expect(
+            await refused(tool: "set_agent_model", sessionId: "orchestrator-a", arguments: arguments),
+            "That harness has no such account. Its accounts: Home (account: home), Work (account: work).",
+            reason: "$arguments",
+          );
+        }
+        expect(
+          await refused(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other", "account": "work"},
+          ),
+          "That harness has no such account. Its accounts: Elsewhere (account: elsewhere).",
+        );
+        await expectLater(
+          call(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "account": "work", "computer_login": true},
+          ),
+          throwsA(isA<InvalidToolArguments>()),
+        );
+
+        expect(await accountOf(agent: agent), isNull);
+        expect(await storedDefaults(agent: agent), before);
+        expect(continuations.cancelledSessions, isEmpty);
+        expect(creation.created, hasLength(1));
+      });
+    });
+
     test("refuses a call with neither a model nor another harness", () async {
       final agent = await createAgent(name: "Reviewer");
       for (final arguments in [
@@ -1861,7 +2034,7 @@ void main() {
       ]) {
         expect(
           await refused(tool: "set_agent_model", sessionId: "orchestrator-a", arguments: arguments),
-          "Give a model, a harness, or both.",
+          "Give a model, a harness, an account, or several.",
         );
       }
       expect(creation.created, hasLength(1));
@@ -1986,7 +2159,7 @@ void main() {
         sessionId: "orchestrator-a",
         arguments: {"name": "Ads", "role": "Buy.", "harness": "fake", "account": "missing"},
       ),
-      "That harness has no such account. Find account ids with list_harnesses.",
+      "That harness has no such account. Its accounts: Home (account: home), Work (account: work).",
     );
     expect(creation.accountIds, ["work"]);
     expect((await agents.membersOfProfile(profileId: profileA)).map((member) => member.name), ["Sesori", "SEO"]);

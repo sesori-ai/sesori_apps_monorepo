@@ -35,6 +35,7 @@ import "learning_service.dart";
 import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
+import "sesori_agent_account_choice.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
 import "session_abort_service.dart";
@@ -90,6 +91,9 @@ enum SesoriAgentRefusal() {
 
   /// Another move of the agent is under way.
   moveInProgress,
+
+  /// The agent moved to another session since the call started.
+  agentMoved,
 
   /// The harness kept the agent's process, so it stays on its account.
   processKept,
@@ -679,27 +683,81 @@ class SesoriAgentService({
   /// orchestrator's profile runs its next turns on. A [variant] left out runs
   /// the model at its default effort. With a [pluginId] other than its own,
   /// it moves the agent to that harness first, as [changeHarnessForUser]
-  /// does; a [model] left out then runs the harness's default. Without one,
-  /// [model] is required.
-  /// Says whether the agent [moved] to a new session.
-  Future<({SesoriAgent agent, bool moved})> setAgentModel({
+  /// does; a [model] left out then runs the harness's default. An [account]
+  /// other than [SesoriAgentKeepAccount] puts the agent on that login, as
+  /// [setAccountForUser] does; keeping it, the agent stays on its account, or
+  /// runs on the computer's own login after a harness move. Without another
+  /// harness, a [model], an [account] or both are required. A model and an
+  /// account are set under the move lock, so a move by the user meanwhile
+  /// refuses the call and nothing changes.
+  /// Says whether the agent [moved] to a new session, and the login it runs
+  /// on now when an [account] was given: the one asked for, or the computer's
+  /// own login when the account was removed during a move.
+  Future<({SesoriAgent agent, bool moved, SesoriAgentAccountChoice account})> setAgentModel({
     required SesoriToolCaller caller,
     required String agentId,
     required PromptModel? model,
     required SessionVariant? variant,
     required String? pluginId,
+    required SesoriAgentAccountChoice account,
   }) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    final accountId = switch (account) {
+      SesoriAgentNamedAccount(accountId: final id) => id,
+      SesoriAgentKeepAccount() || SesoriAgentComputerLogin() => null,
+    };
     if (pluginId != null && pluginId != agent.pluginId) {
-      return (
-        // The orchestrator picks no account, so the agent runs on the computer's own login there.
-        agent: await _changeHarness(agent: agent, pluginId: pluginId, accountId: null, model: model, variant: variant),
-        moved: true,
+      final moved = await _changeHarness(
+        agent: agent,
+        pluginId: pluginId,
+        accountId: accountId,
+        model: model,
+        variant: variant,
       );
+      if (account is SesoriAgentKeepAccount) return (agent: moved, moved: true, account: account);
+      final session = await _sessions.getCatalogSession(sessionId: moved.sessionId);
+      return (agent: moved, moved: true, account: _accountChoice(accountId: session?.accountId));
     }
-    if (model == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelRequired);
-    await _selectModel(agent: agent, model: model, variant: variant);
-    return (agent: agent, moved: false);
+    if (account is SesoriAgentKeepAccount) {
+      if (model == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelRequired);
+      await _selectModel(agent: agent, model: model, variant: variant);
+      return (agent: agent, moved: false, account: account);
+    }
+    return await _withMoveLock(
+      agentId: agent.id,
+      action: (current) async {
+        if (current == null || current.sessionId != agent.sessionId || current.pluginId != agent.pluginId) {
+          throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.agentMoved);
+        }
+        // An unknown account is refused before the model changes.
+        if (accountId != null) await _harnessAccounts.requireAccount(pluginId: current.pluginId, accountId: accountId);
+        if (model != null) await _selectModel(agent: current, model: model, variant: variant);
+        final session = await _switchAccount(agent: current, accountId: accountId);
+        return (agent: current, moved: false, account: _accountChoice(accountId: session.accountId));
+      },
+    );
+  }
+
+  /// The login a session's [accountId] stands for.
+  SesoriAgentAccountChoice _accountChoice({required String? accountId}) => switch (accountId) {
+    final String id => SesoriAgentAccountChoice.named(accountId: id),
+    null => const SesoriAgentAccountChoice.computerLogin(),
+  };
+
+  /// Runs [action] with the agent or orchestrator [agentId] as stored now,
+  /// or null when no roster has it, under its move lock, so no harness move
+  /// or account switch of it interleaves. A second call while one runs is
+  /// refused at once.
+  Future<T> _withMoveLock<T>({
+    required String agentId,
+    required Future<T> Function(SesoriAgent? agent) action,
+  }) async {
+    if (!_moving.add(agentId)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
+    try {
+      return await action(await _agents.agentById(agentId: agentId));
+    } finally {
+      _moving.remove(agentId);
+    }
   }
 
   /// Moves the agent or orchestrator [agentId] to a new session on the
@@ -737,17 +795,23 @@ class SesoriAgentService({
     required PromptModel? model,
     required SessionVariant? variant,
   }) async {
-    if (!_moving.add(agent.id)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
-    try {
-      // Read again under the lock: a move that just ended changed its session.
-      final current = await _agents.agentById(agentId: agent.id) ?? agent;
-      if (current.pluginId == pluginId) {
-        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
-      }
-      return await _moveAgent(agent: current, pluginId: pluginId, accountId: accountId, model: model, variant: variant);
-    } finally {
-      _moving.remove(agent.id);
-    }
+    return await _withMoveLock(
+      agentId: agent.id,
+      action: (stored) async {
+        // Read again under the lock: a move that just ended changed its session.
+        final current = stored ?? agent;
+        if (current.pluginId == pluginId) {
+          throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
+        }
+        return await _moveAgent(
+          agent: current,
+          pluginId: pluginId,
+          accountId: accountId,
+          model: model,
+          variant: variant,
+        );
+      },
+    );
   }
 
   Future<SesoriAgent> _moveAgent({
@@ -1048,36 +1112,38 @@ class SesoriAgentService({
   Future<Session?> setAccountForUser({required String agentId, required String? accountId}) async {
     // The whole check-then-write runs under the move lock, so a harness move
     // or another switch never interleaves with it.
-    if (!_moving.add(agentId)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
-    try {
-      final agent = await _memberForUser(agentId: agentId);
-      if (agent == null) return null;
-      if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
-      final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
-      if (current != null && current.accountId == accountId) return current;
-      if (!await _stopTurn(agent: agent)) {
-        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
-      }
-      // A process still held would keep running on the old account.
-      final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
-      if (release == PluginSessionRelease.kept) {
-        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.processKept);
-      }
-      final updated =
-          await _sessions.setAccount(
-            sessionId: agent.sessionId,
-            accountId: accountId,
-            alongside: agent.role == SesoriAgentRole.orchestrator
-                ? () => _profiles.setOrchestratorAccount(profileId: agent.profileId, accountId: accountId)
-                : null,
-          ) ??
-          (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
-      // Settings and the agent page on other devices show the account too.
-      _sessionMutations.accountUpdated(session: updated);
-      return updated;
-    } finally {
-      _moving.remove(agentId);
+    return await _withMoveLock(
+      agentId: agentId,
+      action: (agent) async => agent == null ? null : await _switchAccount(agent: agent, accountId: accountId),
+    );
+  }
+
+  /// Puts [agent] on [accountId], as [setAccountForUser] describes. The
+  /// caller holds the move lock.
+  Future<Session> _switchAccount({required SesoriAgent agent, required String? accountId}) async {
+    if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
+    final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    if (current != null && current.accountId == accountId) return current;
+    if (!await _stopTurn(agent: agent)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
     }
+    // A process still held would keep running on the old account.
+    final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
+    if (release == PluginSessionRelease.kept) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.processKept);
+    }
+    final updated =
+        await _sessions.setAccount(
+          sessionId: agent.sessionId,
+          accountId: accountId,
+          alongside: agent.role == SesoriAgentRole.orchestrator
+              ? () => _profiles.setOrchestratorAccount(profileId: agent.profileId, accountId: accountId)
+              : null,
+        ) ??
+        (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
+    // Settings and the agent page on other devices show the account too.
+    _sessionMutations.accountUpdated(session: updated);
+    return updated;
   }
 
   /// Checks [model] and [variant] against [agent]'s harness, then stores them
