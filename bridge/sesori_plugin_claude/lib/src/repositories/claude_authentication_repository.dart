@@ -77,6 +77,8 @@ final class ClaudeAuthenticationRepository({
           if (_authorizationUri.isCompleted) {
             if (_oauthToken.isCompleted) return;
             if (_partialToken case final partial?) {
+              // The blank line between two terminal rows does not end a wrapped token.
+              if (_parser.isBlank(line: line)) return;
               if (_parser.parseTokenContinuation(line: line) case final more?) {
                 _partialToken = partial + more;
               } else {

@@ -45,6 +45,10 @@ final class const ClaudeLoginOutputParser() {
     return _tokenCharacters.hasMatch(trimmed) ? trimmed : null;
   }
 
+  /// Whether [line] shows nothing. A terminal ends each row with "\r\r\n",
+  /// which line splitting reads as an extra blank line after every row.
+  bool isBlank({required String line}) => stripAnsi(value: line).trim().isEmpty;
+
   /// [line] without escape sequences, HTTPS tokens or OAuth tokens, for local
   /// logs.
   String redactLine({required String line}) =>

@@ -65,6 +65,8 @@ void main() {
       expect(parser.parseTokenContinuation(line: "\x1B[1m-value-AA\x1B[0m "), "-value-AA");
       expect(parser.parseTokenContinuation(line: "Store this token securely."), isNull);
       expect(parser.parseTokenContinuation(line: ""), isNull);
+      expect(parser.isBlank(line: "\x1B[2G \x1B[K"), isTrue);
+      expect(parser.isBlank(line: "\x1B[2G-value-AA"), isFalse);
       expect(parser.redactLine(line: "token: $_token"), "token: <token>");
     });
   });
@@ -95,7 +97,7 @@ void main() {
       const wrapAt = _token.length - 8;
       process.emitStdout(
         bytes: utf8.encode(
-          "\r\nYour OAuth token:\r\n\x1B[1m${_token.substring(0, wrapAt)}\r\n${_token.substring(wrapAt)}\x1B[0m\r\n\r\n",
+          "\r\nYour OAuth token:\r\n\x1B[1m${_token.substring(0, wrapAt)}\r\n${_token.substring(wrapAt)}\x1B[0m\r\n\r\nStore this token securely.\r\n",
         ),
       );
       await done;
@@ -103,6 +105,36 @@ void main() {
       expect(await ClaudeAccountTokenStorage(store: store).read(accountId: "account-a"), _token);
       expect(events.last, isA<PluginAuthenticationCompleted>());
       expect(processes.gracefulSignals, [process.pid]);
+    });
+
+    test("reads the whole token when the terminal ends each row with a carriage return and CRLF", () async {
+      final processes = _LoginProcesses();
+      final store = MemoryHostJsonStore();
+      final operation = _operation(
+        processes: processes,
+        command: ClaudeLoginCommand.setupToken,
+        accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
+      );
+      final done = operation.events.toList();
+      final process = await processes.spawnedProcess();
+      process.emitStdout(bytes: utf8.encode("visit: $_url\r\r\n"));
+      await _pump();
+      await operation.submitCode(code: _code);
+
+      // Claude Code's renderer ends rows with "\r\n" and the terminal turns
+      // that "\n" into "\r\n", so a blank line follows every row.
+      const wrapAt = _token.length - 8;
+      process.emitStdout(
+        bytes: utf8.encode(
+          "\x1B[2GYour\x1B[7GOAuth\x1B[13Gtoken:\r\r\n"
+          "\x1B[2G${_token.substring(0, wrapAt)}\r\r\n"
+          "\x1B[2G${_token.substring(wrapAt)}\r\r\n\r\r\n"
+          "\x1B[2GStore\x1B[8Gthis\x1B[13Gtoken\x1B[19Gsecurely.\r\r\n",
+        ),
+      );
+
+      expect((await done).last, isA<PluginAuthenticationCompleted>());
+      expect(await ClaudeAccountTokenStorage(store: store).read(accountId: "account-a"), _token);
     });
 
     test("fails with the reason when another credential would win, and logs no token", () async {
