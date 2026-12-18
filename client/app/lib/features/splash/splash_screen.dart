@@ -70,7 +70,6 @@ class const _SplashView() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timedOut = context.select((SplashCubit cubit) => cubit.state is SplashTimedOut);
-    final prego = context.prego;
 
     // The splash sits outside any Scaffold; this gives its text the theme's
     // style instead of the debug fallback.
@@ -81,55 +80,79 @@ class const _SplashView() extends StatelessWidget {
           const Positioned.fill(
             child: PregoHaloField(arrived: false, settled: false, presenceAt: _presenceAt),
           ),
+          // The retry panel sits at the bottom when there is room, and flows
+          // below the branding, scrolling, when there is not (landscape, large
+          // text).
           Positioned.fill(
             child: LayoutBuilder(
-              builder: (context, constraints) => Padding(
-                padding: EdgeInsets.only(
-                  top: constraints.maxHeight * (1 + _presenceAt.y) / 2 - _presenceDiameter / 2,
-                ),
-                child: Column(
-                  children: [
-                    const PregoPresence(phase: .resting, diameter: _presenceDiameter),
-                    const SizedBox(height: PregoSpacing.x3l),
-                    PregoStagger(
-                      beat: .headline,
-                      child: Text(
-                        _productName,
-                        style: prego.textTheme.displayMd.medium.copyWith(
-                          color: prego.colors.textPrimary,
-                          letterSpacing: -1.2,
+              builder: (context, constraints) => CustomScrollView(
+                primary: false,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      top: constraints.maxHeight * (1 + _presenceAt.y) / 2 - _presenceDiameter / 2,
+                      left: PregoSpacing.x3l,
+                      right: PregoSpacing.x3l,
+                    ),
+                    sliver: const SliverToBoxAdapter(child: _Branding(presenceDiameter: _presenceDiameter)),
+                  ),
+                  if (timedOut)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Align(
+                        alignment: .bottomCenter,
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.all(PregoSpacing.x3l),
+                            child: StartupProblemPanel(onRetry: () async => context.read<SplashCubit>().retry()),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: PregoSpacing.md),
-                    PregoStagger(
-                      beat: .body,
-                      child: Text(
-                        context.loc.sesoriTagline.toUpperCase(),
-                        semanticsLabel: context.loc.sesoriTagline,
-                        style: prego.textTheme.textXs.medium.copyWith(
-                          color: prego.colors.textTertiary,
-                          letterSpacing: 1.8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
-          if (timedOut)
-            Align(
-              alignment: .bottomCenter,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(PregoSpacing.x3l),
-                  child: StartupProblemPanel(onRetry: () async => context.read<SplashCubit>().retry()),
-                ),
-              ),
-            ),
         ],
       ),
+    );
+  }
+}
+
+/// The presence ring, the product name and the tagline.
+class const _Branding({required final double presenceDiameter}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Column(
+      children: [
+        PregoPresence(phase: .resting, diameter: presenceDiameter),
+        const SizedBox(height: PregoSpacing.x3l),
+        PregoStagger(
+          beat: .headline,
+          child: Text(
+            _productName,
+            style: prego.textTheme.displayMd.medium.copyWith(
+              color: prego.colors.textPrimary,
+              letterSpacing: -1.2,
+            ),
+          ),
+        ),
+        const SizedBox(height: PregoSpacing.md),
+        PregoStagger(
+          beat: .body,
+          child: Text(
+            context.loc.sesoriTagline.toUpperCase(),
+            semanticsLabel: context.loc.sesoriTagline,
+            textAlign: .center,
+            style: prego.textTheme.textXs.medium.copyWith(
+              color: prego.colors.textTertiary,
+              letterSpacing: 1.8,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

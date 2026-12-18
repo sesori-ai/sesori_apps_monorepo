@@ -65,4 +65,52 @@ void main() {
     expect(find.byType(StartupProblemPanel), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final (name, size) in [("landscape", const Size(852, 393)), ("small portrait", const Size(375, 667))]) {
+    testWidgets("after the timeout, the retry panel clears the branding and Retry works ($name, 2× text)", (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1
+        ..padding = const FakeViewPadding(bottom: 21);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child ?? const SizedBox(),
+          ),
+          home: const SplashScreen(),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump();
+      // When space is short the panel flows below the branding, so scroll to it.
+      final retry = find.text("Retry");
+      await tester.scrollUntilVisible(retry, 100, scrollable: find.byType(Scrollable));
+      await tester.pump();
+
+      final brandingBottom = [
+        find.text("Sesori", skipOffstage: false),
+        find.text("YOUR AGENTS, IN ONE CONVERSATION", skipOffstage: false),
+      ].map((finder) => tester.getRect(finder).bottom).reduce((a, b) => a > b ? a : b);
+      expect(tester.getRect(find.byType(StartupProblemPanel)).top, greaterThanOrEqualTo(brandingBottom));
+
+      final authSession = getIt<AuthSession>();
+      clearInteractions(authSession);
+      await tester.tap(retry);
+      await tester.pump();
+      verify(authSession.hasLocallyValidSession).called(1);
+      expect(tester.takeException(), isNull);
+      // Let the retried check time out again so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }
