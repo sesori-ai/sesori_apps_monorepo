@@ -3,6 +3,7 @@ import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart" show ValueStream;
 import "package:sesori_dart_core/sesori_dart_core.dart"
     show
         AgentAccountSwitchOutcome,
@@ -61,16 +62,16 @@ String sesoriAiText({
 /// from [harnesses] applies nothing on tap: the sheet's footer says what a
 /// switch does, and its button hands the harness, model, effort and account
 /// to [switchHarness] in one go. [switchHarness] is null when the computer's
-/// Sesori cannot switch it; a tap on another harness then says so. [busy] says
-/// a turn is running, which a switch stops. [writes] is the agent's or
-/// Sesori's queue from [SesoriAiWriteService], which keeps writes in pick
-/// order across sheets.
+/// Sesori cannot switch it; a tap on another harness then says so. [busy] says,
+/// as it changes while the sheet is open, whether a turn is running, which a
+/// switch stops. [writes] is the agent's or Sesori's queue from
+/// [SesoriAiWriteService], which keeps writes in pick order across sheets.
 Future<void> showSesoriAiSheet({
   required BuildContext context,
   required String name,
   required List<SesoriEligibleHarness> harnesses,
   required SesoriAiCurrent current,
-  required bool busy,
+  required ValueStream<bool> busy,
   required Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
   required List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
   required Future<bool> Function({required AgentModel model}) setModel,
@@ -102,7 +103,7 @@ Future<void> showSesoriAiSheet({
 class const _SesoriAiSheet({
   required final String name,
   required final List<SesoriEligibleHarness> harnesses,
-  required final bool busy,
+  required final ValueStream<bool> busy,
   required final List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
 }) extends StatefulWidget {
   /// The model list's height where the screen has room, kept while models
@@ -401,14 +402,18 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
           curve: Curves.easeInOut,
           alignment: AlignmentDirectional.topCenter,
           child: state.onOther
-              ? _SwitchFooter(
-                  note: [
-                    loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
-                    if (widget.busy) loc.sesoriAiSwitchTurnStops,
-                  ].join(" "),
-                  label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
-                  switching: state.switching,
-                  onSwitch: () => unawaited(_switch()),
+              ? StreamBuilder<bool>(
+                  stream: widget.busy,
+                  initialData: widget.busy.value,
+                  builder: (context, busy) => _SwitchFooter(
+                    note: [
+                      loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
+                      if (busy.data ?? false) loc.sesoriAiSwitchTurnStops,
+                    ].join(" "),
+                    label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
+                    switching: state.switching,
+                    onSwitch: () => unawaited(_switch()),
+                  ),
                 )
               : const SizedBox(width: double.infinity, height: PregoSpacing.md),
         ),

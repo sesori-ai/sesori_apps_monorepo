@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -124,7 +125,10 @@ class _AgentPageState() extends State<_AgentPage> {
       name: agent.name,
       harnesses: page.harnesses,
       current: (pluginId: agent.pluginId, model: page.model, accountId: page.account?.id),
-      busy: page.activity is! SesoriAgentIdle,
+      // Follows the agent while the sheet is open: a turn may start meanwhile.
+      busy: cubit.stream
+          .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
+          .shareValueSeeded(page.activity is! SesoriAgentIdle),
       loadModels: cubit.loadModels,
       accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
       setModel: cubit.setModel,

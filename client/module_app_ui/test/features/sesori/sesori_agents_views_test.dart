@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
@@ -503,6 +504,63 @@ void main() {
 
     verify(() => cubit.setHarness(pluginId: "claude", model: null, accountId: "acc-personal")).called(1);
     expect(find.text("SEO moved to Claude Code"), findsOneWidget);
+  });
+
+  testWidgets("the AI sheet warns that a switch stops a turn the agent starts while the sheet is open", (
+    tester,
+  ) async {
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    final cubit = _MockAgentDetailCubit();
+    whenListen(cubit, states.stream, initialState: loaded);
+    when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+    await tester.pumpAndSettle();
+    const note = "SEO continues in a new conversation on Claude Code, with a summary of this one.";
+    expect(find.text(note), findsOneWidget);
+
+    states.add(loaded.copyWith(activity: const SesoriAgentActivity.working(backgroundTasks: 0)));
+    await tester.pumpAndSettle();
+    expect(find.text("$note Its running turn stops."), findsOneWidget);
+  });
+
+  testWidgets("a long AI chip label ends in an ellipsis on a narrow phone instead of overflowing", (tester) async {
+    final font = FontLoader("packages/theme_prego/Satoshi Prego");
+    for (final weight in ["Regular", "Medium", "Bold"]) {
+      font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+    }
+    await tester.runAsync(font.load);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await openAgent(
+      tester,
+      state: loaded.copyWith(
+        model: const AgentModel(providerID: "openai", modelID: "gpt-6.3-astra-preview-2026-12-01", variant: "xhigh"),
+        account: const HarnessAccountSummary(id: "long", label: "Client engagement account", email: null),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final label = tester.widget<Text>(
+      find.descendant(of: find.byKey(const Key("sesori-agent-ai-chip")), matching: find.byType(Text)),
+    );
+    expect(label.overflow, TextOverflow.ellipsis);
+    expect(tester.getSize(find.byKey(const Key("sesori-agent-ai-chip"))).width, lessThanOrEqualTo(320));
   });
 
   testWidgets("a retired agent's AI chip still shows what it ran on, and a tap says it is retired", (tester) async {

@@ -54,7 +54,15 @@ class const PregoComposerChip({
                       spacing: 4,
                       children: [
                         glyph,
-                        Text(label, style: prego.textTheme.textXs.medium.copyWith(color: foreground)),
+                        // Ends in an ellipsis when the chip's place is narrower than its label.
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: prego.textTheme.textXs.medium.copyWith(color: foreground),
+                          ),
+                        ),
                       ],
                     ),
                   )

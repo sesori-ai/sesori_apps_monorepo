@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -58,6 +59,7 @@ Future<_Calls> _open(
   WidgetTester tester, {
   SesoriAiCurrent current = (pluginId: "codex", model: _astraHigh, accountId: null),
   bool busy = false,
+  ValueStream<bool>? busyChanges,
   bool canSwitch = true,
   Future<AgentHarnessSwitchOutcome> Function() switchOutcome = _done,
   Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
@@ -91,7 +93,7 @@ Future<_Calls> _open(
                       name: "Sesori",
                       harnesses: _harnesses,
                       current: current,
-                      busy: busy,
+                      busy: busyChanges ?? BehaviorSubject.seeded(busy),
                       loadModels: ({required pluginId}) {
                         calls.loaded.add(pluginId);
                         return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
@@ -149,6 +151,24 @@ void main() {
     expect(calls.models, [const AgentModel(providerID: "openai", modelID: "gpt-astra", variant: "low")]);
     expect(calls.switches, isEmpty);
     expect(find.text("Sesori's AI"), findsNothing);
+  });
+
+  testWidgets("the switch footer follows a turn that starts or ends while the sheet is open", (tester) async {
+    final busy = BehaviorSubject.seeded(false);
+    addTearDown(busy.close);
+    await _open(tester, busyChanges: busy);
+    await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+    await tester.pumpAndSettle();
+    const note = "Sesori continues in a new conversation on Claude Code, with a summary of this one.";
+    expect(find.text(note), findsOneWidget);
+
+    busy.add(true);
+    await tester.pumpAndSettle();
+    expect(find.text("$note Its running turn stops."), findsOneWidget);
+
+    busy.add(false);
+    await tester.pumpAndSettle();
+    expect(find.text(note), findsOneWidget);
   });
 
   testWidgets("another harness applies nothing on tap and switches with its model, effort and account", (
