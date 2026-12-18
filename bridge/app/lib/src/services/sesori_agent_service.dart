@@ -469,7 +469,7 @@ class SesoriAgentService({
     for (var attempt = 0; attempt < openingNoticeRetries; attempt++) {
       try {
         if (await _agents.pendingOpeningNotice(agentId: agent.id) == null) return;
-        await _agents.markOpeningNoticeSent(agentId: agent.id);
+        await _agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId);
         return;
       } on Object catch (error, stackTrace) {
         Log.w("Could not record the sent opening notice of agent ${agent.id}", error, stackTrace);
@@ -488,10 +488,12 @@ class SesoriAgentService({
       sessionId: agent.sessionId,
       timing: SessionNoticeTiming.afterTurn,
       build: () async {
-        // Read again on the session's lane: the agent may have paused or
-        // been told meanwhile.
+        // Read again on the session's lane: the agent may have paused, been
+        // told or moved on to a newer session meanwhile.
         final current = await _agents.agentById(agentId: agent.id);
-        if (current == null || current.pause != null) return const SessionNoticeNothing();
+        if (current == null || current.pause != null || current.sessionId != agent.sessionId) {
+          return const SessionNoticeNothing();
+        }
         switch (await _agents.pendingOpeningNotice(agentId: agent.id)) {
           case null:
             return const SessionNoticeNothing();
@@ -563,7 +565,7 @@ class SesoriAgentService({
       // notice but before this clears the marker sends it again at startup.
       // The window is one database write wide, and a repeated "who you are"
       // notice is harmless, so no delivery id is stored to deduplicate it.
-      onSent: () => _agents.markOpeningNoticeSent(agentId: agent.id),
+      onSent: () => _agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId),
     );
     if (outcome == SessionNoticeOutcome.sent && releaseLater) unawaited(_releaseAtTurnEnd(agent: agent));
     return outcome;
@@ -878,6 +880,11 @@ class SesoriAgentService({
             } on Object catch (error, stackTrace) {
               Log.w("Could not store the hand-off of agent ${moved.id}", error, stackTrace);
             }
+            // A move made while the save ran owns the destination now.
+            if (_handoffDestinations[moved.id] != session.id) {
+              Log.i("Dropped the hand-off of ${moved.id} to session ${session.id}: a newer move superseded it");
+              return;
+            }
             _handoffDestinations.remove(moved.id);
             await _deliverOpeningNotice(agent: moved, harnessMove: move);
           case SesoriAgentRole.orchestrator:
@@ -1181,7 +1188,7 @@ class SesoriAgentService({
     if (target.pause != null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.targetPaused);
     // The source is merged rather than introduced, as right after
     // create_agent_from_session.
-    await _agents.markOpeningNoticeSent(agentId: source.id);
+    await _agents.markOpeningNoticeSent(agentId: source.id, sessionId: source.sessionId);
     unawaited(_merge(caller: caller, source: source, target: target));
     return SesoriAgentMergeStart(source: source, target: target);
   }

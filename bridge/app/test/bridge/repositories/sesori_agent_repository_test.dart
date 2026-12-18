@@ -237,7 +237,11 @@ void main() {
       ]),
     );
 
-    await agents.markOpeningNoticeSent(agentId: started.id);
+    // A notice sent to a session the agent left keeps its current one pending.
+    await agents.markOpeningNoticeSent(agentId: started.id, sessionId: takenOver.sessionId);
+    expect(await agents.pendingOpeningNotice(agentId: started.id), SesoriOpeningNotice.started);
+
+    await agents.markOpeningNoticeSent(agentId: started.id, sessionId: started.sessionId);
     expect(await agents.pendingOpeningNotice(agentId: started.id), isNull);
     expect([for (final agent in await agents.agentsAwaitingOpeningNotice()) agent.id], [takenOver.id]);
   });

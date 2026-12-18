@@ -131,7 +131,7 @@ void main() {
       sessionId: "coder",
       pluginId: coderPlugin,
     );
-    await agents.markOpeningNoticeSent(agentId: coder.id);
+    await agents.markOpeningNoticeSent(agentId: coder.id, sessionId: coder.sessionId);
   }
 
   Future<void> messageCoder({required String text}) async {

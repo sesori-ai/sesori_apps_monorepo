@@ -137,9 +137,10 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind, retired: row.retiredAt != null)];
   }
 
-  /// Marks the opening notice of the agent [id] sent.
-  Future<void> clearPendingOpeningNotice({required String id}) async {
-    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+  /// Marks the opening notice of the agent [id] sent, while it is still on
+  /// [sessionId].
+  Future<void> clearPendingOpeningNotice({required String id, required String sessionId}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id) & row.sessionId.equals(sessionId))).write(
       const SesoriAgentsTableCompanion(pendingOpeningNotice: Value(null)),
     );
   }

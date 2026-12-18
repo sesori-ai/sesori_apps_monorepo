@@ -226,7 +226,10 @@ class SesoriAgentRepository._({
     for (final row in await _dao.listWithPendingOpeningNotice()) _fromRow(row: row),
   ];
 
-  Future<void> markOpeningNoticeSent({required String agentId}) => _dao.clearPendingOpeningNotice(id: agentId);
+  /// Clears the opening notice the agent [agentId] waits for, only while it
+  /// is still on [sessionId]: a newer session's notice stays pending.
+  Future<void> markOpeningNoticeSent({required String agentId, required String sessionId}) =>
+      _dao.clearPendingOpeningNotice(id: agentId, sessionId: sessionId);
 
   /// Every profile's orchestrator, by profile id. A profile without one is
   /// absent.

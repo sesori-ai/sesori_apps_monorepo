@@ -135,6 +135,7 @@ void main() {
   late _Continuations continuations;
   late _Aborts aborts;
   late _Handoffs handoffs;
+  late _GatedHandoffRecords handoffRecords;
   late _Sends sends;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup tools;
@@ -367,9 +368,11 @@ void main() {
       prompts: prompts,
       harnessAccounts: harnessAccounts,
       handoffs: handoffs = _Handoffs(),
-      handoffRecords: HarnessHandoffRepository(
-        dao: SesoriToolRecordDao(database: db),
-        clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
+      handoffRecords: handoffRecords = _GatedHandoffRecords(
+        records: HarnessHandoffRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
+        ),
       ),
       messageHolds: messageHolds,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
@@ -1486,6 +1489,85 @@ void main() {
       expect(openings.map((delivery) => delivery.sessionId), [back?.sessionId]);
       expect(openings.single.notice.guidance, contains("They shipped the fix."));
       expect(there?.sessionId, isNot(back?.sessionId));
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
+    });
+
+    test("a hand-off saved after a newer move began leaves that move's opening and marker alone", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final first = Completer<void>();
+      final second = Completer<void>();
+      final saved = Completer<void>();
+      handoffs.nextHolds.addAll([first.future, second.future]);
+      handoffRecords.holdNextSave = saved.future;
+      final there = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      // The first summary returns while it still owns the destination; its save waits.
+      first.complete();
+      await pumpEventQueue();
+      final back = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "fake",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      saved.complete();
+      await pumpEventQueue();
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), SesoriOpeningNotice.harnessChanged);
+
+      second.complete();
+      await pumpEventQueue();
+      final openings = [
+        for (final delivery in notices.delivered)
+          if (delivery.notice.summary == "Sesori moved Reviewer to a new conversation") delivery.sessionId,
+      ];
+      expect(there?.sessionId, isNot(back?.sessionId));
+      expect(openings, [back?.sessionId]);
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
+    });
+
+    test("an opening held before its build while a newer move began leaves that move's opening alone", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final first = Completer<void>();
+      final second = Completer<void>();
+      final built = Completer<void>();
+      handoffs.nextHolds.addAll([first.future, second.future]);
+      notices.holdBeforeBuild = built.future;
+      final there = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      // The first summary returns and its opening waits before its build.
+      first.complete();
+      await pumpEventQueue();
+      final back = await service.changeHarnessForUser(
+        agentId: agent.id,
+        pluginId: "fake",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      notices.holdBeforeBuild = null;
+      built.complete();
+      await pumpEventQueue();
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), SesoriOpeningNotice.harnessChanged);
+
+      second.complete();
+      await pumpEventQueue();
+      final openings = [
+        for (final delivery in notices.delivered)
+          if (delivery.notice.summary == "Sesori moved Reviewer to a new conversation") delivery.sessionId,
+      ];
+      expect(there?.sessionId, isNot(back?.sessionId));
+      expect(openings, [back?.sessionId]);
       expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
     });
 
@@ -3632,6 +3714,26 @@ class _Handoffs() implements HarnessHandoffService {
     if (hold case final hold?) await hold;
     return outcome;
   }
+}
+
+/// Stores hand-offs in [_records], the next save waiting for [holdNextSave]
+/// when set.
+class _GatedHandoffRecords({required final HarnessHandoffRepository _records}) implements HarnessHandoffRepository {
+  Future<void>? holdNextSave;
+
+  @override
+  Future<void> save({required String sessionId, required HarnessHandoff handoff}) async {
+    final held = holdNextSave;
+    holdNextSave = null;
+    if (held != null) await held;
+    await _records.save(sessionId: sessionId, handoff: handoff);
+  }
+
+  @override
+  Future<HarnessHandoff?> forSession({required String sessionId}) => _records.forSession(sessionId: sessionId);
+
+  @override
+  Future<void> clear({required String sessionId}) => _records.clear(sessionId: sessionId);
 }
 
 /// The harness the agents start on, with the sessions it reports at work.

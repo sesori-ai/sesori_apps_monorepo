@@ -155,7 +155,7 @@ void main() {
         pluginId: "fake",
       );
       // Told who it is, as the agent service does right after creating it.
-      await agents.markOpeningNoticeSent(agentId: agent.id);
+      await agents.markOpeningNoticeSent(agentId: agent.id, sessionId: agent.sessionId);
       if (name == "A") {
         seo = agent;
       } else {
@@ -267,7 +267,7 @@ void main() {
       sessionId: "long-name",
       pluginId: "fake",
     );
-    await agents.markOpeningNoticeSent(agentId: longName.id);
+    await agents.markOpeningNoticeSent(agentId: longName.id, sessionId: longName.sessionId);
     // Quotes, backslashes and newlines each take two characters once encoded.
     final text = List.filled(100, '"\\\n').join();
 
@@ -572,7 +572,7 @@ void main() {
     expect(await work.itemsOf(sessionId: "seo"), isEmpty);
 
     await agents.setPause(agentId: seo.id, pause: null);
-    await agents.markOpeningNoticeSent(agentId: seo.id);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
     await service.resumePending(agentId: seo.id);
 
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
@@ -585,7 +585,7 @@ void main() {
     expect(notices.sent, isEmpty);
     expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
 
-    await agents.markOpeningNoticeSent(agentId: seo.id);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
     await service.resumePending(agentId: seo.id);
     expect(notices.sent.single.notice.summary, "First.");
   });
@@ -652,7 +652,7 @@ void main() {
     );
     agents.publishSessionMove(agent: seo, sessionId: "seo-2");
     // Its opening notice in the new session went out first.
-    await agents.markOpeningNoticeSent(agentId: seo.id);
+    await agents.markOpeningNoticeSent(agentId: seo.id, sessionId: seo.sessionId);
     turnEnds.complete();
     await sending;
     await pumpEventQueue();
