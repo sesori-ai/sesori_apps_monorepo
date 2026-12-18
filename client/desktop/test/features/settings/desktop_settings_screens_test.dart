@@ -232,6 +232,9 @@ void main() {
     when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream<CheckInSettings>.empty());
     getIt.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     getIt.registerSingleton<ConnectionService>(connectionService);
+    getIt.registerSingleton<SesoriAiWriteService>(
+      SesoriAiWriteService(agentsService: sesoriAgents, connectionService: connectionService),
+    );
     attentionPreferences = BehaviorSubject<DesktopAttentionPreference>.seeded(DesktopAttentionPreference.enabled);
     desktopAttentionService = _MockDesktopAttentionService();
     when(() => desktopAttentionService.currentPreference).thenAnswer((_) => attentionPreferences.value);
@@ -632,22 +635,17 @@ void main() {
     const harnesses = [
       SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
     ];
-    when(
-      () => sesoriAgents.loadOrchestratorAi(
-        orchestrator: profile.orchestrator ?? fail("no orchestrator"),
-        harnesses: harnesses,
-      ),
-    ).thenAnswer(
-      (_) async => ApiResponse.success(
-        const SesoriOrchestratorAi(
-          sessionId: "sesori-session",
-          pluginId: "claude",
-          model: AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
-          accountId: null,
-          accounts: {"claude": []},
-        ),
+    when(() => sesoriAgents.loadAi(agentId: "sesori")).thenAnswer(
+      (_) async => (
+        sessionId: "sesori-session",
+        pluginId: "claude",
+        model: const AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
+        accountId: null,
       ),
     );
+    when(
+      () => sesoriAgents.switchableAccounts(pluginIds: {"claude"}),
+    ).thenAnswer((_) async => {"claude": const <HarnessAccountSummary>[]});
     when(
       () => sesoriAgents.loadProfileSkills(profileId: "main"),
     ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));

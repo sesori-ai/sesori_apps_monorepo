@@ -529,14 +529,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open; desktop Settings
   shows it, with only its "Sesori's AI" row, at the top of General. "Sesori's AI" reads `Claude Code · opus-5.5 · High`
-  (plus `· <account>` on an added account) from the orchestrator's session. Its model follows
-  `session.prompt_defaults_changed` and its account the `session.updated` an account switch now sends, for Sesori's
-  session only. A tap opens the shared AI sheet for Sesori: a model, effort or account pick applies
-  from the next turn through `POST /agents/:id/model` and `/account`, and a switch to another harness goes through
-  `POST /agents/:id/harness`, then reloads `GET /sesori`, and the row follows Sesori's new chat. After an orchestrator
-  move the bridge sends `sesori.profiles.changed`, so every other surface reloads too. A bridge whose `GET /sesori` lacks
-  `supportsOrchestratorHarness` shows only the harness, and a tap says to update Sesori; a tap while the row loads or
-  after its load failed says so (the latter loads it again). Check-ins edits the global `checkIns` setting:
+  (plus `· <account>` on an added account) from Sesori's `SesoriAiWrites`, the same state and write queue Sesori's
+  agent page uses, so a pick on either shows on both; its model follows `session.prompt_defaults_changed`. A tap opens
+  the shared AI sheet for Sesori, with models of Sesori's project: a model, effort or account pick applies from the
+  next turn through `POST /agents/:id/model` and `/account`, and a switch to another harness goes through
+  `POST /agents/:id/harness`. After an orchestrator move the bridge sends `sesori.profiles.changed`, so every surface
+  reloads `GET /sesori`. A bridge whose `GET /sesori` lacks `supportsOrchestratorHarness` shows only the harness, and a
+  tap says to update Sesori; a tap whose read fails says so. A second tap while one reads opens no second sheet, and
+  nothing shows once Settings is no longer on top. Check-ins edits the global `checkIns` setting:
   "Every" steps through 15 min to 24 hours, "Only between" switches the quiet hours on (the defaults) or off, "From" and "Until"
   are the ends of the quiet hours turned inside out, and Daily limit steps through 0 (Off) to 96. "Continue after usage limits reset" switches
   `autoContinueAfterQuota`. Edits show at once,

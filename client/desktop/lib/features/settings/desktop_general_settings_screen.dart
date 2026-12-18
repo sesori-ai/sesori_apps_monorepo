@@ -6,14 +6,23 @@ import "package:package_info_plus/package_info_plus.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
 import "desktop_update_section.dart";
 
 /// App-wide preferences, without the mobile settings navigation rows.
-class const DesktopGeneralSettingsScreen({super.key, required final VoidCallback onReportIssue})
-    extends StatefulWidget {
+class const DesktopGeneralSettingsScreen({
+  super.key,
+  required final VoidCallback onReportIssue,
+
+  /// The AI state and write queue of agent `agentId`, shared with its page.
+  required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
+
+  /// Lists the models harness `pluginId` offers in project `projectId`.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId}) loadModels,
+}) extends StatefulWidget {
   @override
   State<DesktopGeneralSettingsScreen> createState() => _DesktopGeneralSettingsScreenState();
 }
@@ -45,7 +54,14 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
             slivers: [
               // Spaced on its own, so it leaves no gap while no profile is open.
               // Check-ins and Skills join it once desktop hosts their pages.
-              const SliverToBoxAdapter(child: SesoriSettingsSection(onOpenCheckIns: null, onOpenSkills: null)),
+              SliverToBoxAdapter(
+                child: SesoriSettingsSection(
+                  onOpenCheckIns: null,
+                  onOpenSkills: null,
+                  aiWritesOf: widget.aiWritesOf,
+                  loadModels: widget.loadModels,
+                ),
+              ),
               SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

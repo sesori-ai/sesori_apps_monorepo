@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -51,18 +53,24 @@ const _harnesses = [
   SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
 ];
 
-const _loadedAi = SesoriSettingsAi.loaded(
-  ai: SesoriOrchestratorAi(
-    sessionId: "sesori-session",
-    pluginId: "claude",
-    model: AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
-    accountId: "work",
-    accounts: {
-      "claude": [HarnessAccountSummary(id: "work", label: "Work", email: null)],
-    },
+const _readyAi = SesoriSettingsAi.ready(agentId: "sesori", projectId: "scratch", harnesses: _harnesses);
+
+const _opus = AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high");
+const _sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant: null);
+
+/// Sesori's AI state and queue, as [SesoriAiWriteService] builds it, reading
+/// through [read].
+SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => SesoriAiWrites(
+  read: read,
+  setModel: ({required model}) async => true,
+  setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+  move: ({required pluginId, required model, required accountId}) async => const AgentHarnessSwitchNotDone(
+    outcome: AgentHarnessSwitchOutcome.failed,
   ),
-  harnesses: _harnesses,
 );
+
+Future<SesoriAiRead?> _readOpus() async =>
+    (sessionId: "sesori-session", pluginId: "claude", model: _opus, accountId: "work");
 
 SesoriSettingsState _open({required SesoriCheckIns checkIns, required SesoriSettingsAi ai}) => SesoriSettingsState.open(
   profileName: "Main",
@@ -89,9 +97,19 @@ void main() {
   setUp(() {
     cubit = _MockSesoriSettingsCubit();
     when(() => cubit.refresh()).thenAnswer((_) async {});
+    when(() => cubit.loadAccounts()).thenAnswer(
+      (_) async => {
+        "claude": const [HarnessAccountSummary(id: "work", label: "Work", email: null)],
+        "codex": const <HarnessAccountSummary>[],
+      },
+    );
   });
 
-  Future<void> pump({required WidgetTester tester, required SesoriSettingsState state, required Widget child}) async {
+  Future<GoRouter> pump({
+    required WidgetTester tester,
+    required SesoriSettingsState state,
+    required Widget child,
+  }) async {
     whenListen(cubit, const Stream<SesoriSettingsState>.empty(), initialState: state);
     final connectionService = MockConnectionService();
     when(() => connectionService.status)
@@ -109,6 +127,10 @@ void main() {
             child: child,
           ),
         ),
+        GoRoute(
+          path: "/other",
+          builder: (_, _) => const Scaffold(body: Text("Other page")),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -121,6 +143,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return router;
   }
 
   final checkInsView = CheckInsSettingsView(
@@ -134,10 +157,15 @@ void main() {
       tester: tester,
       state: _open(
         checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null),
-        ai: _loadedAi,
+        ai: _readyAi,
       ),
       child: Scaffold(
-        body: SesoriSettingsSection(onOpenCheckIns: () => openedCheckIns++, onOpenSkills: () {}),
+        body: SesoriSettingsSection(
+          onOpenCheckIns: () => openedCheckIns++,
+          onOpenSkills: () {},
+          aiWritesOf: ({required agentId}) => _writes(read: _readOpus),
+          loadModels: ({required projectId, required pluginId}) async => const [],
+        ),
       ),
     );
 
@@ -147,54 +175,147 @@ void main() {
     expect(openedCheckIns, 1);
   });
 
-  testWidgets("Sesori's AI row reads what Sesori runs on and opens its AI sheet", (tester) async {
-    when(() => cubit.orchestratorBusy()).thenAnswer((_) => BehaviorSubject.seeded(false));
-    when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
-    await pump(
+  group("Sesori's AI row", () {
+    late List<({String projectId, String pluginId})> modelLoads;
+
+    setUp(() {
+      modelLoads = [];
+      when(() => cubit.orchestratorBusy()).thenAnswer((_) => BehaviorSubject.seeded(false));
+    });
+
+    Future<GoRouter> pumpRow({
+      required WidgetTester tester,
+      required SesoriSettingsAi ai,
+      required SesoriAiWrites writes,
+      List<String>? writesAskedFor,
+    }) => pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loading(), ai: _loadedAi),
-      child: const Scaffold(body: SesoriSettingsSection(onOpenCheckIns: null, onOpenSkills: null)),
+      state: _open(checkIns: const SesoriCheckIns.loading(), ai: ai),
+      child: Scaffold(
+        body: SesoriSettingsSection(
+          onOpenCheckIns: null,
+          onOpenSkills: null,
+          aiWritesOf: ({required agentId}) {
+            writesAskedFor?.add(agentId);
+            return writes;
+          },
+          loadModels: ({required projectId, required pluginId}) async {
+            modelLoads.add((projectId: projectId, pluginId: pluginId));
+            return const [];
+          },
+        ),
+      ),
     );
 
-    expect(find.text("Claude Code · opus-5.5 · High · Work"), findsOneWidget);
-    // Desktop hosts neither page yet.
-    expect(find.byKey(const Key("sesori-settings-check-ins")), findsNothing);
-    expect(find.byKey(const Key("sesori-settings-skills")), findsNothing);
-
-    await tester.tap(find.byKey(const Key("sesori-settings-ai")));
-    await tester.pumpAndSettle();
-    expect(find.text("Codex"), findsOneWidget);
-    verify(() => cubit.loadModels(pluginId: "claude")).called(1);
-  });
-
-  for (final (ai, says) in [
-    (const SesoriSettingsAi.olderBridge(), "Update Sesori on your computer to change this"),
-    (const SesoriSettingsAi.loading(), "Loading Sesori's AI…"),
-    (const SesoriSettingsAi.loadFailed(), "Could not load Sesori's AI. Trying again."),
-  ]) {
-    testWidgets("a tap on Sesori's AI row says why it does not open: $says", (tester) async {
-      await pump(
+    testWidgets("reads Sesori's queue and opens the AI sheet from it, with models of Sesori's project", (tester) async {
+      final asked = <String>[];
+      await pumpRow(
         tester: tester,
-        state: _open(checkIns: const SesoriCheckIns.loading(), ai: ai),
-        child: Scaffold(
-          body: SesoriSettingsSection(onOpenCheckIns: () {}, onOpenSkills: () {}),
-        ),
+        ai: _readyAi,
+        writes: _writes(read: _readOpus),
+        writesAskedFor: asked,
       );
-      expect(find.text("Claude Code"), findsOneWidget);
+
+      expect(asked.toSet(), {"sesori"});
+      expect(find.text("Claude Code · opus-5.5 · High · Work"), findsOneWidget);
+      // Desktop hosts neither page yet.
+      expect(find.byKey(const Key("sesori-settings-check-ins")), findsNothing);
+      expect(find.byKey(const Key("sesori-settings-skills")), findsNothing);
 
       await tester.tap(find.byKey(const Key("sesori-settings-ai")));
       await tester.pumpAndSettle();
-      expect(find.text(says), findsOneWidget);
-      verifyNever(() => cubit.loadModels(pluginId: any(named: "pluginId")));
+      expect(find.text("Codex"), findsOneWidget);
+      expect(modelLoads, contains((projectId: "scratch", pluginId: "claude")));
     });
-  }
+
+    testWidgets("a pick made on Sesori's agent page, through the same queue, shows on the row", (tester) async {
+      final writes = _writes(read: _readOpus);
+      await pumpRow(tester: tester, ai: _readyAi, writes: writes);
+
+      await writes.writeModel(pluginId: "claude", model: _sonnet);
+      await tester.pumpAndSettle();
+      expect(find.text("Claude Code · sonnet-5 · Work"), findsOneWidget);
+    });
+
+    testWidgets("a second tap while the first one reads opens no second sheet", (tester) async {
+      var reads = 0;
+      var read = Completer<SesoriAiRead?>();
+      final writes = _writes(
+        read: () {
+          reads++;
+          return read.future;
+        },
+      );
+      await pumpRow(tester: tester, ai: _readyAi, writes: writes);
+      // The row's own first read fails, so a tap reads again.
+      read.complete(null);
+      await tester.pumpAndSettle();
+      read = Completer();
+
+      await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+      await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+      await tester.pump();
+      expect(reads, 2);
+      read.complete(await _readOpus());
+      await tester.pumpAndSettle();
+      expect(find.text("Codex"), findsOneWidget);
+    });
+
+    testWidgets("nothing shows once Settings is no longer on top when the read lands", (tester) async {
+      var read = Completer<SesoriAiRead?>();
+      final router = await pumpRow(
+        tester: tester,
+        ai: _readyAi,
+        writes: _writes(read: () => read.future),
+      );
+      read.complete(null);
+      await tester.pumpAndSettle();
+      read = Completer();
+
+      await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+      await tester.pump();
+      unawaited(router.push("/other"));
+      await tester.pumpAndSettle();
+      read.complete(null);
+      await tester.pumpAndSettle();
+
+      expect(find.text("Other page"), findsOneWidget);
+      expect(find.text("Couldn't load Sesori's AI settings. Try again."), findsNothing);
+      expect(find.text("Codex"), findsNothing);
+    });
+
+    for (final (ai, says) in [
+      (_readyAi, "Couldn't load Sesori's AI settings. Try again."),
+      (const SesoriSettingsAi.missing(), "Couldn't load Sesori's AI settings. Try again."),
+      (const SesoriSettingsAi.olderBridge(), "Update Sesori on your computer to change this"),
+    ]) {
+      testWidgets("a tap says why the sheet does not open: ${ai.runtimeType}", (tester) async {
+        await pumpRow(
+          tester: tester,
+          ai: ai,
+          writes: _writes(read: () async => null),
+        );
+        expect(find.text("Claude Code"), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key("sesori-settings-ai")));
+        await tester.pumpAndSettle();
+        expect(find.text(says), findsOneWidget);
+        expect(modelLoads, isEmpty);
+      });
+    }
+  });
 
   testWidgets("the Sesori section shows nothing while no profile is open", (tester) async {
     await pump(
       tester: tester,
       state: const SesoriSettingsState.closed(),
       child: Scaffold(
-        body: SesoriSettingsSection(onOpenCheckIns: () {}, onOpenSkills: () {}),
+        body: SesoriSettingsSection(
+          onOpenCheckIns: () {},
+          onOpenSkills: () {},
+          aiWritesOf: ({required agentId}) => _writes(read: _readOpus),
+          loadModels: ({required projectId, required pluginId}) async => const [],
+        ),
       ),
     );
 
@@ -206,7 +327,7 @@ void main() {
       tester: tester,
       state: _open(
         checkIns: const SesoriCheckIns.loaded(settings: CheckInSettings.defaults, problem: null),
-        ai: _loadedAi,
+        ai: _readyAi,
       ),
       child: checkInsView,
     );
@@ -242,7 +363,7 @@ void main() {
           settings: CheckInSettings.defaults,
           problem: SesoriCheckInsProblem.saveFailed,
         ),
-        ai: _loadedAi,
+        ai: _readyAi,
       ),
       child: checkInsView,
     );
@@ -255,7 +376,7 @@ void main() {
   testWidgets("a failed check-in load retries", (tester) async {
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loadFailed(), ai: _loadedAi),
+      state: _open(checkIns: const SesoriCheckIns.loadFailed(), ai: _readyAi),
       child: checkInsView,
     );
 
@@ -267,7 +388,7 @@ void main() {
     final opened = <String>[];
     await pump(
       tester: tester,
-      state: _open(checkIns: const SesoriCheckIns.loading(), ai: _loadedAi),
+      state: _open(checkIns: const SesoriCheckIns.loading(), ai: _readyAi),
       child: SkillsSettingsView(
         chrome: SettingsPageOwnBar(title: "Skills", connectionBanner: null),
         onOpenAgent: ({required agent}) => opened.add(agent.id),

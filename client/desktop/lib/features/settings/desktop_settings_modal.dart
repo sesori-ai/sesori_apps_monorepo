@@ -497,7 +497,11 @@ class const _DesktopGeneralSettingsTab({
                 ),
               ),
             ],
-            child: DesktopGeneralSettingsScreen(onReportIssue: () => onShowReportIssue(show: true)),
+            child: DesktopGeneralSettingsScreen(
+              onReportIssue: () => onShowReportIssue(show: true),
+              aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
+              loadModels: getIt<SesoriAgentsService>().loadModels,
+            ),
           ),
         ),
         if (reportingIssue)

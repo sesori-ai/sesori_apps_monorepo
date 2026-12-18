@@ -161,6 +161,7 @@ void main() {
   group("Sesori's AI", () {
     const opus = AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high");
     const sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant: null);
+    const haiku = AgentModel(providerID: "anthropic", modelID: "haiku-5", variant: null);
     const harnesses = [
       SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
       SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
@@ -176,217 +177,69 @@ void main() {
       openProfile: profile,
     );
 
-    void stubSession({required String sessionId, required String pluginId, required AgentModel? model}) {
-      when(() => sessionRepository.getSession(sessionId: sessionId)).thenAnswer(
-        (_) async => ApiResponse.success(
-          testSession(id: sessionId, pluginId: pluginId).copyWith(
-            accountId: null,
-            promptDefaults: SessionPromptDefaults(agent: null, model: model, fastMode: false),
-          ),
-        ),
-      );
-    }
-
     setUp(() {
       computer.add(movable(profile: mainProfile));
-      stubSession(sessionId: "sesori-session", pluginId: "claude", model: opus);
+      when(() => sessionRepository.getSession(sessionId: "sesori-session")).thenAnswer(
+        (_) async => ApiResponse.success(
+          testSession(id: "sesori-session", pluginId: "claude").copyWith(
+            accountId: null,
+            promptDefaults: const SessionPromptDefaults(agent: null, model: opus, fastMode: false),
+          ),
+        ),
+      );
     });
 
-    test("loads what Sesori's session runs on, and follows a model set in its chat", () async {
+    test("opens the sheet for Sesori's agent and project; without its chat or on an older bridge it cannot", () async {
       final cubit = createCubit();
-      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.loading());
-      await pumpEventQueue();
-
       expect(
         (cubit.state as SesoriSettingsOpen).ai,
-        const SesoriSettingsAi.loaded(
-          ai: SesoriOrchestratorAi(
-            sessionId: "sesori-session",
-            pluginId: "claude",
-            model: opus,
-            accountId: null,
-            accounts: {"claude": [], "codex": []},
-          ),
-          harnesses: harnesses,
-        ),
+        const SesoriSettingsAi.ready(agentId: "sesori", projectId: "scratch", harnesses: harnesses),
       );
+      expect(await cubit.loadAccounts(), {"claude": <HarnessAccountSummary>[], "codex": <HarnessAccountSummary>[]});
 
-      events.add(
-        SseEvent(
-          data: const SesoriSseEvent.sessionPromptDefaultsChanged(
-            sessionID: "sesori-session",
-            promptDefaults: SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
-          ),
-        ),
-      );
-      await pumpEventQueue();
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, sonnet);
-    });
-
-    test("a profile without Sesori fails to load, and an older bridge says so", () async {
       computer.add(movable(profile: workProfile));
-      final cubit = createCubit();
       await pumpEventQueue();
-      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.loadFailed());
+      expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.missing());
 
       computer.add(readyComputer(profile: mainProfile));
       await pumpEventQueue();
       expect((cubit.state as SesoriSettingsOpen).ai, const SesoriSettingsAi.olderBridge());
     });
 
-    test("sets the model on Sesori's roster id", () async {
-      when(() => agentsRepository.setModel(agentId: "sesori", model: sonnet)).thenAnswer(
-        (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: sonnet, fastMode: false)),
+    test("Settings and Sesori's agent page share one AI state and queue: a pick on either shows on both", () async {
+      final agentsService = SesoriAgentsService(
+        agentsRepository: agentsRepository,
+        calendarRepository: MockCalendarRepository(),
+        pullRequestWatchRepository: MockPullRequestWatchRepository(),
+        sessionRepository: sessionRepository,
+        pluginManagementService: stubbedPluginManagementService(),
+        profileService: profileService,
+        connectionService: MockConnectionService(),
       );
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      expect(await cubit.setModel(sessionId: "sesori-session", model: sonnet), isTrue);
-      // The row shows it once the session's event says so, not from the save.
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.model, opus);
-    });
-
-    test("a harness switch reloads Sesori and then shows its new chat", () async {
-      when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
-      ).thenAnswer((_) async => AgentHarnessSwitched(agent: agentSummary(id: "sesori", pause: null)));
-      when(() => profileService.refresh()).thenAnswer((_) async {
-        computer.add(
-          movable(
-            profile: mainProfile.copyWith(
-              pluginId: "codex",
-              orchestrator: const SesoriOrchestratorSummary(
-                agentId: "sesori",
-                projectId: "scratch",
-                sessionId: "sesori-moved",
-              ),
-            ),
-          ),
+      final service = SesoriAiWriteService(agentsService: agentsService, connectionService: connectionService);
+      addTearDown(service.dispose);
+      for (final model in [sonnet, haiku]) {
+        when(() => agentsRepository.setModel(agentId: "sesori", model: model)).thenAnswer(
+          (_) async => ApiResponse.success(SessionPromptDefaults(agent: null, model: model, fastMode: false)),
         );
-      });
-      stubSession(sessionId: "sesori-moved", pluginId: "codex", model: null);
+      }
       final cubit = createCubit();
-      await pumpEventQueue();
+      final ready = (cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiReady;
 
-      expect(
-        await cubit.setHarness(sessionId: "sesori-session", pluginId: "codex", model: null, accountId: null),
-        AgentHarnessSwitchOutcome.done,
-      );
-      await pumpEventQueue();
-      final ai = ((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai;
-      expect((ai.pluginId, ai.model), ("codex", null));
-    });
+      // As the shells build them: Settings from its ready state, the agent
+      // page's cubit from its agent id.
+      final settings = service.of(target: ready.agentId);
+      final agentPage = service.of(target: "sesori");
+      expect(identical(settings, agentPage), isTrue);
 
-    SesoriComputerState moved() => movable(
-      profile: mainProfile.copyWith(
-        pluginId: "codex",
-        orchestrator: const SesoriOrchestratorSummary(
-          agentId: "sesori",
-          projectId: "scratch",
-          sessionId: "sesori-moved",
-        ),
-      ),
-    );
+      // Sesori is not on the roster; its profile names its chat.
+      await settings.reload();
+      expect(agentPage.shown?.current, (pluginId: "claude", model: opus, accountId: null));
 
-    test(
-      "a change to Sesori's chat during a read reads it again; only Sesori's chat and its newest read count",
-      () async {
-        final firstRead = Completer<ApiResponse<Session>>();
-        final reads = [
-          firstRead.future,
-          Future.value(
-            ApiResponse.success(
-              testSession(id: "sesori-session", pluginId: "claude").copyWith(
-                accountId: "work",
-                promptDefaults: const SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
-              ),
-            ),
-          ),
-        ];
-        // Every read after the first finds the session as it is now.
-        when(
-          () => sessionRepository.getSession(sessionId: "sesori-session"),
-        ).thenAnswer((_) => reads.length > 1 ? reads.removeAt(0) : reads.single);
-        final save = Completer<ApiResponse<SessionPromptDefaults>>();
-        when(() => agentsRepository.setModel(agentId: "sesori", model: opus)).thenAnswer((_) => save.future);
-        final cubit = createCubit();
-        await pumpEventQueue();
-        final saving = cubit.setModel(sessionId: "sesori-session", model: opus);
-
-        // While the first read is out: Sesori's model and account change, and
-        // another chat changes too.
-        for (final data in [
-          const SesoriSseEvent.sessionPromptDefaultsChanged(
-            sessionID: "sesori-session",
-            promptDefaults: SessionPromptDefaults(agent: null, model: sonnet, fastMode: false),
-          ),
-          SesoriSseEvent.sessionUpdated(
-            info: testSession(id: "sesori-session", pluginId: "claude").copyWith(accountId: "work"),
-          ),
-          const SesoriSseEvent.sessionPromptDefaultsChanged(
-            sessionID: "other-chat",
-            promptDefaults: SessionPromptDefaults(agent: null, model: opus, fastMode: false),
-          ),
-        ]) {
-          events.add(SseEvent(data: data));
-        }
-        await pumpEventQueue();
-        // The older save and the older read answer last.
-        save.complete(ApiResponse.success(const SessionPromptDefaults(agent: null, model: opus, fastMode: false)));
-        expect(await saving, isTrue);
-        firstRead.complete(
-          ApiResponse.success(
-            testSession(id: "sesori-session", pluginId: "claude").copyWith(
-              accountId: null,
-              promptDefaults: const SessionPromptDefaults(agent: null, model: opus, fastMode: false),
-            ),
-          ),
-        );
-        await pumpEventQueue();
-
-        final ai = ((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai;
-        expect((ai.model, ai.accountId), (sonnet, "work"));
-      },
-    );
-
-    test("a sheet left open on Sesori's earlier chat changes nothing", () async {
-      stubSession(sessionId: "sesori-moved", pluginId: "codex", model: null);
-      final cubit = createCubit();
-      await pumpEventQueue();
-      computer.add(moved());
-      await pumpEventQueue();
-
-      expect(await cubit.setModel(sessionId: "sesori-session", model: sonnet), isFalse);
-      expect(
-        await cubit.setAccount(sessionId: "sesori-session", accountId: null),
-        AgentAccountSwitchOutcome.notFound,
-      );
-      expect(
-        await cubit.setHarness(sessionId: "sesori-session", pluginId: "claude", model: null, accountId: null),
-        AgentHarnessSwitchOutcome.notFound,
-      );
-      verifyNever(() => agentsRepository.setModel(agentId: "sesori", model: sonnet));
-      verifyNever(
-        () => agentsRepository.setAccount(
-          agentId: any(named: "agentId"),
-          accountId: any(named: "accountId"),
-        ),
-      );
-    });
-
-    test("a refused switch says why and changes nothing", () async {
-      when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
-      ).thenAnswer((_) async => const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.refused));
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      expect(
-        await cubit.setHarness(sessionId: "sesori-session", pluginId: "codex", model: null, accountId: null),
-        AgentHarnessSwitchOutcome.refused,
-      );
-      verifyNever(() => profileService.refresh());
-      expect(((cubit.state as SesoriSettingsOpen).ai as SesoriSettingsAiLoaded).ai.pluginId, "claude");
+      expect(await settings.writeModel(pluginId: "claude", model: sonnet), isTrue);
+      expect(agentPage.shown?.current.model, sonnet);
+      expect(await agentPage.writeModel(pluginId: "claude", model: haiku), isTrue);
+      expect(settings.shown?.current.model, haiku);
     });
   });
 

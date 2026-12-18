@@ -82,6 +82,8 @@ class const _MobileSettingsView() extends StatelessWidget {
       sesoriSettings: SesoriSettingsSection(
         onOpenCheckIns: () => unawaited(context.pushRoute<void>(const AppRoute.settingsCheckIns())),
         onOpenSkills: () => unawaited(context.pushRoute<void>(const AppRoute.settingsSkills())),
+        aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
+        loadModels: getIt<SesoriAgentsService>().loadModels,
       ),
       onBookCall: switch (founderCall) {
         FounderCallHidden() => null,

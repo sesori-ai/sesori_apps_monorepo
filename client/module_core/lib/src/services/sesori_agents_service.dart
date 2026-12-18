@@ -188,7 +188,8 @@ class SesoriAgentsService({
     if (profile == null) return null;
     final String? sessionId;
     // The roster leaves the orchestrator out; its profile names its chat.
-    if (profile.orchestrator case SesoriOrchestratorSummary(agentId: final id, sessionId: final chat) when id == agentId) {
+    if (profile.orchestrator case SesoriOrchestratorSummary(agentId: final id, sessionId: final chat)
+        when id == agentId) {
       sessionId = chat;
     } else {
       sessionId = switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
