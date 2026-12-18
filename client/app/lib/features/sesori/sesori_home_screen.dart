@@ -206,7 +206,22 @@ class const SesoriHomeView({
           onUse: ({required pluginId}) => unawaited(
             context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
           ),
-          onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
+          onOpenHarness: ({required pluginId}) => unawaited(
+            _openHarnessSettings(
+              context: context,
+              route: AppRoute.settingsHarnessDetail(
+                pluginId: pluginId,
+                presentation: HarnessSettingsPresentation.modal,
+                back: HarnessSettingsBack.opener,
+              ),
+            ),
+          ),
+          onOpenHarnessSettings: () => unawaited(
+            _openHarnessSettings(
+              context: context,
+              route: const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal),
+            ),
+          ),
           onOpenSettings: onOpenSettings,
         ),
       ),
@@ -286,11 +301,11 @@ class const SesoriHomeView({
   }
 }
 
-/// Opens harness settings, then loads Sesori again: a harness set up there
-/// becomes one Sesori can use.
-Future<void> _openHarnessSettings({required BuildContext context}) async {
+/// Opens harness settings at [route], the list or one harness's page, then
+/// loads Sesori again: a harness set up there becomes one Sesori can use.
+Future<void> _openHarnessSettings({required BuildContext context, required AppRoute route}) async {
   final cubit = context.read<SesoriHomeCubit>();
-  await context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal));
+  await context.pushRoute<void>(route);
   if (!cubit.isClosed) await cubit.refresh();
 }
 

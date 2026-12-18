@@ -27,12 +27,22 @@ enum DesktopSettingsTab() {
   account,
 }
 
-/// A page the Bridge tab pushes over its own settings page.
-enum _BridgeSubpage() {
-  harnesses,
-  computers,
-  secrets,
-}
+/// What the Bridge tab shows: its own settings page, or a page pushed over it.
+sealed class _BridgePage();
+
+/// The Bridge tab's own settings page.
+final class const _BridgeOwnPage() implements _BridgePage;
+
+/// The Harnesses page, over the Bridge tab's own page, opened on [pluginId]'s
+/// page when it names one: raised for that harness alone, its Back closes the
+/// window.
+final class const _BridgeHarnessesPage({required final String? pluginId}) implements _BridgePage;
+
+/// The Computers page, over the Bridge tab's own page.
+final class const _BridgeComputersPage() implements _BridgePage;
+
+/// The Secrets page, over the Bridge tab's own page.
+final class const _BridgeSecretsPage() implements _BridgePage;
 
 /// A list the General tab pushes over its own page, whose agent rows open
 /// that agent's page over it.
@@ -65,18 +75,20 @@ Future<void> showDesktopSettingsModal({
 }) => _showDesktopSettings(
   context: context,
   initialTab: initialTab,
-  bridgeSubpage: null,
+  bridgePage: const _BridgeOwnPage(),
   onLogoutCompleted: onLogoutCompleted,
 );
 
-/// The settings window on its Bridge tab with the Harnesses page already open.
+/// The settings window on its Bridge tab with the Harnesses page already open,
+/// or with [pluginId]'s own page open, whose Back leaves the window.
 Future<void> showDesktopHarnessSettings({
   required BuildContext context,
+  required String? pluginId,
   required VoidCallback onLogoutCompleted,
 }) => _showDesktopSettings(
   context: context,
   initialTab: DesktopSettingsTab.bridge,
-  bridgeSubpage: _BridgeSubpage.harnesses,
+  bridgePage: _BridgeHarnessesPage(pluginId: pluginId),
   onLogoutCompleted: onLogoutCompleted,
 );
 
@@ -87,7 +99,7 @@ Future<void> showDesktopComputersSettings({
 }) => _showDesktopSettings(
   context: context,
   initialTab: DesktopSettingsTab.bridge,
-  bridgeSubpage: _BridgeSubpage.computers,
+  bridgePage: const _BridgeComputersPage(),
   onLogoutCompleted: onLogoutCompleted,
 );
 
@@ -95,8 +107,8 @@ Future<void> _showDesktopSettings({
   required BuildContext context,
   required DesktopSettingsTab initialTab,
 
-  /// The Bridge tab's page to open over its own, or null for none.
-  required _BridgeSubpage? bridgeSubpage,
+  /// What the Bridge tab opens on.
+  required _BridgePage bridgePage,
   required VoidCallback onLogoutCompleted,
 }) async {
   final authGate = context.read<AuthGateCubit>();
@@ -139,7 +151,7 @@ Future<void> _showDesktopSettings({
               page: true,
               child: _DesktopSettingsModal(
                 initialTab: initialTab,
-                initialBridgeSubpage: bridgeSubpage,
+                initialBridgePage: bridgePage,
                 onClose: close,
                 onLogoutCompleted: () {
                   close();
@@ -176,7 +188,7 @@ class _DesktopSettingsRoute({
 
 class const _DesktopSettingsModal({
   required final DesktopSettingsTab initialTab,
-  required final _BridgeSubpage? initialBridgeSubpage,
+  required final _BridgePage initialBridgePage,
   required final VoidCallback onClose,
   required final VoidCallback onLogoutCompleted,
 }) extends StatefulWidget {
@@ -187,12 +199,12 @@ class const _DesktopSettingsModal({
 class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   late DesktopSettingsTab _tab = widget.initialTab;
 
-  /// The page the Bridge tab shows over its own, or null for its own page.
-  /// Picking any tab, including the Bridge tab again, leaves it.
-  late _BridgeSubpage? _bridgeSubpage = widget.initialBridgeSubpage;
+  /// What the Bridge tab shows. Picking any tab, including the Bridge tab
+  /// again, returns it to its own page.
+  late _BridgePage _bridgePage = widget.initialBridgePage;
 
   /// What the General tab shows. Picking any tab returns it to its own page,
-  /// like [_bridgeSubpage].
+  /// like [_bridgePage].
   _GeneralPage _generalPage = const _GeneralOwnPage();
 
   @override
@@ -300,7 +312,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                           selected: tab == _tab,
                                           onPressed: () => setState(() {
                                             _tab = tab;
-                                            _bridgeSubpage = null;
+                                            _bridgePage = const _BridgeOwnPage();
                                             _generalPage = const _GeneralOwnPage();
                                           }),
                                         ),
@@ -315,7 +327,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                   KeyedSubtree(key: ValueKey(_tab), child: _page()),
                                   // The page's name, at one height on every tab, with the page
                                   // scrolling beneath it. A pushed page brings its own bar.
-                                  if (_bridgeSubpage == null && _generalPage is _GeneralOwnPage)
+                                  if (_bridgePage is _BridgeOwnPage && _generalPage is _GeneralOwnPage)
                                     PositionedDirectional(
                                       start: 0,
                                       end: 0,
@@ -418,8 +430,8 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
       ],
       child: _DesktopBridgeSettingsTab(
         onClose: widget.onClose,
-        subpage: _bridgeSubpage,
-        onShowSubpage: ({required subpage}) => setState(() => _bridgeSubpage = subpage),
+        page: _bridgePage,
+        onShowPage: ({required page}) => setState(() => _bridgePage = page),
       ),
     ),
     DesktopSettingsTab.notifications => BlocProvider(
@@ -678,9 +690,12 @@ class const _DesktopGeneralSettingsTab({
 /// menu.
 class const _DesktopBridgeSettingsTab({
   required final VoidCallback onClose,
-  required final _BridgeSubpage? subpage,
-  required final void Function({required _BridgeSubpage? subpage}) onShowSubpage,
+  required final _BridgePage page,
+  required final void Function({required _BridgePage page}) onShowPage,
 }) extends StatelessWidget {
+  /// The key of the page pushed over the tab's own page.
+  static const _subpageKey = ValueKey<Type>(_BridgePage);
+
   /// A switch lands on the new computer's Sesori page, so the window steps
   /// aside for it.
   void _switchComputer({required String bridgeId, required ComputerSwitchSource source}) {
@@ -688,44 +703,48 @@ class const _DesktopBridgeSettingsTab({
     unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
   }
 
-  void _back() => onShowSubpage(subpage: null);
+  void _back() => onShowPage(page: const _BridgeOwnPage());
 
   @override
-  Widget build(BuildContext context) => _FadeThroughPages(
-    child: Navigator(
-      onDidRemovePage: (page) {
-        if (page.key case ValueKey<_BridgeSubpage>()) _back();
-      },
-      pages: [
-        MaterialPage<void>(
-          child: _DesktopBridgeSettingsPage(
-            onOpenHarnesses: () => onShowSubpage(subpage: _BridgeSubpage.harnesses),
-            onOpenSecrets: () => onShowSubpage(subpage: _BridgeSubpage.secrets),
-            onSwitchComputer: _switchComputer,
-            onManageComputers: () => onShowSubpage(subpage: _BridgeSubpage.computers),
-          ),
+  Widget build(BuildContext context) {
+    final subpage = switch (page) {
+      _BridgeOwnPage() => null,
+      _BridgeHarnessesPage(:final pluginId) => _DesktopHarnessSettingsPage(
+        initialPluginId: pluginId,
+        onClose: onClose,
+        onBack: _back,
+      ),
+      _BridgeComputersPage() => ComputersView(
+        chrome: SettingsPageInWindowSubpage(title: context.loc.computersTitle, onBack: _back),
+        onSwitchComputer: _switchComputer,
+        localBridgeTurnOffActionBuilder: (_) => const _TurnOffLocalBridgeAction(),
+      ),
+      _BridgeSecretsPage() => BlocProvider(
+        create: (_) => SecretsCubit(repository: getIt<SecretsRepository>()),
+        child: SecretsSettingsView(
+          chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSecretsTitle, onBack: _back),
         ),
-        if (subpage case final subpage?)
+      ),
+    };
+    return _FadeThroughPages(
+      child: Navigator(
+        onDidRemovePage: (removed) {
+          if (removed.key == _subpageKey) _back();
+        },
+        pages: [
           MaterialPage<void>(
-            key: ValueKey(subpage),
-            child: switch (subpage) {
-              _BridgeSubpage.harnesses => _DesktopHarnessSettingsPage(onClose: onClose, onBack: _back),
-              _BridgeSubpage.computers => ComputersView(
-                chrome: SettingsPageInWindowSubpage(title: context.loc.computersTitle, onBack: _back),
-                onSwitchComputer: _switchComputer,
-                localBridgeTurnOffActionBuilder: (_) => const _TurnOffLocalBridgeAction(),
-              ),
-              _BridgeSubpage.secrets => BlocProvider(
-                create: (_) => SecretsCubit(repository: getIt<SecretsRepository>()),
-                child: SecretsSettingsView(
-                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSecretsTitle, onBack: _back),
-                ),
-              ),
-            },
+            child: _DesktopBridgeSettingsPage(
+              onOpenHarnesses: () => onShowPage(page: const _BridgeHarnessesPage(pluginId: null)),
+              onOpenSecrets: () => onShowPage(page: const _BridgeSecretsPage()),
+              onSwitchComputer: _switchComputer,
+              onManageComputers: () => onShowPage(page: const _BridgeComputersPage()),
+            ),
           ),
-      ],
-    ),
-  );
+          if (subpage != null) MaterialPage<void>(key: _subpageKey, child: subpage),
+        ],
+      ),
+    );
+  }
 }
 
 /// Turns off this computer's own bridge from the dialog that explains why this
@@ -848,6 +867,9 @@ class const _DesktopNotificationSettingsPage() extends StatelessWidget {
 
 /// The harness overview and its detail pages, inside the Bridge tab.
 class const _DesktopHarnessSettingsPage({
+  /// The harness whose page opens at once, raised for it alone: its Back
+  /// closes the window like Close. Null opens on the overview.
+  required final String? initialPluginId,
   required final VoidCallback onClose,
 
   /// Returns from the overview to the Bridge tab's own page.
@@ -858,7 +880,7 @@ class const _DesktopHarnessSettingsPage({
 }
 
 class _DesktopHarnessSettingsPageState() extends State<_DesktopHarnessSettingsPage> {
-  String? _pluginId;
+  late String? _pluginId = widget.initialPluginId;
 
   @override
   Widget build(BuildContext context) => DesktopHarnessesSettingsScreen(
@@ -892,7 +914,7 @@ class _DesktopHarnessSettingsPageState() extends State<_DesktopHarnessSettingsPa
                 mutationsAllowed: true,
               ),
               chrome: HarnessSettingsChrome.window,
-              onBack: () => setState(() => _pluginId = null),
+              onBack: pluginId == widget.initialPluginId ? widget.onClose : () => setState(() => _pluginId = null),
               onClose: widget.onClose,
               connectionBanner: null,
             ),

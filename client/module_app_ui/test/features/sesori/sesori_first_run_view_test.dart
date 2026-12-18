@@ -47,6 +47,11 @@ List<SesoriEligibleHarness> _harnesses({
 
 class _Taps() {
   final List<String> uses = [];
+
+  /// The tools whose own settings page a tap opened, in order.
+  final List<String> harnessPages = [];
+
+  /// Taps that opened the harness list.
   int harnessSettings = 0;
   int settings = 0;
 }
@@ -71,6 +76,7 @@ Widget _view({
         computerName: computerName,
         otherTools: otherTools,
         onUse: ({required pluginId}) => taps.uses.add(pluginId),
+        onOpenHarness: ({required pluginId}) => taps.harnessPages.add(pluginId),
         onOpenHarnessSettings: () => taps.harnessSettings++,
         onOpenSettings: () => taps.settings++,
       ),
@@ -144,7 +150,9 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-first-run-set-up-opencode")));
     await tester.tap(find.byKey(const Key("sesori-first-run-open-settings")));
 
-    expect(taps.harnessSettings, 2);
+    // The best pick names two tools, so it opens the list; OpenCode its own page.
+    expect(taps.harnessSettings, 1);
+    expect(taps.harnessPages, ["opencode"]);
     expect(taps.settings, 1);
   });
 
@@ -189,7 +197,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-claude")));
 
-    expect(taps.harnessSettings, 1);
+    expect(taps.harnessPages, ["claude"]);
+    expect(taps.harnessSettings, 0);
   });
 
   testWidgets("with one tool ready, offers it and keeps the rest behind Other options", (tester) async {
@@ -232,8 +241,38 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-first-run-other-codex")));
     await _settle(tester);
 
-    expect(taps.harnessSettings, 1);
+    expect(taps.harnessPages, ["codex"]);
     expect(find.text("Other AI tools"), findsNothing);
+  });
+
+  testWidgets("each Install, Sign in and Set up behind Other options opens that tool's own page", (tester) async {
+    _phone(tester);
+    final taps = _Taps();
+    final harnesses = [
+      ..._harnesses(ready: {"claude"}, signedOut: {"codex"}),
+      _harness(pluginId: "kiro", name: "Kiro", reason: SesoriHarnessUnavailableReason.outdated),
+    ];
+    await tester.pumpWidget(_view(harnesses: harnesses, taps: taps));
+    await _settle(tester);
+
+    final others = ["codex", "cursor", "opencode", "copilot", "pi", "hermes", "grok", "kiro"];
+    for (final pluginId in others) {
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+      await _settle(tester);
+      final action = find.byKey(Key("sesori-first-run-other-$pluginId"));
+      await tester.ensureVisible(action);
+      await tester.pump();
+      await tester.tap(action);
+      await _settle(tester);
+    }
+
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-first-run-other-kiro")), matching: find.text("Set up")),
+      findsNothing,
+      reason: "the sheet closed",
+    );
+    expect(taps.harnessPages, others);
+    expect(taps.harnessSettings, 0);
   });
 
   testWidgets("with several ready, preselects the best and uses the one picked", (tester) async {
@@ -285,7 +324,7 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-first-run-other-cursor")));
     await _settle(tester);
 
-    expect(taps.harnessSettings, 1);
+    expect(taps.harnessPages, ["cursor"]);
     expect(find.text("Other AI tools"), findsNothing);
   });
 
@@ -442,7 +481,7 @@ void main() {
     await _settle(tester);
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-cursor")));
     await _settle(tester);
-    expect(taps.harnessSettings, 1);
+    expect(taps.harnessPages, ["cursor"]);
   });
 
   testWidgets("on desktop, every control has a 44 pt hit area with the click cursor", (tester) async {
@@ -464,13 +503,14 @@ void main() {
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-set-up-best")));
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-set-up-opencode")));
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-open-settings")));
-    expect((taps.harnessSettings, taps.settings), (2, 1));
+    expect((taps.harnessSettings, taps.settings), (1, 1));
+    expect(taps.harnessPages, ["opencode"]);
 
     await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
     await _settle(tester);
     await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-other-cursor")));
     await _settle(tester);
-    expect(taps.harnessSettings, 3);
+    expect(taps.harnessPages, ["opencode", "cursor"]);
   });
 
   testWidgets("on desktop, the Other options line under a ready tool has a 44 pt area with the click cursor", (

@@ -2203,6 +2203,7 @@ void main() {
         const AppRoute.settingsHarnessDetail(
           pluginId: "future-harness",
           presentation: HarnessSettingsPresentation.modal,
+          back: HarnessSettingsBack.list,
         ).buildPath(),
       ),
     );
@@ -2219,6 +2220,7 @@ void main() {
         const AppRoute.settingsHarnessDetail(
           pluginId: "future-harness",
           presentation: HarnessSettingsPresentation.modal,
+          back: HarnessSettingsBack.list,
         ).buildPath(),
       ),
     );
@@ -2231,6 +2233,37 @@ void main() {
     expect(snapshots.hasListener, isFalse);
     expect(authenticationTerminal.hasListener, isFalse);
   });
+
+  for (final exit in ["Back", "Close settings"]) {
+    testWidgets("a harness page raised for itself alone leaves by $exit straight to its opener", (tester) async {
+      snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+      await tester.pumpWidget(_appPushedFromOpener());
+      await tester.pumpAndSettle();
+      final opener = tester.element(find.text("open-harnesses"));
+      var returned = false;
+      unawaited(
+        GoRouter.of(opener)
+            .push<void>(
+              const AppRoute.settingsHarnessDetail(
+                pluginId: "future-harness",
+                presentation: HarnessSettingsPresentation.modal,
+                back: HarnessSettingsBack.opener,
+              ).buildPath(),
+            )
+            .then((_) => returned = true),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(HarnessSettingsDetailView), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(exit));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HarnessesSettingsView), findsNothing);
+      expect(tester.element(find.text("open-harnesses")), same(opener));
+      // The opener's await ends, so it can read its harnesses again.
+      expect(returned, isTrue);
+    });
+  }
 
   testWidgets("raised as a modal, the bar closes with the X and shows no back button", (tester) async {
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));

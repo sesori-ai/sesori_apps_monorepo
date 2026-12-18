@@ -43,6 +43,15 @@ void main() {
   /// How many times the page asked to open New profile.
   late int newProfileOpens;
 
+  /// The harnesses whose own settings page the page opened, in order.
+  late List<String> harnessPages;
+
+  /// How many times the page opened the harness list.
+  late int harnessLists;
+
+  /// Completes as the settings window closes.
+  late Completer<void> harnessSettingsClosed;
+
   const seo = SesoriAgentSummary(
     id: "seo",
     name: "SEO",
@@ -81,6 +90,9 @@ void main() {
     addTearDown(homeStates.close);
     chatVisible = {};
     newProfileOpens = 0;
+    harnessPages = [];
+    harnessLists = 0;
+    harnessSettingsClosed = Completer<void>();
     whenListen(
       home,
       homeStates.stream,
@@ -295,7 +307,14 @@ void main() {
                     ),
                     onOpenSettings: () {},
                     onOpenAccountSettings: () {},
-                    onOpenHarnessSettings: () async {},
+                    onOpenHarnessSettings: () {
+                      harnessLists++;
+                      return harnessSettingsClosed.future;
+                    },
+                    onOpenHarness: ({required pluginId}) {
+                      harnessPages.add(pluginId);
+                      return harnessSettingsClosed.future;
+                    },
                     onNewProfile: () => newProfileOpens++,
                     createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
                     panelContent: DesktopSesoriPanelContent(
@@ -355,6 +374,113 @@ void main() {
       BlocProvider<BridgeIdentityCubit>.value(value: identity),
     ];
   }
+
+  group("the first run's tool actions", () {
+    SesoriEligibleHarness harness({
+      required String pluginId,
+      required String name,
+      required SesoriHarnessUnavailableReason? reason,
+    }) => SesoriEligibleHarness(pluginId: pluginId, name: name, available: reason == null, unavailableReason: reason);
+
+    /// Lets the page arrive. The first run's ring never settles.
+    Future<void> pumpFrames(WidgetTester tester) async {
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    /// Shows the first run with [harnesses].
+    Future<void> showFirstRun(WidgetTester tester, {required List<SesoriEligibleHarness> harnesses}) async {
+      whenListen(
+        home,
+        homeStates.stream,
+        initialState: SesoriHomeState.firstRun(eligibleHarnesses: harnesses, setup: const SesoriFirstRunSetup.idle()),
+      );
+      when(home.refresh).thenAnswer((_) async {});
+      when(() => home.isClosed).thenReturn(false);
+      // Made in the test's zone, so its pumps run what awaits the window.
+      harnessSettingsClosed = Completer<void>();
+      await pumpPage(tester, extraProviders: recoveryProviders(), settle: false);
+      await pumpFrames(tester);
+    }
+
+    /// Closes the settings window: the first run reads its tools again.
+    Future<void> closeSettings(WidgetTester tester) async {
+      verifyNever(home.refresh);
+      harnessSettingsClosed.complete();
+      await tester.pump();
+      verify(home.refresh).called(1);
+      harnessSettingsClosed = Completer<void>();
+    }
+
+    testWidgets("Sign in opens that tool's own page, and closing it reads the tools again", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: SesoriHarnessUnavailableReason.signInRequired),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-claude")));
+      await tester.pump();
+
+      expect(harnessPages, ["claude"]);
+      await closeSettings(tester);
+    });
+
+    testWidgets("OpenCode's Set up opens OpenCode's own page", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "opencode", name: "OpenCode", reason: SesoriHarnessUnavailableReason.notInstalled),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-set-up-opencode")));
+      await tester.pump();
+
+      expect(harnessPages, ["opencode"]);
+      await closeSettings(tester);
+    });
+
+    testWidgets("Install and Set up in the Other options menu open that tool's own page", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: null),
+          harness(pluginId: "cursor", name: "Cursor", reason: SesoriHarnessUnavailableReason.notInstalled),
+          harness(pluginId: "kiro", name: "Kiro", reason: SesoriHarnessUnavailableReason.outdated),
+        ],
+      );
+
+      for (final pluginId in ["cursor", "kiro"]) {
+        await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+        await pumpFrames(tester);
+        await tester.tap(find.byKey(Key("sesori-first-run-other-$pluginId")));
+        await pumpFrames(tester);
+        await closeSettings(tester);
+      }
+
+      expect(harnessPages, ["cursor", "kiro"]);
+    });
+
+    testWidgets("the best pick's Set up names two tools, so it opens the harness list", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: SesoriHarnessUnavailableReason.notInstalled),
+          harness(pluginId: "codex", name: "Codex", reason: SesoriHarnessUnavailableReason.notInstalled),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-set-up-best")));
+      await tester.pump();
+
+      expect(harnessLists, 1);
+      expect(harnessPages, isEmpty);
+      await closeSettings(tester);
+    });
+  });
 
   testWidgets("a launch opens the chat's placeholder at once, then cross-fades into the chat", (tester) async {
     whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());

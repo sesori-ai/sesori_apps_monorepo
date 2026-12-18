@@ -66,25 +66,29 @@ void main() {
       }
     });
 
-    test("harness detail encodes identity once and defaults presentation at the boundary", () {
+    test("harness detail encodes identity once and defaults presentation and back at the boundary", () {
       const id = "harness/with ? & symbols";
       for (final presentation in HarnessSettingsPresentation.values) {
-        final uri = Uri.parse(AppRoute.settingsHarnessDetail(pluginId: id, presentation: presentation).buildPath());
-        final decoded = AppRoute.fromDef(
-          def: AppRouteDef.settingsHarnessDetail,
-          pathParams: {pluginIdPathParam: uri.pathSegments.last},
-          queryParams: uri.queryParameters,
-        ) as AppRouteSettingsHarnessDetail;
-        expect(decoded.pluginId, id);
-        expect(decoded.presentation, presentation);
+        for (final back in HarnessSettingsBack.values) {
+          final uri = Uri.parse(
+            AppRoute.settingsHarnessDetail(pluginId: id, presentation: presentation, back: back).buildPath(),
+          );
+          final decoded = AppRoute.fromDef(
+            def: AppRouteDef.settingsHarnessDetail,
+            pathParams: {pluginIdPathParam: uri.pathSegments.last},
+            queryParams: uri.queryParameters,
+          ) as AppRouteSettingsHarnessDetail;
+          expect(decoded.pluginId, id);
+          expect(decoded.presentation, presentation);
+          expect(decoded.back, back);
+        }
       }
-      expect(
-        AppRouteSettingsHarnessDetail.fromParams(
-          pathParams: const {pluginIdPathParam: id},
-          queryParams: const {},
-        ).presentation,
-        HarnessSettingsPresentation.modal,
+      final bare = AppRouteSettingsHarnessDetail.fromParams(
+        pathParams: const {pluginIdPathParam: id},
+        queryParams: const {},
       );
+      expect(bare.presentation, HarnessSettingsPresentation.modal);
+      expect(bare.back, HarnessSettingsBack.list);
     });
 
     test("settings Harness management route is removed", () {

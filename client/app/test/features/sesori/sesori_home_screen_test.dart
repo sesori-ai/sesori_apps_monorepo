@@ -14,6 +14,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         HomeComputerButton,
         SesoriChatActions,
         SesoriChatPlaceholder,
+        SesoriFirstRunView,
         SesoriHomeHeader,
         SesoriInboxView,
         SesoriTabBar,
@@ -221,7 +222,20 @@ void main() {
         ),
         GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
         GoRoute(path: AppRouteDef.sesoriNewProfile.path, builder: (_, _) => const Text("new-profile-route")),
-        GoRoute(path: AppRouteDef.settingsHarnesses.path, builder: (_, _) => const Text("harnesses-route")),
+        GoRoute(
+          path: AppRouteDef.settingsHarnesses.path,
+          builder: (_, _) => const _ClosablePage(name: "harnesses"),
+        ),
+        GoRoute(
+          path: AppRouteDef.settingsHarnessDetail.path,
+          builder: (_, state) {
+            final route = AppRouteSettingsHarnessDetail.fromParams(
+              pathParams: state.pathParameters,
+              queryParams: state.uri.queryParameters,
+            );
+            return _ClosablePage(name: "${route.pluginId} ${route.presentation.name} ${route.back.name}");
+          },
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -1059,35 +1073,104 @@ void main() {
     expect(find.text("the chat").hitTestable(), findsOneWidget);
   });
 
-  testWidgets("the first run offers a signed-out harness's sign-in, which opens harness settings", (tester) async {
-    when(home.refresh).thenAnswer((_) async {});
-    await tester.pumpWidget(app);
-    homeStates.add(
-      const SesoriHomeState.firstRun(
-        eligibleHarnesses: [
-          SesoriEligibleHarness(
-            pluginId: "codex",
-            name: "Codex",
-            available: false,
-            unavailableReason: SesoriHarnessUnavailableReason.signInRequired,
-          ),
+  group("the first run's tool actions", () {
+    SesoriEligibleHarness harness({
+      required String pluginId,
+      required String name,
+      required SesoriHarnessUnavailableReason? reason,
+    }) => SesoriEligibleHarness(pluginId: pluginId, name: name, available: reason == null, unavailableReason: reason);
+
+    /// Shows the first run with [harnesses], waiting out its entrance.
+    Future<void> showFirstRun(WidgetTester tester, {required List<SesoriEligibleHarness> harnesses}) async {
+      when(home.refresh).thenAnswer((_) async {});
+      when(() => home.isClosed).thenReturn(false);
+      await tester.pumpWidget(app);
+      homeStates.add(SesoriHomeState.firstRun(eligibleHarnesses: harnesses, setup: const SesoriFirstRunSetup.idle()));
+      await pumpFrames(tester);
+    }
+
+    /// Opens Other options and taps [pluginId]'s action in its sheet.
+    Future<void> tapOther(WidgetTester tester, {required String pluginId}) async {
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+      await pumpFrames(tester);
+      await tester.tap(find.byKey(Key("sesori-first-run-other-$pluginId")));
+      await pumpFrames(tester);
+    }
+
+    /// Leaves the settings page on top, back onto the first run, which then
+    /// reads its tools again.
+    Future<void> leaveSettings(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key("close-page")));
+      await pumpFrames(tester);
+      expect(find.byType(SesoriFirstRunView), findsOneWidget);
+      verify(home.refresh).called(1);
+    }
+
+    testWidgets("Sign in opens that tool's own page, and returning reads the tools again", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "codex", name: "Codex", reason: SesoriHarnessUnavailableReason.signInRequired),
         ],
-        setup: SesoriFirstRunSetup.idle(),
-      ),
-    );
-    // The ring never settles.
-    for (var frame = 0; frame < 20; frame++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.text("Codex is on your computer, but it isn't signed in."), findsOneWidget);
+      );
+      expect(find.text("Codex is on your computer, but it isn't signed in."), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-codex")));
-    // The ring never settles.
-    for (var frame = 0; frame < 20; frame++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+      await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-codex")));
+      await pumpFrames(tester);
 
-    expect(find.text("harnesses-route"), findsOneWidget);
+      expect(find.text("codex modal opener"), findsOneWidget);
+      await leaveSettings(tester);
+    });
+
+    testWidgets("OpenCode's Set up opens OpenCode's own page", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "opencode", name: "OpenCode", reason: SesoriHarnessUnavailableReason.notInstalled),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-set-up-opencode")));
+      await pumpFrames(tester);
+
+      expect(find.text("opencode modal opener"), findsOneWidget);
+      await leaveSettings(tester);
+    });
+
+    testWidgets("Install and Set up behind Other options open that tool's own page", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: null),
+          harness(pluginId: "cursor", name: "Cursor", reason: SesoriHarnessUnavailableReason.notInstalled),
+          harness(pluginId: "kiro", name: "Kiro", reason: SesoriHarnessUnavailableReason.outdated),
+        ],
+      );
+
+      await tapOther(tester, pluginId: "cursor");
+      expect(find.text("cursor modal opener"), findsOneWidget);
+      await leaveSettings(tester);
+
+      await tapOther(tester, pluginId: "kiro");
+      expect(find.text("kiro modal opener"), findsOneWidget);
+      await leaveSettings(tester);
+    });
+
+    testWidgets("the best pick's Set up names two tools, so it opens the harness list", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: SesoriHarnessUnavailableReason.notInstalled),
+          harness(pluginId: "codex", name: "Codex", reason: SesoriHarnessUnavailableReason.notInstalled),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-set-up-best")));
+      await pumpFrames(tester);
+
+      expect(find.text("harnesses"), findsOneWidget);
+      await leaveSettings(tester);
+    });
   });
 
   group("hand-off into the chat", () {
@@ -1225,4 +1308,24 @@ WeeklyAllowanceCubit _noWeeklyAllowance() {
   final cubit = _MockWeeklyAllowanceCubit();
   whenListen(cubit, const Stream<List<HarnessWeeklyAllowance>>.empty(), initialState: const <HarnessWeeklyAllowance>[]);
   return cubit;
+}
+
+/// Lets a page arrive. The first run's ring never settles, so no pumpAndSettle.
+Future<void> pumpFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 20; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// A settings page stand-in that says which page it is and closes back.
+class const _ClosablePage({required final String name}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Column(
+      children: [
+        Text(name),
+        TextButton(key: const Key("close-page"), onPressed: () => context.pop(), child: const Text("Close")),
+      ],
+    ),
+  );
 }
