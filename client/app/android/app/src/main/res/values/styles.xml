@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The launch screen is the Halo field's plain colour (values/colors.xml, values-night for dark). -->
     <style name="BaseLaunchTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowSplashScreenBackground">@color/splash_screen_background</item>
         <item name="postSplashScreenTheme">@style/NormalTheme</item>
+        <!-- The starting window is drawn from this theme before installSplashScreen() runs. -->
+        <item name="android:windowBackground">@color/splash_screen_background</item>
     </style>
 
     <!--  Used for Android < 31  -->
