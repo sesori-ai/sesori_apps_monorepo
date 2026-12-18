@@ -71,7 +71,9 @@ final class _MemoryCapture({required Stream<List<int>> stream, required final in
         if (chunk.length > room) _cut = true;
         if (room > 0) _bytes.add(chunk.length > room ? chunk.sublist(0, room) : chunk);
       },
-      onError: (Object error, StackTrace stackTrace) => Log.w("Could not read a command's output", error, stackTrace),
+      // Only the error's type: its text could hold the output.
+      onError: (Object error, StackTrace stackTrace) =>
+          Log.w("Could not read a command's output: ${error.runtimeType}", null, stackTrace),
       onDone: _ended.complete,
     );
   }
@@ -81,6 +83,11 @@ final class _MemoryCapture({required Stream<List<int>> stream, required final in
     // A stream still open after [grace] is cut short where it stands.
     await _ended.future.timeout(grace, onTimeout: () => _cut = true);
     await _subscription.cancel();
-    return CapturedOutput(text: utf8.decode(_bytes.takeBytes(), allowMalformed: true), cut: _cut);
+    final bytes = _bytes.takeBytes();
+    try {
+      return CapturedOutput(text: utf8.decode(bytes), cut: _cut, malformed: false);
+    } on FormatException {
+      return CapturedOutput(text: utf8.decode(bytes, allowMalformed: true), cut: _cut, malformed: true);
+    }
   }
 }

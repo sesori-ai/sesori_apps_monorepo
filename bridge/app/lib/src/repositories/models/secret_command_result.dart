@@ -26,5 +26,6 @@ final class const SecretCommandInterruptedBySleep({required super.stdout, requir
 final class const SecretCommandCouldNotStart({required final String error}) extends SecretCommandResult;
 
 /// The start of one output stream, kept in memory. [cut] when the stream
-/// went on past what was kept.
-final class const CapturedOutput({required final String text, required final bool cut});
+/// went on past what was kept. [malformed] when what was kept is not valid
+/// UTF-8: [text] then holds replacement characters where it was not.
+final class const CapturedOutput({required final String text, required final bool cut, required final bool malformed});

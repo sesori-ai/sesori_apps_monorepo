@@ -169,7 +169,7 @@ class SecretRunService({
             reason: kept ? "The bridge restarted." : "The bridge restarted, so the secret is gone.",
           );
           _notify(
-            sessionId: sessionId,
+            sessionId: await _askerSessionNow(todo: todo) ?? sessionId,
             notice: _builder.cancelled(
               secretTitle: secretTitle,
               command: command,
@@ -184,7 +184,7 @@ class SecretRunService({
         )) {
           await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted.");
           _notify(
-            sessionId: sessionId,
+            sessionId: await _askerSessionNow(todo: todo) ?? sessionId,
             notice: _builder.saveCancelled(
               secretTitle: secretTitle,
               command: command,
@@ -243,7 +243,7 @@ class SecretRunService({
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
       ),
     );
-    _waiting[todo.id] = run;
+    await _waitFor(todo: todo, run: run, asker: asker);
     await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
     return SecretRunWaiting(runId: todo.id);
   }
@@ -278,6 +278,7 @@ class SecretRunService({
         await _sessions.getStoredSession(sessionId: caller.sessionId) ??
         (throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone));
     final run = _SaveRun(
+      agentId: asker.id,
       secretTitle: title,
       retention: retention,
       sessionId: caller.sessionId,
@@ -302,7 +303,7 @@ class SecretRunService({
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
       ),
     );
-    _waiting[todo.id] = run;
+    await _waitFor(todo: todo, run: run, asker: asker);
     await _inbox.announceApproval(todo: todo, pushTitle: saveApprovalPushTitle);
     Log.i("Session ${caller.sessionId} asked to save a command's output as a secret: run ${todo.id}");
     return todo.id;
@@ -549,6 +550,31 @@ class SecretRunService({
     if (!_stop.isCompleted) _stop.complete();
   }
 
+  /// Puts [run], whose approval To-do [todo] was just filed, among the
+  /// waiting runs, in the session [asker] is in now: a move while the To-do
+  /// was filed went on without it. Withdraws the To-do and refuses once
+  /// [asker] is gone.
+  Future<void> _waitFor({required Todo todo, required _SessionRun run, required SesoriAgent asker}) async {
+    final now = await _agents.agentById(agentId: asker.id);
+    if (now == null) {
+      await _inbox.withdrawApproval(todoId: todo.id, reason: "The agent that asked is gone.");
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone);
+    }
+    run.sessionId = now.sessionId;
+    _waiting[todo.id] = run;
+  }
+
+  /// The session the orchestrator or agent that filed the approval [todo]
+  /// is in now, as a move may have taken it from the one the approval names;
+  /// null once it is gone.
+  Future<String?> _askerSessionNow({required Todo todo}) async {
+    final asker = switch (todo.forAgentId) {
+      final agentId? => await _agents.agentById(agentId: agentId),
+      null => await _agents.orchestratorOf(profileId: todo.profileId),
+    };
+    return asker?.sessionId;
+  }
+
   /// Refuses a [command] that is empty, too long, or could hide part of
   /// itself from the user who approves it.
   static void _checkCommand({required String command}) {
@@ -751,10 +777,13 @@ class SecretRunService({
     );
     final String value;
     switch (result) {
-      case SecretCommandExited(exitCode: 0, :final stdout) when !stdout.cut:
-        value = stdout.text.trim();
-      case SecretCommandExited(exitCode: 0):
+      case SecretCommandExited(exitCode: 0, stdout: CapturedOutput(cut: true)):
         return refuse(reason: "it printed more than $maxSavedSecretBytes bytes.");
+      // Only text: changed bytes or a NUL would not come back as printed in an environment variable.
+      case SecretCommandExited(exitCode: 0, :final stdout) when stdout.malformed || stdout.text.contains("\u0000"):
+        return refuse(reason: "its output is not text: it is not valid UTF-8 or holds a NUL character.");
+      case SecretCommandExited(exitCode: 0, :final stdout):
+        value = stdout.text.trim();
       case SecretCommandExited(:final exitCode, :final stdout, :final stderr):
         return refuse(
           reason: _builder.exitedReason(
@@ -774,13 +803,21 @@ class SecretRunService({
     if (value.isEmpty) return refuse(reason: "it printed nothing but whitespace on stdout.");
     final bytes = utf8.encode(value).length;
     if (bytes > maxSavedSecretBytes) return refuse(reason: "it printed more than $maxSavedSecretBytes bytes.");
-    final StoredSecret secret;
+    final StoredSecret? secret;
     try {
-      secret = await _secrets.keep(
-        value: SecretKeyValue(key: value),
-        title: run.secretTitle,
-        retention: run.retention,
-        receiverSessionIds: {run.sessionId},
+      // The receiver is read and the secret written in one transaction, so a
+      // move commits wholly before, and gives it the new session, or wholly
+      // after, and moves it with the rest.
+      secret = await _agents.transaction(
+        action: () async => switch (await _agents.agentById(agentId: run.agentId)) {
+          null => null,
+          final asker => await _secrets.keep(
+            value: SecretKeyValue(key: value),
+            title: run.secretTitle,
+            retention: run.retention,
+            receiverSessionIds: {asker.sessionId},
+          ),
+        },
       );
     } on SecretNotKeptException catch (error) {
       return refuse(
@@ -791,9 +828,12 @@ class SecretRunService({
         },
       );
     }
-    Log.i("Session ${run.sessionId} saved secret ${secret.id} from a command's output");
+    if (secret == null) return refuse(reason: "the agent that asked for it is gone.");
+    // Read once the transaction ended: a move it waited on has committed.
+    final sessionId = (await _agents.agentById(agentId: run.agentId))?.sessionId ?? run.sessionId;
+    Log.i("Session $sessionId saved secret ${secret.id} from a command's output");
     _notify(
-      sessionId: run.sessionId,
+      sessionId: sessionId,
       notice: _builder.saved(
         secretTitle: run.secretTitle,
         command: run.command,
@@ -856,6 +896,9 @@ final class _CommandRun({
 /// A save_secret_from_command run, whose output becomes the secret
 /// [secretTitle], kept for [retention].
 final class _SaveRun({
+  /// The orchestrator or agent that asked: the secret goes to its session
+  /// as it is when the secret is kept.
+  required final String agentId,
   required final String secretTitle,
   required final PageSecretRetention retention,
   required super.sessionId,

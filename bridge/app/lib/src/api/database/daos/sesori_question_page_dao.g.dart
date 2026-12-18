@@ -4,49 +4,39 @@ part of 'sesori_question_page_dao.dart';
 
 // ignore_for_file: type=lint
 mixin _$SesoriQuestionPageDaoMixin on DatabaseAccessor<AppDatabase> {
-  $HarnessAccountsTableTable get harnessAccountsTable =>
-      attachedDatabase.harnessAccountsTable;
-  $SesoriProfilesTableTable get sesoriProfilesTable =>
-      attachedDatabase.sesoriProfilesTable;
+  $HarnessAccountsTableTable get harnessAccountsTable => attachedDatabase.harnessAccountsTable;
+  $SesoriProfilesTableTable get sesoriProfilesTable => attachedDatabase.sesoriProfilesTable;
   $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
-  $ScheduledTasksTableTable get scheduledTasksTable =>
-      attachedDatabase.scheduledTasksTable;
+  $ScheduledTasksTableTable get scheduledTasksTable => attachedDatabase.scheduledTasksTable;
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
-  $SesoriAgentsTableTable get sesoriAgentsTable =>
-      attachedDatabase.sesoriAgentsTable;
-  $SesoriQuestionPagesTableTable get sesoriQuestionPagesTable =>
-      attachedDatabase.sesoriQuestionPagesTable;
-  SesoriQuestionPageDaoManager get managers =>
-      SesoriQuestionPageDaoManager(this);
+  $SesoriAgentsTableTable get sesoriAgentsTable => attachedDatabase.sesoriAgentsTable;
+  $SesoriQuestionPagesTableTable get sesoriQuestionPagesTable => attachedDatabase.sesoriQuestionPagesTable;
+  SesoriQuestionPageDaoManager get managers => SesoriQuestionPageDaoManager(this);
 }
 
 class SesoriQuestionPageDaoManager {
   final _$SesoriQuestionPageDaoMixin _db;
   SesoriQuestionPageDaoManager(this._db);
-  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
-      $$HarnessAccountsTableTableTableManager(
-        _db.attachedDatabase,
-        _db.harnessAccountsTable,
-      );
-  $$SesoriProfilesTableTableTableManager get sesoriProfilesTable =>
-      $$SesoriProfilesTableTableTableManager(
-        _db.attachedDatabase,
-        _db.sesoriProfilesTable,
-      );
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable => $$HarnessAccountsTableTableTableManager(
+    _db.attachedDatabase,
+    _db.harnessAccountsTable,
+  );
+  $$SesoriProfilesTableTableTableManager get sesoriProfilesTable => $$SesoriProfilesTableTableTableManager(
+    _db.attachedDatabase,
+    _db.sesoriProfilesTable,
+  );
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
-  $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
-      $$ScheduledTasksTableTableTableManager(
-        _db.attachedDatabase,
-        _db.scheduledTasksTable,
-      );
+  $$ScheduledTasksTableTableTableManager get scheduledTasksTable => $$ScheduledTasksTableTableTableManager(
+    _db.attachedDatabase,
+    _db.scheduledTasksTable,
+  );
   $$SessionTableTableTableManager get sessionTable =>
       $$SessionTableTableTableManager(_db.attachedDatabase, _db.sessionTable);
-  $$SesoriAgentsTableTableTableManager get sesoriAgentsTable =>
-      $$SesoriAgentsTableTableTableManager(
-        _db.attachedDatabase,
-        _db.sesoriAgentsTable,
-      );
+  $$SesoriAgentsTableTableTableManager get sesoriAgentsTable => $$SesoriAgentsTableTableTableManager(
+    _db.attachedDatabase,
+    _db.sesoriAgentsTable,
+  );
   $$SesoriQuestionPagesTableTableTableManager get sesoriQuestionPagesTable =>
       $$SesoriQuestionPagesTableTableTableManager(
         _db.attachedDatabase,
