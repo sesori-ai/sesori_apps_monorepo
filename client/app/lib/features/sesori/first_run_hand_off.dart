@@ -3,8 +3,11 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
-/// Halo's field behind Sesori's first run, which hands off into the chat the
-/// first run opens.
+/// Halo's field behind the connect screen and Sesori's first run, which hands
+/// off into the chat the first run opens.
+///
+/// One field instance runs from the connect screen through the first run, so
+/// the handover between them never fades it.
 ///
 /// While [surface] is the first run, the field shows behind [builder]'s home,
 /// with the presence ring's light spilling onto it. When the surface turns
@@ -16,6 +19,9 @@ import "package:theme_prego/module_prego.dart";
 class const FirstRunHandOff({
   super.key,
   required final SesoriHomeSurface surface,
+
+  /// Whether the connect screen's computer just arrived, which flares the field.
+  required final bool arrived,
   required final Widget Function({required bool handingOff}) builder,
 }) extends StatefulWidget {
   /// How long the hand-off takes, matching the field's settle.
@@ -48,8 +54,9 @@ class _FirstRunHandOffState() extends State<FirstRunHandOff> {
 
   @override
   Widget build(BuildContext context) {
+    final connect = widget.surface is SesoriHomeSurfaceConnectSetup;
     final firstRun = widget.surface is SesoriHomeSurfaceFirstRun;
-    final hostsField = firstRun || _handingOff;
+    final hostsField = connect || firstRun || _handingOff;
     return Stack(
       children: [
         // The field fades in and out with the first run; once settled it
@@ -60,9 +67,9 @@ class _FirstRunHandOffState() extends State<FirstRunHandOff> {
             child: hostsField
                 ? LayoutBuilder(
                     builder: (context, constraints) => PregoHaloField(
-                      arrived: false,
-                      settled: !firstRun,
-                      presenceAt: _presenceAt(context: context, height: constraints.maxHeight),
+                      arrived: connect && widget.arrived,
+                      settled: !connect && !firstRun,
+                      presenceAt: connect ? null : _presenceAt(context: context, height: constraints.maxHeight),
                     ),
                   )
                 : const SizedBox.shrink(),

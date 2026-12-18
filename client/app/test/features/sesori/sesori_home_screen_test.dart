@@ -628,6 +628,41 @@ void main() {
     expect(haptics, hasLength(1));
   });
 
+  testWidgets("the connect screen hands over to the first run on one field that never fades", (tester) async {
+    await launch(tester);
+    homeStates.add(
+      const SesoriHomeState.firstRun(
+        eligibleHarnesses: [
+          SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+        ],
+        setup: SesoriFirstRunSetup.idle(),
+      ),
+    );
+    await showConnectScreen(tester);
+    expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
+
+    /// How opaque the field is, through every fade above it.
+    double fieldOpacity() => tester
+        .widgetList<FadeTransition>(
+          find.ancestor(of: find.byType(PregoHaloField), matching: find.byType(FadeTransition)),
+        )
+        .fold(1, (opacity, fade) => opacity * fade.opacity.value);
+
+    await connectComputer(tester);
+    for (
+      var elapsed = Duration.zero;
+      elapsed < const Duration(seconds: 3);
+      elapsed += const Duration(milliseconds: 50)
+    ) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(PregoHaloField), findsOneWidget);
+      expect(fieldOpacity(), 1);
+    }
+    expect(find.byType(ConnectBridgeChecklist), findsNothing);
+    // The same field now carries the first run's ring light.
+    expect(tester.widget<PregoHaloField>(find.byType(PregoHaloField)).presenceAt, isNotNull);
+  });
+
   testWidgets("a first computer registered while still offline is no arrival", (tester) async {
     final haptics = recordHaptics(tester);
     await launch(tester);

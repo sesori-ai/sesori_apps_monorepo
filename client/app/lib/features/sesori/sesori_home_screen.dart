@@ -234,62 +234,50 @@ class const SesoriHomeView({
       resizeToAvoidBottomInset: false,
       body: FirstRunHandOff(
         surface: surface,
-        builder: ({required handingOff}) => Stack(
+        arrived: arrived,
+        builder: ({required handingOff}) => Column(
           children: [
-            // Halo's field behind the connect screen, status bar included.
-            Positioned.fill(
-              child: AnimatedSwitcher(
-                duration: fade,
-                child: surface is SesoriHomeSurfaceConnectSetup
-                    ? PregoHaloField(arrived: arrived, settled: false, presenceAt: null)
-                    : const SizedBox.shrink(),
+            // The setup checklist keeps only the status bar's inset, which its
+            // header sits below, unless the computer was refused.
+            if (bannerAbove)
+              SafeArea(
+                bottom: false,
+                // The animator stays mounted so a refusal grows in rather than jumping.
+                child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
               ),
-            ),
-            Column(
-              children: [
-                // The setup checklist keeps only the status bar's inset, which its
-                // header sits below, unless the computer was refused.
-                if (bannerAbove)
-                  SafeArea(
-                    bottom: false,
-                    // The animator stays mounted so a refusal grows in rather than jumping.
-                    child: _AnimatedBanner(show: surface is! SesoriHomeSurfaceConnectSetup || refused),
-                  ),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: handingOff ? FirstRunHandOff.duration : fade,
-                    // Set once per page as it arrives, so the first chat leaves as quickly as any other.
-                    reverseDuration: fade,
-                    switchInCurve: handingOff ? Curves.linear : Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      // The first chat waits for the field to settle into its colour.
-                      final opacity = handingOff && child.key == _chatKey
-                          ? FirstRunHandOff.chatOpacity(animation: animation)
-                          : animation;
-                      return FadeTransition(
-                        opacity: opacity,
-                        // A page not yet visible takes no taps.
-                        child: ListenableBuilder(
-                          listenable: opacity,
-                          builder: (_, child) => IgnorePointer(ignoring: opacity.value == 0, child: child),
-                          child: chatShaped(child)
-                              ? child
-                              : SlideTransition(
-                                  position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
-                                  // A page leaving for the chat keeps the inset the banner gave it, so it stays put.
-                                  child: Padding(
-                                    padding: EdgeInsets.only(top: bannerAbove ? 0 : statusBarInset),
-                                    child: child,
-                                  ),
-                                ),
-                        ),
-                      );
-                    },
-                    child: body,
-                  ),
-                ),
-              ],
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: handingOff ? FirstRunHandOff.duration : fade,
+                // Set once per page as it arrives, so the first chat leaves as quickly as any other.
+                reverseDuration: fade,
+                switchInCurve: handingOff ? Curves.linear : Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  // The first chat waits for the field to settle into its colour.
+                  final opacity = handingOff && child.key == _chatKey
+                      ? FirstRunHandOff.chatOpacity(animation: animation)
+                      : animation;
+                  return FadeTransition(
+                    opacity: opacity,
+                    // A page not yet visible takes no taps.
+                    child: ListenableBuilder(
+                      listenable: opacity,
+                      builder: (_, child) => IgnorePointer(ignoring: opacity.value == 0, child: child),
+                      child: chatShaped(child)
+                          ? child
+                          : SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                              // A page leaving for the chat keeps the inset the banner gave it, so it stays put.
+                              child: Padding(
+                                padding: EdgeInsets.only(top: bannerAbove ? 0 : statusBarInset),
+                                child: child,
+                              ),
+                            ),
+                    ),
+                  );
+                },
+                child: body,
+              ),
             ),
           ],
         ),
