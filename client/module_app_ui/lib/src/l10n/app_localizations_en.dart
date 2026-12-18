@@ -5732,15 +5732,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecretsNeverUsed => 'Never used';
 
   @override
-  String get settingsSecretsAlwaysAllowed => 'Always allowed';
+  String get settingsSecretsPermissionAlwaysAllow => 'Always allow';
+
+  @override
+  String get settingsSecretsPermissionAskEachRun => 'Ask each run';
+
+  @override
+  String settingsSecretsAlwaysAllowSwitch(String title) {
+    return 'Always allow runs with $title';
+  }
 
   @override
   String settingsSecretsActions(String title) {
     return 'Actions for $title';
   }
-
-  @override
-  String get settingsSecretsStopAlwaysAllowing => 'Stop always allowing';
 
   @override
   String get settingsSecretsRemove => 'Remove';

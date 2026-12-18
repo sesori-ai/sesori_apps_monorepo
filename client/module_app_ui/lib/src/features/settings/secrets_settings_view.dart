@@ -16,9 +16,9 @@ import "widgets/settings_window_page.dart";
 const double _contentTopPadding = 10.0;
 
 /// Settings › Secrets: the keys and logins the computer keeps for agents,
-/// grouped by how long it keeps them, each with a menu to stop always
-/// allowing it or remove it. Values never reach the app. Needs a
-/// [SecretsCubit] above it.
+/// grouped by how long it keeps them, each with its run permission, which
+/// the user switches right on the row, and a menu to remove it. Values never
+/// reach the app. Needs a [SecretsCubit] above it.
 class const SecretsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -77,7 +77,7 @@ class const SecretsSettingsView({super.key, required final SettingsPageChrome ch
                                 for (final (index, secret) in group.indexed)
                                   PregoGroupedRowPosition(
                                     isLast: index == group.length - 1,
-                                    child: _SecretRow(secret: secret, busy: pending.contains(secret.id)),
+                                    child: _SecretRow(secret: secret, pending: pending[secret.id]),
                                   ),
                               ],
                             ),
@@ -94,7 +94,12 @@ class const SecretsSettingsView({super.key, required final SettingsPageChrome ch
   }
 }
 
-class const _SecretRow({required final SesoriSecretSummary secret, required final bool busy}) extends StatelessWidget {
+class const _SecretRow({
+  required final SesoriSecretSummary secret,
+
+  /// The change on its way to the bridge; null when none is.
+  required final SecretChange? pending,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -130,7 +135,6 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
         children: [
           Flexible(child: Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
           if (formTag != null) PregoTag(label: formTag),
-          if (secret.alwaysAllowed) PregoTag(label: loc.settingsSecretsAlwaysAllowed),
         ],
       ),
       subtitle: Column(
@@ -139,55 +143,55 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
         children: [
           if (firstLine.isNotEmpty) Text(firstLine, style: detail),
           Text(
-            lastUsedAt == null
-                ? loc.settingsSecretsNeverUsed
-                : loc.settingsSecretsLastUsed(context.formatTimestamp(lastUsedAt)),
+            [
+              if (secret.alwaysAllowed)
+                loc.settingsSecretsPermissionAlwaysAllow
+              else
+                loc.settingsSecretsPermissionAskEachRun,
+              if (lastUsedAt == null)
+                loc.settingsSecretsNeverUsed
+              else
+                loc.settingsSecretsLastUsed(context.formatTimestamp(lastUsedAt)),
+            ].join(" · "),
             style: detail,
           ),
         ],
       ),
-      trailing: PregoAnchorMenu(
-        flat: true,
-        placement: PregoMenuPlacement.belowRightAligned,
-        menuWidth: 260,
-        entriesBuilder: () => [
-          if (secret.alwaysAllowed)
-            PregoMenuItem(
-              key: ValueKey("secret-stop-always-allowing-${secret.id}"),
-              title: loc.settingsSecretsStopAlwaysAllowing,
-              subtitle: null,
-              leadingIcon: TablerRegular.shield_off,
-              isSelected: false,
-              shortcutLabel: null,
-              onTap: () => unawaited(
-                _change(
-                  context: context,
-                  send: () => context.read<SecretsCubit>().stopAlwaysAllowing(secretId: secret.id),
-                ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: PregoSpacing.xs,
+        children: [
+          _PermissionSwitch(secret: secret, pending: pending),
+          PregoAnchorMenu(
+            flat: true,
+            placement: PregoMenuPlacement.belowRightAligned,
+            menuWidth: 260,
+            entriesBuilder: () => [
+              PregoMenuItem(
+                key: ValueKey("secret-remove-${secret.id}"),
+                title: loc.settingsSecretsRemove,
+                subtitle: null,
+                leadingIcon: TablerRegular.trash,
+                isSelected: false,
+                shortcutLabel: null,
+                isDestructive: true,
+                onTap: () => unawaited(_confirmRemove(context: context)),
               ),
+            ],
+            triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
+              key: ValueKey("secret-actions-${secret.id}"),
+              leadingIcon: TablerRegular.dots,
+              semanticLabel: loc.settingsSecretsActions(secret.title),
+              showsTooltip: true,
+              hierarchy: PregoButtonsSolidHierarchy.tertiary,
+              size: PregoButtonsSolidSize.sm,
+              // The spinner takes the button's place while the removal is on its
+              // way; the permission switch shows its own.
+              isLoading: pending == SecretChange.removal,
+              onPressed: pending == null ? openMenu : null,
             ),
-          PregoMenuItem(
-            key: ValueKey("secret-remove-${secret.id}"),
-            title: loc.settingsSecretsRemove,
-            subtitle: null,
-            leadingIcon: TablerRegular.trash,
-            isSelected: false,
-            shortcutLabel: null,
-            isDestructive: true,
-            onTap: () => unawaited(_confirmRemove(context: context)),
           ),
         ],
-        triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
-          key: ValueKey("secret-actions-${secret.id}"),
-          leadingIcon: TablerRegular.dots,
-          semanticLabel: loc.settingsSecretsActions(secret.title),
-          showsTooltip: true,
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          // The spinner takes the button's place while a change is on its way.
-          isLoading: busy,
-          onPressed: busy ? null : openMenu,
-        ),
       ),
     );
   }
@@ -208,21 +212,75 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
       ),
     );
     if (!(confirmed ?? false) || !context.mounted) return;
-    await _change(
+    await _sendChange(
       context: context,
       send: () => cubit.remove(secretId: secret.id),
     );
   }
+}
 
-  /// Sends a change, and says so when the computer could not be reached.
-  static Future<void> _change({required BuildContext context, required Future<bool> Function() send}) async {
-    final alerts = PregoPopupAlertPresenter.of(context);
-    final loc = context.loc;
-    if (await send()) return;
-    alerts.show(
-      title: loc.settingsSecretsChangeFailed,
-      content: const PregoPopupAlertContent(),
-      variant: PregoPopupAlertsNotificationsVariant.error,
+/// Sends a change, and says so when the computer could not be reached.
+Future<void> _sendChange({required BuildContext context, required Future<bool> Function() send}) async {
+  final alerts = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
+  if (await send()) return;
+  alerts.show(
+    title: loc.settingsSecretsChangeFailed,
+    content: const PregoPopupAlertContent(),
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  );
+}
+
+/// The secret's run permission: on for "Always allow", off for "Ask each
+/// run". Its whole hit area, at least [_minTarget] square, switches it. While
+/// the switch is on its way, a spinner takes its place; a failed one shows the
+/// permission as it was and says why.
+class const _PermissionSwitch({required final SesoriSecretSummary secret, required final SecretChange? pending})
+    extends StatelessWidget {
+  static const double _minTarget = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final switching = pending == SecretChange.permission;
+    final void Function()? toggle = pending == null
+        ? () => unawaited(
+            _sendChange(
+              context: context,
+              send: () => context.read<SecretsCubit>().setAlwaysAllowed(
+                secretId: secret.id,
+                alwaysAllowed: !secret.alwaysAllowed,
+              ),
+            ),
+          )
+        : null;
+    return MouseRegion(
+      cursor: toggle == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: toggle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: _minTarget, minHeight: _minTarget),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Kept in the layout while it switches, so the row doesn't move.
+              Opacity(
+                opacity: switching ? 0 : 1,
+                child: Semantics(
+                  label: context.loc.settingsSecretsAlwaysAllowSwitch(secret.title),
+                  child: PregoSwitch(
+                    key: ValueKey("secret-always-allow-${secret.id}"),
+                    value: secret.alwaysAllowed,
+                    onChanged: toggle == null ? null : (_) => toggle(),
+                  ),
+                ),
+              ),
+              if (switching)
+                PregoActivityIndicator(key: ValueKey("secret-permission-saving-${secret.id}"), color: null),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
