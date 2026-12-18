@@ -196,6 +196,17 @@ void main() {
     expect(repository.calls, ["providers", "providers", "providers", "create"]);
   });
 
+  test("session options for a folder OpenCode is still opening wait for its models", () async {
+    repository.providerLists.add(const PluginProvidersResult(providers: []));
+    final result = await service.getSessionOptions(projectId: directory);
+    final options = switch (result) {
+      PluginSessionOptionsDiscoveryObserved(:final options) => options,
+      _ => fail("expected observed options"),
+    };
+    expect(options.providers.providers.single.models, isNotEmpty);
+    expect(repository.calls.where((call) => call == "providers"), hasLength(2));
+  });
+
   test("variant-only selection uses the effective native model; omission makes no catalog queries", () async {
     await service.sendPrompt(
       sessionId: root.id,
@@ -532,6 +543,12 @@ class WritableRepository() implements OpenCodeV2Repository {
   Future<void> switchModel({required String sessionId, required PluginAgentModel model}) async {
     calls.add("model");
     selectedModel = model;
+  }
+
+  @override
+  Future<List<PluginAgent>> getAgents({required String directory}) async {
+    calls.add("agents");
+    return [];
   }
 
   @override
