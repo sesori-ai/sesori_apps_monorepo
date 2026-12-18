@@ -18,7 +18,7 @@ class const PregoTag({
   required final String label,
 
   /// The colour of an accent tag; null for the plain, tertiary one.
-  final Color? accent,
+  required final Color? accent,
 }) extends StatelessWidget {
   /// How strongly an accent tag's fill and border show its colour.
   static const double _accentFillAlpha = 0.12;

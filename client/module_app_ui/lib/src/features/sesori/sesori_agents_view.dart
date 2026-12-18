@@ -177,7 +177,7 @@ class const _AgentRows({
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (agent.label case final label?) PregoTag(label: label),
+                    if (agent.label case final label?) PregoTag(label: label, accent: null),
                     const Icon(TablerRegular.chevron_right),
                   ],
                 ),

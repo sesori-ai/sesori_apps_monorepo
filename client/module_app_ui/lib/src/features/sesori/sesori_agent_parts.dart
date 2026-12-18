@@ -88,6 +88,7 @@ class const SesoriDutySubtitle({super.key, required final String text, required 
                   PregoTag(
                     icon: TablerRegular.folder,
                     label: hostPathBasename(path: project),
+                    accent: null,
                   ),
               ],
             ),

@@ -132,6 +132,7 @@ class const InvocationCardContent({
           PregoTag(
             icon: source.icon,
             label: source.label(loc: loc),
+            accent: null,
           ),
           const SizedBox(height: PregoSpacing.md),
           Text(

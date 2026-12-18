@@ -136,7 +136,7 @@ class const AgentMessageSheetBody({
                   children: [
                     if (message.sentAt case final sentAt?)
                       Text(context.formatMessageTimestamp(sentAt), style: metaStyle),
-                    if (message.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
+                    if (message.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview, accent: null),
                   ],
                 ),
               ),
@@ -204,7 +204,8 @@ class const AgentMessageSheetBody({
                               ),
                               style: metaStyle,
                             ),
-                            if (reply.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
+                            if (reply.isPreview)
+                              PregoTag(key: previewKey, label: loc.agentMessagePreview, accent: null),
                           ],
                         ),
                         _MessageBody(message: reply, onTapLink: onTapLink, onOpenAgent: onOpenAgent),

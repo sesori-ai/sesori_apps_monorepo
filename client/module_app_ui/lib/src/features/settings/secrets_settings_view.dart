@@ -130,18 +130,32 @@ class const _SecretRow({
       iconDot: null,
       key: ValueKey("secret-${secret.id}"),
       icon: icon,
-      title: Row(
+      // The tags follow the name, and move together onto the next line when
+      // they don't fit beside it, so the name never shrinks for them. With
+      // very large text they wrap among themselves too.
+      title: Wrap(
         spacing: PregoSpacing.sm,
+        runSpacing: PregoSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Flexible(child: Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          if (formTag != null) PregoTag(label: formTag),
-          // Asking each time is the default, so only the exception is tagged.
-          if (secret.alwaysAllowed)
-            PregoTag(
-              key: ValueKey("secret-always-allowed-${secret.id}"),
-              icon: TablerRegular.shield_check,
-              label: loc.settingsSecretsAlwaysAllowedTag,
-              accent: prego.colors.textDonePrimary,
+          Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (formTag != null || secret.alwaysAllowed)
+            Wrap(
+              key: ValueKey("secret-tags-${secret.id}"),
+              spacing: PregoSpacing.sm,
+              runSpacing: PregoSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (formTag != null) PregoTag(label: formTag, accent: null),
+                // Asking each time is the default, so only the exception is tagged.
+                if (secret.alwaysAllowed)
+                  PregoTag(
+                    key: ValueKey("secret-always-allowed-${secret.id}"),
+                    icon: TablerRegular.shield_check,
+                    label: loc.settingsSecretsAlwaysAllowedTag,
+                    accent: prego.colors.textDonePrimary,
+                  ),
+              ],
             ),
         ],
       ),

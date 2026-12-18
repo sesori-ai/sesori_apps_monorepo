@@ -125,7 +125,7 @@ class const _ApprovalTags({required final SesoriInboxTodo todo, required final S
       children: [
         _PriorityTag(priority: todo.priority),
         const SizedBox(width: PregoSpacing.sm),
-        PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag),
+        PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
         if (from.isNotEmpty)
           Flexible(
             child: Padding(

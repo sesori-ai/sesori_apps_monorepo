@@ -98,7 +98,7 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
             case (final icon, final label)) ...[
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: PregoTag(icon: icon, label: label),
+            child: PregoTag(icon: icon, label: label, accent: null),
           ),
           const SizedBox(height: PregoSpacing.md),
         ],

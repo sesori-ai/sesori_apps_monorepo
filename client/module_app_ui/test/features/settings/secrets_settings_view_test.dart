@@ -1,4 +1,6 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart" show RenderParagraph;
+import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -263,6 +265,56 @@ void main() {
     final actions = tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-actions-s1")));
     expect(actions.isLoading, isTrue);
     expect(actions.onPressed, isNull);
+  });
+
+  group("with the real font on a narrow phone and large text", () {
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    for (final (width, scale) in [(360.0, 1.3), (390.0, 2.0)]) {
+      testWidgets("at ${width.toInt()} pt and ${(scale * 100).toInt()}% the tags wrap below a whole name", (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(width * 3, 2400);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        when(() => cubit.state).thenReturn(
+          SecretsReady(secrets: [_login.copyWith(alwaysAllowed: true)], pending: const {}),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildPregoThemeData(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: BlocProvider<SecretsCubit>.value(
+              value: cubit,
+              child: SecretsSettingsView(
+                chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final title = find.text("Staging login");
+        final paragraph = tester.renderObject<RenderParagraph>(title);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.width, greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)));
+        final tags = tester.getRect(find.byKey(const ValueKey("secret-tags-s2")));
+        expect(tags.top, greaterThanOrEqualTo(tester.getRect(title).bottom));
+        expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsOneWidget);
+      });
+    }
   });
 
   testWidgets("no secrets shows the empty state", (tester) async {

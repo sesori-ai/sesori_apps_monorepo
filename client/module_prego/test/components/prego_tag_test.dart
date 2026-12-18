@@ -12,7 +12,7 @@ Widget _harness(Widget child) {
 void main() {
   testWidgets("PregoTag renders its label and optional icon", (tester) async {
     await tester.pumpWidget(
-      _harness(const PregoTag(icon: TablerSolid.brand_github, label: "GitHub")),
+      _harness(const PregoTag(icon: TablerSolid.brand_github, label: "GitHub", accent: null)),
     );
 
     expect(find.text("GitHub"), findsOneWidget);
@@ -20,7 +20,7 @@ void main() {
   });
 
   testWidgets("PregoTag renders label-only without an icon slot", (tester) async {
-    await tester.pumpWidget(_harness(const PregoTag(label: "Email")));
+    await tester.pumpWidget(_harness(const PregoTag(label: "Email", accent: null)));
 
     expect(find.text("Email"), findsOneWidget);
     expect(find.byType(Icon), findsNothing);
