@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -63,12 +64,14 @@ Future<_Calls> _open(
   List<HarnessAccountSummary> accounts = const [_work],
   Size screen = const Size(390, 844),
   Future<AgentAccountSwitchOutcome> Function()? accountOutcome,
+  Future<bool> Function({required AgentModel model})? modelOutcome,
 }) async {
   tester.view
     ..physicalSize = screen * 3
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final calls = _Calls();
+  final writes = SesoriAiWrites();
   await tester.pumpWidget(
     MaterialApp(
       theme: buildPregoThemeData(brightness: Brightness.light),
@@ -94,14 +97,16 @@ Future<_Calls> _open(
                         return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
                       },
                       accountsOf: ({required pluginId}) => pluginId == "claude" ? accounts : const [],
-                      setModel: ({required model}) async {
+                      setModel: ({required model}) {
                         calls.models.add(model);
-                        return true;
+                        return modelOutcome?.call(model: model) ?? Future.value(true);
                       },
                       setAccount: ({required accountId}) {
                         calls.accounts.add(accountId);
                         return accountOutcome?.call() ?? Future.value(AgentAccountSwitchOutcome.done);
                       },
+                      // One queue for the agent however often the sheet opens.
+                      writes: writes,
                       switchHarness: canSwitch
                           ? ({required pluginId, required model, required accountId}) {
                               calls.switches.add((pluginId: pluginId, model: model, accountId: accountId));
@@ -573,5 +578,63 @@ void main() {
     saves[1].complete(AgentAccountSwitchOutcome.done);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
     expect((selected(computer), pending(computer)), (true, false));
+  });
+
+  testWidgets("a pick after closing and reopening the sheet lands after the one before", (tester) async {
+    final writes = <String, Completer<bool>>{};
+    String? stored;
+    final calls = await _open(
+      tester,
+      loadModels: ({required pluginId}) async => [
+        ProviderInfo(
+          id: "openai",
+          name: "openai",
+          defaultModelID: "gpt-astra",
+          models: {
+            for (final (id, name) in [("gpt-astra", "GPT-6.3 Astra"), ("gpt-mini", "GPT-6.3 Mini")])
+              id: ProviderModel(
+                id: id,
+                providerID: "openai",
+                name: name,
+                variants: const ["low", "high"],
+                defaultVariant: "low",
+                family: id,
+                fastMode: null,
+                releaseDate: null,
+              ),
+          },
+        ),
+      ],
+      // The computer keeps the last model it took, in the order writes land.
+      modelOutcome: ({required model}) async {
+        final saved = await (writes[model.modelID] = Completer<bool>()).future;
+        if (saved) stored = model.modelID;
+        return saved;
+      },
+    );
+
+    // A level pick saves and closes the sheet while its write is held.
+    await tester.tap(find.text("Low"));
+    await tester.pumpAndSettle();
+    expect(find.text("Sesori's AI"), findsNothing);
+
+    // Reopened, another model picked.
+    await tester.tap(find.text("open"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("GPT-6.3 Mini"));
+    await tester.pumpAndSettle();
+
+    // Answer in the reverse order: Mini's write first, where it was sent, then Astra's.
+    writes["gpt-mini"]?.complete(true);
+    await tester.pumpAndSettle();
+    writes["gpt-astra"]?.complete(true);
+    await tester.pumpAndSettle();
+    if (writes["gpt-mini"] case final write? when !write.isCompleted) write.complete(true);
+    await tester.pumpAndSettle();
+
+    expect([for (final model in calls.models) model.modelID], ["gpt-astra", "gpt-mini"]);
+    expect(stored, "gpt-mini");
+    final shown = tester.element(find.byType(ModelPicker)).read<SesoriAiCubit>().state.model;
+    expect(shown?.modelID, "gpt-mini");
   });
 }

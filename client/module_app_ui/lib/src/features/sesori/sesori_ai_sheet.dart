@@ -20,6 +20,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
         SesoriAiRefusal,
         SesoriAiSwitchEnded,
         SesoriAiSwitchRefused,
+        SesoriAiWrites,
         SesoriHarnessSwitch;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -40,7 +41,9 @@ import "sesori_first_run_view.dart";
 /// switch does, and its button hands the harness, model, effort and account
 /// to [switchHarness] in one go. [switchHarness] is null when the computer's
 /// Sesori cannot switch it; a tap on another harness then says so. [busy] says
-/// a turn is running, which a switch stops.
+/// a turn is running, which a switch stops. [writes] is the agent's or
+/// Sesori's queue from [SesoriAiWriteService], which keeps writes in pick
+/// order across sheets.
 Future<void> showSesoriAiSheet({
   required BuildContext context,
   required String name,
@@ -52,6 +55,7 @@ Future<void> showSesoriAiSheet({
   required Future<bool> Function({required AgentModel model}) setModel,
   required Future<AgentAccountSwitchOutcome> Function({required String? accountId}) setAccount,
   required SesoriHarnessSwitch? switchHarness,
+  required SesoriAiWrites writes,
 }) => showPregoModal<void>(
   context: context,
   title: context.loc.sesoriAiTitle(name),
@@ -68,6 +72,7 @@ Future<void> showSesoriAiSheet({
       setModel: setModel,
       setAccount: setAccount,
       switchHarness: switchHarness,
+      writes: writes,
     ),
     child: _SesoriAiSheet(name: name, harnesses: harnesses, busy: busy, accountsOf: accountsOf),
   ),

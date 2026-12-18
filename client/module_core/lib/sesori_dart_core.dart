@@ -425,6 +425,7 @@ export "src/services/question_page_source.dart";
 export "src/services/registered_bridges_service.dart";
 export "src/services/selected_computer_service.dart";
 export "src/services/sesori_agents_service.dart";
+export "src/services/sesori_ai_write_service.dart";
 export "src/services/sesori_funnel_analytics_service.dart";
 export "src/services/sesori_profile_service.dart";
 export "src/services/session_abort_service.dart";

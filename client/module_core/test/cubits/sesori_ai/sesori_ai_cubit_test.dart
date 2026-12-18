@@ -65,8 +65,13 @@ class _Fixture() {
   bool holdAccounts = false;
   Completer<List<ProviderInfo>?>? pendingClaude;
 
-  SesoriAiCubit build({bool canSwitch = true}) => SesoriAiCubit(
-    current: (pluginId: "codex", model: _model("a"), accountId: null),
+  /// The agent's write queue, shared by every cubit this fixture builds, as
+  /// the service shares it across sheets.
+  final SesoriAiWrites writes = SesoriAiWrites();
+
+  SesoriAiCubit build({bool canSwitch = true, AgentModel? model}) => SesoriAiCubit(
+    current: (pluginId: "codex", model: model ?? _model("a"), accountId: null),
+    writes: writes,
     harnesses: _harnesses,
     loadModels: ({required pluginId}) {
       loaded.add(pluginId);
@@ -374,5 +379,60 @@ void main() {
 
     expect((cubit.state.accountId, cubit.state.accountPending), (null, false));
     await cubit.close();
+  });
+
+  test("a pick after closing and reopening the sheet still lands after the one before", () async {
+    final fixture = _Fixture();
+    // A level pick saves and closes the sheet while its write is held.
+    final first = fixture.build();
+    await _settle();
+    first.pickModel(providerID: "openai", modelID: "b", variant: null);
+    await first.close();
+
+    // Reopened on what the agent ran on, and picked again.
+    final second = fixture.build();
+    await _settle();
+    second.pickModel(providerID: "openai", modelID: "c", variant: null);
+    await _settle();
+
+    // Answer in the reverse order: c's write first, where it was sent, then b's.
+    fixture.pendingSaves[_model("c")]?.complete(true);
+    await _settle();
+    fixture.pendingSaves[_model("b")]?.complete(true);
+    await _settle();
+    if (fixture.pendingSaves[_model("c")] case final save? when !save.isCompleted) save.complete(true);
+    await _settle();
+
+    expect(fixture.saves, [_model("b"), _model("c")]);
+    expect(fixture.stored, _model("c"));
+    expect(second.state.model, _model("c"));
+    await second.close();
+  });
+
+  test("the reviewer's case: A at low held, sheet closed, C at high saved first, then A lands: C/high stays", () async {
+    final fixture = _Fixture();
+    final first = fixture.build();
+    await _settle();
+    first.pickModel(providerID: "openai", modelID: "a", variant: "low");
+    await first.close();
+
+    final second = fixture.build();
+    await _settle();
+    second.pickModel(providerID: "openai", modelID: "c", variant: "high");
+    await _settle();
+
+    // C first, where it was sent, then the earlier A/low; both succeed.
+    final aLow = _model("a", variant: "low");
+    final cHigh = _model("c");
+    fixture.pendingSaves[cHigh]?.complete(true);
+    await _settle();
+    fixture.pendingSaves[aLow]?.complete(true);
+    await _settle();
+    if (fixture.pendingSaves[cHigh] case final save? when !save.isCompleted) save.complete(true);
+    await _settle();
+
+    expect(fixture.stored, cHigh);
+    expect(second.state.model, cHigh);
+    await second.close();
   });
 }
