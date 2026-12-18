@@ -164,10 +164,49 @@ void main() {
 
     final refreshing = cubit.refresh();
     expect(await cubit.remove(secretId: "s1"), isTrue);
+    // The stale read runs again, and the bridge no longer lists the secret.
+    when(() => api.list()).thenAnswer((_) async => ApiResponse.success(const SesoriSecretList(secrets: [_login])));
     staleList.complete(ApiResponse.success(const SesoriSecretList(secrets: [_token, _login])));
     await refreshing;
 
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
+  });
+
+  test("a reload after an unconfirmed change still lands when another row's change succeeds meanwhile", () async {
+    final staleList = Completer<ApiResponse<SesoriSecretList>>();
+    when(
+      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+    ).thenAnswer((_) async {
+      // The bridge applied it, then the reply was lost; the reload is slow.
+      when(() => api.list()).thenAnswer((_) => staleList.future);
+      return ApiResponse.error(ApiError.generic());
+    });
+    when(
+      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s1", alwaysAllowed: false)),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    final cubit = await create();
+
+    final unconfirmed = cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true);
+    await pumpEventQueue();
+    expect(await cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: false), isTrue);
+    when(() => api.list()).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriSecretList(secrets: [_token.copyWith(alwaysAllowed: false), _login.copyWith(alwaysAllowed: true)]),
+      ),
+    );
+    staleList.complete(
+      ApiResponse.success(SesoriSecretList(secrets: [_token, _login.copyWith(alwaysAllowed: true)])),
+    );
+    expect(await unconfirmed, isFalse);
+
+    expect(
+      cubit.state,
+      isA<SecretsReady>().having(
+        (s) => s.secrets,
+        "secrets",
+        [_token.copyWith(alwaysAllowed: false), _login.copyWith(alwaysAllowed: true)],
+      ),
+    );
   });
 
   test("a refresh during a removal keeps the row locked until the removal answers", () async {
