@@ -88,6 +88,7 @@ const Set<String> sesoriToolNames = {
   "update_todo",
   "update_work_item",
   "watch_pr",
+  "withdraw_secret_run",
   "withdraw_todo",
 };
 

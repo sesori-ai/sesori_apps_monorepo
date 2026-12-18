@@ -234,7 +234,10 @@ class _FakeInbox() implements InboxService {
   Future<void> announceApproval({required Todo todo, required String pushTitle}) async {}
 
   @override
-  Future<void> withdrawApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
+  Future<bool> withdrawApproval({required String todoId, required String reason}) async {
+    withdrawn.add(todoId);
+    return true;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

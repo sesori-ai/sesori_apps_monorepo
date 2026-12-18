@@ -183,7 +183,8 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
   or deny this.", so an app without the Approval card can't settle it by Done. Its outcome reaches Sesori and the
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
-  secret, the user removing the secret or the agent's `forget_secret` withdraws it. Its details never hold the secret.
+  secret, the user removing the secret, the agent's `forget_secret` or its `withdraw_secret_run` withdraws it. Its
+  details never hold the secret.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
   received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds

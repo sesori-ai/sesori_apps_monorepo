@@ -22,7 +22,8 @@ enum SecretTool({
         "SESORI_PASSWORD for a login. Never print or save it. Ask for a secret only with a secret question on a "
         "question page, never in chat, a text question or a To-do. Returns at once: the user approves the run first "
         "unless they always allow that secret, and Sesori then messages this session with the exit code and output, "
-        "the secret hidden in it, or with their denial. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
+        "the secret hidden in it, or with their denial. A run waiting for approval has a run id; withdraw it with "
+        "withdraw_secret_run if you no longer need it. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
         "Sesori and its agents only.",
     inputSchema: {
       "type": "object",
@@ -53,6 +54,22 @@ enum SecretTool({
         "secret_id": {"type": "string"},
       },
       "required": ["secret_id"],
+      "additionalProperties": false,
+    },
+  ),
+  withdrawSecretRun(
+    wireName: "withdraw_secret_run",
+    readOnly: false,
+    description:
+        "Withdraw a run_with_secret request of yours that still waits for the user's approval, by the run id "
+        "run_with_secret gave, so its approval To-do leaves their inbox. Use it for a run you no longer need or "
+        "asked for twice. A run that already started, ended or was answered can't be withdrawn.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "run_id": {"type": "string", "description": "The run id run_with_secret gave."},
+      },
+      "required": ["run_id"],
       "additionalProperties": false,
     },
   );

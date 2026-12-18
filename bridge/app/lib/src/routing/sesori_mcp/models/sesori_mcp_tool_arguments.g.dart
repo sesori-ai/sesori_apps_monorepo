@@ -895,3 +895,12 @@ _ForgetSecretArguments _$ForgetSecretArgumentsFromJson(Map json) =>
       );
       return val;
     }, fieldKeyMap: const {'secretId': 'secret_id'});
+
+_WithdrawSecretRunArguments _$WithdrawSecretRunArgumentsFromJson(Map json) =>
+    $checkedCreate('_WithdrawSecretRunArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['run_id']);
+      final val = _WithdrawSecretRunArguments(
+        runId: $checkedConvert('run_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'runId': 'run_id'});

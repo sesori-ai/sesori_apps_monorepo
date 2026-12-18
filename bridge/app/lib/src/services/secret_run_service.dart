@@ -19,7 +19,8 @@ import "secret_run_text_builder.dart";
 import "secret_service.dart";
 import "session_notice_service.dart";
 
-/// Why a run_with_secret or forget_secret call was refused.
+/// Why a run_with_secret, forget_secret or withdraw_secret_run call was
+/// refused.
 enum SecretRunRefusal() {
   /// Only Sesori's orchestrators and agents use secrets.
   notSesori,
@@ -38,6 +39,11 @@ enum SecretRunRefusal() {
 
   /// Only the user removes a persistent secret, in Settings › Secrets.
   persistentSecret,
+
+  /// No run of that id is waiting for the user's approval in the calling
+  /// session: it started, ended, was answered or withdrawn, or is another
+  /// session's.
+  notWaitingRun,
 }
 
 class const SecretRunRefusedException({required final SecretRunRefusal reason}) implements Exception;
@@ -48,13 +54,14 @@ class const SecretRunRefusedException({required final SecretRunRefusal reason}) 
 class const SecretStoreLockedException({required final String secretTitle}) implements Exception;
 
 /// How a run_with_secret call went on.
-enum SecretRunStart() {
-  /// The secret is always allowed, so the command runs now.
-  started,
+sealed class const SecretRunStart();
 
-  /// The user was asked to approve the run.
-  waiting,
-}
+/// The secret is always allowed, so the command runs now.
+final class const SecretRunStarted() extends SecretRunStart;
+
+/// The user was asked to approve the run [runId], its approval To-do's id,
+/// which withdraw_secret_run takes while it waits.
+final class const SecretRunWaiting({required final String runId}) extends SecretRunStart;
 
 /// Runs commands with a secret for the sessions that received it, once the
 /// user approves each run or always allows the secret. Each run's result,
@@ -157,7 +164,7 @@ class SecretRunService({
     if (secret.alwaysAllowed) {
       Log.i("Running an always-allowed command with secret $secretId for session ${caller.sessionId}");
       unawaited(_start(run: run));
-      return SecretRunStart.started;
+      return const SecretRunStarted();
     }
     final todo = await _inbox.fileApproval(
       asker: asker,
@@ -176,7 +183,7 @@ class SecretRunService({
     );
     _waiting[todo.id] = run;
     await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
-    return SecretRunStart.waiting;
+    return SecretRunWaiting(runId: todo.id);
   }
 
   /// The user's [decision] on the secret run approval To-do [todoId]: its
@@ -224,7 +231,7 @@ class SecretRunService({
     await _secrets.delete(id: secretId);
     Log.i("Session ${caller.sessionId} forgot secret $secretId");
     return await _withdrawWaiting(
-      secretId: secretId,
+      runIds: _waitingRunIds(secretId: secretId),
       reason: "The agent forgot the secret.",
       sessionReason:
           "another session forgot the secret before the user answered. Ask the user for it again if you "
@@ -233,11 +240,30 @@ class SecretRunService({
     );
   }
 
+  /// Withdraws the run [runId] the calling session asked for while it still
+  /// waits for the user's approval, so its To-do leaves the inbox. The
+  /// caller learns it from its tool result.
+  Future<void> withdraw({required SesoriToolCaller caller, required String runId}) async {
+    if (_waiting[runId]?.sessionId != caller.sessionId) {
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
+    }
+    final withdrawn = await _withdrawWaiting(
+      runIds: [runId],
+      reason: "The agent withdrew the request.",
+      // Unused: only the caller's own run is withdrawn.
+      sessionReason: "the agent withdrew the request.",
+      callerSessionId: caller.sessionId,
+    );
+    // The user's answer settled the To-do first; it goes on as answered.
+    if (withdrawn == 0) throw const SecretRunRefusedException(reason: SecretRunRefusal.notWaitingRun);
+    Log.i("Session ${caller.sessionId} withdrew secret run $runId");
+  }
+
   /// The secret [secretId] expired: its waiting runs are withdrawn and their
   /// sessions told.
   Future<void> secretExpired({required String secretId}) async {
     await _withdrawWaiting(
-      secretId: secretId,
+      runIds: _waitingRunIds(secretId: secretId),
       reason: "The secret expired.",
       sessionReason: "the secret expired before the user answered. Ask the user for it again if you still need it.",
       callerSessionId: null,
@@ -260,7 +286,7 @@ class SecretRunService({
     await _secrets.delete(id: secretId);
     Log.i("The user removed secret $secretId");
     await _withdrawWaiting(
-      secretId: secretId,
+      runIds: _waitingRunIds(secretId: secretId),
       reason: "The user removed the secret.",
       sessionReason: "the user removed the secret before answering. Ask the user for it again if you still need it.",
       callerSessionId: null,
@@ -301,21 +327,29 @@ class SecretRunService({
     }
   }
 
-  /// Withdraws the runs of [secretId] still waiting and tells their sessions,
-  /// except [callerSessionId], which learns it from its tool result.
+  /// The ids of the runs of [secretId] still waiting for the user.
+  List<String> _waitingRunIds({required String secretId}) => [
+    for (final MapEntry(:key, :value) in _waiting.entries)
+      if (value.secretId == secretId) key,
+  ];
+
+  /// Withdraws the waiting runs [runIds] and tells their sessions, except
+  /// [callerSessionId], which learns it from its tool result. Returns how
+  /// many it withdrew. A run leaves [_waiting] only once its To-do's guarded
+  /// withdrawal wrote: one the user's answer settled first stays for
+  /// [approvalAnswered], and a failed write throws with the run still
+  /// waiting.
   Future<int> _withdrawWaiting({
-    required String secretId,
+    required List<String> runIds,
     required String reason,
     required String sessionReason,
     required String? callerSessionId,
   }) async {
-    final ids = [
-      for (final MapEntry(:key, :value) in _waiting.entries)
-        if (value.secretId == secretId) key,
-    ];
-    for (final id in ids) {
+    var withdrawn = 0;
+    for (final id in runIds) {
+      if (!await _inbox.withdrawApproval(todoId: id, reason: reason)) continue;
+      withdrawn++;
       final run = _waiting.remove(id);
-      await _inbox.withdrawApproval(todoId: id, reason: reason);
       if (run != null && run.sessionId != callerSessionId) {
         _notify(
           sessionId: run.sessionId,
@@ -327,7 +361,7 @@ class SecretRunService({
         );
       }
     }
-    return ids.length;
+    return withdrawn;
   }
 
   /// The name of the agent that asked for [secret]: the agent among its
