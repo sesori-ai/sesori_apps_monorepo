@@ -125,7 +125,7 @@ Otherwise, they compare the whole batch against that attempt (or the nearest rel
 Mobile, desktop, shared, bridge and release-automation changes qualify for the shared cycle, including store uploads;
 unrelated documentation does not. Exact paths live in `.github/scripts/check_internal_release.sh`.
 
-Before version validation, store queries, or builds, the workflow moves the lightweight `internal-release-attempt` tag to the chosen SHA. A failure or cancellation therefore cannot cause hourly retries of that commit. A later relevant change allows another attempt; the marker is not a release and creates no GitHub release object. If recording the marker fails, no build starts.
+Before version validation, store queries, or builds, the workflow moves the lightweight `internal-release-attempt` tag to the chosen SHA. A failed step therefore stops hourly retries of that commit. An attempt whose failed jobs were all cancelled or never got a runner (no started step, in any re-run attempt) is retried by the next scheduled run, up to 3 failed runs per commit. A later relevant change allows another attempt; the marker is not a release and creates no GitHub release object. If recording the marker fails, no build starts.
 
 An eligible run uploads mobile apps to TestFlight / Play internal and builds all six bridge archives with
 `X.Y.Z-internal.<N>` baked in. Only after all core products succeed, it pushes a `v<X.Y.Z>-internal.<N>` tag
@@ -157,7 +157,7 @@ For an immediate build or a retry after fixing credentials/store issues, open **
 
 Cloud Scheduler provides hourly release opportunities with bounded delivery retries, not a strict store quota:
 delayed runs and manual uploads still count against each store's limits. Re-running the Scheduler job is an automatic
-dispatch, so it does not retry an already-attempted build; use GitHub's manual path above for that.
+dispatch, so it retries an already-attempted build only after a runner-only failure, within the 3-run cap; use GitHub's manual path above otherwise.
 
 ### 3. Submit to production
 

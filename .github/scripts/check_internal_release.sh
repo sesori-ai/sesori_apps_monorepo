@@ -33,7 +33,8 @@ if [[ "$AUTOMATIC" == true ]]; then
   BASELINE=$(git for-each-ref --format='%(objectname)' "refs/tags/${ATTEMPT_TAG}")
   if [[ "$BASELINE" == "$GITHUB_SHA" ]]; then
     # A failed attempt whose jobs only lost their runners (cancelled, or never
-    # started a step) is retried; one with a failed step is final.
+    # started a step) is retried; one with a failed step, in any re-run
+    # attempt of that run (filter=all), is final.
     # ponytail: at most 3 automatic attempts per commit, so a commit stuck on
     # runners stops retrying; Run workflow still retries by hand.
     MAX_ATTEMPTS=3
@@ -45,7 +46,7 @@ if [[ "$AUTOMATIC" == true ]]; then
       skip_release "Commit ${GITHUB_SHA} was already attempted (${ATTEMPTS} failed runs). Use Run workflow to retry manually."
     fi
     for RUN_ID in $FAILED_RUNS; do
-      FAILED_STEPS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+      FAILED_STEPS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?filter=all&per_page=100" \
         | jq -r '.jobs[].steps[]? | select(.conclusion == "failure") | .name')
       if [[ -n "$FAILED_STEPS" ]]; then
         skip_release "Commit ${GITHUB_SHA} was already attempted and run ${RUN_ID} had a failed step. Use Run workflow to retry manually."

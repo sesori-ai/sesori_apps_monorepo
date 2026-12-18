@@ -168,6 +168,14 @@ class InternalReleaseGateTest(unittest.TestCase):
         self.assertEqual(output, "should_release=false\n")
         self.assertIn("3 failed runs", summary)
 
+    def test_failed_step_in_an_earlier_rerun_attempt_blocks_a_runner_retry(self) -> None:
+        self.run_gate()
+        # One run: attempt 1 failed a real step, its re-run (attempt 2) only lost runners.
+        self.prior_runs(jobs_per_run=[[{**FAILED_STEP, "run_attempt": 1}, {**LOST_RUNNER, "run_attempt": 2}]])
+        output, _ = self.run_gate()
+        self.assertEqual(output, "should_release=false\n")
+        self.assertIn("filter=all", self.gh_calls()[-1])
+
     def test_any_earlier_failed_step_blocks_a_runner_retry(self) -> None:
         self.run_gate()
         self.prior_runs(jobs_per_run=[[FAILED_STEP], [LOST_RUNNER]])
