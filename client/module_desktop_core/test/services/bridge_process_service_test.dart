@@ -22,6 +22,7 @@ void main() {
     late _FakeBridgeExecutablePathResolver executablePathResolver;
     late DateTime now;
     late List<String> warnings;
+    late _RecordingFailureReporter failureReporter;
     late BridgeProcessService service;
 
     setUp(() {
@@ -34,6 +35,7 @@ void main() {
       executablePathResolver = _FakeBridgeExecutablePathResolver(path: "/repo/bridge");
       now = DateTime.utc(2026, 8, 28);
       warnings = <String>[];
+      failureReporter = _RecordingFailureReporter();
       service = BridgeProcessService.forTesting(
         repository: repository,
         logTracker: logTracker,
@@ -41,6 +43,7 @@ void main() {
         controlChannelServer: controlServer,
         authSession: authSession,
         executablePathResolver: executablePathResolver,
+        failureReporter: failureReporter,
         crashBackoffDelays: const <Duration>[Duration(hours: 1)],
         stableRuntime: const Duration(minutes: 5),
         now: () => now,
@@ -64,6 +67,7 @@ void main() {
         controlChannelServer: controlServer,
         authSession: authSession,
         executablePathResolver: executablePathResolver,
+        failureReporter: failureReporter,
         crashBackoffDelays: crashBackoffDelays,
         stableRuntime: stableRuntime,
         now: () => now,
@@ -195,6 +199,37 @@ void main() {
             .having((state) => state.crashCount, "crashCount", 1)
             .having((state) => state.delay, "delay", const Duration(hours: 1)),
       );
+    });
+
+    test("an unexpected crash exit sends one non-fatal report with the type and frames", () async {
+      logTracker.crashTrace = const BridgeCrashTrace(
+        type: "FormatException",
+        frames: <String>["#0      main (package:bridge/main.dart:1:1)"],
+      );
+      authSession.state = _authenticatedState;
+      await service.start();
+
+      repository.emitExit(exitCode: 255, expected: false);
+      await pumpEventQueue();
+
+      expect(failureReporter.calls, hasLength(1));
+      final _RecordedFailure failure = failureReporter.calls.single;
+      expect(failure.error, isA<BridgeCrash>().having((crash) => crash.type, "type", "FormatException"));
+      expect(failure.fatal, isFalse);
+      expect(failure.stackTrace.toString(), "#0      main (package:bridge/main.dart:1:1)");
+    });
+
+    test("a requested stop never sends a crash report, even when it ends in a force kill", () async {
+      logTracker.crashTrace = const BridgeCrashTrace(type: "FormatException", frames: <String>[]);
+      authSession.state = _authenticatedState;
+      await service.start();
+
+      // The repository marks every requested stop or restart as expected,
+      // including one that had to force-kill the helper.
+      repository.emitExit(exitCode: -9, expected: true);
+      await pumpEventQueue();
+
+      expect(failureReporter.calls, isEmpty);
     });
 
     test("environment resolution failure is cleaned up and permits retry", () async {
@@ -738,6 +773,7 @@ void main() {
       controlChannelServer: server,
       authSession: authSession,
       executablePathResolver: _FakeBridgeExecutablePathResolver(path: "/repo/bridge"),
+      failureReporter: _RecordingFailureReporter(),
       crashBackoffDelays: const <Duration>[Duration(hours: 1)],
       stableRuntime: const Duration(minutes: 5),
       now: DateTime.now,
@@ -952,6 +988,10 @@ class _FakeBridgeProcessLogTracker() implements BridgeProcessLogTracker {
   Stream<List<int>>? attachedStderr;
   Object? attachError;
   void Function()? onAttach;
+  BridgeCrashTrace? crashTrace;
+
+  @override
+  Future<BridgeCrashTrace?> takeCrashTrace() async => crashTrace;
 
   @override
   Future<void> attach({required Stream<List<int>> stdout, required Stream<List<int>> stderr}) async {
@@ -1059,4 +1099,32 @@ class _FakeAuthTokenProvider() implements AuthTokenProvider {
     Duration minTtl = const Duration(seconds: 30),
     bool forceRefresh = false,
   }) async => "fresh-token";
+}
+
+class _RecordedFailure({
+  required final Object error,
+  required final StackTrace stackTrace,
+  required final bool fatal,
+});
+
+class _RecordingFailureReporter() implements FailureReporter {
+  final List<_RecordedFailure> calls = <_RecordedFailure>[];
+
+  @override
+  Future<void> recordFailure({
+    required Object error,
+    required StackTrace stackTrace,
+    required String uniqueIdentifier,
+    required bool fatal,
+    required String? reason,
+    required Iterable<Object> information,
+  }) async {
+    calls.add(_RecordedFailure(error: error, stackTrace: stackTrace, fatal: fatal));
+  }
+
+  @override
+  void log({required String message}) {}
+
+  @override
+  void setGlobalKey({required String key, required Object value}) {}
 }

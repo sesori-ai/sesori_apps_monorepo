@@ -100,6 +100,7 @@ import 'package:sesori_desktop_core/src/trackers/bridge_status_tracker.dart'
     as _i227;
 import 'package:sesori_desktop_core/src/trackers/desktop_logout_tracker.dart'
     as _i786;
+import 'package:sesori_shared/sesori_shared.dart' as _i553;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -280,12 +281,6 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i175.ControlCommandService>(
-      () => _i175.ControlCommandService(
-        repository: gh<_i171.ControlCommandRepository>(),
-        promptTracker: gh<_i686.BridgePromptTracker>(),
-      ),
-    );
     gh.lazySingleton<_i765.BridgeProcessService>(
       () => _i765.BridgeProcessService(
         repository: gh<_i209.BridgeProcessRepository>(),
@@ -294,8 +289,15 @@ extension GetItInjectableX on _i174.GetIt {
         controlChannelServer: gh<_i464.ControlChannelServer>(),
         authSession: gh<_i948.AuthSession>(),
         executablePathResolver: gh<_i962.BridgeExecutablePathResolver>(),
+        failureReporter: gh<_i553.FailureReporter>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i175.ControlCommandService>(
+      () => _i175.ControlCommandService(
+        repository: gh<_i171.ControlCommandRepository>(),
+        promptTracker: gh<_i686.BridgePromptTracker>(),
+      ),
     );
     gh.lazySingleton<_i21.ControlMessageDispatcher>(
       () => _i21.ControlMessageDispatcher(

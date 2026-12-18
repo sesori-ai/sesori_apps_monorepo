@@ -32,6 +32,7 @@ export "src/cubits/last_sign_in_provider/last_sign_in_provider_cubit.dart";
 export "src/cubits/local_bridge_startup/local_bridge_startup_cubit.dart";
 export "src/cubits/local_bridge_startup/local_bridge_startup_state.dart";
 export "src/di/injection.dart";
+export "src/foundation/bridge_crash_trace.dart";
 export "src/foundation/bridge_process_desired_state.dart";
 export "src/foundation/control_channel_server.dart";
 export "src/foundation/desktop_attention_preference.dart";

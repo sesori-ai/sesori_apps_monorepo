@@ -4,8 +4,9 @@ import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show BridgeSupervisedExitCode;
+import "package:sesori_shared/sesori_shared.dart" show BridgeSupervisedExitCode, FailureReporter;
 
+import "../foundation/bridge_crash_trace.dart";
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/control_channel_server.dart";
 import "../foundation/platform/bridge_executable_path_resolver.dart";
@@ -57,6 +58,7 @@ class BridgeProcessService.forTesting({
   required final ControlChannelServer _controlChannelServer,
   required final AuthSession _authSession,
   required final BridgeExecutablePathResolver _executablePathResolver,
+  required final FailureReporter _failureReporter,
   required final List<Duration> _crashBackoffDelays,
   required final Duration _stableRuntime,
   required final DateTime Function() _now,
@@ -69,6 +71,7 @@ class BridgeProcessService.forTesting({
     required ControlChannelServer controlChannelServer,
     required AuthSession authSession,
     required BridgeExecutablePathResolver executablePathResolver,
+    required FailureReporter failureReporter,
   }) : this.forTesting(
          repository: repository,
          logTracker: logTracker,
@@ -76,6 +79,7 @@ class BridgeProcessService.forTesting({
          controlChannelServer: controlChannelServer,
          authSession: authSession,
          executablePathResolver: executablePathResolver,
+         failureReporter: failureReporter,
          crashBackoffDelays: defaultCrashBackoffDelays,
          stableRuntime: defaultStableRuntime,
          now: DateTime.now,
@@ -452,6 +456,9 @@ class BridgeProcessService.forTesting({
   }
 
   void _beginExitCleanup({required BridgeProcessExit? exit}) {
+    if (exit != null && !exit.expected && BridgeSupervisedExitCode.fromCode(code: exit.exitCode) == null) {
+      unawaited(_reportCrash(exitCode: exit.exitCode));
+    }
     if (state is BridgeProcessStarting) {
       _startupExitClaim = exit?.expected ?? false
           ? _BridgeStartupExitClaim.expected
@@ -495,6 +502,26 @@ class BridgeProcessService.forTesting({
       generation: generation,
       authenticationGenerationAtSpawn: authenticationGenerationAtSpawn,
     );
+  }
+
+  /// Sends the crash's exception type and stack frames as a non-fatal report.
+  /// The exception message stays in the local log only: it can hold
+  /// secret-derived text.
+  Future<void> _reportCrash({required int exitCode}) async {
+    try {
+      final BridgeCrashTrace? trace = await _logTracker.takeCrashTrace();
+      if (trace == null) return;
+      await _failureReporter.recordFailure(
+        error: BridgeCrash(type: trace.type),
+        stackTrace: trace.stackTrace,
+        uniqueIdentifier: "bridge_crash:${trace.type}:${trace.frames.firstOrNull ?? ""}",
+        fatal: false,
+        reason: "Bridge process exited unexpectedly with code $exitCode",
+        information: const <Object>[],
+      );
+    } on Object catch (error, stackTrace) {
+      _reportWarning(message: "Failed to report a bridge crash", error: error, stackTrace: stackTrace);
+    }
   }
 
   Future<void> _stopControlServerAfterExit() async {
