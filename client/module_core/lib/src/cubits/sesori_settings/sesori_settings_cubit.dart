@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -15,6 +16,7 @@ import "../../services/bridge_settings_service.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -97,12 +99,16 @@ class SesoriSettingsCubit({
     await (_loadAi(), _loadCheckIns(), _loadAgents()).wait;
   }
 
-  /// Whether Sesori's turn runs now, which a harness switch stops.
-  bool get orchestratorBusy => switch (_profile?.orchestrator) {
-    final orchestrator? =>
-      _sseEventTracker.currentSessionActivity.activityOf(sessionId: orchestrator.sessionId) is! SesoriAgentIdle,
-    null => false,
-  };
+  /// Whether Sesori's turn runs, which a harness switch stops, now and as it
+  /// changes.
+  ValueStream<bool> orchestratorBusy() {
+    final sessionId = _profile?.orchestrator?.sessionId;
+    bool busyIn(Map<String, Map<String, SessionActivityInfo>> activity) =>
+        sessionId != null && activity.activityOf(sessionId: sessionId) is! SesoriAgentIdle;
+    return _sseEventTracker.sessionActivity
+        .map(busyIn)
+        .shareValueSeeded(busyIn(_sseEventTracker.currentSessionActivity));
+  }
 
   /// The models the harness [pluginId] offers in Sesori's project, as the
   /// composer's picker lists them, or null when they cannot load.

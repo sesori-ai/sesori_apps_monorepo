@@ -125,7 +125,7 @@ void _tapAi({required BuildContext context, required SesoriSettingsAi ai}) {
           name: loc.settingsAppName,
           harnesses: harnesses,
           current: (pluginId: current.pluginId, model: current.model, accountId: current.accountId),
-          busy: cubit.orchestratorBusy,
+          busy: cubit.orchestratorBusy(),
           loadModels: cubit.loadModels,
           accountsOf: ({required pluginId}) => current.accounts[pluginId] ?? const [],
           setModel: cubit.setModel,

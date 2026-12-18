@@ -147,7 +147,7 @@ void main() {
   });
 
   testWidgets("Sesori's AI row reads what Sesori runs on and opens its AI sheet", (tester) async {
-    when(() => cubit.orchestratorBusy).thenReturn(false);
+    when(() => cubit.orchestratorBusy()).thenAnswer((_) => BehaviorSubject.seeded(false));
     when(() => cubit.loadModels(pluginId: any(named: "pluginId"))).thenAnswer((_) async => const []);
     await pump(
       tester: tester,
