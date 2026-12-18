@@ -718,6 +718,55 @@ void main() {
       expect(await queue.writeModel(pluginId: "codex", model: _model("b")), isTrue);
     });
 
+    test("the reviewer's case: a slower older read never lands over a newer one, unless the newer failed", () async {
+      final reads = <Completer<SesoriAiRead?>>[];
+      final queue = SesoriAiWrites(
+        read: () => (reads..add(Completer())).last.future,
+        setModel: ({required model}) async => true,
+        setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+        move: ({required pluginId, required model, required accountId}) async => moved,
+      );
+      const codexWork = (sessionId: "codex-session", pluginId: "codex", model: null, accountId: "work");
+      const claudeWork = (sessionId: "claude-session", pluginId: "claude", model: null, accountId: "claude-work");
+
+      // The first read hangs; a reconnect's read lands first.
+      final first = queue.reload();
+      final second = queue.reload();
+      reads[1].complete(claudeWork);
+      await second;
+      reads[0].complete(codexWork);
+      await first;
+      expect(queue.shown?.current, (pluginId: "claude", model: null, accountId: "claude-work"));
+
+      // A newer read that fails lets the older one through.
+      final older = queue.reload();
+      final newer = queue.reload();
+      reads[3].complete(null);
+      await newer;
+      reads[2].complete(codexWork);
+      await older;
+      expect(queue.shown?.current, (pluginId: "codex", model: null, accountId: "work"));
+    });
+
+    test("the reviewer's case: a model the bridge reports while an account write runs stays", () async {
+      final account = Completer<AgentAccountSwitchOutcome>();
+      final queue = SesoriAiWrites(
+        read: () async => (sessionId: "s", pluginId: "codex", model: _model("a"), accountId: null),
+        setModel: ({required model}) async => true,
+        setAccount: ({required accountId}) => account.future,
+        move: ({required pluginId, required model, required accountId}) async => moved,
+      );
+      await queue.reload();
+
+      final written = queue.writeAccount(pluginId: "codex", accountId: "work");
+      await _settle();
+      queue.modelChanged(sessionId: "s", model: _model("b"));
+      account.complete(AgentAccountSwitchOutcome.done);
+      expect(await written, AgentAccountSwitchOutcome.done);
+
+      expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: "work"));
+    });
+
     test("a read begun before a pick or a change never lands over it", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(

@@ -158,6 +158,11 @@ class SesoriAiWrites({
   /// lands over it.
   int _changes = 0;
 
+  /// The reads begun so far, and the newest one that landed, so a slower
+  /// older read never lands over a newer one.
+  int _readsBegun = 0;
+  int _readLanded = 0;
+
   /// The writes not yet answered; while [_running], the first one runs.
   final List<_Op> _ops = [];
   bool _running = false;
@@ -180,9 +185,11 @@ class SesoriAiWrites({
   Stream<SesoriAgentSummary> get moved => _moved.stream;
 
   /// Reads what the agent runs on from the bridge. Nothing changes when a
-  /// pick or a change came after the read began, or a write still waits.
+  /// pick or a change came after the read began, a write still waits, or a
+  /// read begun later already landed.
   Future<void> reload() async {
     final changes = _changes;
+    final begun = ++_readsBegun;
     final SesoriAiRead? read;
     try {
       read = await _read();
@@ -190,7 +197,8 @@ class SesoriAiWrites({
       logw("Could not read what an agent runs on", error, stackTrace);
       return;
     }
-    if (read == null || changes != _changes || _ops.isNotEmpty) return;
+    if (read == null || changes != _changes || _ops.isNotEmpty || begun < _readLanded) return;
+    _readLanded = begun;
     _sessionId = read.sessionId;
     _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
     _changed();
@@ -303,18 +311,22 @@ class SesoriAiWrites({
     switch (op) {
       case _ModelOp(:final model, :final done):
         final saved = await _setModel(model: model);
-        if (saved) {
+        // Only the model changes, on what the agent runs on now: a change
+        // the bridge reported meanwhile stays.
+        if (_stored case final latest? when saved) {
           _changes++;
-          _stored = (pluginId: stored.pluginId, model: model, accountId: stored.accountId);
+          _stored = (pluginId: latest.pluginId, model: model, accountId: latest.accountId);
         }
         return () => done.complete(followed() ? null : saved);
       case _AccountOp(:final accountId, :final done):
         // Back to the account it runs on, after a failed write: nothing to do.
         if (accountId == stored.accountId) return op.drop;
         final outcome = await _setAccount(accountId: accountId);
-        if (outcome == AgentAccountSwitchOutcome.done) {
+        // Only the account changes, on what the agent runs on now: a model
+        // the bridge reported meanwhile stays.
+        if (_stored case final latest? when outcome == AgentAccountSwitchOutcome.done) {
           _changes++;
-          _stored = (pluginId: stored.pluginId, model: stored.model, accountId: accountId);
+          _stored = (pluginId: latest.pluginId, model: latest.model, accountId: accountId);
         }
         return () => done.complete(followed() ? null : outcome);
       case _MoveOp(:final to, :final done):
