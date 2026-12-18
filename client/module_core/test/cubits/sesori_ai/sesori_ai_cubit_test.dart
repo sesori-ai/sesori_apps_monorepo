@@ -53,6 +53,9 @@ class _Fixture() {
   final List<AgentModel> saves = [];
   final List<({String pluginId, AgentModel? model, String? accountId})> switches = [];
   final Map<AgentModel, Completer<bool>> pendingSaves = {};
+
+  /// The model the computer runs on after the writes that landed.
+  AgentModel? stored = _model("a");
   Completer<AgentHarnessSwitchOutcome>? pendingSwitch;
 
   /// Account saves in the order asked; while [holdAccounts], each waits for
@@ -71,9 +74,12 @@ class _Fixture() {
       if (pluginId == "claude" && pending != null) return pending.future;
       return Future.value(_catalogs[pluginId]);
     },
-    setModel: ({required model}) {
+    setModel: ({required model}) async {
       saves.add(model);
-      return (pendingSaves[model] = Completer<bool>()).future;
+      final saved = await (pendingSaves[model] = Completer<bool>()).future;
+      // The computer keeps the last model it took, in the order writes land.
+      if (saved) stored = model;
+      return saved;
     },
     setAccount: ({required accountId}) {
       accountSaves.add(accountId);
@@ -105,45 +111,92 @@ void main() {
     await cubit.close();
   });
 
-  /// Picks b then c from a, answers them in [order] with [answers], and
-  /// returns the model the sheet ends on.
-  Future<AgentModel?> pickTwice({
-    required List<String> order,
-    required Map<String, bool> answers,
-    String? whileWaiting,
-  }) async {
+  /// Picks b then c from a and answers each write as it is made, b's with
+  /// [b] and c's with [c]; returns what the sheet shows and the computer
+  /// stores.
+  Future<(AgentModel?, AgentModel?)> pickTwice({required bool b, required bool c}) async {
     final fixture = _Fixture();
     final cubit = fixture.build();
     await _settle();
     cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
     cubit.pickModel(providerID: "openai", modelID: "c", variant: null);
-    for (final (index, id) in order.indexed) {
-      fixture.pendingSaves[_model(id)]?.complete(answers[id] ?? false);
-      await _settle();
-      if (index == 0 && whileWaiting != null) {
-        expect(cubit.state.model, _model(whileWaiting), reason: "a pick still waiting stays shown");
-      }
-    }
-    final model = cubit.state.model;
+    expect(fixture.saves, [_model("b")], reason: "one write at a time");
+    expect(cubit.state.model, _model("c"), reason: "the newest pick shows while it waits");
+    fixture.pendingSaves[_model("b")]?.complete(b);
+    await _settle();
+    expect(cubit.state.model, _model("c"), reason: "a newer pick still waits");
+    fixture.pendingSaves[_model("c")]?.complete(c);
+    await _settle();
+    final result = (cubit.state.model, fixture.stored);
     await cubit.close();
-    return model;
+    return result;
   }
 
-  test("two failed picks fall back to the model before them, whatever order they fail in", () async {
-    expect(await pickTwice(order: ["b", "c"], answers: {}, whileWaiting: "c"), _model("a"));
-    expect(await pickTwice(order: ["c", "b"], answers: {}, whileWaiting: "a"), _model("a"));
+  test("two picks write one at a time and the sheet ends on what the computer stores", () async {
+    expect(await pickTwice(b: false, c: false), (_model("a"), _model("a")));
+    expect(await pickTwice(b: true, c: false), (_model("b"), _model("b")));
+    expect(await pickTwice(b: false, c: true), (_model("c"), _model("c")));
+    expect(await pickTwice(b: true, c: true), (_model("c"), _model("c")));
   });
 
-  test("a failed pick falls back to an older pick the computer took, whatever order they answer in", () async {
-    // b saved, then c failed.
-    expect(await pickTwice(order: ["b", "c"], answers: {"b": true}, whileWaiting: "c"), _model("b"));
-    // c failed while b still waited, then b saved: b, not a.
-    expect(await pickTwice(order: ["c", "b"], answers: {"b": true}, whileWaiting: "a"), _model("b"));
+  test("a later pick's write can't land before an earlier one's: the computer and the sheet end on it", () async {
+    final fixture = _Fixture();
+    final cubit = fixture.build();
+    await _settle();
+
+    cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
+    final c = cubit.pickModel(providerID: "openai", modelID: "c", variant: null);
+    // Answer in the reverse order: c's write first, where it was sent, then b's.
+    fixture.pendingSaves[_model("c")]?.complete(true);
+    await _settle();
+    fixture.pendingSaves[_model("b")]?.complete(true);
+    await _settle();
+    if (fixture.pendingSaves[_model("c")] case final save? when !save.isCompleted) save.complete(true);
+    await _settle();
+
+    expect(fixture.saves, [_model("b"), _model("c")]);
+    expect(fixture.stored, _model("c"));
+    expect(cubit.state.model, _model("c"));
+    expect(await switch (c) {
+      SesoriAiModelPicked(:final saved?) => saved,
+      _ => Future.value(false),
+    }, isTrue);
+    await cubit.close();
   });
 
-  test("a saved newest pick stays, whatever the older one answers", () async {
-    expect(await pickTwice(order: ["b", "c"], answers: {"c": true}), _model("c"));
-    expect(await pickTwice(order: ["c", "b"], answers: {"b": true, "c": true}), _model("c"));
+  test("model and account writes share one queue", () async {
+    final fixture = _Fixture()..holdAccounts = true;
+    final cubit = fixture.build();
+    await _settle();
+
+    cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
+    final account = cubit.pickAccount(accountId: "work");
+    await _settle();
+    expect(fixture.saves, [_model("b")]);
+    expect(fixture.accountSaves, isEmpty, reason: "the account waits for the model's write");
+    fixture.pendingSaves[_model("b")]?.complete(true);
+    await _settle();
+    expect(fixture.accountSaves, ["work"]);
+    fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.done);
+    expect(await account, isA<SesoriAiAccountApplied>());
+    expect((cubit.state.model, cubit.state.accountId, cubit.state.accountPending), (_model("b"), "work", false));
+    await cubit.close();
+  });
+
+  test("writes still land after the sheet closes", () async {
+    final fixture = _Fixture();
+    final cubit = fixture.build();
+    await _settle();
+
+    cubit.pickModel(providerID: "openai", modelID: "b", variant: null);
+    cubit.pickModel(providerID: "openai", modelID: "c", variant: null);
+    await cubit.close();
+    fixture.pendingSaves[_model("b")]?.complete(true);
+    await _settle();
+    fixture.pendingSaves[_model("c")]?.complete(true);
+    await _settle();
+
+    expect(fixture.stored, _model("c"));
   });
 
   test("a failed pick after a saved one falls back to the saved one", () async {
@@ -265,21 +318,23 @@ void main() {
 
     // On the computer's login: Work, then back to the computer's login and
     // on to Personal before Work's save answers.
-    final first = cubit.pickAccount(accountId: "work");
+    final work = cubit.pickAccount(accountId: "work");
     await _settle();
-    expect(await cubit.pickAccount(accountId: null), isA<SesoriAiAccountKept>());
-    expect(await cubit.pickAccount(accountId: "personal"), isA<SesoriAiAccountKept>());
+    final computer = cubit.pickAccount(accountId: null);
+    final personal = cubit.pickAccount(accountId: "personal");
+    expect(await computer, isA<SesoriAiAccountKept>(), reason: "replaced before it was written");
     expect((cubit.state.accountId, cubit.state.accountPending), ("personal", true));
     expect(fixture.accountSaves, ["work"], reason: "one save at a time");
 
     fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.done);
     await _settle();
     expect(fixture.accountSaves, ["work", "personal"], reason: "the newest pick, not the one it replaced");
+    expect(await work, isA<SesoriAiAccountKept>(), reason: "a newer pick answers instead");
     expect((cubit.state.accountId, cubit.state.accountPending), ("personal", true));
 
     fixture.pendingAccounts[1].complete(AgentAccountSwitchOutcome.done);
     expect(
-      await first,
+      await personal,
       isA<SesoriAiAccountApplied>()
           .having((it) => it.accountId, "accountId", "personal")
           .having((it) => it.outcome, "outcome", AgentAccountSwitchOutcome.done),
@@ -293,14 +348,15 @@ void main() {
     final cubit = fixture.build();
     await _settle();
 
-    final first = cubit.pickAccount(accountId: "work");
+    final work = cubit.pickAccount(accountId: "work");
     await _settle();
-    await cubit.pickAccount(accountId: null);
+    final computer = cubit.pickAccount(accountId: null);
     fixture.pendingAccounts[0].complete(AgentAccountSwitchOutcome.done);
     await _settle();
     expect(fixture.accountSaves, ["work", null]);
     fixture.pendingAccounts[1].complete(AgentAccountSwitchOutcome.done);
-    await first;
+    expect(await work, isA<SesoriAiAccountKept>());
+    expect(await computer, isA<SesoriAiAccountApplied>());
 
     expect((cubit.state.accountId, cubit.state.accountPending), (null, false));
     await cubit.close();

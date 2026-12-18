@@ -42,25 +42,20 @@ class SesoriAiCubit({
 }) extends Cubit<SesoriAiState> {
   static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
 
-  /// The newest pick the computer took, by pick order: the model it runs on.
-  /// Starts as the model it ran on when the sheet opened, numbered 0.
-  late ({int save, AgentModel? model}) _confirmed;
-
-  /// Counts model saves; picks are numbered in the order they were made.
-  int _modelSaves = 0;
+  /// The model on the current harness the computer runs on.
+  late AgentModel? _confirmedModel;
 
   /// The account on the current harness the computer runs on.
   late String? _confirmedAccountId;
 
-  /// An account save is in flight; picks meanwhile queue behind it.
-  bool _savingAccount = false;
+  /// The sheet's writes run one at a time, so the newest pick of each field
+  /// is also the last the computer stores: a pick made while a write runs
+  /// waits here, replacing an older one of its field.
+  ({AgentModel model, Completer<bool> saved})? _queuedModel;
+  ({String? accountId, Completer<SesoriAiAccountPick> answer})? _queuedAccount;
 
-  /// The newest account picked while a save ran, saved when it ends.
-  ({String? accountId})? _queuedAccount;
-
-  /// Whether the newest pick has had its answer. Until then the selection
-  /// shows that pick; afterwards, what the computer took.
-  bool _newestAnswered = true;
+  /// A write is in flight.
+  bool _writing = false;
 
   this
     : super(
@@ -76,7 +71,7 @@ class SesoriAiCubit({
           switching: false,
         ),
       ) {
-    _confirmed = (save: 0, model: current.model);
+    _confirmedModel = current.model;
     _confirmedAccountId = current.accountId;
     unawaited(_load(pluginId: current.pluginId));
   }
@@ -160,55 +155,68 @@ class SesoriAiCubit({
       return SesoriAiModelPicked(model: picked, saved: null);
     }
     emit(state.copyWith(model: picked));
-    return SesoriAiModelPicked(
-      model: picked,
-      saved: _saveModel(model: picked),
-    );
+    final saved = Completer<bool>();
+    // A pick that waited and was replaced had nothing go wrong.
+    _queuedModel?.saved.complete(true);
+    _queuedModel = (model: picked, saved: saved);
+    unawaited(_write());
+    return SesoriAiModelPicked(model: picked, saved: saved.future);
   }
 
-  Future<bool> _saveModel({required AgentModel model}) async {
-    final save = ++_modelSaves;
-    _newestAnswered = false;
-    final saved = await _setModel(model: model);
-    if (saved && save > _confirmed.save) _confirmed = (save: save, model: model);
-    if (save == _modelSaves) _newestAnswered = true;
-    // Answers can arrive in any order. While a newer pick waits, it stays
-    // shown; once the newest has its answer, the sheet shows the newest pick
-    // the computer took, even when an older one is confirmed after a newer
-    // one failed.
-    if (!isClosed && _newestAnswered) emit(state.copyWith(model: _confirmed.model));
-    return saved;
-  }
-
-  /// Applies an account on the current harness at once, or keeps it for the
-  /// switch on another.
-  Future<SesoriAiAccountPick> pickAccount({required String? accountId}) async {
-    if (state.switching) return const SesoriAiAccountRefused(refusal: SesoriAiRefusal.switching);
+  /// Applies an account on the current harness, after any write in flight,
+  /// or keeps it for the switch on another.
+  Future<SesoriAiAccountPick> pickAccount({required String? accountId}) {
+    if (state.switching) return Future.value(const SesoriAiAccountRefused(refusal: SesoriAiRefusal.switching));
     if (state.onOther) {
       emit(state.copyWith(targetAccountId: accountId));
-      return const SesoriAiAccountKept();
+      return Future.value(const SesoriAiAccountKept());
     }
-    if (accountId == state.accountId) return const SesoriAiAccountKept();
+    if (accountId == state.accountId) return Future.value(const SesoriAiAccountKept());
     emit(state.copyWith(accountId: accountId, accountPending: true));
-    if (_savingAccount) {
-      // One save at a time: the newest pick waits, replacing an older one.
-      _queuedAccount = (accountId: accountId);
-      return const SesoriAiAccountKept();
-    }
-    _savingAccount = true;
-    var saving = accountId;
-    AgentAccountSwitchOutcome outcome;
+    final answer = Completer<SesoriAiAccountPick>();
+    _queuedAccount?.answer.complete(const SesoriAiAccountKept());
+    _queuedAccount = (accountId: accountId, answer: answer);
+    unawaited(_write());
+    return answer.future;
+  }
+
+  /// Drains the waiting writes one at a time. It goes on after the sheet
+  /// closes, since a level pick closes it; only the display then stops. A
+  /// write answers only when no newer pick of its field waits, and once a
+  /// field has none, the sheet shows what the computer took.
+  Future<void> _write() async {
+    if (_writing) return;
+    _writing = true;
     while (true) {
-      outcome = await _setAccount(accountId: saving);
-      if (outcome == AgentAccountSwitchOutcome.done) _confirmedAccountId = saving;
-      final queued = _queuedAccount;
-      _queuedAccount = null;
-      if (queued == null || queued.accountId == _confirmedAccountId) break;
-      saving = queued.accountId;
+      if (_queuedModel case final pick?) {
+        _queuedModel = null;
+        final saved = await _setModel(model: pick.model);
+        if (saved) _confirmedModel = pick.model;
+        final replaced = _queuedModel != null;
+        pick.saved.complete(replaced || saved);
+        if (!replaced && !isClosed) emit(state.copyWith(model: _confirmedModel));
+      } else if (_queuedAccount case final pick?) {
+        _queuedAccount = null;
+        // Back to the account it runs on, after a failed write: nothing to do.
+        if (pick.accountId == _confirmedAccountId) {
+          pick.answer.complete(const SesoriAiAccountKept());
+        } else {
+          final outcome = await _setAccount(accountId: pick.accountId);
+          if (outcome == AgentAccountSwitchOutcome.done) _confirmedAccountId = pick.accountId;
+          pick.answer.complete(
+            _queuedAccount != null
+                ? const SesoriAiAccountKept()
+                : SesoriAiAccountApplied(accountId: pick.accountId, outcome: outcome),
+          );
+        }
+        if (_queuedAccount == null && !isClosed) {
+          emit(state.copyWith(accountId: _confirmedAccountId, accountPending: false));
+        }
+      } else {
+        break;
+      }
     }
-    _savingAccount = false;
-    if (!isClosed) emit(state.copyWith(accountId: _confirmedAccountId, accountPending: false));
-    return SesoriAiAccountApplied(accountId: saving, outcome: outcome);
+    _writing = false;
   }
 
   /// Moves to the picked harness with its model, effort and account. One
