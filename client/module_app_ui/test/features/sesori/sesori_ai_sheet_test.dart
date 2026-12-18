@@ -60,6 +60,7 @@ Future<_Calls> _open(
   bool canSwitch = true,
   Future<AgentHarnessSwitchOutcome> Function() switchOutcome = _done,
   Future<List<ProviderInfo>?> Function({required String pluginId})? loadModels,
+  List<HarnessAccountSummary> accounts = const [_work],
 }) async {
   // A phone's height, so the sheet's footer is on screen.
   tester.view
@@ -91,7 +92,7 @@ Future<_Calls> _open(
                         calls.loaded.add(pluginId);
                         return loadModels?.call(pluginId: pluginId) ?? Future.value(_providers[pluginId]);
                       },
-                      accountsOf: ({required pluginId}) => pluginId == "claude" ? const [_work] : const [],
+                      accountsOf: ({required pluginId}) => pluginId == "claude" ? accounts : const [],
                       setModel: ({required model}) async {
                         calls.models.add(model);
                         return true;
@@ -170,7 +171,8 @@ void main() {
     // The level pick keeps the sheet open on another harness: the switch commits.
     expect(find.text("Sesori's AI"), findsOneWidget);
 
-    await tester.tap(find.text("Switch to Claude Code"));
+    expect(find.text("Switch to Claude Code"), findsOneWidget);
+    await tester.tap(_switchButton);
     await tester.pumpAndSettle();
 
     expect(calls.switches, [
@@ -253,15 +255,30 @@ void main() {
     final calls = await _open(tester, switchOutcome: () => pending.future);
     await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
     await tester.pumpAndSettle();
+    // Two taps before a frame: one move.
+    await tester.tap(_switchButton);
     await tester.tap(_switchButton);
     await tester.pump();
+    expect(calls.switches, hasLength(1));
+    expect(find.text("Still switching. Wait for it to finish."), findsWidgets);
+    // The spinner never settles; the toast's time runs out.
+    await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+    await tester.pump(const Duration(seconds: 1));
 
+    // The spinning button answers too, as does another harness.
+    await tester.tap(_switchButton);
+    await tester.pump();
+    expect(find.text("Still switching. Wait for it to finish."), findsWidgets);
+    // The spinner never settles; the toast's time runs out.
+    await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key("sesori-ai-harness-codex")));
     await tester.pump();
-    expect(find.text("Still switching. Wait for it to finish."), findsOneWidget);
+    expect(find.text("Still switching. Wait for it to finish."), findsWidgets);
 
     pending.complete(AgentHarnessSwitchOutcome.done);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    expect(calls.switches, hasLength(1));
     expect(calls.models, isEmpty);
   });
 
@@ -300,7 +317,7 @@ void main() {
     final catalog = Completer<List<ProviderInfo>?>();
     final calls = await _open(
       tester,
-      loadModels: ({required pluginId}) async => pluginId == "claude" ? catalog.future : _providers[pluginId],
+      loadModels: ({required pluginId}) => pluginId == "claude" ? catalog.future : Future.value(_providers[pluginId]),
     );
     await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
     // The footer grows in; the spinner keeps the sheet from settling.
@@ -325,5 +342,73 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  testWidgets("accounts that share a label show their emails and each picks its own", (tester) async {
+    final calls = await _open(
+      tester,
+      current: (pluginId: "claude", model: null, accountId: null),
+      accounts: const [
+        HarnessAccountSummary(id: "work-a", label: "Work", email: "a@example.com"),
+        HarnessAccountSummary(id: "work-b", label: "Work", email: "b@example.com"),
+      ],
+    );
+    expect(find.text("a@example.com"), findsOneWidget);
+    expect(find.text("b@example.com"), findsOneWidget);
+
+    for (final id in ["work-b", "work-a"]) {
+      await tester.ensureVisible(find.byKey(Key("sesori-ai-account-$id")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key("sesori-ai-account-$id")));
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    }
+
+    expect(calls.accounts, ["work-b", "work-a"]);
+  });
+
+  testWidgets("every model is one tap away when the list shows one per family", (tester) async {
+    ProviderModel gpt({required String id, required String name, required String released}) => ProviderModel(
+      id: id,
+      providerID: "openai",
+      name: name,
+      variants: const ["low", "high"],
+      defaultVariant: "low",
+      family: "gpt",
+      fastMode: null,
+      releaseDate: DateTime.parse(released),
+    );
+    await _open(
+      tester,
+      loadModels: ({required pluginId}) async => [
+        ProviderInfo(
+          id: "openai",
+          name: "openai",
+          defaultModelID: "gpt-astra",
+          models: {
+            "gpt-astra": gpt(id: "gpt-astra", name: "GPT-6.3 Astra", released: "2026-11-01"),
+            "gpt-old": gpt(id: "gpt-old", name: "GPT-6.2", released: "2026-01-01"),
+          },
+        ),
+      ],
+    );
+    expect(find.text("GPT-6.2"), findsNothing);
+
+    expect(find.text("All 2 models"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-ai-every-model")));
+    await tester.pumpAndSettle();
+
+    expect(find.text("GPT-6.2"), findsOneWidget);
+    expect(find.text("All 2 models"), findsNothing);
+  });
+
+  testWidgets("a tap near a chip's edge picks it", (tester) async {
+    final calls = await _open(tester);
+    final chip = find.byKey(const Key("sesori-ai-harness-claude"));
+    expect(tester.getSize(chip).height, greaterThanOrEqualTo(44));
+
+    await tester.tapAt(tester.getCenter(chip) - const Offset(0, 21));
+    await tester.pumpAndSettle();
+
+    expect(calls.loaded, ["codex", "claude"]);
   });
 }

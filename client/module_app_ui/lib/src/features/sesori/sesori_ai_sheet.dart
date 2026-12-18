@@ -1,13 +1,25 @@
 import "dart:async";
 
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart"
     show
         AgentAccountSwitchOutcome,
         AgentHarnessSwitchOutcome,
-        ModelPickerSection,
-        ModelPickerSectionBuilder,
-        SessionSelectionCalculator;
+        SesoriAiAccountApplied,
+        SesoriAiAccountKept,
+        SesoriAiAccountRefused,
+        SesoriAiCatalogFailed,
+        SesoriAiCatalogLoaded,
+        SesoriAiCatalogLoading,
+        SesoriAiCubit,
+        SesoriAiCurrent,
+        SesoriAiModelPicked,
+        SesoriAiModelRefused,
+        SesoriAiRefusal,
+        SesoriAiSwitchEnded,
+        SesoriAiSwitchRefused,
+        SesoriHarnessSwitch;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/interactions/prego_tappable.dart";
@@ -17,20 +29,6 @@ import "../../extensions/build_context_x.dart";
 import "../session_detail/widgets/model_picker.dart";
 import "sesori_agent_account_sheet.dart";
 import "sesori_first_run_view.dart";
-
-/// What an agent or Sesori runs on now: its harness, its model and effort
-/// (null while its session has none stored), and its added account (null on
-/// the computer's own login).
-typedef SesoriAiCurrent = ({String pluginId, AgentModel? model, String? accountId});
-
-/// Moves an agent or Sesori to a new conversation on the harness [pluginId],
-/// on [model] (null for the harness's default) and the added account
-/// [accountId] (null for the computer's own login).
-typedef SesoriHarnessSwitch = Future<AgentHarnessSwitchOutcome> Function({
-  required String pluginId,
-  required AgentModel? model,
-  required String? accountId,
-});
 
 /// The AI sheet: the harness, model, effort and account the agent [name], or
 /// Sesori, runs on, picked together.
@@ -56,44 +54,24 @@ Future<void> showSesoriAiSheet({
 }) => showPregoModal<void>(
   context: context,
   title: context.loc.sesoriAiTitle(name),
-  builder: (_) => _SesoriAiSheet(
-    name: name,
-    harnesses: harnesses,
-    current: current,
-    busy: busy,
-    loadModels: loadModels,
-    accountsOf: accountsOf,
-    setModel: setModel,
-    setAccount: setAccount,
-    switchHarness: switchHarness,
+  builder: (_) => BlocProvider(
+    create: (_) => SesoriAiCubit(
+      current: current,
+      harnesses: harnesses,
+      loadModels: loadModels,
+      setModel: setModel,
+      setAccount: setAccount,
+      switchHarness: switchHarness,
+    ),
+    child: _SesoriAiSheet(name: name, harnesses: harnesses, busy: busy, accountsOf: accountsOf),
   ),
 );
-
-/// A harness's models as the sheet holds them.
-sealed class const _Models();
-
-final class const _ModelsLoading() extends _Models;
-
-final class const _ModelsFailed() extends _Models;
-
-/// [initial] is the model the sheet started this harness on: the one it runs
-/// on for the current harness, the harness's default for another.
-final class const _ModelsLoaded({
-  required final List<ProviderInfo> providers,
-  required final List<ModelPickerSection> sections,
-  required final AgentModel? initial,
-}) extends _Models;
 
 class const _SesoriAiSheet({
   required final String name,
   required final List<SesoriEligibleHarness> harnesses,
-  required final SesoriAiCurrent current,
   required final bool busy,
-  required final Future<List<ProviderInfo>?> Function({required String pluginId}) loadModels,
   required final List<HarnessAccountSummary> Function({required String pluginId}) accountsOf,
-  required final Future<bool> Function({required AgentModel model}) setModel,
-  required final Future<AgentAccountSwitchOutcome> Function({required String? accountId}) setAccount,
-  required final SesoriHarnessSwitch? switchHarness,
 }) extends StatefulWidget {
   /// Keeps the sheet's height while models load or the harness changes, so
   /// nothing under the finger moves.
@@ -104,60 +82,12 @@ class const _SesoriAiSheet({
 }
 
 class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
-  static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
-
-  /// The harness picked in the sheet.
-  late String _pluginId = widget.current.pluginId;
-
-  /// The model and account on the current harness, as the last pick applied.
-  late AgentModel? _model = widget.current.model;
-  late String? _accountId = widget.current.accountId;
-
-  /// The picks on another harness, applied only by a switch.
-  AgentModel? _targetModel;
-  String? _targetAccountId;
-
-  final Map<String, _Models> _models = {};
-  bool _switching = false;
-
-  bool get _onOther => _pluginId != widget.current.pluginId;
+  /// Lists every model of the shown harness, not one per family.
+  bool _everyModel = false;
 
   String _nameOf({required String pluginId}) =>
       widget.harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull?.name ??
       PregoBrandLogo.displayNameFor(pluginId);
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load(pluginId: _pluginId));
-  }
-
-  Future<void> _load({required String pluginId}) async {
-    if (_models.containsKey(pluginId)) return;
-    _models[pluginId] = const _ModelsLoading();
-    final providers = await widget.loadModels(pluginId: pluginId);
-    if (!mounted) return;
-    setState(() {
-      if (providers == null) {
-        // Tried again when the harness is picked again.
-        _models[pluginId] = const _ModelsFailed();
-        return;
-      }
-      final initial = pluginId == widget.current.pluginId
-          ? _model
-          : _selection.catalogDefault(providers: providers, variantCandidates: [_model?.variant]);
-      _models[pluginId] = _ModelsLoaded(
-        providers: providers,
-        sections: const ModelPickerSectionBuilder().build(
-          providers: providers,
-          selectedProviderID: initial?.providerID ?? "",
-          selectedModelID: initial?.modelID ?? "",
-        ),
-        initial: initial,
-      );
-      if (_pluginId == pluginId && _onOther) _targetModel = initial;
-    });
-  }
 
   void _say({required String title, required String? message}) => PregoPopupAlertPresenter.of(context).show(
     title: title,
@@ -165,118 +95,95 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
     variant: PregoPopupAlertsNotificationsVariant.error,
   );
 
-  void _sayBusy() => _say(title: context.loc.sesoriAiSwitchBusy, message: null);
-
-  void _pickHarness({required SesoriEligibleHarness harness}) {
+  void _refused({required SesoriAiRefusal refusal, required String pluginId}) {
     final loc = context.loc;
-    final pluginId = harness.pluginId;
-    if (pluginId == _pluginId) return;
-    if (_switching) return _sayBusy();
-    if (pluginId != widget.current.pluginId) {
-      if (!harness.available) {
-        return _say(
-          title: loc.sesoriAgentHarnessUnavailable(harness.name),
-          message: sesoriHarnessUnavailableText(loc: loc, harness: harness),
+    switch (refusal) {
+      case SesoriAiRefusal.switching:
+        _say(title: loc.sesoriAiSwitchBusy, message: null);
+      case SesoriAiRefusal.loadingModels:
+        _say(title: loc.sesoriAiSwitchLoading(_nameOf(pluginId: pluginId)), message: null);
+      case SesoriAiRefusal.olderBridge:
+        _say(title: loc.sesoriAiSwitchOlderBridge, message: null);
+      case SesoriAiRefusal.harnessUnavailable:
+        final harness = widget.harnesses.where((harness) => harness.pluginId == pluginId).firstOrNull;
+        _say(
+          title: loc.sesoriAgentHarnessUnavailable(_nameOf(pluginId: pluginId)),
+          message: harness == null ? null : sesoriHarnessUnavailableText(loc: loc, harness: harness),
         );
-      }
-      if (widget.switchHarness == null) return _say(title: loc.sesoriAiSwitchOlderBridge, message: null);
     }
-    setState(() {
-      _pluginId = pluginId;
-      _targetModel = switch (_models[pluginId]) {
-        _ModelsLoaded(:final initial) => initial,
-        _ => null,
-      };
-      _targetAccountId = null;
-      if (_models[pluginId] is _ModelsFailed) _models.remove(pluginId);
-    });
-    unawaited(_load(pluginId: pluginId));
   }
 
-  /// Applies a model pick on the current harness at once, or keeps it for
-  /// the switch on another. Picks the effort as the composer does: the one
-  /// picked with it, else the one the previous pick ran at, else its default.
-  AgentModel? _pickModel({
-    required List<ProviderInfo> providers,
-    required String providerID,
-    required String modelID,
-    required SessionVariant? variant,
-  }) {
-    if (_switching) {
-      _sayBusy();
-      return null;
-    }
-    final previous = _onOther ? _targetModel : _model;
-    final model = AgentModel(providerID: providerID, modelID: modelID, variant: null);
-    final picked = model.copyWith(
-      variant: _selection.switchedModelVariant(
-        providers: providers,
-        model: model,
-        candidates: [variant?.id, previous?.variant],
-      ),
-    );
-    if (_onOther) {
-      setState(() => _targetModel = picked);
-      return picked;
-    }
-    setState(() => _model = picked);
-    unawaited(_applyModel(picked: picked, previous: previous));
-    return picked;
+  void _pickHarness({required String pluginId}) {
+    final refusal = context.read<SesoriAiCubit>().pickHarness(pluginId: pluginId);
+    if (refusal != null) return _refused(refusal: refusal, pluginId: pluginId);
+    setState(() => _everyModel = false);
   }
 
-  Future<void> _applyModel({required AgentModel picked, required AgentModel? previous}) async {
+  AgentModel? _pickModel({required String providerID, required String modelID, required SessionVariant? variant}) {
+    final cubit = context.read<SesoriAiCubit>();
+    switch (cubit.pickModel(providerID: providerID, modelID: modelID, variant: variant?.id)) {
+      case SesoriAiModelRefused(:final refusal):
+        _refused(refusal: refusal, pluginId: cubit.state.pluginId);
+        return null;
+      case SesoriAiModelPicked(:final model, :final saved):
+        if (saved != null) unawaited(_sayIfUnsaved(saved: saved));
+        return model;
+    }
+  }
+
+  Future<void> _sayIfUnsaved({required Future<bool> saved}) async {
     final presenter = PregoPopupAlertPresenter.of(context);
     final loc = context.loc;
-    if (await widget.setModel(model: picked)) return;
+    if (await saved) return;
     presenter.show(title: loc.sesoriAgentModelSetFailed, variant: PregoPopupAlertsNotificationsVariant.error);
-    if (mounted && _model == picked) setState(() => _model = previous);
   }
 
   /// The model list's close: a level or the selected model picked on the
   /// current harness closes the sheet, as in the composer. On another
   /// harness the switch button commits, so the sheet stays.
   void _closeFromModels() {
-    if (_onOther) return;
+    if (context.read<SesoriAiCubit>().state.onOther) return;
     // ignore: no_slop_linter/avoid_navigator_of, pops the sheet showSesoriAiSheet pushed
     Navigator.of(context).pop();
   }
 
   Future<void> _pickAccount({required HarnessAccountSummary? account}) async {
-    if (_switching) return _sayBusy();
-    final accountId = account?.id;
-    if (_onOther) {
-      setState(() => _targetAccountId = accountId);
-      return;
-    }
-    if (accountId == _accountId) return;
     final presenter = PregoPopupAlertPresenter.of(context);
     final loc = context.loc;
-    final pluginId = _pluginId;
-    final outcome = await widget.setAccount(accountId: accountId);
-    if (outcome == AgentAccountSwitchOutcome.done && mounted) setState(() => _accountId = accountId);
-    showSesoriAccountSwitchOutcome(
-      presenter: presenter,
-      loc: loc,
-      outcome: outcome,
-      accountText: sesoriAccountText(loc: loc, pluginId: pluginId, account: account),
-    );
+    final cubit = context.read<SesoriAiCubit>();
+    final pluginId = cubit.state.pluginId;
+    switch (await cubit.pickAccount(accountId: account?.id)) {
+      case SesoriAiAccountRefused(:final refusal):
+        if (mounted) _refused(refusal: refusal, pluginId: pluginId);
+      case SesoriAiAccountKept():
+        return;
+      case SesoriAiAccountApplied(:final outcome):
+        showSesoriAccountSwitchOutcome(
+          presenter: presenter,
+          loc: loc,
+          outcome: outcome,
+          accountText: sesoriAccountText(loc: loc, pluginId: pluginId, account: account),
+        );
+    }
   }
 
-  Future<void> _switch({required SesoriHarnessSwitch switchHarness}) async {
+  Future<void> _switch() async {
     final presenter = PregoPopupAlertPresenter.of(context);
     // ignore: no_slop_linter/avoid_navigator_of, pops the sheet showSesoriAiSheet pushed
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final loc = context.loc;
-    final harness = _nameOf(pluginId: _pluginId);
-    // The switch takes the model and effort picked from the catalog, so it
-    // waits for it; a failed load switches on the harness's default.
-    if (_models[_pluginId] is _ModelsLoading) {
-      return _say(title: loc.sesoriAiSwitchLoading(harness), message: null);
-    }
-    setState(() => _switching = true);
-    final outcome = await switchHarness(pluginId: _pluginId, model: _targetModel, accountId: _targetAccountId);
-    if (mounted) setState(() => _switching = false);
+    final cubit = context.read<SesoriAiCubit>();
+    final pluginId = cubit.state.pluginId;
+    final harness = _nameOf(pluginId: pluginId);
+    final outcome = switch (await cubit.switchHarness()) {
+      SesoriAiSwitchRefused(:final refusal) => () {
+        if (mounted) _refused(refusal: refusal, pluginId: pluginId);
+        return null;
+      }(),
+      SesoriAiSwitchEnded(:final outcome) => outcome,
+    };
+    if (outcome == null) return;
     final reason = switch (outcome) {
       AgentHarnessSwitchOutcome.done => null,
       AgentHarnessSwitchOutcome.notFound => loc.sesoriAgentAccountNotFound,
@@ -304,10 +211,15 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final pluginId = _pluginId;
+    final state = context.watch<SesoriAiCubit>().state;
+    final pluginId = state.pluginId;
     final accounts = widget.accountsOf(pluginId: pluginId);
-    final accountId = _onOther ? _targetAccountId : _accountId;
-    final switchHarness = widget.switchHarness;
+    final accountId = state.selectedAccountId;
+    final catalog = state.catalogs[pluginId];
+    final models = switch (catalog) {
+      SesoriAiCatalogLoaded(:final sections) => [for (final section in sections) ...section.models],
+      _ => const <Never>[],
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -320,10 +232,11 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                   key: Key("sesori-ai-harness-${harness.pluginId}"),
                   leading: PregoBrandLogo(pluginId: harness.pluginId, size: 18, color: null),
                   label: harness.name,
+                  detail: null,
                   selected: harness.pluginId == pluginId,
-                  current: harness.pluginId == widget.current.pluginId,
-                  dimmed: !harness.available && harness.pluginId != widget.current.pluginId,
-                  onTap: () => _pickHarness(harness: harness),
+                  current: harness.pluginId == state.currentPluginId,
+                  dimmed: !harness.available && harness.pluginId != state.currentPluginId,
+                  onTap: () => _pickHarness(pluginId: harness.pluginId),
                 ),
             ],
           ),
@@ -336,6 +249,8 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                   key: Key("sesori-ai-account-${account?.id ?? "computer"}"),
                   leading: Icon(TablerRegular.user, size: PregoIconSize.sm, color: context.prego.colors.textTertiary),
                   label: account?.label ?? loc.harnessAccountsComputerLogin,
+                  // Two added accounts may share a label; the email tells them apart.
+                  detail: account?.email,
                   selected: account?.id == accountId,
                   current: false,
                   dimmed: false,
@@ -347,43 +262,58 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
         const SizedBox(height: PregoSpacing.md),
         SizedBox(
           height: _SesoriAiSheet.modelsHeight,
-          child: switch (_models[pluginId]) {
-            _ModelsFailed() => Center(
+          child: switch (catalog) {
+            SesoriAiCatalogFailed() => Center(
               child: Text(
                 loc.sesoriAgentModelLoadFailed,
                 textAlign: TextAlign.center,
                 style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
               ),
             ),
-            null || _ModelsLoading() => const Center(child: PregoActivityIndicator(color: null)),
-            _ModelsLoaded(:final providers, :final sections) => ModelPicker(
+            null || SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
+            SesoriAiCatalogLoaded(:final sections) => ModelPicker(
               key: ValueKey(pluginId),
               sections: sections,
-              showsEveryModel: false,
-              selected: _onOther ? _targetModel : _model,
-              onModelSelected: ({required providerID, required modelID, required variant}) =>
-                  _pickModel(providers: providers, providerID: providerID, modelID: modelID, variant: variant),
+              showsEveryModel: _everyModel,
+              selected: state.selectedModel,
+              onModelSelected: _pickModel,
               onClose: _closeFromModels,
               account: null,
             ),
           },
         ),
+        // The full list is one tap away when the list shows one model per family.
+        if (!_everyModel && models.any((model) => !model.visibleByDefault)) ...[
+          const SizedBox(height: PregoSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Chip(
+              key: const Key("sesori-ai-every-model"),
+              leading: Icon(TablerRegular.list, size: PregoIconSize.sm, color: context.prego.colors.textTertiary),
+              label: loc.orbitsPickerAllModels(models.length),
+              detail: null,
+              selected: false,
+              current: false,
+              dimmed: false,
+              onTap: () => setState(() => _everyModel = true),
+            ),
+          ),
+        ],
         AnimatedSize(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeInOut,
           alignment: AlignmentDirectional.topCenter,
-          child: switch ((_onOther, switchHarness)) {
-            (true, final switchHarness?) => _SwitchFooter(
-              note: [
-                loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
-                if (widget.busy) loc.sesoriAiSwitchTurnStops,
-              ].join(" "),
-              label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
-              switching: _switching,
-              onSwitch: () => unawaited(_switch(switchHarness: switchHarness)),
-            ),
-            _ => const SizedBox(width: double.infinity, height: PregoSpacing.md),
-          },
+          child: state.onOther
+              ? _SwitchFooter(
+                  note: [
+                    loc.sesoriAiSwitchNote(widget.name, _nameOf(pluginId: pluginId)),
+                    if (widget.busy) loc.sesoriAiSwitchTurnStops,
+                  ].join(" "),
+                  label: loc.sesoriAiSwitch(_nameOf(pluginId: pluginId)),
+                  switching: state.switching,
+                  onSwitch: () => unawaited(_switch()),
+                )
+              : const SizedBox(width: double.infinity, height: PregoSpacing.md),
         ),
       ],
     );
@@ -408,14 +338,20 @@ class const _SwitchFooter({
         spacing: PregoSpacing.lg,
         children: [
           Text(note, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)),
-          PregoButtonsSolid(
-            key: const Key("sesori-ai-switch"),
-            label: label,
-            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-            size: PregoButtonsSolidSize.xl,
-            fullWidth: true,
-            isLoading: switching,
-            onPressed: onSwitch,
+          // The spinning button takes no taps, so a tap on it reaches
+          // [onSwitch] here and is answered.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: switching ? onSwitch : null,
+            child: PregoButtonsSolid(
+              key: const Key("sesori-ai-switch"),
+              label: label,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.xl,
+              fullWidth: true,
+              isLoading: switching,
+              onPressed: onSwitch,
+            ),
           ),
         ],
       ),
@@ -432,19 +368,21 @@ class const _ChipRow({required final List<Widget> children}) extends StatelessWi
   );
 }
 
-/// A pill to pick: [selected] outlines it, [current] marks what runs now
-/// with a check, and [dimmed] greys a choice that cannot be picked now,
-/// whose tap says why.
+/// A pill to pick, 44 pt high so a tap near its edge still lands: [detail]
+/// is a second line under [label], [selected] outlines it, [current] marks
+/// what runs now with a check, and [dimmed] greys a choice that cannot be
+/// picked now, whose tap says why.
 class const _Chip({
   super.key,
   required final Widget leading,
   required final String label,
+  required final String? detail,
   required final bool selected,
   required final bool current,
   required final bool dimmed,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
-  static const double _height = 40;
+  static const double _height = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -477,7 +415,15 @@ class const _Chip({
           spacing: PregoSpacing.sm,
           children: [
             Opacity(opacity: dimmed ? 0.5 : 1, child: leading),
-            Text(label, style: prego.textTheme.textSm.medium.copyWith(color: foreground)),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: prego.textTheme.textSm.medium.copyWith(color: foreground)),
+                if (detail case final detail?)
+                  Text(detail, style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary)),
+              ],
+            ),
             if (current) Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.textTertiary),
           ],
         ),
