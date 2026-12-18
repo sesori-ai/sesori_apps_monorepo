@@ -655,6 +655,27 @@ void main() {
     expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
   });
 
+  testWidgets("a computer lost after Sesori's chat loaded mid-arrival ends the arrival on the chat", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    projectStates.add(const ProjectListState.loading());
+    await tester.pump();
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+
+    // The chat stays the home's surface while its computer is offline.
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text("CONNECTED"), findsNothing);
+    expect(find.text("the chat"), findsOneWidget);
+  });
+
   testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {
     when(projects.reconnectBridge).thenAnswer((_) async {});
     await launch(tester);

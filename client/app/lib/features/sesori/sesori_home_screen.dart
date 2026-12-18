@@ -115,9 +115,11 @@ class const SesoriHomeView({
     final surface = context.select(
       (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
+    final computerOnline = context.select((ProjectListCubit cubit) => cubit.state is! ProjectListBridgeDisconnected);
     // The connect screen stays a moment once the computer connects, to say so.
     return ConnectArrivalHold(
       surface: surface,
+      computerOnline: computerOnline,
       builder: _home,
     );
   }

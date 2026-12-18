@@ -3,15 +3,18 @@ part of "bridge_onboarding.dart";
 /// Holds the connect screen a moment once the computer connects, so it can
 /// say so before the home moves on.
 ///
-/// The home's own [surface] drives it: when it goes from
-/// [SesoriHomeSurfaceConnectSetup] to a surface that needs the computer
-/// online (not a computer registered but still offline), [builder] keeps
-/// getting the connect screen, now with `arrived`, for [holdDuration], and a
-/// light haptic plays. Then [builder] gets the live surface again. Losing the
-/// computer during the hold ends it at once.
+/// When the home's own [surface] leaves [SesoriHomeSurfaceConnectSetup] while
+/// [computerOnline], [builder] keeps getting the connect screen, now with
+/// `arrived`, for [holdDuration], and a light haptic plays. Then [builder]
+/// gets the live surface again. The hold follows the connection, not the
+/// surface: losing the computer ends it at once, whatever the home would show.
 class const ConnectArrivalHold({
   super.key,
   required final SesoriHomeSurface surface,
+
+  /// Whether the computer answers. A live chat stays the home's surface when
+  /// its computer goes offline, so the surface alone can't tell.
+  required final bool computerOnline,
   required final Widget Function({
     required BuildContext context,
     required SesoriHomeSurface surface,
@@ -33,7 +36,7 @@ class _ConnectArrivalHoldState() extends State<ConnectArrivalHold> {
   @override
   void didUpdateWidget(ConnectArrivalHold oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final online = _computerOnline(widget.surface);
+    final online = widget.computerOnline;
     if (_hold case final hold?) {
       if (online) return;
       hold.cancel();
@@ -61,14 +64,6 @@ class _ConnectArrivalHoldState() extends State<ConnectArrivalHold> {
     );
   }
 }
-
-/// Whether [surface] means the computer is online. Only the connect screen
-/// and the chat's offline placeholder show without it.
-bool _computerOnline(SesoriHomeSurface surface) => switch (surface) {
-  SesoriHomeSurfaceConnectSetup() => false,
-  SesoriHomeSurfacePendingChat(:final reason) => reason != SesoriChatPendingReason.offline,
-  SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => true,
-};
 
 Future<void> _playArrivalHaptic() async {
   try {
