@@ -70,13 +70,16 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   - Installed but signed out (Claude Code or Codex first, never OpenCode, which keeps its card): the left card turns
     into that tool, labelled Found, "Installed. Sign in to start." and Sign in; the other best tool joins Other
     options.
-  - One tool ready: "‹tool› is ready on ‹computer›." A single card ("Ready · uses your Claude plan", ChatGPT plan or
-    free models where known) with "Use ‹tool›"; the rest sit behind a quiet "Other options" line.
+  - One tool ready: "‹tool› is ready on ‹computer›." A single card ("Ready") with "Use ‹tool›"; the rest sit behind a
+    quiet "Other options" line. No card names a plan or account: the bridge reports none, and a ready Codex may run
+    on an API key.
   - Several ready: "N AI tools are ready on ‹computer›." A pick list with the first ready one selected (tagged Best
     when it is Claude Code or Codex) and "Use ‹tool›" for the selection; Use is never disabled. Then the quiet
-    "Other options" line.
+    "Other options" line. A long list scrolls with the screen, so the last tool and Use stay reachable on a small
+    phone.
 - "Other options" opens a bottom sheet on the phone and a menu under its trigger on desktop, never a page: "Other AI
-  tools" lists every tool not on a card with its state: "Installed · needs sign-in" with a filled Sign in, "Not
+  tools" (the sheet header holds only this title; "Sesori sets up any of these on ‹computer›." opens the body, so
+  the header keeps to one line at 1.5× and 2× text) lists every tool not on a card with its state: "Installed · needs sign-in" with a filled Sign in, "Not
   installed" with Install (OpenCode reads "Free models · Not installed"), or the bridge's reason (Installing, Needs an
   update, Can't run on this computer, Failed to start, Restarting, Turned off, or Not set up for an unknown or missing
   reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens harness settings as a
@@ -84,12 +87,13 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - Under the choices, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
   computer". A Settings link sits under it.
+- Every control on the first run has a hit area of at least 44 pt, and on desktop the click cursor covers all of it.
 - Use sets Sesori up on that harness with a first profile named "Main" (`POST /sesori/setup`, waiting up to 180 s).
   Meanwhile the ring waits (a comet travels round it; a still frame under reduced motion), and the choices fade out
   for "Getting ‹tool› ready on ‹computer›…" and "This can take a minute the first time." No spinner. Success opens
   the chat, which shows the "Sesori now runs on <harness>" divider as the brief arrives.
 - A failure brings the choices back with "Couldn't start Sesori on <harness>. Try again or pick another." under
-  them, and Sesori reloads: a profile the bridge kept before a later step failed opens its chat instead of offering a
+  them, with the failed tool still selected so Use tries it again, and Sesori reloads: a profile the bridge kept before a later step failed opens its chat instead of offering a
   setup the bridge would refuse. A failure from a pick the screen no longer shows (after a reconnect) is dropped.
 - The bridge refuses a setup on a computer already set up, and a new profile before setup, with 409; a blank name or
   a harness that cannot serve Sesori's tools with 400; a harness that cannot start a session now with 409.
