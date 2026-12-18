@@ -96,10 +96,10 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   included, with the ring's light spilling onto the field where the ring sits. The ring sits one status-bar inset below
   the top, not two. When setup opens the chat, the first run and its ring fade out, the field settles over 1.4 s into
   the chat's own surface (`bgSurface1` dark, `bgSecondary` light), and the chat fades in over the last part of it, so it
-  appears without a flash in either theme. The leaving first run keeps its place under the ring's light, and the chat takes no
-  taps until it shows. Under reduced motion the ring leaves at once and the chat still dissolves in. Leaving that chat
-  later fades it out in the usual 300 ms.
-  A chat opened any other way has no field. Desktop keeps a plain page behind its first run.
+  appears without a flash in either theme. The leaving first run keeps its place under the ring's light, and the chat
+  takes no taps until it shows. Under reduced motion the ring leaves at once and the chat still dissolves in. Leaving
+  that chat later fades it out in the usual 300 ms. A chat opened any other way has no field. Desktop keeps a plain
+  page behind its first run.
 - A failure brings the choices back with "Couldn't start Sesori on <harness>. Try again or pick another." under
   them, with the failed tool still selected so Use tries it again, and Sesori reloads: a profile the bridge kept before a later step failed opens its chat instead of offering a
   setup the bridge would refuse. A failure from a pick the screen no longer shows (after a reconnect) is dropped.
