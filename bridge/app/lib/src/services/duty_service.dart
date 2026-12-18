@@ -606,13 +606,19 @@ class DutyService({
 
   /// Tells the fire's owner after its turn what its duty did to its item.
   /// An owner that paused while the notice waited gets the change held for
-  /// its resume.
+  /// its resume. An item the owner completed while the notice waited needs
+  /// no notice: the change came before the completion, as a duty's later
+  /// output goes to a new item.
   Future<void> _tell({required _DutyFired fired}) async {
     final (:owner, :duty, :item, :change) = fired;
     final outcome = await _notices.deliver(
       sessionId: owner.sessionId,
       timing: SessionNoticeTiming.afterTurn,
       build: () async {
+        if (await _workList.isCompleted(owner: owner, itemId: item.id)) {
+          Log.i("Duty ${duty.id} notice to ${owner.id} dropped: work item ${item.id} was completed before it went out");
+          return null;
+        }
         final current = await _agents.agentById(agentId: owner.id);
         if (current == null) return null;
         if (current.pause != null) {
