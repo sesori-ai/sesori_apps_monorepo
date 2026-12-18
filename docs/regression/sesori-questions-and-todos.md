@@ -208,7 +208,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   bridge starts again.
 - A notification To-do (an agent's or Sesori's notification to the user, kept in the To-dos) reaches no one when the
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
-- An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command) is high priority and
+- An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command, or a script duty's script
+  with its secret; see sesori-mcp.md) is high priority and
   answered only through `POST /todo/approval` with `approve`, `deny` or `alwaysAllow`; the first answer wins and a
   later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
   or deny this.", so an app without the Approval card can't settle it by Done. Its outcome reaches Sesori and the

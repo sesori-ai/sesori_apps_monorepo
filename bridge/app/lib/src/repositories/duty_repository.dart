@@ -28,6 +28,7 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     required bool enabled,
     required DateTime? nextDueAt,
     required bool needsReassignment,
+    required String? secretId,
     required DateTime now,
   }) async {
     final duty = SesoriDuty(
@@ -42,6 +43,8 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       enabled: enabled,
       nextDueAt: nextDueAt,
       needsReassignment: needsReassignment,
+      secretId: secretId,
+      secretApproval: const DutySecretApprovalNone(),
       createdAt: now,
       updatedAt: now,
     );
@@ -72,6 +75,23 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return _dao.setNextDue(id: dutyId, nextDueAt: nextDueAt?.millisecondsSinceEpoch);
   }
 
+  /// Records the open approval To-do [todoId] the duty [dutyId] asked the
+  /// user for a run with its secret.
+  Future<void> setSecretTodo({required String dutyId, required String todoId}) =>
+      _dao.setSecretTodo(id: dutyId, todoId: todoId);
+
+  /// Records that the approval To-do [todoId] of the duty [dutyId] is no
+  /// longer open, [denied] or not. Returns false, writing nothing, when the
+  /// duty no longer waits on that To-do: it is gone, or an edit changed its
+  /// script or secret meanwhile.
+  Future<bool> settleSecretTodo({required String dutyId, required String todoId, required bool denied}) =>
+      _dao.settleSecretTodo(id: dutyId, todoId: todoId, denied: denied);
+
+  /// The duties waiting on an approval To-do, as a restart leaves them.
+  Future<List<SesoriDuty>> waitingOnSecretTodo() async {
+    return [for (final row in await _dao.listWithSecretTodo()) _fromRow(row: row)];
+  }
+
   /// The duties of every profile that Sesori is still to be told to give an
   /// owner, oldest first.
   Future<List<SesoriDuty>> needingReassignment() async {
@@ -84,20 +104,17 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
   /// True when the duty existed.
   Future<bool> delete({required String dutyId}) => _dao.deleteDuty(id: dutyId);
 
-  /// Gives every duty of the agent [agentId] to the agent [toAgentId], or
-  /// with null back to its profile's orchestrator, edited [now], and returns
-  /// them, oldest first.
-  Future<List<SesoriDuty>> reassign({
-    required String agentId,
-    required String? toAgentId,
-    required DateTime now,
-  }) async {
-    final rows = await _dao.reassignOwnedBy(
-      ownerAgentId: agentId,
-      newOwnerAgentId: toAgentId,
-      updatedAt: now.millisecondsSinceEpoch,
-    );
-    return [for (final row in rows) _fromRow(row: row)];
+  /// The duties of the agent [agentId], oldest first.
+  Future<List<SesoriDuty>> ownedBy({required String agentId}) async {
+    return [for (final row in await _dao.listOwnedBy(ownerAgentId: agentId)) _fromRow(row: row)];
+  }
+
+  /// Stores [handed], duties given to new owners, each in place of its
+  /// older self.
+  Future<void> reassign({required List<SesoriDuty> handed}) async {
+    for (final duty in handed) {
+      await save(duty: duty);
+    }
   }
 
   /// Moves every duty of the agent [agentId] to the profile [toProfileId],
@@ -127,6 +144,12 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     enabled: duty.enabled,
     nextDueAt: duty.nextDueAt?.millisecondsSinceEpoch,
     needsReassignment: duty.needsReassignment,
+    secretId: duty.secretId,
+    secretTodoId: switch (duty.secretApproval) {
+      DutySecretApprovalWaiting(:final todoId) => todoId,
+      DutySecretApprovalNone() || DutySecretApprovalDenied() => null,
+    },
+    secretDenied: duty.secretApproval is DutySecretApprovalDenied,
     createdAt: duty.createdAt.millisecondsSinceEpoch,
     updatedAt: duty.updatedAt.millisecondsSinceEpoch,
   );
@@ -152,6 +175,12 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       null => null,
     },
     needsReassignment: row.needsReassignment,
+    secretId: row.secretId,
+    secretApproval: switch ((row.secretTodoId, row.secretDenied)) {
+      (final todoId?, _) => DutySecretApprovalWaiting(todoId: todoId),
+      (null, true) => const DutySecretApprovalDenied(),
+      (null, false) => const DutySecretApprovalNone(),
+    },
     createdAt: _utc(milliseconds: row.createdAt),
     updatedAt: _utc(milliseconds: row.updatedAt),
   );

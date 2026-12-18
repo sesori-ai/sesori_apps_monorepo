@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
@@ -9,12 +10,16 @@ import "../repositories/duty_state_repository.dart";
 import "../repositories/models/scheduled_command_result.dart";
 import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/stored_secret.dart";
 import "../repositories/network_reachability_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "duty_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
+import "secret_output_masker.dart";
+import "secret_run_service.dart";
+import "secret_service.dart";
 import "session_notice_service.dart";
 
 /// Runs the scripts of script duties, each in its owner's folder with its
@@ -24,6 +29,13 @@ import "session_notice_service.dart";
 /// the computer was offline is no failure: it runs again once the computer is
 /// back online, once however many runs it missed. The counts live in memory
 /// and start over with the bridge.
+///
+/// A duty with a secret runs with it in its environment, as run_with_secret
+/// does, when the user always allows the secret. Otherwise a run asks the
+/// user through the same approval and does not run; runs that come due
+/// while it waits are skipped, and once the user denied one, none asks
+/// until its script or secret changes. The secret is hidden in all the
+/// script printed before anything keeps or shows it.
 class DutyScriptService({
   required final DutyService _duties,
   required final SesoriAgentRepository _agents,
@@ -33,8 +45,21 @@ class DutyScriptService({
   required final SessionNoticeService _notices,
   required final PermissionAutoApprovalService _autoApproval,
   required final NetworkReachabilityRepository _network,
+  required final SecretService _secrets,
+  required final SecretRunService _secretRuns,
 }) {
   static const Duration timeout = Duration(seconds: 60);
+  static const SecretOutputMasker _masker = SecretOutputMasker();
+
+  /// Why a run with a removed secret could not start.
+  static const String secretGone =
+      "the secret is gone: the user removed it. Ask the user for it again, then give the duty the new secret_id "
+      "with update_duty";
+
+  /// Why a run could not start while the secret store is locked.
+  static const String secretLocked =
+      "the secret store is locked: the secret is saved, but this computer's secret store wasn't available when "
+      "Sesori started; it becomes usable after Sesori restarts with the store unlocked";
 
   /// The most of a script's output a fire carries, in UTF-8 bytes.
   static const int maxOutputBytes = 4096;
@@ -50,6 +75,27 @@ class DutyScriptService({
   /// The duties whose last run failed while the computer was offline.
   final Set<String> _offline = {};
   bool _disposing = false;
+
+  /// Withdraws the approval To-dos the duties asked for before a restart:
+  /// their runs went with the bridge, and each duty asks again when next
+  /// due. Runs before [SecretRunService.start], which would take them for
+  /// run_with_secret runs. Never throws.
+  Future<void> start() async {
+    try {
+      for (final duty in await _duties.waitingOnSecret()) {
+        if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) {
+          try {
+            await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The bridge restarted.");
+            await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
+          } on Object catch (error, stackTrace) {
+            Log.w("Withdrawing approval To-do $todoId of duty ${duty.id} after a restart failed", error, stackTrace);
+          }
+        }
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Listing the duty approvals a restart left failed", error, stackTrace);
+    }
+  }
 
   /// Starts the script of every due script duty without waiting for it, so
   /// the timer pass is never held; a duty whose script still runs skips this
@@ -67,7 +113,7 @@ class DutyScriptService({
       if (_disposing || _running.containsKey(due.duty.id)) continue;
       // This run is the retry; an offline failure adds the duty back.
       _offline.remove(due.duty.id);
-      _running[due.duty.id] = _run(due: due).whenComplete(() => _running.remove(due.duty.id));
+      _running[due.duty.id] = _run(due: due, approved: false).whenComplete(() => _running.remove(due.duty.id));
     }
   }
 
@@ -78,11 +124,15 @@ class DutyScriptService({
     await Future.wait(_running.values.toList());
   }
 
-  Future<void> _run({required DueScript due}) async {
+  /// Runs [due]'s script; [approved] when the user approved this run with
+  /// its secret.
+  Future<void> _run({required DueScript due, required bool approved}) async {
     final duty = due.duty;
     try {
-      final result = await _runScript(due: due);
-      if (_disposing) return;
+      // Null while the run waits for the user.
+      final ran = await _runScript(due: due, approved: approved);
+      if (ran == null || _disposing) return;
+      final (:result, :secret) = ran;
       switch (result) {
         case ScheduledCommandExited(exitCode: 0, :final stdout):
           _failures.remove(duty.id);
@@ -105,7 +155,7 @@ class DutyScriptService({
             unawaited(
               _tellFailing(
                 duty: duty,
-                lastLines: _lastLines(result: result),
+                lastLines: _lastLines(result: result, secret: secret),
               ),
             );
           }
@@ -115,32 +165,165 @@ class DutyScriptService({
     }
   }
 
-  Future<ScheduledCommandResult> _runScript({required DueScript due}) async {
+  /// How [due]'s script ran, and the secret it ran with; null when it did
+  /// not run because it waits for the user to approve a run with its
+  /// secret, or the user denied one. [approved] when the user approved this
+  /// run.
+  Future<({ScheduledCommandResult result, SecretValue? secret})?> _runScript({
+    required DueScript due,
+    required bool approved,
+  }) async {
     final duty = due.duty;
+    ({ScheduledCommandResult result, SecretValue? secret}) couldNotStart({required String error}) =>
+        (result: ScheduledCommandCouldNotStart(error: error), secret: null);
     try {
       // Counts as a failed run, so Sesori hears of a script that stopped.
       if (!await _autoApproval.isYolo(sessionId: due.owner.sessionId)) {
-        return const ScheduledCommandCouldNotStart(error: "its owner's session no longer approves everything");
+        return couldNotStart(error: "its owner's session no longer approves everything");
       }
       final session =
           await _sessions.getStoredSession(sessionId: due.owner.sessionId) ??
           (throw StateError("the session ${due.owner.sessionId} of ${due.owner.id} is gone"));
+      final folder = session.worktreePath ?? session.directory;
+      final StoredSecret? secret;
+      switch (duty.secretId) {
+        case null:
+          secret = null;
+        case final secretId:
+          final found = _secrets.find(id: secretId);
+          if (found == null) {
+            return couldNotStart(error: _secrets.findLocked(id: secretId) == null ? secretGone : secretLocked);
+          }
+          // A harness change moves the owner to a new session, which never
+          // received the secret. The duty keeps it, so sharing it again fixes
+          // this.
+          if (!found.receiverSessionIds.contains(due.owner.sessionId)) {
+            return couldNotStart(
+              error:
+                  "“${duty.name}” can't use the secret “${found.title}” since ${due.owner.name} moved to a new "
+                  "session; ask Sesori to share the secret with it again",
+            );
+          }
+          switch (duty.secretApproval) {
+            // The user's denial holds even once the secret is always allowed.
+            case DutySecretApprovalDenied():
+              return null;
+            case DutySecretApprovalWaiting() when !found.alwaysAllowed:
+              return null;
+            // The user always allows the secret since this run asked, so the
+            // question is moot: it leaves the inbox and the run goes ahead.
+            case DutySecretApprovalWaiting(:final todoId):
+              await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
+              await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The user now always allows the secret.");
+            case DutySecretApprovalNone() when !found.alwaysAllowed && !approved:
+              await _ask(due: due, secret: found, folder: folder);
+              return null;
+            case DutySecretApprovalNone():
+              break;
+          }
+          secret = found;
+      }
       final stateDirectory = await _states.prepare(profileId: duty.profileId, dutyId: duty.id);
-      return await _commands.runForResult(
+      if (secret != null) await _markUsed(secretId: secret.id);
+      final result = await _commands.runForResult(
         outputKey: "duty-script-${duty.id}",
         command: due.script,
-        workingDirectory: session.worktreePath ?? session.directory,
+        workingDirectory: folder,
         timeout: timeout,
-        environment: {"SESORI_DUTY_STATE_DIR": stateDirectory, "SESORI_DUTY_ID": duty.id},
+        environment: {
+          "SESORI_DUTY_STATE_DIR": stateDirectory,
+          "SESORI_DUTY_ID": duty.id,
+          ...?secret?.value.environment,
+        },
+        // Output never reaches the disk or memory with the secret in it.
+        redactor: switch (secret) {
+          null => null,
+          final secret => SecretOutputRedactor(value: secret.value),
+        },
       );
+      return (result: result, secret: secret?.value);
     } on Object catch (error, stackTrace) {
+      // Nothing that throws here holds the secret: the command runner never
+      // throws.
       Log.w("Duty ${duty.id} of profile ${duty.profileId} could not run its script", error, stackTrace);
-      return ScheduledCommandCouldNotStart(error: "$error");
+      return couldNotStart(error: "$error");
+    }
+  }
+
+  /// Asks the user to approve one run of [due] with [secret].
+  Future<void> _ask({required DueScript due, required StoredSecret secret, required String folder}) async {
+    final duty = due.duty;
+    final asked = await _secretRuns.askForDuty(
+      owner: due.owner,
+      secret: secret,
+      dutyName: duty.name,
+      everyMinutes: due.everyMinutes,
+      script: due.script,
+      folder: folder,
+    );
+    if (!await _duties.secretAsked(asked: duty, todoId: asked.todoId)) {
+      await _secretRuns.withdrawDutyApproval(
+        todoId: asked.todoId,
+        reason: "The duty's script, secret or owner changed meanwhile.",
+      );
+      return;
+    }
+    Log.i("Duty ${duty.id} asks the user to approve a run with secret ${secret.id}: To-do ${asked.todoId}");
+    unawaited(
+      asked.decision.then((decision) => _answered(dutyId: duty.id, todoId: asked.todoId, decision: decision)),
+    );
+  }
+
+  /// Acts on the user's [decision] on the duty [dutyId]'s approval To-do
+  /// [todoId] once the duty's script is not running, holding its place
+  /// meanwhile so no pass asks again. Never throws.
+  Future<void> _answered({
+    required String dutyId,
+    required String todoId,
+    required DutySecretDecision decision,
+  }) async {
+    for (var running = _running[dutyId]; running != null; running = _running[dutyId]) {
+      await running;
+    }
+    if (_disposing) return;
+    _running[dutyId] = _settle(dutyId: dutyId, todoId: todoId, decision: decision).whenComplete(
+      () => _running.remove(dutyId),
+    );
+  }
+
+  /// Records the [decision] on the approval To-do [todoId], then runs the
+  /// duty [dutyId] once with its secret when the user approved, or tells its
+  /// owner the user denied it. Nothing happens when a change of its script,
+  /// secret or owner came first. Never throws.
+  Future<void> _settle({required String dutyId, required String todoId, required DutySecretDecision decision}) async {
+    try {
+      final denied = decision == DutySecretDecision.deny;
+      final due = await _duties.secretAnswered(dutyId: dutyId, todoId: todoId, denied: denied);
+      Log.i("Duty $dutyId's approval To-do $todoId: ${decision.name}");
+      if (due == null || decision == DutySecretDecision.withdrawn) return;
+      if (denied) {
+        await _tellDenied(due: due);
+      } else {
+        await _run(due: due, approved: true);
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Acting on the answer to duty $dutyId's approval To-do $todoId failed", error, stackTrace);
+    }
+  }
+
+  /// Records that the secret [secretId] ran now. A failed write is logged,
+  /// as the run goes on without it.
+  Future<void> _markUsed({required String secretId}) async {
+    try {
+      await _secrets.markUsed(id: secretId, at: clock.now());
+    } on Object catch (error, stackTrace) {
+      Log.w("Saving the state of secret $secretId failed: ${error.runtimeType}", null, stackTrace);
     }
   }
 
   /// What [stdout] printed, cut to [maxOutputBytes]; null when it printed
-  /// nothing. Output too large to keep whole reads as its last lines.
+  /// nothing. Output too large to keep whole reads as its last lines. A
+  /// run with a secret was redacted as it streamed.
   static String? _output({required CommandStreamOutput stdout}) {
     if (stdout.wordCount == 0) return null;
     final text = switch ((stdout.text ?? stdout.lastLines.join("\n")).trim()) {
@@ -154,8 +337,9 @@ class DutyScriptService({
   }
 
   /// How a failed run ended, then its last lines: stderr's, or stdout's when
-  /// it wrote nothing to stderr.
-  static List<String> _lastLines({required ScheduledCommandResult result}) {
+  /// it wrote nothing to stderr. A run with a secret was redacted as it
+  /// streamed, so only an error from starting it is masked, with [secret].
+  static List<String> _lastLines({required ScheduledCommandResult result, required SecretValue? secret}) {
     List<String> tail({required CommandStreamOutput stdout, required CommandStreamOutput stderr}) {
       final lines = stderr.lastLines.isEmpty ? stdout.lastLines : stderr.lastLines;
       return lines.length <= _noticeLines ? lines : lines.sublist(lines.length - _noticeLines);
@@ -179,9 +363,36 @@ class DutyScriptService({
         "Failed while the computer was offline.",
         ...tail(stdout: stdout, stderr: stderr),
       ],
-      ScheduledCommandCouldNotStart(:final error) => ["Could not start: $error"],
+      ScheduledCommandCouldNotStart(:final error) => [
+        "Could not start: ${secret == null ? error : _masker.mask(text: error, value: secret)}",
+      ],
     };
     return [for (final line in lines) _unframed(text: line)];
+  }
+
+  /// Tells [due]'s owner after its turn that the user denied a run of its
+  /// duty with the secret.
+  Future<void> _tellDenied({required DueScript due}) async {
+    final duty = due.duty;
+    final outcome = await _notices.deliver(
+      sessionId: due.owner.sessionId,
+      timing: SessionNoticeTiming.afterTurn,
+      build: () async => _deniedNotice(duty: duty),
+      onSent: null,
+    );
+    Log.i("Told ${due.owner.id} that the user denied duty ${duty.id} its secret: ${outcome.name}");
+  }
+
+  static SessionNotice _deniedNotice({required SesoriDuty duty}) {
+    return SessionNotice(
+      summary: "The user denied duty “${duty.name}” a run with its secret.",
+      guidance:
+          "The user denied a run of your duty “${duty.name}” (id: ${duty.id}) with its secret, so its script did not "
+          "run. It neither runs nor asks again until its script or secret changes with update_duty. Don't change "
+          "them only to ask again unless the user tells you to.",
+      reference: null,
+      detail: null,
+    );
   }
 
   /// Tells the profile's orchestrator after its turn that [duty]'s script

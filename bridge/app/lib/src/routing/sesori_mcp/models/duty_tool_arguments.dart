@@ -28,6 +28,7 @@ sealed class CreateDutyArguments with _$CreateDutyArguments {
     @JsonKey(name: "item_summary") required String? itemSummary,
     @JsonKey(name: "item_details") required String? itemDetails,
     @JsonKey(name: "item_subtasks") required List<String>? itemSubtasks,
+    @JsonKey(name: "secret_id") required String? secretId,
   }) = _CreateDutyArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$CreateDutyArgumentsFromJson(json);
@@ -51,6 +52,7 @@ sealed class UpdateDutyArguments with _$UpdateDutyArguments {
     @JsonKey(name: "item_details") required String? itemDetails,
     @JsonKey(name: "item_subtasks") required List<String>? itemSubtasks,
     required bool? enabled,
+    @JsonKey(name: "secret_id") required String? secretId,
   }) = _UpdateDutyArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateDutyArgumentsFromJson(json);

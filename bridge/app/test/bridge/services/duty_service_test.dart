@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_gro
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
@@ -37,6 +38,7 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -70,6 +72,7 @@ const DutyEdit _noEdit = DutyEdit(
   itemDetails: null,
   itemSubtasks: null,
   enabled: null,
+  secret: null,
 );
 
 void main() {
@@ -112,6 +115,7 @@ void main() {
     owner: owner,
     cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
     template: _audit,
+    secretId: null,
   );
 
   Future<void> runDueAt({required DateTime at}) async {
@@ -189,6 +193,9 @@ void main() {
       autoApproval: FakeAutoApproval(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: commands,
+      secrets: await loadTestSecretService(database: db),
+      // No duty here has a secret, so none waits on an approval.
+      secretRuns: _NoSecretRuns(),
       clock: testClock,
     );
 
@@ -245,6 +252,7 @@ void main() {
         timeZone: _zone,
       ),
       template: const WorkTemplate(name: "Review the week", summary: null, details: null, subtasks: [], command: null),
+      secretId: null,
     );
     expect(seoDuty.ownerAgentId, seo.id);
     expect(seoDuty.nextDueAt, DateTime.utc(2026, 12, 8, 7));
@@ -270,6 +278,7 @@ void main() {
         itemDetails: "Check the EU prices too",
         itemSubtasks: null,
         enabled: null,
+        secret: null,
       ),
     );
     expect(renamed.name, "Morning audit");
@@ -298,6 +307,7 @@ void main() {
             itemDetails: null,
             itemSubtasks: null,
             enabled: null,
+            secret: null,
           ),
         ),
       ),
@@ -314,6 +324,7 @@ void main() {
           owner: const DutyOwnerSesori(),
           cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
           template: _audit,
+          secretId: null,
         ),
       ),
       DutyRefusal.orchestratorOnly,
@@ -356,6 +367,7 @@ void main() {
         owner: const DutyOwnerSesori(),
         cadence: DutyCadence.scheduled(schedule: schedule, timeZone: timeZone),
         template: template,
+        secretId: null,
       ),
     );
 
@@ -456,6 +468,7 @@ void main() {
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
       needsReassignment: true,
       now: now,
+      secretId: null,
     );
     final commandEnds = Completer<void>();
     commands.beforeResult = () => commandEnds.future;
@@ -503,6 +516,7 @@ void main() {
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
       needsReassignment: false,
       now: now,
+      secretId: null,
     );
     final commandEnds = Completer<void>();
     commands.beforeResult = () => commandEnds.future;
@@ -529,6 +543,7 @@ void main() {
         timeZone: _zone,
       ),
       template: const WorkTemplate(name: "Renew sesori.ai", summary: null, details: null, subtasks: [], command: null),
+      secretId: null,
     );
     final daily = await createDaily(owner: const DutyOwnerSesori());
     final disabled = await service.updateDuty(
@@ -545,6 +560,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: false,
+        secret: null,
       ),
     );
     expect(disabled.nextDueAt, isNull);
@@ -570,6 +586,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: true,
+        secret: null,
       ),
     );
     expect(enabled.nextDueAt, DateTime.utc(2026, 12, 11, 7), reason: "enabling starts over from now");
@@ -591,6 +608,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: null,
+        secret: null,
       ),
     );
 
@@ -613,6 +631,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: null,
+        secret: null,
       ),
     );
     await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
@@ -717,6 +736,7 @@ void main() {
       owner: const DutyOwnerSesori(),
       cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
       template: _audit,
+      secretId: null,
     );
     expect(given.category, "SEO");
     expect(given.projects, [_site]);
@@ -735,6 +755,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: null,
+        secret: null,
       ),
     );
     expect(recategorized.category, "Growth");
@@ -753,6 +774,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: null,
+        secret: null,
       ),
     );
     expect(cleared.category, "Growth");
@@ -771,6 +793,7 @@ void main() {
         owner: const DutyOwnerSesori(),
         cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
         template: _audit,
+        secretId: null,
       ),
       throwsA(
         isA<UnknownDutyProjectException>().having((error) => error.project, "project", "/projects/billing").having(
@@ -936,6 +959,7 @@ void main() {
         timeZone: _zone,
       ),
       template: _audit,
+      secretId: null,
     );
     now = now.add(const Duration(milliseconds: 1));
     final off = await createDaily(owner: const DutyOwnerSesori());
@@ -953,6 +977,7 @@ void main() {
         itemDetails: null,
         itemSubtasks: null,
         enabled: false,
+        secret: null,
       ),
     );
     await service.createDuty(
@@ -963,6 +988,7 @@ void main() {
       owner: const DutyOwnerSesori(),
       cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
       template: _audit,
+      secretId: null,
     );
 
     final handler = GetCalendarHandler(duties: service);
@@ -1044,6 +1070,11 @@ class const _Sessions({required final Map<String, String> directories}) implemen
   @override
   Future<String?> getProjectPath({required String projectId}) async => projectId;
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoSecretRuns() implements SecretRunService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

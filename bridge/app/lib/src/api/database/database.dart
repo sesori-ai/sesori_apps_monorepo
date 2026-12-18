@@ -84,7 +84,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 57;
+  int get schemaVersion => 58;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -612,6 +612,12 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from56To57: (m, schema) async {
         // Every agent so far is on its first session as far as anyone knows.
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.sessionNumber);
+      },
+      from57To58: (m, schema) async {
+        // No duty has a secret yet.
+        await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretId);
+        await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretTodoId);
+        await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretDenied);
       },
     ),
     beforeOpen: (details) async {

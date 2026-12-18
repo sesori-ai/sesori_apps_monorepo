@@ -4,12 +4,19 @@ import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecre
 /// printed: it has no `toJson`, and its `toString` is [Object]'s.
 sealed class const SecretValue() {
   PageSecretForm get form;
+
+  /// The environment a command run with it gets: `SESORI_SECRET` for a key,
+  /// `SESORI_USERNAME` and `SESORI_PASSWORD` for a login.
+  Map<String, String> get environment;
 }
 
 /// A [PageSecretForm.key] secret.
 final class const SecretKeyValue({required final String key}) extends SecretValue {
   @override
   PageSecretForm get form => PageSecretForm.key;
+
+  @override
+  Map<String, String> get environment => {"SESORI_SECRET": key};
 }
 
 /// A [PageSecretForm.usernamePassword] secret.
@@ -17,6 +24,9 @@ final class const SecretLoginValue({required final String username, required fin
     extends SecretValue {
   @override
   PageSecretForm get form => PageSecretForm.usernamePassword;
+
+  @override
+  Map<String, String> get environment => {"SESORI_USERNAME": username, "SESORI_PASSWORD": password};
 }
 
 /// A secret the user gave on question [title], and the sessions its id was

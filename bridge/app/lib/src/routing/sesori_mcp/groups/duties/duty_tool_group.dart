@@ -10,6 +10,7 @@ import "../../../../services/duty_service.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/duty_tool_arguments.dart";
 import "../schedule_tool_schema.dart";
+import "../secrets/secret_tool_group.dart";
 import "duty_tool.dart";
 
 /// The duties of a Sesori profile: recurring work the orchestrator gives to
@@ -126,6 +127,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             subtasks: _subtasks(texts: args.itemSubtasks ?? const []),
             command: null,
           ),
+          secretId: optionalToolText(value: args.secretId),
         );
         return SesoriToolDetail.createdDuty(name: created.name).leading(
           text: "Created duty “${created.name}” (id: ${created.id}). ${_next(duty: created)}",
@@ -172,6 +174,11 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               null => null,
             },
             enabled: args.enabled,
+            secret: switch (optionalToolText(value: args.secretId)) {
+              null => null,
+              noSecret => const DutySecretCleared(),
+              final secretId => DutySecretSet(secretId: secretId),
+            },
           ),
         );
         return "Updated duty “${updated.name}”. ${_next(duty: updated)}";
@@ -213,6 +220,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
         DutyCadenceScript(:final script, :final everyMinutes) =>
           "  runs every $everyMinutes min, firing when it prints something: $script",
       },
+      if (duty.secretId case final secretId?)
+        "  runs with secret $secretId${duty.secretApproval is DutySecretApprovalDenied ? " (the user denied it; edit the script or secret to ask again)" : ""}",
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
       if (template.command case final command?) "  runs first, in ${command.workingDirectory}: ${command.command}",
@@ -249,6 +258,17 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             "and time_zone.",
       DutyRefusal.scriptNeedsApproveEverything =>
         "Only a session set to approve everything can write a duty's script, as Sesori runs it without asking.",
+      DutyRefusal.secretNeedsScript => "secret_id is only for a script duty: its script is what runs with the secret.",
+      DutyRefusal.unknownSecret =>
+        "The duty owner's session received no secret of that id. A duty can use only a secret its owner received "
+            "on a secret question.",
+      DutyRefusal.secretNotPersistent =>
+        "That secret is kept only until the bridge restarts, so a duty can't keep using it. Ask the user for it "
+            "again on a secret question with retention persistent.",
+      DutyRefusal.hiddenCharacters => SecretToolGroup.hiddenCharactersText(field: "script"),
+      DutyRefusal.secretStoreLocked =>
+        "That secret is saved, but this computer's secret store wasn't available when Sesori started; it becomes "
+            "usable after Sesori restarts with the store unlocked (normally after logging in to this computer).",
     };
   }
 }

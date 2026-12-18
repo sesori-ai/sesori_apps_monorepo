@@ -16,28 +16,37 @@ import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart";
+import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool.dart" show noSecret;
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
+import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_command_result_formatter.dart";
 import "package:sesori_bridge/src/services/scheduled_command_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/secret_output_masker.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
@@ -50,6 +59,7 @@ import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -82,6 +92,9 @@ void main() {
   late SesoriAgent seo;
   late FakeAutoApproval autoApproval;
   late FakeNetworkReachability network;
+  late TestSecrets secrets;
+  late _Inbox inbox;
+  late SecretRunService secretRuns;
 
   String stateDirectoryOf({required String profileId, required String dutyId}) =>
       p.join(root.path, "state", profileId, dutyId);
@@ -98,6 +111,8 @@ void main() {
         notices: notices,
         autoApproval: autoApproval,
         network: NetworkReachabilityRepository(api: network),
+        secrets: secrets.service,
+        secretRuns: secretRuns,
       );
 
   Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(
@@ -108,6 +123,7 @@ void main() {
     owner: DutyOwnerAgent(agentId: seo.id),
     cadence: DutyCadence.script(script: script, everyMinutes: everyMinutes),
     template: _watch,
+    secretId: null,
   );
 
   Future<void> runDueAt({required DateTime at}) async {
@@ -131,6 +147,18 @@ void main() {
     notices = ScriptedSessionNotices();
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
     network = FakeNetworkReachability();
+    secrets = await loadTestSecrets(database: db, storage: FakeOsSecretStorageApi(available: true));
+    addTearDown(secrets.service.dispose);
+    inbox = _Inbox();
+    secretRuns = SecretRunService(
+      secrets: secrets.service,
+      commands: _UnusedSecretCommands(),
+      inbox: inbox,
+      agents: agents,
+      sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
+      notices: notices,
+    );
+    addTearDown(secretRuns.dispose);
     workList = WorkListService(
       agents: agents,
       work: work,
@@ -169,6 +197,8 @@ void main() {
       autoApproval: autoApproval,
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
+      secrets: secrets.service,
+      secretRuns: secretRuns,
       clock: testClock,
     );
     scripts = _ScriptCommands();
@@ -624,6 +654,7 @@ void main() {
       nextDueAt: DateTime.utc(2026, 12, 8, 6, 1),
       needsReassignment: false,
       now: now,
+      secretId: null,
     );
     final scriptEnds = Completer<void>();
     scripts.hold = scriptEnds.future;
@@ -774,6 +805,684 @@ void main() {
     expect(calendar.occurrences, isEmpty);
   });
 
+  group("a duty with a secret", () {
+    const key = "k3y-Secret-Value-123";
+
+    Future<void> saveSecret({
+      required String id,
+      required SecretValue value,
+      required PageSecretRetention retention,
+      required bool alwaysAllowed,
+    }) => secrets.save(
+      secret: StoredSecret(
+        id: id,
+        value: value,
+        title: "Shop key",
+        retention: retention,
+        receiverSessionIds: {"seo"},
+        receivedAt: DateTime.utc(2026),
+        alwaysAllowed: alwaysAllowed,
+        lastUsedAt: null,
+      ),
+    );
+
+    Future<SesoriDuty> createWithSecret({required String secretId}) => dutyService.createDuty(
+      caller: _sesori,
+      name: "Price watch",
+      category: null,
+      projects: null,
+      owner: DutyOwnerAgent(agentId: seo.id),
+      cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 1),
+      template: _watch,
+      secretId: secretId,
+    );
+
+    Future<SesoriDuty> edit({required String dutyId, required String? script, required DutySecretEdit? secret}) =>
+        dutyService.updateDuty(
+          caller: _sesori,
+          dutyId: dutyId,
+          edit: DutyEdit(
+            name: null,
+            category: null,
+            projects: null,
+            owner: null,
+            cadence: script == null ? null : DutyCadenceEditScript(script: script, everyMinutes: null),
+            itemName: null,
+            itemSummary: null,
+            itemDetails: null,
+            itemSubtasks: null,
+            enabled: null,
+            secret: secret,
+          ),
+        );
+
+    Future<void> answer({required String todoId, required SesoriApprovalDecision decision}) async {
+      secretRuns.approvalAnswered(todoId: todoId, decision: decision);
+      await pumpEventQueue();
+    }
+
+    test(
+      "an always-allowed key or login reaches the script's environment, its output redacted as it streams",
+      () async {
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        await saveSecret(
+          id: "sec-login",
+          value: const SecretLoginValue(username: "shop-bot", password: "pa55-Word-Secret"),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        scripts.results.add(_exited(exitCode: 0, stdout: "used it\n", stderr: ""));
+
+        await runDueAt(at: now);
+
+        final run = scripts.runs.single;
+        expect(run.environment, {
+          "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
+          "SESORI_DUTY_ID": duty.id,
+          "SESORI_SECRET": key,
+        });
+        expect(scripts.redactors.single, isA<SecretOutputRedactor>(), reason: "redacted before it is written");
+        expect(secrets.service.find(id: "sec-key")?.lastUsedAt, isNotNull, reason: "marked used");
+        expect(inbox.filed, isEmpty);
+
+        await edit(
+          dutyId: duty.id,
+          script: null,
+          secret: const DutySecretSet(secretId: "sec-login"),
+        );
+        scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password"));
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+        expect(scripts.runs.last.environment, {
+          "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
+          "SESORI_DUTY_ID": duty.id,
+          "SESORI_USERNAME": "shop-bot",
+          "SESORI_PASSWORD": "pa55-Word-Secret",
+        });
+        for (var run = 2; run <= DutyScriptService.failuresBeforeNotice; run++) {
+          scripts.results.add(_exited(exitCode: 1, stdout: "", stderr: "bad password"));
+          await runDueAt(at: now.add(const Duration(minutes: 1)));
+        }
+        final failing = notices.sent.last.notice;
+        expect(failing.summary, contains("failed 3 times"));
+        expect(scripts.redactors, everyElement(isA<SecretOutputRedactor>()));
+      },
+    );
+
+    test("a run asks once and skips quietly while it waits; Approve runs that run only", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+
+      await runDueAt(at: now);
+      expect(scripts.runs, isEmpty);
+      final asked = inbox.filed.single;
+      expect(asked.title, "Duty “Price watch”, runs every minute: run its script with “Shop key”");
+      expect(asked.details, startsWith("Duty “Price watch”, runs every minute, asks to run its script"));
+      expect(asked.details, isNot(contains(key)));
+      expect(
+        asked.approval,
+        SesoriInboxApproval.secretRun(
+          command: "./check-prices",
+          folder: p.join(root.path, "work", "seo"),
+          secretId: "sec-key",
+          secretTitle: "Shop key",
+          form: PageSecretForm.key,
+          retention: PageSecretRetention.persistent,
+          sessionId: "seo",
+          sessionTitle: null,
+        ),
+      );
+      expect(inbox.pushTitles, [SecretRunService.approvalPushTitle]);
+      expect(
+        (await duties.get(dutyId: duty.id))?.secretApproval,
+        isA<DutySecretApprovalWaiting>().having((approval) => approval.todoId, "todoId", "todo-1"),
+      );
+
+      for (var minute = 1; minute <= DutyScriptService.failuresBeforeNotice + 1; minute++) {
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+      }
+      expect(inbox.filed, hasLength(1), reason: "no second To-do while one waits");
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty, reason: "a skipped run is no failure");
+
+      scripts.results.add(_exited(exitCode: 0, stdout: "Pro plan: 12 → 15\n", stderr: ""));
+      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.approve);
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect(await work.itemsOf(sessionId: "seo"), hasLength(1));
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isFalse);
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2), reason: "the next run asks again");
+      expect(scripts.runs, hasLength(1));
+    });
+
+    test("Always allow saves it, so later runs go straight through", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.alwaysAllow);
+      expect(scripts.runs, hasLength(1));
+      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isTrue);
+
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(scripts.runs, hasLength(2));
+      expect(scripts.runs.last.environment["SESORI_SECRET"], key);
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test("Deny tells the owner once and stops asking until the script or secret changes", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await saveSecret(
+        id: "sec-other",
+        value: const SecretKeyValue(key: "other-Secret-Value-456"),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.deny);
+      expect(scripts.runs, isEmpty);
+      final denied = notices.sent.single;
+      expect(denied.sessionId, "seo");
+      expect(denied.notice.summary, "The user denied duty “Price watch” a run with its secret.");
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalDenied>());
+
+      for (var minute = 1; minute <= DutyScriptService.failuresBeforeNotice + 1; minute++) {
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+      }
+      expect(inbox.filed, hasLength(1));
+      expect(notices.sent, hasLength(1), reason: "told once, and skips are no failures");
+
+      await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2), reason: "a new script asks again");
+      expect(
+        inbox.filed.last.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices --eu"),
+      );
+
+      await answer(todoId: "todo-2", decision: SesoriApprovalDecision.deny);
+      await edit(
+        dutyId: duty.id,
+        script: null,
+        secret: const DutySecretSet(secretId: "sec-other"),
+      );
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(3), reason: "a new secret asks again");
+      expect(scripts.runs, isEmpty);
+    });
+
+    test("an edit of the script or a delete withdraws the waiting To-do", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
+      await pumpEventQueue();
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2));
+      await dutyService.deleteDuty(caller: _sesori, dutyId: duty.id);
+      expect(inbox.withdrawn, ["todo-1", "todo-2"]);
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("an owner change withdraws the waiting To-do, and the next due run asks again", () async {
+      await secrets.save(
+        secret: StoredSecret(
+          id: "sec-shared",
+          value: const SecretKeyValue(key: key),
+          title: "Shop key",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"seo", "orchestrator-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+      final duty = await createWithSecret(secretId: "sec-shared");
+      await runDueAt(at: now);
+      expect(
+        inbox.filed.single.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.sessionId, "sessionId", "seo"),
+      );
+
+      await dutyService.updateDuty(
+        caller: _sesori,
+        dutyId: duty.id,
+        edit: const DutyEdit(
+          name: null,
+          category: null,
+          projects: null,
+          owner: DutyOwnerSesori(),
+          cadence: null,
+          itemName: null,
+          itemSummary: null,
+          itemDetails: null,
+          itemSubtasks: null,
+          enabled: null,
+          secret: null,
+        ),
+      );
+      await pumpEventQueue();
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(2));
+      expect(
+        inbox.filed.last.approval,
+        isA<SesoriApprovalSecretRun>()
+            .having((a) => a.sessionId, "sessionId", "orchestrator-a")
+            .having((a) => a.folder, "folder", p.join(root.path, "work", "orchestrator-a")),
+      );
+      expect(scripts.runs, isEmpty);
+    });
+
+    test("an edit while the approval is being filed withdraws it, and the next run asks again", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      final filing = Completer<void>();
+      inbox.hold = filing.future;
+      await runDueAt(at: now);
+
+      await edit(dutyId: duty.id, script: "./check-prices --eu", secret: null);
+      inbox.hold = null;
+      filing.complete();
+      await pumpEventQueue();
+      expect(
+        inbox.filed.single.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices"),
+      );
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(
+        inbox.filed.last.approval,
+        isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices --eu"),
+      );
+      expect(
+        (await duties.get(dutyId: duty.id))?.secretApproval,
+        isA<DutySecretApprovalWaiting>().having((approval) => approval.todoId, "todoId", "todo-2"),
+      );
+      expect(scripts.runs, isEmpty);
+    });
+
+    test("a secret always allowed while a run waits withdraws the To-do, and the next run goes ahead", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+      expect(inbox.filed, hasLength(1));
+
+      await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test("a denial holds even once the secret is always allowed", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.deny);
+
+      await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test(
+      "a timed-out run's failure notice keeps the safe stderr its capture kept, and no part of the secret",
+      () async {
+        const synthetic = "Zq8vR2mXk4Lp9TnB7wYc3HdF6sJa1GeU";
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: synthetic),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final shell = ShellCommandApi.forPlatform(
+          platform: PlatformOs.linux,
+          runner: const StreamingProcessRunner(),
+          clock: const Clock(),
+          tools: ProcessRunner(),
+          environment: const {"SHELL": "/bin/sh"},
+        );
+        final commands = ScheduledCommandService(
+          commands: ScheduledCommandRepository(shell: shell, files: const FilesystemApi(), network: network),
+          outputs: PromptUploadRepository(
+            filesystemApi: const FilesystemApi(),
+            uploadsRoot: p.join(root.path, "output"),
+          ),
+          formatter: const ScheduledCommandResultFormatter(),
+          clock: const Clock(),
+        );
+        addTearDown(commands.dispose);
+        final awaitable = _AwaitableCommands(commands: commands)..shortTimeout = const Duration(milliseconds: 500);
+        service = scriptService(commands: awaitable, states: null);
+        Directory(p.join(root.path, "work", "seo")).createSync(recursive: true);
+        final duty = await dutyService.createDuty(
+          caller: _sesori,
+          name: "Price watch",
+          category: null,
+          projects: null,
+          owner: DutyOwnerAgent(agentId: seo.id),
+          cadence: const DutyCadence.script(
+            script:
+                r'printf "key %s\n" "$SESORI_SECRET" >&2; printf "%0200d" 0 | tr 0 s >&2; '
+                r'printf "%s" "${SESORI_SECRET%????????????????}" >&2; sleep 5',
+            everyMinutes: 1,
+          ),
+          template: _watch,
+          secretId: "sec-key",
+        );
+
+        for (var run = 1; run <= DutyScriptService.failuresBeforeNotice; run++) {
+          await runDueAt(at: now.add(Duration(minutes: run)));
+          for (var wait = 0; awaitable.runs.length < run && wait < 500; wait++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          await awaitable.runs.last.timeout(const Duration(seconds: 30));
+          await pumpEventQueue();
+        }
+
+        final last = await awaitable.runs.last;
+        expect(last, isA<ScheduledCommandTimedOut>());
+        final captured = switch (last) {
+          ScheduledCommandTimedOut(:final stderr) => stderr.lastLines,
+          _ => fail("not timed out"),
+        };
+        expect(captured.first, "key [secret hidden]");
+        expect(captured.last, matches(RegExp(r"^s+$")), reason: "safe stderr the capture kept");
+        final notice = notices.sent.single.notice;
+        expect(
+          notice.detail,
+          SesoriNotice.dutyScriptFailing(
+            dutyId: duty.id,
+            lastLines: ["Timed out after ${DutyScriptService.timeout.inSeconds} seconds.", ...captured],
+          ),
+          reason: "the notice shows the capture as it is, masked once",
+        );
+        final written = [
+          for (final file in root.listSync(recursive: true).whereType<File>()) file.readAsStringSync(),
+        ];
+        for (var start = 0; start + 8 <= synthetic.length; start++) {
+          final piece = synthetic.substring(start, start + 8);
+          expect(notice.guidance, isNot(contains(piece)));
+          expect(captured.join("\n"), isNot(contains(piece)));
+          for (final text in written) {
+            expect(text, isNot(contains(piece)));
+          }
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test("a removed secret fails the run, counting toward the failure notice", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await secretRuns.remove(secretId: "sec-key");
+
+      for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+      }
+      expect(scripts.runs, isEmpty);
+      expect(
+        notices.sent.single.notice.detail,
+        SesoriNotice.dutyScriptFailing(
+          dutyId: duty.id,
+          lastLines: const ["Could not start: ${DutyScriptService.secretGone}"],
+        ),
+      );
+    });
+
+    test(
+      "after a harness move to a session that never received the secret, the run fails and the duty keeps it",
+      () async {
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: true,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        await insertTestSession(
+          db: db,
+          sessionId: "seo-2",
+          backendSessionId: "backend-seo-2",
+          pluginId: "fake",
+          projectId: "/scratch",
+          isDedicated: false,
+          createdAt: 2,
+          worktreePath: null,
+          baseBranch: null,
+          baseCommit: null,
+          agent: null,
+          agentModel: null,
+        );
+        autoApproval.yoloSessionIds.add("seo-2");
+        await agents.moveSession(
+          agent: seo,
+          sessionId: "seo-2",
+          pluginId: "fake",
+          movedImagePath: ({required path}) => path,
+        );
+        agents.publishSessionMove(agent: seo, sessionId: "seo-2");
+        const moved =
+            "Could not start: “Price watch” can't use the secret “Shop key” since SEO moved to a new session; ask "
+            "Sesori to share the secret with it again";
+
+        for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
+          await runDueAt(at: now.add(const Duration(minutes: 1)));
+        }
+        expect(scripts.runs, isEmpty);
+        expect(
+          notices.sent.single.notice.detail,
+          SesoriNotice.dutyScriptFailing(
+            dutyId: duty.id,
+            lastLines: const [moved],
+          ),
+        );
+        expect((await duties.get(dutyId: duty.id))?.secretId, "sec-key", reason: "nothing is cleared");
+      },
+    );
+
+    test("a script with hidden characters is refused with a secret, on create and on a script edit", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final group = DutyToolGroup(duties: dutyService);
+      const hidden = "./check-prices \u202Erm -rf ~";
+
+      final created = await group.call(
+        tool: "create_duty",
+        caller: _sesori,
+        arguments: {
+          "name": "Price watch",
+          "owner": seo.id,
+          "script": hidden,
+          "every_minutes": 5,
+          "secret_id": "sec-key",
+        },
+      );
+      expect(created, isA<SesoriToolFailure>());
+      expect(created.text, SecretToolGroup.hiddenCharactersText(field: "script"));
+
+      final duty = await createWithSecret(secretId: "sec-key");
+      await expectLater(
+        edit(dutyId: duty.id, script: hidden, secret: null),
+        throwsA(isA<DutyRefusedException>().having((error) => error.reason, "reason", DutyRefusal.hiddenCharacters)),
+      );
+
+      final plain = await createScript(script: hidden, everyMinutes: 5);
+      expect(plain.secretId, isNull, reason: "without a secret, no approval card shows the script");
+    });
+
+    test("removing the secret withdraws the waiting To-do and the duty stops waiting", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      await secretRuns.remove(secretId: "sec-key");
+      await pumpEventQueue();
+      expect(inbox.withdrawn, ["todo-1"]);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(notices.sent, isEmpty, reason: "no run_with_secret notice for a duty");
+    });
+
+    test("start withdraws the To-dos a restart left quietly, and the duty asks again", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      final duty = await createWithSecret(secretId: "sec-key");
+      await duties.setSecretTodo(dutyId: duty.id, todoId: "todo-before-restart");
+
+      await runDueAt(at: now);
+      expect(inbox.filed, isEmpty, reason: "it still waits on the old To-do");
+
+      await service.start();
+      expect(inbox.withdrawn, ["todo-before-restart"]);
+      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(notices.sent, isEmpty);
+
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test("secret_id must be a persistent secret the owner received, on a script duty", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await saveSecret(
+        id: "sec-session",
+        value: const SecretKeyValue(key: "session-Only-Value-789"),
+        retention: PageSecretRetention.ephemeral,
+        alwaysAllowed: false,
+      );
+      final group = DutyToolGroup(duties: dutyService);
+      Future<SesoriToolResult> create({required Map<String, Object?> arguments}) => group.call(
+        tool: "create_duty",
+        caller: _sesori,
+        arguments: {"name": "Price watch", "owner": seo.id, ...arguments},
+      );
+
+      final sessionOnly = await create(arguments: {"script": "true", "every_minutes": 5, "secret_id": "sec-session"});
+      expect(sessionOnly, isA<SesoriToolFailure>());
+      expect(sessionOnly.text, contains("kept only until the bridge restarts"));
+
+      final scheduled = await create(
+        arguments: {
+          "schedule": {
+            "kind": "daily",
+            "time": {"hour": 9, "minute": 0},
+          },
+          "time_zone": "UTC",
+          "secret_id": "sec-key",
+        },
+      );
+      expect(scheduled, isA<SesoriToolFailure>());
+      expect(scheduled.text, contains("only for a script duty"));
+
+      final notReceived = await group.call(
+        tool: "create_duty",
+        caller: _sesori,
+        arguments: {"name": "Mine", "script": "true", "every_minutes": 5, "secret_id": "sec-key"},
+      );
+      expect(notReceived.text, contains("received no secret of that id"), reason: "Sesori's session did not");
+      expect(await duties.ofProfile(profileId: orchestrator.profileId), isEmpty);
+
+      expect(
+        await create(arguments: {"script": "true", "every_minutes": 5, "secret_id": "sec-key"}),
+        isA<SesoriToolSuccess>(),
+      );
+      final duty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+      expect(duty.secretId, "sec-key");
+      expect(
+        (await group.call(tool: "list_duties", caller: _sesori, arguments: {})).text,
+        contains("runs with secret sec-key"),
+      );
+      final cleared = await group.call(
+        tool: "update_duty",
+        caller: _sesori,
+        arguments: {"duty_id": duty.id, "secret_id": noSecret},
+      );
+      expect(cleared, isA<SesoriToolSuccess>());
+      expect((await duties.get(dutyId: duty.id))?.secretId, isNull);
+    });
+  });
+
   test("a cadence stored before scripts existed, without a kind, reads as scheduled", () {
     final cadence = DutyCadence.fromJson({
       "schedule": {
@@ -816,6 +1525,7 @@ class _ScriptCommands() implements ScheduledCommandService {
   >
   runs = [];
   final List<ScheduledCommandResult> results = [];
+  final List<OutputRedactor?> redactors = [];
   Future<void>? hold;
 
   @override
@@ -825,7 +1535,9 @@ class _ScriptCommands() implements ScheduledCommandService {
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) async {
+    redactors.add(redactor);
     runs.add((
       outputKey: outputKey,
       command: command,
@@ -845,6 +1557,9 @@ class _ScriptCommands() implements ScheduledCommandService {
 class _AwaitableCommands({required final ScheduledCommandService _commands}) implements ScheduledCommandService {
   final List<Future<ScheduledCommandResult>> runs = [];
 
+  /// When set, every run times out after it instead.
+  Duration? shortTimeout;
+
   @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
@@ -852,13 +1567,15 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
     required String workingDirectory,
     required Duration timeout,
     required Map<String, String> environment,
+    required OutputRedactor? redactor,
   }) {
     final run = _commands.runForResult(
       outputKey: outputKey,
       command: command,
       workingDirectory: workingDirectory,
-      timeout: timeout,
+      timeout: shortTimeout ?? timeout,
       environment: environment,
+      redactor: redactor,
     );
     runs.add(run);
     return run;
@@ -875,6 +1592,61 @@ class _NamedStates({required final String Function({required String profileId, r
   Future<String> prepare({required String profileId, required String dutyId}) async =>
       _directoryOf(profileId: profileId, dutyId: dutyId);
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records each approval filed, and settles nothing on its own.
+class _Inbox() implements InboxService {
+  final List<({String title, String details, SesoriInboxApproval approval})> filed = [];
+  final List<String> pushTitles = [];
+  final List<String> withdrawn = [];
+
+  /// When set, filing waits for it, as a slow database write.
+  Future<void>? hold;
+
+  @override
+  Future<Todo> fileApproval({
+    required SesoriAgent asker,
+    required String title,
+    required String details,
+    required SesoriInboxApproval approval,
+  }) async {
+    await hold;
+    filed.add((title: title, details: details, approval: approval));
+    return Todo(
+      id: "todo-${filed.length}",
+      profileId: asker.profileId,
+      title: title,
+      details: details,
+      summary: null,
+      priority: SesoriInboxPriority.high,
+      forAgentId: asker.id,
+      createdAt: DateTime.utc(2026),
+      updatedAt: null,
+      question: null,
+      state: const TodoOpen(),
+      kind: TodoApproval(approval: approval),
+      readAt: null,
+      snoozedUntil: null,
+    );
+  }
+
+  @override
+  Future<void> announceApproval({required Todo todo, required String pushTitle}) async => pushTitles.add(pushTitle);
+
+  @override
+  Future<bool> withdrawApproval({required String todoId, required String reason}) async {
+    withdrawn.add(todoId);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A duty's script never runs through run_with_secret's commands.
+class _UnusedSecretCommands() implements SecretCommandRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -900,6 +1672,9 @@ class _Sessions({required final String Function(String sessionId) _directoryOf})
   /// Project ids here are their paths.
   @override
   Future<String?> getProjectPath({required String projectId}) async => projectId;
+
+  @override
+  Future<String?> getSessionTitle({required String sessionId}) async => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

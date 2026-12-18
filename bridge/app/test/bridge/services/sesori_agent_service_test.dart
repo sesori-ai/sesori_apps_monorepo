@@ -66,6 +66,7 @@ import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
@@ -145,6 +146,7 @@ void main() {
   late QuestionPageRepository pages;
   late InboxService inbox;
   late DutyStateRepository dutyStates;
+  late _SecretRuns secretRuns;
   late SessionRepository sessionRepository;
   late String profileA;
   late String profileB;
@@ -323,10 +325,12 @@ void main() {
       pluginLifecycleService: lifecycle,
       random: Random(0),
     );
+    secretRuns = _SecretRuns();
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
       dutyStates: dutyStates,
+      secretRuns: secretRuns,
       profiles: profiles,
       pageImages: pageImages,
       inbox: inbox,
@@ -2453,6 +2457,7 @@ void main() {
     nextDueAt: null,
     needsReassignment: false,
     now: DateTime.utc(2026, 12, 8, 8),
+    secretId: null,
   );
 
   test("merge_agent refuses an unknown or retired agent, the same agent twice and a paused target", () async {
@@ -2807,6 +2812,7 @@ void main() {
       nextDueAt: null,
       needsReassignment: false,
       now: DateTime.utc(2026, 12, 8, 8),
+      secretId: null,
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -2859,6 +2865,70 @@ void main() {
     expect(list.agents.single.retiredAt, isNotNull);
     final second = await createAgent(name: "SEO");
     expect(second.id, isNot(seo.id));
+  });
+
+  test("retiring a duty's owner withdraws the duty's waiting secret approval", () async {
+    final seo = await createAgent(name: "SEO");
+    final duty = await duties.create(
+      profileId: profileA,
+      ownerAgentId: seo.id,
+      name: "Price watch",
+      category: null,
+      projects: const [],
+      cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 5),
+      template: const WorkTemplate(name: "Check prices", summary: null, details: null, subtasks: [], command: null),
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: DateTime.utc(2026, 12, 8, 8),
+      secretId: "sec-key",
+    );
+    await duties.setSecretTodo(dutyId: duty.id, todoId: "todo-1");
+
+    await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id});
+
+    expect(secretRuns.withdrawn, ["todo-1"]);
+    final reassigned = await duties.get(dutyId: duty.id);
+    expect(reassigned?.ownerAgentId, isNull);
+    expect(reassigned?.secretApproval, isA<DutySecretApprovalNone>(), reason: "the new owner is asked again");
+  });
+
+  test("a duty handed to an owner that never received its secret loses it, and the owner is told", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    Future<SesoriDuty> scriptDuty({required String name, required String secretId}) async {
+      final duty = await duties.create(
+        profileId: profileA,
+        ownerAgentId: seo.id,
+        name: name,
+        category: null,
+        projects: const [],
+        cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 5),
+        template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+        enabled: true,
+        nextDueAt: null,
+        needsReassignment: false,
+        now: DateTime.utc(2026, 12, 8, 8),
+        secretId: secretId,
+      );
+      return duty;
+    }
+
+    final shared = await scriptDuty(name: "Shared watch", secretId: "sec-shared");
+    final private = await scriptDuty(name: "Private watch", secretId: "sec-private");
+    secretRuns.given["sec-shared"] = {seo.sessionId, "orchestrator-a"};
+    secretRuns.given["sec-private"] = {seo.sessionId, docs.sessionId};
+
+    await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id});
+    await pumpEventQueue();
+
+    expect((await duties.get(dutyId: shared.id))?.secretId, "sec-shared", reason: "Sesori received it");
+    final lost = await duties.get(dutyId: private.id);
+    expect(lost?.secretId, isNull);
+    expect(lost?.enabled, isTrue);
+    final told = notices.delivered.where((delivery) => delivery.notice.summary.contains("needs a new secret"));
+    expect(told.single.sessionId, "orchestrator-a");
+    expect(told.single.notice.summary, "Duty “Private watch” needs a new secret.");
   });
 
   test("get_brief gives the orchestrator its playbook, and its instructions once it has some", () async {
@@ -3516,6 +3586,7 @@ void main() {
       nextDueAt: null,
       needsReassignment: false,
       now: DateTime.utc(2026, 12, 8, 8),
+      secretId: null,
     );
 
     SesoriSkill skill({required String id, required SesoriSkillAudience audience}) => SesoriSkill(
@@ -4139,6 +4210,23 @@ class _Continuations() implements SessionContinuationService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Records the duty approvals withdrawn.
+class _SecretRuns() implements SecretRunService {
+  final List<String> withdrawn = [];
+
+  /// The sessions that received each secret, by id.
+  final Map<String, Set<String>> given = {};
+
+  @override
+  bool wasGiven({required String secretId, required String sessionId}) => given[secretId]?.contains(sessionId) ?? false;
+
+  @override
+  Future<void> withdrawDutyApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Duties({required super.dao}) extends DutyRepository {
   /// When set, runs right before the next transaction starts, once.
   Future<void> Function()? beforeTransaction;
@@ -4147,13 +4235,9 @@ class _Duties({required super.dao}) extends DutyRepository {
   Object? reassignFailure;
 
   @override
-  Future<List<SesoriDuty>> reassign({
-    required String agentId,
-    required String? toAgentId,
-    required DateTime now,
-  }) async {
+  Future<void> reassign({required List<SesoriDuty> handed}) async {
     if (reassignFailure case final failure?) throw failure;
-    return await super.reassign(agentId: agentId, toAgentId: toAgentId, now: now);
+    await super.reassign(handed: handed);
   }
 
   @override

@@ -5,6 +5,9 @@ import "../schedule_tool_schema.dart";
 /// The `owner` value that gives a duty to Sesori itself.
 const String sesoriOwner = "sesori";
 
+/// The update_duty `secret_id` value that takes a duty's secret away.
+const String noSecret = "none";
+
 const Map<String, Object?> _dutyId = {"type": "string"};
 const Map<String, Object?> _category = {
   "type": "string",
@@ -35,6 +38,12 @@ const Map<String, Object?> _script = {
       "duty's id. Three failed runs in a row tell Sesori once. Only a session set to approve everything can set "
       "it, and it runs only while its owner's session approves everything. Up to 16,000 characters.",
 };
+const String _secretDescription =
+    "With script only: the id of a persistent secret the duty's owner received on a secret question, which each "
+    "run gets in its environment as run_with_secret gives it (SESORI_SECRET for a key, SESORI_USERNAME and "
+    "SESORI_PASSWORD for a login). Unless the user always allows the secret, each run first asks the user to "
+    "approve it, and runs that come due meanwhile are skipped; once the user denies one, the duty stops asking "
+    "until its script or secret changes. The secret is hidden in what the script prints.";
 const Map<String, Object?> _everyMinutes = {
   "type": "integer",
   "minimum": 1,
@@ -99,6 +108,7 @@ enum DutyTool({
         "item_summary": _itemSummary,
         "item_details": _itemDetails,
         "item_subtasks": _itemSubtasks,
+        "secret_id": {"type": "string", "description": _secretDescription},
       },
       "required": ["name"],
       "additionalProperties": false,
@@ -137,6 +147,10 @@ enum DutyTool({
           "description": "Replaces every step; each up to 500 characters.",
         },
         "enabled": {"type": "boolean", "description": "false stops the duty firing until it is turned back on."},
+        "secret_id": {
+          "type": "string",
+          "description": 'Same as create_duty; "$noSecret" takes the secret away.',
+        },
       },
       "required": ["duty_id"],
       "additionalProperties": false,

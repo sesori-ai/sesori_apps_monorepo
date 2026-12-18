@@ -13462,6 +13462,17 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
   /// give it an owner.
   bool get needsReassignment;
 
+  /// The id of the persistent secret a script duty's script runs with;
+  /// never its value.
+  String? get secretId;
+
+  /// The open approval To-do asking the user for a run with [secretId].
+  String? get secretTodoId;
+
+  /// Set once the user denied a run with [secretId], until its script or
+  /// secret changes.
+  bool get secretDenied;
+
   /// UTC milliseconds.
   int get createdAt;
 
@@ -13487,6 +13498,13 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
       map['next_due_at'] = Variable<int>(nextDueAt);
     }
     map['needs_reassignment'] = Variable<bool>(needsReassignment);
+    if (!nullToAbsent || secretId != null) {
+      map['secret_id'] = Variable<String>(secretId);
+    }
+    if (!nullToAbsent || secretTodoId != null) {
+      map['secret_todo_id'] = Variable<String>(secretTodoId);
+    }
+    map['secret_denied'] = Variable<bool>(secretDenied);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
@@ -13629,6 +13647,43 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
       'CHECK ("needs_reassignment" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _secretIdMeta = const VerificationMeta(
+    'secretId',
+  );
+  @override
+  late final GeneratedColumn<String> secretId = GeneratedColumn<String>(
+    'secret_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _secretTodoIdMeta = const VerificationMeta(
+    'secretTodoId',
+  );
+  @override
+  late final GeneratedColumn<String> secretTodoId = GeneratedColumn<String>(
+    'secret_todo_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _secretDeniedMeta = const VerificationMeta(
+    'secretDenied',
+  );
+  @override
+  late final GeneratedColumn<bool> secretDenied = GeneratedColumn<bool>(
+    'secret_denied',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("secret_denied" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -13664,6 +13719,9 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     enabled,
     nextDueAt,
     needsReassignment,
+    secretId,
+    secretTodoId,
+    secretDenied,
     createdAt,
     updatedAt,
   ];
@@ -13771,6 +13829,30 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     } else if (isInserting) {
       context.missing(_needsReassignmentMeta);
     }
+    if (data.containsKey('secret_id')) {
+      context.handle(
+        _secretIdMeta,
+        secretId.isAcceptableOrUnknown(data['secret_id']!, _secretIdMeta),
+      );
+    }
+    if (data.containsKey('secret_todo_id')) {
+      context.handle(
+        _secretTodoIdMeta,
+        secretTodoId.isAcceptableOrUnknown(
+          data['secret_todo_id']!,
+          _secretTodoIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('secret_denied')) {
+      context.handle(
+        _secretDeniedMeta,
+        secretDenied.isAcceptableOrUnknown(
+          data['secret_denied']!,
+          _secretDeniedMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -13840,6 +13922,18 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
         DriftSqlType.bool,
         data['${effectivePrefix}needs_reassignment'],
       )!,
+      secretId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}secret_id'],
+      ),
+      secretTodoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}secret_todo_id'],
+      ),
+      secretDenied: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}secret_denied'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -13898,6 +13992,20 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
   @override
   final bool needsReassignment;
 
+  /// The id of the persistent secret a script duty's script runs with;
+  /// never its value.
+  @override
+  final String? secretId;
+
+  /// The open approval To-do asking the user for a run with [secretId].
+  @override
+  final String? secretTodoId;
+
+  /// Set once the user denied a run with [secretId], until its script or
+  /// secret changes.
+  @override
+  final bool secretDenied;
+
   /// UTC milliseconds.
   @override
   final int createdAt;
@@ -13917,6 +14025,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     required this.enabled,
     this.nextDueAt,
     required this.needsReassignment,
+    this.secretId,
+    this.secretTodoId,
+    required this.secretDenied,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -13939,6 +14050,13 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ? const Value.absent()
           : Value(nextDueAt),
       needsReassignment: Value(needsReassignment),
+      secretId: secretId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secretId),
+      secretTodoId: secretTodoId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secretTodoId),
+      secretDenied: Value(secretDenied),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -13961,6 +14079,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       enabled: serializer.fromJson<bool>(json['enabled']),
       nextDueAt: serializer.fromJson<int?>(json['nextDueAt']),
       needsReassignment: serializer.fromJson<bool>(json['needsReassignment']),
+      secretId: serializer.fromJson<String?>(json['secretId']),
+      secretTodoId: serializer.fromJson<String?>(json['secretTodoId']),
+      secretDenied: serializer.fromJson<bool>(json['secretDenied']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -13980,6 +14101,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       'enabled': serializer.toJson<bool>(enabled),
       'nextDueAt': serializer.toJson<int?>(nextDueAt),
       'needsReassignment': serializer.toJson<bool>(needsReassignment),
+      'secretId': serializer.toJson<String?>(secretId),
+      'secretTodoId': serializer.toJson<String?>(secretTodoId),
+      'secretDenied': serializer.toJson<bool>(secretDenied),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -13997,6 +14121,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     bool? enabled,
     Value<int?> nextDueAt = const Value.absent(),
     bool? needsReassignment,
+    Value<String?> secretId = const Value.absent(),
+    Value<String?> secretTodoId = const Value.absent(),
+    bool? secretDenied,
     int? createdAt,
     int? updatedAt,
   }) => SesoriDutyDto(
@@ -14011,6 +14138,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     enabled: enabled ?? this.enabled,
     nextDueAt: nextDueAt.present ? nextDueAt.value : this.nextDueAt,
     needsReassignment: needsReassignment ?? this.needsReassignment,
+    secretId: secretId.present ? secretId.value : this.secretId,
+    secretTodoId: secretTodoId.present ? secretTodoId.value : this.secretTodoId,
+    secretDenied: secretDenied ?? this.secretDenied,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -14037,6 +14167,13 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       needsReassignment: data.needsReassignment.present
           ? data.needsReassignment.value
           : this.needsReassignment,
+      secretId: data.secretId.present ? data.secretId.value : this.secretId,
+      secretTodoId: data.secretTodoId.present
+          ? data.secretTodoId.value
+          : this.secretTodoId,
+      secretDenied: data.secretDenied.present
+          ? data.secretDenied.value
+          : this.secretDenied,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -14056,6 +14193,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ..write('enabled: $enabled, ')
           ..write('nextDueAt: $nextDueAt, ')
           ..write('needsReassignment: $needsReassignment, ')
+          ..write('secretId: $secretId, ')
+          ..write('secretTodoId: $secretTodoId, ')
+          ..write('secretDenied: $secretDenied, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -14075,6 +14215,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     enabled,
     nextDueAt,
     needsReassignment,
+    secretId,
+    secretTodoId,
+    secretDenied,
     createdAt,
     updatedAt,
   );
@@ -14093,6 +14236,9 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           other.enabled == this.enabled &&
           other.nextDueAt == this.nextDueAt &&
           other.needsReassignment == this.needsReassignment &&
+          other.secretId == this.secretId &&
+          other.secretTodoId == this.secretTodoId &&
+          other.secretDenied == this.secretDenied &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -14109,6 +14255,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
   final Value<bool> enabled;
   final Value<int?> nextDueAt;
   final Value<bool> needsReassignment;
+  final Value<String?> secretId;
+  final Value<String?> secretTodoId;
+  final Value<bool> secretDenied;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   const SesoriDutiesTableCompanion({
@@ -14123,6 +14272,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     this.enabled = const Value.absent(),
     this.nextDueAt = const Value.absent(),
     this.needsReassignment = const Value.absent(),
+    this.secretId = const Value.absent(),
+    this.secretTodoId = const Value.absent(),
+    this.secretDenied = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -14138,6 +14290,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     required bool enabled,
     this.nextDueAt = const Value.absent(),
     required bool needsReassignment,
+    this.secretId = const Value.absent(),
+    this.secretTodoId = const Value.absent(),
+    this.secretDenied = const Value.absent(),
     required int createdAt,
     required int updatedAt,
   }) : id = Value(id),
@@ -14161,6 +14316,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Expression<bool>? enabled,
     Expression<int>? nextDueAt,
     Expression<bool>? needsReassignment,
+    Expression<String>? secretId,
+    Expression<String>? secretTodoId,
+    Expression<bool>? secretDenied,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
   }) {
@@ -14176,6 +14334,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       if (enabled != null) 'enabled': enabled,
       if (nextDueAt != null) 'next_due_at': nextDueAt,
       if (needsReassignment != null) 'needs_reassignment': needsReassignment,
+      if (secretId != null) 'secret_id': secretId,
+      if (secretTodoId != null) 'secret_todo_id': secretTodoId,
+      if (secretDenied != null) 'secret_denied': secretDenied,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -14193,6 +14354,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Value<bool>? enabled,
     Value<int?>? nextDueAt,
     Value<bool>? needsReassignment,
+    Value<String?>? secretId,
+    Value<String?>? secretTodoId,
+    Value<bool>? secretDenied,
     Value<int>? createdAt,
     Value<int>? updatedAt,
   }) {
@@ -14208,6 +14372,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       enabled: enabled ?? this.enabled,
       nextDueAt: nextDueAt ?? this.nextDueAt,
       needsReassignment: needsReassignment ?? this.needsReassignment,
+      secretId: secretId ?? this.secretId,
+      secretTodoId: secretTodoId ?? this.secretTodoId,
+      secretDenied: secretDenied ?? this.secretDenied,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -14249,6 +14416,15 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     if (needsReassignment.present) {
       map['needs_reassignment'] = Variable<bool>(needsReassignment.value);
     }
+    if (secretId.present) {
+      map['secret_id'] = Variable<String>(secretId.value);
+    }
+    if (secretTodoId.present) {
+      map['secret_todo_id'] = Variable<String>(secretTodoId.value);
+    }
+    if (secretDenied.present) {
+      map['secret_denied'] = Variable<bool>(secretDenied.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -14272,6 +14448,9 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
           ..write('enabled: $enabled, ')
           ..write('nextDueAt: $nextDueAt, ')
           ..write('needsReassignment: $needsReassignment, ')
+          ..write('secretId: $secretId, ')
+          ..write('secretTodoId: $secretTodoId, ')
+          ..write('secretDenied: $secretDenied, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -27393,6 +27572,9 @@ typedef $$SesoriDutiesTableTableCreateCompanionBuilder =
       required bool enabled,
       Value<int?> nextDueAt,
       required bool needsReassignment,
+      Value<String?> secretId,
+      Value<String?> secretTodoId,
+      Value<bool> secretDenied,
       required int createdAt,
       required int updatedAt,
     });
@@ -27409,6 +27591,9 @@ typedef $$SesoriDutiesTableTableUpdateCompanionBuilder =
       Value<bool> enabled,
       Value<int?> nextDueAt,
       Value<bool> needsReassignment,
+      Value<String?> secretId,
+      Value<String?> secretTodoId,
+      Value<bool> secretDenied,
       Value<int> createdAt,
       Value<int> updatedAt,
     });
@@ -27510,6 +27695,21 @@ class $$SesoriDutiesTableTableFilterComposer
 
   ColumnFilters<bool> get needsReassignment => $composableBuilder(
     column: $table.needsReassignment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get secretId => $composableBuilder(
+    column: $table.secretId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get secretTodoId => $composableBuilder(
+    column: $table.secretTodoId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get secretDenied => $composableBuilder(
+    column: $table.secretDenied,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -27624,6 +27824,21 @@ class $$SesoriDutiesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get secretId => $composableBuilder(
+    column: $table.secretId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get secretTodoId => $composableBuilder(
+    column: $table.secretTodoId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get secretDenied => $composableBuilder(
+    column: $table.secretDenied,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -27726,6 +27941,19 @@ class $$SesoriDutiesTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get secretId =>
+      $composableBuilder(column: $table.secretId, builder: (column) => column);
+
+  GeneratedColumn<String> get secretTodoId => $composableBuilder(
+    column: $table.secretTodoId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get secretDenied => $composableBuilder(
+    column: $table.secretDenied,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -27825,6 +28053,9 @@ class $$SesoriDutiesTableTableTableManager
                 Value<bool> enabled = const Value.absent(),
                 Value<int?> nextDueAt = const Value.absent(),
                 Value<bool> needsReassignment = const Value.absent(),
+                Value<String?> secretId = const Value.absent(),
+                Value<String?> secretTodoId = const Value.absent(),
+                Value<bool> secretDenied = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
               }) => SesoriDutiesTableCompanion(
@@ -27839,6 +28070,9 @@ class $$SesoriDutiesTableTableTableManager
                 enabled: enabled,
                 nextDueAt: nextDueAt,
                 needsReassignment: needsReassignment,
+                secretId: secretId,
+                secretTodoId: secretTodoId,
+                secretDenied: secretDenied,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -27855,6 +28089,9 @@ class $$SesoriDutiesTableTableTableManager
                 required bool enabled,
                 Value<int?> nextDueAt = const Value.absent(),
                 required bool needsReassignment,
+                Value<String?> secretId = const Value.absent(),
+                Value<String?> secretTodoId = const Value.absent(),
+                Value<bool> secretDenied = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
               }) => SesoriDutiesTableCompanion.insert(
@@ -27869,6 +28106,9 @@ class $$SesoriDutiesTableTableTableManager
                 enabled: enabled,
                 nextDueAt: nextDueAt,
                 needsReassignment: needsReassignment,
+                secretId: secretId,
+                secretTodoId: secretTodoId,
+                secretDenied: secretDenied,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

@@ -39,6 +39,17 @@ class SesoriDutiesTable() extends Table {
   /// give it an owner.
   BoolColumn get needsReassignment => boolean()();
 
+  /// The id of the persistent secret a script duty's script runs with;
+  /// never its value.
+  TextColumn get secretId => text().nullable()();
+
+  /// The open approval To-do asking the user for a run with [secretId].
+  TextColumn get secretTodoId => text().nullable()();
+
+  /// Set once the user denied a run with [secretId], until its script or
+  /// secret changes.
+  BoolColumn get secretDenied => boolean().withDefault(const Constant(false))();
+
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
 
