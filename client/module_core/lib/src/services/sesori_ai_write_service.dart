@@ -22,21 +22,41 @@ class SesoriAiWriteService({
 }) {
   final Map<String, SesoriAiWrites> _byTarget = {};
 
-  /// Follows Sesori's set_agent_model, or an agent's composer, changing a model.
-  late final StreamSubscription<SseEvent> _promptDefaults;
+  /// Follows model and account changes made outside the queue: Sesori's
+  /// set_agent_model, a composer, or another device.
+  late final StreamSubscription<SseEvent> _sessionChanges;
+
+  /// Follows each Sesori's chat, which moves when it switches harness on
+  /// another device.
+  late final StreamSubscription<Map<String, String>> _orchestratorChats;
 
   this {
-    _promptDefaults = _connectionService.events.listen((event) {
-      if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)) {
-        for (final writes in _byTarget.values) {
-          writes.modelChanged(sessionId: sessionID, model: promptDefaults.model);
-        }
+    _sessionChanges = _connectionService.events.listen((event) {
+      switch (event.data) {
+        case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults):
+          for (final writes in _byTarget.values) {
+            writes.modelChanged(sessionId: sessionID, model: promptDefaults.model);
+          }
+        case SesoriSessionUpdated(:final info):
+          for (final writes in _byTarget.values) {
+            writes.accountChanged(sessionId: info.id, accountId: info.accountId);
+          }
+        default:
+          break;
+      }
+    });
+    _orchestratorChats = _agentsService.orchestratorChats.listen((chats) {
+      for (final MapEntry(key: agentId, value: sessionId) in chats.entries) {
+        _byTarget[agentId]?.sessionSeen(sessionId: sessionId);
       }
     });
   }
 
   @disposeMethod
-  Future<void> dispose() => _promptDefaults.cancel();
+  Future<void> dispose() async {
+    await _sessionChanges.cancel();
+    await _orchestratorChats.cancel();
+  }
 
   /// The AI state and write queue of the agent [target].
   SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(
@@ -139,9 +159,9 @@ final class _MoveOp({
 /// to write.
 ///
 /// It is the one source of the agent's AI state: read from the bridge by
-/// [reload], then changed by the writes the computer takes and by model
-/// changes the bridge reports. A read never lands over a pick or a change
-/// newer than the read.
+/// [reload], then changed by the writes the computer takes and by the model,
+/// account and chat changes the bridge reports. A read lands under the picks
+/// still waiting; one that a change overtook reads again.
 class SesoriAiWrites({
   required final Future<SesoriAiRead?> Function() _read,
   required final Future<bool> Function({required AgentModel model}) _setModel,
@@ -154,8 +174,8 @@ class SesoriAiWrites({
   /// The agent's session, whose model changes the bridge reports.
   String? _sessionId;
 
-  /// Bumped by every pick and every change, so a read begun before one never
-  /// lands over it.
+  /// Bumped by every pick and every change, so a read begun before one reads
+  /// again rather than land over it.
   int _changes = 0;
 
   /// The reads begun so far, and the newest one that landed, so a slower
@@ -184,33 +204,69 @@ class SesoriAiWrites({
   /// The agent's new session, after each move the computer took.
   Stream<SesoriAgentSummary> get moved => _moved.stream;
 
-  /// Reads what the agent runs on from the bridge. Nothing changes when a
-  /// pick or a change came after the read began, a write still waits, or a
-  /// read begun later already landed.
+  /// Reads what the agent runs on from the bridge, under the picks still
+  /// waiting. A read that a pick or a change overtook reads again; nothing
+  /// changes when it fails or a read begun later already landed.
   Future<void> reload() async {
-    final changes = _changes;
-    final begun = ++_readsBegun;
-    final SesoriAiRead? read;
-    try {
-      read = await _read();
-    } on Object catch (error, stackTrace) {
-      logw("Could not read what an agent runs on", error, stackTrace);
+    while (true) {
+      final changes = _changes;
+      final begun = ++_readsBegun;
+      final SesoriAiRead? read;
+      try {
+        read = await _read();
+      } on Object catch (error, stackTrace) {
+        logw("Could not read what an agent runs on", error, stackTrace);
+        return;
+      }
+      if (read == null || begun < _readLanded) return;
+      if (changes != _changes) continue;
+      _readLanded = begun;
+      _sessionId = read.sessionId;
+      _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
+      _changed();
       return;
     }
-    if (read == null || changes != _changes || _ops.isNotEmpty || begun < _readLanded) return;
-    _readLanded = begun;
-    _sessionId = read.sessionId;
-    _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
-    _changed();
   }
 
   /// The bridge reports session [sessionId] now runs on [model].
   void modelChanged({required String sessionId, required AgentModel? model}) {
     final stored = _stored;
-    if (stored == null || sessionId != _sessionId) return;
+    // Before the first read the agent's session is unknown: a read on its
+    // way reads again.
+    if (stored == null) {
+      _changes++;
+      return;
+    }
+    if (sessionId != _sessionId) return;
     _changes++;
     _stored = (pluginId: stored.pluginId, model: model, accountId: stored.accountId);
     _changed();
+  }
+
+  /// The bridge reports session [sessionId] now runs on the added account
+  /// [accountId], or on the computer's own login when it is null.
+  void accountChanged({required String sessionId, required String? accountId}) {
+    final stored = _stored;
+    if (stored == null) {
+      _changes++;
+      return;
+    }
+    if (sessionId != _sessionId || accountId == stored.accountId) return;
+    _changes++;
+    _stored = (pluginId: stored.pluginId, model: stored.model, accountId: accountId);
+    _changed();
+  }
+
+  /// The agent's chat is [sessionId] now. When it moved, on another device,
+  /// what it runs on is unknown until read again, so the picks still waiting,
+  /// made for the chat it left, are dropped when their turn comes.
+  void sessionSeen({required String sessionId}) {
+    if (sessionId == _sessionId) return;
+    _changes++;
+    if (_sessionId == null) return;
+    _sessionId = sessionId;
+    _stored = null;
+    unawaited(reload());
   }
 
   SesoriAiShown _shownOver({required SesoriAiCurrent stored}) {

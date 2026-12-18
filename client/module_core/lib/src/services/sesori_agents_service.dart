@@ -257,6 +257,19 @@ class SesoriAgentsService({
         },
       );
 
+  /// The chat of each Sesori profile's orchestrator, by its agent id,
+  /// following Sesori's profiles as they load, such as after a move on
+  /// another device.
+  Stream<Map<String, String>> get orchestratorChats => _profileService.computer.map(
+    (computer) => switch (computer) {
+      SesoriComputerReady(:final sesori) => {
+        for (final profile in sesori.profiles)
+          if (profile.orchestrator case final orchestrator?) orchestrator.agentId: orchestrator.sessionId,
+      },
+      _ => const {},
+    },
+  );
+
   /// Whether [sessionId] is a Sesori profile's orchestrator chat, following
   /// Sesori's profiles as they load: unknown until they have loaded, and on a
   /// computer whose Sesori could not load.

@@ -767,7 +767,7 @@ void main() {
       expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: "work"));
     });
 
-    test("a read begun before a pick or a change never lands over it", () async {
+    test("a read that a pick or a change overtook reads again rather than land over it", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
         read: () => (reads..add(Completer())).last.future,
@@ -781,16 +781,25 @@ void main() {
       await first;
       expect(queue.shown?.current, (pluginId: "codex", model: null, accountId: "work"));
 
-      // A read still out while the login is set back, then the model changes.
+      // A read still out while the login is set back reads again.
       final stale = queue.reload();
       await queue.writeAccount(pluginId: "codex", accountId: null);
       reads[1].complete((sessionId: "s", pluginId: "codex", model: null, accountId: "work"));
+      await _settle();
+      expect(queue.shown?.current.accountId, isNull);
+      reads[2].complete((sessionId: "s", pluginId: "codex", model: null, accountId: null));
       await stale;
+
+      // So does one out while the model changes.
       final late = queue.reload();
       queue.modelChanged(sessionId: "s", model: _model("b"));
-      reads[2].complete((sessionId: "s", pluginId: "codex", model: null, accountId: null));
+      reads[3].complete((sessionId: "s", pluginId: "codex", model: null, accountId: null));
+      await _settle();
+      expect(queue.shown?.current.model, _model("b"));
+      reads[4].complete((sessionId: "s", pluginId: "codex", model: _model("b"), accountId: null));
       await late;
 
+      expect(reads, hasLength(5));
       expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: null));
     });
   });

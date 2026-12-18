@@ -232,6 +232,7 @@ void main() {
     when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream<CheckInSettings>.empty());
     getIt.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     getIt.registerSingleton<ConnectionService>(connectionService);
+    when(() => sesoriAgents.orchestratorChats).thenAnswer((_) => const Stream.empty());
     getIt.registerSingleton<SesoriAiWriteService>(
       SesoriAiWriteService(agentsService: sesoriAgents, connectionService: connectionService),
     );

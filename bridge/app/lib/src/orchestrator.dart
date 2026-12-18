@@ -1809,6 +1809,7 @@ class Orchestrator({
       SessionTitleUpdated() ||
       SessionApprovalOverrideUpdated() ||
       SessionPinnedUpdated() ||
+      SessionAccountUpdated() ||
       SessionInterruptionUpdated() ||
       SessionArmingUpdated() ||
       SessionArchived() => await sessionViews.enrich(session: mutation.session),
@@ -1820,6 +1821,7 @@ class Orchestrator({
         SessionContinuationUpdated() ||
         SessionApprovalOverrideUpdated() ||
         SessionPinnedUpdated() ||
+        SessionAccountUpdated() ||
         SessionInterruptionUpdated() ||
         SessionArmingUpdated() => [
           BridgeSseSessionUpdated(info: session.toJson(), titleChanged: false),
