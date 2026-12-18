@@ -10006,23 +10006,35 @@ abstract class AppLocalizations {
   /// **'Never used'**
   String get settingsSecretsNeverUsed;
 
-  /// Run permission of a secret whose runs go ahead without asking for approval.
+  /// Menu item that lets commands use a secret without asking the user for approval.
   ///
   /// In en, this message translates to:
   /// **'Always allow'**
   String get settingsSecretsPermissionAlwaysAllow;
 
-  /// Run permission of a secret whose runs each ask the user for approval.
+  /// One-line explanation under the Always allow menu item.
   ///
   /// In en, this message translates to:
-  /// **'Ask each run'**
-  String get settingsSecretsPermissionAskEachRun;
+  /// **'Commands use it without asking you'**
+  String get settingsSecretsPermissionAlwaysAllowHint;
 
-  /// Accessibility label of the switch that sets a secret's run permission.
+  /// Menu item that makes every command using a secret ask the user for approval first.
   ///
   /// In en, this message translates to:
-  /// **'Always allow runs with {title}'**
-  String settingsSecretsAlwaysAllowSwitch(String title);
+  /// **'Ask each time'**
+  String get settingsSecretsPermissionAskEachTime;
+
+  /// One-line explanation under the Ask each time menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'You approve each command first'**
+  String get settingsSecretsPermissionAskEachTimeHint;
+
+  /// Tag on a secret's row when commands may use it without asking the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allowed'**
+  String get settingsSecretsAlwaysAllowedTag;
 
   /// No description provided for @settingsSecretsActions.
   ///

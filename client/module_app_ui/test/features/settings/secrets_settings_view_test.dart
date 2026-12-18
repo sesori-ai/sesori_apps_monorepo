@@ -1,5 +1,4 @@
 import "package:bloc_test/bloc_test.dart";
-import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -61,6 +60,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens [secretId]'s ⋯ menu and picks Always allow or Ask each time.
+  Future<void> choosePermission(WidgetTester tester, {required String secretId, required bool alwaysAllowed}) async {
+    await tester.tap(find.byKey(ValueKey("secret-actions-$secretId")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey("secret-permission-$alwaysAllowed-$secretId")));
+    await tester.pump();
+  }
+
   testWidgets("lists each secret with its form, who asked, time left and last use", (tester) async {
     await pump(
       tester,
@@ -72,10 +79,19 @@ void main() {
     expect(find.text("Key"), findsOneWidget);
     expect(find.text("Login"), findsOneWidget);
     expect(find.text("Asked by Builder · 14h left"), findsOneWidget);
-    expect(find.text("Always allow · Never used"), findsOneWidget);
-    expect(find.text("Ask each run · Last used 3h ago"), findsOneWidget);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s1"))).value, isTrue);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s2"))).value, isFalse);
+    expect(find.text("Never used"), findsOneWidget);
+    expect(find.text("Last used 3h ago"), findsOneWidget);
+  });
+
+  testWidgets("only a secret that is always allowed is tagged so", (tester) async {
+    await pump(
+      tester,
+      state: SecretsReady(secrets: [_token, _login], pending: const {}),
+    );
+
+    expect(find.text("Always allowed"), findsOneWidget);
+    expect(find.byKey(const ValueKey("secret-always-allowed-s1")), findsOneWidget);
+    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsNothing);
   });
 
   testWidgets("a secret from a newer bridge still lists with the day-long ones, without a form tag", (tester) async {
@@ -100,7 +116,33 @@ void main() {
     expect(find.byKey(const ValueKey("secret-actions-s9")), findsOneWidget);
   });
 
-  testWidgets("the switch sets each secret's permission, from anywhere on its hit area", (tester) async {
+  testWidgets("the ⋯ menu checks the current permission", (tester) async {
+    await pump(
+      tester,
+      state: SecretsReady(secrets: [_token, _login], pending: const {}),
+    );
+
+    Finder checkOn({required bool alwaysAllowed, required String secretId}) => find.descendant(
+      of: find.byKey(ValueKey("secret-permission-$alwaysAllowed-$secretId")),
+      matching: find.byIcon(TablerRegular.check),
+    );
+
+    await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+    await tester.pumpAndSettle();
+    expect(find.text("Always allow"), findsOneWidget);
+    expect(find.text("Ask each time"), findsOneWidget);
+    expect(checkOn(alwaysAllowed: true, secretId: "s1"), findsOneWidget);
+    expect(checkOn(alwaysAllowed: false, secretId: "s1"), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey("secret-actions-s2")));
+    await tester.pumpAndSettle();
+    expect(checkOn(alwaysAllowed: true, secretId: "s2"), findsNothing);
+    expect(checkOn(alwaysAllowed: false, secretId: "s2"), findsOneWidget);
+  });
+
+  testWidgets("the ⋯ menu sets each secret's permission, and the current one sends nothing", (tester) async {
     when(
       () => cubit.setAlwaysAllowed(
         secretId: any(named: "secretId"),
@@ -112,15 +154,17 @@ void main() {
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
     );
 
-    await tester.tap(find.byKey(const ValueKey("secret-always-allow-s2")));
-    await tester.pump();
+    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
+    await tester.pumpAndSettle();
     verify(() => cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true)).called(1);
 
-    // Just above the switch track, inside the 44 pt hit area.
-    final track = tester.getRect(find.byKey(const ValueKey("secret-always-allow-s1")));
-    await tester.tapAt(track.topCenter - const Offset(0, 4));
-    await tester.pump();
+    await choosePermission(tester, secretId: "s1", alwaysAllowed: false);
+    await tester.pumpAndSettle();
     verify(() => cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: false)).called(1);
+
+    await choosePermission(tester, secretId: "s1", alwaysAllowed: true);
+    await tester.pumpAndSettle();
+    verifyNever(() => cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: true));
   });
 
   testWidgets("a permission the computer never got stays as it was and says why", (tester) async {
@@ -130,12 +174,11 @@ void main() {
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
     );
 
-    await tester.tap(find.byKey(const ValueKey("secret-always-allow-s2")));
-    await tester.pump();
+    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
     await tester.pump();
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s2"))).value, isFalse);
+    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsNothing);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
@@ -158,50 +201,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey("secret-always-allow-s2")));
-    await tester.pump();
+    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
     await tester.pump();
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s2"))).value, isTrue);
-    expect(find.text("Always allow · Last used 3h ago"), findsOneWidget);
+    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsOneWidget);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
-  testWidgets("a focused switch toggles with Space", (tester) async {
-    when(
-      () => cubit.setAlwaysAllowed(
-        secretId: any(named: "secretId"),
-        alwaysAllowed: any(named: "alwaysAllowed"),
-      ),
-    ).thenAnswer((_) async => true);
-    await pump(
-      tester,
-      state: SecretsReady(secrets: [_token, _login], pending: const {}),
-    );
-
-    final track = find.descendant(
-      of: find.byKey(const ValueKey("secret-always-allow-s2")),
-      matching: find.byType(GestureDetector),
-    );
-    Focus.of(tester.element(track)).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pump();
-
-    verify(() => cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true)).called(1);
-  });
-
-  testWidgets("a permission on its way shows progress and holds the row", (tester) async {
+  testWidgets("a permission on its way shows progress on the menu and holds the row", (tester) async {
     when(() => cubit.state).thenReturn(
       SecretsReady(secrets: [_token], pending: const {"s1": SecretChange.permission}),
     );
     await _pumpBusy(tester: tester, cubit: cubit);
 
-    expect(find.byKey(const ValueKey("secret-permission-saving-s1")), findsOneWidget);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s1"))).onChanged, isNull);
     final actions = tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-actions-s1")));
-    expect(actions.isLoading, isFalse);
+    expect(actions.isLoading, isTrue);
     expect(actions.onPressed, isNull);
   });
 
@@ -239,7 +254,7 @@ void main() {
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
-  testWidgets("a removal on its way shows progress on the menu and holds the switch", (tester) async {
+  testWidgets("a removal on its way shows progress on the menu and holds the row", (tester) async {
     when(() => cubit.state).thenReturn(
       SecretsReady(secrets: [_token], pending: const {"s1": SecretChange.removal}),
     );
@@ -248,8 +263,6 @@ void main() {
     final actions = tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-actions-s1")));
     expect(actions.isLoading, isTrue);
     expect(actions.onPressed, isNull);
-    expect(find.byKey(const ValueKey("secret-permission-saving-s1")), findsNothing);
-    expect(tester.widget<PregoSwitch>(find.byKey(const ValueKey("secret-always-allow-s1"))).onChanged, isNull);
   });
 
   testWidgets("no secrets shows the empty state", (tester) async {
