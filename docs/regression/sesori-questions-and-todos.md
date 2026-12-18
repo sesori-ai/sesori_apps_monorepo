@@ -197,7 +197,9 @@ provided" instead of the fields. The key field, on phone and desktop:
   note, with the filed time and how to act on it. A page's answers are one block per question: the question's id,
   title and answer (chosen option ids and labels, the text answer, or a secret's id, never its value), then for an
   answered question its question text (`Asked:`) and each chosen option's description (`<option id> means:`), each
-  cut at 300 characters. Section bodies and unchosen options are left out. Sesori's `pagesAnswered` notice and
+  cut at 300 characters without splitting an emoji. These optional lines share 4,000 characters per page; past that
+  they are dropped, but every answer and note stays. Section bodies and unchosen options are left out, and a text
+  value on a non-text question (such as a secret one) shows as "no answer". Sesori's `pagesAnswered` notice and
   `get_work_item` show the same blocks. Once that message is stored, Sesori's notice marks the item "already
   sent to it"; when a bridge restart cut the send short, it says "not sent to it" and Sesori forwards the answer. An
   agent that moved to another profile or retired gets nothing, and its item carries no "for" tag. Notice markers in

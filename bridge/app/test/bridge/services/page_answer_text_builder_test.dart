@@ -156,5 +156,82 @@ void main() {
       ]);
       expect(lines.join("\n"), isNot(contains("section body")));
     });
+
+    test("the cut never splits an emoji", () {
+      final question = _question(
+        id: "q",
+        title: "Q",
+        body: "${"a" * 299}🚀 and more",
+        kind: const PageQuestionKind.text(),
+      );
+      final lines = _text.answerLines(
+        page: _page(questions: [question]),
+        answers: const [
+          PageAnswer(
+            questionId: "q",
+            value: PageAnswerValue.text(text: "x"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines[1], "  Asked: “${"a" * 299}🚀…”");
+    });
+
+    test("a large page keeps every answer and note but stops the optional lines at the shared budget", () {
+      final options = [
+        for (var o = 0; o < 12; o++) _option(id: "o$o", label: "Option $o", description: "d" * 300),
+      ];
+      final questions = [
+        for (var q = 0; q < 50; q++)
+          _question(
+            id: "q$q",
+            title: "Q$q",
+            body: "b" * 300,
+            kind: PageQuestionKind.multiple(options: options),
+          ),
+      ];
+      final lines = _text.answerLines(
+        page: _page(questions: questions),
+        answers: [
+          for (var q = 0; q < 50; q++)
+            PageAnswer(
+              questionId: "q$q",
+              value: PageAnswerValue.choices(optionIds: [for (final option in options) option.id]),
+              note: "note $q",
+            ),
+        ],
+        note: "Ship it",
+      );
+
+      final optional = lines.where((line) => line.startsWith("  "));
+      expect(optional.fold<int>(0, (sum, line) => sum + line.length), lessThanOrEqualTo(4000));
+      expect(optional, isNotEmpty);
+      expect(lines.where((line) => line.startsWith("- ")), hasLength(50));
+      for (var q = 0; q < 50; q++) {
+        expect(lines, contains(startsWith("- q$q “Q$q”: o0 “Option 0”")));
+        expect(lines, contains(endsWith("; note: “note $q”")));
+      }
+      expect(lines.last, "Anything else: “Ship it”");
+      expect(lines.length, lessThan(100));
+    });
+
+    test("a text value on a secret question is never shown", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_token]),
+        answers: const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.text(text: "sk-live-123"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(lines.first, "- token “API token”: no answer");
+      expect(lines.join("\n"), isNot(contains("sk-live-123")));
+    });
   });
 }
