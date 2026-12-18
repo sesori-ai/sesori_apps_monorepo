@@ -34,12 +34,28 @@ enum _BridgeSubpage() {
   secrets,
 }
 
-/// A page the General tab pushes over its own settings page.
-enum _GeneralSubpage() {
-  reportIssue,
+/// A list the General tab pushes over its own page, whose agent rows open
+/// that agent's page over it.
+enum _GeneralList() {
   checkIns,
   skills,
 }
+
+/// What the General tab shows, from its own page to an agent's page.
+sealed class _GeneralPage();
+
+/// The General tab's own settings page.
+final class const _GeneralOwnPage() implements _GeneralPage;
+
+/// The issue report editor, over the General tab's own page.
+final class const _GeneralReportIssue() implements _GeneralPage;
+
+/// Check-ins or Skills, over the General tab's own page.
+final class const _GeneralListPage({required final _GeneralList list}) implements _GeneralPage;
+
+/// An agent's page, over the [list] it was opened from.
+final class const _GeneralAgentPage({required final _GeneralList list, required final SesoriAgentSummary agent})
+    implements _GeneralPage;
 
 /// Root presentation, not a product route: the underlying session stays mounted.
 Future<void> showDesktopSettingsModal({
@@ -175,13 +191,9 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   /// Picking any tab, including the Bridge tab again, leaves it.
   late _BridgeSubpage? _bridgeSubpage = widget.initialBridgeSubpage;
 
-  /// The page the General tab shows over its own, or null for its own page.
-  /// Picking any tab leaves it, like [_bridgeSubpage].
-  _GeneralSubpage? _generalSubpage;
-
-  /// The agent page shown over Check-ins or Skills, or null for none. Leaves
-  /// with [_generalSubpage].
-  SesoriAgentSummary? _generalAgent;
+  /// What the General tab shows. Picking any tab returns it to its own page,
+  /// like [_bridgeSubpage].
+  _GeneralPage _generalPage = const _GeneralOwnPage();
 
   @override
   Widget build(BuildContext context) {
@@ -289,8 +301,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                           onPressed: () => setState(() {
                                             _tab = tab;
                                             _bridgeSubpage = null;
-                                            _generalSubpage = null;
-                                            _generalAgent = null;
+                                            _generalPage = const _GeneralOwnPage();
                                           }),
                                         ),
                                     ],
@@ -304,7 +315,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                   KeyedSubtree(key: ValueKey(_tab), child: _page()),
                                   // The page's name, at one height on every tab, with the page
                                   // scrolling beneath it. A pushed page brings its own bar.
-                                  if (_bridgeSubpage == null && _generalSubpage == null)
+                                  if (_bridgeSubpage == null && _generalPage is _GeneralOwnPage)
                                     PositionedDirectional(
                                       start: 0,
                                       end: 0,
@@ -346,8 +357,8 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                   ),
                                   // One small plain close for every page; Esc closes too.
                                   PositionedDirectional(
-                                    top: PregoSpacing.md,
-                                    end: PregoSpacing.md,
+                                    top: _closeInset,
+                                    end: _closeInset,
                                     child: PregoButtonsSolid.iconOnly(
                                       key: const Key("desktop-settings-close"),
                                       leadingIcon: TablerRegular.x,
@@ -378,13 +389,8 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   Widget _page() => switch (_tab) {
     DesktopSettingsTab.general => _DesktopGeneralSettingsTab(
       onClose: widget.onClose,
-      subpage: _generalSubpage,
-      agent: _generalAgent,
-      onShowSubpage: ({required subpage}) => setState(() {
-        _generalSubpage = subpage;
-        _generalAgent = null;
-      }),
-      onShowAgent: ({required agent}) => setState(() => _generalAgent = agent),
+      page: _generalPage,
+      onShowPage: ({required page}) => setState(() => _generalPage = page),
     ),
     DesktopSettingsTab.bridge => MultiBlocProvider(
       providers: [
@@ -438,6 +444,13 @@ IconData _tabIcon({required DesktopSettingsTab tab}) => switch (tab) {
   DesktopSettingsTab.account => TablerRegular.user,
 };
 
+/// How far the window's close button sits from the page's top and end edges.
+const double _closeInset = PregoSpacing.md;
+
+/// What a page's top-end corner keeps clear for the window's close button: its
+/// inset and its hit area.
+const double _closeClearance = _closeInset + 44;
+
 /// Start inset of the sidebar's title and tab row content.
 const double _tabInset = PregoSpacing.md;
 
@@ -490,16 +503,88 @@ class const _SettingsTabRow({
 /// or Skills from its row there.
 class const _DesktopGeneralSettingsTab({
   required final VoidCallback onClose,
-  required final _GeneralSubpage? subpage,
-  required final SesoriAgentSummary? agent,
-  required final void Function({required _GeneralSubpage? subpage}) onShowSubpage,
-  required final void Function({required SesoriAgentSummary? agent}) onShowAgent,
+  required final _GeneralPage page,
+  required final void Function({required _GeneralPage page}) onShowPage,
 }) extends StatelessWidget {
+  static const _reportIssueKey = ValueKey("report-issue");
   static const _agentKey = ValueKey("agent");
 
-  void _back() => onShowSubpage(subpage: null);
+  void _back() => onShowPage(page: const _GeneralOwnPage());
 
-  void _openAgent({required SesoriAgentSummary agent}) => onShowAgent(agent: agent);
+  /// Steps back from the page under [key] when it is the one on top: a page
+  /// the tab already left needs nothing.
+  void _onRemoved({required LocalKey? key}) {
+    switch (page) {
+      case _GeneralAgentPage(:final list) when key == _agentKey:
+        onShowPage(page: _GeneralListPage(list: list));
+      case _GeneralListPage(:final list) when key == ValueKey(list):
+        _back();
+      case _GeneralReportIssue() when key == _reportIssueKey:
+        _back();
+      case _GeneralOwnPage() || _GeneralReportIssue() || _GeneralListPage() || _GeneralAgentPage():
+        break;
+    }
+  }
+
+  Widget _listPage({required BuildContext context, required _GeneralList list}) {
+    void openAgent({required SesoriAgentSummary agent}) => onShowPage(
+      page: _GeneralAgentPage(list: list, agent: agent),
+    );
+    return BlocProvider(
+      create: (_) => _createSettingsCubit(),
+      child: switch (list) {
+        _GeneralList.checkIns => CheckInsSettingsView(
+          chrome: SettingsPageInWindowSubpage(title: context.loc.settingsCheckInsTitle, onBack: _back),
+          onOpenAgent: openAgent,
+        ),
+        _GeneralList.skills => SkillsSettingsView(
+          chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSkillsTitle, onBack: _back),
+          onOpenAgent: openAgent,
+        ),
+      },
+    );
+  }
+
+  /// [agent]'s page, its bar's actions kept clear of the window's close
+  /// button through the end inset the bar honours.
+  Widget _agentPage({required BuildContext context, required SesoriAgentSummary agent}) {
+    final media = MediaQuery.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(
+          left: rtl ? _closeClearance : media.padding.left,
+          right: rtl ? media.padding.right : _closeClearance,
+        ),
+      ),
+      child: BlocProvider(
+        // Its pull request cards follow this, as on the agent's own page.
+        lazy: false,
+        create: (_) => SesoriPullRequestsCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
+          sessionRepository: getIt<SessionRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+        child: SesoriAgentView(
+          createCubit: () => AgentDetailCubit(
+            agentId: agent.id,
+            profileService: getIt<SesoriProfileService>(),
+            agentsService: getIt<SesoriAgentsService>(),
+            sseEventTracker: getIt<SseEventTracker>(),
+            connectionService: getIt<ConnectionService>(),
+            abortService: getIt<SessionAbortService>(),
+            aiWriteService: getIt<SesoriAiWriteService>(),
+          ),
+          name: agent.name,
+          openExternalLink: openDesktopExternalLink,
+          openSession: _openSession,
+          aiWrites: getIt<SesoriAiWriteService>().of(target: agent.id),
+          loadModels: getIt<SesoriAgentsService>().loadModels,
+        ),
+      ),
+    );
+  }
 
   /// A session opened from an agent's page takes the main window, as a
   /// notification's does, so the window steps aside for it.
@@ -532,13 +617,7 @@ class const _DesktopGeneralSettingsTab({
   @override
   Widget build(BuildContext context) => _FadeThroughPages(
     child: Navigator(
-      onDidRemovePage: (page) {
-        if (page.key == _agentKey) {
-          onShowAgent(agent: null);
-        } else if (page.key case ValueKey<_GeneralSubpage>()) {
-          _back();
-        }
-      },
+      onDidRemovePage: (removed) => _onRemoved(key: removed.key),
       pages: [
         MaterialPage<void>(
           child: MultiBlocProvider(
@@ -547,19 +626,20 @@ class const _DesktopGeneralSettingsTab({
               BlocProvider(create: (_) => _createSettingsCubit()),
             ],
             child: DesktopGeneralSettingsScreen(
-              onReportIssue: () => onShowSubpage(subpage: _GeneralSubpage.reportIssue),
-              onOpenCheckIns: () => onShowSubpage(subpage: _GeneralSubpage.checkIns),
-              onOpenSkills: () => onShowSubpage(subpage: _GeneralSubpage.skills),
+              onReportIssue: () => onShowPage(page: const _GeneralReportIssue()),
+              onOpenCheckIns: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.checkIns)),
+              onOpenSkills: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.skills)),
               aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
               loadModels: getIt<SesoriAgentsService>().loadModels,
             ),
           ),
         ),
-        if (subpage case final subpage?)
-          MaterialPage<void>(
-            key: ValueKey(subpage),
-            child: switch (subpage) {
-              _GeneralSubpage.reportIssue => BlocProvider(
+        ...switch (page) {
+          _GeneralOwnPage() => const <Page<void>>[],
+          _GeneralReportIssue() => [
+            MaterialPage<void>(
+              key: _reportIssueKey,
+              child: BlocProvider(
                 create: (_) => IssueReportCubit(
                   service: getIt<IssueReportService>(),
                   origin: const IssueReportFromSettings(),
@@ -569,52 +649,25 @@ class const _DesktopGeneralSettingsTab({
                   onDone: _back,
                 ),
               ),
-              _GeneralSubpage.checkIns => BlocProvider(
-                create: (_) => _createSettingsCubit(),
-                child: CheckInsSettingsView(
-                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsCheckInsTitle, onBack: _back),
-                  onOpenAgent: _openAgent,
-                ),
-              ),
-              _GeneralSubpage.skills => BlocProvider(
-                create: (_) => _createSettingsCubit(),
-                child: SkillsSettingsView(
-                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSkillsTitle, onBack: _back),
-                  onOpenAgent: _openAgent,
-                ),
-              ),
-            },
-          ),
-        if ((subpage, agent) case (_GeneralSubpage.checkIns || _GeneralSubpage.skills, final agent?))
-          MaterialPage<void>(
-            key: _agentKey,
-            child: BlocProvider(
-              // Its pull request cards follow this, as on the agent's own page.
-              lazy: false,
-              create: (_) => SesoriPullRequestsCubit(
-                profileService: getIt<SesoriProfileService>(),
-                agentsService: getIt<SesoriAgentsService>(),
-                sessionRepository: getIt<SessionRepository>(),
-                connectionService: getIt<ConnectionService>(),
-              ),
-              child: SesoriAgentView(
-                createCubit: () => AgentDetailCubit(
-                  agentId: agent.id,
-                  profileService: getIt<SesoriProfileService>(),
-                  agentsService: getIt<SesoriAgentsService>(),
-                  sseEventTracker: getIt<SseEventTracker>(),
-                  connectionService: getIt<ConnectionService>(),
-                  abortService: getIt<SessionAbortService>(),
-                  aiWriteService: getIt<SesoriAiWriteService>(),
-                ),
-                name: agent.name,
-                openExternalLink: openDesktopExternalLink,
-                openSession: _openSession,
-                aiWrites: getIt<SesoriAiWriteService>().of(target: agent.id),
-                loadModels: getIt<SesoriAgentsService>().loadModels,
-              ),
             ),
-          ),
+          ],
+          _GeneralListPage(:final list) => [
+            MaterialPage<void>(
+              key: ValueKey(list),
+              child: _listPage(context: context, list: list),
+            ),
+          ],
+          _GeneralAgentPage(:final list, :final agent) => [
+            MaterialPage<void>(
+              key: ValueKey(list),
+              child: _listPage(context: context, list: list),
+            ),
+            MaterialPage<void>(
+              key: _agentKey,
+              child: _agentPage(context: context, agent: agent),
+            ),
+          ],
+        },
       ],
     ),
   );
