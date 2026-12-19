@@ -2,11 +2,11 @@
 
 | Step | Status | PR | Notes |
 | --- | --- | --- | --- |
-| 1/9 Plan | In review | | The no-AI layout and the smoother ring motion go on the round-4 review page. |
+| 1/9 Plan | Done | #3447 | The no-AI layout and the smoother ring motion go on the round-4 review page. |
 | 2/9 The ring speaks, in Prego | Waiting | | Waits for the motion answer on question page `question-page-c01d6fb7e27da51eeeaab882fe41f67b` (yes, yes with tweaks, or no); `proposal/first-run-no-ai-state` is only the starting point. |
-| 3/9 The opening in Sesori's chat: layout and pacing | Not started | | |
+| 3/9 The opening in Sesori's chat: layout and pacing | In review | #3449 | Speaking is off (resting ring) until step 2 lands; `streamsAssistantText` is deferred to the step that wires speaking. The opening shows only harness dividers and Sesori's text; an error in the first turn shows the normal transcript. A pointer, key or screen-reader focus on the hidden composer reveals it. |
 | 4/9 The ring flies to the header and docks | Not started | | |
-| 5/9 One-tap card for the opening's own questions | Not started | | Adds the optional `SesoriInboxPage.opening` marker. |
+| 5/9 One-tap card for the opening's own questions | Not started | | Adds the optional `SesoriInboxPage.opening` marker. Report an unknown `opening` marker with `FailureReporter.recordFailure` alongside the local `loge`. Update the required Dart constructor callers with `opening: null`. Older installed apps will still see these pages in the Inbox; that is accepted. |
 | 6/9 First-turn guidance in the round-4 voice (bridge) | Not started | | Sets the `opening` marker (tool argument and one column). Merges after step 5. |
 | 7/9 Picker paced like the opening, no-AI layout | Not started | | Not waiting: keeps the shipped A5 layout; a user note may still change it. |
 | 8/9 Regression docs | Not started | | Waits for first-run-halo's retirement PR. |
