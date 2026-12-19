@@ -149,9 +149,12 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
 
   Future<int> countSettled({required String profileId}) => _dao.countSettled(profileId: profileId);
 
+  /// How many of [profileId]'s To-dos wait for the user, issue reports left
+  /// out: they are an agent's bug report for Sesori, not the user's work.
   Future<int> countOpen({required String profileId}) => _dao.countOpen(profileId: profileId);
 
-  /// How many of [profileId]'s open To-dos are unread and not snoozed.
+  /// How many of [profileId]'s open To-dos are unread and not snoozed, issue
+  /// reports left out as in [countOpen].
   Future<int> countUnread({required String profileId}) => _dao.countUnread(profileId: profileId);
 
   /// Marks the To-do [id] read now, or unread. Null when there is no such To-do.

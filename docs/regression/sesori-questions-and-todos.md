@@ -27,7 +27,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - The Inbox badge (the phone's tab bar, the desktop panel's tab strip) is the sum of the bridge's question and To-do
   counts (`SesoriHomeCubit`); the phone tab's heading "Inbox" shows "<n> open" from the loaded lists and hides the
   pill while loading or failed. The desktop panel leaves the heading out, because its tab strip names and counts
-  the tab.
+  the tab. Issue reports (agents' bug reports for Sesori) are no To-do of the user's: the bridge's To-do count and
+  `unread`, and the "<n> open" pill, leave them out.
 - The bridge keeps each page's and To-do's read and snooze state, so every surface agrees. A new item is unread;
   `POST /inbox/page/open` reads a page (and still locks it against added questions), and `POST /inbox/item/read`
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
@@ -172,8 +173,9 @@ provided" instead of the fields. The key field, on phone and desktop:
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
   field and not sent. While a send is in flight, its button spins and the others and the field are disabled.
-- An issue report To-do offers **Review and send** and **Discard** instead of Done, Reject and Refine; see
-  `issue-reports.md`.
+- An issue report To-do reads as an **Agent bug report for Sesori**: it waits in its own Inbox section, counts in
+  no open count or badge, and offers **Send report to Sesori** and **Don't send** instead of Done, Reject and
+  Refine; see `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
   clears the note, and shows the request with a Refining tag; a failed Refine keeps the note.
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed

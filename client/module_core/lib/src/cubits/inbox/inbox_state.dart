@@ -79,11 +79,23 @@ extension InboxLoadedTodos on InboxLoaded {
 
   /// The waiting pages and the open To-dos in one list, most urgent first,
   /// then oldest first. Approvals are left out: the Inbox pins them on top.
-  /// Snoozed items are left out too: they wait in [snoozedItems].
+  /// Issue reports are left out too: they are agents' bug reports for Sesori,
+  /// not the user's work, and wait in [issueReports]. Snoozed items wait in
+  /// [snoozedItems].
   List<InboxOpenItem> get openItems => [
     for (final item in _waitingItems)
-      if (item.snoozedUntil == null) item,
+      if (item.snoozedUntil == null && !item.isIssueReport) item,
   ]..sort((a, b) => byInboxUrgency(a: a._urgency, b: b._urgency));
+
+  /// The open issue reports that are not snoozed, oldest first.
+  List<InboxOpenTodo> get issueReports => [
+    for (final item in _waitingItems)
+      if (item case final InboxOpenTodo todo when item.snoozedUntil == null && item.isIssueReport) todo,
+  ]..sort((a, b) => a.todo.createdAt.compareTo(b.todo.createdAt));
+
+  /// How many pages and To-dos wait for the user, approvals included and
+  /// issue reports left out.
+  int get waitingCount => waitingPages.length + openTodos.where((todo) => todo.kind is! SesoriInboxIssueReport).length;
 
   /// The waiting items the user snoozed, the first back first.
   List<InboxOpenItem> get snoozedItems => [
@@ -109,6 +121,12 @@ sealed class const InboxOpenItem() {
   SesoriInboxItemKind get kind => switch (this) {
     InboxOpenPage() => SesoriInboxItemKind.page,
     InboxOpenTodo() => SesoriInboxItemKind.todo,
+  };
+
+  /// Whether it is an agent's bug report for Sesori rather than the user's work.
+  bool get isIssueReport => switch (this) {
+    InboxOpenPage() => false,
+    InboxOpenTodo(:final todo) => todo.kind is SesoriInboxIssueReport,
   };
 
   /// When the user last read it, or null while unread.

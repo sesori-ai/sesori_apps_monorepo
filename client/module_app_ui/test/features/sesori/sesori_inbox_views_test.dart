@@ -137,6 +137,11 @@ const _approval = SesoriInboxTodo(
   snoozedUntil: null,
 );
 
+const _draft = SesoriInboxIssueReport(
+  excerpt: "Error: fixture",
+  versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
+);
+
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
@@ -1066,39 +1071,103 @@ void main() {
     expect(find.textContaining("plugin_acme_issues"), findsNothing);
   });
 
-  testWidgets("an agent's issue report offers Review and send, which opens its draft in the editor, and Discard", (
-    tester,
-  ) async {
-    const draft = SesoriInboxIssueReport(
-      excerpt: "Error: fixture",
-      versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
-    );
-    final report = _dns.copyWith(kind: draft);
-    when(() => cubit.state).thenReturn(loaded(open: [report], settled: const []));
-    when(() => cubit.reject(todoId: "dns", note: "Not a bug")).thenAnswer((_) async => TodoOutcomeResult.sent);
-    final opened = <IssueReportFromAgent>[];
-    await pumpDetail(
+  testWidgets(
+    "an agent's bug report for Sesori names its agent and offers Send report to Sesori, which opens its draft in the "
+    "editor, and Don't send",
+    (tester) async {
+      final report = _dns.copyWith(kind: _draft);
+      when(() => cubit.state).thenReturn(loaded(open: [report], settled: const []));
+      when(() => cubit.reject(todoId: "dns", note: "Not a bug")).thenAnswer((_) async => TodoOutcomeResult.sent);
+      final opened = <IssueReportFromAgent>[];
+      await pumpDetail(
+        tester,
+        todo: report,
+        openIssueReportEditor: ({required context, required origin}) async => opened.add(origin),
+      );
+
+      expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
+      expect(find.text("Agent bug report for Sesori"), findsOneWidget);
+      expect(find.text("Filed by SEO"), findsOneWidget);
+      expect(find.text("for SEO"), findsNothing);
+      expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+      expect(find.byKey(const Key("sesori-todo-reject-dns")), findsNothing);
+      expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+      expect(find.text("Don't send"), findsOneWidget);
+
+      await tester.tap(find.text("Send report to Sesori"));
+      await tester.pump();
+      final origin = opened.single;
+      expect(
+        (origin.todoId, origin.title, origin.description, origin.report),
+        ("dns", report.title, report.details, _draft),
+      );
+
+      await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
+      await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.reject(todoId: "dns", note: "Not a bug")).called(1);
+    },
+  );
+
+  testWidgets("Sesori's own bug report says Sesori filed it", (tester) async {
+    final report = _dns.copyWith(kind: _draft, forAgent: null);
+    when(() => cubit.state).thenReturn(loaded(open: [report]));
+    await pumpDetail(tester, todo: report);
+
+    expect(find.text("Filed by Sesori"), findsOneWidget);
+  });
+
+  testWidgets("bug reports wait in their own section, apart from the user's To-dos and their count", (tester) async {
+    final report = _dns.copyWith(id: "bug", title: "Script duties can't use a secret", kind: _draft);
+    when(() => cubit.state).thenReturn(loaded(open: [_dns, report]));
+    await pump(
       tester,
-      todo: report,
-      openIssueReportEditor: ({required context, required origin}) async => opened.add(origin),
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
-    expect(find.byKey(const Key("sesori-todo-reject-dns")), findsNothing);
-    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+    expect(find.text("1 open"), findsOneWidget);
+    expect(find.text("High · 1"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-issue-reports-heading")), findsOneWidget);
+    expect(find.text("Agent bug reports for Sesori"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
+    expect(find.text("Filed by SEO"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-priority-bar-bug")), findsNothing);
+    final heading = tester.getTopLeft(find.byKey(const Key("sesori-issue-reports-heading"))).dy;
+    expect(tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy, lessThan(heading));
+    expect(tester.getTopLeft(find.byKey(const Key("sesori-todo-bug"))).dy, greaterThan(heading));
+  });
 
-    await tester.tap(find.text("Review and send"));
-    await tester.pump();
-    final origin = opened.single;
-    expect(
-      (origin.todoId, origin.title, origin.description, origin.report),
-      ("dns", report.title, report.details, draft),
+  testWidgets("with only bug reports waiting, nothing waits for the user", (tester) async {
+    when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(kind: _draft)]));
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
-    await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
-    await tester.pumpAndSettle();
-    verify(() => cubit.reject(todoId: "dns", note: "Not a bug")).called(1);
+    expect(find.text("0 open"), findsOneWidget);
+    expect(find.text("Nothing waits for you."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
+  });
+
+  testWidgets("a closed bug report says whether it was sent to Sesori", (tester) async {
+    final sent = _dns.copyWith(
+      id: "sent",
+      kind: _draft,
+      state: const SesoriInboxTodoState.done(note: null, settledAt: 1),
+    );
+    final kept = _dns.copyWith(
+      id: "kept",
+      kind: _draft,
+      state: const SesoriInboxTodoState.cantDo(note: "Fixed already", settledAt: 1),
+    );
+    when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sent, kept]));
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
+    );
+
+    expect(find.text("Sent to Sesori"), findsOneWidget);
+    expect(find.text("Not sent"), findsOneWidget);
   });
 
   testWidgets("a notification To-do says why it came and offers only Open chat and Dismiss", (tester) async {

@@ -184,7 +184,7 @@ class InboxService({
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
 
   /// The push for an issue report, in place of its draft title.
-  static const String issueReportPushTitle = "An issue report is ready to review";
+  static const String issueReportPushTitle = "An agent bug report for Sesori is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
   static const int maxRejectNoteLength = 4000;

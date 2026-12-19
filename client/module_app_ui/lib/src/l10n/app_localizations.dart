@@ -9088,23 +9088,59 @@ abstract class AppLocalizations {
   /// **'Each button sends your note. Refine sends the To-do back to Sesori to change it.'**
   String get sesoriTodoNoteHelp;
 
-  /// Button on an agent's issue report To-do; opens the issue report editor pre-filled with the agent's draft, where the user edits it and confirms what is sent to the Sesori team.
+  /// Button on an agent's bug report for Sesori; opens the issue report editor pre-filled with the agent's draft, where the user edits it and confirms what is sent to the Sesori team.
   ///
   /// In en, this message translates to:
-  /// **'Review and send'**
-  String get sesoriTodoReviewAndSend;
+  /// **'Send report to Sesori'**
+  String get sesoriIssueReportSend;
 
-  /// Button on an agent's issue report To-do that closes it without sending the report, sending the note field's text to the agent if any.
+  /// Button on an agent's bug report for Sesori that closes it without sending anything to the Sesori team, passing the note field's text to the agent if any.
   ///
   /// In en, this message translates to:
-  /// **'Discard'**
-  String get sesoriTodoDiscard;
+  /// **'Don\'t send'**
+  String get sesoriIssueReportDontSend;
 
-  /// Small line under the note field of an agent's issue report To-do, explaining its two buttons.
+  /// Small line under the note field of an agent's bug report for Sesori, explaining its two buttons.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is sent until you review the report. Discard closes it and sends your note to the agent.'**
+  /// **'Nothing reaches Sesori until you review and confirm the report. Don\'t send closes it and passes your note to the agent.'**
   String get sesoriTodoIssueReportHelp;
+
+  /// Chip on an issue report an agent filed about Sesori itself, telling it apart from the user's To-dos, and the title of its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent bug report for Sesori'**
+  String get sesoriIssueReportTag;
+
+  /// Heading in the Inbox over the issue reports agents filed about Sesori itself, kept apart from the user's To-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent bug reports for Sesori'**
+  String get sesoriIssueReportsHeading;
+
+  /// Tag on an agent's bug report for Sesori naming the agent that filed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed by {agent}'**
+  String sesoriIssueReportFiledBy(String agent);
+
+  /// Tag on a bug report for Sesori that Sesori, the orchestrator, filed itself rather than one of its agents.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed by Sesori'**
+  String get sesoriIssueReportFiledBySesori;
+
+  /// How a closed agent bug report for Sesori ended: the user sent it to the Sesori team.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to Sesori'**
+  String get sesoriIssueReportOutcomeSent;
+
+  /// How a closed agent bug report for Sesori ended: the user chose not to send it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get sesoriIssueReportOutcomeNotSent;
 
   /// Title of the sheet that shows one To-do.
   ///

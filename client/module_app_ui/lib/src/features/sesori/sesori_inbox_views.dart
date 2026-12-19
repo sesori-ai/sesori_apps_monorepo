@@ -59,7 +59,7 @@ class const SesoriInboxView({
     final loc = context.loc;
     final state = context.watch<InboxCubit>().state;
     final openCount = switch (state) {
-      InboxLoaded(:final waitingPages, :final openTodos) => waitingPages.length + openTodos.length,
+      final InboxLoaded loaded => loaded.waitingCount,
       InboxLoading() || InboxLoadFailed() => null,
     };
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
@@ -225,6 +225,12 @@ final class const _PriorityHeadingEntry({required final SesoriInboxPriority prio
 
 final class const _OpenEntry({required final InboxOpenItem item}) extends _InboxEntry;
 
+/// The heading over the agents' bug reports for Sesori, which wait apart from
+/// the user's To-dos.
+final class const _IssueReportsHeadingEntry({required final int count}) extends _InboxEntry;
+
+final class const _IssueReportEntry({required final InboxOpenTodo item}) extends _InboxEntry;
+
 /// The Snoozed heading, which folds the snoozed items under it.
 final class const _SnoozedHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
 
@@ -280,6 +286,7 @@ class const _InboxItems({
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
     final snoozed = loaded.snoozedItems;
+    final issueReports = loaded.issueReports;
     final snoozedExpanded = expandedSections.contains(InboxSettledSection.snoozed);
     // Approvals wait on top: an agent is blocked until the user answers.
     final approvals = [
@@ -296,8 +303,15 @@ class const _InboxItems({
           _PriorityHeadingEntry(priority: priority, count: items.length),
           for (final item in items) _OpenEntry(item: item),
         ],
-      if (approvals.isEmpty && sections.isEmpty && snoozed.length + answeredCount + closedCount > 0)
+      // Bug reports are not the user's work: nothing waits for them above them.
+      if (approvals.isEmpty &&
+          sections.isEmpty &&
+          issueReports.length + snoozed.length + answeredCount + closedCount > 0)
         const _NoneOpenEntry(),
+      if (issueReports.isNotEmpty) ...[
+        _IssueReportsHeadingEntry(count: issueReports.length),
+        for (final item in issueReports) _IssueReportEntry(item: item),
+      ],
       if (snoozed.isNotEmpty) _SnoozedHeadingEntry(count: snoozed.length, expanded: snoozedExpanded),
       if (snoozedExpanded)
         for (final item in snoozed) _SnoozedEntry(item: item),
@@ -327,6 +341,8 @@ class const _InboxItems({
         _PriorityHeadingEntry(:final priority) => ValueKey("priority-heading-${priority.name}"),
         _OpenEntry(item: InboxOpenPage(:final page)) => ValueKey("waiting-${page.page.id}"),
         _OpenEntry(item: InboxOpenTodo(:final todo)) => ValueKey("open-${todo.id}"),
+        _IssueReportsHeadingEntry() => const ValueKey("issue-reports-heading"),
+        _IssueReportEntry(:final item) => ValueKey("open-${item.todo.id}"),
         _NoneOpenEntry() => const ValueKey("none-open"),
         _SnoozedHeadingEntry() => const ValueKey("snoozed-heading"),
         _SnoozedEntry(:final item) => ValueKey("snoozed-${item.id}"),
@@ -365,6 +381,19 @@ class const _InboxItems({
                 InboxOpenPage(:final page) => onOpenPage(page: page),
                 InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
               },
+            ),
+          ),
+        ),
+        _IssueReportsHeadingEntry(:final count) => _IssueReportsHeading(count: count, isFirst: index == 0),
+        _IssueReportEntry(:final item) => PregoGroupedRowPosition(
+          isLast: isLast(index: index, sameGroup: (next) => next is _IssueReportEntry),
+          child: SesoriInboxItemMenu(
+            item: item,
+            tracksRead: loaded.tracksRead,
+            child: _InboxRow(
+              item: item,
+              unread: loaded.isUnread(item: item),
+              onTap: () => onOpenTodo(todo: item.todo),
             ),
           ),
         ),
@@ -612,7 +641,7 @@ class const _InboxRow({
       ),
       InboxOpenTodo(:final todo) => (
         key: Key("sesori-todo-${todo.id}"),
-        icon: TablerRegular.checklist,
+        icon: todo.kind is SesoriInboxIssueReport ? TablerRegular.bug : TablerRegular.checklist,
         title: markdownLinePlainText(line: todo.title),
         summary: _todoSummary(todo: todo),
         priority: todo.priority,
@@ -640,13 +669,15 @@ class const _InboxRow({
           if (tags.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: PregoSpacing.xs),
-              child: _Tags(priority: null, labels: tags),
+              child: _Tags(priority: null, issueReport: item.isIssueReport, labels: tags),
             ),
         ],
       ),
       trailing: const Icon(TablerRegular.chevron_right),
       onTap: onTap,
     );
+    // A bug report waits in its own section, apart from the priorities.
+    if (item.isIssueReport) return row;
     final colors = _priorityColors(context: context, priority: priority);
     return switch ((colors, _sectionOf(priority: priority))) {
       ((text: _, :final shape), _) => Stack(
@@ -672,9 +703,13 @@ class const _InboxRow({
   }
 }
 
-/// [priority]'s tag, when there is one, then the other [labels].
-class const _Tags({required final SesoriInboxPriority? priority, required final List<String> labels})
-    extends StatelessWidget {
+/// [priority]'s tag, when there is one, the bug report chip for an
+/// [issueReport], then the other [labels].
+class const _Tags({
+  required final SesoriInboxPriority? priority,
+  required final bool issueReport,
+  required final List<String> labels,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: PregoSpacing.xs,
@@ -682,9 +717,38 @@ class const _Tags({required final SesoriInboxPriority? priority, required final 
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       if (priority case final priority?) _PriorityTag(priority: priority),
+      if (issueReport)
+        PregoTag(
+          key: const Key("sesori-issue-report-tag"),
+          icon: TablerRegular.bug,
+          label: context.loc.sesoriIssueReportTag,
+          accent: context.prego.colors.textDonePrimary,
+        ),
       for (final label in labels) PregoTag(label: label, accent: null),
     ],
   );
+}
+
+/// The heading over the agents' bug reports for Sesori, with how many there
+/// are, set apart from the priorities of the user's own items.
+class const _IssueReportsHeading({required final int count, required final bool isFirst}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final style = prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary);
+    return Padding(
+      padding: EdgeInsets.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
+      child: Row(
+        key: const Key("sesori-issue-reports-heading"),
+        children: [
+          Icon(TablerRegular.bug, size: PregoIconSize.md, color: prego.colors.fgTertiary),
+          const SizedBox(width: PregoSpacing.sm),
+          Expanded(child: Text(context.loc.sesoriIssueReportsHeading, style: style)),
+          Text("$count", style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textSecondary)),
+        ],
+      ),
+    );
+  }
 }
 
 /// The open items' sections, in order. An unknown priority joins Normal.
@@ -794,11 +858,18 @@ List<String> _pageTags({required SesoriInboxPage page, required AppLocalizations
   if (page.updatedAt != null) loc.sesoriTodoUpdatedTag,
 ];
 
-/// An open To-do's tags after its priority: who waits on it, and whether it
-/// is back with Sesori to refine or Sesori changed it.
+/// An open To-do's tags after its priority: who waits on it, or who filed a
+/// bug report, and whether it is back with Sesori to refine or Sesori changed
+/// it.
 List<String> _todoTags({required SesoriInboxTodo todo, required AppLocalizations loc}) => [
+  // A bug report's agent filed it; with none, Sesori filed it itself.
+  if (todo.kind is SesoriInboxIssueReport)
+    switch (todo.forAgent) {
+      final agent? => loc.sesoriIssueReportFiledBy(agent.name),
+      null => loc.sesoriIssueReportFiledBySesori,
+    }
   // A notification's agent sent it; any other To-do's agent waits on it.
-  if (todo.forAgent case final agent?)
+  else if (todo.forAgent case final agent?)
     todo.kind is SesoriInboxTodoNotification ? loc.sesoriTodoFrom(agent.name) : loc.sesoriTodoFor(agent.name),
   // While it is back with Sesori, an earlier change is beside the point.
   if (todo.question is SesoriInboxTodoQuestionAsked)
@@ -822,6 +893,14 @@ _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations
   // An approval closes as the user answered it.
   SesoriInboxTodoDone() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),
   SesoriInboxTodoCantDo() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeDenied, detail: null),
+  SesoriInboxTodoDone() when todo.kind is SesoriInboxIssueReport => (
+    tag: loc.sesoriIssueReportOutcomeSent,
+    detail: null,
+  ),
+  SesoriInboxTodoCantDo(:final note) when todo.kind is SesoriInboxIssueReport => (
+    tag: loc.sesoriIssueReportOutcomeNotSent,
+    detail: _nonBlank(text: note),
+  ),
   SesoriInboxTodoDone(:final note) => (tag: loc.sesoriTodoOutcomeDone, detail: _nonBlank(text: note)),
   // The wire's "can't do" is the user's rejection; its note may be empty.
   SesoriInboxTodoCantDo(:final note) => (tag: loc.sesoriTodoOutcomeRejected, detail: _nonBlank(text: note)),
@@ -938,8 +1017,11 @@ class const SesoriTodoPage({
 }
 
 /// The title over [todo] in full.
-String _todoTitle({required SesoriInboxTodo todo, required AppLocalizations loc}) =>
-    todo.kind is SesoriInboxApproval ? loc.sesoriApprovalTag : loc.sesoriTodoTitle;
+String _todoTitle({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.kind) {
+  SesoriInboxApproval() => loc.sesoriApprovalTag,
+  SesoriInboxIssueReport() => loc.sesoriIssueReportTag,
+  SesoriInboxTodoOrdinary() || SesoriInboxTodoMcpSignIn() || SesoriInboxTodoNotification() => loc.sesoriTodoTitle,
+};
 
 /// Closes [route], unless it already went: the user dismissed it, or another
 /// To-do replaced it, while an outcome was on its way.
@@ -956,7 +1038,8 @@ typedef SesoriSenderOpener = void Function({required SesoriInboxAgentTag? agent}
 /// notification's reason and Open chat, the user's
 /// refine request and Sesori's reply, then, while it is
 /// open, an optional note and Done, Reject and Refine, which each send the
-/// note (an agent's issue report offers Review and send, and Discard; a
+/// note (an agent's bug report for Sesori offers Send report to Sesori, and
+/// Don't send; a
 /// notification a single Dismiss); or who closed it. It follows the
 /// [InboxCubit]'s copy of [todo], and
 /// closes its own route once the user closed the To-do.
@@ -1072,7 +1155,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: _Tags(
-                  priority: todo.priority,
+                  // A bug report waits apart from the priorities of the user's work.
+                  priority: issueReport == null ? todo.priority : null,
+                  issueReport: issueReport != null,
                   labels: _todoTags(todo: todo, loc: loc),
                 ),
               ),
@@ -1226,7 +1311,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   if (issueReport != null) ...[
                     PregoButtonsSolid(
                       key: Key("sesori-todo-review-report-${todo.id}"),
-                      label: loc.sesoriTodoReviewAndSend,
+                      label: loc.sesoriIssueReportSend,
                       hierarchy: PregoButtonsSolidHierarchy.primary,
                       size: PregoButtonsSolidSize.md,
                       onPressed: sending != null || blocked != null
@@ -1245,7 +1330,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                     ),
                     PregoButtonsSolid(
                       key: Key("sesori-todo-discard-${todo.id}"),
-                      label: loc.sesoriTodoDiscard,
+                      label: loc.sesoriIssueReportDontSend,
                       hierarchy: PregoButtonsSolidHierarchy.secondary,
                       size: PregoButtonsSolidSize.md,
                       isLoading: sending == TodoOutcomeKind.reject,

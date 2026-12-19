@@ -63,7 +63,7 @@ void main() {
 
   tearDown(() => events.close());
 
-  test("counts the pages and To-dos that still wait", () async {
+  test("counts the pages and To-dos that still wait, issue reports left out", () async {
     when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer(
       (_) async => ApiResponse.success(
         completeInbox(
@@ -77,6 +77,17 @@ void main() {
           ],
           todos: [
             _todo(id: "t1", state: const SesoriInboxTodoState.open()),
+            _todo(id: "report", state: const SesoriInboxTodoState.open()).copyWith(
+              kind: const SesoriInboxIssueReport(
+                excerpt: null,
+                versions: IssueReportVersions(
+                  bridgeVersion: "2.0.1",
+                  harness: "claude",
+                  harnessVersion: null,
+                  os: "macOS",
+                ),
+              ),
+            ),
             _todo(id: "t2", state: const SesoriInboxTodoState.done(note: null, settledAt: 2)),
             _todo(
               id: "t3",

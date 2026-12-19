@@ -5373,14 +5373,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoNoteHelp => 'Each button sends your note. Refine sends the To-do back to Sesori to change it.';
 
   @override
-  String get sesoriTodoReviewAndSend => 'Review and send';
+  String get sesoriIssueReportSend => 'Send report to Sesori';
 
   @override
-  String get sesoriTodoDiscard => 'Discard';
+  String get sesoriIssueReportDontSend => 'Don\'t send';
 
   @override
   String get sesoriTodoIssueReportHelp =>
-      'Nothing is sent until you review the report. Discard closes it and sends your note to the agent.';
+      'Nothing reaches Sesori until you review and confirm the report. Don\'t send closes it and passes your note to the agent.';
+
+  @override
+  String get sesoriIssueReportTag => 'Agent bug report for Sesori';
+
+  @override
+  String get sesoriIssueReportsHeading => 'Agent bug reports for Sesori';
+
+  @override
+  String sesoriIssueReportFiledBy(String agent) {
+    return 'Filed by $agent';
+  }
+
+  @override
+  String get sesoriIssueReportFiledBySesori => 'Filed by Sesori';
+
+  @override
+  String get sesoriIssueReportOutcomeSent => 'Sent to Sesori';
+
+  @override
+  String get sesoriIssueReportOutcomeNotSent => 'Not sent';
 
   @override
   String get sesoriTodoTitle => 'To-do';

@@ -142,7 +142,10 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
         InboxCounts(
           profileId: profileId,
           questions: data.pages.where((page) => page.state is SesoriInboxPagePending).length,
-          todos: data.todos.where((todo) => todo.state is SesoriInboxTodoOpen).length,
+          // An issue report is an agent's bug report for Sesori, not the user's work.
+          todos: data.todos
+              .where((todo) => todo.state is SesoriInboxTodoOpen && todo.kind is! SesoriInboxIssueReport)
+              .length,
           unread: data.unread,
         ),
       ),
