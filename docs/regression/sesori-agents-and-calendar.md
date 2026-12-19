@@ -20,7 +20,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `GET /agents/:id/skills` and `GET /calendar?profile=<id>`; their bridge contract is in
   [Sesori MCP for agents](sesori-mcp.md). An agent page also reads the profile's watched pull requests.
 - Each screen follows the open profile: another profile opening clears it to loading and loads that profile's data
-  (the Calendar also clears its owner filter). With no open profile nothing loads, and a load still
+  (the Calendar's owner filter also goes back to "Sesori"). With no open profile nothing loads, and a load still
   in flight for the old profile never lands. An agent page left open when its profile closes shows "This agent is gone."
 - Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
   refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
@@ -132,11 +132,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 ### Calendar
 
-- Owner chips ("All", "Sesori", then one per agent that is not retired, oldest first) filter both the agenda and
-  Checks to one owner's duties; "All" is chosen at first. A duty whose owner is not a current agent counts as Sesori's.
-  Tapping the chosen chip, or "All", shows everyone's again. A chosen agent that retires or disappears clears the
-  filter; a renamed one stays chosen under its new name. With no agents the chips are absent. Each chip answers taps
-  over at least 44 pt of height, though it looks smaller. No category filter, project filter or category chip exists.
+- Owner chips ("All", "Sesori", then one per agent that is not retired, oldest first) filter both the agenda and Checks
+  to one owner's duties; "Sesori" is chosen at first. A duty whose owner is not a current agent counts as Sesori's.
+  Tapping the chosen chip, or "All", shows everyone's again. A chosen agent that retires or disappears moves the filter
+  back to "Sesori"; a renamed one stays chosen under its new name. With no agents the chips are absent. Each chip
+  answers taps over at least 44 pt of height, though it looks smaller. No category filter, project filter or category
+  chip exists.
 - Every duty row, here and in an agent's Recurring section, tags each of its projects by folder name, never its
   category.
 - Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,

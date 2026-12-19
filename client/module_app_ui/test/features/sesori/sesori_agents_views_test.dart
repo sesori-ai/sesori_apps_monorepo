@@ -1348,7 +1348,7 @@ void main() {
     expect(find.text("Website"), findsNothing);
   });
 
-  testWidgets("Calendar offers All, Sesori and a chip per agent, All chosen at first, and filters by owner", (
+  testWidgets("Calendar offers All, Sesori and a chip per agent, Sesori chosen at first, and filters by owner", (
     tester,
   ) async {
     final cubit = _MockCalendarCubit();
@@ -1357,7 +1357,7 @@ void main() {
         days: const [],
         checks: [_uptime],
         agentNames: const {"seo": "SEO", "billing": "Billing"},
-        owner: null,
+        owner: const CalendarOwner.sesori(),
       ),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
@@ -1379,14 +1379,12 @@ void main() {
       find.descendant(of: find.byKey(const Key("sesori-calendar-owner-billing")), matching: find.text("Billing")),
       findsOneWidget,
     );
-    expect(isSelected("sesori-calendar-filter-all"), isTrue);
-    expect(isSelected("sesori-calendar-owner-sesori"), isFalse);
+    expect(isSelected("sesori-calendar-filter-all"), isFalse);
+    expect(isSelected("sesori-calendar-owner-sesori"), isTrue);
     expect(isSelected("sesori-calendar-owner-seo"), isFalse);
 
     await tester.tap(find.byKey(const Key("sesori-calendar-owner-seo")));
     verify(() => cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "seo"))).called(1);
-    await tester.tap(find.byKey(const Key("sesori-calendar-owner-sesori")));
-    verify(() => cubit.selectOwner(owner: const CalendarOwner.sesori())).called(1);
     await tester.tap(find.byKey(const Key("sesori-calendar-filter-all")));
     verify(() => cubit.selectOwner(owner: null)).called(1);
   });

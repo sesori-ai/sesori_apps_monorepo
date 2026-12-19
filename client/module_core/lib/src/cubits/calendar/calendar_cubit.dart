@@ -15,7 +15,9 @@ import "calendar_state.dart";
 
 /// The open profile's calendar: when its duties fire over the next two weeks,
 /// grouped by local day, optionally only those of one owner: Sesori or one of
-/// its agents. It loads again on every connect and when another profile opens.
+/// its agents. It opens on Sesori's own duties, because everyone's at once is
+/// too much to read. It loads again on every connect and when another profile
+/// opens.
 class CalendarCubit({
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
@@ -35,7 +37,11 @@ class CalendarCubit({
 
   /// The calendar and owner names last loaded, which the chosen owner filters.
   SesoriProfileCalendar? _loaded;
-  CalendarOwner? _owner;
+  CalendarOwner? _owner = _openingOwner;
+
+  /// Whose duties show when the calendar opens, when another profile does,
+  /// and when the chosen agent goes away.
+  static const CalendarOwner _openingOwner = CalendarOwner.sesori();
 
   this : super(const CalendarState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -68,7 +74,7 @@ class CalendarCubit({
     if (profileId == _profileId) return;
     _profileId = profileId;
     _loaded = null;
-    _owner = null;
+    _owner = _openingOwner;
     emit(const CalendarState.loading());
     // A load still on its way belongs to the profile that closed.
     if (profileId == null) {
@@ -108,9 +114,11 @@ class CalendarCubit({
     if (isClosed || loaded == null) return;
     final SesoriProfileCalendar(:calendar, :agentNames) = loaded;
     final duties = calendar.duties;
-    // An agent that went away shows everything again, and stays cleared if
-    // it comes back.
-    if (_owner case CalendarOwnerAgent(:final agentId) when !agentNames.containsKey(agentId)) _owner = null;
+    // An agent that went away shows Sesori's duties again, and stays cleared
+    // if it comes back.
+    if (_owner case CalendarOwnerAgent(:final agentId) when !agentNames.containsKey(agentId)) {
+      _owner = _openingOwner;
+    }
     final owner = _owner;
     bool shown(SesoriCalendarDuty duty) =>
         owner == null || calendarOwnerOf(duty: duty, agentNames: agentNames) == owner;
