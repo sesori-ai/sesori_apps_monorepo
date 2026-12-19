@@ -59,6 +59,25 @@ void main() {
     return opening;
   }
 
+  /// Shows the chat's next [state] under the same cubits, as the chat does.
+  Future<void> showState(
+    WidgetTester tester, {
+    required SesoriOpeningCubit opening,
+    required SessionDetailLoaded state,
+  }) async {
+    when(() => sessionCubit.state).thenReturn(state);
+    await tester.pumpWidget(
+      _app(
+        sessionCubit: sessionCubit,
+        opening: opening,
+        state: state,
+        reducedMotion: false,
+        screenReader: false,
+        composer: const Text(_composerText),
+      ),
+    );
+  }
+
   group("show and hide", () {
     testWidgets("a chat the user has not acted in shows the ring and Sesori's lines, not the transcript", (
       tester,
@@ -190,12 +209,50 @@ void main() {
           ),
         ),
       );
-      whenListen(sessionCubit, Stream<SessionDetailState>.value(after), initialState: before);
       final opening = await pumpOpening(tester, state: before);
+      await showState(tester, opening: opening, state: after);
       await tester.pump(const Duration(seconds: 1));
 
       expect(opening.state, SesoriOpeningState.done);
       verify(() => repository.markDone(sessionId: "ses-1")).called(1);
+    });
+
+    testWidgets("a chat already settled when it opens is marked done once", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          olderMessagesCursor: 1700000000000,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(opening.state, SesoriOpeningState.done);
+      verify(() => repository.markDone(sessionId: "ses-1")).called(1);
+    });
+
+    testWidgets("once done, the chat stays a transcript when the older page's cursor clears", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          olderMessagesCursor: 1700000000000,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      // Scrolled to the chat's first page: no cursor, and no answer on it.
+      await showState(
+        tester,
+        opening: opening,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(find.text(_firstLine), findsNothing);
     });
   });
 

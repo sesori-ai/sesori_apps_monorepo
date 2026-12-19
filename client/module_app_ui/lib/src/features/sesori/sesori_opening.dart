@@ -78,29 +78,25 @@ class const _OpeningTranscript({required final SessionDetailLoaded state, requir
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final presentation = _Presentation.of(
-      opening: context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state),
-      state: state,
-    );
-    return BlocListener<SessionDetailCubit, SessionDetailState>(
-      // The user's first send, an answer from the Inbox, or an older page
-      // ends the opening on this device for good.
-      listenWhen: (previous, current) => switch ((previous, current)) {
-        (final SessionDetailLoaded previous, final SessionDetailLoaded current) =>
-          !_Presentation.isSettled(state: previous) && _Presentation.isSettled(state: current),
-        _ => false,
+    final opening = context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state);
+    // The user's first send, an answer from the Inbox, or an older page ends
+    // the opening on this device for good, from the first state on: once done,
+    // the chat stays a transcript even when a cursor later clears.
+    if (_Presentation.isSettled(state: state) && opening != SesoriOpeningState.done) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) unawaited(context.read<SesoriOpeningCubit>().markDone());
+      });
+    }
+    final presentation = _Presentation.of(opening: opening, state: state);
+    return AnimatedSwitcher(
+      duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
+      switchInCurve: PregoMotion.standardCurve,
+      switchOutCurve: PregoMotion.exitCurve,
+      child: switch (presentation) {
+        _Presentation.waiting => const SizedBox.expand(key: ValueKey(_Presentation.waiting)),
+        _Presentation.opening => _OpeningView(key: const ValueKey(_Presentation.opening), state: state),
+        _Presentation.transcript => KeyedSubtree(key: const ValueKey(_Presentation.transcript), child: transcript),
       },
-      listener: (context, _) => unawaited(context.read<SesoriOpeningCubit>().markDone()),
-      child: AnimatedSwitcher(
-        duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
-        switchInCurve: PregoMotion.standardCurve,
-        switchOutCurve: PregoMotion.exitCurve,
-        child: switch (presentation) {
-          _Presentation.waiting => const SizedBox.expand(key: ValueKey(_Presentation.waiting)),
-          _Presentation.opening => _OpeningView(key: const ValueKey(_Presentation.opening), state: state),
-          _Presentation.transcript => KeyedSubtree(key: const ValueKey(_Presentation.transcript), child: transcript),
-        },
-      ),
     );
   }
 }
