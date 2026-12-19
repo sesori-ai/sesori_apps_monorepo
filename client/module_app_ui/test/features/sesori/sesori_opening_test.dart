@@ -125,6 +125,20 @@ void main() {
       expect(find.text(_firstLine), findsNothing);
     });
 
+    testWidgets("a chat with an older page shows the transcript, whatever the loaded page holds", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          olderMessagesCursor: 1700000000000,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(find.text(_firstLine), findsNothing);
+    });
+
     testWidgets("a turn waiting to retry says so under Sesori's lines", (tester) async {
       await pumpOpening(
         tester,
@@ -483,11 +497,12 @@ SessionDetailLoaded _state({
   required List<MessageWithParts> messages,
   SessionStatus status = const SessionStatus.idle(),
   LocalSendPhase localSend = const LocalSendPhase.idle(),
+  int? olderMessagesCursor,
 }) => SessionDetailLoaded(
   launchHandoff: null,
   interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
   messages: messages,
-  olderMessagesCursor: null,
+  olderMessagesCursor: olderMessagesCursor,
   userMessagesBeforeOldest: 0,
   promptIndex: null,
   streamingText: const {},

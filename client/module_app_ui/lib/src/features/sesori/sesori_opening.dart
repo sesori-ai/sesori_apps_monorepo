@@ -56,9 +56,14 @@ enum _Presentation() {
   opening,
   transcript;
 
+  /// Whether the chat is past its opening whatever the flag says: the user
+  /// answered, or there is an older page, which a fresh chat never has.
+  static bool isSettled({required SessionDetailLoaded state}) =>
+      state.hasUserAnswer || state.olderMessagesCursor != null;
+
   static _Presentation of({required SesoriOpeningState opening, required SessionDetailLoaded state}) {
     // An error in Sesori's first turn reads best where the transcript explains it.
-    if (state.hasUserAnswer || state.messages.any((message) => message.info is MessageError)) {
+    if (isSettled(state: state) || state.messages.any((message) => message.info is MessageError)) {
       return _Presentation.transcript;
     }
     return switch (opening) {
@@ -78,10 +83,11 @@ class const _OpeningTranscript({required final SessionDetailLoaded state, requir
       state: state,
     );
     return BlocListener<SessionDetailCubit, SessionDetailState>(
-      // The user's first send, or an answer from the Inbox, ends the opening
-      // on this device for good.
+      // The user's first send, an answer from the Inbox, or an older page
+      // ends the opening on this device for good.
       listenWhen: (previous, current) => switch ((previous, current)) {
-        (SessionDetailLoaded(hasUserAnswer: false), SessionDetailLoaded(hasUserAnswer: true)) => true,
+        (final SessionDetailLoaded previous, final SessionDetailLoaded current) =>
+          !_Presentation.isSettled(state: previous) && _Presentation.isSettled(state: current),
         _ => false,
       },
       listener: (context, _) => unawaited(context.read<SesoriOpeningCubit>().markDone()),
