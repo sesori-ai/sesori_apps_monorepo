@@ -658,7 +658,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
   the user edits it (an agent is told to withdraw it with `withdraw_todo`); `withdraw_todo` still works. Sesori
   withdraws any waiting report; the agent that filed one withdraws it itself while it waits, such as once the fix
-  merged. An agent is refused another agent's report and any To-do that is not a report (ask Sesori), and gets the
+  merged. An agent is refused another agent's report, its own report from a profile it has since moved out of, and any
+  To-do that is not a report (ask Sesori), and gets the
   "no longer waits" refusal once its report settled. `POST /todo/ask`
   answers 409 for a report, which an older app offers Refine on.
   A report's push, at any priority, says only "An issue report is ready to review": no report content passes the auth

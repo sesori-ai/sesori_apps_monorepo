@@ -13,7 +13,9 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
@@ -79,6 +81,8 @@ void main() {
   late SesoriMessageRepository messages;
   late ScriptedSessionNotices notices;
   late SesoriAgent seo;
+  late SesoriAgentRepository agents;
+  late SesoriProfileRepository profiles;
 
   Future<IssueReportFileResult> file({
     SesoriToolCaller caller = _agent,
@@ -114,8 +118,8 @@ void main() {
     addTearDown(() => imagesRoot.deleteSync(recursive: true));
     now = DateTime.utc(2026, 12, 13, 9);
     final testClock = Clock(() => now);
-    final profiles = await loadTestSesoriProfiles(database: db);
-    final agents = await loadTestSesoriAgents(database: db);
+    profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
     notices = ScriptedSessionNotices()..agents = agents;
     final pages = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: db),
@@ -495,6 +499,22 @@ void main() {
 
       expect(result, isA<SesoriToolFailure>());
       expect(result.text, contains("no longer waits"));
+    });
+
+    test("refuses the agent's own report once the agent moved to another profile", () async {
+      final todo = await filed();
+      final other = await profiles.createProfile(
+        name: "Home",
+        orchestratorPluginId: "claude",
+        orchestratorAccountId: null,
+      );
+      await agents.moveToProfile(agentId: seo.id, toProfileId: other.id);
+
+      final result = await withdraw(caller: _agent, todoId: todo.id);
+
+      expect(result, isA<SesoriToolFailure>());
+      expect(result.text, contains("ask Sesori"));
+      expect((await todos.find(id: todo.id))?.state, isA<TodoOpen>());
     });
 
     test("Sesori still withdraws an agent's report", () async {

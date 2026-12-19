@@ -718,7 +718,10 @@ class InboxService({
     final member = await _agents.agentForSession(sessionId: caller.sessionId);
     if (member != null && member.role == SesoriAgentRole.agent) {
       final own = await _todos.find(id: todoId);
-      if (own != null && own.forAgentId == member.id && own.kind is TodoIssueReport) {
+      if (own != null &&
+          own.profileId == member.profileId &&
+          own.forAgentId == member.id &&
+          own.kind is TodoIssueReport) {
         throw const InboxRefusedException(reason: InboxRefusal.agentIssueReport);
       }
     }
@@ -777,7 +780,12 @@ class InboxService({
         await _ownOpenTodo(caller: caller, todoId: todoId);
       case SesoriAgentRole.agent:
         final todo = await _todos.find(id: todoId);
-        if (todo == null || todo.forAgentId != member.id || todo.kind is! TodoIssueReport) {
+        // An agent keeps its id when it moves profiles, so the report must
+        // also be in the agent's current profile.
+        if (todo == null ||
+            todo.profileId != member.profileId ||
+            todo.forAgentId != member.id ||
+            todo.kind is! TodoIssueReport) {
           throw const InboxRefusedException(reason: InboxRefusal.notOwnIssueReport);
         }
         if (todo.state is! TodoOpen) throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
