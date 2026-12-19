@@ -41,15 +41,7 @@ void main() {
   blocTest<DesktopLinkEmailCubit, DesktopLinkEmailState>(
     "an unexpected answer shows as a send that failed",
     setUp: () => when(service.send).thenAnswer(
-      (_) async => const DesktopLinkEmailUnexpected(
-        answer: DesktopLinkEmailUnexpectedAnswer(
-          kind: DesktopLinkEmailUnexpectedKind.generic,
-          status: null,
-          serverError: null,
-          thrownType: null,
-        ),
-        stackTrace: StackTrace.empty,
-      ),
+      (_) async => const DesktopLinkEmailClientFailure(stackTrace: StackTrace.empty),
     ),
     build: () => DesktopLinkEmailCubit(service: service),
     act: (cubit) => cubit.send(),

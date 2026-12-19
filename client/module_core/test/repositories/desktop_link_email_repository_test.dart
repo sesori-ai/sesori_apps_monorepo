@@ -44,9 +44,6 @@ void main() {
   ApiError refused({required int status, required String body}) =>
       ApiError.nonSuccessCode(errorCode: status, rawErrorString: body);
 
-  Matcher unexpected({required DesktopLinkEmailUnexpectedKind kind}) =>
-      isA<DesktopLinkEmailUnexpected>().having((result) => result.answer.kind, "kind", kind);
-
   test("a sent email carries the address the server used", () async {
     succeed(json: {"email": "ada@example.com"});
 
@@ -59,14 +56,17 @@ void main() {
   test("an empty success body is unexpected rather than thrown", () async {
     succeed(json: null);
 
-    expect(await repository.send(), unexpected(kind: DesktopLinkEmailUnexpectedKind.thrown));
+    // The original cause is kept for the report, but never rendered.
+    final result = await repository.send();
+    expect(result, isA<DesktopLinkEmailThrown>().having((thrown) => thrown.cause, "cause", isA<FormatException>()));
+    expect(result.toString(), "DesktopLinkEmailThrown(cause: FormatException)");
   });
 
   for (final blank in ["", "   "]) {
     test("a success with a blank address '$blank' is unexpected", () async {
       succeed(json: {"email": blank});
 
-      expect(await repository.send(), unexpected(kind: DesktopLinkEmailUnexpectedKind.blankEmail));
+      expect(await repository.send(), isA<DesktopLinkEmailBlankAddress>());
     });
   }
 
@@ -111,65 +111,47 @@ void main() {
     );
   });
 
-  for (final (description, error, kind, status, serverError) in [
+  for (final (description, error, expected) in [
     (
       "a known error under another status",
       refused(status: 409, body: '{"error":"quota_exceeded"}'),
-      DesktopLinkEmailUnexpectedKind.refusal,
-      409,
-      "quota_exceeded",
+      "DesktopLinkEmailUnknownRefusal(status: 409, serverError: quota_exceeded)",
     ),
     (
       "an error this client does not know",
       refused(status: 409, body: '{"error":"something_new"}'),
-      DesktopLinkEmailUnexpectedKind.refusal,
-      409,
-      "unknown",
+      "DesktopLinkEmailUnknownRefusal(status: 409, serverError: unknown)",
     ),
     (
       "a status this client does not know",
       refused(status: 500, body: '{"error":"internal_server_error"}'),
-      DesktopLinkEmailUnexpectedKind.refusal,
-      500,
-      "unknown",
+      "DesktopLinkEmailUnknownRefusal(status: 500, serverError: unknown)",
     ),
     (
       "a body that is not the server's error",
       refused(status: 502, body: "<html>Bad Gateway</html>"),
-      DesktopLinkEmailUnexpectedKind.refusal,
-      502,
-      null,
+      "DesktopLinkEmailUnreadableRefusal(status: 502)",
     ),
     (
       "a refusal with no body",
       ApiError.nonSuccessCode(errorCode: 429, rawErrorString: null),
-      DesktopLinkEmailUnexpectedKind.refusal,
-      429,
-      null,
+      "DesktopLinkEmailUnreadableRefusal(status: 429)",
     ),
-    ("a lost sign-in", ApiError.notAuthenticated(), DesktopLinkEmailUnexpectedKind.notAuthenticated, null, null),
+    ("a lost sign-in", ApiError.notAuthenticated(), "DesktopLinkEmailNotAuthenticated()"),
     (
       "an unreadable success body",
       ApiError.jsonParsing(jsonString: "{}", innerError: null),
-      DesktopLinkEmailUnexpectedKind.unreadableResponse,
-      null,
-      null,
+      "DesktopLinkEmailUnreadableResponse()",
     ),
+    ("a client failure without a cause", ApiError.generic(), "DesktopLinkEmailClientFailure()"),
   ]) {
     test("$description is unexpected, described by status and known error only", () async {
       answerError(error);
 
-      expect(
-        await repository.send(),
-        isA<DesktopLinkEmailUnexpected>().having(
-          (result) => result.answer,
-          "answer",
-          isA<DesktopLinkEmailUnexpectedAnswer>()
-              .having((answer) => answer.kind, "kind", kind)
-              .having((answer) => answer.status, "status", status)
-              .having((answer) => answer.serverError, "serverError", serverError),
-        ),
-      );
+      final result = await repository.send();
+
+      expect(result, isA<DesktopLinkEmailUnexpected>());
+      expect(result.toString(), expected);
     });
   }
 }

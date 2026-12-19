@@ -12,7 +12,7 @@ import "models/desktop_link_email_result.dart";
 class DesktopLinkEmailRepository({required final DesktopLinkEmailApi _api}) {
   /// Asks the auth server to email the Sesori Desktop link to the account's
   /// own address. Each known refusal is matched by its status and error
-  /// together; any other answer, or anything thrown, is
+  /// together; any other answer, or anything thrown, is a
   /// [DesktopLinkEmailUnexpected]. Never throws. Response bodies can carry the
   /// address, so nothing here logs one.
   Future<DesktopLinkEmailResult> send() async {
@@ -24,69 +24,55 @@ class DesktopLinkEmailRepository({required final DesktopLinkEmailApi _api}) {
       return const DesktopLinkEmailNotSent(reason: DesktopLinkEmailNotSentReason.sendFailed);
     } on Object catch (error, stackTrace) {
       // An empty success body fails to parse before the client can wrap it.
-      return DesktopLinkEmailUnexpected(
-        answer: DesktopLinkEmailUnexpectedAnswer(
-          kind: DesktopLinkEmailUnexpectedKind.thrown,
-          status: null,
-          serverError: null,
-          thrownType: error.runtimeType.toString(),
-        ),
-        stackTrace: stackTrace,
-      );
+      return DesktopLinkEmailThrown(cause: error, stackTrace: stackTrace);
     }
     return switch (response) {
       SuccessResponse(:final data) when data.email.trim().isNotEmpty => DesktopLinkEmailSent(email: data.email),
-      SuccessResponse() => _unexpected(kind: DesktopLinkEmailUnexpectedKind.blankEmail, status: null, errorKind: null),
+      SuccessResponse() => DesktopLinkEmailBlankAddress(stackTrace: StackTrace.current),
       ErrorResponse(:final error) => _failure(error: error),
     };
   }
 
-  static DesktopLinkEmailResult _failure({required ApiError error}) {
-    switch (error) {
-      case NonSuccessCodeError(:final errorCode, :final rawErrorString):
-        final errorKind = _errorKind(rawErrorString: rawErrorString);
-        final reason = switch ((errorCode, errorKind)) {
-          (409, DesktopLinkEmailApiErrorKind.accountEmailMissing) => DesktopLinkEmailNotSentReason.accountEmailMissing,
-          (429, DesktopLinkEmailApiErrorKind.quotaExceeded) => DesktopLinkEmailNotSentReason.dailyLimitReached,
-          (502, DesktopLinkEmailApiErrorKind.badGateway) => DesktopLinkEmailNotSentReason.sendFailed,
-          _ => null,
-        };
-        if (reason == null) {
-          return _unexpected(kind: DesktopLinkEmailUnexpectedKind.refusal, status: errorCode, errorKind: errorKind);
-        }
-        if (reason == DesktopLinkEmailNotSentReason.sendFailed) {
-          logw("Emailing the desktop link failed: HTTP ${errorCode.toString()}");
-        }
-        return DesktopLinkEmailNotSent(reason: reason);
-      case DartHttpClientError(:final innerError):
-        // A network failure has no response body.
-        logw("Emailing the desktop link failed on the network", innerError);
-        return const DesktopLinkEmailNotSent(reason: DesktopLinkEmailNotSentReason.sendFailed);
-      case JsonParsingError() || EmptyResponseError():
-        return _unexpected(kind: DesktopLinkEmailUnexpectedKind.unreadableResponse, status: null, errorKind: null);
-      case NotAuthenticatedError():
-        return _unexpected(kind: DesktopLinkEmailUnexpectedKind.notAuthenticated, status: null, errorKind: null);
-      case GenericError():
-        return _unexpected(kind: DesktopLinkEmailUnexpectedKind.generic, status: null, errorKind: null);
+  static DesktopLinkEmailResult _failure({required ApiError error}) => switch (error) {
+    NonSuccessCodeError(:final errorCode, :final rawErrorString) => _refusal(
+      status: errorCode,
+      errorKind: _errorKind(rawErrorString: rawErrorString),
+    ),
+    DartHttpClientError(:final innerError) => _networkFailure(innerError: innerError),
+    JsonParsingError() || EmptyResponseError() => DesktopLinkEmailUnreadableResponse(stackTrace: StackTrace.current),
+    NotAuthenticatedError() => DesktopLinkEmailNotAuthenticated(stackTrace: StackTrace.current),
+    GenericError() => DesktopLinkEmailClientFailure(stackTrace: StackTrace.current),
+  };
+
+  static DesktopLinkEmailResult _refusal({required int status, required DesktopLinkEmailApiErrorKind? errorKind}) {
+    final reason = switch ((status, errorKind)) {
+      (409, DesktopLinkEmailApiErrorKind.accountEmailMissing) => DesktopLinkEmailNotSentReason.accountEmailMissing,
+      (429, DesktopLinkEmailApiErrorKind.quotaExceeded) => DesktopLinkEmailNotSentReason.dailyLimitReached,
+      (502, DesktopLinkEmailApiErrorKind.badGateway) => DesktopLinkEmailNotSentReason.sendFailed,
+      _ => null,
+    };
+    if (reason != null) {
+      if (reason == DesktopLinkEmailNotSentReason.sendFailed) logw("Emailing the desktop link failed: HTTP 502");
+      return DesktopLinkEmailNotSent(reason: reason);
     }
+    return switch (errorKind) {
+      final kind? => DesktopLinkEmailUnknownRefusal(
+        status: status,
+        serverError: kind.wireValue,
+        stackTrace: StackTrace.current,
+      ),
+      null => DesktopLinkEmailUnreadableRefusal(status: status, stackTrace: StackTrace.current),
+    };
   }
 
-  static DesktopLinkEmailUnexpected _unexpected({
-    required DesktopLinkEmailUnexpectedKind kind,
-    required int? status,
-    required DesktopLinkEmailApiErrorKind? errorKind,
-  }) => DesktopLinkEmailUnexpected(
-    answer: DesktopLinkEmailUnexpectedAnswer(
-      kind: kind,
-      status: status,
-      serverError: errorKind?.wireValue,
-      thrownType: null,
-    ),
-    stackTrace: StackTrace.current,
-  );
+  static DesktopLinkEmailResult _networkFailure({required Object innerError}) {
+    // A network failure has no response body.
+    logw("Emailing the desktop link failed on the network", innerError);
+    return const DesktopLinkEmailNotSent(reason: DesktopLinkEmailNotSentReason.sendFailed);
+  }
 
   /// The error a refusal names; null when the body is missing or not the
-  /// server's error shape, which leaves the refusal unexpected.
+  /// server's error shape.
   static DesktopLinkEmailApiErrorKind? _errorKind({required String? rawErrorString}) {
     if (rawErrorString == null) return null;
     try {

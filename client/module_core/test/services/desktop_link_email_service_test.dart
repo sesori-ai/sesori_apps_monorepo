@@ -81,22 +81,15 @@ void main() {
   }
 
   test("an unexpected answer is reported as a handled failure and logs no event", () async {
-    const answer = DesktopLinkEmailUnexpectedAnswer(
-      kind: DesktopLinkEmailUnexpectedKind.refusal,
-      status: 500,
-      serverError: null,
-      thrownType: null,
-    );
-    when(repository.send).thenAnswer(
-      (_) async => const DesktopLinkEmailUnexpected(answer: answer, stackTrace: StackTrace.empty),
-    );
+    const failure = DesktopLinkEmailUnknownRefusal(status: 500, serverError: "unknown", stackTrace: StackTrace.empty);
+    when(repository.send).thenAnswer((_) async => failure);
 
     final result = await service.send();
 
     expect(result, isA<DesktopLinkEmailUnexpected>());
     verify(
       () => failureReporter.recordFailure(
-        error: answer,
+        error: failure,
         stackTrace: StackTrace.empty,
         uniqueIdentifier: "desktop_link_email:unexpected",
         fatal: false,
@@ -158,6 +151,21 @@ void main() {
         }
       });
     }
+
+    test("a thrown cause that quotes an address is reported with it kept but never rendered", () async {
+      const cause = FormatException('Unexpected body {"email":"$address"}');
+      when(api.send).thenThrow(cause);
+
+      await service.send();
+
+      expect(reported, contains(isA<DesktopLinkEmailThrown>().having((thrown) => thrown.cause, "cause", same(cause))));
+      expect(reported.map((value) => value.toString()), everyElement(isNot(contains(address))));
+      expect(logs.records, isNotEmpty);
+      for (final record in logs.records) {
+        expect(record.message, isNot(contains(address)));
+        expect(record.diagnosticError ?? "", isNot(contains(address)));
+      }
+    });
   });
 }
 
