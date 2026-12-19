@@ -306,6 +306,14 @@ class const DesktopSesoriView({
             unawaited(openHarnessSettings(open: () => onOpenHarness(pluginId: pluginId))),
         onOpenHarnessSettings: () => unawaited(openHarnessSettings(open: onOpenHarnessSettings)),
         onOpenSettings: onOpenSettings,
+        // Asked here, before the pick, since setup decides where Sesori looks
+        // for projects. Not now also puts the docked card away for this run.
+        fileAccess: context.select((FileAccessCubit cubit) => cubit.state.showPrompt)
+            ? (
+                onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettings()),
+                onNotNow: context.read<FileAccessCubit>().dismiss,
+              )
+            : null,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),
@@ -414,7 +422,8 @@ class const DesktopSesoriView({
                 // Docked under the page rather than over it, so they never
                 // cover the composer.
                 DesktopBridgeRecoveryCard(shown: chatWithoutComputer),
-                const DesktopFileAccessCard(),
+                // The first run asks in its own words.
+                DesktopFileAccessCard(shown: surface is! SesoriHomeSurfaceFirstRun),
               ],
             ),
           );

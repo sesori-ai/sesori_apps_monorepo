@@ -52,6 +52,7 @@ import "auth/token_refresh_exception.dart";
 import "auth/token_refresher.dart";
 import "control/control_status_notifier.dart";
 import "foundation/filesystem_permission_validator.dart";
+import "foundation/home_folder_access.dart";
 import "foundation/key_exchange.dart";
 import "foundation/local_time_zone.dart";
 import "foundation/process_runner.dart";
@@ -1253,6 +1254,7 @@ class Orchestrator({
       accounts: harnessAccountService,
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
+      homeAccess: HomeFolderAccess(),
     );
     final sesoriMessageHolds = SesoriMessageHoldTracker();
     final sesoriMessageService = SesoriMessageService(

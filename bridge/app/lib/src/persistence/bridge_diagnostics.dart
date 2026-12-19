@@ -1,13 +1,14 @@
 import "dart:io";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+
+import "../foundation/home_folder_access.dart";
 
 /// Startup diagnostics for the bridge.
 ///
 /// Runs checks that help surface configuration or permission issues early,
 /// before the user encounters them at runtime.
-class BridgeDiagnostics({required final bool _isSupervised}) {
+class BridgeDiagnostics({required final bool _isSupervised, required final HomeFolderAccess _homeAccess}) {
   Future<bool> checkGitAvailable() async {
     try {
       final result = await Process.run("git", ["--version"]);
@@ -23,51 +24,23 @@ class BridgeDiagnostics({required final bool _isSupervised}) {
     }
   }
 
-  String get _accessSubject => _isSupervised
-      ? "the Sesori desktop app or its supervised bridge helper"
-      : "the application or terminal running the bridge";
+  String get _accessSubject =>
+      _isSupervised ? "the Sesori desktop app" : "the application or terminal running the bridge";
 
-  /// Checks that the bridge can list directories the user is likely to browse.
-  ///
-  /// On macOS, Full Disk Access must be granted to the application or terminal
-  /// process that is actually running the bridge for directories like
-  /// `~/Desktop`, `~/Documents`, and `~/Downloads`. This check tests listing a
-  /// few common paths and warns if any fail.
+  /// Whether the home folder is open to the bridge and its harnesses: on
+  /// macOS, whether [_accessSubject] has Full Disk Access. Checked without
+  /// touching a gated folder, since that would raise a privacy prompt the
+  /// user has no context for.
   Future<bool> checkFilesystemAccess() async {
-    final homeDir = resolveUserHomeDirectory(environment: Platform.environment);
-    if (homeDir == null) {
-      Log.w("Could not determine home directory — filesystem suggestions may not work.");
-      return false;
-    }
-
-    final testPaths = [
-      homeDir,
-      "$homeDir/Desktop",
-      "$homeDir/Documents",
-      "$homeDir/Downloads",
-    ];
-
-    var allAccessible = true;
-
-    for (final path in testPaths) {
-      final dir = Directory(path);
-      if (!dir.existsSync()) continue;
-
-      try {
-        dir.listSync(followLinks: false);
-      } on FileSystemException {
-        Log.w(
-          "Cannot list $path — $_accessSubject may need Full Disk Access "
-          "(System Settings → Privacy & Security → Full Disk Access).",
-        );
-        allAccessible = false;
-      }
-    }
-
-    if (allAccessible) {
+    final open = await _homeAccess.isOpen();
+    if (open) {
       Log.d("Filesystem access check passed.");
+    } else {
+      Log.w(
+        "Folders such as ~/Desktop, ~/Documents and ~/Downloads are gated: $_accessSubject may need Full Disk "
+        "Access (System Settings → Privacy & Security → Full Disk Access).",
+      );
     }
-
-    return allAccessible;
+    return open;
   }
 }

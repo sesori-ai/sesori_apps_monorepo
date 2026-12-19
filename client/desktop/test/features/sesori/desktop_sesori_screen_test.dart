@@ -452,6 +452,41 @@ void main() {
       await closeSettings(tester);
     });
 
+    testWidgets("asks for Full Disk Access in the first run's own words, not in the docked card", (tester) async {
+      whenListen(
+        fileAccess,
+        const Stream<FileAccessState>.empty(),
+        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+      );
+      when(fileAccess.openSystemSettings).thenAnswer((_) async {});
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+
+      expect(find.byKey(const Key("sesori-first-run-file-access")), findsOneWidget);
+      expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-file-access-open")));
+      verify(fileAccess.openSystemSettings).called(1);
+      await tester.tap(find.byKey(const Key("sesori-first-run-file-access-not-now")));
+      verify(fileAccess.dismiss).called(1);
+    });
+
+    testWidgets("asks nothing in the first run once access is granted", (tester) async {
+      whenListen(
+        fileAccess,
+        const Stream<FileAccessState>.empty(),
+        initialState: const FileAccessState(status: FileAccessStatus.granted, dismissed: false),
+      );
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+
+      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+    });
+
     testWidgets("OpenCode's Set up opens OpenCode's own page", (tester) async {
       await showFirstRun(
         tester,

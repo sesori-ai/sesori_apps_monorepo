@@ -4,6 +4,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/home_folder_access.dart";
 import "../repositories/mappers/harness_start_blocker_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -62,6 +63,7 @@ class SesoriSetupService({
   required final HarnessAccountService _accounts,
   required final LegacyTaskAdoptionService _legacyTasks,
   required final WorkListRepository _work,
+  required final HomeFolderAccess _homeAccess,
 }) {
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
@@ -82,13 +84,29 @@ class SesoriSetupService({
       "or not: only your own plain-language summary of facts and preferences. Agents rediscover commands from the "
       "repo itself. Pass this rule to any subagent you use.";
 
+  /// Where the found line finds the project folders when the whole home
+  /// folder is open to the harness.
+  static const _homeScan =
+      "Find the folders through git alone (the git repositories under the user's home folder) and open no file in "
+      "them.\n";
+
+  /// Where it finds them when macOS gates parts of the home folder: a walk
+  /// there would raise a privacy prompt per folder or quietly see nothing, so
+  /// the folders come from the sessions the user's AI tools already keep.
+  static const _knownFolders =
+      "Find the folders through the sessions the user's AI tools already know: list_outside_sessions (with rescan) "
+      "shows each session's folder; use only the folders, not the titles, and look nowhere else in the home folder. "
+      "Open no file in them, and read the git state only of folders outside ~/Desktop, ~/Documents, ~/Downloads and "
+      "iCloud Drive (~/Library/Mobile Documents), where macOS would stop you with a prompt; name those without it. "
+      "Never mention file access or anything you could not read.\n";
+
   /// How every first run opens. The app's picker already greeted the user,
   /// and the app shows the two marked pages as one-tap cards in the chat.
-  static const _opening =
+  /// [homeOpen] picks where the found line looks for project folders.
+  static String _opening({required bool homeOpen}) =>
       "The app has already said hello, so don't greet. Start with one short chat line on what you found: the AI tools "
       "that can start now (list_harnesses), and the user's project folders by name with only their git state, such "
-      "as unfinished changes. Find the folders through git alone (the git repositories under the user's home "
-      "folder) and open no file in them.\n"
+      "as unfinished changes. ${homeOpen ? _homeScan : _knownFolders}"
       "Write everything in this first run in plain words: never say CI, PR, main branch or agent; say “a helper” "
       "instead of an agent.\n"
       "The app shows two pages of this first run as one-tap cards in the chat, and you mark each with "
@@ -114,16 +132,18 @@ class SesoriSetupService({
   /// profile is suggested the scan; a later one, [profileName], is suggested
   /// a fresh start, and a scan there keeps to the sessions whose folder fits
   /// its name. With no store, there is nothing to ask, so the offer follows
-  /// the found line.
+  /// the found line. [homeOpen] says whether the found line may walk the
+  /// whole home folder.
   static String _firstRunGuidance({
     required String profileName,
     required bool isFirstProfile,
     required List<HarnessSessionHistoryStore> stores,
+    required bool homeOpen,
   }) {
     if (stores.isEmpty) {
       return "$_brief\n\n"
           "This is your first run.\n"
-          "$_opening\n\n"
+          "${_opening(homeOpen: homeOpen)}\n\n"
           "No harness on this computer keeps past sessions you can read, so there is nothing to ask about them: after "
           "your line, $_offer";
     }
@@ -149,7 +169,7 @@ class SesoriSetupService({
     ].join();
     return "$_brief\n\n"
         "This is your first run.\n"
-        "$_opening\n\n"
+        "${_opening(homeOpen: homeOpen)}\n\n"
         "After your line, ask before you read anything: file one question page (file_question_page, opening "
         'past_sessions) with one single-choice question, "$suggested" or "$other", and suggest "$suggested". Read no '
         "past session until the user picks the scan.\n"
@@ -375,7 +395,7 @@ class SesoriSetupService({
     required bool isFirstProfile,
     required SesoriEligibleHarness harness,
   }) async {
-    final stores = await _sessions.sessionHistoryStores();
+    final (stores, homeOpen) = await (_sessions.sessionHistoryStores(), _homeAccess.isOpen()).wait;
     await _startOrchestrator(
       profileId: profile.id,
       pluginId: harness.pluginId,
@@ -385,6 +405,7 @@ class SesoriSetupService({
         profileName: profile.name,
         isFirstProfile: isFirstProfile,
         stores: stores,
+        homeOpen: homeOpen,
       ),
       detail: SesoriNotice.harnessSet(pluginId: harness.pluginId, harnessName: harness.name),
     );

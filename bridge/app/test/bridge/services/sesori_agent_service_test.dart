@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
+import "package:sesori_bridge/src/foundation/home_folder_access.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
@@ -364,6 +365,7 @@ void main() {
         accounts: harnessAccounts,
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+        homeAccess: HomeFolderAccess.forTesting(isMacOS: false, open: _neverOpened),
       ),
       sessionCreation: creation,
       sessions: sessions,
@@ -4480,3 +4482,5 @@ class _UnusedAgentWorktreeService() implements AgentWorktreeService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+Future<void> _neverOpened({required String path}) => throw StateError("Only macOS probes Full Disk Access");

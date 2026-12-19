@@ -10,6 +10,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/home_folder_access.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -64,8 +65,10 @@ void main() {
   late _LegacyTasks legacyTasks;
   late SesoriSetupService service;
   late HarnessAccountRepository accounts;
+  late bool fullDiskAccess;
 
   setUp(() async {
+    fullDiskAccess = true;
     db = createTestDatabase();
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
@@ -119,6 +122,14 @@ void main() {
       accounts: HarnessAccountService(repository: accounts, pluginLifecycleService: lifecycle, random: Random(0)),
       legacyTasks: legacyTasks,
       work: work,
+      // macOS, where the probe answers as [fullDiskAccess] says.
+      homeAccess: HomeFolderAccess.forTesting(
+        isMacOS: true,
+        open: ({required path}) async {
+          if (!fullDiskAccess)
+            throw FileSystemException("Cannot open", path, const OSError("Operation not permitted", 1));
+        },
+      ),
     );
   });
 
@@ -581,6 +592,32 @@ void main() {
 
       expect((await reading).profiles.map((profile) => profile.name), ["Work"]);
       await adding;
+    });
+
+    test("with Full Disk Access, the found line walks the home folder", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(
+        guidance,
+        contains("Find the folders through git alone (the git repositories under the user's home folder)"),
+      );
+      expect(guidance, isNot(contains("list_outside_sessions")));
+    });
+
+    test("without Full Disk Access, the found line takes the folders the AI tools know, with no prompt", () async {
+      fullDiskAccess = false;
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expectOpeningVoice(guidance: guidance);
+      expect(guidance, isNot(contains("the git repositories under the user's home folder")));
+      expect(guidance, contains("Find the folders through the sessions the user's AI tools already know"));
+      expect(guidance, contains("look nowhere else in the home folder"));
+      expect(guidance, contains("outside ~/Desktop, ~/Documents, ~/Downloads and iCloud Drive"));
+      expect(guidance, contains("Never mention file access or anything you could not read."));
+      // The question about past sessions is asked as before.
+      expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
     });
 
     test("with no session history on this computer, the first run skips the question and makes its offer", () async {

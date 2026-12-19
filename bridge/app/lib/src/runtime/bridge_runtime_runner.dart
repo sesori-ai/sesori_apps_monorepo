@@ -65,6 +65,7 @@ import "../foundation/app_onboarding_formatter.dart";
 import "../foundation/control_channel_client.dart";
 import "../foundation/data_directory_hardening.dart";
 import "../foundation/device_type_detector.dart";
+import "../foundation/home_folder_access.dart";
 import "../foundation/log_failure_reporter.dart";
 import "../foundation/process_runner.dart";
 import "../foundation/process_runner_command_executor.dart";
@@ -846,7 +847,7 @@ class const BridgeRuntimeRunner._() {
       // startup, so default to "ok" (no degraded warning) on error.
       var filesystemAccessOk = true;
       try {
-        final diagnostics = BridgeDiagnostics(isSupervised: options.isSupervised);
+        final diagnostics = BridgeDiagnostics(isSupervised: options.isSupervised, homeAccess: HomeFolderAccess());
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();
         await diagnostics.checkGitAvailable();
       } on Object catch (error, stackTrace) {

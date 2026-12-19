@@ -9634,6 +9634,12 @@ abstract class AppLocalizations {
   /// **'Set up an AI'**
   String get sesoriFirstRunSetUpAi;
 
+  /// The desktop first run's ask for macOS Full Disk Access, above Open System Settings and Not now. Pending the user's pick of wording; keep it one or two short sentences and name Full Disk Access, the setting's name in System Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Full Disk Access so Sesori can find all your projects. Without it, Sesori starts from the ones your AI tools know.'**
+  String get sesoriFirstRunFileAccess;
+
   /// Privacy note under the AI list on Sesori's first run. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer.
   ///
   /// In en, this message translates to:

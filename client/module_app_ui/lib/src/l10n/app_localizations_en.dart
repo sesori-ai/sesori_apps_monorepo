@@ -5671,6 +5671,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunSetUpAi => 'Set up an AI';
 
   @override
+  String get sesoriFirstRunFileAccess =>
+      'Allow Full Disk Access so Sesori can find all your projects. Without it, Sesori starts from the ones your AI tools know.';
+
+  @override
   String get sesoriFirstRunPrivacy =>
       'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.';
 
