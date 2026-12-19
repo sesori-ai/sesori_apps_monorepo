@@ -65,7 +65,8 @@ class GitCliApi({
   }
 
   /// Whether the work tree at [projectPath] has changes not yet committed;
-  /// null when it is no git work tree or git fails. Takes no optional lock,
+  /// null when it is no git work tree, or git fails, times out or can't start.
+  /// Takes no optional lock,
   /// so it never blocks a git command of the user's.
   Future<bool?> hasUncommittedChanges({required String projectPath}) async {
     final ProcessResult result;
@@ -76,8 +77,9 @@ class GitCliApi({
         workingDirectory: projectPath,
         environment: const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"},
       );
-    } on ProcessException catch (error, stackTrace) {
-      // A folder that is gone fails to start git at all.
+    } on Object catch (error, stackTrace) {
+      // A folder that is gone fails to start git, and a slow repository times
+      // out; either way only this folder's state is unknown.
       Log.w("Could not read git state of $projectPath", error, stackTrace);
       return null;
     }

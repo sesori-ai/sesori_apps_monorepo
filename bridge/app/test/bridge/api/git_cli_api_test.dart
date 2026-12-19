@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
@@ -146,6 +147,38 @@ void main() {
     );
 
     expect(runner.runCount, 0);
+  });
+
+  group("hasUncommittedChanges", () {
+    GitCliApi api({required ProcessRunner runner}) => GitCliApi(
+      processRunner: runner,
+      streamingProcessRunner: const StreamingProcessRunner(),
+      gitPathExists: ({required String gitPath}) => true,
+    );
+
+    test("reads porcelain status without optional locks", () async {
+      final runner = _RecordingProcessRunner(stdout: " M a.dart\n");
+
+      expect(await api(runner: runner).hasUncommittedChanges(projectPath: "/project"), isTrue);
+      expect(runner.arguments, ["status", "--porcelain"]);
+      expect(runner.environment, const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"});
+      expect(await api(runner: _RecordingProcessRunner()).hasUncommittedChanges(projectPath: "/p"), isFalse);
+    });
+
+    test("is unknown when git fails, times out or cannot start", () async {
+      for (final runner in <ProcessRunner>[
+        _RecordingProcessRunner(exitCode: 128, stderr: "fatal: not a git repository"),
+        _ThrowingProcessRunner(error: TimeoutException("git timed out after 0:00:15", const Duration(seconds: 15))),
+        _ThrowingProcessRunner(error: const ProcessException("git", ["status"], "No such file or directory", 2)),
+        _ThrowingProcessRunner(error: StateError("anything else")),
+      ]) {
+        expect(
+          await api(runner: runner).hasUncommittedChanges(projectPath: "/project"),
+          isNull,
+          reason: "$runner",
+        );
+      }
+    });
   });
 
   group("worktrees in a real repository", () {
@@ -312,4 +345,18 @@ class _FakeStreamingProcess({
 
   @override
   bool kill() => true;
+}
+
+class _ThrowingProcessRunner({required final Object error}) extends ProcessRunner {
+  @override
+  Future<ProcessResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    Duration timeout = const Duration(seconds: 15),
+  }) async => throw error;
+
+  @override
+  String toString() => "throws $error";
 }
