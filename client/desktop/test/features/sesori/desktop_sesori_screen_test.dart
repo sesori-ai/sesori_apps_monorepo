@@ -452,6 +452,53 @@ void main() {
       await closeSettings(tester);
     });
 
+    /// The app works on this Mac's own bridge.
+    void viewThisComputer() => whenListen(
+      computers,
+      const Stream<ComputerSwitcherState>.empty(),
+      initialState: const ComputerSwitcherState(computers: [], targetId: "mac", localId: "mac", waitingCounts: {}),
+    );
+
+    testWidgets("asks nothing on another computer's first run, and asks again back on this Mac", (tester) async {
+      whenListen(
+        fileAccess,
+        const Stream<FileAccessState>.empty(),
+        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+      );
+      final switches = StreamController<ComputerSwitcherState>();
+      addTearDown(switches.close);
+      whenListen(
+        computers,
+        switches.stream,
+        initialState: const ComputerSwitcherState(computers: [], targetId: "studio", localId: "mac", waitingCounts: {}),
+      );
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+
+      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+      expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
+
+      switches.add(const ComputerSwitcherState(computers: [], targetId: "mac", localId: "mac", waitingCounts: {}));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key("sesori-first-run-file-access")), findsOneWidget);
+    });
+
+    testWidgets("asks nothing while it is not known whether the computer is this Mac", (tester) async {
+      whenListen(
+        fileAccess,
+        const Stream<FileAccessState>.empty(),
+        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+      );
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+
+      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+    });
+
     testWidgets("asks for Full Disk Access in the first run's own words, not in the docked card", (tester) async {
       whenListen(
         fileAccess,
@@ -459,6 +506,7 @@ void main() {
         initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
       );
       when(fileAccess.openSystemSettings).thenAnswer((_) async {});
+      viewThisComputer();
       await showFirstRun(
         tester,
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
@@ -479,6 +527,7 @@ void main() {
         const Stream<FileAccessState>.empty(),
         initialState: const FileAccessState(status: FileAccessStatus.granted, dismissed: false),
       );
+      viewThisComputer();
       await showFirstRun(
         tester,
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],

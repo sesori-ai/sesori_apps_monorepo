@@ -31,6 +31,10 @@ final class const ComputerSwitcherState({
   /// missing target counts as this computer.
   bool get viewsAnotherComputer => targetId != null && targetId != localId;
 
+  /// Whether the app is known to work on this surface's own computer: both
+  /// ids are known and match. False on the phone and while either is unknown.
+  bool get viewsThisComputer => localId != null && targetId == localId;
+
   /// Whether [bridgeId] is the computer this surface runs on. Never true on a
   /// surface without a computer of its own (the phone).
   bool isThisComputer({required String bridgeId}) => bridgeId == localId;
