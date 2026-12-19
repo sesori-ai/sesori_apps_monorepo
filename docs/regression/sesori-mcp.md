@@ -1150,9 +1150,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   started with no session. Windows `cmd.exe` quoting and `taskkill /T` are not covered by tests.
 - `get_task` and `list_tasks` cover tasks not yet done; a finished one-off task is not listed.
 - The app cannot cancel or pause a duty, so the user asks Sesori to stop a reminder an agent set. A duty's command
-  folder is stored when the command or owner is set: once Sesori removes that worktree or `move_agent` moves the
-  owner, the command fails and its error lands in the item's details until `update_duty` sets it again. Duties
-  repeat at most hourly; an `every` wake-up under an hour that Sesori's sessions had becomes hourly.
+  folder is stored when the command or owner is set (`move_agent` keeps the session and that folder): once the folder
+  is no longer available, for example after Sesori removed that worktree, the command fails and its error lands in the
+  item's details until `update_duty` sets it again. Scheduled duties repeat at most hourly (script duties can run
+  every minute); an `every` wake-up under an hour that Sesori's sessions had becomes hourly.
 - `list_outside_sessions` sees only what the catalog holds: a session started since the last import appears only after
   a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
   `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
