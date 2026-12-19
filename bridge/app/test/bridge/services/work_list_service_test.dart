@@ -1065,6 +1065,7 @@ void main() {
         priority: SesoriInboxPriority.normal,
         forAgentId: seo.id,
         action: null,
+        opening: null,
       )).page.id;
       final answered = await addPage(title: "Database");
       final rejected = await addPage(title: "Hosting");

@@ -1,5 +1,5 @@
 import "package:sesori_shared/sesori_shared.dart"
-    show SesoriInboxPriority, SesoriNotificationKind, SesoriToolDetail, issueReportsEnabled;
+    show SesoriInboxPriority, SesoriNotificationKind, SesoriOpeningPage, SesoriToolDetail, issueReportsEnabled;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../push/push_send_outcome.dart";
@@ -98,6 +98,11 @@ class InboxToolGroup({
           draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections, secrets: true),
           priority: _priority(value: args.priority),
           forAgentId: optionalToolText(value: args.forAgent),
+          opening: switch (args.opening) {
+            QuestionPageOpeningArgument.pastSessions => SesoriOpeningPage.pastSessions,
+            QuestionPageOpeningArgument.offer => SesoriOpeningPage.offer,
+            null => null,
+          },
         );
         return switch ((result, _pageWritten(result: result, verb: "Filed"))) {
           (InboxPageWritten(:final page), SesoriToolSuccess(:final text)) => SesoriToolSuccess(

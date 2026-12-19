@@ -199,14 +199,14 @@ void main() {
       expect(notice.summary, "Sesori now runs on fake");
       expect(notice.detail, const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake"));
       expect(notice.guidance, startsWith("You are Sesori, the user's orchestrator on this computer."));
+      expectOpeningVoice(guidance: notice.guidance);
+      // The suggested choice comes first.
       expect(notice.guidance, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
       expect(notice.guidance, contains('suggest "Learn from my past sessions"'));
-      // The app offers one-tap answers only for a page its card can show whole.
-      expect(
-        notice.guidance,
-        contains("no intro, no section heading or body, no option descriptions and no recommended mark"),
-      );
+      expect(notice.guidance, contains("file one question page (file_question_page, opening past_sessions)"));
       expect(notice.guidance, contains("Read no past session until the user picks the scan."));
+      expect(notice.guidance, contains('On "Start fresh", file your first offer (opening offer)'));
+      expect(notice.guidance, contains("5. Then file your first offer (opening offer)"));
       expect(notice.guidance, isNot(contains("added beside the user's others")));
       expect(notice.guidance, contains("   - Claude Code: /home/user/.claude/projects (JSONL per session)\n"));
       // Scanned history is repo- or user-written text and the scan runs in YOLO.
@@ -536,7 +536,8 @@ void main() {
 
       // A later profile is asked too, with a fresh start suggested and a scan kept to its name.
       final added = notices.delivered.last.notice.guidance;
-      expect(added, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
+      expectOpeningVoice(guidance: added);
+      expect(added, contains('single-choice question, "Start fresh" or "Learn from my past sessions"'));
       expect(added, contains('suggest "Start fresh"'));
       expect(added, contains('This profile, "Home", is added beside the user\'s others'));
       expect(added, contains('whose project folder fits "Home" by their folder alone, without opening the others'));
@@ -582,12 +583,14 @@ void main() {
       await adding;
     });
 
-    test("with no session history on this computer, the first run skips the question and starts fresh", () async {
+    test("with no session history on this computer, the first run skips the question and makes its offer", () async {
       runtime.historyStores = [];
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
 
       final guidance = notices.delivered.single.notice.guidance;
+      expectOpeningVoice(guidance: guidance);
       expect(guidance, contains("No harness on this computer keeps past sessions you can read"));
+      expect(guidance, contains("after your line, file your first offer (opening offer)"));
       expect(guidance, isNot(contains("Learn from my past sessions")));
     });
 
@@ -644,6 +647,7 @@ void main() {
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
         action: null,
+        opening: null,
       );
       final todo = await todos.add(
         profileId: work.id,
@@ -868,6 +872,28 @@ void main() {
       );
     });
   });
+}
+
+/// Checks what every first run's guidance holds, whatever it asks: the
+/// round-4 opening voice and the one-tap pages' shape and marker.
+void expectOpeningVoice({required String guidance}) {
+  expect(guidance, contains("The app has already said hello, so don't greet."));
+  expect(
+    guidance,
+    contains(
+      "Start with one short chat line on what you found: the AI tools that can start now (list_harnesses), and the "
+      "user's project folders by name with only their git state",
+    ),
+  );
+  expect(guidance, contains("never say CI, PR, main branch or agent; say “a helper” instead of an agent."));
+  expect(
+    guidance,
+    contains("the past-sessions question with opening past_sessions, and your first offer with opening offer"),
+  );
+  // The app offers one-tap answers only for a page its card can show whole.
+  expect(guidance, contains("no intro, no section heading or body, no option descriptions and no recommended mark"));
+  expect(guidance, contains("Its first option is that offer; two or three more options are your other ideas."));
+  expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
 }
 
 /// Stores the orchestrator's session as the real service does: the session

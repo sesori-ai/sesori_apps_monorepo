@@ -13,6 +13,7 @@ import "package:sesori_shared/sesori_shared.dart"
         PageTextAnswer,
         PendingPage,
         SesoriInboxPriority,
+        SesoriOpeningPage,
         jsonDecodeMap;
 
 import "../api/database/daos/sesori_question_page_dao.dart";
@@ -38,6 +39,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     required SesoriInboxPriority priority,
     required String? forAgentId,
     required QuestionPageAction? action,
+    required SesoriOpeningPage? opening,
   }) async {
     final id = generateRandomHexId(secureRandom: _secureRandom, prefix: "question-page-", byteLength: 16);
     final row = SesoriQuestionPageDto(
@@ -64,6 +66,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       actionJson: action == null ? null : jsonEncode(action.toJson()),
       readAt: null,
       snoozedUntil: null,
+      opening: opening,
     );
     await _dao.insertPage(row: row);
     return _fromRow(row: row);
@@ -358,6 +361,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
         final snoozedUntil? => _time(snoozedUntil),
         null => null,
       },
+      opening: row.opening,
     );
   }
 

@@ -659,6 +659,7 @@ _FileQuestionPageArguments _$FileQuestionPageArgumentsFromJson(Map json) =>
           'sections',
           'priority',
           'for_agent',
+          'opening',
         ],
       );
       final val = _FileQuestionPageArguments(
@@ -679,6 +680,10 @@ _FileQuestionPageArguments _$FileQuestionPageArgumentsFromJson(Map json) =>
           (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
         ),
         forAgent: $checkedConvert('for_agent', (v) => v as String?),
+        opening: $checkedConvert(
+          'opening',
+          (v) => $enumDecodeNullable(_$QuestionPageOpeningArgumentEnumMap, v),
+        ),
       );
       return val;
     }, fieldKeyMap: const {'forAgent': 'for_agent'});
@@ -689,6 +694,11 @@ const _$SesoriInboxPriorityEnumMap = {
   SesoriInboxPriority.normal: 'normal',
   SesoriInboxPriority.whenever: 'whenever',
   SesoriInboxPriority.unknown: 'unknown',
+};
+
+const _$QuestionPageOpeningArgumentEnumMap = {
+  QuestionPageOpeningArgument.pastSessions: 'past_sessions',
+  QuestionPageOpeningArgument.offer: 'offer',
 };
 
 _ListQuestionPagesArguments _$ListQuestionPagesArgumentsFromJson(Map json) =>

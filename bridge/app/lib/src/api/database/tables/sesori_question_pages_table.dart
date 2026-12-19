@@ -76,6 +76,10 @@ class SesoriQuestionPagesTable() extends Table {
   /// it is not snoozed.
   IntColumn get snoozedUntil => integer().nullable()();
 
+  /// Which of the first run's two pages it is, which the app shows as a
+  /// one-tap card in the chat; null for every other page.
+  TextColumn get opening => textEnum<SesoriOpeningPage>().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
