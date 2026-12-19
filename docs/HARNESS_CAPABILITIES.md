@@ -251,7 +251,8 @@ one-shot or repeating, uses the outcome notice's timing: Claude Code, Codex,
 Pi, Oh My Pi and OpenCode take it into a running turn, while Antigravity,
 GitHub Copilot, Cursor, DeepSeek, Grok and Hermes hear it once the turn ends,
 because a prompt there would stop the turn; a scheduled run's session always
-hears it after the turn. GitHub Copilot asks its own permission before
+hears it after the turn. A duty's notice, a one-off reminder included, uses
+the same timing. GitHub Copilot asks its own permission before
 `schedule_wakeup` and `cancel_wakeup`, as for the other non-read-only tools.
 A wake-up's or task's `command` runs on the bridge through the login shell, not
 through the harness, so it behaves the same on every harness and never meets
