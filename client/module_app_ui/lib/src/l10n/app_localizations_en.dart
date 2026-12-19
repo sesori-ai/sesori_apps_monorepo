@@ -329,6 +329,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectsOnboardingDesktopLinkCopied => 'Link copied to clipboard';
 
   @override
+  String get projectsOnboardingEmailLink => 'Email me the link';
+
+  @override
+  String get projectsOnboardingEmailLinkSentTitle => 'Email sent';
+
+  @override
+  String projectsOnboardingEmailLinkSentBody(String email) {
+    return 'We sent the link to $email. Open it on your computer.';
+  }
+
+  @override
+  String get projectsOnboardingEmailLinkNoEmailTitle => 'No email on your account';
+
+  @override
+  String get projectsOnboardingEmailLinkNoEmailBody =>
+      'Your account has no email address to send to. Send or copy the link above instead.';
+
+  @override
+  String get projectsOnboardingEmailLinkLimitTitle => 'Daily limit reached';
+
+  @override
+  String get projectsOnboardingEmailLinkLimitBody =>
+      'You can\'t get more emails with the link today. Try again tomorrow, or send or copy the link above.';
+
+  @override
+  String get projectsOnboardingEmailLinkFailedTitle => 'Couldn\'t send the email';
+
+  @override
+  String get projectsOnboardingEmailLinkFailedBody => 'Something went wrong. Try again in a moment.';
+
+  @override
   String get projectsOnboardingPreferTerminal => 'Prefer the terminal?';
 
   @override

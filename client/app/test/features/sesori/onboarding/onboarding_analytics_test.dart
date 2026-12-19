@@ -82,6 +82,7 @@ void main() {
     getIt.registerLazySingleton<RegisteredBridgesService>(() => mockRegisteredBridgesService);
     getIt.registerLazySingleton<FailureReporter>(MockFailureReporter.new);
     getIt.registerLazySingleton<UrlLauncher>(() => mockUrlLauncher);
+    registerDesktopLinkEmailService();
   });
 
   tearDown(() async {
@@ -201,7 +202,9 @@ void main() {
       expect(find.text("1. Install the bridge"), findsNothing);
     });
 
-    testWidgets("leads with Sesori Desktop, its link above the buttons and the Windows line", (tester) async {
+    testWidgets("leads with Sesori Desktop, its link above the buttons, the email action and the Windows line", (
+      tester,
+    ) async {
       await pumpConnectSetup(tester);
 
       expect(find.text("CONNECT YOUR COMPUTER"), findsOneWidget);
@@ -209,11 +212,13 @@ void main() {
       final linkTop = tester.getTopLeft(find.text("sesori.com/desktop")).dy;
       final sendTop = tester.getTopLeft(find.text("Send link to my computer")).dy;
       final copyTop = tester.getTopLeft(find.text("Copy link")).dy;
+      final emailTop = tester.getTopLeft(find.text("Email me the link")).dy;
       final windowsTop = tester.getTopLeft(find.text("On Windows? Use the terminal command below.")).dy;
       final disclosureTop = tester.getTopLeft(find.text("Prefer the terminal?")).dy;
       expect(linkTop, lessThan(sendTop));
       expect(sendTop, lessThan(copyTop));
-      expect(copyTop, lessThan(windowsTop));
+      expect(copyTop, lessThan(emailTop));
+      expect(emailTop, lessThan(windowsTop));
       expect(windowsTop, lessThan(disclosureTop));
     });
 

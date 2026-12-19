@@ -670,6 +670,60 @@ abstract class AppLocalizations {
   /// **'Link copied to clipboard'**
   String get projectsOnboardingDesktopLinkCopied;
 
+  /// Secondary button on the connect-your-computer screen, under 'Copy link'. Asks the server to email the Sesori Desktop link and the terminal commands to the signed-in account's own address.
+  ///
+  /// In en, this message translates to:
+  /// **'Email me the link'**
+  String get projectsOnboardingEmailLink;
+
+  /// Title of the inline confirmation under 'Email me the link' once the email went out.
+  ///
+  /// In en, this message translates to:
+  /// **'Email sent'**
+  String get projectsOnboardingEmailLinkSentTitle;
+
+  /// Text of the inline confirmation under 'Email me the link', naming the address the server sent to.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent the link to {email}. Open it on your computer.'**
+  String projectsOnboardingEmailLinkSentBody(String email);
+
+  /// Title of the inline notice under 'Email me the link' when the signed-in account has no email address.
+  ///
+  /// In en, this message translates to:
+  /// **'No email on your account'**
+  String get projectsOnboardingEmailLinkNoEmailTitle;
+
+  /// Text of the inline notice when the account has no email address; points to the 'Send link to my computer' and 'Copy link' buttons above.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no email address to send to. Send or copy the link above instead.'**
+  String get projectsOnboardingEmailLinkNoEmailBody;
+
+  /// Title of the inline notice under 'Email me the link' when the account already had the link emailed as often as a day allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily limit reached'**
+  String get projectsOnboardingEmailLinkLimitTitle;
+
+  /// Text of the inline notice when the daily email limit is reached; points to the 'Send link to my computer' and 'Copy link' buttons above.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t get more emails with the link today. Try again tomorrow, or send or copy the link above.'**
+  String get projectsOnboardingEmailLinkLimitBody;
+
+  /// Title of the inline notice under 'Email me the link' when the email could not be sent (network or email service failure).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the email'**
+  String get projectsOnboardingEmailLinkFailedTitle;
+
+  /// Text of the inline notice when the email could not be sent; tapping 'Email me the link' again retries.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again in a moment.'**
+  String get projectsOnboardingEmailLinkFailedBody;
+
   /// Disclosure button on the connect-your-computer onboarding that reveals the terminal install and start commands for the bridge, an alternative to Sesori Desktop.
   ///
   /// In en, this message translates to:

@@ -273,6 +273,48 @@
   "@projectsOnboardingDesktopLinkCopied": {
     "description": "Popup confirmation after copying the Sesori Desktop download link."
   },
+  "projectsOnboardingEmailLink": "Email me the link",
+  "@projectsOnboardingEmailLink": {
+    "description": "Secondary button on the connect-your-computer screen, under 'Copy link'. Asks the server to email the Sesori Desktop link and the terminal commands to the signed-in account's own address."
+  },
+  "projectsOnboardingEmailLinkSentTitle": "Email sent",
+  "@projectsOnboardingEmailLinkSentTitle": {
+    "description": "Title of the inline confirmation under 'Email me the link' once the email went out."
+  },
+  "projectsOnboardingEmailLinkSentBody": "We sent the link to {email}. Open it on your computer.",
+  "@projectsOnboardingEmailLinkSentBody": {
+    "description": "Text of the inline confirmation under 'Email me the link', naming the address the server sent to.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "ada@example.com"
+      }
+    }
+  },
+  "projectsOnboardingEmailLinkNoEmailTitle": "No email on your account",
+  "@projectsOnboardingEmailLinkNoEmailTitle": {
+    "description": "Title of the inline notice under 'Email me the link' when the signed-in account has no email address."
+  },
+  "projectsOnboardingEmailLinkNoEmailBody": "Your account has no email address to send to. Send or copy the link above instead.",
+  "@projectsOnboardingEmailLinkNoEmailBody": {
+    "description": "Text of the inline notice when the account has no email address; points to the 'Send link to my computer' and 'Copy link' buttons above."
+  },
+  "projectsOnboardingEmailLinkLimitTitle": "Daily limit reached",
+  "@projectsOnboardingEmailLinkLimitTitle": {
+    "description": "Title of the inline notice under 'Email me the link' when the account already had the link emailed as often as a day allows."
+  },
+  "projectsOnboardingEmailLinkLimitBody": "You can't get more emails with the link today. Try again tomorrow, or send or copy the link above.",
+  "@projectsOnboardingEmailLinkLimitBody": {
+    "description": "Text of the inline notice when the daily email limit is reached; points to the 'Send link to my computer' and 'Copy link' buttons above."
+  },
+  "projectsOnboardingEmailLinkFailedTitle": "Couldn't send the email",
+  "@projectsOnboardingEmailLinkFailedTitle": {
+    "description": "Title of the inline notice under 'Email me the link' when the email could not be sent (network or email service failure)."
+  },
+  "projectsOnboardingEmailLinkFailedBody": "Something went wrong. Try again in a moment.",
+  "@projectsOnboardingEmailLinkFailedBody": {
+    "description": "Text of the inline notice when the email could not be sent; tapping 'Email me the link' again retries."
+  },
   "projectsOnboardingPreferTerminal": "Prefer the terminal?",
   "@projectsOnboardingPreferTerminal": {
     "description": "Disclosure button on the connect-your-computer onboarding that reveals the terminal install and start commands for the bridge, an alternative to Sesori Desktop."

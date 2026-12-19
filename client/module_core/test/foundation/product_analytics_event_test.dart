@@ -250,6 +250,7 @@ void main() {
         "desktop_link_shared",
         const {"surface": "connect_setup"},
       ),
+      (const ProductAnalyticsEvent.desktopLinkEmailed(), "desktop_link_emailed", const {}),
       (
         const ProductAnalyticsEvent.screenViewed(screen: AnalyticsScreen.sessionDetail),
         "product_screen_viewed",

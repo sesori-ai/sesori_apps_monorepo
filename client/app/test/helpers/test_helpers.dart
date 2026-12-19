@@ -207,6 +207,20 @@ SettingsCubit testSettingsCubit({required AuthUser? account}) {
   return cubit;
 }
 
+class MockDesktopLinkEmailService() extends Mock implements DesktopLinkEmailService;
+
+/// Registers the service behind the connect screen's "Email me the link", so
+/// any harness that shows the connect screen can build it. Unregistered by
+/// `getIt.reset()` or at the end of the test.
+MockDesktopLinkEmailService registerDesktopLinkEmailService() {
+  final service = MockDesktopLinkEmailService();
+  getIt.registerSingleton<DesktopLinkEmailService>(service);
+  addTearDown(() {
+    if (getIt.isRegistered<DesktopLinkEmailService>()) getIt.unregister<DesktopLinkEmailService>();
+  });
+  return service;
+}
+
 class MockFirebaseCrashlytics() extends Mock implements FirebaseCrashlytics;
 
 class MockFirebaseAnalytics() extends Mock implements FirebaseAnalytics;

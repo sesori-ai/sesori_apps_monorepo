@@ -28,6 +28,7 @@ import 'package:sesori_dart_core/src/api/client/relay_http_client.dart'
     as _i857;
 import 'package:sesori_dart_core/src/api/connection_notification_observation_api.dart'
     as _i479;
+import 'package:sesori_dart_core/src/api/desktop_link_email_api.dart' as _i585;
 import 'package:sesori_dart_core/src/api/desktop_update_offer_api.dart'
     as _i222;
 import 'package:sesori_dart_core/src/api/feedback_api.dart' as _i872;
@@ -169,6 +170,8 @@ import 'package:sesori_dart_core/src/repositories/composer_draft_repository.dart
     as _i198;
 import 'package:sesori_dart_core/src/repositories/connection_notification_observation_repository.dart'
     as _i678;
+import 'package:sesori_dart_core/src/repositories/desktop_link_email_repository.dart'
+    as _i741;
 import 'package:sesori_dart_core/src/repositories/desktop_update_offer_repository.dart'
     as _i230;
 import 'package:sesori_dart_core/src/repositories/feedback_prompt_repository.dart'
@@ -260,6 +263,8 @@ import 'package:sesori_dart_core/src/services/composer_image_downscale_builder.d
     as _i293;
 import 'package:sesori_dart_core/src/services/connection_notification_observation_service.dart'
     as _i959;
+import 'package:sesori_dart_core/src/services/desktop_link_email_service.dart'
+    as _i386;
 import 'package:sesori_dart_core/src/services/feedback_prompt_service.dart'
     as _i905;
 import 'package:sesori_dart_core/src/services/file_reference_open_service.dart'
@@ -275,7 +280,7 @@ import 'package:sesori_dart_core/src/services/installation_analytics_service.dar
 import 'package:sesori_dart_core/src/services/issue_report_service.dart'
     as _i399;
 import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
-    as _i585;
+    as _i586;
 import 'package:sesori_dart_core/src/services/mcp_service.dart' as _i948;
 import 'package:sesori_dart_core/src/services/mcp_sign_in_service.dart'
     as _i210;
@@ -318,7 +323,7 @@ import 'package:sesori_dart_core/src/services/sesori_funnel_analytics_service.da
 import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
     as _i831;
 import 'package:sesori_dart_core/src/services/session_abort_service.dart'
-    as _i386;
+    as _i387;
 import 'package:sesori_dart_core/src/services/session_approval_service.dart'
     as _i432;
 import 'package:sesori_dart_core/src/services/session_auto_continuation_service.dart'
@@ -384,6 +389,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i385.BridgeApi>(
       () => _i385.BridgeApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
+    gh.lazySingleton<_i585.DesktopLinkEmailApi>(
+      () => _i585.DesktopLinkEmailApi(
+        client: gh<_i442.AuthenticatedHttpApiClient>(),
+      ),
+    );
     gh.lazySingleton<_i872.FeedbackApi>(
       () => _i872.FeedbackApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
@@ -429,6 +439,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i691.LegacyNativeStorageMigrationApi>(
       () => _i691.LegacyNativeStorageMigrationApi(
         storage: gh<_i99.LegacyNativeStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i741.DesktopLinkEmailRepository>(
+      () => _i741.DesktopLinkEmailRepository(
+        api: gh<_i585.DesktopLinkEmailApi>(),
       ),
     );
     gh.lazySingleton<_i682.TemporaryDirectoryClient>(
@@ -919,6 +934,13 @@ extension GetItInjectableX on _i174.GetIt {
         activeBridgeLocality: gh<_i1023.ActiveBridgeLocality>(),
       ),
     );
+    gh.lazySingleton<_i386.DesktopLinkEmailService>(
+      () => _i386.DesktopLinkEmailService(
+        repository: gh<_i741.DesktopLinkEmailRepository>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
+    );
     gh.lazySingleton<_i831.SesoriProfileService>(
       () => _i831.SesoriProfileService(
         connectionService: gh<_i369.ConnectionService>(),
@@ -950,8 +972,8 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i426.PendingFormService>(
       () => _i426.PendingFormService(repository: gh<_i7.SessionRepository>()),
     );
-    gh.lazySingleton<_i386.SessionAbortService>(
-      () => _i386.SessionAbortService(repository: gh<_i7.SessionRepository>()),
+    gh.lazySingleton<_i387.SessionAbortService>(
+      () => _i387.SessionAbortService(repository: gh<_i7.SessionRepository>()),
     );
     gh.lazySingleton<_i432.SessionApprovalService>(
       () =>
@@ -1026,8 +1048,8 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i585.McpAuthenticationService>(
-      () => _i585.McpAuthenticationService(
+    gh.lazySingleton<_i586.McpAuthenticationService>(
+      () => _i586.McpAuthenticationService(
         repository: gh<_i349.McpRepository>(),
         connectionService: gh<_i369.ConnectionService>(),
         managementService: gh<_i110.PluginManagementService>(),
@@ -1097,7 +1119,7 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i210.McpSignInService>(
       () => _i210.McpSignInService(
-        authentication: gh<_i585.McpAuthenticationService>(),
+        authentication: gh<_i586.McpAuthenticationService>(),
         sessions: gh<_i7.SessionRepository>(),
       ),
     );
