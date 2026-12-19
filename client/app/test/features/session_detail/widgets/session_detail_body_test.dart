@@ -243,6 +243,7 @@ Widget _maybeInSesoriChat({required bool inSesoriChat, required Widget child}) =
         openTodo: ({required todoId}) {},
         openSettledTodos: ({required todoIds}) {},
         undoSkillShare: ({required skillId}) => throw UnimplementedError("Skill shares are not under test"),
+        createPendingPageCubit: ({required pageId}) => throw UnimplementedError("Question pages are not under test"),
         composerTakesKeyboard: false,
         child: child,
       );

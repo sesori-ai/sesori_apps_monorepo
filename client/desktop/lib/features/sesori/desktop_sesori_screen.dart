@@ -9,7 +9,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
+    show FailureReporter, SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -83,6 +83,7 @@ class const DesktopSesoriScreen({
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
+          failureReporter: getIt<FailureReporter>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it
@@ -737,6 +738,8 @@ class _SesoriChatState() extends State<_SesoriChat> {
                     openTodo: _openTodo,
                     openSettledTodos: _openSettledTodos,
                     undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                    createPendingPageCubit: ({required pageId}) =>
+                        widget.createPendingPageCubit(profileId: widget.profile.id, pageId: pageId),
                     // The user types next: text that lands in the composer leaves the caret there.
                     composerTakesKeyboard: true,
                     child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),

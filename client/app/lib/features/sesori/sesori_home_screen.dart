@@ -6,7 +6,13 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show McpInventoryRequest, SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
+    show
+        FailureReporter,
+        McpInventoryRequest,
+        SesoriInboxAgentTag,
+        SesoriInboxPage,
+        SesoriInboxTodo,
+        SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -58,6 +64,7 @@ class const SesoriHomeScreen({
             productAnalyticsService: getIt<ProductAnalyticsService>(),
             sectionsStore: getIt<InboxSectionsStore>(),
             fileReferenceOpener: getIt<FileReferenceOpenService>(),
+            failureReporter: getIt<FailureReporter>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to
@@ -671,17 +678,10 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   /// once it closes, so what the user answered there moves to Answered.
   void _openPage({required SesoriInboxPage page}) {
     final inbox = context.read<InboxCubit>();
-    final profileId = widget.profile.id;
     unawaited(
       showInboxQuestionPage(
         context: context,
-        createCubit: () => PendingPageCubit(
-          source: getIt<InboxQuestionPageSource>(param1: profileId, param2: page.page.id),
-          drafts: getIt<PageDraftRepository>(),
-          filePreviews: getIt<FilePreviewRepository>(),
-          connectionService: getIt<ConnectionService>(),
-          fileReferenceOpener: getIt<FileReferenceOpenService>(),
-        ),
+        createCubit: () => _createPageCubit(pageId: page.page.id),
         createFilePreviewCubit: _createFilePreviewCubit,
         title: page.page.title,
         source: page.forAgent?.name,
@@ -691,6 +691,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       }),
     );
   }
+
+  PendingPageCubit _createPageCubit({required String pageId}) => PendingPageCubit(
+    source: getIt<InboxQuestionPageSource>(param1: widget.profile.id, param2: pageId),
+    drafts: getIt<PageDraftRepository>(),
+    filePreviews: getIt<FilePreviewRepository>(),
+    connectionService: getIt<ConnectionService>(),
+    fileReferenceOpener: getIt<FileReferenceOpenService>(),
+  );
 
   void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
     inbox: context.read<InboxCubit>(),
@@ -855,6 +863,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                         openTodo: _openTodoById,
                                         openSettledTodos: _openSettledTodos,
                                         undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                        createPendingPageCubit: _createPageCubit,
                                         // Focusing would raise the keyboard over the chat.
                                         composerTakesKeyboard: false,
                                         child: widget.chatBuilder(

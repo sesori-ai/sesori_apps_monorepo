@@ -98,6 +98,11 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   ),
   readAt: (json['readAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
+  opening: $enumDecodeNullable(
+    _$SesoriOpeningPageEnumMap,
+    json['opening'],
+    unknownValue: SesoriOpeningPage.unknown,
+  ),
 );
 
 Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
@@ -112,6 +117,7 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'state': instance.state.toJson(),
       'readAt': ?instance.readAt,
       'snoozedUntil': ?instance.snoozedUntil,
+      'opening': ?_$SesoriOpeningPageEnumMap[instance.opening],
     };
 
 const _$SesoriInboxPriorityEnumMap = {
@@ -120,6 +126,12 @@ const _$SesoriInboxPriorityEnumMap = {
   SesoriInboxPriority.normal: 'normal',
   SesoriInboxPriority.whenever: 'whenever',
   SesoriInboxPriority.unknown: 'unknown',
+};
+
+const _$SesoriOpeningPageEnumMap = {
+  SesoriOpeningPage.pastSessions: 'pastSessions',
+  SesoriOpeningPage.offer: 'offer',
+  SesoriOpeningPage.unknown: 'unknown',
 };
 
 SesoriInboxPageUnknown _$SesoriInboxPageUnknownFromJson(Map json) =>

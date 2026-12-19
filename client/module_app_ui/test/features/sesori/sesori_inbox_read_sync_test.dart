@@ -21,6 +21,8 @@ class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsSer
 
 class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
 
+class _MockFailureReporter() extends Mock implements FailureReporter;
+
 class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
 
 const _profile = SesoriProfileSummary(
@@ -126,6 +128,8 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sections,
       fileReferenceOpener: _MockFileReferenceOpenService(),
+      // No page here is marked for the opening, so nothing is reported.
+      failureReporter: _MockFailureReporter(),
     );
   });
 

@@ -5731,6 +5731,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunFreeLabel => 'Free';
 
   @override
+  String get sesoriOpeningCardOtherIdeas => 'Other ideas';
+
+  @override
+  String get sesoriOpeningCardSendFailed => 'That didn\'t reach Sesori. Tap your answer again.';
+
+  @override
+  String get sesoriOpeningCardLoadFailed => 'Couldn\'t open this question. Tap an answer to try again.';
+
+  @override
   String get sesoriFirstRunOtherOptions => 'Other options';
 
   @override

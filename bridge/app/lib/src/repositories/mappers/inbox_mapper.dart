@@ -31,6 +31,8 @@ extension QuestionPageMapper on QuestionPage {
     revision: revision,
     readAt: readAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
+    // ponytail: the bridge marks no page yet; first-run-opening step 6 does.
+    opening: null,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),
       QuestionPageAnswered(:final answers, :final settledAt) => SesoriInboxPageState.answered(

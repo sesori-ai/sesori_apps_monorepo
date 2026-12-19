@@ -28,6 +28,7 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   state: state,
   readAt: null,
   snoozedUntil: null,
+  opening: null,
 );
 
 SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state}) => SesoriInboxTodo(

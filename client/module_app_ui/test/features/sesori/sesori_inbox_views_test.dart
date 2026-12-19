@@ -47,6 +47,7 @@ SesoriInboxPage _page({
   state: state,
   readAt: null,
   snoozedUntil: null,
+  opening: null,
 );
 
 final _refund = _page(
