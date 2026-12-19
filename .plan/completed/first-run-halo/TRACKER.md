@@ -11,7 +11,7 @@
 | 7/10 Email me the link in the app | Done | #3446 | "Email me the link" under "Copy link"; each answer inline under the button (sent names the address; no email, daily limit and couldn't send each say why). Matches status and error together; any other answer shows "Couldn't send" and goes to failure reporting. Its own small `DesktopLinkEmailCubit` on the button, not `ProjectListCubit`. `desktop_link_emailed` is phone-only, so the desktop contract test checks its name against the server schema separately. |
 | 8/10 Picker and getting ready in Halo | Done | #3411 | Round-5 layout (see plan, "A5, round 5"). Which tool goes where is `SesoriFirstRunChoice` in `module_core` (unit-tested), not in the view. Every Set up, Sign in and Install opens the existing harness settings list, not a per-harness page (desktop has no deep link yet). Follow-up 44e5bef2a3: Install, Sign in and Set up now open that tool's own settings page; the best pick's Set up still opens the list. Privacy note and a Settings link stay under the choices. |
 | 9/10 Hand-off into the chat | Done | #3419 | Phone only: `FirstRunHandOff` (app) hosts the field behind the first run and the chat it opens; the chat fades in over the last 40 % of the field's 1.4 s settle, also under reduced motion. Also fixes the phone first run's doubled status-bar inset (the banner's SafeArea plus the view's own). Desktop keeps a plain page (round-5 desktop mocks are flat, and its toolbar band is opaque). |
-| 10/10 Verify and retire | Done | #3448 | Matrix below, all on a fully local stack: auth server (origin/master, fake email sender, throwaway keys and Mongo), relay and a sandboxed bridge from this branch; no production account. Regression docs reconciled. The plan's step 2 "catalog entries" for `PregoMotion` never shipped (the tokens appear only inside the Halo field preview); left as is. |
+| 10/10 Verify and retire | Partial | #3448 | Matrix and per-level coverage below; the uncovered parts are listed there. Matrix run all on a fully local stack: auth server (origin/master, fake email sender, throwaway keys and Mongo), relay and a sandboxed bridge from this branch; no production account. Regression docs reconciled. The plan's step 2 "catalog entries" for `PregoMotion` never shipped (the tokens appear only inside the Halo field preview); left as is. |
 
 ## Step 10 verification matrix (2026-12-19)
 
@@ -26,7 +26,8 @@ Settings toggle itself was not exercised.
 | Cell | Light | Dark | Reduced motion | How |
 | --- | --- | --- | --- | --- |
 | Splash → sign-in, A2 copy | Pass | Pass | Pass | Recorded from cold launch; A2 copy on screen |
-| Never-paired connect: waiting, A1 tools, share sheet, copy link | Pass | Pass | Pass | Fresh account with no bridges; "Signed in as ‹email› with Email"; Copy link put `https://sesori.com/desktop/` on the clipboard; share sheet opened with the desktop page (light) |
+| Never-paired connect: waiting, A1 tools, copy link | Pass | Pass | Pass | Fresh account with no bridges; "Signed in as ‹email› with Email"; Copy link put `https://sesori.com/desktop/` on the clipboard in each mode |
+| Never-paired connect: share sheet | Pass | Not run | Not run | Share sheet checked in light only: the iOS share sheet opened with the desktop page. Dark and reduced motion need the never-paired screen again, which needs the local stack that was torn down after the run |
 | Arrival when a sandboxed bridge with a dev account signs in | Pass | Pass | Pass | Bridge started while listening; "Connected" ~1 s later, then the picker ~2 s after |
 | "Still waiting?" after ~2 min | Pass | | | Appeared 120 s after the connect screen, under the Windows line |
 | Email me the link, local auth server + fake sender, and the capped case | Pass | | | Three taps: "Email sent" each, three emails captured by the fake sender; fourth: "Daily limit reached". Server tests: 14/14 route and content, 149/149 analytics schema |
@@ -34,6 +35,64 @@ Settings toggle itself was not exercised.
 | Getting ready → hand-off into the chat without a flash | Pass | Pass | Pass | Recorded; field settles into the chat surface, no light frame in dark |
 | Chips C: Sesori chat (Model only), OpenCode agent session (Model + Mode) | Pass | Pass | | Options menu: Sesori chat Model row only; OpenCode session Model and Mode rows |
 
-Widget suites re-run on the branch: app `test/features/{sesori,login,splash}`
-(127), module_app_ui `test/features/sesori` (244), module_prego (589), all
-passing.
+Widget suites re-run on the branch, all passing: app
+`test/features/{sesori,login,splash}` (127), module_app_ui
+`test/features/sesori` (244), module_prego (589), design_catalog (27), and
+module_core's Sesori home, first-run choice, profile, inbox and desktop-link
+email tests (134). Auth server, at origin/master: the desktop-link route and
+content tests (14) and the analytics schema test (149).
+
+Media for every Pass cell: PR #3448's Verification section
+(`pr-media` branch, `first-run-halo-verify/`).
+
+## Coverage per regression level (step 10)
+
+The plan names L3 Release for `account-and-onboarding.md` and
+`sesori-home-and-first-run.md`, and L2 for `design-catalog.md`. This run
+covered only what is listed as covered; nothing else is claimed.
+
+**account-and-onboarding.md, L3 Release**
+
+- Covered (iOS simulator, matrix above): the Halo splash, sign-in and
+  connect screen in light, dark and reduced motion (test binding); the
+  arrival when a computer signs in; "Still waiting?" after about two minutes;
+  "Email me the link" against a local auth server with a fake sender,
+  including the daily limit; the no-bridge (never paired) home state; email
+  sign-in against the local auth server.
+- Covered at L2 (automated): app `test/features/{login,splash,sesori}` (127)
+  and module_core desktop-link email tests (part of the 134).
+- Not covered: the other sign-in options (GitHub, Apple, Google) on iOS;
+  every macOS desktop cell (sign-in options, Cancel, Open again, Copy link in
+  another browser, declined, expiry, failed launcher, "Last used", window
+  forward, layouts, drag); the offline home state; prompt ordering with a
+  real client joining and issuing a request while the prompt shows; the share
+  sheet in dark and reduced motion; the iOS Reduce Motion setting itself;
+  live "no email" (409) and "couldn't send" (502) answers; the client's
+  `desktop_link_emailed` delivery end to end.
+
+**sesori-home-and-first-run.md, L3 Release**
+
+- Covered (iOS simulator, OpenCode only): the first run on a computer
+  without Sesori with nothing ready (light, dark) and one tool ready (light,
+  dark); getting ready; the hand-off into the first chat without a flash in
+  light, dark and reduced motion; the "now runs on" divider; no computer ever
+  paired; Chips C in the Sesori chat and an OpenCode session.
+- Covered at L2 (automated): module_app_ui `test/features/sesori` (244, incl.
+  `sesori_first_run_view_test`), app `sesori_home_screen_test` (in the 127),
+  module_core home, first-run choice, surface, profile and inbox tests (134).
+- Not covered: every other production plugin (only OpenCode ran);
+  the signed-out and several-ready cases; opening the Other options sheet;
+  a failed pick; `sesori_home_sim_test` and `sesori_profiles_sim_test`
+  (Profiles); a 1.x bridge's update page; launch with the bridge running and
+  stopped; a failed load and Try again; badges updating live from another
+  device; the bridge's `sesori_setup_service_test`.
+
+**design-catalog.md, L2 Routine**
+
+- Covered: L1 automated only: module_prego (589) and design_catalog (27).
+- Not covered: the release web catalog in a browser (playground, themes,
+  viewports, states matrix) and the detent sheet on the iOS simulator.
+
+`docs/regression/README.md` keeps a plan active when required coverage is
+unexecuted, unless the user accepts the reduction in `PLAN.md`. No such
+acceptance is recorded yet.
