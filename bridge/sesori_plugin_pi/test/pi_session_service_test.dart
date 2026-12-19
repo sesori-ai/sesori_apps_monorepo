@@ -2861,6 +2861,30 @@ void main() {
       await stop(service: service, process: process);
     });
 
+    test("has not reached the agent when a Stop comes while its process resumes", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-notice",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "notice")],
+        userVisibleText: "notice",
+        variant: null,
+        model: null,
+      );
+      final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice");
+      await pumpEventQueue();
+
+      await service.abort(sessionId: "session");
+      await pumpEventQueue();
+
+      expect(process.written.where((frame) => frame["type"] == "prompt"), isEmpty);
+      expect(await reached, isFalse);
+    });
+
     test("that the user cancelled from the queue is not sent again", () async {
       final process = FakePiProcess();
       final fixture = _Fixture(processes: [process]);
