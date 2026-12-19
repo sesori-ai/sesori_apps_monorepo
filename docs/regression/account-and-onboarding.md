@@ -13,8 +13,9 @@ participates.
   (`#F5F7FB` light, `#030407` dark, following the system appearance) with no
   image or icon, so it hands over to the Flutter splash without a flash.
 - The phone splash and sign-in, and the desktop sign-in's brand panel, sit on
-  the Halo field with Sesori's ring resting, in light and dark. The splash shows
-  "Sesori" and "Your agents, in one conversation"; the phone sign-in shows
+  the Halo field with Sesori's ring resting, in light and dark. The splash and
+  the desktop brand panel show "Sesori" and "Your agents, in one conversation";
+  the phone sign-in shows
   "Welcome to Sesori", "Your computer's AI, / in your pocket." and says plainly
   that Sesori runs on the user's Mac, Linux or Windows computer with an AI tool
   they have, and that they connect it next. Text enters label → headline →
@@ -146,13 +147,14 @@ participates.
   account); the button waits while sending and every answer shows inline under it: "Email sent" naming the
   address the server used, "No email on your account" or "Daily limit reached" (each pointing to send or copy
   instead), or "Couldn't send the email" for a provider or network failure. Any other answer shows the same
-  "Couldn't send" and is reported to failure reporting; only a sent email logs `desktop_link_emailed`. The explainer and
-  support links follow, and the install/start commands sit behind a collapsed "Prefer the terminal?"
-  disclosure; copy/share hand off the command unchanged. After about two minutes on the screen a quiet "Still
-  waiting?" checklist appears (Sesori open on the computer, the same account there, the computer online, pull
-  down to check again).
+  "Couldn't send" and is reported to failure reporting; only a sent email logs `desktop_link_emailed`. Then come
+  "Why is this needed?", the install/start commands behind a collapsed "Prefer the terminal?" disclosure, and
+  "Need help?" at the bottom; copy/share hand off the command unchanged. After about two minutes on the screen a
+  quiet "Still waiting?" checklist appears under the Windows line (Sesori open on the computer, the same account
+  there, the computer online, pull down to check again).
 - When the computer connects, the same screen says so in place: the ring arrives, the field flares once, the
-  label and headline turn to "Connected" and "Your computer is connected.", with one light haptic. About 1.6
+  label and headline turn to "Connected" and "Your computer is connected.", and "Listening for your computer" to
+  "Connected", with one light haptic. About 1.6
   seconds later the home moves on to Sesori's first run or chat. Under reduced motion the ring and field hold
   still frames, the text changes without a cross-fade, and the hold still shows. The desktop's home instead
   offers supervised local bridge recovery (`DesktopDisconnectedStatus`) inside Sesori's chat.
@@ -194,8 +196,8 @@ participates.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Signed-in launch restores the local session and reaches Sesori's home with no network work at splash; the macOS desktop restores a shared-store token using its classic-Keychain master; a bridge start reaches readiness. Client end to end plus headless bridge; no plugin. |
-| L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the phone's no-bridge home leading with Sesori Desktop (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics, "Email me the link" with each server answer through the real repository, service and cubit, its success-only `desktop_link_emailed` and the reported unknown answer, the Windows line) over the collapsed terminal-commands disclosure, its account line with and without an email, "Still waiting?" only after two minutes, and the arrival hold with its haptic before the next surface; `AuthUser` decoding with and without `email` (stored user, sign-in response, `/auth/me` in the app and the bridge); the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
-| L3 Release | Every sign-in option on a headless iOS simulator and on the macOS desktop, the no-bridge and offline home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. Client end to end plus relay integration; no plugin. |
+| L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the splash's ring, name and tagline over the field in both themes, and its retry panel clearing them at 2× text; the sign-in intro's A2 copy, its label → headline → body entrance, reduced motion and plain-case label; the phone's no-bridge home leading with Sesori Desktop (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics, "Email me the link" with each server answer through the real repository, service and cubit, its success-only `desktop_link_emailed` and the reported unknown answer, the Windows line) over the collapsed terminal-commands disclosure, its account line with and without an email, "Still waiting?" only after two minutes, and the arrival hold with its haptic before the next surface; `AuthUser` decoding with and without `email` (stored user, sign-in response, `/auth/me` in the app and the bridge); the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
+| L3 Release | Every sign-in option on a headless iOS simulator and on the macOS desktop, the no-bridge and offline home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. On the headless iOS simulator, also the Halo splash, sign-in and connect screen in light, dark and reduced motion, the arrival when a computer signs in, "Still waiting?" after about two minutes, and "Email me the link" against a local auth server with a fake sender, including the daily limit. Client end to end plus relay integration; no plugin. |
 | L4 Extended | Android native storage failure without an automatic data reset, a startup step or splash session check held past its deadline (local-only injected hang) reaching the retry screen and then the app through Retry, background/resume mid sign-in, unreachable or rejecting auth server, expiry refresh, logout while connected, logout during restore/login persistence, refresh rejection followed by relaunch, withheld push registration, delayed status check, second mobile platform including the shared email form and one browser provider. Windows and Linux desktops: Apple and one other provider through the browser, and Copy link; the folded layout on Windows, and Copy link without a working browser opener on Linux. Client end to end where the app observes it, headless where the bridge owns it. |
 | L5 Full | Store builds: native Apple sign-in on a real device, email flow, legal and analytics-preference surfaces, marker rewrite after a fresh install, and the status-endpoint-unavailable path against an older auth deployment. Packaged or external; no plugin. |
 
@@ -300,5 +302,9 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
 - Plan: `.plan/completed/desktop-sign-in/PLAN.md` (decisions, approved copy, regression matrix).
 - Halo splash and sign-in: `client/app/lib/features/splash/splash_screen.dart`,
   `client/app/lib/features/login/login_intro.dart`, `PregoStagger`, and
-  `.plan/active/first-run-halo/PLAN.md` (A2 copy).
+  `.plan/completed/first-run-halo/PLAN.md` (A2 copy).
+- Halo connect screen: `onboarding_view.dart`, `connect_arrival_hold.dart` and
+  `desktop_link_email_action.dart` in the onboarding folder, and
+  `DesktopLinkEmailService`, `DesktopLinkEmailRepository` and
+  `DesktopLinkEmailCubit` in `client/module_core`.
 - Historical: `.plan/completed/bridge-ready-onboarding/`
