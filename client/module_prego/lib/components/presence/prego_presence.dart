@@ -38,8 +38,11 @@ enum PregoPresencePhase() {
 /// The ring sits inside a [diameter] square, and its glow and ripple spread up
 /// to half a [diameter] beyond it, so give it room and don't clip it.
 ///
-/// While [speaking], the halo grows brighter and wider with a slow shimmer
-/// and the colours lean towards cyan and violet; the ring's line never moves.
+/// While [speaking], the halo widens and lifts, a bright sweep travels round
+/// it with a quick shimmer, and the colours run round the ring from azure
+/// through cyan to violet; the ring's line never moves. The look is tuned by
+/// the shader's VOICE_ constants, the easing by [speakingEaseIn] and
+/// [speakingEaseOut].
 /// It eases in and out of it, so whoever sets [speaking] decides only when it
 /// starts and stops.
 ///
@@ -59,6 +62,12 @@ class const PregoPresence({
   /// the package prefix, so they set it before the first presence builds.
   @visibleForTesting
   static String debugShaderAsset = "packages/theme_prego/shaders/prego_presence.frag";
+
+  /// How long the ring takes to start speaking.
+  static const speakingEaseIn = PregoMotion.gentle;
+
+  /// How long the ring takes to settle once it stops speaking.
+  static const speakingEaseOut = PregoMotion.slow;
 
   @override
   State<PregoPresence> createState() => _PregoPresenceState();
@@ -191,7 +200,7 @@ class _PregoPresenceState()
       // Under reduced motion this is only a colour fade, so it eases too.
       _voice.animateTo(
         _voiceTarget,
-        duration: widget.speaking ? PregoMotion.gentle : PregoMotion.slow,
+        duration: widget.speaking ? PregoPresence.speakingEaseIn : PregoPresence.speakingEaseOut,
         curve: PregoMotion.standardCurve,
       );
     }

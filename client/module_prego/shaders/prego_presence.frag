@@ -6,8 +6,10 @@
 //   - Listening: a comet of light travels round the ring every 4.5 s.
 //   - Arrival: the ring closes, flashes and sends one ripple out, then holds a
 //     slight lift.
-//   - Speaking: the line stays where it is; the halo grows brighter and wider
-//     with a slow shimmer, and the colours lean towards cyan and violet.
+//   - Speaking: the line stays where it is. The halo widens and lifts, a
+//     bright sweep travels round it with a quick shimmer, and the colours
+//     run round the ring from azure through cyan to violet. Every speaking
+//     value is a VOICE_ constant below.
 //
 // The canvas is a square twice the presence diameter; R (the ring's resting
 // radius) is 1, so the canvas spans -2..2. Dark mode outputs light that the
@@ -35,7 +37,21 @@ out vec4 fragColor;
 
 const float PI = 3.14159265;
 const float RIPPLE_SECONDS = 1.8;
-const float SHIMMER_SECONDS = 1.6;
+
+// Speaking, tuned in one place.
+const float VOICE_SWEEP_SECONDS = 1.8;      // one lap of the bright sweep
+const float VOICE_SHIMMER_SECONDS = 0.9;    // the whole halo's quick shimmer
+const float VOICE_HUE_SECONDS = 2.4;        // one lap of the travelling colours
+const float VOICE_HUE_MIX = 0.8;            // how far the colours turn to the travelling ones
+const float VOICE_LEAN = 1.0;               // how far they lean from azure to cyan and violet
+const float VOICE_GLOW_LIFT = 0.5;          // steady halo lift
+const float VOICE_GLOW_SHIMMER = 0.5;       // shimmer's share of the lift
+const float VOICE_GLOW_SWEEP = 1.6;         // sweep's share of the lift
+const float VOICE_LINE_SWEEP = 0.35;        // how much the sweep brightens the line
+const float VOICE_OUTER_FALLOFF = 4.5;      // halo falloff outside (9 at rest; lower is wider)
+const float VOICE_INNER_FALLOFF = 3.8;      // halo falloff inside (5.5 at rest)
+const float VOICE_SKY = 0.8;                // inner sky lift
+const float VOICE_LIGHT_GLOW_ALPHA = 1.2;   // light mode's halo opacity while speaking (0.55 at rest)
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -60,6 +76,14 @@ float ripple(vec2 p) {
   return exp(-d * d / (w * w)) * (1.0 - q) * (1.0 - q) * 0.55;
 }
 
+// The ring's three hues at angle h; lean moves weight from azure to cyan and
+// violet. lean 0 is the resting palette.
+vec3 palette(float h, float lean) {
+  return (uAzure * (0.5 + 0.5 * cos(h)) * (1.0 - 0.35 * lean)
+        + uCyan * (0.5 + 0.5 * cos(h + 2.1)) * (1.0 + 0.25 * lean)
+        + uViolet * (0.5 + 0.5 * cos(h + 4.2)) * (0.8 + 0.35 * lean)) / 1.4;
+}
+
 vec4 ring(vec2 p, float t) {
   float r = length(p);
   float ang = atan(p.y, p.x);
@@ -70,36 +94,37 @@ vec4 ring(vec2 p, float t) {
   float w = max(0.030, 1.1 * uPx);
   float line = smoothstep(w + uPx, w - uPx, abs(d));
 
-  // Colour flows round the ring. Speaking turns the colours a little further
-  // round and leans them from azure towards cyan and violet.
-  float tint = uVoiceTint;
-  float h = ang - t * 0.45 - 1.2 * tint;
-  vec3 hue = uAzure * (0.5 + 0.5 * cos(h)) * (1.0 - 0.35 * tint)
-           + uCyan * (0.5 + 0.5 * cos(h + 2.1)) * (1.0 + 0.25 * tint)
-           + uViolet * (0.5 + 0.5 * cos(h + 4.2)) * (0.8 + 0.35 * tint);
-  hue /= 1.4;
+  // Colour flows slowly round the ring; speaking turns it to colours that
+  // travel round quickly, leaning to cyan and violet. Only the mix eases, so
+  // nothing jumps.
+  vec3 hue = palette(ang - t * 0.45, 0.0);
+  vec3 voiced = palette(ang - t * 2.0 * PI / VOICE_HUE_SECONDS, VOICE_LEAN);
+  hue = mix(hue, voiced, uVoiceTint * VOICE_HUE_MIX);
+
+  // While speaking, a bright sweep travels round the ring and the whole halo
+  // shimmers.
+  float voice = uVoiceGlow;
+  float sweep = 0.5 + 0.5 * cos(ang - t * 2.0 * PI / VOICE_SWEEP_SECONDS);
+  float shimmer = 0.5 + 0.5 * sin(t * 2.0 * PI / VOICE_SHIMMER_SECONDS);
 
   // Brightness along the ring: a comet while listening, full otherwise.
   float head = fract(t / 4.5);
   float behind = fract(head - clock01(p));
   float comet = 0.22 + 0.78 * exp(-behind * 4.0) * smoothstep(0.0, 0.04, behind);
   float listening = uListen * (1.0 - uArrive);
-  float level = mix(1.0, comet, listening) * uIgnite;
+  float level = mix(1.0, comet, listening) * uIgnite * (1.0 + voice * VOICE_LINE_SWEEP * sweep);
   // Away from the line the glow uses the ring's average level, so the comet's
   // angular steps never show as radial seams.
   float avg = mix(1.0, 0.4, listening) * uIgnite;
   float glowLevel = mix(avg, level, exp(-abs(d) * 18.0));
 
-  // Speaking widens the halo and lifts it, with a slow shimmer; the line
-  // itself never moves.
-  float voice = uVoiceGlow;
-  float shimmer = 0.5 + 0.5 * sin(t * 2.0 * PI / SHIMMER_SECONDS);
-  float outer = exp(-max(d, 0.0) * mix(9.0, 5.0, voice)) * smoothstep(-0.02, 0.0, d);
-  float inner = exp(-max(-d, 0.0) * mix(5.5, 4.0, voice)) * smoothstep(0.02, 0.0, d);
-  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash) * glowLevel
-             * (1.0 + voice * (0.6 + 0.35 * shimmer));
+  // Speaking widens the halo and lifts it; the line itself never moves.
+  float outer = exp(-max(d, 0.0) * mix(9.0, VOICE_OUTER_FALLOFF, voice)) * smoothstep(-0.02, 0.0, d);
+  float inner = exp(-max(-d, 0.0) * mix(5.5, VOICE_INNER_FALLOFF, voice)) * smoothstep(0.02, 0.0, d);
+  float lift = VOICE_GLOW_LIFT + VOICE_GLOW_SHIMMER * shimmer + VOICE_GLOW_SWEEP * sweep;
+  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash) * glowLevel * (1.0 + voice * lift);
   // A faint inner sky, so the ring holds a space rather than an object.
-  float sky = smoothstep(radius, 0.0, r) * 0.07 * uIgnite * (1.0 + 0.8 * voice);
+  float sky = smoothstep(radius, 0.0, r) * 0.07 * uIgnite * (1.0 + VOICE_SKY * voice);
 
   float rip = ripple(p);
   if (uLight < 0.5) {
@@ -109,7 +134,8 @@ vec4 ring(vec2 p, float t) {
     col = 1.0 - exp(-col * 1.25);
     return vec4(col, max(col.r, max(col.g, col.b)));
   }
-  float a = clamp(line * 0.95 * level + glow * 0.55 + sky * 0.6 + rip * 0.7, 0.0, 1.0);
+  float a = clamp(line * 0.95 * level + glow * mix(0.55, VOICE_LIGHT_GLOW_ALPHA, voice) + sky * 0.6 + rip * 0.7,
+                  0.0, 1.0);
   vec3 pigment = mix(hue, uAzure, rip / max(a, 1e-3) * 0.7);
   return vec4(pigment * a, a);
 }

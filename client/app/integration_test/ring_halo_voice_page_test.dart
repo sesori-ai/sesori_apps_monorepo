@@ -27,7 +27,6 @@ enum _Variant(final String name, final Brightness brightness, final bool reduced
   light("light", Brightness.light, false),
   dark("dark", Brightness.dark, false),
   reducedLight("reduced-light", Brightness.light, true),
-  reducedDark("reduced-dark", Brightness.dark, true),
 }
 
 void main() {
