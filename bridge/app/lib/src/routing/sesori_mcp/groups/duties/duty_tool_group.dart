@@ -95,6 +95,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       case DutyTool.createDuty:
         final args = _arguments.parse(json: arguments, fromJson: CreateDutyArguments.fromJson);
         final name = requiredToolText(value: args.name, field: "name");
+        final script = _givenScript(script: args.script);
         final created = await _duties.createDuty(
           caller: caller,
           name: name,
@@ -104,7 +105,13 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             final owner? => _owner(value: owner),
             null => null,
           },
-          cadence: switch ((args.schedule, optionalToolText(value: args.timeZone), args.script, args.everyMinutes)) {
+          // every_minutes belongs to a script, so it is unused without one.
+          cadence: switch ((
+            args.schedule,
+            optionalToolText(value: args.timeZone),
+            script,
+            script == null ? null : args.everyMinutes,
+          )) {
             (DutyScheduleRelative(:final minutes), final timeZone, null, null) => DutyCadenceRequestRelative(
               minutes: minutes,
               timeZone: timeZone,
@@ -122,9 +129,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               ),
             ),
             _ => throw const InvalidToolArguments(
-              reason:
-                  "Give either schedule with time_zone, or script with every_minutes, not both. Leave the other "
-                  "pair out entirely: an empty script or any every_minutes counts as given.",
+              reason: "Give either schedule with time_zone, or script with every_minutes, not both.",
             ),
           },
           template: WorkTemplate(
@@ -142,6 +147,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
         );
       case DutyTool.updateDuty:
         final args = _arguments.parse(json: arguments, fromJson: UpdateDutyArguments.fromJson);
+        final script = _givenScript(script: args.script);
+        final timeZone = optionalToolText(value: args.timeZone);
         final updated = await _duties.updateDuty(
           caller: caller,
           dutyId: args.dutyId,
@@ -155,9 +162,11 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             },
             cadence: switch ((
               schedule: args.schedule,
-              timeZone: optionalToolText(value: args.timeZone),
-              script: args.script,
-              everyMinutes: args.everyMinutes,
+              timeZone: timeZone,
+              script: script,
+              // Alone, every_minutes changes a script duty's interval; beside a
+              // schedule and no script, it is unused.
+              everyMinutes: script == null && (args.schedule != null || timeZone != null) ? null : args.everyMinutes,
             )) {
               (schedule: null, timeZone: null, script: null, everyMinutes: null) => null,
               (schedule: DutyScheduleRelative(:final minutes), :final timeZone, script: null, everyMinutes: null) =>
@@ -174,9 +183,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
                 everyMinutes: everyMinutes,
               ),
               _ => throw const InvalidToolArguments(
-                reason:
-                    "Give either schedule and time_zone, or script and every_minutes, not both. Leave the other "
-                    "pair out entirely: an empty script or any every_minutes counts as given.",
+                reason: "Give either schedule and time_zone, or script and every_minutes, not both.",
               ),
             },
             itemName: optionalToolText(value: args.itemName),
@@ -206,6 +213,13 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
         return "Deleted duty “${deleted.name}”.";
     }
   }
+
+  /// [script], or null when it is left out or blank: callers that fill every
+  /// field send an empty script with a schedule.
+  static String? _givenScript({required String? script}) => switch (script) {
+    final given? when given.trim().isNotEmpty => given,
+    _ => null,
+  };
 
   static DutyOwner _owner({required String value}) =>
       value == sesoriOwner ? const DutyOwnerSesori() : DutyOwnerAgent(agentId: value);

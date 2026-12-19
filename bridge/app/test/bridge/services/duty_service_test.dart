@@ -1505,8 +1505,28 @@ void main() {
     expect(await service.knownProjects(caller: _sesori), [_site]);
   });
 
-  test("create_duty says to leave out the cadence pair it does not use, even when sent empty", () async {
+  test("create_duty takes a schedule when the script is blank, ignoring every_minutes", () async {
     // As a caller that fills every field sends it.
+    final created = await DutyToolGroup(duties: service).call(
+      tool: "create_duty",
+      caller: _sesori,
+      arguments: {
+        "name": "Checkout tests",
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 9, "minute": 0},
+        },
+        "time_zone": _zone,
+        "script": "  ",
+        "every_minutes": 1,
+      },
+    );
+    expect(created, isA<SesoriToolSuccess>());
+    final duty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+    expect(duty.cadence, const DutyCadence.scheduled(schedule: _daily, timeZone: _zone));
+  });
+
+  test("create_duty still refuses a script together with a schedule", () async {
     await expectLater(
       DutyToolGroup(duties: service).call(
         tool: "create_duty",
@@ -1518,16 +1538,50 @@ void main() {
             "time": {"hour": 9, "minute": 0},
           },
           "time_zone": _zone,
-          "script": "",
-          "every_minutes": 1,
+          "script": "npm test",
+          "every_minutes": 30,
         },
       ),
-      throwsA(
-        isA<InvalidToolArguments>().having(
-          (error) => error.reason,
-          "reason",
-          contains("an empty script or any every_minutes counts as given"),
-        ),
+      throwsA(isA<InvalidToolArguments>().having((error) => error.reason, "reason", contains("not both"))),
+    );
+  });
+
+  test("update_duty takes a schedule when the script is blank, ignoring every_minutes", () async {
+    final group = DutyToolGroup(duties: service);
+    await group.call(
+      tool: "create_duty",
+      caller: _sesori,
+      arguments: {
+        "name": "Checkout tests",
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 9, "minute": 0},
+        },
+        "time_zone": _zone,
+      },
+    );
+    final given = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+    final updated = await group.call(
+      tool: "update_duty",
+      caller: _sesori,
+      arguments: {
+        "duty_id": given.id,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 10, "minute": 30},
+        },
+        "time_zone": _zone,
+        "script": "",
+        "every_minutes": 1,
+      },
+    );
+    expect(updated, isA<SesoriToolSuccess>());
+    final stored = await duties.get(dutyId: given.id);
+    expect(
+      stored?.cadence,
+      const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 10, minute: 30)),
+        timeZone: _zone,
       ),
     );
   });
