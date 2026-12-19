@@ -1,6 +1,7 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../models/session_stop_source.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_operation.dart";
@@ -354,6 +355,7 @@ class SessionLifecycleService({
             sessionId: sessionId,
             subAgents: SessionAbortSubAgentPolicy.stop,
             useAtomicStop: true,
+            source: SessionStopSource.archive,
           )
           .timeout(_stopDeadline);
       // A refused stop, or one that left resident work running.

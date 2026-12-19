@@ -75,6 +75,7 @@ export "src/models/plugin_session_selection.dart";
 export "src/models/plugin_session_status.dart";
 export "src/models/plugin_session_variant.dart";
 export "src/models/plugin_side_question.dart";
+export "src/models/plugin_stop_source.dart";
 export "src/models/plugin_weekly_allowance.dart";
 export "src/pending_permission_registry.dart";
 export "src/persisted_session_cleanup_api.dart";

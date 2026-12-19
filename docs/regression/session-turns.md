@@ -149,6 +149,11 @@ defaults and queued client sends coherent.
   list's label clears while the user is looking. An older bridge sends no interruption and an older app ignores it.
 - The prompt after a Stop is answered on every harness, including a Stop pressed while the session was idle. Hermes
   refuses the next prompt when a cancel reaches its idle session, so the bridge sends Hermes no cancel then.
+- Every stop the bridge attempts logs one info line, "Stopping session <id> (source: <source>)", before the stop goes
+  out, so a refused, failed or timed-out stop still names its source: a client's Stop, an agent's pause, move, account
+  switch or retirement, an archive, a forced plugin stop, a bridge shutdown, or a harness's own stop (an ACP
+  stop-and-send for a queued prompt, or a running ACP or Codex turn stopped by deleting its session). Harnesses show the
+  agent any stop as the user's, so this line is how to tell them apart. Steering (Claude Code's `next` priority, verified on CLI 2.1.348 and 2.1.353) cancels no running tool.
 - A sent prompt stays on screen from send to delivered message. Scrolling while
   it is delivered, or a refresh whose fetch began before a queue event, must not
   blank its row. A wheel or trackpad touch that moves nothing at the newest edge

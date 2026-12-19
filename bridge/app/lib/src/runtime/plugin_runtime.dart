@@ -4,6 +4,7 @@ import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../models/session_stop_source.dart";
 import "plugin_generation_factory.dart";
 import "plugin_generation_residency.dart";
 
@@ -1517,8 +1518,17 @@ class PluginRuntime({
     required _PluginRuntimeSlot slot,
     required BridgePlugin plugin,
   }) async {
+    // Before the interrupt, so a timeout after the cancel went out still names its source.
+    final loggedSessionIds = _snapshotActiveSessionIds(slot: slot, plugin: plugin);
+    _logStops(sessionIds: loggedSessionIds, source: SessionStopSource.bridgeShutdown);
     try {
-      await plugin.interruptActiveWork(budget: _shutdownBudget).timeout(_shutdownBudget);
+      final interruptedSessionIds = await plugin.interruptActiveWork(budget: _shutdownBudget).timeout(_shutdownBudget);
+      // The summary misses some sessions the harness still stops, such as a
+      // pending turn start or an untracked permission.
+      _logStops(
+        sessionIds: interruptedSessionIds.difference(loggedSessionIds),
+        source: SessionStopSource.bridgeShutdown,
+      );
     } on Object catch (error, stackTrace) {
       Log.w(
         'Plugin "${slot.registration.descriptor.id}" could not interrupt active work during shutdown',
@@ -1729,9 +1739,15 @@ class PluginRuntime({
     final pluginId = slot.registration.descriptor.id;
     final Set<String> interruptedSessionIds;
     slot.allowPendingInputResolutionsDuringStop = true;
+    // Before the interrupt, so a timeout after the cancel went out still names its source.
+    _logStops(sessionIds: activeSessionIds, source: SessionStopSource.forcedPluginStop);
     try {
       final remaining = _remainingShutdownBudget(budgetElapsed: budgetElapsed);
       interruptedSessionIds = await plugin.interruptActiveWork(budget: remaining).timeout(remaining);
+      _logStops(
+        sessionIds: interruptedSessionIds.difference(activeSessionIds),
+        source: SessionStopSource.forcedPluginStop,
+      );
       // Plugin event streams are asynchronous. Let cancellation resolutions
       // already emitted by the completed interruption reach the runtime before
       // the final handoff sentinel is enqueued.
@@ -1748,6 +1764,14 @@ class PluginRuntime({
       emitProjectSentinel: true,
       budgetElapsed: budgetElapsed,
     );
+  }
+
+  /// Harnesses tell the agent any stop came from the user; this says who. It
+  /// logs the attempt: the stop may still fail or time out.
+  static void _logStops({required Set<String> sessionIds, required SessionStopSource source}) {
+    for (final sessionId in sessionIds) {
+      Log.i("Stopping session $sessionId (source: ${source.name})");
+    }
   }
 
   Future<void> _emitTerminalHandoff({

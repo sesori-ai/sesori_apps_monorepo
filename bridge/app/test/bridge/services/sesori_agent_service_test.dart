@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
+import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
@@ -4286,6 +4287,7 @@ class _Aborts() implements SessionAbortService {
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
     required bool useAtomicStop,
+    required SessionStopSource source,
   }) async {
     aborted.add(sessionId);
     onAbort?.call();

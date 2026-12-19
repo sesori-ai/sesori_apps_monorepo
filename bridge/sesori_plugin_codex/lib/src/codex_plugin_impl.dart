@@ -995,6 +995,7 @@ class CodexPlugin._({
     final routing = _routing;
     if (routing == null) return;
     _interruptOnTurnStartThreadIds.remove(threadId);
+    PluginStopSource.sessionDeleted.logAttempt(pluginId: id, sessionId: threadId);
     try {
       await routing.request(
         method: "turn/interrupt",
@@ -2038,6 +2039,7 @@ class CodexPlugin._({
     }
     for (final deletedId in sessionIds) {
       if (!_activeTurnByThread.containsKey(deletedId)) continue;
+      PluginStopSource.sessionDeleted.logAttempt(pluginId: id, sessionId: deletedId);
       try {
         await _abortSession(sessionId: deletedId, userStop: false);
       } on Object catch (error, stackTrace) {

@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:acp_plugin/acp_testing.dart";
@@ -1393,8 +1394,12 @@ void main() {
           )
           .length;
 
+      final log = BufferingStdout();
+      IOOverrides.global = _StderrOverrides(output: log);
+      addTearDown(() => IOOverrides.global = null);
       await plugin.deleteSession(sessionId);
       expect(frames("session/cancel"), hasLength(1));
+      expect(log.text, contains("Stopping session $sessionId (source: sessionDeleted)"));
       final queueUpdateCount = emitted.whereType<BridgeSseQueuedPromptsUpdated>().length;
 
       // The accepted prompt settles after the delete; accounting must not
@@ -1754,4 +1759,9 @@ void main() {
       expect(await plugin.getPendingPermissions(sessionId: s2), hasLength(1));
     });
   });
+}
+
+final class _StderrOverrides({required final BufferingStdout _output}) extends IOOverrides {
+  @override
+  Stdout get stderr => _output;
 }

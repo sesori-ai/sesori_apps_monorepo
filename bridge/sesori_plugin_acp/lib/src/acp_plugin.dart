@@ -1659,6 +1659,7 @@ abstract class AcpPlugin({
     final hasPromptTurn = _inFlightTurnSessions.contains(sessionId);
     final hasAutonomousTurn = childSessionTracker.hasRootHold(sessionId: sessionId);
     if (!hasPromptTurn && !hasAutonomousTurn) return;
+    PluginStopSource.queuedPrompt.logAttempt(pluginId: id, sessionId: sessionId);
     if (hasPromptTurn && _isPromptFrameWriting(sessionId: sessionId)) {
       _cancelledPromptWriteSessions.add(sessionId);
     }
@@ -2862,6 +2863,7 @@ abstract class AcpPlugin({
   Future<void> deleteSession(String sessionId) async {
     final state = _turnStates[sessionId];
     if ((state?.pending ?? 0) > 0) {
+      PluginStopSource.sessionDeleted.logAttempt(pluginId: id, sessionId: sessionId);
       await _abortSession(sessionId: sessionId, sendSessionCancel: true);
     }
     _approvalRegistry?.cancelForSession(sessionId: sessionId);

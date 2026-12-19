@@ -1,5 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../models/session_stop_source.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../services/session_abort_service.dart";
 import "request_handler.dart";
@@ -24,6 +25,7 @@ class AbortSessionHandler({
       sessionId: body.sessionId,
       subAgents: body.subAgents,
       useAtomicStop: body.useAtomicStop,
+      source: SessionStopSource.clientRequest,
     );
     return switch (result) {
       SessionAborted(:final subAgentsHandled) => SessionAbortResponse(subAgentsHandled: subAgentsHandled),

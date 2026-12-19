@@ -6,6 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, 
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../models/session_stop_source.dart";
 import "../repositories/duty_repository.dart";
 import "../repositories/duty_state_repository.dart";
 import "../repositories/harness_handoff_repository.dart";
@@ -865,7 +866,7 @@ class SesoriAgentService({
         ? null
         : await _offeredModelInFolder(pluginId: pluginId, directory: folder.directory, model: model, variant: variant);
     // Two conversations must never work on the same project as one agent.
-    if (!await _stopTurn(agent: agent)) {
+    if (!await _stopTurn(agent: agent, source: SessionStopSource.agentMove)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
     }
     // Messages to Sesori wait from before its new session is stored until it
@@ -1159,7 +1160,7 @@ class SesoriAgentService({
     if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
     final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
     if (current != null && current.accountId == accountId) return current;
-    if (!await _stopTurn(agent: agent)) {
+    if (!await _stopTurn(agent: agent, source: SessionStopSource.agentAccountSwitch)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
     }
     // A process still held would keep running on the old account.
@@ -1288,7 +1289,7 @@ class SesoriAgentService({
     required SesoriAgentPauser pausedBy,
   }) async {
     final pause = agent.pause ?? await _pause(agent: agent, reason: reason, pausedBy: pausedBy);
-    return (pause: pause, stopped: await _stopTurn(agent: agent));
+    return (pause: pause, stopped: await _stopTurn(agent: agent, source: SessionStopSource.agentPause));
   }
 
   Future<SesoriAgentPause> _pause({
@@ -1577,7 +1578,7 @@ class SesoriAgentService({
   /// Stops [agent]'s running turn the way Stop does, sub-agents included, and
   /// says whether nothing runs any more. A failure is logged: the agent is
   /// paused or retired either way, so it gets nothing new.
-  Future<bool> _stopTurn({required SesoriAgent agent}) async {
+  Future<bool> _stopTurn({required SesoriAgent agent, required SessionStopSource source}) async {
     try {
       // An agent waiting on a quota reset has no turn to stop, but would get
       // "Continue." once the reset comes.
@@ -1587,6 +1588,7 @@ class SesoriAgentService({
         sessionId: agent.sessionId,
         subAgents: SessionAbortSubAgentPolicy.stop,
         useAtomicStop: true,
+        source: source,
       );
       if (result is SessionAborted && !result.workKept) return true;
       Log.w("Agent ${agent.id} did not fully stop");
@@ -1601,7 +1603,7 @@ class SesoriAgentService({
   /// off its auto-continuation, so no quota reset sends it "Continue.". It is
   /// retired either way, so a failure is only logged.
   Future<void> _stopRetired({required SesoriAgent agent}) async {
-    await _stopTurn(agent: agent);
+    await _stopTurn(agent: agent, source: SessionStopSource.agentRetire);
     try {
       final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
       Log.i("Harness process of retired agent ${agent.id}: ${release.name}");

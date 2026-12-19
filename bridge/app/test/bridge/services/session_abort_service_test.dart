@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/models/session_abort_result.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
@@ -43,7 +44,12 @@ void main() {
       };
       continuations.cancellationError = StateError("fixture persistence failure");
       await expectLater(
-        service.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
+        service.abortSession(
+          sessionId: "session-1",
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          source: SessionStopSource.clientRequest,
+        ),
         throwsStateError,
       );
       expect(stopped, isFalse);
@@ -54,6 +60,7 @@ void main() {
         sessionId: "session-1",
         subAgents: SessionAbortSubAgentPolicy.stop,
         useAtomicStop: false,
+        source: SessionStopSource.clientRequest,
       );
       expect(stopped, isTrue);
     });
@@ -73,6 +80,7 @@ void main() {
         sessionId: "session-1",
         subAgents: SessionAbortSubAgentPolicy.stop,
         useAtomicStop: false,
+        source: SessionStopSource.clientRequest,
       );
       await abortStarted.future;
 
@@ -92,7 +100,12 @@ void main() {
       addTearDown(startedSubscription.cancel);
 
       await expectLater(
-        service.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
+        service.abortSession(
+          sessionId: "session-1",
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          source: SessionStopSource.clientRequest,
+        ),
         throwsA(isA<StateError>()),
       );
 
@@ -111,6 +124,7 @@ void main() {
           sessionId: "session-1",
           subAgents: SessionAbortSubAgentPolicy.confirm,
           useAtomicStop: true,
+          source: SessionStopSource.clientRequest,
         ),
         sessionRepository.abortResult,
       );
@@ -123,7 +137,12 @@ void main() {
       addTearDown(startedSubscription.cancel);
 
       await expectLater(
-        service.abortSession(sessionId: "missing", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
+        service.abortSession(
+          sessionId: "missing",
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          source: SessionStopSource.clientRequest,
+        ),
         throwsStateError,
       );
 
