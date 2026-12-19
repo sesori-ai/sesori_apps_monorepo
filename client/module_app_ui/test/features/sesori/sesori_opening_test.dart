@@ -252,6 +252,39 @@ void main() {
 
       expect(_composerOpacity(tester), 0);
     });
+
+    testWidgets("fades in when Sesori's first turn ends without a word", (tester) async {
+      final busy = _state(messages: [_harnessSet()], status: const SessionStatus.busy(since: null));
+      final opening = await pumpOpening(tester, state: busy);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_composerOpacity(tester), 0);
+
+      Widget app({required SessionDetailLoaded state}) => _app(
+        sessionCubit: sessionCubit,
+        opening: opening,
+        state: state,
+        reducedMotion: false,
+        composer: const Text(_composerText),
+      );
+      await tester.pumpWidget(app(state: _state(messages: [_harnessSet()])));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(_composerOpacity(tester), 1);
+    });
+
+    testWidgets("fades in after the longest wait, even if Sesori's turn never ends", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(messages: [_harnessSet()], status: const SessionStatus.busy(since: null)),
+      );
+      await tester.pump(SesoriOpening.composerMaxWait - const Duration(milliseconds: 100));
+      expect(_composerOpacity(tester), 0);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(_composerOpacity(tester), 1);
+    });
   });
 }
 

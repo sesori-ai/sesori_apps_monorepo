@@ -30,6 +30,9 @@ class const SesoriOpening({super.key, required final Widget child}) extends Stat
   /// How long a line takes to fade in under reduced motion, with no lift.
   static const reducedFade = Duration(milliseconds: 300);
 
+  /// The longest the composer stays hidden, whatever Sesori's first turn does.
+  static const composerMaxWait = Duration(seconds: 7);
+
   @override
   Widget build(BuildContext context) => SessionDetailOpeningScope(
     transcriptBuilder: _transcript,
@@ -222,7 +225,8 @@ class _PacedLineState() extends State<_PacedLine> with SingleTickerProviderState
 }
 
 /// The composer during the opening: it fades in once Sesori's first turn is
-/// done, so the lines read first. It always takes taps, keys and screen
+/// done, or after [SesoriOpening.composerMaxWait], so the lines read first.
+/// It always takes taps, keys and screen
 /// readers, even before it shows, and any of them shows it at once, so no
 /// input is ever lost.
 class const _OpeningComposer({required final SessionDetailLoaded state, required final Widget composer})
@@ -235,18 +239,46 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
   /// Once shown, the composer stays.
   bool _shown = false;
 
+  /// Whether Sesori's first turn has started, so going idle again ends it.
+  bool _turnStarted = false;
+
+  /// Shows the composer after [SesoriOpening.composerMaxWait] whatever Sesori
+  /// does, so a bridge that is offline or a harness that never starts still
+  /// leaves the user a way to type.
+  Timer? _maxWait;
+
+  @override
+  void initState() {
+    super.initState();
+    _maxWait = Timer(SesoriOpening.composerMaxWait, _show);
+  }
+
+  @override
+  void dispose() {
+    _maxWait?.cancel();
+    super.dispose();
+  }
+
   bool _shows({required SesoriOpeningState opening}) {
     if (_shown) return true;
     if (_Presentation.of(opening: opening, state: widget.state) == _Presentation.transcript) return true;
-    // Sesori's first turn is done: it is idle and has said something.
-    final replied = widget.state.messages.any(
-      (message) => switch (message.info) {
-        MessageAssistant(sender: MessageSender.agent, notice: null) || MessageError() => true,
-        MessageAssistant() || MessageUser() => false,
-      },
-    );
-    return replied && widget.state.shownSessionStatus is SessionStatusIdle;
+    switch (widget.state.shownSessionStatus) {
+      case SessionStatusBusy() || SessionStatusRetry():
+        _turnStarted = true;
+        return false;
+      case SessionStatusIdle():
+        // Sesori's first turn is over, with or without words, or it already
+        // replied before this chat opened.
+        return _turnStarted || _replied();
+    }
   }
+
+  bool _replied() => widget.state.messages.any(
+    (message) => switch (message.info) {
+      MessageAssistant(sender: MessageSender.agent, notice: null) || MessageError() => true,
+      MessageAssistant() || MessageUser() => false,
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +309,7 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
   }
 
   void _show() {
-    if (!_shown) setState(() => _shown = true);
+    _maxWait?.cancel();
+    if (!_shown && mounted) setState(() => _shown = true);
   }
 }
