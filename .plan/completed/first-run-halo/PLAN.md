@@ -240,7 +240,10 @@ simulator recording for anything that moves.
 Accepted reduced coverage: the user accepted closing this plan with the
 coverage that step 10 did not run (listed per regression level in
 `TRACKER.md`, "Coverage per regression level") on 2026-12-19. The
-first-run-opening plan's final step re-runs the first-run matrix.
+first-run-opening plan's final step retests only the picker (nothing ready,
+signed out, one and several ready, the "Other options" sheet) and the
+hand-off into the chat. Splash, sign-in, connect and "Email me the link" are
+not run again there.
 
 ## Complexity budget
 

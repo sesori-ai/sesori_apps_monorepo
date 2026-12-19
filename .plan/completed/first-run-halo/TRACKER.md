@@ -94,5 +94,6 @@ covered only what is listed as covered; nothing else is claimed.
   viewports, states matrix) and the detent sheet on the iOS simulator.
 
 `docs/regression/README.md` keeps a plan active when required coverage is
-unexecuted, unless the user accepts the reduction in `PLAN.md`. No such
-acceptance is recorded yet.
+unexecuted, unless the user accepts the reduction in `PLAN.md`. The user
+accepted it on 2026-12-19, and `PLAN.md` records that ("Accepted reduced
+coverage").

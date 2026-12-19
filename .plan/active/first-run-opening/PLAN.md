@@ -114,7 +114,10 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    above. It works at any `diameter`. At 26 pt it drops the wave and keeps only
    the glow lift, so a docked ring never wobbles. Reduced motion: no speaking
    motion at all, and the still frame stays. Design catalog gets "Presence →
-   Speaking" (with the docked size) and its manifest entry. Widget tests: the
+   Speaking" (with the docked size) and its manifest entry, plus the
+   `PregoMotion` token entries (durations and curves) that first-run-halo
+   step 2 promised and never shipped; today the tokens appear only inside
+   the Halo field preview. Widget tests: the
    level eases and stops ticking once settled, and reduced motion keeps it
    still. The PR carries the before/after clip from the proposal branch, plus
    the same clip from the real widget. Touches `module_prego`, `design_catalog`
