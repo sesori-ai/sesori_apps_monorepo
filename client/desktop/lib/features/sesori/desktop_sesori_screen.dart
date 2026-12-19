@@ -1013,6 +1013,11 @@ class const _ToolbarLead({required final String? sessionId, required final Widge
 }
 
 class _ToolbarLeadState() extends State<_ToolbarLead> {
+  /// Whether the chat in view's opening was done when it came into view. The
+  /// user acting there later leaves it be, so their first flight still opens
+  /// the dock; the ring docking keeps it open from then on.
+  bool? _doneOnArrival;
+
   @override
   void initState() {
     super.initState();
@@ -1022,7 +1027,9 @@ class _ToolbarLeadState() extends State<_ToolbarLead> {
   @override
   void didUpdateWidget(_ToolbarLead oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.sessionId != oldWidget.sessionId) _read();
+    if (widget.sessionId == oldWidget.sessionId) return;
+    _doneOnArrival = null;
+    _read();
   }
 
   void _read() {
@@ -1034,9 +1041,10 @@ class _ToolbarLeadState() extends State<_ToolbarLead> {
   @override
   Widget build(BuildContext context) {
     final sessionId = widget.sessionId;
-    final done = context.select<SesoriOpeningFlagsCubit, bool?>(
+    final read = context.select<SesoriOpeningFlagsCubit, bool?>(
       (cubit) => sessionId == null ? null : cubit.state[sessionId],
     );
+    final done = _doneOnArrival ??= read;
     return Opacity(
       // A chat whose flag is not read yet shows nothing here until it is.
       opacity: sessionId != null && done == null ? 0 : 1,
