@@ -11,7 +11,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
-import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
@@ -24,6 +23,7 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/project_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
@@ -53,14 +53,11 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-import "../../helpers/fake_filesystem_api.dart";
-import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
-import "../../helpers/test_drive_roots_api.dart";
 import "../routing/routing_test_helpers.dart";
 
 void main() {
@@ -648,7 +645,7 @@ void main() {
       expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
     });
 
-    test("without Full Disk Access, setup reads the stored catalog only: no rescan and no import", () async {
+    test("without Full Disk Access, setup reads the stored catalog only: no plugin, import or file access", () async {
       fullDiskAccess = false;
       await insertTestSessionInDirectory(
         db: db,
@@ -657,29 +654,22 @@ void main() {
         projectId: "/work/app",
         directory: "/work/app",
       );
-      final imports = _NoImports();
-      final filesystemApi = FakeFilesystemApi();
+      final sessions = _CatalogOnlySessions(real: sessionRepository);
+      final untouched = _Untouched();
       outsideSessions.real = OutsideSessionService(
-        sessions: sessionRepository,
-        projects: singlePluginProjectRepository(
-          projectsDao: db.projectsDao,
-          sessionDao: db.sessionDao,
-          unseenCalculator: const SessionUnseenCalculator(),
-          filesystemApi: filesystemApi,
-          gitCliApi: FakeGitCliApi(),
-        ),
+        sessions: sessions,
+        projects: untouched,
         agents: agents,
-        catalogImport: imports,
-        filesystem: FilesystemRepository(
-          filesystemApi: filesystemApi,
-          permissionValidator: const FilesystemPermissionValidator(),
-          driveRootsApi: windowsDriveRootsApi,
-        ),
+        catalogImport: untouched,
+        filesystem: untouched,
       );
 
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
 
-      expect(imports.calls, isEmpty);
+      // Anything else on the session repository can ask the plugins, which
+      // resolve folders on disk; the catalog query reads only the database.
+      expect(sessions.otherCalls, isEmpty);
+      expect(untouched.calls, isEmpty);
       expect(notices.delivered.single.notice.guidance, contains("   - /work/app\n"));
     });
 
@@ -1203,18 +1193,31 @@ class _OutsideSessions() implements OutsideSessionService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A catalog import that records every call: the first run without Full
-/// Disk Access must start none, since an import reads every project folder.
-class _NoImports() implements CatalogImportService {
+/// A session repository that answers only the stored folder query and
+/// records any other call, since those can reach the plugins.
+class _CatalogOnlySessions({required final SessionRepository _real}) implements SessionRepository {
+  final otherCalls = <Symbol>[];
+
+  @override
+  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) =>
+      _real.getRecentRootDirectories(excludedSessionIds: excludedSessionIds, limit: limit);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    otherCalls.add(invocation.memberName);
+    return super.noSuchMethod(invocation);
+  }
+}
+
+/// Projects, catalog imports and the file system, none of which the first
+/// run's folder list may touch: every call is recorded.
+class _Untouched() implements ProjectRepository, CatalogImportService, FilesystemRepository {
   final calls = <Symbol>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     calls.add(invocation.memberName);
-    return switch (invocation.memberName) {
-      #rescanAll => Future<void>.value(),
-      _ => null,
-    };
+    return super.noSuchMethod(invocation);
   }
 }
 

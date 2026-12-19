@@ -55,6 +55,7 @@ class const FakeSesoriMessages({final Map<String, SesoriMessage> byId = const {}
 /// A roster that knows only which sessions are Sesori's, and which belong to
 /// retired and to paused agents.
 final class RetiredSessionAgents() implements SesoriAgentRepository {
+  @override
   final Set<String> pivotSessionIds = {};
   final Set<String> retiredSessionIds = {};
   final Set<String> pausedSessionIds = {};

@@ -28,6 +28,38 @@ void main() {
       await db.close();
     });
 
+    test("recent root directories: each once, newest first, roots not archived nor excluded, limited", () async {
+      Future<void> session({required String id, required String directory, required int at}) async {
+        await insertTestSessionInDirectory(
+          db: db,
+          sessionId: id,
+          pluginId: "p",
+          projectId: directory,
+          directory: directory,
+        );
+        await dao.setTitle(sessionId: id, title: id, updatedAt: at, projectionUpdatedAt: at);
+      }
+
+      await session(id: "old-app", directory: "/work/app", at: 10);
+      await session(id: "site", directory: "/work/site", at: 20);
+      await session(id: "new-app", directory: "/work/app", at: 30);
+      await session(id: "child", directory: "/work/child", at: 40);
+      await dao.setParentSessionId(sessionId: "child", parentSessionId: "site");
+      await session(id: "archived", directory: "/work/archived", at: 50);
+      await dao.setArchived(sessionId: "archived", archivedAt: 51, updatedAt: 51, projectionUpdatedAt: 51);
+      await session(id: "orchestrator", directory: "/orchestrators/main", at: 60);
+      await session(id: "older", directory: "/work/older", at: 5);
+
+      expect(
+        await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 10),
+        ["/work/app", "/work/site", "/work/older"],
+      );
+      expect(await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 2), [
+        "/work/app",
+        "/work/site",
+      ]);
+    });
+
     test("insert dedicated session then retrieve by sessionId returns matching row", () async {
       final createdAt = DateTime.now().millisecondsSinceEpoch;
       await dao.insertSession(

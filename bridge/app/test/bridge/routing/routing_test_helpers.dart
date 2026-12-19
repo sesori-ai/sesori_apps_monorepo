@@ -321,6 +321,10 @@ class FakeSessionRepository({
   Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async => const [];
 
   @override
+  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) =>
+      throw UnimplementedError("No handler lists the first run's folders");
+
+  @override
   AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) =>
       AutoContinuationAvailability.unavailable;
 

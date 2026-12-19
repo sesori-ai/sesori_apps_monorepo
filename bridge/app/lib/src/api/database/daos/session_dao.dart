@@ -422,6 +422,24 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
     return {for (final row in rows) ?row.read(sessionTable.sessionId)};
   }
 
+  /// The stored directories of root sessions not archived, each once, most
+  /// recently active first (as the session list orders them), at most
+  /// [limit]; sessions in [excludedSessionIds] are left out.
+  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) async {
+    final latest = _displayedAt.max();
+    final query = selectOnly(sessionTable)
+      ..addColumns([sessionTable.directory, latest])
+      ..where(
+        sessionTable.parentSessionId.isNull() &
+            sessionTable.archivedAt.isNull() &
+            sessionTable.sessionId.isNotIn(excludedSessionIds),
+      )
+      ..groupBy([sessionTable.directory])
+      ..orderBy([OrderingTerm.desc(latest), OrderingTerm.asc(sessionTable.directory)])
+      ..limit(limit);
+    return [for (final row in await query.get()) ?row.read(sessionTable.directory)];
+  }
+
   /// The distinct stored directory of every session row, archived ones
   /// included, exactly as stored.
   Future<Set<String>> getAllSessionDirectories() async {
