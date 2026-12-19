@@ -95,7 +95,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - On the macOS desktop, while Sesori has no Full Disk Access, the ask was not put away this run, and the first run
   is confirmed to be this Mac's own bridge (the computer switcher's target and local ids match; another computer, or
   one not known yet, gets no ask, since access granted here can't help it), one quiet line under the choices asks
-  for it, with Open System Settings and Not now; it goes once a pick starts getting ready. The
+  for it, with Open System Settings and Not now; it goes once a pick starts getting ready, or access is given or put
+  away, folding up so the note and controls below ease up instead of jumping (at once under reduced motion). The
   line's wording is pending the user's pick (`sesoriFirstRunFileAccess`). Not now also hides the docked file-access
   card for the run, and that card never shows on the first run. The phone asks nothing: access is given on the
   computer. Whatever the answer, setup works: the bridge checks Full Disk Access without a prompt when it starts the
