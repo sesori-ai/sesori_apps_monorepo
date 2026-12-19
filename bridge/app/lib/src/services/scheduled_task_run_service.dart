@@ -3,8 +3,7 @@ import "dart:async";
 import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show ParallelLock, buildScheduledCommandContext, buildScheduledRunContext;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show Log, PluginPromptDeferredException, PluginWorkingDirectoryMissingException;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginWorkingDirectoryMissingException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/bridge_settings_repository.dart";
@@ -468,39 +467,33 @@ class ScheduledTaskRunService({
   }
 
   /// Sends the prompt on [sessionId]'s lane with the task's current options,
-  /// after putting the session in the task's approval mode.
+  /// then puts the session in the task's approval mode. The prompt's first
+  /// permission request may come before the mode is set; YOLO then approves
+  /// it as the mode is set.
   Future<void> _continueIn({
     required String sessionId,
     required ScheduledTaskRecord task,
     required String? commandNote,
   }) async {
     final definition = task.definition;
-    final previous = (await _sessions.getCatalogSession(sessionId: sessionId))?.approvalOverride;
-    var overridden = false;
+    final (:command, :commandSource, :parts) = _promptOf(definition: definition);
+    await _send(
+      sessionId: sessionId,
+      task: task,
+      command: command,
+      commandSource: commandSource,
+      parts: parts,
+      commandNote: commandNote,
+    );
+    // Only once the prompt went out: a send a busy harness defers must leave
+    // the running turn's approval mode, and its pending requests, alone.
     try {
       await _yoloSettings.setSessionOverride(
         sessionId: sessionId,
         approvalOverride: _approvalOverride(mode: definition.approvalMode),
       );
-      overridden = true;
     } on SesoriSessionApprovalLockedException {
       // An orchestrator's or agent's session already runs in YOLO.
-    }
-    final (:command, :commandSource, :parts) = _promptOf(definition: definition);
-    try {
-      await _send(
-        sessionId: sessionId,
-        task: task,
-        command: command,
-        commandSource: commandSource,
-        parts: parts,
-        commandNote: commandNote,
-      );
-    } on PluginPromptDeferredException {
-      // A turn began after the busy check, and its harness took nothing: the
-      // running turn keeps the approval mode it had.
-      if (overridden) await _yoloSettings.setSessionOverride(sessionId: sessionId, approvalOverride: previous);
-      rethrow;
     }
   }
 

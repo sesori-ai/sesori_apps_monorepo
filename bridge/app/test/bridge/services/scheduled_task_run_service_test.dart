@@ -639,15 +639,24 @@ void main() {
       expect(yolo.overrides, isEmpty);
     });
 
-    test("a run whose prompt the busy harness defers leaves the running turn's approval mode as it was", () async {
+    test("a run whose prompt the busy harness defers never touches the session's approval mode", () async {
       final task = await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
-      sessions.approvalOverrides["ses_1"] = SessionApprovalMode.ask;
       prompts.error = const PluginPromptDeferredException(operation: "sendPrompt");
 
       await service.runDue();
 
       expect((await outcomes(task.id)).first, isA<ScheduledTaskRunFailed>());
-      expect(yolo.overrides, [("ses_1", SessionApprovalMode.yolo), ("ses_1", SessionApprovalMode.ask)]);
+      expect(yolo.overrides, isEmpty, reason: "YOLO would approve the running turn's pending requests");
+    });
+
+    test("a run puts its session in the task's approval mode only once its prompt went out", () async {
+      await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      prompts.onSend = () => expect(yolo.overrides, isEmpty);
+
+      await service.runDue();
+
+      expect(prompts.sends, hasLength(1));
+      expect(yolo.overrides, [("ses_1", SessionApprovalMode.yolo)]);
     });
 
     test("a Run now right after a continued run is refused before the harness reports the turn", () async {
@@ -1287,14 +1296,6 @@ class _Sessions({required final AppDatabase _database}) extends FakeSessionRepos
   @override
   Future<StoredSession?> getStoredSession({required String sessionId}) async =>
       (await _database.sessionDao.getSession(sessionId: sessionId))?.toStoredSession();
-
-  /// The approval override each listed session stores now.
-  final Map<String, SessionApprovalMode?> approvalOverrides = {};
-
-  @override
-  Future<Session?> getCatalogSession({required String sessionId}) async => approvalOverrides.containsKey(sessionId)
-      ? _session(id: sessionId, approvalOverride: approvalOverrides[sessionId])
-      : await super.getCatalogSession(sessionId: sessionId);
 }
 
 typedef _Send = ({
@@ -1313,6 +1314,9 @@ class _FakePrompts() implements SessionPromptService {
   final List<_Send> sends = [];
   final List<(String, String)> correctionScopes = [];
   Object? error;
+
+  /// Runs as each send goes out.
+  void Function()? onSend;
 
   /// What the stale-refusal recovery resends with; null rethrows, as for a
   /// model the catalog no longer offers.
@@ -1350,6 +1354,7 @@ class _FakePrompts() implements SessionPromptService {
     required String? runContext,
   }) async {
     if (error case final error?) throw error;
+    onSend?.call();
     sends.add((
       sessionId: sessionId,
       parts: parts,

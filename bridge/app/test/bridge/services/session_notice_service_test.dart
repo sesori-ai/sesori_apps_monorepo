@@ -180,6 +180,40 @@ void main() {
       expect(prompts.sent, hasLength(1));
     });
 
+    test("lets a user's Stop that came while the notice was built past it, unsent", () async {
+      final building = Completer<void>();
+      // A send would be held for good, as a harness that never answers.
+      prompts.hold = Completer<void>();
+      var builds = 0;
+      final delivery = service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () async {
+          if (++builds == 1) await building.future;
+          return _notice;
+        },
+        onSent: null,
+      );
+      await pumpEventQueue();
+
+      aborts.started(sessionId: "s1");
+      var stopRan = false;
+      final stop = operations.dispatch(
+        sessionId: "s1",
+        operation: SessionOperation.abortSession,
+        body: () async => stopRan = true,
+      );
+      building.complete();
+      await stop.timeout(const Duration(seconds: 2), onTimeout: () => false);
+      expect(stopRan, isTrue, reason: "the Stop does not wait behind the notice's send");
+      expect(prompts.attempts, 0, reason: "the notice is not sent into the stopping turn");
+
+      prompts.hold = null;
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+    });
+
     test("is dropped once its session is deleted while it waits", () async {
       prompts.deferrals = 1;
       final delivery = _derived(service: service, sessionId: "s1");
