@@ -234,7 +234,7 @@ void main() {
           child: MultiBlocProvider(
             providers: [
               RepositoryProvider.value(value: cover),
-              RepositoryProvider<SesoriOpeningRepository>.value(value: openingRepository()),
+              BlocProvider(create: (_) => SesoriOpeningFlagsCubit(repository: openingRepository())),
               BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
               BlocProvider<SesoriHomeCubit>.value(value: home),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
@@ -659,7 +659,7 @@ void main() {
   }
 
   double switcherLeft(WidgetTester tester) =>
-      tester.getTopLeft(find.byKey(const Key("desktop-sesori-profile-switcher"))).dx;
+      tester.getTopLeft(find.byKey(const Key("desktop-sesori-profile-switcher")).last).dx;
   const dockWidth = SesoriRingHost.dockedDiameter + PregoSpacing.md;
 
   testWidgets("on a first run, the profile switcher starts the toolbar until the ring docks, then makes room", (
@@ -688,7 +688,7 @@ void main() {
   double switcherOpacity(WidgetTester tester) => tester
       .widgetList(
         find.ancestor(
-          of: find.byKey(const Key("desktop-sesori-profile-switcher")),
+          of: find.byKey(const Key("desktop-sesori-profile-switcher")).last,
           matching: find.byWidgetPredicate((_) => true),
         ),
       )
@@ -718,6 +718,43 @@ void main() {
     expect(switcherOpacity(tester), 1);
     expect(seen, isNotEmpty);
     expect(seen, everyElement(end));
+  });
+
+  testWidgets("switching between two first-run chats never shows the title anywhere but its final place", (
+    tester,
+  ) async {
+    const side = SesoriProfileSummary(
+      id: "side",
+      name: "Side",
+      pluginId: "codex",
+      openCount: 0,
+      agentCount: 0,
+      skillCount: 0,
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "project-1",
+        sessionNumber: 2,
+        sessionId: "side-orchestrator",
+      ),
+    );
+    openingDone = false;
+    openingRead = const Duration(milliseconds: 150);
+    await pumpPage(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final main = switcherLeft(tester);
+
+    homeStates.add(const SesoriHomeState.chat(profile: side, counts: null));
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (switcherOpacity(tester) > 0) seen.add(switcherLeft(tester));
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text("Side"), findsOneWidget);
+    expect(switcherLeft(tester), main);
+    expect(seen, everyElement(main));
   });
 
   testWidgets("a chat whose opening is done keeps the dock open from the first frame, so nothing moves", (
