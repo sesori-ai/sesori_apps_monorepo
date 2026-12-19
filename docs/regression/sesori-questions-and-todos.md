@@ -240,11 +240,10 @@ provided" instead of the fields. The key field, on phone and desktop:
   restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error log and kept; the
   start goes on.
 - Submitting a page with a persistent secret while the store is closed for this start, or when it refuses the write,
-  stores and sends nothing: the page stays open with "Your computer's secret store couldn't save this secret, so your
-  answers weren't sent. Unlock your computer, restart Sesori on it, and try again." (`secretNotKept`). A value longer
-  than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password together) likewise stores and sends
-  nothing and shows "This secret is longer than your computer's secret store keeps (2560 bytes at most), so your
-  answers weren't sent." (`secretTooLong`). Older apps read both as an unknown result.
+  stores and sends nothing: the page stays open with "Couldn't save the secret. Restart Sesori on your computer."
+  (`secretNotKept`). A value longer than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password
+  together) likewise stores and sends nothing and shows "Too long to save on your computer (2560 characters max)."
+  (`secretTooLong`). Both fit the bottom bar's two lines on a phone. Older apps read both as an unknown result.
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

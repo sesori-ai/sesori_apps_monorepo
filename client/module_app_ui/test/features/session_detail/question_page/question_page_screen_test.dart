@@ -984,6 +984,27 @@ void main() {
     });
   }
 
+  for (final (name, feedback, message) in [
+    (
+      "a refused write",
+      const PageFeedbackSecretNotKept(),
+      "Couldn't save the secret. Restart Sesori on your computer.",
+    ),
+    (
+      "a value over the limit",
+      const PageFeedbackSecretTooLong(maxBytes: 2560),
+      "Too long to save on your computer (2560 characters max).",
+    ),
+  ]) {
+    testWidgets("a secret the computer didn't save after $name says so in plain words", (tester) async {
+      await pumpScreen(
+        tester,
+        state: editing(draft: PageDraft.empty, feedback: feedback),
+      );
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
   testWidgets("a page closed elsewhere without a known outcome says so neutrally", (tester) async {
     await pumpScreen(
       tester,

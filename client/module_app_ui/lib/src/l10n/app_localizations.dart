@@ -7594,16 +7594,16 @@ abstract class AppLocalizations {
   /// **'Sesori didn\'t understand the reply. Update the app and try again.'**
   String get questionPageUnknownResult;
 
-  /// No description provided for @questionPageSecretNotKept.
+  /// Shown in the question page's bottom bar (two lines at most) when the computer's secret store refused a persistent secret answer; nothing was sent and the answers stay. The store is checked when Sesori starts on the computer, so a restart is the fix.
   ///
   /// In en, this message translates to:
-  /// **'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.'**
+  /// **'Couldn\'t save the secret. Restart Sesori on your computer.'**
   String get questionPageSecretNotKept;
 
-  /// Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together.
+  /// Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together. Shown in the bottom bar, two lines at most. The limit is in bytes, shown as characters: secrets are almost always plain ASCII.
   ///
   /// In en, this message translates to:
-  /// **'This secret is longer than your computer\'s secret store keeps ({maxBytes} bytes at most), so your answers weren\'t sent.'**
+  /// **'Too long to save on your computer ({maxBytes} characters max).'**
   String questionPageSecretTooLong(int maxBytes);
 
   /// No description provided for @questionPageChanged.

@@ -4423,12 +4423,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
-  String get questionPageSecretNotKept =>
-      'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.';
+  String get questionPageSecretNotKept => 'Couldn\'t save the secret. Restart Sesori on your computer.';
 
   @override
   String questionPageSecretTooLong(int maxBytes) {
-    return 'This secret is longer than your computer\'s secret store keeps ($maxBytes bytes at most), so your answers weren\'t sent.';
+    return 'Too long to save on your computer ($maxBytes characters max).';
   }
 
   @override
