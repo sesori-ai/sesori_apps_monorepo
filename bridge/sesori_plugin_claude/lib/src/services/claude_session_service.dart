@@ -48,6 +48,13 @@ final class _QueuedPrompt({
   required final int createdAt,
 }) {
   bool dispatched = false;
+
+  /// Whether the agent reads the prompt; see [ClaudeSessionService.sesoriPromptReachesAgent].
+  final Completer<bool> reachesAgent = Completer<bool>();
+
+  void settleReach({required bool reached}) {
+    if (!reachesAgent.isCompleted) reachesAgent.complete(reached);
+  }
 }
 
 /// A running shell task's command line, null when its call carried none, and
@@ -128,6 +135,10 @@ final class _SessionTurnState() {
   }
 
   final List<_QueuedPrompt> queue = [];
+
+  /// Sesori prompts by id until it is known whether the agent reads them;
+  /// they leave [queue] at their echo, which the bridge makes at once.
+  final Map<String, _QueuedPrompt> unsettledSesoriPrompts = {};
   PluginQuotaInterruption? quotaCandidate;
 }
 
@@ -307,10 +318,19 @@ final class ClaudeSessionService({
     if (state == null) return false;
     final index = state.queue.indexWhere((entry) => entry.id == promptId && !entry.dispatched);
     if (index == -1) return false;
-    state.queue.removeAt(index);
+    // The user cancelled it: nothing sends it again.
+    state.queue.removeAt(index).settleReach(reached: true);
     _emitQueueUpdate(sessionId: sessionId, state: state);
     return true;
   }
+
+  /// For the Sesori prompt [promptId] accepted by [enqueueTurn]: false once
+  /// a Stop dropped it before the CLI read it, either still in this queue or
+  /// cancelled by the interrupt (`cancel_queued`) while the CLI held it for a
+  /// running turn; true once the CLI read it or it ended any other way. Null
+  /// when that is already settled or the prompt is not Sesori's.
+  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      _turns[sessionId]?.unsettledSesoriPrompts[promptId]?.reachesAgent.future;
 
   /// Removes [promptId]'s queued entry once its user message became visible.
   ///
@@ -367,6 +387,10 @@ final class ClaudeSessionService({
       createdAt: _clock.now().millisecondsSinceEpoch,
     );
     state.queue.add(entry);
+    if (isSynthetic) {
+      state.unsettledSesoriPrompts[promptId] = entry;
+      unawaited(entry.reachesAgent.future.whenComplete(() => state.unsettledSesoriPrompts.remove(promptId)));
+    }
     // The queue goes out ahead of busy, so a client never shows the session
     // working before the prompt that started it.
     _emitQueueUpdate(sessionId: sessionId, state: state);
@@ -690,6 +714,7 @@ final class ClaudeSessionService({
           if (!acceptance.isCompleted) acceptance.complete();
         case _QueuedTurnMode(:final entry):
           entry.dispatched = true;
+          unawaited(dispatch.reachesAgent.then((reached) => entry.settleReach(reached: reached)));
           _emitQueueUpdate(sessionId: sessionId, state: state);
           if (!_dispatches.isClosed) {
             _dispatches.add(
@@ -1503,11 +1528,12 @@ final class const _QueuedTurnMode({required final _QueuedPrompt entry}) extends 
   @override
   bool get echoesAtOnce => false;
 
+  /// Dropped unsent, as by a Stop: the CLI never read it.
   @override
-  void settleUnaccepted() {}
+  void settleUnaccepted() => entry.settleReach(reached: false);
 
   @override
-  void settleError({required Object error, required StackTrace stack}) {}
+  void settleError({required Object error, required StackTrace stack}) => entry.settleReach(reached: true);
 }
 
 /// The blocking initial turn: acceptance completes only at dispatch.

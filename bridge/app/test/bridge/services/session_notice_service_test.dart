@@ -67,6 +67,98 @@ void main() {
     );
   });
 
+  // Claude takes a notice into the running turn, where a Stop's interrupt
+  // (`cancel_queued`) can still drop it before the agent read it.
+  group("a notice the harness takes into the running turn", () {
+    test("that a Stop dropped unread goes out again at the idle, exactly once, recorded only then", () async {
+      sessions.quietness = SessionQuietness.working;
+      final reaches = Completer<bool>();
+      sessions.reaches.add(reaches.future);
+      var recorded = 0;
+      var done = false;
+      final delivery = service
+          .deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => _notice,
+            onSent: () async => recorded++,
+          )
+          .then((outcome) {
+            done = true;
+            return outcome;
+          });
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 0, reason: "the harness may still drop it");
+
+      reaches.complete(false);
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1), reason: "it waits for the idle the Stop ends with");
+      expect(recorded, 0);
+      expect(done, isFalse);
+
+      sessions.quietness = SessionQuietness.quiet;
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(2));
+      expect(recorded, 1);
+
+      events.idle(sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(2));
+    });
+
+    test("that the agent read is recorded once and never sent again", () async {
+      sessions.quietness = SessionQuietness.working;
+      final reaches = Completer<bool>();
+      sessions.reaches.add(reaches.future);
+      var recorded = 0;
+      final delivery = service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => _notice,
+        onSent: () async => recorded++,
+      );
+      await pumpEventQueue();
+      expect(recorded, 0);
+
+      reaches.complete(true);
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(recorded, 1);
+      events.idle(sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1));
+    });
+
+    test("holds later notices behind it, so a resend keeps the order they came in", () async {
+      sessions.quietness = SessionQuietness.working;
+      final reaches = Completer<bool>();
+      sessions.reaches.add(reaches.future);
+      Future<SessionNoticeOutcome> deliver(String summary) => service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => SessionNotice(summary: summary, guidance: "", reference: null, detail: null),
+        onSent: null,
+      );
+      final first = deliver("first");
+      await pumpEventQueue();
+      final second = deliver("second");
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1), reason: "the first one may still be dropped");
+
+      reaches.complete(false);
+      await pumpEventQueue();
+      sessions.quietness = SessionQuietness.quiet;
+      events.idle(sessionId: "s1");
+      expect(await first, SessionNoticeOutcome.sent);
+      expect(await second, SessionNoticeOutcome.sent);
+      expect(
+        [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary],
+        ["first", "first", "second"],
+      );
+    });
+  });
+
   // A harness that can neither send a Sesori prompt now nor take it into the
   // running turn defers it rather than queueing it or stopping the turn.
   group("a notice the harness defers", () {
@@ -737,6 +829,16 @@ final class _Sessions() implements SessionRepository {
 
   @override
   Future<SessionQuietness> getSessionQuietness({required String sessionId}) async => quietness;
+
+  /// What the harness answers for each next send about whether its agent read
+  /// it; a send past the list always reaches the agent.
+  final List<Future<bool>> reaches = [];
+
+  @override
+  Future<({Future<bool>? reachesAgent})> sesoriPromptReachesAgent({
+    required String sessionId,
+    required String promptId,
+  }) async => (reachesAgent: reaches.isEmpty ? null : reaches.removeAt(0));
 
   @override
   Future<SessionFamilyScope> resolveSessionFamily({

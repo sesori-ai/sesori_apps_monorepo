@@ -706,6 +706,13 @@ defaults and queued client sends coherent.
   opened a turn or a running turn absorbed it, and the CLI's non-user prefix
   never shows. The expanded body of a slash command Sesori sent stays hidden.
   A prompt the user typed is never marked.
+- On Claude Code, a Sesori prompt still steers into the running turn. When a Stop
+  comes before the agent read it (mid-tool, so the CLI still held it), the Stop's
+  interrupt drops it unread; the bridge then sends it again at the idle the Stop
+  ends with, exactly once, and an outbox (agent messages, one-off wake-ups) counts
+  it as sent only once the agent read it. Later notices to that session wait
+  behind it meanwhile and keep their order. A prompt the CLI reports still queued
+  is not sent again, and a user's own prompt a Stop drops stays dropped.
 - Pi slash commands are accepted by their correlated response or a matching
   extension dialog and remain in the request's sending state until then rather
   than exposing a cancellable bridge-queue entry. The bridge-synthesized

@@ -378,6 +378,12 @@ class FakeSessionRepository({
       (await _plugin.getQueuedPrompts(sessionId: sessionId)).toSharedQueuedPrompts();
 
   @override
+  Future<({Future<bool>? reachesAgent})> sesoriPromptReachesAgent({
+    required String sessionId,
+    required String promptId,
+  }) async => (reachesAgent: _plugin.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId));
+
+  @override
   Future<SideQuestionAskResult> askSideQuestion({
     required String sessionId,
     required String question,

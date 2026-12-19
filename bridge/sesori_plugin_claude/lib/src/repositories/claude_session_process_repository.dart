@@ -37,6 +37,11 @@ final class const ClaudeTurnDispatch({
   /// and its transcript record, a slash command's envelope included.
   required final String messageId,
   required final Future<ClaudeTurnOutcome> outcome,
+
+  /// False once an interrupt cancelled the frame while the CLI held it for
+  /// a running turn (`cancel_queued`), so the agent never read it; true once
+  /// the CLI read it or its turn ended any other way.
+  required final Future<bool> reachesAgent,
 });
 
 sealed class const ClaudeSessionProcessEvent({required final String sessionId});
@@ -71,6 +76,21 @@ final class _PendingTurn({
   bool started = started;
   bool replayObserved = replayContent == null;
   bool settled = false;
+
+  /// See [ClaudeTurnDispatch.reachesAgent].
+  final Completer<bool> reachesAgent = Completer<bool>();
+
+  void settleReach({required bool reached}) {
+    if (!reachesAgent.isCompleted) reachesAgent.complete(reached);
+  }
+
+  /// Settles the turn. While an interrupt is out, whether it cancelled this
+  /// frame is left to its answer, which can arrive after the turn's end.
+  void settle({required ClaudeTurnOutcome outcome, required bool interrupting}) {
+    settled = true;
+    if (!this.outcome.isCompleted) this.outcome.complete(outcome);
+    if (!interrupting) settleReach(reached: true);
+  }
 }
 
 final class _ResidentProcess({
@@ -543,7 +563,12 @@ final class ClaudeSessionProcessRepository({
       started: !turnWasActive && process.pendingTurns.every((pending) => pending.settled),
     );
     process.pendingTurns.addLast(pending);
-    if (pending.started) process.turnActive = true;
+    // A frame that starts a turn is read at once; one written into a running
+    // turn waits for it, where an interrupt can still cancel it.
+    if (pending.started) {
+      process.turnActive = true;
+      pending.settleReach(reached: true);
+    }
     try {
       process.client.sendUserMessage(content: content, uuid: pending.messageId, isSynthetic: isSynthetic);
     } on Object {
@@ -568,6 +593,7 @@ final class ClaudeSessionProcessRepository({
     return ClaudeTurnDispatch(
       messageId: pending.messageId,
       outcome: pending.outcome.future,
+      reachesAgent: pending.reachesAgent.future,
     );
   }
 
@@ -667,7 +693,22 @@ final class ClaudeSessionProcessRepository({
     final process = _resident[sessionId];
     if (process == null) return;
     process.interrupted = true;
-    await process.client.sendControlRequest(subtype: "interrupt", params: const {"cancel_queued": true});
+    final waiting = [
+      for (final pending in process.pendingTurns)
+        if (!pending.reachesAgent.isCompleted) pending,
+    ];
+    // Null while unanswered: a failed interrupt ends in the teardown, which
+    // drops every frame the CLI had not read yet.
+    Set<String>? cancelled;
+    try {
+      cancelled = (await process.client.interrupt()).cancelled?.toSet() ?? const {};
+    } finally {
+      // A frame the CLI still holds (`still_queued`) is read after the
+      // interrupted turn.
+      for (final pending in waiting) {
+        pending.settleReach(reached: cancelled != null && !cancelled.contains(pending.messageId));
+      }
+    }
     if (!awaitTurnEnd) return;
     final running = [
       for (final pending in process.pendingTurns)
@@ -834,8 +875,12 @@ final class ClaudeSessionProcessRepository({
           ),
         );
       }
-      if (message case ClaudeUserMessage(parentToolUseId: null, :final uuid?) when process.earlyEchoIds.remove(uuid)) {
-        return;
+      if (message case ClaudeUserMessage(parentToolUseId: null, :final uuid?)) {
+        // The CLI echoes a frame once it read it (`--replay-user-messages`).
+        for (final pending in process.pendingTurns) {
+          if (pending.messageId == uuid) pending.settleReach(reached: true);
+        }
+        if (process.earlyEchoIds.remove(uuid)) return;
       }
       final promptId = _trackTurnMessage(process: process, message: message);
       if (!_events.isClosed) {
@@ -981,8 +1026,7 @@ final class ClaudeSessionProcessRepository({
               (!pending.replayObserved || process.earlyEchoIds.contains(pending.messageId))) {
             break;
           }
-          pending.settled = true;
-          if (!pending.outcome.isCompleted) pending.outcome.complete(outcome);
+          pending.settle(outcome: outcome, interrupting: process.interrupted);
         }
         _removeSettledReplays(process: process);
         process.turnActive = false;
@@ -1013,8 +1057,7 @@ final class ClaudeSessionProcessRepository({
 
   void _settlePendingTurns({required _ResidentProcess process, required ClaudeTurnOutcome outcome}) {
     for (final pending in process.pendingTurns) {
-      pending.settled = true;
-      if (!pending.outcome.isCompleted) pending.outcome.complete(outcome);
+      pending.settle(outcome: outcome, interrupting: process.interrupted);
     }
     process.pendingTurns.clear();
     process.turnActive = false;
