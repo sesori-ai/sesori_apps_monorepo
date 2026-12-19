@@ -947,6 +947,7 @@ class Orchestrator({
       transcripts: transcriptRepository,
       markdown: const SessionTranscriptMarkdownBuilder(),
       plugins: _pluginLifecycleService,
+      mutations: sessionMutationDispatcher,
       clock: clock,
       summaryTimeout: const Duration(minutes: 15),
       settleTimeout: const Duration(seconds: 10),
@@ -1038,6 +1039,7 @@ class Orchestrator({
       plugins: _pluginLifecycleService,
       tasks: scheduledTaskRepository,
       agents: _sesoriAgents,
+      mutations: sessionMutationDispatcher,
     );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,

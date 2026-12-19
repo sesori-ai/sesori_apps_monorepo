@@ -8,7 +8,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSseQuestionReplied,
         BridgeSseSessionIdle,
         Log,
-        PluginBusyPromptHandling;
+        PluginBusyPromptHandling,
+        PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
@@ -22,6 +23,7 @@ import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
 import "plugin_lifecycle_service.dart";
 import "session_event_dispatcher.dart";
+import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_service.dart";
 
@@ -44,6 +46,7 @@ class const SessionNoticeService({
   required final PluginLifecycleService _plugins,
   required final ScheduledTaskRepository _tasks,
   required final SesoriAgentRepository _agents,
+  required final SessionMutationDispatcher _mutations,
 }) {
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
   /// allows, skipping an archived or deleted session. Completes once it is
@@ -89,6 +92,7 @@ class const SessionNoticeService({
     // Never throws: callers fire and forget it, so an error here would end
     // the bridge.
     StreamSubscription<NormalizedSourcedBridgeEvent>? subscription;
+    StreamSubscription<LocalSessionMutation>? removals;
     try {
       if (await _promptableSession(sessionId: sessionId) == null) {
         Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
@@ -114,6 +118,17 @@ class const SessionNoticeService({
           idle.completeError(StateError("the bridge is shutting down"));
         },
       );
+      // A deleted or archived session never goes idle again: the next
+      // attempt finds it gone and skips the notice.
+      removals = _mutations.mutations.listen((mutation) {
+        switch (mutation) {
+          case SessionDeleted(:final session) || SessionArchived(:final session) when session.id == sessionId:
+            if (!idle.isCompleted) idle.complete();
+            if (!answered.isCompleted) answered.complete();
+          case _:
+            break;
+        }
+      });
       final afterTurn = switch (timing) {
         SessionNoticeTiming.afterTurn => true,
         SessionNoticeTiming.derived => (await _tasks.marksOfSessions(sessionIds: {sessionId})).containsKey(sessionId),
@@ -156,6 +171,7 @@ class const SessionNoticeService({
       return SessionNoticeOutcome.dropped;
     } finally {
       await subscription?.cancel();
+      await removals?.cancel();
     }
   }
 
@@ -202,23 +218,30 @@ class const SessionNoticeService({
       reference: notice.reference,
       frame: notice.detail?.toFrame(),
     );
-    await _prompts.sendWithDefaults(
-      sessionId: sessionId,
-      defaults: session.promptDefaults,
-      send: (settings) => _prompts.sendPromptAlreadyReserved(
+    try {
+      await _prompts.sendWithDefaults(
         sessionId: sessionId,
-        promptId: SessionPromptService.generatePromptId(),
-        parts: [PromptPart.text(text: text)],
-        variant: settings.variant,
-        fastMode: settings.fastMode,
-        agent: settings.agent,
-        model: settings.model,
-        command: null,
-        commandSource: null,
-        mark: PromptStampNotice(detail: notice.detail),
-        runContext: null,
-      ),
-    );
+        defaults: session.promptDefaults,
+        send: (settings) => _prompts.sendPromptAlreadyReserved(
+          sessionId: sessionId,
+          promptId: SessionPromptService.generatePromptId(),
+          parts: [PromptPart.text(text: text)],
+          variant: settings.variant,
+          fastMode: settings.fastMode,
+          agent: settings.agent,
+          model: settings.model,
+          command: null,
+          commandSource: null,
+          mark: PromptStampNotice(detail: notice.detail),
+          runContext: null,
+        ),
+      );
+    } on PluginPromptDeferredException {
+      // The harness could neither send it now nor take it into the running
+      // turn, and kept nothing: it waits here for the idle, unrecorded.
+      Log.i("Session $sessionId's harness deferred a notice until its turn ends");
+      return const _Waiting(atMost: null);
+    }
     if (onSent != null) {
       try {
         await onSent();

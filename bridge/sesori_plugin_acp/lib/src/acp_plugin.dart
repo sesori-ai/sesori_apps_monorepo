@@ -348,13 +348,14 @@ abstract class AcpPlugin({
   /// prompt turn without a cancel. Read as each follow-up arrives, so a
   /// harness may derive it from the current [initializeResult]. ACP v1 has no
   /// standard steering operation, so the base uses stop-and-send for the
-  /// user's prompts and queues Sesori's until the turn ends.
+  /// user's prompts and defers Sesori's ([PluginPromptDeferredException]).
   bool get supportsActiveTurnSteering => false;
 
   /// Delivers [prompt] (ACP content blocks) into [sessionId]'s running prompt
   /// turn. Called only while [supportsActiveTurnSteering] is true and a prompt
   /// turn on [sessionId] is in flight. A thrown error is logged and the
-  /// follow-up goes back to the queue as if the harness could not steer.
+  /// follow-up is settled as if the harness could not steer: the user's stops
+  /// the turn, Sesori's is deferred.
   Future<AcpSteeringOutcome> steerActiveTurn({
     required AcpStdioClient client,
     required String sessionId,
@@ -1325,12 +1326,24 @@ abstract class AcpPlugin({
     );
     final steeringClient = _steeringClientFor(sessionId: sessionId, followUp: turn);
     if (steeringClient == null) {
-      _enqueueTurn(sessionId: sessionId, turn: turn);
-      _makeRoomForQueuedPrompt(sessionId: sessionId, origin: origin);
+      switch (origin) {
+        // The user's prompt is answered now: it stops the running turn and
+        // goes out first.
+        case PluginPromptOrigin.user:
+          _enqueueTurn(sessionId: sessionId, turn: turn);
+          _cancelActiveTurnForQueuedInput(sessionId: sessionId);
+        // Sesori's never stops the agent's work nor waits in this queue,
+        // which a stop or a restart would empty: its sender sends it again at
+        // the next idle.
+        case PluginPromptOrigin.sesori when _isSessionWorking(sessionId: sessionId):
+          throw const PluginPromptDeferredException(operation: "sendPrompt");
+        case PluginPromptOrigin.sesori:
+          _enqueueTurn(sessionId: sessionId, turn: turn);
+      }
       return;
     }
-    // The follow-up still joins the chain: an input the agent does not admit
-    // then dispatches after the running turn, and accounting stays busy
+    // The follow-up still joins the chain: a user's input the agent does not
+    // admit then dispatches after the running turn, and accounting stays busy
     // throughout. Its link waits for the attempt before it may dispatch; the
     // link starts asynchronously, so assigning the attempt after enqueueing
     // is always seen. Slash commands are never steered: the agent runs them
@@ -1341,7 +1354,7 @@ abstract class AcpPlugin({
     final queuedPrompt = turn.queuedPrompt;
     queuedPrompt.phase = _QueuedAcpPromptPhase.steering;
     final state = _enqueueTurn(sessionId: sessionId, turn: turn);
-    queuedPrompt.steeringAttempt = _steerFollowUp(
+    final attempt = queuedPrompt.steeringAttempt = _steerFollowUp(
       client: steeringClient,
       sessionId: sessionId,
       state: state,
@@ -1349,6 +1362,17 @@ abstract class AcpPlugin({
       predecessor: predecessor,
       origin: origin,
     );
+    switch (origin) {
+      case PluginPromptOrigin.user:
+        break;
+      // Accepted only once it is in the running turn; anything else left
+      // nothing behind (see [_settleUnsteeredFollowUp]).
+      case PluginPromptOrigin.sesori:
+        await attempt;
+        if (queuedPrompt.phase != _QueuedAcpPromptPhase.steered) {
+          throw const PluginPromptDeferredException(operation: "sendPrompt");
+        }
+    }
   }
 
   @override
@@ -1584,12 +1608,12 @@ abstract class AcpPlugin({
   }
 
   /// Hands a busy-session follow-up to the harness's native steering. An
-  /// admitted input is published as sent; one the agent does not admit goes
-  /// back to the queue and dispatches after the running turn; a failed request
-  /// returns it to the queue as [_makeRoomForQueuedPrompt] says. A follow-up behind an unresolved
-  /// [predecessor] attempt waits for it and steers only after the predecessor
-  /// was steered, so it can never overtake it. An abort during the attempt
-  /// discards the follow-up, as it does a prompt whose frame is still writing.
+  /// admitted input is published as sent; one the agent does not admit, or a
+  /// failed request, is settled by [_settleUnsteeredFollowUp]. A follow-up
+  /// behind an unresolved [predecessor] attempt waits for it and steers only
+  /// after the predecessor was steered, so it can never overtake it. An abort
+  /// during the attempt discards the follow-up, as it does a prompt whose
+  /// frame is still writing.
   Future<void> _steerFollowUp({
     required AcpStdioClient client,
     required String sessionId,
@@ -1605,8 +1629,28 @@ abstract class AcpPlugin({
       final predecessorAttempt = predecessor.steeringAttempt;
       if (predecessorAttempt != null) await predecessorAttempt;
       if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
-      if (predecessor.phase != _QueuedAcpPromptPhase.steered) {
-        return _returnUnsteeredFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+      switch (predecessor.phase) {
+        case _QueuedAcpPromptPhase.steered:
+          break;
+        // A dropped Sesori prompt stopped nothing, so the user's own still
+        // has to.
+        case _QueuedAcpPromptPhase.cancelled:
+          return _settleUnsteeredFollowUp(
+            sessionId: sessionId,
+            state: state,
+            queuedPrompt: queuedPrompt,
+            origin: origin,
+            stopTurn: true,
+          );
+        // Queued behind the turn, after stopping it if it was the user's.
+        case _QueuedAcpPromptPhase.queued || _QueuedAcpPromptPhase.steering || _QueuedAcpPromptPhase.writing:
+          return _settleUnsteeredFollowUp(
+            sessionId: sessionId,
+            state: state,
+            queuedPrompt: queuedPrompt,
+            origin: origin,
+            stopTurn: false,
+          );
       }
     }
     final AcpSteeringOutcome outcome;
@@ -1614,10 +1658,14 @@ abstract class AcpPlugin({
       outcome = await steerActiveTurn(client: client, sessionId: sessionId, prompt: turn.blocks);
     } on Object catch (error, stack) {
       if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
-      Log.w("[$id] steering a follow-up into $sessionId failed; queueing it instead", error, stack);
-      _returnUnsteeredFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
-      _makeRoomForQueuedPrompt(sessionId: sessionId, origin: origin);
-      return;
+      Log.w("[$id] steering a follow-up into $sessionId failed", error, stack);
+      return _settleUnsteeredFollowUp(
+        sessionId: sessionId,
+        state: state,
+        queuedPrompt: queuedPrompt,
+        origin: origin,
+        stopTurn: true,
+      );
     }
     if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
     switch (outcome) {
@@ -1628,8 +1676,14 @@ abstract class AcpPlugin({
           _publishSentPrompt(sessionId: sessionId, state: state, turn: turn);
         }
       case AcpSteeringOutcome.notAdmitted:
-        Log.d("[$id] follow-up for $sessionId was not admitted into a running turn; sending it next");
-        _returnUnsteeredFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+        Log.d("[$id] follow-up for $sessionId was not admitted into a running turn");
+        _settleUnsteeredFollowUp(
+          sessionId: sessionId,
+          state: state,
+          queuedPrompt: queuedPrompt,
+          origin: origin,
+          stopTurn: false,
+        );
     }
   }
 
@@ -1645,25 +1699,26 @@ abstract class AcpPlugin({
     }
   }
 
-  void _returnUnsteeredFollowUp({
+  /// A follow-up steering did not take. The user's goes back to the queue and
+  /// dispatches after the running turn, which [stopTurn] stops first so it is
+  /// answered now. Sesori's is dropped without stopping anything: its
+  /// [sendPrompt] defers it, and its sender sends it again at the next idle.
+  void _settleUnsteeredFollowUp({
     required String sessionId,
     required _SessionTurnState state,
     required _QueuedAcpPrompt queuedPrompt,
+    required PluginPromptOrigin origin,
+    required bool stopTurn,
   }) {
-    queuedPrompt.phase = _QueuedAcpPromptPhase.queued;
-    if (identical(_turnStates[sessionId], state)) _emitQueueUpdate(sessionId: sessionId, state: state);
-  }
-
-  /// A queued prompt the user typed stops the running turn so it is answered
-  /// now. One Sesori wrote (a notice, a wake-up) never cancels the agent's
-  /// work: plain ACP has no mid-turn input, so it waits in the queue and goes
-  /// out as the next prompt once the turn ends.
-  void _makeRoomForQueuedPrompt({required String sessionId, required PluginPromptOrigin origin}) {
+    final current = identical(_turnStates[sessionId], state);
     switch (origin) {
       case PluginPromptOrigin.user:
-        _cancelActiveTurnForQueuedInput(sessionId: sessionId);
+        queuedPrompt.phase = _QueuedAcpPromptPhase.queued;
+        if (current) _emitQueueUpdate(sessionId: sessionId, state: state);
+        if (current && stopTurn) _cancelActiveTurnForQueuedInput(sessionId: sessionId);
       case PluginPromptOrigin.sesori:
-        Log.d("[$id] a Sesori prompt for $sessionId waits for the running turn");
+        queuedPrompt.phase = _QueuedAcpPromptPhase.cancelled;
+        if (state.queue.remove(queuedPrompt) && current) _emitQueueUpdate(sessionId: sessionId, state: state);
     }
   }
 

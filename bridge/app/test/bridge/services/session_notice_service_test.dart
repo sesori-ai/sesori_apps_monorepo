@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
+
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
@@ -9,12 +11,13 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSsePermissionReplied, PluginBusyPromptHandling;
+    show BridgeSsePermissionReplied, PluginBusyPromptHandling, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -34,6 +37,7 @@ void main() {
   late _Plugins plugins;
   late _Tasks tasks;
   late RetiredSessionAgents agents;
+  late _Mutations mutations;
   late SessionNoticeService service;
 
   setUp(() {
@@ -43,6 +47,7 @@ void main() {
     plugins = _Plugins();
     tasks = _Tasks();
     agents = RetiredSessionAgents();
+    mutations = _Mutations();
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
@@ -53,7 +58,119 @@ void main() {
       plugins: plugins,
       tasks: tasks,
       agents: agents,
+      mutations: mutations,
     );
+  });
+
+  // A harness that can neither send a Sesori prompt now nor take it into the
+  // running turn defers it rather than queueing it or stopping the turn.
+  group("a notice the harness defers", () {
+    test("goes out at the idle a Stop ends the turn with, recorded only once really sent", () async {
+      prompts.deferrals = 1;
+      var recorded = 0;
+      var done = false;
+      final delivery = service
+          .deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => _notice,
+            onSent: () async => recorded++,
+          )
+          .then((outcome) {
+            done = true;
+            return outcome;
+          });
+      await pumpEventQueue();
+      expect(prompts.attempts, 1);
+      expect(prompts.sent, isEmpty);
+      expect(recorded, 0, reason: "a deferred notice is still the outbox's");
+      expect(done, isFalse);
+
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 1);
+    });
+
+    test("is left unrecorded at bridge shutdown, so the outbox sends it again after the restart", () async {
+      prompts.deferrals = 1;
+      var recorded = 0;
+      Future<SessionNoticeOutcome> deliver() => service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => _notice,
+        onSent: () async => recorded++,
+      );
+      final delivery = deliver();
+      await pumpEventQueue();
+
+      await events.close();
+      expect(await delivery, SessionNoticeOutcome.dropped);
+      expect(recorded, 0);
+
+      events = _Events();
+      final operations = SessionOperationDispatcher(sessionRepository: sessions);
+      addTearDown(operations.dispose);
+      service = SessionNoticeService(
+        sessions: sessions,
+        operations: operations,
+        prompts: prompts,
+        events: events,
+        plugins: plugins,
+        tasks: tasks,
+        agents: agents,
+        mutations: mutations,
+      );
+      expect(await deliver(), SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 1);
+    });
+
+    test("is dropped once its session is deleted while it waits", () async {
+      prompts.deferrals = 1;
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+
+      sessions.deleted = true;
+      mutations.deleted(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.skippedInactive);
+      expect(prompts.attempts, 1);
+      expect(prompts.sent, isEmpty);
+    });
+
+    test("costs nothing while its session stays busy for hours: no timer, no second try", () {
+      fakeAsync((async) {
+        // Built in the fake zone, so its lane and events run on the fake clock.
+        events = _Events();
+        mutations = _Mutations();
+        final operations = SessionOperationDispatcher(sessionRepository: sessions);
+        service = SessionNoticeService(
+          sessions: sessions,
+          operations: operations,
+          prompts: prompts,
+          events: events,
+          plugins: plugins,
+          tasks: tasks,
+          agents: agents,
+          mutations: mutations,
+        );
+        prompts.deferrals = 1;
+        var done = false;
+        unawaited(_derived(service: service, sessionId: "s1").then((_) => done = true));
+        async.elapse(Duration.zero);
+        expect(prompts.attempts, 1);
+
+        async.elapse(const Duration(hours: 6));
+        expect(prompts.attempts, 1, reason: "nothing polls the session");
+        expect(async.pendingTimers, isEmpty);
+        expect(done, isFalse);
+
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(1), reason: "the idle ends the wait");
+        operations.dispose();
+      });
+    });
   });
 
   test("a quiet session gets the notice at once, as a bridge notice prompt", () async {
@@ -465,6 +582,7 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 final class _Sessions() implements SessionRepository {
   SessionQuietness quietness = SessionQuietness.quiet;
   bool archived = false;
+  bool deleted = false;
   SessionPromptDefaults? promptDefaults;
 
   /// Thrown by every catalog read when set.
@@ -473,7 +591,7 @@ final class _Sessions() implements SessionRepository {
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async {
     if (catalogFailure case final failure?) throw failure;
-    return sessionId != "s1"
+    return sessionId != "s1" || deleted
         ? null
         : Session(
             id: sessionId,
@@ -515,6 +633,11 @@ final class _Prompts() implements SessionPromptService {
   /// Thrown by every send while set.
   Object? failure;
 
+  /// How many sends the harness defers next.
+  int deferrals = 0;
+
+  int attempts = 0;
+
   @override
   Future<void> sendWithDefaults({
     required String sessionId,
@@ -536,7 +659,12 @@ final class _Prompts() implements SessionPromptService {
     required BridgePromptMark? mark,
     required String? runContext,
   }) async {
+    attempts++;
     if (failure case final failure?) throw failure;
+    if (deferrals > 0) {
+      deferrals--;
+      throw const PluginPromptDeferredException(operation: "sendPrompt");
+    }
     sent.add((
       text: [
         for (final part in parts)
@@ -607,6 +735,40 @@ final class _Tasks() implements ScheduledTaskRepository {
     for (final sessionId in sessionIds.intersection(runSessionIds))
       sessionId: const SessionScheduledTaskMark(taskId: "task-1", name: "Nightly", kind: ScheduledTaskKind.recurring),
   };
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Mutations() implements SessionMutationDispatcher {
+  final StreamController<LocalSessionMutation> _controller = StreamController.broadcast(sync: true);
+
+  void deleted({required String sessionId}) => _controller.add(
+    LocalSessionMutation.deleted(
+      session: Session(
+        id: sessionId,
+        pluginId: "claude",
+        projectID: "/fixture",
+        directory: "/fixture",
+        parentID: null,
+        title: null,
+        time: const SessionTime(created: 1, updated: 2, archived: null),
+        promptDefaults: null,
+        branchName: null,
+        lastUserActivityAt: null,
+        autoContinuation: null,
+        approvalOverride: null,
+        pinOrder: null,
+        scheduledTask: null,
+        interruption: null,
+        forkedFrom: null,
+        accountId: null,
+      ),
+    ),
+  );
+
+  @override
+  Stream<LocalSessionMutation> get mutations => _controller.stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

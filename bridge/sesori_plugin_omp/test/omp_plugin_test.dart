@@ -114,9 +114,10 @@ void main() {
       String promptId,
       String text, {
       ({String providerID, String modelID})? model,
+      PluginPromptOrigin origin = PluginPromptOrigin.user,
     }) => plugin.sendPrompt(
       accountId: null,
-      origin: PluginPromptOrigin.user,
+      origin: origin,
       fastMode: false,
       promptId: promptId,
       sessionId: sessionId,
@@ -959,6 +960,144 @@ void main() {
       expect(await plugin.getQueuedPrompts(sessionId: session.id), isEmpty);
       expect(frames(AcpMethods.sessionPrompt), hasLength(1));
       expect(events.whereType<BridgeSseSessionIdle>().single.sessionID, session.id);
+    });
+
+    group("a Sesori notice", () {
+      Future<void> notice(String sessionId, String promptId) =>
+          sendFollowUp(sessionId, promptId, "[SESORI NOTICE] $promptId", origin: PluginPromptOrigin.sesori);
+
+      test("steered into the running turn is accepted only once OMP injected it", () async {
+        await connect(meta: steeringMeta);
+        final session = await create("session");
+        await sendFollowUp(session.id, "prompt-1", "keep searching");
+        final firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
+
+        var accepted = false;
+        final sent = notice(session.id, "notice-1").then((_) => accepted = true);
+        final steering = await waitForFrame(steeringMethod);
+        await settle();
+        expect(accepted, isFalse, reason: "not accepted before OMP took it");
+
+        respond(steering, {"outcome": "injected", "queue": "steering"});
+        await sent;
+        await settle();
+        expect(hasUserMessage("notice-1"), isTrue);
+        respond(firstPrompt, {"stopReason": "end_turn"});
+        await settle();
+        expect(frames(AcpMethods.sessionCancel), isEmpty);
+        expect(frames(AcpMethods.sessionPrompt), hasLength(1));
+      });
+
+      for (final (name, reply) in [
+        (
+          "a failed outcome",
+          <String, dynamic>{
+            "result": {"outcome": "failed", "reason": "image preprocessing failed"},
+          },
+        ),
+        (
+          "an RPC error",
+          <String, dynamic>{
+            "error": {"code": -32602, "message": "unknown session"},
+          },
+        ),
+        (
+          "a not-admitted outcome",
+          <String, dynamic>{
+            "result": {"outcome": "promptRequired", "queue": "steering"},
+          },
+        ),
+      ]) {
+        test("OMP does not steer ($name) is deferred: nothing queued, nothing cancelled", () async {
+          await connect(meta: steeringMeta);
+          final session = await create("session");
+          await sendFollowUp(session.id, "prompt-1", "keep searching");
+          final firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
+
+          final sent = notice(session.id, "notice-1");
+          final steering = await waitForFrame(steeringMethod);
+          fake.emit({"jsonrpc": "2.0", "id": steering["id"], ...reply});
+          await expectLater(sent, throwsA(isA<PluginPromptDeferredException>()));
+          await settle();
+          expect(frames(AcpMethods.sessionCancel), isEmpty);
+          expect(await plugin.getQueuedPrompts(sessionId: session.id), isEmpty);
+
+          respond(firstPrompt, {"stopReason": "end_turn"});
+          await settle();
+          expect(frames(AcpMethods.sessionPrompt), hasLength(1));
+          expect(hasUserMessage("notice-1"), isFalse);
+        });
+      }
+
+      test("without advertised steering is deferred and never cancels the turn", () async {
+        await connect();
+        final session = await create("session");
+        await sendFollowUp(session.id, "prompt-1", "keep searching");
+        await waitForFrame(AcpMethods.sessionPrompt);
+
+        await expectLater(notice(session.id, "notice-1"), throwsA(isA<PluginPromptDeferredException>()));
+        await settle();
+        expect(frames(AcpMethods.sessionCancel), isEmpty);
+        expect(await plugin.getQueuedPrompts(sessionId: session.id), isEmpty);
+      });
+
+      test("behind a queued user prompt is deferred so the user's prompt goes first", () async {
+        await connect();
+        final session = await create("session");
+        await sendFollowUp(session.id, "prompt-1", "keep searching");
+        await waitForFrame(AcpMethods.sessionPrompt);
+        await sendFollowUp(session.id, "prompt-2", "stop");
+
+        await expectLater(notice(session.id, "notice-1"), throwsA(isA<PluginPromptDeferredException>()));
+        expect((await plugin.getQueuedPrompts(sessionId: session.id)).map((prompt) => prompt.id), ["prompt-2"]);
+      });
+
+      test("stopped while it steers is deferred, not dropped", () async {
+        await connect(meta: steeringMeta);
+        final session = await create("session");
+        await sendFollowUp(session.id, "prompt-1", "keep searching");
+        final firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
+
+        final sent = notice(session.id, "notice-1");
+        final steering = await waitForFrame(steeringMethod);
+        await plugin.abortSession(
+          sessionId: session.id,
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        respond(steering, {"outcome": "injected", "queue": "steering"});
+        respond(firstPrompt, {"stopReason": "cancelled"});
+        await expectLater(sent, throwsA(isA<PluginPromptDeferredException>()));
+        expect(hasUserMessage("notice-1"), isFalse);
+      });
+
+      test("a user prompt sent while the notice's steering fails cancels the turn and goes first", () async {
+        await connect(meta: steeringMeta);
+        final session = await create("session");
+        await sendFollowUp(session.id, "prompt-1", "keep searching");
+        final firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
+
+        final sent = notice(session.id, "notice-1");
+        final steering = await waitForFrame(steeringMethod);
+        await sendFollowUp(session.id, "prompt-2", "stop that");
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": steering["id"],
+          "error": {"code": -32603, "message": "boom"},
+        });
+        await expectLater(sent, throwsA(isA<PluginPromptDeferredException>()));
+        final cancel = await waitForFrame(AcpMethods.sessionCancel);
+        expect(cancel["params"], {"sessionId": session.id});
+        expect((await plugin.getQueuedPrompts(sessionId: session.id)).map((prompt) => prompt.id), ["prompt-2"]);
+
+        respond(firstPrompt, {"stopReason": "cancelled"});
+        final replacement = await waitForFrame(AcpMethods.sessionPrompt, count: 2);
+        expect((replacement["params"] as Map)["prompt"], [
+          {"type": "text", "text": "stop that"},
+        ]);
+        respond(replacement, {"stopReason": "end_turn"});
+      });
     });
 
     test("the running turn's reply to a steered follow-up opens a new assistant message", () async {

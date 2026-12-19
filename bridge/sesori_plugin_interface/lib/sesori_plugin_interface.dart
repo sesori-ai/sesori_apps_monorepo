@@ -83,6 +83,7 @@ export "src/plugin_api_exception.dart";
 export "src/plugin_branch_point_unavailable_exception.dart";
 export "src/plugin_operation_exception.dart";
 export "src/plugin_permission_reply.dart";
+export "src/plugin_prompt_deferred_exception.dart";
 export "src/plugin_refusal_exception.dart";
 export "src/plugin_session_history_busy_exception.dart";
 export "src/plugin_session_open_elsewhere_exception.dart";

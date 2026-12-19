@@ -22,12 +22,14 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSessionNotice;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginBusyPromptHandling;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show PluginBusyPromptHandling, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -62,6 +64,7 @@ void main() {
       plugins: _Plugins(),
       tasks: _Tasks(),
       agents: agents,
+      mutations: _Mutations(),
     );
     return SesoriMessageService(
       agents: agents,
@@ -270,6 +273,32 @@ void main() {
     await messages.resumePending(agentId: null);
     expect(prompts.sent, hasLength(1));
   });
+
+  test("a message a steering harness defers stays unsent through a restart and arrives once at the idle", () async {
+    await setUpProfile(sesoriPlugin: _steering, coderPlugin: _steering);
+    sessions.quietness["coder"] = SessionQuietness.working;
+    prompts.deferring.add("coder");
+    await messageCoder(text: "Fix the login bug.");
+    expect(prompts.attempts, 1);
+    expect(prompts.sent, isEmpty);
+    expect((await conversation()).single.sentAt, isNull);
+
+    await events.close();
+    await pumpEventQueue();
+    events = _Events();
+    messages = buildService();
+    final resumed = messages.resumePending(agentId: null);
+    await pumpEventQueue();
+    expect(prompts.attempts, 2, reason: "the restarted bridge tries the unsent message again");
+    expect(prompts.sent, isEmpty);
+
+    // The user stops the turn; the idle it ends with lets the message out.
+    prompts.deferring.clear();
+    await endTurn(sessionId: "coder");
+    await resumed;
+    expect(prompts.sent.single.sessionId, "coder");
+    expect((await conversation()).single.sentAt, isNotNull);
+  });
 }
 
 const _steering = "fake-steer";
@@ -320,6 +349,11 @@ final class _Sessions() implements SessionRepository {
 final class _Prompts() implements SessionPromptService {
   final List<({String sessionId, String text, BridgePromptMark? mark})> sent = [];
 
+  /// Sessions whose harness defers every send: it can neither send now nor
+  /// steer into the running turn.
+  final Set<String> deferring = {};
+  int attempts = 0;
+
   @override
   Future<void> sendWithDefaults({
     required String sessionId,
@@ -341,6 +375,8 @@ final class _Prompts() implements SessionPromptService {
     required BridgePromptMark? mark,
     required String? runContext,
   }) async {
+    attempts++;
+    if (deferring.contains(sessionId)) throw const PluginPromptDeferredException(operation: "sendPrompt");
     sent.add((
       sessionId: sessionId,
       text: [
@@ -392,6 +428,14 @@ final class _Plugins() implements PluginLifecycleService {
 final class _Tasks() implements ScheduledTaskRepository {
   @override
   Future<Map<String, SessionScheduledTaskMark>> marksOfSessions({required Set<String> sessionIds}) async => {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Mutations() implements SessionMutationDispatcher {
+  @override
+  Stream<LocalSessionMutation> get mutations => const Stream.empty();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

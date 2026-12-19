@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/services/chat_history_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
@@ -30,6 +31,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         Log,
         LogLevel,
         PluginOperationException,
+        PluginPromptDeferredException,
         PluginRefusalException,
         PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
@@ -51,6 +53,7 @@ void main() {
   late _History history;
   late _Transcripts transcripts;
   late _Questions questions;
+  late _Mutations mutations;
   late SessionOperationDispatcher operations;
   late SessionSendService service;
 
@@ -67,6 +70,7 @@ void main() {
     transcripts: transcripts,
     markdown: const SessionTranscriptMarkdownBuilder(),
     plugins: const _Plugins(),
+    mutations: mutations,
     clock: Clock.fixed(DateTime.utc(2026, 11, 15, 12)),
     summaryTimeout: summaryTimeout,
     settleTimeout: const Duration(milliseconds: 20),
@@ -80,6 +84,7 @@ void main() {
     history = _History();
     transcripts = _Transcripts();
     questions = _Questions();
+    mutations = _Mutations();
     operations = SessionOperationDispatcher(sessionRepository: sessions);
     service = buildService(summaryTimeout: const Duration(minutes: 15));
     history.messages = [
@@ -895,6 +900,55 @@ void main() {
     expect(transcripts.deleted, [transcripts.pathFor(transcripts.saved.single)]);
   });
 
+  // A busy target whose harness can neither take the handoff now nor into its
+  // running turn defers it; the send never stops the target's work.
+  group("a target that defers the handoff while its turn runs", () {
+    /// Starts a send whose handoff the target defers once; returns the send.
+    Future<({Future<void> sending})> deferredSend() async {
+      finishSummaryTurn();
+      prompts.targetDeferrals = 1;
+      final sending = send();
+      await pumpEventQueue();
+      expect(prompts.targetAttempts, 1);
+      expect(prompts.sends.where((send) => send.sessionId == _target), isEmpty);
+      return (sending: sending);
+    }
+
+    test("gets it after its turn, without being stopped", () async {
+      var done = false;
+      final sending = (await deferredSend()).sending.then((_) => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse, reason: "the send waits for the target's turn to end");
+
+      events.add(const NormalizedStatusEvent(sessionId: _target, status: SessionStatus.idle()));
+      await sending;
+      expect(prompts.sends.where((send) => send.sessionId == _target), hasLength(1));
+      expect(transcripts.deleted, isEmpty);
+    });
+
+    test("deleted while it waits is reported as archived and keeps no transcript", () async {
+      final (:sending) = await deferredSend();
+      await pumpEventQueue();
+
+      mutations.deleted(
+        session: _session(id: _target, pluginId: "claude", title: "Target title", promptDefaults: null),
+      );
+      expect(await refusalOf(sending), SendToSessionErrorCode.targetArchived);
+      expect(prompts.targetAttempts, 1);
+      expect(transcripts.deleted, [transcripts.pathFor(transcripts.saved.single)]);
+    });
+
+    test("ends at bridge shutdown without prompting it", () async {
+      final (:sending) = await deferredSend();
+      await pumpEventQueue();
+
+      service.beginShutdown();
+      expect(await refusalOf(sending), SendToSessionErrorCode.targetRefused);
+      expect(prompts.targetAttempts, 1);
+      expect(transcripts.deleted, [transcripts.pathFor(transcripts.saved.single)]);
+    });
+  });
+
   test("a target failure that may follow its acceptance keeps the transcript", () async {
     finishSummaryTurn();
     prompts.targetFailure = StateError("target down");
@@ -1132,6 +1186,10 @@ final class _Prompts() implements SessionPromptService {
   Object? summaryFailure;
   Object? targetFailure;
 
+  /// How many target sends the harness defers next.
+  int targetDeferrals = 0;
+  int targetAttempts = 0;
+
   /// Runs after the source accepts the summary request, with its prompt id.
   void Function(String promptId)? onSummaryAccepted;
 
@@ -1186,7 +1244,12 @@ final class _Prompts() implements SessionPromptService {
     required CommandSource? commandSource,
     required BridgePromptMark? mark,
   }) async {
+    targetAttempts++;
     if (targetFailure case final failure?) throw failure;
+    if (targetDeferrals > 0) {
+      targetDeferrals--;
+      throw const PluginPromptDeferredException(operation: "sendPrompt");
+    }
     sends.add(
       _record(
         sessionId: sessionId,
@@ -1377,6 +1440,18 @@ final class const _Plugins() implements PluginLifecycleService {
       failureReason: null,
     ),
   ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Mutations() implements SessionMutationDispatcher {
+  final StreamController<LocalSessionMutation> _controller = StreamController.broadcast(sync: true);
+
+  void deleted({required Session session}) => _controller.add(LocalSessionMutation.deleted(session: session));
+
+  @override
+  Stream<LocalSessionMutation> get mutations => _controller.stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
