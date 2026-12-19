@@ -66,7 +66,7 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
     with a filled button, is "Best experience: Claude Code or Codex" with Set up. The right column holds OpenCode
     ("Free models, no account needed.", Set up ›; a Free tag where the column is wide) and "Other options" with the
     marks of up to four more tools and "N more AI tools". Under them: "Anything you pick installs on ‹computer› from
-    here."
+    here." When there are no other tools to list, the "Other options" card is hidden.
   - Installed but signed out (Claude Code or Codex first, never OpenCode, which keeps its card): the left card turns
     into that tool, labelled Found, "Installed. Sign in to start." and Sign in; the other best tool joins Other
     options.
