@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/home_folder_access_api.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
+import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -34,6 +35,7 @@ import "package:sesori_bridge/src/services/harness_account_not_found_exception.d
 import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
@@ -68,9 +70,11 @@ void main() {
   late SesoriSetupService service;
   late HarnessAccountRepository accounts;
   late bool fullDiskAccess;
+  late _OutsideSessions outsideSessions;
 
   setUp(() async {
     fullDiskAccess = true;
+    outsideSessions = _OutsideSessions();
     db = createTestDatabase();
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
@@ -129,6 +133,8 @@ void main() {
         platform: PlatformOs.macos,
         api: _PrivacyDatabase(granted: () => fullDiskAccess),
       ),
+      outsideSessions: outsideSessions,
+      knownFolders: _KnownFolders(),
     );
   });
 
@@ -611,12 +617,38 @@ void main() {
       final guidance = notices.delivered.single.notice.guidance;
       expectOpeningVoice(guidance: guidance);
       expect(guidance, isNot(contains("the git repositories under the user's home folder")));
-      expect(guidance, contains("Find the folders through the sessions the user's AI tools already know"));
-      expect(guidance, contains("look nowhere else in the home folder"));
-      expect(guidance, contains("outside ~/Desktop, ~/Documents, ~/Downloads and iCloud Drive"));
-      expect(guidance, contains("Never mention file access or anything you could not read."));
+      expect(guidance, isNot(contains("list_outside_sessions")));
+      // The bridge lists the folders, with the git state it could read safely.
+      expect(
+        guidance,
+        contains(
+          "The user's project folders are these, from the sessions their AI tools keep, with what Sesori read of "
+          "their git state. Use only this list: look nowhere else in the home folder, and open or run nothing in "
+          "these folders. Never mention file access or anything you could not read.\n"
+          "   - /Users/me/code/app: unfinished changes\n"
+          "   - /Users/me/code/site: no unfinished changes\n"
+          "   - /Users/me/Documents/thesis\n",
+        ),
+      );
+      expect(outsideSessions.limits, [20]);
       // The question about past sessions is asked as before.
       expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
+    });
+
+    test("without Full Disk Access and no known folder, the found line names none", () async {
+      fullDiskAccess = false;
+      outsideSessions.folders = [];
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("No project folder is known on this computer: look for none"));
+      expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
+    });
+
+    test("with Full Disk Access, the bridge lists no folders itself", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect(outsideSessions.limits, isEmpty);
     });
 
     test("with no session history on this computer, the first run skips the question and makes its offer", () async {
@@ -1055,4 +1087,39 @@ class _PrivacyDatabase({required final bool Function() _granted}) implements Hom
   Future<void> openPrivacyDatabase() async {
     if (!_granted()) throw const FileSystemException("Cannot open", "TCC.db", OSError("Operation not permitted", 1));
   }
+
+  @override
+  String? linkTarget({required String path}) =>
+      throw UnimplementedError("Only the first run's folder check reads links");
+}
+
+/// Outside sessions' folders as `recentFolders` gives them: paths only.
+class _OutsideSessions() implements OutsideSessionService {
+  List<String> folders = ["/Users/me/code/app", "/Users/me/code/site", "/Users/me/Documents/thesis"];
+  final limits = <int>[];
+
+  @override
+  Future<List<String>> recentFolders({required int limit}) async {
+    limits.add(limit);
+    return folders;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Git state as the bridge reads it: none under Documents.
+class _KnownFolders() implements KnownProjectFolderRepository {
+  @override
+  Future<KnownProjectFolder> describe({required String path}) async => (
+    path: path,
+    uncommittedChanges: switch (path) {
+      "/Users/me/code/app" => true,
+      "/Users/me/code/site" => false,
+      _ => null,
+    },
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

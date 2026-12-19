@@ -145,6 +145,35 @@ class OutsideSessionService({
     return OutsideSessionList(sessions: sessions, importStillRunning: importStillRunning);
   }
 
+  /// The folders of the newest outside sessions, each once, at most [limit],
+  /// after every harness imported for at most [rescanWait]. Only the folders:
+  /// a session's title can hold its first prompt, which the user has not
+  /// agreed to share before the first run's past-sessions question.
+  Future<List<String>> recentFolders({required int limit}) async {
+    await _rescannedWithinWait();
+    final folders = <String>{};
+    SessionPageCursor? cursor;
+    do {
+      final page = await _sessions.getSessionPage(
+        mode: SessionPageMode.active,
+        pinnedFirst: false,
+        projectId: null,
+        query: null,
+        filter: SessionPageFilter.all,
+        cursor: cursor,
+        limit: _pageSize,
+        recurringTaskIds: const {},
+      );
+      for (final session in page.items) {
+        if (folders.length == limit) break;
+        if (_agents.isPivotSession(sessionId: session.id)) continue;
+        folders.add(session.directory);
+      }
+      cursor = page.nextCursor;
+    } while (cursor != null && folders.length < limit);
+    return folders.toList();
+  }
+
   /// The stored session [sessionId] when it is one [list] can list: in the
   /// catalog, a root, not archived and not an orchestrator's or an agent's.
   Future<StoredSession> requireOutsideSession({required String sessionId}) async {

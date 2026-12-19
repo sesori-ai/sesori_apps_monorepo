@@ -64,6 +64,27 @@ class GitCliApi({
     throw ProcessException("git", arguments, result.stderr.toString(), result.exitCode);
   }
 
+  /// Whether the work tree at [projectPath] has changes not yet committed;
+  /// null when it is no git work tree or git fails. Takes no optional lock,
+  /// so it never blocks a git command of the user's.
+  Future<bool?> hasUncommittedChanges({required String projectPath}) async {
+    final ProcessResult result;
+    try {
+      result = await _processRunner.run(
+        executable: "git",
+        arguments: const ["status", "--porcelain"],
+        workingDirectory: projectPath,
+        environment: const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"},
+      );
+    } on ProcessException catch (error, stackTrace) {
+      // A folder that is gone fails to start git at all.
+      Log.w("Could not read git state of $projectPath", error, stackTrace);
+      return null;
+    }
+    if (result.exitCode != 0) return null;
+    return result.stdout.toString().trim().isNotEmpty;
+  }
+
   /// Initializes a new git repository at [path]. Returns `true` on success.
   Future<bool> initRepository({required String path}) async {
     final result = await _processRunner.run(

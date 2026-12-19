@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_handoff_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
+import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
@@ -139,6 +140,7 @@ void main() {
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
   late _RecordingImports imports;
+  late OutsideSessionService outsideSessions;
   late _RecordingApprovals approvals;
   late _Duties duties;
   late _WakeUpAdoption wakeUpAdoption;
@@ -255,7 +257,7 @@ void main() {
     );
     // A project folder reached through a link whose name differs from its target's.
     final filesystemApi = FakeFilesystemApi(links: {"/dev/alias": "/dev/real"});
-    final outsideSessions = OutsideSessionService(
+    outsideSessions = OutsideSessionService(
       sessions: sessions,
       projects: singlePluginProjectRepository(
         projectsDao: db.projectsDao,
@@ -368,6 +370,12 @@ void main() {
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
         homeAccess: HomeFolderAccessRepository(platform: PlatformOs.linux, api: const HomeFolderAccessApi()),
+        outsideSessions: outsideSessions,
+        knownFolders: KnownProjectFolderRepository(
+          homePath: "/home/user",
+          api: const HomeFolderAccessApi(),
+          git: FakeGitCliApi(),
+        ),
       ),
       sessionCreation: creation,
       sessions: sessions,
@@ -3286,6 +3294,33 @@ void main() {
       expect(listed, isNot(contains("session_id: $pivot)")));
     }
     expect(imports.rescans, 0);
+  });
+
+  test("the first run's known folders are the outside sessions' folders only, never their titles", () async {
+    await createAgent(name: "SEO");
+    await insertTestSessionInDirectory(
+      db: db,
+      sessionId: "titled",
+      pluginId: "fake",
+      projectId: "/work/app",
+      directory: "/work/app",
+    );
+    // A transcript title can be the first words of a past prompt.
+    await db.sessionDao.setTitle(
+      sessionId: "titled",
+      title: "Rewrite the payroll export for Acme",
+      updatedAt: 5,
+      projectionUpdatedAt: 5,
+    );
+
+    final folders = await outsideSessions.recentFolders(limit: 20);
+
+    expect(folders, containsAll(["/work/app", "/repo"]));
+    expect(folders.toSet().length, folders.length);
+    expect(folders.join("\n"), isNot(contains("payroll")));
+    // Sesori's own sessions are not the user's projects.
+    expect(folders, isNot(contains(anyOf(["/orchestrators", "/agents"]))));
+    expect(imports.rescans, 1);
   });
 
   test("list_outside_sessions narrows by harness and folder", () async {

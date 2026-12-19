@@ -118,6 +118,7 @@ import "repositories/harness_handoff_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/home_folder_access_repository.dart";
 import "repositories/inbox_relay_repository.dart";
+import "repositories/known_project_folder_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
@@ -1242,6 +1243,13 @@ class Orchestrator({
         notices: sessionNoticeService,
       ),
     );
+    final outsideSessionService = OutsideSessionService(
+      sessions: sessionRepository,
+      projects: projectRepository,
+      agents: _sesoriAgents,
+      catalogImport: catalogImportService,
+      filesystem: filesystemRepository,
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
@@ -1258,6 +1266,12 @@ class Orchestrator({
       homeAccess: HomeFolderAccessRepository(
         platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
         api: const HomeFolderAccessApi(),
+      ),
+      outsideSessions: outsideSessionService,
+      knownFolders: KnownProjectFolderRepository(
+        homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
+        api: const HomeFolderAccessApi(),
+        git: gitCliApi,
       ),
     );
     final sesoriMessageHolds = SesoriMessageHoldTracker();
@@ -1414,13 +1428,6 @@ class Orchestrator({
       ]),
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
-    );
-    final outsideSessionService = OutsideSessionService(
-      sessions: sessionRepository,
-      projects: projectRepository,
-      agents: _sesoriAgents,
-      catalogImport: catalogImportService,
-      filesystem: filesystemRepository,
     );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,

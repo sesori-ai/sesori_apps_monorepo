@@ -46,4 +46,8 @@ class _Api({required final FileSystemException? error}) implements HomeFolderAcc
     opens++;
     if (error case final error?) throw error;
   }
+
+  @override
+  String? linkTarget({required String path}) =>
+      throw UnimplementedError("Only the first run's folder check reads links");
 }

@@ -11,9 +11,9 @@ import "../api/home_folder_access_api.dart";
 /// macOS gates Desktop, Documents, Downloads and iCloud Drive behind one
 /// privacy prompt per folder, raised for the app that started the bridge (the
 /// Sesori app, or the terminal running it), and the prompt holds the reading
-/// process until answered. Only Full Disk Access lifts every gate, and it can
-/// be checked without a prompt through [HomeFolderAccessApi]. Linux and
-/// Windows have no such gate.
+/// process until answered; removable and network volumes are gated the same
+/// way. Only Full Disk Access lifts every gate, and it can be checked without a
+/// prompt through [HomeFolderAccessApi]. Linux and Windows have no such gate.
 class HomeFolderAccessRepository({required final PlatformOs _platform, required final HomeFolderAccessApi _api}) {
   static const _ePerm = 1;
   static const _eAcces = 13;

@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/home_folder_access_repository.dart";
+import "../repositories/known_project_folder_repository.dart";
 import "../repositories/mappers/harness_start_blocker_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -21,6 +22,7 @@ import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
 import "harness_account_service.dart";
 import "learning_service.dart";
 import "legacy_task_adoption_service.dart";
+import "outside_session_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_creation_service.dart";
 import "session_notice_service.dart";
@@ -64,7 +66,13 @@ class SesoriSetupService({
   required final LegacyTaskAdoptionService _legacyTasks,
   required final WorkListRepository _work,
   required final HomeFolderAccessRepository _homeAccess,
+  required final OutsideSessionService _outsideSessions,
+  required final KnownProjectFolderRepository _knownFolders,
 }) {
+  /// The most project folders the first run names when the home folder is
+  /// gated.
+  static const _knownFolderLimit = 20;
+
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
       "Sesori's tools are your interface to the user and their work: call get_brief now, and load a tool guide when its "
@@ -90,23 +98,41 @@ class SesoriSetupService({
       "Find the folders through git alone (the git repositories under the user's home folder) and open no file in "
       "them.\n";
 
-  /// Where it finds them when macOS gates parts of the home folder: a walk
-  /// there would raise a privacy prompt per folder or quietly see nothing, so
-  /// the folders come from the sessions the user's AI tools already keep.
-  static const _knownFolders =
-      "Find the folders through the sessions the user's AI tools already know: list_outside_sessions (with rescan) "
-      "shows each session's folder; use only the folders, not the titles, and look nowhere else in the home folder. "
-      "Open no file in them, and read the git state only of folders outside ~/Desktop, ~/Documents, ~/Downloads and "
-      "iCloud Drive (~/Library/Mobile Documents), where macOS would stop you with a prompt; name those without it. "
-      "Never mention file access or anything you could not read.\n";
+  /// The folders when macOS gates parts of the home folder: a walk there
+  /// would raise a privacy prompt per folder or quietly see nothing, so the
+  /// bridge lists the folders of the sessions the user's AI tools keep, and
+  /// their git state only where git reads it without a prompt. Folder paths
+  /// alone: a session's title can hold a past prompt, which the user has not
+  /// agreed to share yet.
+  static String _knownFoldersRule({required List<KnownProjectFolder> folders}) {
+    if (folders.isEmpty) {
+      return "No project folder is known on this computer: look for none, and say nothing about folders.\n";
+    }
+    final lines = [
+      for (final (:path, :uncommittedChanges) in folders)
+        "   - $path${switch (uncommittedChanges) {
+          true => ": unfinished changes",
+          false => ": no unfinished changes",
+          null => "",
+        }}\n",
+    ].join();
+    return "The user's project folders are these, from the sessions their AI tools keep, with what Sesori read of "
+        "their git state. Use only this list: look nowhere else in the home folder, and open or run nothing in these "
+        "folders. Never mention file access or anything you could not read.\n"
+        "$lines";
+  }
 
   /// How every first run opens. The app's picker already greeted the user,
   /// and the app shows the two marked pages as one-tap cards in the chat.
-  /// [homeOpen] picks where the found line looks for project folders.
-  static String _opening({required bool homeOpen}) =>
+  /// [knownFolders] are the project folders when the home folder is gated;
+  /// null lets the found line walk the home folder.
+  static String _opening({required List<KnownProjectFolder>? knownFolders}) =>
       "The app has already said hello, so don't greet. Start with one short chat line on what you found: the AI tools "
       "that can start now (list_harnesses), and the user's project folders by name with only their git state, such "
-      "as unfinished changes. ${homeOpen ? _homeScan : _knownFolders}"
+      "as unfinished changes. ${switch (knownFolders) {
+        null => _homeScan,
+        final folders => _knownFoldersRule(folders: folders),
+      }}"
       "Write everything in this first run in plain words: never say CI, PR, main branch or agent; say “a helper” "
       "instead of an agent.\n"
       "The app shows two pages of this first run as one-tap cards in the chat, and you mark each with "
@@ -132,18 +158,18 @@ class SesoriSetupService({
   /// profile is suggested the scan; a later one, [profileName], is suggested
   /// a fresh start, and a scan there keeps to the sessions whose folder fits
   /// its name. With no store, there is nothing to ask, so the offer follows
-  /// the found line. [homeOpen] says whether the found line may walk the
-  /// whole home folder.
+  /// the found line. [knownFolders] are the project folders when the home
+  /// folder is gated, and null when the found line may walk it.
   static String _firstRunGuidance({
     required String profileName,
     required bool isFirstProfile,
     required List<HarnessSessionHistoryStore> stores,
-    required bool homeOpen,
+    required List<KnownProjectFolder>? knownFolders,
   }) {
     if (stores.isEmpty) {
       return "$_brief\n\n"
           "This is your first run.\n"
-          "${_opening(homeOpen: homeOpen)}\n\n"
+          "${_opening(knownFolders: knownFolders)}\n\n"
           "No harness on this computer keeps past sessions you can read, so there is nothing to ask about them: after "
           "your line, $_offer";
     }
@@ -169,7 +195,7 @@ class SesoriSetupService({
     ].join();
     return "$_brief\n\n"
         "This is your first run.\n"
-        "${_opening(homeOpen: homeOpen)}\n\n"
+        "${_opening(knownFolders: knownFolders)}\n\n"
         "After your line, ask before you read anything: file one question page (file_question_page, opening "
         'past_sessions) with one single-choice question, "$suggested" or "$other", and suggest "$suggested". Read no '
         "past session until the user picks the scan.\n"
@@ -395,7 +421,7 @@ class SesoriSetupService({
     required bool isFirstProfile,
     required SesoriEligibleHarness harness,
   }) async {
-    final (stores, homeOpen) = await (_sessions.sessionHistoryStores(), _homeAccess.isOpen()).wait;
+    final (stores, knownFolders) = await (_sessions.sessionHistoryStores(), _knownFoldersWhenGated()).wait;
     await _startOrchestrator(
       profileId: profile.id,
       pluginId: harness.pluginId,
@@ -405,10 +431,19 @@ class SesoriSetupService({
         profileName: profile.name,
         isFirstProfile: isFirstProfile,
         stores: stores,
-        homeOpen: homeOpen,
+        knownFolders: knownFolders,
       ),
       detail: SesoriNotice.harnessSet(pluginId: harness.pluginId, harnessName: harness.name),
     );
+  }
+
+  /// The project folders the AI tools know, each with the git state the
+  /// bridge could read without a prompt, when the home folder is gated; null
+  /// when it is open.
+  Future<List<KnownProjectFolder>?> _knownFoldersWhenGated() async {
+    if (await _homeAccess.isOpen()) return null;
+    final folders = await _outsideSessions.recentFolders(limit: _knownFolderLimit);
+    return [for (final folder in folders) await _knownFolders.describe(path: folder)];
   }
 
   /// [profile] as the app lists it, with how many of its questions and
