@@ -32,6 +32,20 @@ void main() {
     expect(key.storageKey, "sesori_opening_done_v1:ses%2F1");
   });
 
+  test("marking a chat done tells whoever listens", () async {
+    when(
+      () => storage.writeBool(
+        key: any(named: "key"),
+        value: any(named: "value"),
+      ),
+    ).thenAnswer((_) async {});
+    final done = repository.doneSessions.first;
+
+    await repository.markDone(sessionId: "ses-1");
+
+    expect(await done, "ses-1");
+  });
+
   test("reads back whether the chat is done, false when nothing is stored", () async {
     when(
       () => storage.readBoolOrDefault(key: any(named: "key"), defaultValue: false),

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:injectable/injectable.dart";
 import "package:sesori_persistence/sesori_persistence.dart";
 
@@ -11,6 +13,12 @@ import "../logging/logging.dart";
 /// Session ids are globally unique, so no account prefix is needed.
 @lazySingleton
 class SesoriOpeningRepository({required final PersisterRepository _persister}) {
+  final _doneSessions = StreamController<String>.broadcast();
+
+  /// The chats the user acts in from now on, by session id, as [markDone]
+  /// marks them.
+  Stream<String> get doneSessions => _doneSessions.stream;
+
   /// Whether the user has acted in [sessionId]'s chat. A failed read counts
   /// as not yet, so the chat shows its opening rather than nothing.
   Future<bool> isDone({required String sessionId}) async {
@@ -30,5 +38,6 @@ class SesoriOpeningRepository({required final PersisterRepository _persister}) {
     } on Object catch (error, stackTrace) {
       logw("Failed to persist that Sesori's opening is done", error, stackTrace);
     }
+    _doneSessions.add(sessionId);
   }
 }

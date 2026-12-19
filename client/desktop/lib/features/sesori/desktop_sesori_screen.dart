@@ -114,6 +114,8 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
         ),
       ),
+      // Whether Sesori's opening is done in each chat, for the toolbar's ring dock.
+      BlocProvider(create: (_) => SesoriOpeningFlagsCubit(repository: getIt<SesoriOpeningRepository>())),
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
@@ -350,7 +352,7 @@ class const DesktopSesoriView({
                   // Sesori's ring, over the toolbar and the chat, docks before the title.
                   child: SesoriRingHost(
                     sessionId: chatState?.profile.orchestrator?.sessionId,
-                    showsRing: chatState != null,
+                    chatInView: chatState != null,
                     child:
                         // The page scrolls under the toolbar, which fades it out there.
                         // The toolbar stays while the page under it changes; only what it
@@ -358,6 +360,7 @@ class const DesktopSesoriView({
                         PregoTopBarOverlay(
                           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                           bar: _SesoriToolbar(
+                            sessionId: chatState?.profile.orchestrator?.sessionId,
                             title: switcher(
                               child: switch ((chatState, pendingReason)) {
                                 (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
@@ -975,6 +978,8 @@ class _PanelLayoutState() extends State<_PanelLayout> {
 /// Sesori's toolbar band: what the page shows on the left, the panel's toggle
 /// on the right.
 class const _SesoriToolbar({
+  /// Sesori's chat in view, if any.
+  required final String? sessionId,
   required final Widget title,
   required final Widget trailing,
 }) extends StatelessWidget {
@@ -983,10 +988,8 @@ class const _SesoriToolbar({
     child: Row(
       spacing: PregoSpacing.md,
       children: [
-        // Where Sesori's ring docks, empty until it does.
-        const SesoriRingDock(),
         Expanded(
-          child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+          child: _ToolbarLead(sessionId: sessionId, title: title),
         ),
         // Bounded rather than flexible, so the title keeps the rest of the
         // band whether or not there is a line.
@@ -995,6 +998,66 @@ class const _SesoriToolbar({
       ],
     ),
   );
+}
+
+/// The toolbar's start: where Sesori's ring docks, then the [title].
+///
+/// While chat [sessionId]'s opening still runs, the dock takes no room until
+/// the ring docks, and the title makes room as the ring flies in. A chat whose
+/// opening is done keeps the room, so a return visit never moves the title.
+/// Until the chat's flag is read, both are laid out but not painted, so a late
+/// read never shows the title jumping.
+class const _ToolbarLead({required final String? sessionId, required final Widget title}) extends StatefulWidget {
+  @override
+  State<_ToolbarLead> createState() => _ToolbarLeadState();
+}
+
+class _ToolbarLeadState() extends State<_ToolbarLead> {
+  /// Whether the chat in view's opening was done when it came into view. The
+  /// user acting there later leaves it be, so their first flight still opens
+  /// the dock; the ring docking keeps it open from then on.
+  bool? _doneOnArrival;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(_ToolbarLead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sessionId == oldWidget.sessionId) return;
+    _doneOnArrival = null;
+    _read();
+  }
+
+  void _read() {
+    if (widget.sessionId case final sessionId?) {
+      unawaited(context.read<SesoriOpeningFlagsCubit>().read(sessionId: sessionId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionId = widget.sessionId;
+    final read = context.select<SesoriOpeningFlagsCubit, bool?>(
+      (cubit) => sessionId == null ? null : cubit.state[sessionId],
+    );
+    final done = _doneOnArrival ??= read;
+    return Opacity(
+      // A chat whose flag is not read yet shows nothing here until it is.
+      opacity: sessionId != null && done == null ? 0 : 1,
+      child: Row(
+        children: [
+          SesoriRingDock(collapses: done == false, gap: PregoSpacing.md),
+          Expanded(
+            child: Align(alignment: AlignmentDirectional.centerStart, child: widget.title),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class const _PlainTitle({super.key}) extends StatelessWidget {
