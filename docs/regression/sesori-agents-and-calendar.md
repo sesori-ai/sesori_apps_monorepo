@@ -80,10 +80,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   Cancel button. Cancel removes the row; when the bridge refuses or is unreachable the row stays and an alert says
   "Could not cancel the wake-up…". The list refreshes when the agent's or Sesori's turn ends, so a wake-up that fires
   or one the agent schedules shows up then. A current bridge turns agents' wake-ups into duties and gives agents
-  none, so the section shows only for an older bridge. Then a Recurring section for the duties
-  the agent owns, its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A
-  recurring row shows its cadence, then "off" when disabled or "next <when>" for an enabled scheduled duty. A script
-  duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
+  none, so the section shows only for an older bridge. Then "Duties": the duties the agent owns, recurring and
+  one-off, then its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A duty
+  row shows its cadence, then "off" when disabled or "next <when>" for an enabled recurring scheduled duty. A one-off
+  has an alarm icon instead of the repeat one, reads just its date and time, and leaves once it fires. A script
+  duty reads "Checks every N min". A duty whose cadence or schedule this app doesn't know has a calendar icon and
+  no "next". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
   Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger, so an item that blocks or
   unblocks keeps its card's place until the user lets go. Work items themselves open nothing. Last comes "Worktrees",
   only while the agent has worktrees it made with `create_worktree` (no empty state): each row shows the branch, then
@@ -139,7 +141,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   back to "Sesori"; a renamed one stays chosen under its new name. With no agents the chips are absent. Each chip
   answers taps over at least 44 pt of height, though it looks smaller. No category filter, project filter or category
   chip exists.
-- Every duty row, here and in an agent's Recurring section, tags each of its projects by folder name, never its
+- Every duty row, here and in an agent's Duties section, tags each of its projects by folder name, never its
   category.
 - Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,
   owner (agent name, or Sesori, which also owns a retired agent's duties) and local time, with a short cadence tag

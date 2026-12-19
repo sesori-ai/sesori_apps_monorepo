@@ -8158,10 +8158,10 @@ abstract class AppLocalizations {
   /// **'Open · {count}'**
   String sesoriWorkOpen(int count);
 
-  /// Heading over the duties that add work to an agent's list.
+  /// Heading over the agent's duties, recurring and one-off, that add work to its list.
   ///
   /// In en, this message translates to:
-  /// **'Recurring'**
+  /// **'Duties'**
   String get sesoriWorkRecurring;
 
   /// Heading that folds or unfolds an agent's completed work items.

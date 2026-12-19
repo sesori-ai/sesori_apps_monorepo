@@ -4771,7 +4771,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriWorkRecurring => 'Recurring';
+  String get sesoriWorkRecurring => 'Duties';
 
   @override
   String sesoriWorkDone(int count) {
