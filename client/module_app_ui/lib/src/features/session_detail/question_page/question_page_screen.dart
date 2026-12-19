@@ -1010,7 +1010,7 @@ class const _SectionContext({
 
 /// The sticky bar: what's left and Submit while the page waits, or how it
 /// settled. It keeps one height in every state, so a change never moves the
-/// page above it.
+/// page above it, except a problem longer than its two lines, which grows it.
 class const _Bar({
   required final PendingPage page,
   required final PageDraft draft,
@@ -1113,8 +1113,6 @@ class const _Bar({
                   final problem? => Text(
                     problem,
                     key: ValueKey(problem),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
                   ),
                   null => const SizedBox.shrink(),
@@ -1151,13 +1149,23 @@ class const _Bar({
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, bottomInset),
-        child: SizedBox(
-          height: _barHeight,
-          child: AnimatedSwitcher(
-            duration: duration,
-            layoutBuilder: (current, previous) =>
-                Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
-            child: content,
+        // A problem never hides behind an ellipsis: a long one, or large
+        // text, grows the bar instead.
+        child: PregoAnimatedSize(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _barHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
+              child: AnimatedSwitcher(
+                duration: duration,
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
+                child: content,
+              ),
+            ),
           ),
         ),
       ),
@@ -1176,7 +1184,7 @@ class const _Bar({
       loc.questionPageRejectFailedChanged,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackSecretNotKept()) => loc.questionPageSecretNotKept,
-    PageEditing(feedback: PageFeedbackSecretTooLong(:final maxBytes)) => loc.questionPageSecretTooLong(maxBytes),
+    PageEditing(feedback: PageFeedbackSecretTooLong()) => loc.questionPageSecretTooLong,
     PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>
       loc.questionPageInvalid(

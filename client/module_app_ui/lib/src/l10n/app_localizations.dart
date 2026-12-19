@@ -7579,37 +7579,37 @@ abstract class AppLocalizations {
   /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send your answers, and this page was updated. Check them before you send.'**
+  /// **'Couldn\'t send, and the page was updated. Check your answers.'**
   String get questionPageSubmitFailedChanged;
 
   /// Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
+  /// **'Couldn\'t reject, and the page was updated. Check it first.'**
   String get questionPageRejectFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///
   /// In en, this message translates to:
-  /// **'Sesori didn\'t understand the reply. Update the app and try again.'**
+  /// **'Couldn\'t read the reply. Update the app and try again.'**
   String get questionPageUnknownResult;
 
-  /// No description provided for @questionPageSecretNotKept.
+  /// Shown in the question page's bottom bar when the computer's secret store refused a persistent secret answer; nothing was sent and the answers stay. The store is checked when Sesori starts on the computer, so a restart is the fix.
   ///
   /// In en, this message translates to:
-  /// **'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.'**
+  /// **'Couldn\'t save the secret. Restart Sesori on your computer.'**
   String get questionPageSecretNotKept;
 
-  /// Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together.
+  /// Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together. The limit is in bytes plus a separator for logins, so no number is shown.
   ///
   /// In en, this message translates to:
-  /// **'This secret is longer than your computer\'s secret store keeps ({maxBytes} bytes at most), so your answers weren\'t sent.'**
-  String questionPageSecretTooLong(int maxBytes);
+  /// **'Too long to save on this computer.'**
+  String get questionPageSecretTooLong;
 
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'This page was updated. Your answers are kept; check them before you send.'**
+  /// **'This page was updated. Your answers are kept; check them.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.

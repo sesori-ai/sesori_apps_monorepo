@@ -131,13 +131,8 @@ class PendingPageCubit({
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         case PageSubmitSecretNotKept():
           emit(_editing(from: current, feedback: const PageFeedbackSecretNotKept()));
-        case PageSubmitSecretTooLong(:final maxBytes):
-          emit(
-            _editing(
-              from: current,
-              feedback: PageFeedbackSecretTooLong(maxBytes: maxBytes),
-            ),
-          );
+        case PageSubmitSecretTooLong():
+          emit(_editing(from: current, feedback: const PageFeedbackSecretTooLong()));
         // The page changed under the user: show the new one, keeping their answers.
         case PageSubmitChanged():
           await _recover(from: current, feedback: const PageFeedbackChanged());

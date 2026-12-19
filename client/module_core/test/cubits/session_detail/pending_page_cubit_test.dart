@@ -355,7 +355,7 @@ void main() {
     expect(drafts.get(requestId: page.id), isNotNull);
   });
 
-  test("a secret longer than the computer keeps says so with the limit and keeps the draft editable", () async {
+  test("a secret longer than the computer keeps says so and keeps the draft editable", () async {
     submitAnswers(const PageSubmitResult.secretTooLong(maxBytes: 2560));
     final cubit = create();
     await editing(cubit);
@@ -367,7 +367,7 @@ void main() {
       isA<PageEditing>().having(
         (s) => s.feedback,
         "feedback",
-        isA<PageFeedbackSecretTooLong>().having((f) => f.maxBytes, "maxBytes", 2560),
+        isA<PageFeedbackSecretTooLong>(),
       ),
     );
     expect(drafts.get(requestId: page.id), isNotNull);

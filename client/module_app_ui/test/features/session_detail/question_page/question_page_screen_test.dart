@@ -969,8 +969,8 @@ void main() {
   });
 
   for (final (action, message) in [
-    (PageAction.submit, "Couldn't send your answers, and this page was updated. Check them before you send."),
-    (PageAction.reject, "Couldn't reject the page, and it was updated. Check it before you try again."),
+    (PageAction.submit, "Couldn't send, and the page was updated. Check your answers."),
+    (PageAction.reject, "Couldn't reject, and the page was updated. Check it first."),
   ]) {
     testWidgets("a failed ${action.name} on a page Sesori changed meanwhile says both", (tester) async {
       await pumpScreen(
@@ -979,6 +979,37 @@ void main() {
           draft: PageDraft.empty,
           feedback: PageFeedbackFailed(action: action, cause: ApiError.generic(), pageChanged: true),
         ),
+      );
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
+  for (final (name, feedback, message) in [
+    (
+      "a refused write",
+      const PageFeedbackSecretNotKept(),
+      "Couldn't save the secret. Restart Sesori on your computer.",
+    ),
+    (
+      "a value over the limit",
+      const PageFeedbackSecretTooLong(),
+      "Too long to save on this computer.",
+    ),
+    (
+      "a page Sesori updated meanwhile",
+      const PageFeedbackChanged(),
+      "This page was updated. Your answers are kept; check them.",
+    ),
+    (
+      "a reply this app can't read",
+      const PageFeedbackUnknownResult(),
+      "Couldn't read the reply. Update the app and try again.",
+    ),
+  ]) {
+    testWidgets("the bottom bar says what happened after $name in plain words", (tester) async {
+      await pumpScreen(
+        tester,
+        state: editing(draft: PageDraft.empty, feedback: feedback),
       );
       expect(find.text(message), findsOneWidget);
     });
