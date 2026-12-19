@@ -237,6 +237,11 @@ Matrix for step 10, headless iOS simulator only, fixture or dev-account data:
 Each step also runs its own widget tests, analyze and format, and a short
 simulator recording for anything that moves.
 
+Accepted reduced coverage: the user accepted closing this plan with the
+coverage that step 10 did not run (listed per regression level in
+`TRACKER.md`, "Coverage per regression level") on 2026-12-19. The
+first-run-opening plan's final step re-runs the first-run matrix.
+
 ## Complexity budget
 
 - Step 1: one ticker and four animation controllers inside `PregoPresence`,
