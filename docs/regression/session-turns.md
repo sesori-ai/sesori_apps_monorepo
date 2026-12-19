@@ -713,6 +713,10 @@ defaults and queued client sends coherent.
   it as sent only once the agent read it. Later notices to that session wait
   behind it meanwhile and keep their order. A prompt the CLI reports still queued
   is not sent again, and a user's own prompt a Stop drops stays dropped.
+- On Pi, a Sesori prompt steered into the running turn that a Stop catches before
+  Pi injected it (Pi holds steering until the turn's next step, and the Stop's
+  teardown discards it) goes out again at the idle the Stop ends with, exactly once,
+  and counts as sent only once Pi injected it. One Pi already injected is not sent again.
 - Pi slash commands are accepted by their correlated response or a matching
   extension dialog and remain in the request's sending state until then rather
   than exposing a cancellable bridge-queue entry. The bridge-synthesized
