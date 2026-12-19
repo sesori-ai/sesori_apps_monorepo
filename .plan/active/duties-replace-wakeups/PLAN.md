@@ -312,6 +312,23 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      limit and how the result lands. The result is appended to the item's
      details, not a prompt. `_commandResult`'s lead line no longer calls it
      the user's own pre-pivot command, since agents now write commands too.
+   - Claim before run, so a command runs at most once per occurrence, as
+     wake-ups promise. Today `_runCommandThenFire` runs the command first and
+     moves the duty on only when it fires, so a restart mid-command runs it
+     again. Instead, one `_duties.transaction` first re-reads the duty and
+     checks that it is still due, enabled and has an owner (otherwise it
+     stays due, as now). It then advances it, or deletes a one-off, before
+     the command runs.
+
+     After the run, the item is added with the result and the owner is told,
+     with no second due check. A restart or shutdown between the claim and
+     the item loses that occurrence; it never runs the command twice. Pre-run
+     commands can be any shell command, so at most once beats replaying a
+     side effect. This also covers adopted 1.x commands.
+
+     Tests: a fake command records its first effect, the bridge restarts
+     before the item is added, and the command does not run again. This is
+     covered for both a one-off and a recurring duty.
    - `list_duties` shows "runs a command first", and the created result says
      when it fires.
    - Tests: `in` resolution (rounding, default zone, out-of-range), the
@@ -344,6 +361,16 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      Those rows wait for the pass, which runs on every start, and a failed
      pass leaves them for the next start. Tests cover a delayed adoption with
      an overdue agent one-off in quiet hours and a due repeat.
+   - A session can also become a pivot session while the bridge runs:
+     `SesoriAgentService.createAgentFromSession` takes over an outside
+     session. Without more, the filter above would skip that session's
+     pending wake-ups until the next restart. So `WakeUpAdoptionService`
+     offers `adoptSession(sessionId:)`, the same per-wake-up path as
+     `adoptPending()` limited to one root session. `createAgentFromSession`
+     calls it right after the agent is stored.
+
+     Test: an outside session with a pending reminder is taken over, and the
+     reminder becomes the new agent's duty with no restart.
    - `SesoriToolGroupIds.pivot` drops `wakeUps`. `SessionWakeUpService.schedule`
      refuses a call whose root session is a pivot session, with the text in
      Decisions.
@@ -497,21 +524,6 @@ decision changed:
   could chain one-offs a minute apart outside quiet hours. The wake-up `in` floor was also one minute, and
   every duty shows in the Calendar. This is theoretical, so it is accepted
   with no guard.
-- **A pre-run command can run twice across a restart.** `DutyService`
-  runs a duty's command first and moves the duty on only when it fires. A
-  restart while the command runs, or after it ran but before the fire, runs
-  it again for the same occurrence. This is today's behaviour for adopted
-  1.x commands. A migrated wake-up command loses wake-ups' "never twice"
-  rule.
-
-  The fix is not a one-liner. Claiming before the run means:
-  - moving the duty on, or deleting a one-off, before the command runs;
-  - letting `_fire` add the item without its due check.
-
-  That changes `_fire`'s lose-never-duplicate contract. So this is accepted:
-  commands are checks whose result an agent reads, and running one twice
-  after a crash is rare and visible. Step 6 updates the regression doc's
-  "never twice" line for duties.
 - **Stale command folder.** A command's folder is stored when it is set, so
   it can outlive a removed worktree or a moved owner. The command then fails
   visibly in the item's details. Accepted (see Decisions).
