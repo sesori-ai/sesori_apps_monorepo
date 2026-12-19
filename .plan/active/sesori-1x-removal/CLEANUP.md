@@ -46,9 +46,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   `scheduled_task_runs` tables) and its bridge routes: a computer still on the 1.x app has no profile, and its tasks
   keep running as 1.x tasks until 1.x end of support (70).
 - Adopting 1.x tasks (`LegacyTaskAdoptionService`, called by setup, at every start from `_recoverSesori()` and on
-  every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment`,
-  `ScheduledTaskService.announceRemoved`, and `WorkTemplate.command` with `DutyService`'s command runner, which only
-  adopted duties use): goes with the 1.x runner at 1.x end of support (70), once no 1.x app can create tasks. Feature 40 is done by step 27.
+  every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment` and
+  `ScheduledTaskService.announceRemoved`): goes with the 1.x runner at 1.x end of support (70), once no 1.x app can
+  create tasks. `WorkTemplate.command` and `DutyService`'s command runner stay: `create_duty`'s `command` uses them
+  since duties-replace-wakeups step 3. Feature 40 is done by step 27.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them on computers with no profile. The `pages` group switches off for a
   computer at Sesori setup (Q2 and 73, PLAN.md Later phases) and goes at 1.x end of support (70).
@@ -143,6 +144,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   `create_duty`/`update_duty`, `list_duties`' category lines and categories list, the playbook's
   "Tag each duty with its category" line, and `SesoriCalendarDuty.category` on `GET /calendar`.
   Remove them together, after checking that every supported app decodes a missing `category` as null.
+- The 1.x `wake_ups` group (`WakeUpToolGroup`: `schedule_wakeup`, `list_wakeups`, `cancel_wakeup`),
+  `SessionWakeUpService` with its command approval path (`ScheduleCommandWakeUp`, `ConfirmByModeCommand`),
+  `SessionWakeUpRepository` and the `session_wake_ups` table, `SessionWakeUpTimerListener`, `Session.wakeUps` and
+  the wake-up arming in `SessionViewService`, and `POST /session/wake-up/cancel` (`CancelSessionWakeUpHandler`):
+  since duties-replace-wakeups step 4 they serve only sessions outside a Sesori profile, which get the group
+  through the settings toggles. They go at 1.x end of support (70).
 - Wake-ups now serve only sessions outside a profile (duties-replace-wakeups step 4): Sesori's
   sessions use one-off duties. Removable with the 1.x `wake_ups` group: `WakeUpAdoptionService`
   (startup and takeover adoption of Sesori's sessions' wake-ups), `WakeUpRefusal.sesoriSession`,
@@ -223,6 +230,12 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `SessionScheduledMark` (with its `fromTask` and `legacyTask` task marks) and `SessionScheduledMarkCalculator`
   (`client/module_core/lib/src/services/`) lost their last reader when step 25 removed the 1.x session list's tiles;
   only their own test still uses them. Remove them.
+- The agent page's "Wake-ups" section (`_WakeUpSection` in `sesori_agent_view.dart`) and its plumbing
+  (`AgentDetailCubit.cancelWakeUp` and `_wakeUpLoads`, `AgentDetailLoaded.wakeUps`, `SesoriAgentPageFound.wakeUps`
+  and `SesoriAgentsService`'s wake-up load and `cancelWakeUp`): since duties-replace-wakeups step 4 a bridge gives
+  agents no wake-ups, so the section shows only against older bridges. Remove it once the minimum supported bridge includes
+  that step. The session composer's `SessionWakeUpChip` still serves sessions outside a profile and goes with the
+  1.x `wake_ups` group (bridge section).
 - The duty formatter's l10n keys keep their 1.x names (`scheduledTaskDaily`,
   `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
   the other `scheduledTask*` keys `DutyScheduleFormatter` and
