@@ -157,6 +157,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   sharing with the adoption, `WakeUpScheduledAsDuty`, `adoptedOutcome` in
   `WakeUpCommandDescriptionBuilder`, and `SesoriAgentDao.moveSession`'s move of
   `session_wake_ups` rows.
+- Known 1.x gap, declined on 2026-12-19 (not worth fixing before removal): a command wake-up still waiting for
+  Allow is dropped if the bridge restarts, because approvals live only in memory. Duties need no approval, so this
+  only affects outside sessions; it goes away with the `wake_ups` group above.
 
 ## Client
 
