@@ -41,6 +41,14 @@ enum InboxTool({
         "sections": {"type": "array", "items": questionPageSectionSchema},
         "priority": _prioritySchema,
         "for_agent": _forAgentSchema,
+        "opening": {
+          "type": "string",
+          "enum": ["past_sessions", "offer"],
+          "description":
+              "Only for the two first-run pages your first-run guidance names, which the app shows as one-tap cards "
+              "in your chat: past_sessions for the past-sessions question, offer for your first offer. Leave it out "
+              "on every other page.",
+        },
       },
       "required": ["title", "sections"],
       "additionalProperties": false,

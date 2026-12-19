@@ -47,6 +47,7 @@ InboxActionDecision _decision() => InboxActionDecision(
     action: const QuestionPageAction.moveAgent(agentId: "agent-seo", toProfileId: "profile-b"),
     readAt: null,
     snoozedUntil: null,
+    opening: null,
   ),
   action: const QuestionPageAction.moveAgent(agentId: "agent-seo", toProfileId: "profile-b"),
   decision: QuestionPageActionOption.approve,

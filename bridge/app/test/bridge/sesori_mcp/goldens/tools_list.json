@@ -2116,6 +2116,14 @@
           "for_agent": {
             "type": "string",
             "description": "The id of one of your agents this is for, shown as a tag. The bridge tells the agent the item's id as you file it, so it can wait on it, and sends it the answer; answers still come to you. Leave it out when the item is for no agent, such as your own questions. Find ids with list_agents."
+          },
+          "opening": {
+            "type": "string",
+            "enum": [
+              "past_sessions",
+              "offer"
+            ],
+            "description": "Only for the two first-run pages your first-run guidance names, which the app shows as one-tap cards in your chat: past_sessions for the past-sessions question, offer for your first offer. Leave it out on every other page."
           }
         },
         "required": [

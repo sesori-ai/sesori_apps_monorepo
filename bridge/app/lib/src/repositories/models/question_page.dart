@@ -1,5 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
-import "package:sesori_shared/sesori_shared.dart" show PageAnswer, PageSection, PendingPage, SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart"
+    show PageAnswer, PageSection, PendingPage, SesoriInboxPriority, SesoriOpeningPage;
 
 part "question_page.freezed.dart";
 part "question_page.g.dart";
@@ -37,6 +38,10 @@ final class const QuestionPage({
 
   /// When it comes back from a snooze, unread; null when not snoozed.
   required final DateTime? snoozedUntil,
+
+  /// Which of the first run's two pages it is, which the app shows as a
+  /// one-tap card in the chat; null for every other page.
+  required final SesoriOpeningPage? opening,
 });
 
 /// What the bridge does once the user decides a page it filed, stored as

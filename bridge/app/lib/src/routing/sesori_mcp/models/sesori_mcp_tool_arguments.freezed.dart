@@ -1753,7 +1753,7 @@ String toString() {
 /// @nodoc
 mixin _$FileQuestionPageArguments {
 
- String get title; String? get intro; List<PageSectionArgument> get sections; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
+ String get title; String? get intro; List<PageSectionArgument> get sections; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent; QuestionPageOpeningArgument? get opening;
 
 
 
@@ -1762,7 +1762,7 @@ mixin _$FileQuestionPageArguments {
 @override
 String toString() {
   final _this = this as FileQuestionPageArguments;
-  return 'FileQuestionPageArguments(title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
+  return 'FileQuestionPageArguments(title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, opening: ${_this.opening})';
 }
 
 
@@ -1776,7 +1776,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _FileQuestionPageArguments implements FileQuestionPageArguments {
-  const _FileQuestionPageArguments({required this.title, required this.intro, required  List<PageSectionArgument> sections, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent}): _sections = sections;
+  const _FileQuestionPageArguments({required this.title, required this.intro, required  List<PageSectionArgument> sections, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent, required this.opening}): _sections = sections;
   factory _FileQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$FileQuestionPageArgumentsFromJson(json);
 
 @override final  String title;
@@ -1790,6 +1790,7 @@ class _FileQuestionPageArguments implements FileQuestionPageArguments {
 
 @override@JsonKey() final  SesoriInboxPriority priority;
 @override@JsonKey(name: "for_agent") final  String? forAgent;
+@override final  QuestionPageOpeningArgument? opening;
 
 
 
@@ -1798,7 +1799,7 @@ class _FileQuestionPageArguments implements FileQuestionPageArguments {
 
 @override
 String toString() {
-    return 'FileQuestionPageArguments(title: $title, intro: $intro, sections: $sections, priority: $priority, forAgent: $forAgent)';
+    return 'FileQuestionPageArguments(title: $title, intro: $intro, sections: $sections, priority: $priority, forAgent: $forAgent, opening: $opening)';
 }
 
 
