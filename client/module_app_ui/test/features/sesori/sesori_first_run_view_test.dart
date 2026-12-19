@@ -292,6 +292,42 @@ void main() {
     expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
   });
 
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      reduceMotion
+          ? "drops the ask at once under reduced motion"
+          : "eases what sits below the ask up when the ask goes away",
+      (tester) async {
+        _phone(tester);
+        Widget view({required SesoriFileAccessAsk? fileAccess}) => _view(
+          harnesses: _harnesses(ready: {"claude"}),
+          taps: _Taps(),
+          reduceMotion: reduceMotion,
+          fileAccess: fileAccess,
+        );
+        final privacy = find.textContaining("Sesori doesn't collect or store");
+        await tester.pumpWidget(view(fileAccess: (onOpenSettings: () {}, onNotNow: () {})));
+        await _settle(tester);
+        final withAsk = tester.getTopLeft(privacy).dy;
+
+        await tester.pumpWidget(view(fileAccess: null));
+        await tester.pump(const Duration(milliseconds: 16));
+        final firstFrame = tester.getTopLeft(privacy).dy;
+        await _settle(tester);
+        final withoutAsk = tester.getTopLeft(privacy).dy;
+
+        expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+        expect(withoutAsk, lessThan(withAsk));
+        if (reduceMotion) {
+          expect(firstFrame, withoutAsk);
+        } else {
+          expect(firstFrame, greaterThan(withoutAsk));
+          expect(firstFrame, lessThanOrEqualTo(withAsk));
+        }
+      },
+    );
+  }
+
   testWidgets("says your computer while the computer has no name", (tester) async {
     _phone(tester);
     await tester.pumpWidget(_view(harnesses: _harnesses(), taps: _Taps(), computerName: null));

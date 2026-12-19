@@ -221,7 +221,16 @@ class const SesoriFirstRunView({
                                 ),
                               ),
                       ),
-                      if (fileAccess case final ask? when settingUp == null) _FileAccessAsk(ask: ask),
+                      // The ask folds away like the failure line, so the note and controls below ease up.
+                      PregoAnimatedSize(
+                        duration: PregoMotion.quick,
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: switch (fileAccess) {
+                          final ask? when settingUp == null => _FileAccessAsk(ask: ask),
+                          _ => const SizedBox(width: double.infinity),
+                        },
+                      ),
                       const SizedBox(height: PregoSpacing.x3l),
                       Text(
                         loc.sesoriFirstRunPrivacy,
