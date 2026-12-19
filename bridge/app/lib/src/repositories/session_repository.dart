@@ -878,7 +878,7 @@ class SessionRepository({
     required String promptId,
   }) => _useSessionPlugin(
     sessionId: sessionId,
-    operation: SessionOperation.sendPrompt,
+    operation: SessionOperation.sesoriPromptReachesAgent,
     body: (plugin, binding) async => (
       reachesAgent: plugin.sesoriPromptReachesAgent(sessionId: binding.backendSessionId, promptId: promptId),
     ),
