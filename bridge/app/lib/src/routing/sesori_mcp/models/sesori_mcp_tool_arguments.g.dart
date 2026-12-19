@@ -839,6 +839,7 @@ _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
       json,
       allowedKeys: const [
         'todo_id',
+        'title',
         'details',
         'append_details',
         'summary',
@@ -848,6 +849,7 @@ _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
     );
     final val = _UpdateTodoArguments(
       todoId: $checkedConvert('todo_id', (v) => v as String),
+      title: $checkedConvert('title', (v) => v as String?),
       details: $checkedConvert('details', (v) => v as String?),
       appendDetails: $checkedConvert('append_details', (v) => v as String?),
       summary: $checkedConvert('summary', (v) => v as String?),

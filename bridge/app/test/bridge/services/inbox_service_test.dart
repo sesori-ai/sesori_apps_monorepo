@@ -1389,6 +1389,47 @@ void main() {
     expect(notices.sent, isEmpty);
   });
 
+  test("update_todo renames a waiting To-do, and refuses a blank or too long title", () async {
+    final group = InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
+    Future<SesoriToolResult> call(Map<String, Object?> arguments) =>
+        group.call(tool: "update_todo", caller: _orchestrator, arguments: arguments);
+    Future<SesoriInboxTodo> wire(String id) async => (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).todos.singleWhere((todo) => todo.id == id);
+    final todo = await service.fileTodo(
+      caller: _orchestrator,
+      title: "Merge app #783",
+      details: "Merge it",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+      mcpServerKey: null,
+    );
+
+    // A blank title from a strict-schema provider means absent, so alone it changes nothing.
+    await expectLater(call({"todo_id": todo.id, "title": ""}), throwsA(isA<InvalidToolArguments>()));
+    await expectLater(call({"todo_id": todo.id, "title": " "}), throwsA(isA<InvalidToolArguments>()));
+    final tooLong = await call({"todo_id": todo.id, "title": "x" * (InboxService.maxTodoTitleLength + 1)});
+    expect(tooLong, isNot(isA<SesoriToolSuccess>()));
+    expect(tooLong.text, contains("title is longer than ${InboxService.maxTodoTitleLength} characters."));
+    expect((await wire(todo.id)).title, "Merge app #783");
+    expect((await wire(todo.id)).updatedAt, isNull);
+
+    final renamed = await call({"todo_id": todo.id, "title": "Merge app #790"});
+    expect(renamed, isA<SesoriToolSuccess>(), reason: renamed.text);
+    expect(renamed.text, contains("“Merge app #790”"));
+    final stored = await wire(todo.id);
+    expect((stored.title, stored.details), ("Merge app #790", "Merge it"));
+    expect(stored.updatedAt, isNotNull, reason: "the user sees it marked updated");
+    expect((await service.openTodos(caller: _orchestrator)).single.title, "Merge app #790");
+  });
+
   test("the refine route sends an open To-do back, with or without a note, and refuses a settled one", () async {
     final todo = await service.fileTodo(
       caller: _orchestrator,
@@ -2761,6 +2802,7 @@ void main() {
       final changed = await service.updateTodo(
         caller: _orchestrator,
         todoId: todo.id,
+        title: null,
         details: const TodoDetailsReplaced(details: "The new contract"),
         summary: null,
         reply: null,

@@ -2176,7 +2176,7 @@ String toString() {
 /// @nodoc
 mixin _$UpdateTodoArguments {
 
-@JsonKey(name: "todo_id") String get todoId; String? get details;@JsonKey(name: "append_details") String? get appendDetails; String? get summary; String? get reply;@JsonKey(name: "question_revision") int? get questionRevision;
+@JsonKey(name: "todo_id") String get todoId; String? get title; String? get details;@JsonKey(name: "append_details") String? get appendDetails; String? get summary; String? get reply;@JsonKey(name: "question_revision") int? get questionRevision;
 
 
 
@@ -2185,7 +2185,7 @@ mixin _$UpdateTodoArguments {
 @override
 String toString() {
   final _this = this as UpdateTodoArguments;
-  return 'UpdateTodoArguments(todoId: ${_this.todoId}, details: ${_this.details}, appendDetails: ${_this.appendDetails}, summary: ${_this.summary}, reply: ${_this.reply}, questionRevision: ${_this.questionRevision})';
+  return 'UpdateTodoArguments(todoId: ${_this.todoId}, title: ${_this.title}, details: ${_this.details}, appendDetails: ${_this.appendDetails}, summary: ${_this.summary}, reply: ${_this.reply}, questionRevision: ${_this.questionRevision})';
 }
 
 
@@ -2199,10 +2199,11 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _UpdateTodoArguments implements UpdateTodoArguments {
-  const _UpdateTodoArguments({@JsonKey(name: "todo_id") required this.todoId, required this.details, @JsonKey(name: "append_details") required this.appendDetails, required this.summary, required this.reply, @JsonKey(name: "question_revision") required this.questionRevision});
+  const _UpdateTodoArguments({@JsonKey(name: "todo_id") required this.todoId, required this.title, required this.details, @JsonKey(name: "append_details") required this.appendDetails, required this.summary, required this.reply, @JsonKey(name: "question_revision") required this.questionRevision});
   factory _UpdateTodoArguments.fromJson(Map<String, dynamic> json) => _$UpdateTodoArgumentsFromJson(json);
 
 @override@JsonKey(name: "todo_id") final  String todoId;
+@override final  String? title;
 @override final  String? details;
 @override@JsonKey(name: "append_details") final  String? appendDetails;
 @override final  String? summary;
@@ -2216,7 +2217,7 @@ class _UpdateTodoArguments implements UpdateTodoArguments {
 
 @override
 String toString() {
-    return 'UpdateTodoArguments(todoId: $todoId, details: $details, appendDetails: $appendDetails, summary: $summary, reply: $reply, questionRevision: $questionRevision)';
+    return 'UpdateTodoArguments(todoId: $todoId, title: $title, details: $details, appendDetails: $appendDetails, summary: $summary, reply: $reply, questionRevision: $questionRevision)';
 }
 
 

@@ -696,7 +696,7 @@ class InboxService({
   }
 
   /// Changes the calling orchestrator's open To-do [todoId] in place: its
-  /// details by [details], its [summary] when given, and answers the user's
+  /// [title] and [summary] when given, its details by [details], and answers the user's
   /// open question, which it must name by [questionRevision], with a short
   /// [reply] when given. The user sees it marked updated; no earlier version
   /// is kept. Refused once the To-do settled, and for an issue report, which
@@ -705,6 +705,7 @@ class InboxService({
   Future<Todo> updateTodo({
     required SesoriToolCaller caller,
     required String todoId,
+    required String? title,
     required TodoDetailsChange? details,
     required String? summary,
     required String? reply,
@@ -719,12 +720,16 @@ class InboxService({
     }
     final todo = await _ownOpenTodo(caller: caller, todoId: todoId);
     if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
+    if (title != null && title.length > maxTodoTitleLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.titleTooLong);
+    }
     _requireSummaryLength(summary: summary);
     if (reply != null && reply.length > maxTodoReplyLength) {
       throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
     }
     final result = await _todos.update(
       id: todoId,
+      title: title,
       details: details,
       summary: summary,
       reply: reply,

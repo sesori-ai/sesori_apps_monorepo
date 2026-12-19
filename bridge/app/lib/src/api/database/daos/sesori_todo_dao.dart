@@ -266,6 +266,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   /// fields; a null one stays as it is. Returns whether it did.
   Future<bool> updateOpen({
     required String id,
+    required String? title,
     required String? details,
     required String? summary,
     required int updatedAt,
@@ -276,6 +277,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
       ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
     final written = await statement.write(
       SesoriTodosTableCompanion(
+        title: Value.absentIfNull(title),
         details: Value.absentIfNull(details),
         summary: Value.absentIfNull(summary),
         updatedAt: Value(updatedAt),
