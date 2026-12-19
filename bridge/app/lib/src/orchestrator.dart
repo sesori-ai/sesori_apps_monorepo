@@ -42,7 +42,6 @@ import "api/disk_space_api.dart";
 import "api/drive_roots_api.dart";
 import "api/filesystem_api.dart";
 import "api/git_cli_api.dart";
-import "api/home_folder_access_api.dart";
 import "api/os_secret_storage_api.dart";
 import "api/sesori_server_api.dart";
 import "api/shell_command_api.dart";
@@ -1265,12 +1264,12 @@ class Orchestrator({
       work: workListRepository,
       homeAccess: HomeFolderAccessRepository(
         platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-        api: const HomeFolderAccessApi(),
+        filesystem: const FilesystemApi(),
       ),
       outsideSessions: outsideSessionService,
       knownFolders: KnownProjectFolderRepository(
         homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
-        api: const HomeFolderAccessApi(),
+        filesystem: const FilesystemApi(),
         git: gitCliApi,
       ),
     );

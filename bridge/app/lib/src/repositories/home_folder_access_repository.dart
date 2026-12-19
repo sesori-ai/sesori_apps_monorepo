@@ -3,7 +3,7 @@ import "dart:io";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "../api/home_folder_access_api.dart";
+import "../api/filesystem_api.dart";
 
 /// Whether a walk of the user's home folder can read every folder in it
 /// without the system asking first.
@@ -13,8 +13,13 @@ import "../api/home_folder_access_api.dart";
 /// Sesori app, or the terminal running it), and the prompt holds the reading
 /// process until answered; removable and network volumes are gated the same
 /// way. Only Full Disk Access lifts every gate, and it can be checked without a
-/// prompt through [HomeFolderAccessApi]. Linux and Windows have no such gate.
-class HomeFolderAccessRepository({required final PlatformOs _platform, required final HomeFolderAccessApi _api}) {
+/// prompt by opening [privacyDatabasePath]. Linux and Windows have no such gate.
+class HomeFolderAccessRepository({required final PlatformOs _platform, required final FilesystemApi _filesystem}) {
+  /// The system-wide privacy database, on every macOS install and readable
+  /// only with Full Disk Access. Opening it reads nothing and raises no
+  /// prompt. The desktop app probes the same file.
+  static const privacyDatabasePath = "/Library/Application Support/com.apple.TCC/TCC.db";
+
   static const _ePerm = 1;
   static const _eAcces = 13;
 
@@ -26,7 +31,7 @@ class HomeFolderAccessRepository({required final PlatformOs _platform, required 
         return true;
       case PlatformOs.macos:
         try {
-          await _api.openPrivacyDatabase();
+          await _filesystem.openAndClose(path: privacyDatabasePath);
           return true;
         } on FileSystemException catch (error, stackTrace) {
           final code = error.osError?.errorCode;

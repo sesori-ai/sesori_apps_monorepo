@@ -654,6 +654,15 @@ class _LookupFilesystemApi({required final FileSystemEntityType type, required f
 /// Fake that reports the directory exists but raises an EACCES on listing.
 class _PermissionDeniedFilesystemApi() implements FilesystemApi {
   @override
+  String? linkTarget({required String path}) => throw UnimplementedError();
+
+  @override
+  String readText({required String path}) => throw UnimplementedError();
+
+  @override
+  Future<void> openAndClose({required String path}) => throw UnimplementedError();
+
+  @override
   String currentDirectoryPath() => "/";
 
   @override

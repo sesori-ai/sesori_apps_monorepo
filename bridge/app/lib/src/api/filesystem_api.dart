@@ -16,6 +16,22 @@ class const FilesystemApi() {
     return FileSystemEntity.typeSync(path, followLinks: false);
   }
 
+  /// Where the symbolic link [path] points, as written in the link; null when
+  /// [path] is no link. Reads only [path] itself, never what it points to.
+  String? linkTarget({required String path}) {
+    if (entityType(path: path) != FileSystemEntityType.link) return null;
+    return Link(path).targetSync();
+  }
+
+  /// The text of the file at [path].
+  String readText({required String path}) => File(path).readAsStringSync();
+
+  /// Opens the file at [path] read-only and closes it again, reading nothing.
+  Future<void> openAndClose({required String path}) async {
+    final file = await File(path).open();
+    await file.close();
+  }
+
   /// Whether a directory exists at [path].
   bool directoryExists({required String path}) {
     return Directory(path).existsSync();

@@ -36,7 +36,7 @@ import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
-import "../api/home_folder_access_api.dart";
+import "../api/filesystem_api.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
@@ -852,7 +852,7 @@ class const BridgeRuntimeRunner._() {
           isSupervised: options.isSupervised,
           homeAccess: HomeFolderAccessRepository(
             platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
-            api: const HomeFolderAccessApi(),
+            filesystem: const FilesystemApi(),
           ),
         );
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();

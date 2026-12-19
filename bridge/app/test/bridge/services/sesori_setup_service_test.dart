@@ -11,7 +11,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
-import "package:sesori_bridge/src/api/home_folder_access_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
@@ -135,7 +134,7 @@ void main() {
       // macOS, where the probe answers as [fullDiskAccess] says.
       homeAccess: HomeFolderAccessRepository(
         platform: PlatformOs.macos,
-        api: _PrivacyDatabase(granted: () => fullDiskAccess),
+        filesystem: _PrivacyDatabase(granted: () => fullDiskAccess),
       ),
       outsideSessions: outsideSessions,
       knownFolders: knownFolders = _KnownFolders(),
@@ -653,7 +652,7 @@ void main() {
       outsideSessions.folders = [slow, broken, fine];
       knownFolders.real = KnownProjectFolderRepository(
         homePath: p.join(root, "home"),
-        api: const HomeFolderAccessApi(),
+        filesystem: const FilesystemApi(),
         git: GitCliApi(
           processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),
           streamingProcessRunner: const StreamingProcessRunner(),
@@ -1115,21 +1114,12 @@ class _LegacyTasks({required final _Notices _notices}) implements LegacyTaskAdop
 }
 
 /// The privacy database, readable only while [granted] says so.
-class _PrivacyDatabase({required final bool Function() _granted}) implements HomeFolderAccessApi {
+class _PrivacyDatabase({required final bool Function() _granted}) extends FilesystemApi {
   @override
-  Future<void> openPrivacyDatabase() async {
+  Future<void> openAndClose({required String path}) async {
+    expect(path, HomeFolderAccessRepository.privacyDatabasePath);
     if (!_granted()) throw const FileSystemException("Cannot open", "TCC.db", OSError("Operation not permitted", 1));
   }
-
-  @override
-  String? linkTarget({required String path}) =>
-      throw UnimplementedError("Only the first run's folder check reads links");
-
-  @override
-  FileSystemEntityType typeOf({required String path}) => throw UnimplementedError("Only the folder check reads types");
-
-  @override
-  String readText({required String path}) => throw UnimplementedError("Only the folder check reads .git files");
 }
 
 /// Outside sessions' folders as `recentFolders` gives them: paths only.

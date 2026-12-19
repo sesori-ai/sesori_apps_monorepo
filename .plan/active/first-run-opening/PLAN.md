@@ -291,14 +291,16 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    process until answered; only Full Disk Access lifts every gate, and it can
    be checked without a prompt by opening the system TCC database. Linux and
    Windows have no gate.
-   - Bridge: `HomeFolderAccessRepository` over `HomeFolderAccessApi` is that
+   - Bridge: `HomeFolderAccessRepository` over `FilesystemApi` is that
      silent check (always open off macOS). `SesoriSetupService` checks it when
      it starts a profile's orchestrator: open keeps the home scan as built;
      gated has the bridge list the folders itself (`OutsideSessionService.recentFolders`,
      paths only, never titles, which can hold a past prompt), with git state
      only where `KnownProjectFolderRepository` resolves a folder, links
      followed, outside the gated folders and off removable or network
-     volumes; Sesori looks nowhere else and never mentions access. `BridgeDiagnostics` uses the same
+     volumes, and never in a repository that holds one (a home folder kept
+     in git); `git status -- .` checks only that folder, and a git failure
+     names it alone; Sesori looks nowhere else and never mentions access. `BridgeDiagnostics` uses the same
      check instead of listing Desktop, Documents and Downloads at startup,
      which raised those prompts with no context.
    - Desktop: on macOS, while Full Disk Access is missing and not put away,

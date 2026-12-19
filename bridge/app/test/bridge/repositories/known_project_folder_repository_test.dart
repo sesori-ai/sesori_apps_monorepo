@@ -1,7 +1,7 @@
 import "dart:io";
 
 import "package:path/path.dart" as p;
-import "package:sesori_bridge/src/api/home_folder_access_api.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:test/test.dart";
 
@@ -41,7 +41,7 @@ void main() {
     git = _Git();
     repository = KnownProjectFolderRepository(
       homePath: home,
-      api: _Api(home: home),
+      filesystem: _Filesystem(home: home),
       git: git,
     );
   });
@@ -140,6 +140,43 @@ void main() {
     expect(git.read, [(folder: linked, repositoryRoot: linked), (folder: subfolder, repositoryRoot: linked)]);
   });
 
+  test("a folder in a repository that holds the home folder is named only, and git never runs", () async {
+    // A home folder kept in git, as some keep their dotfiles: git status there
+    // would walk Desktop, Documents and Downloads.
+    Directory(p.join(home, ".git")).createSync();
+    final plain = p.join(home, "code", "plain");
+
+    expect(await repository.describe(path: plain), (path: plain, uncommittedChanges: null));
+    expect(await repository.describe(path: home), (path: home, uncommittedChanges: null));
+    expect(git.read, isEmpty);
+  });
+
+  test("a folder whose repository holds a gated folder is named only", () async {
+    Directory(p.join(root.resolveSymbolicLinksSync(), ".git")).createSync();
+    final plain = p.join(home, "code", "plain");
+
+    expect(await repository.describe(path: plain), (path: plain, uncommittedChanges: null));
+    expect(git.read, isEmpty);
+  });
+
+  test("a git failure is logged with its details, and the folder is named only", () async {
+    final app = p.join(home, "code", "app");
+    git.error = const ProcessException(
+      "git",
+      ["status", "--porcelain", "--", "."],
+      "exited with 128: fatal: index file corrupt",
+      128,
+    );
+    final log = _StderrBuffer();
+
+    final folder = await IOOverrides.runZoned(() => repository.describe(path: app), stderr: () => log);
+
+    expect(folder, (path: app, uncommittedChanges: null));
+    expect(log.text, contains("Could not read the git state of $app"));
+    expect(log.text, contains("exited with 128: fatal: index file corrupt"));
+    expect(log.text, contains("git status --porcelain -- ."));
+  });
+
   test("a relative path is named only", () async {
     expect(await repository.describe(path: "code/app"), (path: "code/app", uncommittedChanges: null));
   });
@@ -147,26 +184,23 @@ void main() {
 
 /// Reads the file system as the bridge does, and fails the test if anything
 /// under a gated folder is read, since that read alone could raise a prompt.
-class _Api({required final String home}) implements HomeFolderAccessApi {
+class _Filesystem({required final String home}) extends FilesystemApi {
   @override
-  Future<void> openPrivacyDatabase() => throw UnimplementedError();
-
-  @override
-  FileSystemEntityType typeOf({required String path}) {
+  FileSystemEntityType entityType({required String path}) {
     _refuseGated(path: path);
-    return const HomeFolderAccessApi().typeOf(path: path);
+    return super.entityType(path: path);
   }
 
   @override
   String readText({required String path}) {
     _refuseGated(path: path);
-    return const HomeFolderAccessApi().readText(path: path);
+    return super.readText(path: path);
   }
 
   @override
   String? linkTarget({required String path}) {
     _refuseGated(path: path);
-    return const HomeFolderAccessApi().linkTarget(path: path);
+    return super.linkTarget(path: path);
   }
 
   void _refuseGated({required String path}) {
@@ -180,10 +214,30 @@ class _Api({required final String home}) implements HomeFolderAccessApi {
 
 class _Git() extends FakeGitCliApi {
   final read = <({String folder, String repositoryRoot})>[];
+  Object? error;
 
   @override
   Future<bool?> hasUncommittedChanges({required String projectPath, required String repositoryRoot}) async {
     read.add((folder: projectPath, repositoryRoot: repositoryRoot));
+    if (error case final error?) throw error;
     return true;
   }
+}
+
+class _StderrBuffer() implements Stdout {
+  final StringBuffer _buffer = StringBuffer();
+
+  String get text => _buffer.toString();
+
+  @override
+  bool get hasTerminal => false;
+
+  @override
+  bool get supportsAnsiEscapes => false;
+
+  @override
+  void writeln([Object? object = ""]) => _buffer.writeln(object);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

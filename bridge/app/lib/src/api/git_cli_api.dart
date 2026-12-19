@@ -22,6 +22,7 @@ class GitCliApi({
 }) {
   static const Duration _trackedFilesTimeout = Duration(seconds: 15);
   static const List<String> _trackedFilesArguments = ["ls-files", "--cached", "-z", "--", "."];
+  static const int _maxStderrInError = 500;
 
   Future<bool> isGitInitialized({required String projectPath}) async {
     return _gitPathExists(gitPath: p.join(projectPath, ".git"));
@@ -64,28 +65,27 @@ class GitCliApi({
     throw ProcessException("git", arguments, result.stderr.toString(), result.exitCode);
   }
 
-  /// Whether the work tree at [projectPath], in the repository whose top
-  /// folder is [repositoryRoot], has changes not yet committed; null when it
-  /// is no git work tree, or git fails, times out or can't start. Git looks
-  /// for its repository no higher than [repositoryRoot], and takes no optional
-  /// lock, so it never blocks a git command of the user's.
+  /// Whether [projectPath], in the repository whose top folder is
+  /// [repositoryRoot], has changes not yet committed; null when it is no git
+  /// work tree. Only [projectPath] is checked. Git looks for its repository no
+  /// higher than [repositoryRoot], and takes no optional lock, so it never
+  /// blocks a git command of the user's. Any other failure throws: a
+  /// [ProcessException] with git's exit code and the start of its stderr, or
+  /// the runner's own timeout or start failure.
   Future<bool?> hasUncommittedChanges({required String projectPath, required String repositoryRoot}) async {
-    final ProcessResult result;
-    try {
-      result = await _processRunner.run(
-        executable: "git",
-        arguments: const ["status", "--porcelain"],
-        workingDirectory: projectPath,
-        environment: {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": p.dirname(repositoryRoot)},
-      );
-    } on Object catch (error, stackTrace) {
-      // A folder that is gone fails to start git, and a slow repository times
-      // out; either way only this folder's state is unknown.
-      Log.w("Could not read git state of $projectPath", error, stackTrace);
-      return null;
-    }
-    if (result.exitCode != 0) return null;
-    return result.stdout.toString().trim().isNotEmpty;
+    const arguments = ["status", "--porcelain", "--", "."];
+    final result = await _processRunner.run(
+      executable: "git",
+      arguments: arguments,
+      workingDirectory: projectPath,
+      environment: {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": p.dirname(repositoryRoot)},
+    );
+    if (result.exitCode == 0) return result.stdout.toString().trim().isNotEmpty;
+    final error = result.stderr.toString().trim();
+    if (error.toLowerCase().contains("not a git repository")) return null;
+    final shown = error.length > _maxStderrInError ? "${error.substring(0, _maxStderrInError)}…" : error;
+    // ProcessException prints no exit code of its own.
+    throw ProcessException("git", arguments, "exited with ${result.exitCode}: $shown", result.exitCode);
   }
 
   /// Initializes a new git repository at [path]. Returns `true` on success.

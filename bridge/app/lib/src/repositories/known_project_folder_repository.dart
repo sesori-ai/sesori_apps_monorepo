@@ -3,8 +3,8 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../api/filesystem_api.dart";
 import "../api/git_cli_api.dart";
-import "../api/home_folder_access_api.dart";
 
 /// A project folder the user's AI tools know, with whether it holds changes
 /// not yet committed; [uncommittedChanges] is null when the bridge did not
@@ -17,7 +17,7 @@ typedef KnownProjectFolder = ({String path, bool? uncommittedChanges});
 /// home folder, nor on a removable or network volume, links followed.
 class KnownProjectFolderRepository({
   required final String _homePath,
-  required final HomeFolderAccessApi _api,
+  required final FilesystemApi _filesystem,
   required final GitCliApi _git,
 }) {
   /// More links than this in one path is a loop.
@@ -35,13 +35,22 @@ class KnownProjectFolderRepository({
 
   /// [path] with its git state when git can read it without a prompt, and
   /// by name alone otherwise: when [safeLocalFolder] refuses [path], when it
-  /// lies in no repository, or when its repository's git data does not pass
-  /// [_repositoryRoot]'s checks.
+  /// lies in no repository, when its repository's git data does not pass
+  /// [_repositoryRoot]'s checks, when the repository holds a gated folder (a
+  /// home folder kept in git), or when git fails.
   Future<KnownProjectFolder> describe({required String path}) async {
     final safe = safeLocalFolder(path: path);
     final root = safe == null ? null : _repositoryRoot(folder: safe);
-    if (safe == null || root == null) return (path: path, uncommittedChanges: null);
-    return (path: path, uncommittedChanges: await _git.hasUncommittedChanges(projectPath: safe, repositoryRoot: root));
+    if (safe == null || root == null || _holdsGated(path: root)) return (path: path, uncommittedChanges: null);
+    try {
+      return (
+        path: path,
+        uncommittedChanges: await _git.hasUncommittedChanges(projectPath: safe, repositoryRoot: root),
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read the git state of $path", error, stackTrace);
+      return (path: path, uncommittedChanges: null);
+    }
   }
 
   /// Where [path] really is, links followed, when nothing on the way is
@@ -58,7 +67,7 @@ class KnownProjectFolderRepository({
       for (final (index, part) in parts.indexed.skip(1)) {
         final candidate = p.join(resolved, part);
         if (_isGated(path: candidate)) return null;
-        final target = _api.linkTarget(path: candidate);
+        final target = _filesystem.linkTarget(path: candidate);
         if (target != null) {
           next = p.normalize(
             p.joinAll([p.isAbsolute(target) ? target : p.join(resolved, target), ...parts.skip(index + 1)]),
@@ -84,7 +93,7 @@ class KnownProjectFolderRepository({
     for (var current = folder; ; current = p.dirname(current)) {
       final dotGit = safeLocalFolder(path: p.join(current, ".git"));
       if (dotGit == null) return null;
-      final type = _api.typeOf(path: dotGit);
+      final type = _filesystem.entityType(path: dotGit);
       if (type == FileSystemEntityType.directory) return current;
       if (type == FileSystemEntityType.file) return _linkedDataIsSafe(dotGit: dotGit) ? current : null;
       if (type != FileSystemEntityType.notFound) return null;
@@ -102,7 +111,7 @@ class KnownProjectFolderRepository({
     );
     if (gitDir == null) return false;
     final commonDirFile = p.join(gitDir, _commonDirFile);
-    final commonDirType = _api.typeOf(path: commonDirFile);
+    final commonDirType = _filesystem.entityType(path: commonDirFile);
     if (commonDirType == FileSystemEntityType.notFound) return true;
     if (commonDirType != FileSystemEntityType.file) return false;
     final commonDir = _line(path: commonDirFile, prefix: "");
@@ -118,7 +127,7 @@ class KnownProjectFolderRepository({
   String? _line({required String path, required String prefix}) {
     final String text;
     try {
-      text = _api.readText(path: path);
+      text = _filesystem.readText(path: path);
     } on FileSystemException catch (error, stackTrace) {
       Log.w("Could not read $path", error, stackTrace);
       return null;
@@ -139,16 +148,30 @@ class KnownProjectFolderRepository({
   /// folder, or a removable or network volume. Compared without case, as the
   /// default macOS volume ignores it.
   bool _isGated({required String path}) {
-    var lower = path.toLowerCase();
-    final dataVolume = _dataVolume.toLowerCase();
-    if (p.isWithin(dataVolume, lower)) lower = p.join("/", p.relative(lower, from: dataVolume));
+    final lower = _comparable(path: path);
+    return _gatedRoots.any((root) => p.equals(root, lower) || p.isWithin(root, lower));
+  }
+
+  /// Whether a gated folder lies within [path], so a walk of it would read one.
+  bool _holdsGated({required String path}) {
+    final lower = _comparable(path: path);
+    return _gatedRoots.any((root) => p.equals(lower, root) || p.isWithin(lower, root));
+  }
+
+  List<String> get _gatedRoots {
     final home = _homePath.toLowerCase();
-    final roots = [
+    return [
       for (final folder in const ["Desktop", "Documents", "Downloads", "Library"]) p.join(home, folder.toLowerCase()),
       "/volumes",
       "/network",
       "/net",
     ];
-    return roots.any((root) => p.equals(root, lower) || p.isWithin(root, lower));
+  }
+
+  /// [path] without case, and outside macOS's firmlinked data volume.
+  static String _comparable({required String path}) {
+    final lower = path.toLowerCase();
+    final dataVolume = _dataVolume.toLowerCase();
+    return p.isWithin(dataVolume, lower) ? p.join("/", p.relative(lower, from: dataVolume)) : lower;
   }
 }

@@ -15,7 +15,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
-import "package:sesori_bridge/src/api/home_folder_access_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
@@ -369,11 +368,11 @@ void main() {
         accounts: harnessAccounts,
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
-        homeAccess: HomeFolderAccessRepository(platform: PlatformOs.linux, api: const HomeFolderAccessApi()),
+        homeAccess: HomeFolderAccessRepository(platform: PlatformOs.linux, filesystem: const FilesystemApi()),
         outsideSessions: outsideSessions,
         knownFolders: KnownProjectFolderRepository(
           homePath: "/home/user",
-          api: const HomeFolderAccessApi(),
+          filesystem: const FilesystemApi(),
           git: FakeGitCliApi(),
         ),
       ),

@@ -164,7 +164,7 @@ void main() {
         isTrue,
       );
       expect(runner.workingDirectory, "/src/app/client");
-      expect(runner.arguments, ["status", "--porcelain"]);
+      expect(runner.arguments, ["status", "--porcelain", "--", "."]);
       // Git looks for its repository no higher than the checked root.
       expect(runner.environment, const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": "/src"});
       expect(
@@ -173,17 +173,46 @@ void main() {
       );
     });
 
-    test("is unknown when git fails, times out or cannot start", () async {
-      for (final runner in <ProcessRunner>[
-        _RecordingProcessRunner(exitCode: 128, stderr: "fatal: not a git repository"),
-        _ThrowingProcessRunner(error: TimeoutException("git timed out after 0:00:15", const Duration(seconds: 15))),
-        _ThrowingProcessRunner(error: const ProcessException("git", ["status"], "No such file or directory", 2)),
-        _ThrowingProcessRunner(error: StateError("anything else")),
+    test("is no work tree only when git says it is not a repository", () async {
+      final runner = _RecordingProcessRunner(exitCode: 128, stderr: "fatal: not a git repository");
+
+      expect(
+        await api(runner: runner).hasUncommittedChanges(projectPath: "/project", repositoryRoot: "/project"),
+        isNull,
+      );
+    });
+
+    test("throws any other failure with its exit code and trimmed stderr, never its output", () async {
+      final runner = _RecordingProcessRunner(
+        exitCode: 128,
+        stdout: "secret file contents",
+        stderr: "fatal: index file corrupt\n${"x" * 2000}",
+      );
+
+      await expectLater(
+        api(runner: runner).hasUncommittedChanges(projectPath: "/src/app", repositoryRoot: "/src/app"),
+        throwsA(
+          isA<ProcessException>()
+              .having((error) => error.errorCode, "errorCode", 128)
+              .having((error) => error.arguments, "arguments", ["status", "--porcelain", "--", "."])
+              .having((error) => error.message, "message", startsWith("exited with 128: fatal: index file corrupt"))
+              .having((error) => error.message.length, "message length", lessThanOrEqualTo(520))
+              .having((error) => error.toString(), "text", isNot(contains("secret file contents"))),
+        ),
+      );
+    });
+
+    test("lets a timeout or a git that cannot start reach the caller", () async {
+      for (final error in <Object>[
+        TimeoutException("git timed out after 0:00:15", const Duration(seconds: 15)),
+        const ProcessException("git", ["status"], "No such file or directory", 2),
       ]) {
-        expect(
-          await api(runner: runner).hasUncommittedChanges(projectPath: "/project", repositoryRoot: "/project"),
-          isNull,
-          reason: "$runner",
+        await expectLater(
+          api(runner: _ThrowingProcessRunner(error: error)).hasUncommittedChanges(
+            projectPath: "/project",
+            repositoryRoot: "/project",
+          ),
+          throwsA(same(error)),
         );
       }
     });
