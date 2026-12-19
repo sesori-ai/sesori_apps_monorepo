@@ -492,8 +492,10 @@ void main() {
     group("set under Approve everything, once the session left it", () {
       late SessionWakeUpService service;
       late StoredSessionWakeUp wakeUp;
+      late _FlakyWakeUps flaky;
 
       setUp(() async {
+        wakeUps = flaky = _FlakyWakeUps(inner: wakeUps);
         autoApproval.yoloSessionIds.add("s1");
         service = buildService();
         wakeUp = await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 5), command: "make check");
@@ -515,6 +517,21 @@ void main() {
         await service.runDue();
         await pumpEventQueue();
         expect(asked, hasLength(1));
+      });
+
+      test("an Allow whose write fails frees it, so its next time asks again", () async {
+        flaky.failMarkAllowed = true;
+        await expectLater(
+          service.applyCommandApproval(change: askedCommand(), reply: PermissionReply.once),
+          throwsA(isA<StateError>()),
+        );
+        flaky.failMarkAllowed = false;
+
+        now = now.add(const Duration(minutes: 5));
+        await service.runDue();
+        await pumpEventQueue();
+        expect(asked, hasLength(2));
+        expect(commands.runs, isEmpty);
       });
 
       test("an Allow runs it now and later times run without asking", () async {
@@ -624,6 +641,67 @@ class _Notices() implements SessionNoticeService {
 /// No session here is Sesori's when a command is allowed, so nothing is
 /// adopted.
 class const _UnusedAdoption() implements WakeUpAdoptionService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// [inner], whose next write of an allowed command fails while
+/// [failMarkAllowed].
+class _FlakyWakeUps({required final SessionWakeUpRepository inner}) implements SessionWakeUpRepository {
+  bool failMarkAllowed = false;
+
+  @override
+  Future<bool> markCommandAllowed({required String id}) async {
+    if (failMarkAllowed) throw StateError("disk I/O error");
+    return await inner.markCommandAllowed(id: id);
+  }
+
+  @override
+  Future<StoredSessionWakeUp> add({
+    required String sessionId,
+    required String label,
+    required String prompt,
+    required WakeUpCommand? command,
+    required WakeUpSchedule schedule,
+    required DateTime nextDueAt,
+    required DateTime createdAt,
+  }) => inner.add(
+    sessionId: sessionId,
+    label: label,
+    prompt: prompt,
+    command: command,
+    schedule: schedule,
+    nextDueAt: nextDueAt,
+    createdAt: createdAt,
+  );
+
+  @override
+  Future<List<StoredSessionWakeUp>> forSession({required String sessionId}) => inner.forSession(sessionId: sessionId);
+
+  @override
+  Future<List<StoredSessionWakeUp>> due({required DateTime now}) => inner.due(now: now);
+
+  @override
+  Future<StoredSessionWakeUp?> get({required String id}) => inner.get(id: id);
+
+  @override
+  Future<bool> exists({required String id}) => inner.exists(id: id);
+
+  @override
+  Future<bool> existsInSession({required String id, required String sessionId}) =>
+      inner.existsInSession(id: id, sessionId: sessionId);
+
+  @override
+  Future<bool> remove({required String id}) => inner.remove(id: id);
+
+  @override
+  Future<bool> removeFromSession({required String id, required String sessionId}) =>
+      inner.removeFromSession(id: id, sessionId: sessionId);
+
+  @override
+  Future<void> setNextDueAt({required String id, required DateTime nextDueAt}) =>
+      inner.setNextDueAt(id: id, nextDueAt: nextDueAt);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

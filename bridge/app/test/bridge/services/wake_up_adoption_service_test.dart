@@ -22,6 +22,7 @@ import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/wake_up_adoption_service.dart";
@@ -31,7 +32,6 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
-import "../../helpers/arming_test_support.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -49,7 +49,7 @@ void main() {
   late SessionRepository sessions;
   late SessionWakeUpRepository wakeUps;
   late DutyRepository duties;
-  late RecordingArmingMutations arming;
+  late _HookedArming arming;
   late String profileId;
   late SesoriProfileRepository profiles;
   late String localZone;
@@ -131,7 +131,7 @@ void main() {
     );
     wakeUps = SessionWakeUpRepository(dao: SessionWakeUpDao(database: db));
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
-    arming = RecordingArmingMutations();
+    arming = _HookedArming();
     profileId = (await profiles.createProfile(
       name: "Main",
       orchestratorPluginId: "fake",
@@ -506,6 +506,62 @@ void main() {
     });
   });
 
+  group("a repeat whose session changes hands while its 10:00 time is under way", () {
+    late WakeUpAdoptionService adoption;
+    late ScriptedSessionNotices notices;
+    late SessionWakeUpService service;
+
+    setUp(() {
+      adoption = newService();
+      notices = ScriptedSessionNotices();
+      final approvals = AgentApprovalRepository(random: Random(1));
+      addTearDown(approvals.dispose);
+      service = wakeUpServiceWith(
+        adoption: adoption,
+        notices: notices,
+        commands: RecordingScheduledCommands(),
+        autoApproval: FakeAutoApproval(),
+        approvals: approvals,
+      );
+    });
+
+    test("taken over while the timer announces its move to 11:00, it still delivers 10:00", () async {
+      await addWakeUp(sessionId: "outside", schedule: const WakeUpSchedule.every(minutes: 60), nextDueAt: now);
+      arming.onArming = () => takeOver(adoption: adoption);
+
+      await service.runDue();
+      await pumpEventQueue();
+
+      expect(notices.sent.single.notice.summary, "Wake-up: Check CI");
+      expect((await allDuties()).single.nextDueAt, DateTime.utc(2026, 12, 19, 11));
+    });
+
+    test("moved to another session after a takeover, it becomes the agent's duty once delivered", () async {
+      await addSession(sessionId: "outside-moved", projectId: "/work/app", worktreePath: null);
+      await addWakeUp(sessionId: "outside", schedule: const WakeUpSchedule.every(minutes: 60), nextDueAt: now);
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+      await service.runDue();
+      await pumpEventQueue();
+      final agent = await takeOver(adoption: adoption);
+      await agents.moveSession(
+        agent: agent,
+        sessionId: "outside-moved",
+        pluginId: "fake",
+        movedImagePath: ({required path}) => path,
+      );
+      agents.publishSessionMove(agent: agent, sessionId: "outside-moved");
+
+      turnEnds.complete();
+      await pumpEventQueue();
+
+      final duty = (await allDuties()).single;
+      expect(duty.ownerAgentId, agent.id);
+      expect(duty.nextDueAt, DateTime.utc(2026, 12, 19, 11));
+      expect(await wakeUps.forSession(sessionId: "outside-moved"), isEmpty);
+    });
+  });
+
   test("an owner retired right before the adoption commits gets no duty, and the wake-up stays", () async {
     final wakeUp = await addWakeUp(sessionId: "docs", schedule: const WakeUpSchedule.once(), nextDueAt: now);
     beforeTransaction = () => agents.retire(agentId: docs.id);
@@ -674,4 +730,22 @@ class _HookedDuties({required final DutyRepository inner, required final Future<
     invocation.positionalArguments,
     invocation.namedArguments,
   );
+}
+
+/// Records each session whose arming was announced, and runs [onArming]
+/// once, during the first announcement after it is set.
+class _HookedArming() implements SessionMutationDispatcher {
+  final List<String> armedSessionIds = [];
+  Future<void> Function()? onArming;
+
+  @override
+  Future<void> armingUpdated({required String sessionId}) async {
+    armedSessionIds.add(sessionId);
+    final hook = onArming;
+    onArming = null;
+    await hook?.call();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -216,7 +216,14 @@ class SessionWakeUpService({
           );
         }
       case ConfirmByModeCommand(:final wakeUp, :final firedAt):
-        if (!await _wakeUps.markCommandAllowed(id: wakeUp.id)) {
+        final bool marked;
+        try {
+          marked = await _wakeUps.markCommandAllowed(id: wakeUp.id);
+        } on Object {
+          _inFlight.finish(wakeUpId: wakeUp.id);
+          rethrow;
+        }
+        if (!marked) {
           _inFlight.finish(wakeUpId: wakeUp.id);
           Log.i("Wake-up ${wakeUp.id} was cancelled before its command was allowed");
           return;
@@ -234,14 +241,22 @@ class SessionWakeUpService({
     for (final wakeUp in await _wakeUps.due(now: now)) {
       if (_agents.isPivotSession(sessionId: wakeUp.sessionId)) continue;
       try {
+        // Reserved before the move on, so an adoption meanwhile leaves this
+        // time to be delivered.
+        final reserved = _inFlight.start(wakeUpId: wakeUp.id);
         final next = _nextAfter(wakeUp: wakeUp, now: now);
         // Before any command runs, so a restart during it never runs it
         // again for this time.
         if (next != null) {
-          await _wakeUps.setNextDueAt(id: wakeUp.id, nextDueAt: next);
-          await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
+          try {
+            await _wakeUps.setNextDueAt(id: wakeUp.id, nextDueAt: next);
+            await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
+          } on Object {
+            if (reserved) _inFlight.finish(wakeUpId: wakeUp.id);
+            rethrow;
+          }
         }
-        if (!_inFlight.start(wakeUpId: wakeUp.id)) {
+        if (!reserved) {
           if (next != null) Log.i("Skipped an occurrence of wake-up ${wakeUp.id}: the previous one is still waiting");
           continue;
         }
@@ -373,7 +388,11 @@ class SessionWakeUpService({
   Future<void> _finish({required StoredSessionWakeUp wakeUp}) async {
     _inFlight.finish(wakeUpId: wakeUp.id);
     try {
-      if (await _adoptIfSesori(wakeUp: wakeUp) != null) await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
+      // As stored now: its session may have moved with its agent meanwhile.
+      final current = await _wakeUps.get(id: wakeUp.id);
+      if (current != null && await _adoptIfSesori(wakeUp: current) != null) {
+        await _mutations.armingUpdated(sessionId: current.sessionId);
+      }
     } on Object catch (error, stackTrace) {
       Log.e("Could not adopt wake-up ${wakeUp.id} as a duty; it waits for the next start", error, stackTrace);
     }
