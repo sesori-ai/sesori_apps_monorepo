@@ -83,7 +83,7 @@ void main() {
   late DateTime now;
   late SesoriAgentRepository agents;
   late WorkListRepository work;
-  late DutyRepository duties;
+  late _PausingDuties duties;
   late ScriptedSessionNotices notices;
   late RecordingScheduledCommands commands;
   late FakeCheckIns checkIns;
@@ -144,7 +144,7 @@ void main() {
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
-    duties = DutyRepository(dao: SesoriDutyDao(database: db));
+    duties = _PausingDuties(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     commands = RecordingScheduledCommands();
     checkIns = FakeCheckIns();
@@ -651,6 +651,93 @@ void main() {
       ),
     );
     expect(enabled.nextDueAt, DateTime.utc(2026, 12, 11, 7), reason: "enabling starts over from now");
+  });
+
+  test("an agent's delete is refused when Sesori takes the duty over while it is checked", () async {
+    final duty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    final paused = Completer<void>();
+    final resume = Completer<void>();
+    duties.beforeDelete = () {
+      paused.complete();
+      return resume.future;
+    };
+
+    final deleting = refusal(() => service.deleteDuty(caller: _seoCaller, dutyId: duty.id));
+    await paused.future;
+    duties.beforeDelete = null;
+    await service.updateDuty(
+      caller: _sesori,
+      dutyId: duty.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: null,
+        owner: DutyOwnerSesori(),
+        cadence: null,
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+        secret: null,
+      ),
+    );
+    resume.complete();
+
+    expect(await deleting, DutyRefusal.unknownDuty);
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull, reason: "Sesori's duty is kept");
+  });
+
+  test("the cleanup keeps a fired one-off that was rescheduled while it was checked", () async {
+    final duty = await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Duty",
+      category: null,
+      projects: const [],
+      cadence: DutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: _local(day: 7, hour: 9)),
+        timeZone: _zone,
+      ),
+      template: _audit,
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: now,
+      secretId: null,
+    );
+    final paused = Completer<void>();
+    final resume = Completer<void>();
+    duties.beforeDelete = () {
+      paused.complete();
+      return resume.future;
+    };
+
+    final cleaning = service.deleteFiredOneOffs();
+    await paused.future;
+    duties.beforeDelete = null;
+    final daily = await service.updateDuty(
+      caller: _sesori,
+      dutyId: duty.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: null,
+        owner: null,
+        cadence: DutyCadenceEditScheduled(schedule: _daily, timeZone: _zone),
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+        secret: null,
+      ),
+    );
+    expect(daily.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+    resume.complete();
+    await cleaning;
+
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7), reason: "now daily, kept");
   });
 
   test("an agent's one-off waits out quiet hours; Sesori's one-offs and recurring duties do not", () async {
@@ -1208,6 +1295,25 @@ TaskLocalDateTime _local({required int day, required int hour}) =>
     TaskLocalDateTime(year: 2026, month: 12, day: day, hour: hour, minute: 0);
 
 /// Each session in its own folder.
+/// The duty repository, able to pause each conditional delete before it
+/// runs, so a test can change the duty in between.
+class _PausingDuties({required super.dao}) extends DutyRepository {
+  /// Awaited before each conditional delete; null deletes at once.
+  Future<void> Function()? beforeDelete;
+
+  @override
+  Future<bool> deleteEditable({required String dutyId, required String profileId, required String? onlyOwnedBy}) async {
+    await beforeDelete?.call();
+    return await super.deleteEditable(dutyId: dutyId, profileId: profileId, onlyOwnedBy: onlyOwnedBy);
+  }
+
+  @override
+  Future<bool> deleteFiredOneOff({required SesoriDuty duty}) async {
+    await beforeDelete?.call();
+    return await super.deleteFiredOneOff(duty: duty);
+  }
+}
+
 class const _Sessions({required final Map<String, String> directories}) implements SessionRepository {
   @override
   Future<StoredSession?> getStoredSession({required String sessionId}) async => StoredSession(

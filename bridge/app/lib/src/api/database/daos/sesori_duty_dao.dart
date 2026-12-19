@@ -109,6 +109,37 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     });
   }
 
+  /// Deletes the duty [id] while it is still of [profileId] and, given
+  /// [onlyOwnedBy], still that agent's; null leaves the owner unchecked.
+  /// True when it did.
+  Future<bool> deleteDutyOf({required String id, required String profileId, required String? onlyOwnedBy}) async {
+    final count =
+        await (delete(sesoriDutiesTable)..where((row) {
+              final ofProfile = row.id.equals(id) & row.profileId.equals(profileId);
+              return switch (onlyOwnedBy) {
+                final agentId? => ofProfile & row.ownerAgentId.equals(agentId),
+                null => ofProfile,
+              };
+            }))
+            .go();
+    return count == 1;
+  }
+
+  /// Deletes the duty [id] while it is still enabled, has no next fire and
+  /// keeps the cadence [cadenceJson]. True when it did.
+  Future<bool> deleteDutyWithoutNextDue({required String id, required String cadenceJson}) async {
+    final count =
+        await (delete(sesoriDutiesTable)..where(
+              (row) =>
+                  row.id.equals(id) &
+                  row.enabled.equals(true) &
+                  row.nextDueAt.isNull() &
+                  row.cadenceJson.equals(cadenceJson),
+            ))
+            .go();
+    return count == 1;
+  }
+
   /// True when the duty existed.
   Future<bool> deleteDuty({required String id}) async {
     final count = await (delete(sesoriDutiesTable)..where((row) => row.id.equals(id))).go();

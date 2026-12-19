@@ -340,11 +340,19 @@ class DutyService({
   /// Deletes the duty [dutyId] the caller may edit: any of the orchestrator's
   /// profile, or one the calling agent owns; returns it as it was.
   Future<SesoriDuty> deleteDuty({required SesoriToolCaller caller, required String dutyId}) async {
-    final duty = await _duty(
-      member: await _member(caller: caller),
-      dutyId: dutyId,
+    final member = await _member(caller: caller);
+    final duty = await _duty(member: member, dutyId: dutyId);
+    // Checked again in the delete, so an edit between the check and the
+    // delete, such as Sesori taking the duty over, wins.
+    final deleted = await _duties.deleteEditable(
+      dutyId: duty.id,
+      profileId: member.profileId,
+      onlyOwnedBy: switch (member.role) {
+        SesoriAgentRole.orchestrator => null,
+        SesoriAgentRole.agent => member.id,
+      },
     );
-    await _duties.delete(dutyId: duty.id);
+    if (!deleted) throw const DutyRefusedException(reason: DutyRefusal.unknownDuty);
     if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) {
       await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The duty was deleted.");
     }
@@ -409,7 +417,8 @@ class DutyService({
   Future<void> deleteFiredOneOffs() async {
     for (final duty in await _duties.enabledWithoutNextDue()) {
       if (!_isOneOff(cadence: duty.cadence)) continue;
-      await _duties.delete(dutyId: duty.id);
+      // Checked again in the delete, so a duty rescheduled meanwhile stays.
+      if (!await _duties.deleteFiredOneOff(duty: duty)) continue;
       Log.i("Deleted duty ${duty.id} of profile ${duty.profileId}: a one-off that already fired");
     }
   }
