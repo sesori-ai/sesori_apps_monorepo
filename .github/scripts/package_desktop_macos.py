@@ -7,6 +7,7 @@ import plistlib
 import shlex
 import shutil
 import subprocess
+import time
 from enum import Enum
 from pathlib import Path
 
@@ -123,6 +124,25 @@ def verify_app(*, app: Path, arch: str, log: Path) -> dict:
     return {"binaries": entries, "helperVersion": version}
 
 
+DMG_CREATE_ATTEMPTS = 3
+DMG_CREATE_RETRY_SECONDS = 15
+
+
+def create_dmg(*, volume: Path, dmg: Path, log: Path) -> None:
+    """hdiutil on hosted runners sometimes fails with "Resource busy"; only that failure is retried."""
+    for attempt in range(1, DMG_CREATE_ATTEMPTS + 1):
+        try:
+            execute(command=["hdiutil", "create", "-volname", "Sesori", "-srcfolder", str(volume),
+                             "-format", "UDZO", "-fs", "HFS+", str(dmg)], log=log)
+            return
+        except subprocess.CalledProcessError as error:
+            if attempt == DMG_CREATE_ATTEMPTS or "Resource busy" not in (error.output or ""):
+                raise
+            dmg.unlink(missing_ok=True)
+            print(f"hdiutil create: resource busy, retrying ({attempt}/{DMG_CREATE_ATTEMPTS})")
+            time.sleep(DMG_CREATE_RETRY_SECONDS)
+
+
 def package(*, app: Path, output: Path, arch: str, identity: str, keychain: Path, profile: str) -> None:
     output.mkdir(parents=True)  # Refuse an existing destination; preserve failed output for diagnosis.
     work = output / "work"
@@ -145,8 +165,7 @@ def package(*, app: Path, output: Path, arch: str, identity: str, keychain: Path
     execute(command=["ditto", str(staged), str(volume / "Sesori.app")], log=log)
     (volume / "Applications").symlink_to("/Applications", target_is_directory=True)
     dmg = output / f"Sesori-macos-{arch}.dmg"
-    execute(command=["hdiutil", "create", "-volname", "Sesori", "-srcfolder", str(volume),
-                     "-format", "UDZO", "-fs", "HFS+", str(dmg)], log=log)
+    create_dmg(volume=volume, dmg=dmg, log=log)
     execute(command=["codesign", "--sign", identity, "--keychain", str(keychain), "--timestamp", str(dmg)], log=log)
     notarize(artifact=dmg, profile=profile, keychain=keychain,
              evidence=output / "dmg-notarization.json", log=log)

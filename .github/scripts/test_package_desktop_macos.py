@@ -3,6 +3,7 @@ import plistlib
 import re
 import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,6 +64,23 @@ class MacPackagingTests(unittest.TestCase):
     def write_plist(*, path, executable):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(plistlib.dumps({"CFBundleExecutable": executable}))
+
+    def test_dmg_create_retries_only_a_busy_resource(self):
+        busy = subprocess.CalledProcessError(1, ["hdiutil"], output="hdiutil: create failed - Resource busy")
+        other = subprocess.CalledProcessError(1, ["hdiutil"], output="hdiutil: create failed - No space left")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(packaging.time, "sleep"):
+            root = Path(tmp)
+            with mock.patch.object(packaging, "execute", side_effect=[busy, "ok"]) as execute:
+                packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
+            self.assertEqual(execute.call_count, 2)
+            with mock.patch.object(packaging, "execute", side_effect=[other]) as execute:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
+            self.assertEqual(execute.call_count, 1)
+            with mock.patch.object(packaging, "execute", side_effect=[busy] * packaging.DMG_CREATE_ATTEMPTS) as execute:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
+            self.assertEqual(execute.call_count, packaging.DMG_CREATE_ATTEMPTS)
 
     def test_native_leaves_then_sparkle_helpers_then_frameworks_then_app_without_signing_symlink_aliases(self):
         order = packaging.signing_order(app=self.app, arch="arm64")
