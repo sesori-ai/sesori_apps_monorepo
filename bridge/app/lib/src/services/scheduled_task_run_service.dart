@@ -3,7 +3,8 @@ import "dart:async";
 import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show ParallelLock, buildScheduledCommandContext, buildScheduledRunContext;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginWorkingDirectoryMissingException;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show Log, PluginPromptDeferredException, PluginWorkingDirectoryMissingException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/bridge_settings_repository.dart";
@@ -474,15 +475,44 @@ class ScheduledTaskRunService({
     required String? commandNote,
   }) async {
     final definition = task.definition;
+    final previous = (await _sessions.getCatalogSession(sessionId: sessionId))?.approvalOverride;
+    var overridden = false;
     try {
       await _yoloSettings.setSessionOverride(
         sessionId: sessionId,
         approvalOverride: _approvalOverride(mode: definition.approvalMode),
       );
+      overridden = true;
     } on SesoriSessionApprovalLockedException {
       // An orchestrator's or agent's session already runs in YOLO.
     }
     final (:command, :commandSource, :parts) = _promptOf(definition: definition);
+    try {
+      await _send(
+        sessionId: sessionId,
+        task: task,
+        command: command,
+        commandSource: commandSource,
+        parts: parts,
+        commandNote: commandNote,
+      );
+    } on PluginPromptDeferredException {
+      // A turn began after the busy check, and its harness took nothing: the
+      // running turn keeps the approval mode it had.
+      if (overridden) await _yoloSettings.setSessionOverride(sessionId: sessionId, approvalOverride: previous);
+      rethrow;
+    }
+  }
+
+  Future<void> _send({
+    required String sessionId,
+    required ScheduledTaskRecord task,
+    required String? command,
+    required CommandSource? commandSource,
+    required List<PromptPart> parts,
+    required String? commandNote,
+  }) async {
+    final definition = task.definition;
     await _operations.dispatch(
       sessionId: sessionId,
       operation: command == null ? SessionOperation.sendPrompt : SessionOperation.sendCommand,

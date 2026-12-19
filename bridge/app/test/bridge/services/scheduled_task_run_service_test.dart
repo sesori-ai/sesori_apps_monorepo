@@ -35,7 +35,7 @@ import "package:sesori_bridge/src/services/yolo_settings_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show buildScheduledCommandContext, buildScheduledRunContext;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show PluginStaleOptionsException, PluginWorkingDirectoryMissingException;
+    show PluginPromptDeferredException, PluginStaleOptionsException, PluginWorkingDirectoryMissingException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
@@ -637,6 +637,17 @@ void main() {
       await expectLater(service.runNow(taskId: task.id), _refusedWith(ScheduledTaskErrorCode.previousRunActive));
       expect(prompts.sends, isEmpty);
       expect(yolo.overrides, isEmpty);
+    });
+
+    test("a run whose prompt the busy harness defers leaves the running turn's approval mode as it was", () async {
+      final task = await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      sessions.approvalOverrides["ses_1"] = SessionApprovalMode.ask;
+      prompts.error = const PluginPromptDeferredException(operation: "sendPrompt");
+
+      await service.runDue();
+
+      expect((await outcomes(task.id)).first, isA<ScheduledTaskRunFailed>());
+      expect(yolo.overrides, [("ses_1", SessionApprovalMode.yolo), ("ses_1", SessionApprovalMode.ask)]);
     });
 
     test("a Run now right after a continued run is refused before the harness reports the turn", () async {
@@ -1276,6 +1287,14 @@ class _Sessions({required final AppDatabase _database}) extends FakeSessionRepos
   @override
   Future<StoredSession?> getStoredSession({required String sessionId}) async =>
       (await _database.sessionDao.getSession(sessionId: sessionId))?.toStoredSession();
+
+  /// The approval override each listed session stores now.
+  final Map<String, SessionApprovalMode?> approvalOverrides = {};
+
+  @override
+  Future<Session?> getCatalogSession({required String sessionId}) async => approvalOverrides.containsKey(sessionId)
+      ? _session(id: sessionId, approvalOverride: approvalOverrides[sessionId])
+      : await super.getCatalogSession(sessionId: sessionId);
 }
 
 typedef _Send = ({
