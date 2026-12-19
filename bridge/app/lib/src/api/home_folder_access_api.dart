@@ -15,6 +15,12 @@ class const HomeFolderAccessApi() {
     await file.close();
   }
 
+  /// What [path] itself is, a link not followed.
+  FileSystemEntityType typeOf({required String path}) => FileSystemEntity.typeSync(path, followLinks: false);
+
+  /// The text of the file [path].
+  String readText({required String path}) => File(path).readAsStringSync();
+
   /// Where the symbolic link [path] points, as written in the link; null when
   /// [path] is no link. Reads only [path] itself, never what it points to.
   String? linkTarget({required String path}) {

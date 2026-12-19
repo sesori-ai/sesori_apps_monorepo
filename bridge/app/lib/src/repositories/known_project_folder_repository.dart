@@ -1,4 +1,7 @@
+import "dart:io";
+
 import "package:path/path.dart" as p;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/git_cli_api.dart";
 import "../api/home_folder_access_api.dart";
@@ -20,6 +23,9 @@ class KnownProjectFolderRepository({
   /// More links than this in one path is a loop.
   static const _maxLinkHops = 40;
 
+  /// How a `.git` file names the folder that holds the git data.
+  static const _gitDirPrefix = "gitdir:";
+
   /// macOS's firmlinked view of the data volume, which holds the same folders.
   static const _dataVolume = "/System/Volumes/Data";
 
@@ -27,7 +33,7 @@ class KnownProjectFolderRepository({
   /// by name alone otherwise.
   Future<KnownProjectFolder> describe({required String path}) async {
     final safe = safeLocalFolder(path: path);
-    if (safe == null) return (path: path, uncommittedChanges: null);
+    if (safe == null || !_gitDataIsSafe(folder: safe)) return (path: path, uncommittedChanges: null);
     return (path: path, uncommittedChanges: await _git.hasUncommittedChanges(projectPath: safe));
   }
 
@@ -58,6 +64,34 @@ class KnownProjectFolderRepository({
       current = next;
     }
     return null;
+  }
+
+  /// Whether git can read [folder]'s own git data without a prompt. A `.git`
+  /// file (a linked worktree or a submodule) sends git to the folder its
+  /// `gitdir:` line names, which may lie anywhere, so that folder must pass
+  /// [safeLocalFolder] too; one that can't be read or resolved fails. With no
+  /// `.git` at all, git looks in the folders above, which the walk passed.
+  bool _gitDataIsSafe({required String folder}) {
+    final dotGit = safeLocalFolder(path: p.join(folder, ".git"));
+    if (dotGit == null) return false;
+    final type = _api.typeOf(path: dotGit);
+    if (type == FileSystemEntityType.directory || type == FileSystemEntityType.notFound) return true;
+    if (type != FileSystemEntityType.file) return false;
+    final String text;
+    try {
+      text = _api.readText(path: dotGit);
+    } on FileSystemException catch (error, stackTrace) {
+      Log.w("Could not read $dotGit", error, stackTrace);
+      return false;
+    }
+    final line = text
+        .split("\n")
+        .map((line) => line.trim())
+        .where((line) => line.startsWith(_gitDirPrefix))
+        .firstOrNull;
+    if (line == null) return false;
+    final gitDir = line.substring(_gitDirPrefix.length).trim();
+    return safeLocalFolder(path: p.isAbsolute(gitDir) ? gitDir : p.join(p.dirname(dotGit), gitDir)) != null;
   }
 
   /// Whether [path] lies in a folder macOS gates: Desktop, Documents,

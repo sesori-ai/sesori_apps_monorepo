@@ -66,6 +66,37 @@ void main() {
     expect(git.read, isEmpty);
   });
 
+  test("a linked worktree or submodule whose git data sits in Documents is named only", () async {
+    final linked = p.join(home, "src", "linked");
+    final relative = p.join(home, "src", "relative");
+    final noGitDir = p.join(home, "src", "broken");
+    for (final (folder, contents) in [
+      (linked, "gitdir: ${p.join(home, "Documents", "source", ".git", "worktrees", "linked")}\n"),
+      (relative, "gitdir: ../../Documents/source/.git/modules/relative\n"),
+      (noGitDir, "not a git file\n"),
+    ]) {
+      Directory(folder).createSync(recursive: true);
+      File(p.join(folder, ".git")).writeAsStringSync(contents);
+    }
+
+    for (final folder in [linked, relative, noGitDir]) {
+      expect(await repository.describe(path: folder), (path: folder, uncommittedChanges: null), reason: folder);
+    }
+    expect(git.read, isEmpty);
+  });
+
+  test("a linked worktree whose git data is local gets its git state", () async {
+    final main = p.join(home, "src", "main");
+    final linked = p.join(home, "src", "feature");
+    Directory(p.join(main, ".git", "worktrees", "feature")).createSync(recursive: true);
+    Directory(linked).createSync(recursive: true);
+    File(p.join(linked, ".git")).writeAsStringSync("gitdir: ../main/.git/worktrees/feature\n");
+
+    expect((await repository.describe(path: linked)).uncommittedChanges, isTrue);
+    expect((await repository.describe(path: main)).uncommittedChanges, isTrue);
+    expect(git.read, [linked, main]);
+  });
+
   test("a relative path is named only", () async {
     expect(await repository.describe(path: "code/app"), (path: "code/app", uncommittedChanges: null));
   });
@@ -78,13 +109,29 @@ class _Api({required final String home}) implements HomeFolderAccessApi {
   Future<void> openPrivacyDatabase() => throw UnimplementedError();
 
   @override
+  FileSystemEntityType typeOf({required String path}) {
+    _refuseGated(path: path);
+    return const HomeFolderAccessApi().typeOf(path: path);
+  }
+
+  @override
+  String readText({required String path}) {
+    _refuseGated(path: path);
+    return const HomeFolderAccessApi().readText(path: path);
+  }
+
+  @override
   String? linkTarget({required String path}) {
+    _refuseGated(path: path);
+    return const HomeFolderAccessApi().linkTarget(path: path);
+  }
+
+  void _refuseGated({required String path}) {
     for (final gated in ["Desktop", "Documents", "Downloads", "Library"]) {
       final folder = p.join(home, gated);
       if (p.equals(folder, path) || p.isWithin(folder, path)) fail("read gated $path");
     }
     if (path.startsWith("/Volumes")) fail("read a volume at $path");
-    return const HomeFolderAccessApi().linkTarget(path: path);
   }
 }
 

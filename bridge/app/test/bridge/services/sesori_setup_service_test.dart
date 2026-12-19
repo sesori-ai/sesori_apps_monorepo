@@ -10,7 +10,10 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/api/home_folder_access_api.dart";
+import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
@@ -71,6 +74,7 @@ void main() {
   late HarnessAccountRepository accounts;
   late bool fullDiskAccess;
   late _OutsideSessions outsideSessions;
+  late _KnownFolders knownFolders;
 
   setUp(() async {
     fullDiskAccess = true;
@@ -134,7 +138,7 @@ void main() {
         api: _PrivacyDatabase(granted: () => fullDiskAccess),
       ),
       outsideSessions: outsideSessions,
-      knownFolders: _KnownFolders(),
+      knownFolders: knownFolders = _KnownFolders(),
     );
   });
 
@@ -635,6 +639,32 @@ void main() {
       expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
     });
 
+    test("a folder whose git times out or fails is named alone, and setup still starts Sesori", () async {
+      fullDiskAccess = false;
+      final root = Directory.systemTemp.createTempSync("sesori_setup_folders_").resolveSymbolicLinksSync();
+      addTearDown(() => Directory(root).deleteSync(recursive: true));
+      final [slow, broken, fine] = [
+        for (final name in ["slow", "broken", "fine"])
+          Directory(p.join(root, "code", name))..createSync(recursive: true),
+      ].map((folder) => folder.path).toList();
+      outsideSessions.folders = [slow, broken, fine];
+      knownFolders.real = KnownProjectFolderRepository(
+        homePath: p.join(root, "home"),
+        api: const HomeFolderAccessApi(),
+        git: GitCliApi(
+          processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),
+          streamingProcessRunner: const StreamingProcessRunner(),
+          gitPathExists: ({required gitPath}) => false,
+        ),
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect((await service.state()).profiles.single.orchestrator, isNotNull);
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("   - $slow\n   - $broken\n   - $fine: unfinished changes\n"));
+    });
+
     test("without Full Disk Access and no known folder, the found line names none", () async {
       fullDiskAccess = false;
       outsideSessions.folders = [];
@@ -1091,6 +1121,12 @@ class _PrivacyDatabase({required final bool Function() _granted}) implements Hom
   @override
   String? linkTarget({required String path}) =>
       throw UnimplementedError("Only the first run's folder check reads links");
+
+  @override
+  FileSystemEntityType typeOf({required String path}) => throw UnimplementedError("Only the folder check reads types");
+
+  @override
+  String readText({required String path}) => throw UnimplementedError("Only the folder check reads .git files");
 }
 
 /// Outside sessions' folders as `recentFolders` gives them: paths only.
@@ -1108,18 +1144,40 @@ class _OutsideSessions() implements OutsideSessionService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Git state as the bridge reads it: none under Documents.
+/// Git state as the bridge reads it: none under Documents. A test can hand
+/// the folders to a real repository instead.
 class _KnownFolders() implements KnownProjectFolderRepository {
+  KnownProjectFolderRepository? real;
+
   @override
-  Future<KnownProjectFolder> describe({required String path}) async => (
-    path: path,
-    uncommittedChanges: switch (path) {
-      "/Users/me/code/app" => true,
-      "/Users/me/code/site" => false,
-      _ => null,
-    },
-  );
+  Future<KnownProjectFolder> describe({required String path}) async =>
+      await real?.describe(path: path) ??
+      (
+        path: path,
+        uncommittedChanges: switch (path) {
+          "/Users/me/code/app" => true,
+          "/Users/me/code/site" => false,
+          _ => null,
+        },
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// `git status` per folder: a null exit code times out, as a slow repository
+/// does after 15 s; exit 0 reports a change.
+class _GitStatus({required final Map<String, int?> byFolder}) extends ProcessRunner {
+  @override
+  Future<ProcessResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final exitCode = byFolder[workingDirectory];
+    if (exitCode == null) throw TimeoutException("git timed out after $timeout", timeout);
+    return ProcessResult(0, exitCode, exitCode == 0 ? " M a.dart\n" : "", exitCode == 0 ? "" : "fatal: broken");
+  }
 }

@@ -50,4 +50,10 @@ class _Api({required final FileSystemException? error}) implements HomeFolderAcc
   @override
   String? linkTarget({required String path}) =>
       throw UnimplementedError("Only the first run's folder check reads links");
+
+  @override
+  FileSystemEntityType typeOf({required String path}) => throw UnimplementedError("Only the folder check reads types");
+
+  @override
+  String readText({required String path}) => throw UnimplementedError("Only the folder check reads .git files");
 }
