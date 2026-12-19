@@ -405,7 +405,9 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
         child: Text(
           widget.label ?? '',
           style: textStyle,
-          textAlign: widget.contentAtStart ? TextAlign.start : TextAlign.center,
+          // Only a wrapped label lines up its lines; a cut-off one keeps its
+          // line at the start of its box, as it always has.
+          textAlign: widget.labelWraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
           maxLines: widget.labelWraps ? null : 1,
           overflow: widget.labelWraps ? null : TextOverflow.ellipsis,
         ),

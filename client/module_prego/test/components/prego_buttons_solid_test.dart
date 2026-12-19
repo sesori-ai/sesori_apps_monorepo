@@ -543,6 +543,42 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
   });
+
+  // Last in the file: the real font stays loaded for every test after it.
+  group("with the real font", () {
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-Bold.otf"));
+      await font.load();
+    });
+
+    testWidgets("a cut-off label in a 132 pt button keeps its line at the start of its box", (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          home: const Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 132,
+                child: PregoButtonsSolid(
+                  label: "Use Claude Code",
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.lg,
+                  fullWidth: true,
+                  onPressed: _noop,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(PregoButtonsSolid), matching: find.byType(RichText)),
+      );
+      expect(label.didExceedMaxLines, isTrue);
+      expect(label.getOffsetForCaret(const TextPosition(offset: 0), Rect.zero).dx, 0);
+    });
+  });
 }
 
 void _noop() {}
