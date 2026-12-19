@@ -82,11 +82,12 @@ void main() {
       await tester.tap(find.byKey(const Key("sesori-header-calendar")));
       final check = find.byKey(const Key("sesori-calendar-check-$_check"));
       final sesori = find.byKey(const Key("sesori-calendar-owner-sesori"));
-      await _pumpUntil(tester, () => _shows(sesori) && _shows(check), "the calendar");
-      await _step("calendar");
-      await tester.tap(sesori);
-      await _pumpUntil(tester, () => !_shows(check), "the calendar of Sesori's duties");
+      // It opens on Sesori's duties, which leave out the agent's check.
+      await _pumpUntil(tester, () => _shows(sesori) && !_shows(check), "the calendar of Sesori's duties");
       await _step("calendar-sesori");
+      await tester.tap(find.byKey(const Key("sesori-calendar-filter-all")));
+      await _pumpUntil(tester, () => _shows(check), "everyone's calendar");
+      await _step("calendar");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );
