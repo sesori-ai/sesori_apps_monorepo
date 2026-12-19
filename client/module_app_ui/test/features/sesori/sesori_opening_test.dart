@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:ui" show SemanticsAction, SemanticsFlag;
 
 import "package:bloc_test/bloc_test.dart";
@@ -10,11 +11,16 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
 class _MockRepository() extends Mock implements SesoriOpeningRepository;
+
+class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 
 const _transcriptText = "THE TRANSCRIPT";
 const _composerText = "THE COMPOSER";
@@ -457,6 +463,318 @@ void main() {
     });
   });
 
+  group("one-tap card", () {
+    late _MockInboxCubit inbox;
+    late _MockPendingPageCubit page;
+    late List<String> pageCubitsMade;
+
+    setUp(() {
+      inbox = _MockInboxCubit();
+      page = _MockPendingPageCubit();
+      pageCubitsMade = [];
+      when(
+        () => page.state,
+      ).thenReturn(PageEditing(page: _pastSessions.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      when(() => page.submit()).thenAnswer((_) async {});
+      when(() => page.retry()).thenAnswer((_) async {});
+    });
+
+    Future<SesoriOpeningCubit> pumpCard(
+      WidgetTester tester, {
+      required List<SesoriInboxPage> waiting,
+      SessionDetailLoaded? state,
+      bool reducedMotion = false,
+      Size screen = const Size(390, 844),
+      double textScale = 1,
+      double keyboard = 0,
+      bool chatInView = true,
+      Widget composer = const Text(_composerText),
+    }) async {
+      final shown =
+          state ??
+          _state(
+            messages: [_reply(id: "a1", text: _firstLine)],
+            status: const SessionStatus.busy(since: null),
+          );
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      when(() => inbox.state).thenReturn(_inboxWith(waiting: waiting));
+      when(() => sessionCubit.state).thenReturn(shown);
+      final opening = SesoriOpeningCubit(repository: repository, sessionId: "ses-1");
+      addTearDown(opening.close);
+      await tester.pumpWidget(
+        _app(
+          sessionCubit: sessionCubit,
+          opening: opening,
+          state: shown,
+          reducedMotion: reducedMotion,
+          screenReader: false,
+          composer: composer,
+          textScale: textScale,
+          keyboard: keyboard,
+          chatInView: chatInView,
+          inbox: inbox,
+          createPageCubit: ({required pageId}) {
+            pageCubitsMade.add(pageId);
+            return page;
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return opening;
+    }
+
+    for (final (screen, keyboard) in [
+      (const Size(375, 667), 300.0),
+      (const Size(320, 568), 260.0),
+      // A short desktop window, with no on-screen keyboard.
+      (const Size(560, 480), 0.0),
+    ]) {
+      for (final textScale in [1.3, 2.0]) {
+        for (final expanded in [false, true]) {
+          final name = "${screen.width.toInt()}×${screen.height.toInt()}, keyboard $keyboard, text ${textScale}x";
+          testWidgets("with the keyboard up at large text the card scrolls, and all of it stays in reach "
+              "($name, ${expanded ? "Other ideas open" : "closed"})", (tester) async {
+            when(
+              () => page.state,
+            ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+            await pumpCard(
+              tester,
+              waiting: [_bigOffer],
+              screen: screen,
+              textScale: textScale,
+              keyboard: keyboard,
+              composer: const SizedBox(height: 64, child: Text(_composerText)),
+            );
+            final primary = find.byKey(const Key("sesori-opening-card-suggested"));
+            final composer = find.text(_composerText);
+            // The card opens at its answers.
+            expect(primary.hitTestable(), findsOneWidget);
+            if (expanded) {
+              await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+              await tester.pump();
+              await tester.pump(const Duration(seconds: 1));
+              for (final option in ["example", "other", "later"]) {
+                final row = find.byKey(Key("sesori-opening-card-option-$option"));
+                await tester.ensureVisible(row);
+                await tester.pump();
+                expect(row.hitTestable(), findsOneWidget, reason: option);
+              }
+            }
+            // Scrolled back to its top, the card shows the question's first line.
+            final question = find.text("Want me to tidy yesterday's unfinished changes in web-app?");
+            await tester.drag(find.byKey(const Key("sesori-opening-card")), const Offset(0, 2000));
+            await tester.pump();
+            expect(question.hitTestable(at: const Alignment(0, -0.95)), findsOneWidget);
+            expect(composer.hitTestable(), findsOneWidget);
+
+            await tester.ensureVisible(primary);
+            await tester.pump();
+            await tester.tap(primary);
+            verify(() => page.setChoice(questionId: "q-big", optionId: "yes, tidy them")).called(1);
+          });
+        }
+      }
+    }
+
+    testWidgets("an updated page shows as opened, and a tap answers that version", (tester) async {
+      final updated = _inboxPage(
+        id: _pastSessions.page.id,
+        sessionId: testConstSession.id,
+        title: "Past sessions",
+        intro: null,
+        question: _single(id: "q-past-2", title: "Read your recent chats?", body: null, labels: ["Read them", "Skip"]),
+        opening: SesoriOpeningPage.pastSessions,
+      );
+      when(
+        () => page.state,
+      ).thenReturn(PageEditing(page: updated.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      expect(find.text("Read your recent chats?"), findsOneWidget);
+      expect(find.text("Learn from your past sessions?"), findsNothing);
+      await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
+      verify(() => page.setChoice(questionId: "q-past-2", optionId: "read them")).called(1);
+      verify(() => page.submit()).called(1);
+    });
+
+    testWidgets("Sesori's question and its body are selectable, the answers are not", (tester) async {
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      for (final text in ["Learn from your past sessions?", "I'll read only what you allow."]) {
+        expect(
+          find.ancestor(of: find.text(text), matching: find.byType(PregoReadableSelectionArea)),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key("sesori-opening-card-suggested")),
+          matching: find.byType(PregoReadableSelectionArea),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets("a chat out of view leaves the page unopened until it shows", (tester) async {
+      await pumpCard(tester, waiting: [_pastSessions], chatInView: false);
+      expect(pageCubitsMade, isEmpty);
+      expect(find.byKey(const Key("sesori-opening-card")), findsNothing);
+
+      await pumpCard(tester, waiting: [_pastSessions]);
+      expect(pageCubitsMade, [_pastSessions.page.id]);
+    });
+
+    testWidgets("Sesori's past-sessions question shows over the composer, which shows with it", (tester) async {
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      expect(find.text("Learn from your past sessions?"), findsOneWidget);
+      expect(find.text("I'll read only what you allow."), findsOneWidget);
+      expect(find.text("Learn from my past sessions"), findsOneWidget);
+      // The other answer waits behind "Other ideas".
+      expect(find.text("Start fresh"), findsNothing);
+      expect(find.text("Other ideas"), findsOneWidget);
+      expect(pageCubitsMade, [_pastSessions.page.id]);
+      // Sesori's turn still runs, yet the composer shows with the card.
+      expect(_composerOpacity(tester), 1);
+    });
+
+    testWidgets("a tap on the suggested answer sends it and ends the opening", (tester) async {
+      final opening = await pumpCard(tester, waiting: [_pastSessions]);
+
+      await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
+      await tester.pump();
+
+      verify(() => page.setChoice(questionId: "q-past", optionId: "learn")).called(1);
+      verify(() => page.submit()).called(1);
+      await tester.pump();
+      expect(opening.state, SesoriOpeningState.done);
+    });
+
+    testWidgets("Other ideas opens the other answers in place, and one answers with it", (tester) async {
+      final states = StreamController<PendingPageState>();
+      addTearDown(states.close);
+      whenListen(
+        page,
+        states.stream,
+        initialState: PageEditing(page: _pastSessions.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      );
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key("sesori-opening-card-option-fresh")));
+      await tester.pump();
+
+      verify(() => page.setChoice(questionId: "q-past", optionId: "fresh")).called(1);
+      verify(() => page.submit()).called(1);
+
+      // The wait shows on the answer the user tapped, not on the suggested one.
+      states.add(PageSubmitting(page: _pastSessions.page, draft: PageDraft.empty, action: PageAction.submit));
+      await tester.pump();
+      expect(
+        tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-opening-card-suggested"))).isLoading,
+        isFalse,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key("sesori-opening-card-option-fresh")),
+          matching: find.byType(PregoActivityIndicator),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("under reduced motion Other ideas opens at once", (tester) async {
+      await pumpCard(tester, waiting: [_pastSessions], reducedMotion: true);
+
+      await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text("Start fresh"), findsOneWidget);
+    });
+
+    testWidgets("until the page opens, the answer shows it is busy, and a tap sends nothing", (tester) async {
+      when(() => page.state).thenReturn(const PageLoading());
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      expect(
+        tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-opening-card-suggested"))).isLoading,
+        isTrue,
+      );
+      await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
+      verifyNever(() => page.submit());
+    });
+
+    testWidgets("an answer that didn't send says so, and the next tap sends again", (tester) async {
+      when(() => page.state).thenReturn(
+        PageEditing(
+          page: _pastSessions.page,
+          draft: PageDraft.empty,
+          feedback: PageFeedbackFailed(action: PageAction.submit, cause: ApiError.generic(), pageChanged: false),
+        ),
+      );
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      expect(find.text("That didn't reach Sesori. Tap your answer again."), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
+      verify(() => page.submit()).called(1);
+    });
+
+    testWidgets("a page that didn't open says so, and a tap opens it again", (tester) async {
+      when(() => page.state).thenReturn(PageLoadFailed(cause: ApiError.generic()));
+      await pumpCard(tester, waiting: [_pastSessions]);
+
+      expect(find.text("Couldn't open this question. Tap an answer to try again."), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
+      verify(() => page.retry()).called(1);
+    });
+
+    testWidgets("the offer still shows after the opening ended, until the user writes", (tester) async {
+      final answered = _state(
+        messages: [
+          _reply(id: "a1", text: _firstLine),
+          _pagesAnswered(),
+        ],
+      );
+      when(
+        () => page.state,
+      ).thenReturn(PageEditing(page: _offer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      await pumpCard(tester, waiting: [_offer], state: answered);
+      expect(find.text("Want me to tidy yesterday's changes?"), findsOneWidget);
+      // The opening ended with the first answer; the transcript shows.
+      expect(find.text(_transcriptText), findsOneWidget);
+
+      await pumpCard(
+        tester,
+        waiting: [_offer],
+        state: _state(messages: [_user(id: "u1")]),
+      );
+      expect(find.byKey(const Key("sesori-opening-card")), findsNothing);
+    });
+
+    testWidgets("every other page stays in the Inbox: a contextual approval, or another chat's question", (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        waiting: [
+          _moveAgentApproval,
+          _inAgentChat,
+        ],
+      );
+
+      expect(find.byKey(const Key("sesori-opening-card")), findsNothing);
+      expect(find.text("Move Reviewer to Work?"), findsNothing);
+      expect(pageCubitsMade, isEmpty);
+    });
+  });
+
   group("composer", () {
     testWidgets("waits while Sesori's first turn runs, yet a tap reaches it and shows it", (tester) async {
       var taps = 0;
@@ -610,45 +928,63 @@ Widget _app({
   required bool screenReader,
   required Widget composer,
   bool showsChat = true,
+  InboxCubit? inbox,
+  PendingPageCubit Function({required String pageId})? createPageCubit,
+  double textScale = 1,
+  double keyboard = 0,
+  bool chatInView = true,
 }) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  home: MediaQuery(
-    data: MediaQueryData(disableAnimations: reducedMotion, accessibleNavigation: screenReader),
-    child: Scaffold(
-      // As the shells do: the host draws the ring the opening reports.
-      body: SesoriRingHost(
-        sessionId: "ses-1",
-        showsRing: true,
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider<SessionDetailCubit>.value(value: sessionCubit),
-            BlocProvider<SesoriOpeningCubit>.value(value: opening),
-          ],
-          child: SesoriOpening(
-            sessionId: "ses-1",
-            child: Builder(
-              builder: (context) {
-                final scope = SessionDetailOpeningScope.maybeOf(context);
-                if (scope == null) return const SizedBox.shrink();
-                return Column(
-                  children: [
-                    // Stands in for the shell's header.
-                    const SesoriRingDock(),
-                    Expanded(
-                      // A chat that reloads shows its loading view instead.
-                      child: showsChat
-                          ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
-                          : const SizedBox.shrink(),
-                    ),
-                    scope.composerBuilder(
-                      state: state,
-                      composer: composer,
-                    ),
-                  ],
-                );
-              },
+  home: Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations: reducedMotion,
+        accessibleNavigation: screenReader,
+        textScaler: TextScaler.linear(textScale),
+        viewInsets: EdgeInsets.only(bottom: keyboard),
+      ),
+      child: Scaffold(
+        // As the shells do: the host draws the ring the opening reports.
+        body: SesoriRingHost(
+          sessionId: "ses-1",
+          showsRing: true,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<SessionDetailCubit>.value(value: sessionCubit),
+              BlocProvider<SesoriOpeningCubit>.value(value: opening),
+            ],
+            child: _inSesoriShell(
+              inbox: inbox,
+              createPageCubit: createPageCubit,
+              chatInView: chatInView,
+              child: SesoriOpening(
+                sessionId: "ses-1",
+                child: Builder(
+                  builder: (context) {
+                    final scope = SessionDetailOpeningScope.maybeOf(context);
+                    if (scope == null) return const SizedBox.shrink();
+                    return Column(
+                      children: [
+                        // Stands in for the shell's header.
+                        const SesoriRingDock(),
+                        // As the session page lays them out: the composer floats
+                        // over the bottom of the transcript.
+                        Expanded(
+                          child: PregoFloatingBottomControlsLayout(
+                            // A chat that reloads shows its loading view instead.
+                            contentBuilder: (context, _) => showsChat
+                                ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
+                                : const SizedBox.shrink(),
+                            controls: scope.composerBuilder(state: state, composer: composer),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -656,6 +992,169 @@ Widget _app({
     ),
   ),
 );
+
+SesoriInboxPage _inboxPage({
+  required String id,
+  required String sessionId,
+  required String title,
+  required String? intro,
+  required PageQuestion question,
+  required SesoriOpeningPage? opening,
+}) => SesoriInboxPage(
+  page: PendingPage(
+    id: id,
+    sessionId: sessionId,
+    displaySessionId: null,
+    title: title,
+    intro: intro,
+    sections: [
+      PageSection(heading: null, body: null, images: const [], questions: [question]),
+    ],
+  ),
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  openedAt: null,
+  updatedAt: null,
+  revision: 0,
+  state: const SesoriInboxPageState.pending(),
+  readAt: null,
+  snoozedUntil: null,
+  opening: opening,
+);
+
+PageQuestion _single({
+  required String id,
+  required String title,
+  required String? body,
+  required List<String> labels,
+}) => PageQuestion(
+  id: id,
+  title: title,
+  body: body,
+  images: const [],
+  kind: PageQuestionKind.single(
+    options: [
+      for (final label in labels)
+        PageOption(
+          id: switch (label) {
+            "Learn from my past sessions" => "learn",
+            "Start fresh" => "fresh",
+            _ => label.toLowerCase(),
+          },
+          label: label,
+          description: null,
+          image: null,
+          recommended: false,
+        ),
+    ],
+  ),
+  isRequired: true,
+);
+
+final _pastSessions = _inboxPage(
+  id: "page-past",
+  sessionId: testConstSession.id,
+  title: "Past sessions",
+  intro: null,
+  question: _single(
+    id: "q-past",
+    title: "Learn from your past sessions?",
+    body: "I'll read only what you allow.",
+    labels: ["Learn from my past sessions", "Start fresh"],
+  ),
+  opening: SesoriOpeningPage.pastSessions,
+);
+
+final _offer = _inboxPage(
+  id: "page-offer",
+  sessionId: testConstSession.id,
+  title: "First offer",
+  intro: null,
+  question: _single(
+    id: "q-offer",
+    title: "Want me to tidy yesterday's changes?",
+    body: null,
+    labels: ["Tidy them", "Show me an example"],
+  ),
+  opening: SesoriOpeningPage.offer,
+);
+
+/// An offer with three other ideas and a long question, for tight layouts.
+final _bigOffer = _inboxPage(
+  id: "page-big",
+  sessionId: testConstSession.id,
+  title: "First offer",
+  intro: null,
+  question: _single(
+    id: "q-big",
+    title: "Want me to tidy yesterday's unfinished changes in web-app?",
+    body: "A helper can finish them while you look at something else. Nothing is pushed without you.",
+    labels: ["Yes, tidy them", "Example", "Other", "Later"],
+  ),
+  opening: SesoriOpeningPage.offer,
+);
+
+/// Sesori's question filed for an agent's chat, not this one.
+final _inAgentChat = _inboxPage(
+  id: "page-agent",
+  sessionId: "agent-1",
+  title: "Past sessions",
+  intro: null,
+  question: _single(id: "q-agent", title: "Learn from your past sessions?", body: null, labels: ["Start fresh"]),
+  opening: SesoriOpeningPage.pastSessions,
+);
+
+/// A contextual approval Sesori files in its own chat: it keeps its intro and
+/// Reject in the Inbox's page, never a card.
+final _moveAgentApproval = _inboxPage(
+  id: "page-move",
+  sessionId: testConstSession.id,
+  title: "Move Reviewer to Work?",
+  intro: "Reviewer works on the Work projects now.",
+  question: _single(id: "q-move", title: "Move Reviewer to Work?", body: null, labels: ["Move it", "Keep it"]),
+  opening: null,
+);
+
+InboxState _inboxWith({required List<SesoriInboxPage> waiting}) => InboxState.loaded(
+  waitingPages: waiting,
+  answeredPages: const [],
+  settledPageCount: 0,
+  olderPages: const InboxOlder.none(),
+  openTodos: const [],
+  settledTodos: const [],
+  settledTodoCount: 0,
+  olderTodos: const InboxOlder.none(),
+  expandedSections: const {},
+  todoOutcomes: const {},
+  tracksRead: true,
+);
+
+/// The chat as the shells host it, with the profile's Inbox and its pages,
+/// when the test gives them.
+Widget _inSesoriShell({
+  required InboxCubit? inbox,
+  required PendingPageCubit Function({required String pageId})? createPageCubit,
+  required bool chatInView,
+  required Widget child,
+}) => switch ((inbox, createPageCubit)) {
+  (final inbox?, final createPageCubit?) => SessionDetailRouteVisibility(
+    isVisible: chatInView,
+    child: BlocProvider<InboxCubit>.value(
+      value: inbox,
+      child: SesoriChatActions(
+        openAnsweredPages: ({required pageIds}) {},
+        openTodo: ({required todoId}) {},
+        openSettledTodos: ({required todoIds}) {},
+        undoSkillShare: ({required skillId}) => throw UnimplementedError("Skill shares are not under test"),
+        createPendingPageCubit: createPageCubit,
+        composerTakesKeyboard: false,
+        child: child,
+      ),
+    ),
+  ),
+  _ => child,
+};
 
 MessageWithParts _user({required String id}) => MessageWithParts(
   info: Message.user(

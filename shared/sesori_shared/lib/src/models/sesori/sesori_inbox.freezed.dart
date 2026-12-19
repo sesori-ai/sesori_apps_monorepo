@@ -664,7 +664,10 @@ mixin _$SesoriInboxPage {
 /// from a snooze since. Older bridges never send it.
  int? get readAt;/// When a snoozed page comes back unread, in UTC milliseconds; null when
 /// it is not snoozed.
- int? get snoozedUntil;
+ int? get snoozedUntil;/// Which of Sesori's first-run questions this page is, shown as a one-tap
+/// card in the chat's opening. Null for every other page; older bridges
+/// never send it.
+@JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) SesoriOpeningPage? get opening;
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -678,20 +681,20 @@ $SesoriInboxPageCopyWith<SesoriInboxPage> get copyWith => _$SesoriInboxPageCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxPage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.snoozedUntil, _this.snoozedUntil) || other.snoozedUntil == _this.snoozedUntil));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.snoozedUntil, _this.snoozedUntil) || other.snoozedUntil == _this.snoozedUntil)&&(identical(other.opening, _this.opening) || other.opening == _this.opening));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxPage;
-  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.revision,_this.state,_this.readAt,_this.snoozedUntil);
+  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.revision,_this.state,_this.readAt,_this.snoozedUntil,_this.opening);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxPage;
-  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, revision: ${_this.revision}, state: ${_this.state}, readAt: ${_this.readAt}, snoozedUntil: ${_this.snoozedUntil})';
+  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, revision: ${_this.revision}, state: ${_this.state}, readAt: ${_this.readAt}, snoozedUntil: ${_this.snoozedUntil}, opening: ${_this.opening})';
 }
 
 
@@ -702,7 +705,7 @@ abstract mixin class $SesoriInboxPageCopyWith<$Res>  {
   factory $SesoriInboxPageCopyWith(SesoriInboxPage value, $Res Function(SesoriInboxPage) _then) = _$SesoriInboxPageCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil,@JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) SesoriOpeningPage? opening
 });
 
 
@@ -719,7 +722,7 @@ class _$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,Object? opening = freezed,}) {
   return _then(SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -731,7 +734,8 @@ as int?,revision: null == revision ? _self.revision : revision // ignore: cast_n
 as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,opening: freezed == opening ? _self.opening : opening // ignore: cast_nullable_to_non_nullable
+as SesoriOpeningPage?,
   ));
 }
 /// Create a copy of SesoriInboxPage
@@ -764,7 +768,7 @@ $SesoriInboxPageStateCopyWith<$Res> get state {
 @JsonSerializable()
 
 class _SesoriInboxPage implements SesoriInboxPage {
-  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.revision, required this.state, required this.readAt, required this.snoozedUntil});
+  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.revision, required this.state, required this.readAt, required this.snoozedUntil, @JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) required this.opening});
   factory _SesoriInboxPage.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
 
 /// The page, shown with the same screen as an agent's page. Its
@@ -792,6 +796,10 @@ class _SesoriInboxPage implements SesoriInboxPage {
 /// When a snoozed page comes back unread, in UTC milliseconds; null when
 /// it is not snoozed.
 @override final  int? snoozedUntil;
+/// Which of Sesori's first-run questions this page is, shown as a one-tap
+/// card in the chat's opening. Null for every other page; older bridges
+/// never send it.
+@override@JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) final  SesoriOpeningPage? opening;
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
@@ -806,18 +814,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.state, state) || other.state == state)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.snoozedUntil, snoozedUntil) || other.snoozedUntil == snoozedUntil));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.state, state) || other.state == state)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.snoozedUntil, snoozedUntil) || other.snoozedUntil == snoozedUntil)&&(identical(other.opening, opening) || other.opening == opening));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,revision,state,readAt,snoozedUntil);
+    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,revision,state,readAt,snoozedUntil,opening);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, revision: $revision, state: $state, readAt: $readAt, snoozedUntil: $snoozedUntil)';
+    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, revision: $revision, state: $state, readAt: $readAt, snoozedUntil: $snoozedUntil, opening: $opening)';
 }
 
 
@@ -828,7 +836,7 @@ abstract mixin class _$SesoriInboxPageCopyWith<$Res> implements $SesoriInboxPage
   factory _$SesoriInboxPageCopyWith(_SesoriInboxPage value, $Res Function(_SesoriInboxPage) _then) = __$SesoriInboxPageCopyWithImpl;
 @override @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil,@JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) SesoriOpeningPage? opening
 });
 
 
@@ -845,7 +853,7 @@ class __$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,Object? opening = freezed,}) {
   return _then(_SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -857,7 +865,8 @@ as int?,revision: null == revision ? _self.revision : revision // ignore: cast_n
 as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,opening: freezed == opening ? _self.opening : opening // ignore: cast_nullable_to_non_nullable
+as SesoriOpeningPage?,
   ));
 }
 

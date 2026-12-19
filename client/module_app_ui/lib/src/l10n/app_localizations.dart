@@ -9736,6 +9736,24 @@ abstract class AppLocalizations {
   /// **'Free'**
   String get sesoriFirstRunFreeLabel;
 
+  /// Unfolds the other answers to Sesori's one-tap question in its chat's opening.
+  ///
+  /// In en, this message translates to:
+  /// **'Other ideas'**
+  String get sesoriOpeningCardOtherIdeas;
+
+  /// Under Sesori's one-tap question when the user's answer could not be sent.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t reach Sesori. Tap your answer again.'**
+  String get sesoriOpeningCardSendFailed;
+
+  /// Under Sesori's one-tap question when it could not be opened on the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this question. Tap an answer to try again.'**
+  String get sesoriOpeningCardLoadFailed;
+
   /// Opens the list of the other AI tools Sesori can run on.
   ///
   /// In en, this message translates to:

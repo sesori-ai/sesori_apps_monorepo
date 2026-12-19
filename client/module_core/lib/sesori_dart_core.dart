@@ -122,6 +122,7 @@ export "src/cubits/image_attachment_actions/image_attachment_actions_state.dart"
 export "src/cubits/inbox/inbox_cubit.dart";
 export "src/cubits/inbox/inbox_snooze_choice.dart";
 export "src/cubits/inbox/inbox_state.dart" hide byInboxUrgency;
+export "src/cubits/inbox/sesori_opening_card.dart";
 export "src/cubits/issue_report/issue_report_cubit.dart";
 export "src/cubits/issue_report/issue_report_state.dart";
 export "src/cubits/legal/legal_document_cubit.dart";

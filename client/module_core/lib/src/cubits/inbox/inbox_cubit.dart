@@ -22,6 +22,7 @@ import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
+import "sesori_opening_card.dart";
 
 /// The open profile's Questions and To-dos. It loads them again whenever the
 /// bridge says they changed, on every connect, and when another profile
@@ -34,6 +35,7 @@ class InboxCubit({
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
   required final FileReferenceOpenService _fileReferenceOpener,
+  required final FailureReporter _failureReporter,
   @visibleForTesting final ClockProvider _clock = const ClockProvider(),
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
@@ -57,6 +59,9 @@ class InboxCubit({
   /// Sections the user folded or unfolded while the shown profile's lists
   /// still loaded, applied over the stored ones when they land.
   final Map<InboxSettledSection, bool> _pendingSections = {};
+
+  /// Pages marked for the chat's opening that can't show there, reported once each.
+  final Set<String> _reportedOpeningPages = {};
 
   this : super(const InboxState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -416,10 +421,38 @@ class InboxCubit({
           },
         };
         _pendingSections.clear();
-        emit(_loaded(inbox: data, previous: state, storedSections: expandedSections));
+        final loaded = _loaded(inbox: data, previous: state, storedSections: expandedSections);
+        emit(loaded);
+        _reportInvalidOpeningPages(pages: loaded.waitingPages);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
         if (state is! InboxLoaded) emit(const InboxState.loadFailed());
+    }
+  }
+
+  /// A page marked for the opening that isn't a one-tap question stays in the
+  /// Inbox; the bridge that filed it has a bug, so it is reported once.
+  void _reportInvalidOpeningPages({required List<SesoriInboxPage> pages}) {
+    for (final page in pages) {
+      if (sesoriOpeningCardOf(page: page) case SesoriOpeningCardInvalid(:final reason)) {
+        if (!_reportedOpeningPages.add(page.page.id)) continue;
+        final error = StateError("Opening page ${page.page.id} (${page.opening}) can't show as a card: $reason");
+        loge("Sesori opening page shown in the Inbox instead", error);
+        unawaited(
+          _failureReporter
+              .recordFailure(
+                error: error,
+                stackTrace: StackTrace.current,
+                uniqueIdentifier: "sesori_opening_page_invalid",
+                fatal: false,
+                reason: "Opening page can't show as a card",
+                information: [reason, "${page.opening}"],
+              )
+              .catchError((Object error, StackTrace stackTrace) {
+                logw("Failed to record an invalid opening page", error, stackTrace);
+              }),
+        );
+      }
     }
   }
 

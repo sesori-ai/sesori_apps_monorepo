@@ -1535,6 +1535,7 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   state: const SesoriInboxPageState.pending(),
   readAt: null,
   snoozedUntil: null,
+  opening: null,
 );
 
 final _withQuestions = InboxState.loaded(

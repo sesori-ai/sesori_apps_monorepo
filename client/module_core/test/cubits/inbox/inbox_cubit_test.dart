@@ -61,6 +61,7 @@ SesoriInboxPage _page({
   state: state,
   readAt: null,
   snoozedUntil: null,
+  opening: null,
 );
 
 SesoriInboxTodo _todo({
@@ -119,6 +120,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late _MockInboxSectionsStore sectionsStore;
   late MockFileReferenceOpenService fileOpener;
+  late MockFailureReporter failureReporter;
 
   InboxCubit createCubit({ClockProvider clock = const ClockProvider()}) {
     final cubit = InboxCubit(
@@ -128,6 +130,7 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
       fileReferenceOpener: fileOpener,
+      failureReporter: failureReporter,
       clock: clock,
     );
     addTearDown(cubit.close);
@@ -162,6 +165,17 @@ void main() {
     inboxRepository = _MockInboxRepository();
     sectionsStore = _MockInboxSectionsStore();
     fileOpener = MockFileReferenceOpenService();
+    failureReporter = MockFailureReporter();
+    when(
+      () => failureReporter.recordFailure(
+        error: any(named: "error"),
+        stackTrace: any(named: "stackTrace"),
+        uniqueIdentifier: any(named: "uniqueIdentifier"),
+        fatal: any(named: "fatal"),
+        reason: any(named: "reason"),
+        information: any(named: "information"),
+      ),
+    ).thenAnswer((_) async {});
     when(
       () => sectionsStore.readExpanded(
         bridgeId: any(named: "bridgeId"),
@@ -203,6 +217,52 @@ void main() {
     await computer.close();
     await status.close();
     await countChanges.close();
+  });
+
+  group("pages marked for the chat's opening", () {
+    SesoriInboxPage marked({required String id, required SesoriOpeningPage opening}) =>
+        _page(id: id, priority: SesoriInboxPriority.normal, createdAt: 1).copyWith(opening: opening);
+
+    List<String> reportedOpeningFailures() => verify(
+      () => failureReporter.recordFailure(
+        error: any(named: "error"),
+        stackTrace: any(named: "stackTrace"),
+        uniqueIdentifier: captureAny(named: "uniqueIdentifier"),
+        fatal: false,
+        reason: any(named: "reason"),
+        information: any(named: "information"),
+      ),
+    ).captured.cast<String>();
+
+    test("an unknown marker, or a marked page that isn't one question, is reported once and stays waiting", () async {
+      final unknown = marked(id: "newer", opening: SesoriOpeningPage.unknown);
+      // No questions at all: not a one-tap card.
+      final empty = marked(id: "empty", opening: SesoriOpeningPage.offer);
+      inboxes["main"] = completeInbox(pages: [unknown, empty], todos: []);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      countChanges.add(const InboxCounts(profileId: "main", questions: 2, todos: 0, unread: null));
+      await pumpEventQueue();
+
+      expect(reportedOpeningFailures(), ["sesori_opening_page_invalid", "sesori_opening_page_invalid"]);
+      expect((cubit.state as InboxLoaded).waitingPages.map((page) => page.page.id), containsAll(["newer", "empty"]));
+    });
+
+    test("ordinary pages are not reported", () async {
+      createCubit();
+      await pumpEventQueue();
+
+      verifyNever(
+        () => failureReporter.recordFailure(
+          error: any(named: "error"),
+          stackTrace: any(named: "stackTrace"),
+          uniqueIdentifier: any(named: "uniqueIdentifier"),
+          fatal: any(named: "fatal"),
+          reason: any(named: "reason"),
+          information: any(named: "information"),
+        ),
+      );
+    });
   });
 
   test("loads the open profile's lists, waiting items most urgent then oldest first, settled newest first", () async {

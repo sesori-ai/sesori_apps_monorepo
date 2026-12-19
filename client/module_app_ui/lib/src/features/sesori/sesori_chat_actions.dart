@@ -26,6 +26,10 @@ class const SesoriChatActions({
   /// of it.
   required final Future<SkillShareUndo> Function({required String skillId}) undoSkillShare,
 
+  /// Opens the profile's question page [pageId], for the one-tap card the
+  /// chat's opening shows.
+  required final PendingPageCubit Function({required String pageId}) createPendingPageCubit,
+
   /// Whether the composer takes the keyboard as the chat opens and whenever
   /// text lands in it, with the caret at its
   /// end. Desktop does, where the user types next; the phone does not, where

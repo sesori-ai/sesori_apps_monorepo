@@ -12,6 +12,7 @@ import "../session_detail/widgets/retry_error_message_card.dart";
 import "../session_detail/widgets/sesori_notice_card.dart";
 import "../session_detail/widgets/text_part_widget.dart";
 import "../session_detail/widgets/transcript_laid_out_list_view.dart";
+import "sesori_opening_card.dart";
 import "sesori_ring_host.dart";
 
 /// Sesori's chat [sessionId] with its opening: until the user acts, Sesori's
@@ -50,8 +51,27 @@ class const SesoriOpening({super.key, required final String sessionId, required 
 class _SesoriOpeningState() extends State<SesoriOpening> {
   // A method: its tear-offs are equal, so the scope doesn't tell the chat it
   // changed on every build.
-  Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) =>
-      _OpeningTranscript(sessionId: widget.sessionId, state: state, transcript: transcript);
+  Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) => PregoSizeObserver(
+    onSizeChanged: (size) => _room.value = size.height,
+    child: _OpeningTranscript(sessionId: widget.sessionId, state: state, transcript: transcript),
+  );
+
+  /// Sesori's first-run question sits right over the composer, as a one-tap
+  /// card, in the chat's height.
+  Widget _composer({required SessionDetailLoaded state, required Widget composer}) => SesoriOpeningCardOverComposer(
+    room: _room,
+    state: state,
+    composer: _OpeningComposer(state: state, composer: composer),
+  );
+
+  /// The chat's height, which the transcript fills.
+  final _room = ValueNotifier<double>(double.infinity);
+
+  @override
+  void dispose() {
+    _room.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SessionDetailOpeningScope(
@@ -60,9 +80,6 @@ class _SesoriOpeningState() extends State<SesoriOpening> {
     child: widget.child,
   );
 }
-
-Widget _composer({required SessionDetailLoaded state, required Widget composer}) =>
-    _OpeningComposer(state: state, composer: composer);
 
 /// Whether the chat shows its opening now, for the cubit's [opening] state and
 /// the chat's [state]. Until the cubit knows, a chat without the user's words
@@ -365,8 +382,8 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
     super.dispose();
   }
 
-  bool _shows({required SesoriOpeningState opening}) {
-    if (_shown) return true;
+  bool _shows({required SesoriOpeningState opening, required bool hasCard}) {
+    if (_shown || hasCard) return true;
     // A screen reader can't see the fade, so it gets the composer at once.
     if (MediaQuery.accessibleNavigationOf(context)) return true;
     if (_Presentation.of(opening: opening, state: widget.state) == _Presentation.transcript) return true;
@@ -391,7 +408,10 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
   @override
   Widget build(BuildContext context) {
     final opening = context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state);
-    _shown = _shows(opening: opening);
+    _shown = _shows(
+      opening: opening,
+      hasCard: sesoriOpeningCardFor(context: context, state: widget.state) != null,
+    );
     // A touch or a key press shows it at once: desktop focuses the composer
     // as the chat opens, so typing must reveal it too.
     return Listener(

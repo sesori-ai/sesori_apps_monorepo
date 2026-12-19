@@ -1917,6 +1917,7 @@ void main() {
       openTodo: ({required todoId}) => openedTodos?.add(todoId),
       openSettledTodos: ({required todoIds}) {},
       undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
+      createPendingPageCubit: ({required pageId}) => throw UnimplementedError("Question pages are not under test"),
       composerTakesKeyboard: false,
       child: child,
     );
@@ -2688,6 +2689,7 @@ void main() {
           openTodo: ({required todoId}) {},
           openSettledTodos: ({required todoIds}) => openedSettled.add(todoIds),
           undoSkillShare: ({required skillId}) async => SkillShareUndo.undone,
+          createPendingPageCubit: ({required pageId}) => throw UnimplementedError("Question pages are not under test"),
           composerTakesKeyboard: false,
           child: _SessionDetailMessageListHarness(
             initialMessages: [

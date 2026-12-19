@@ -89,6 +89,22 @@ sealed class SesoriInboxAgentTag with _$SesoriInboxAgentTag {
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxAgentTagFromJson(json);
 }
 
+/// Sesori's first-run questions, which the chat's opening shows as one-tap
+/// cards instead of leaving them to the Inbox.
+enum SesoriOpeningPage() {
+  /// "Learn from your past sessions?"
+  @JsonValue("pastSessions")
+  pastSessions,
+
+  /// Sesori's first offer, with its other ideas.
+  @JsonValue("offer")
+  offer,
+
+  // Forward-compatible fallback for pages added by newer bridges.
+  @JsonValue("unknown")
+  unknown,
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriInboxPage with _$SesoriInboxPage {
   const factory({
@@ -124,6 +140,11 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// When a snoozed page comes back unread, in UTC milliseconds; null when
     /// it is not snoozed.
     required int? snoozedUntil,
+
+    /// Which of Sesori's first-run questions this page is, shown as a one-tap
+    /// card in the chat's opening. Null for every other page; older bridges
+    /// never send it.
+    @JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) required SesoriOpeningPage? opening,
   }) = _SesoriInboxPage;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);

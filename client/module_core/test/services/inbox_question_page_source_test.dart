@@ -58,6 +58,7 @@ SesoriInboxPage _entry({
   state: state,
   readAt: readAt,
   snoozedUntil: null,
+  opening: null,
 );
 
 /// [page] as the repository finds it, from a bridge that keeps read state
@@ -181,6 +182,7 @@ void main() {
         state: SesoriInboxPageState.pending(),
         readAt: null,
         snoozedUntil: null,
+        opening: null,
       ),
     ];
     when(
