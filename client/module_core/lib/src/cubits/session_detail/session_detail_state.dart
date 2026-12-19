@@ -384,6 +384,16 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
         },
       );
 
+  /// The words the agent's own replies are streaming now, by text part: no
+  /// reasoning, tool output or Sesori notices. Empty when nothing streams.
+  Map<String, String> get agentStreamingText => {
+    if (streamingText.isNotEmpty)
+      for (final message in messages)
+        if (message.info case MessageAssistant(sender: MessageSender.agent, notice: null))
+          for (final part in message.parts)
+            if (part case MessagePartText(:final id)) id: ?streamingText[id],
+  };
+
   /// The agents the composer's Mode choice offers: none in Sesori's own chat,
   /// which always runs as the harness's default agent, nor until Sesori's
   /// profiles tell whether this is that chat; else every available one.

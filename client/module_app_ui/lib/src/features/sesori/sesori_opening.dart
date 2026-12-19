@@ -110,13 +110,28 @@ class _OpeningTranscriptState() extends State<_OpeningTranscript> {
   @override
   void didUpdateWidget(_OpeningTranscript oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final words = _streamedWordsOf(state: widget.state);
-    final oldWords = _streamedWordsOf(state: oldWidget.state);
+    if (identical(widget.state.streamingText, oldWidget.state.streamingText)) return;
+    final words = widget.state.agentStreamingText;
+    final oldWords = oldWidget.state.agentStreamingText;
     if (!words.entries.any((part) => oldWords[part.key] != part.value)) return;
     _speakingHold?.cancel();
     _speakingHold = Timer(SesoriOpening.speakingHoldAfterLastPart, () {
       if (mounted) setState(() => _speakingHold = null);
     });
+  }
+
+  /// A chat leaving mid-hold, such as one reloading, stops the ring speaking:
+  /// nothing would end it otherwise.
+  @override
+  void deactivate() {
+    final reported = _reported;
+    final reportOpening = SesoriRingHost.reporterOf(context);
+    if (reported != null && reported.speaking && reportOpening != null) {
+      _reported = (place: reported.place, speaking: false);
+      final report = SesoriOpeningReport(sessionId: widget.sessionId, place: reported.place, speaking: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => reportOpening(report: report));
+    }
+    super.deactivate();
   }
 
   @override
@@ -179,15 +194,6 @@ class _OpeningTranscriptState() extends State<_OpeningTranscript> {
     );
   }
 }
-
-/// The words Sesori's own replies are streaming now, by part.
-Map<String, String> _streamedWordsOf({required SessionDetailLoaded state}) => {
-  if (state.streamingText.isNotEmpty)
-    for (final message in state.messages)
-      if (message.info case MessageAssistant(sender: MessageSender.agent, notice: null))
-        for (final part in message.parts)
-          if (part case MessagePartText(:final id)) id: ?state.streamingText[id],
-};
 
 /// One thing the opening shows under the ring.
 sealed class const _OpeningLine({required final String id});

@@ -64,6 +64,7 @@ void main() {
     WidgetTester tester, {
     required SesoriOpeningCubit opening,
     required SessionDetailLoaded state,
+    bool showsChat = true,
   }) async {
     when(() => sessionCubit.state).thenReturn(state);
     await tester.pumpWidget(
@@ -74,6 +75,7 @@ void main() {
         reducedMotion: false,
         screenReader: false,
         composer: const Text(_composerText),
+        showsChat: showsChat,
       ),
     );
   }
@@ -385,6 +387,54 @@ void main() {
       expect(speaking(tester), isFalse);
     });
 
+    testWidgets("the same words shown again do not extend the hold", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+        ),
+      );
+      await tester.pump();
+      await stream(tester, opening: opening, words: "Claude Code");
+      await _pumpFor(tester, milliseconds: 400);
+      // A new state with the same streamed words, as another field changes.
+      await stream(tester, opening: opening, words: "Claude Code");
+      await _pumpFor(tester, milliseconds: 150);
+      expect(speaking(tester), isFalse);
+    });
+
+    testWidgets("a chat that leaves mid-hold stops the ring speaking", (tester) async {
+      final before = [_user(id: "u1")];
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            ...before,
+            _reply(id: "a1", text: ""),
+          ],
+        ),
+      );
+      await _pumpFor(tester, milliseconds: 800);
+      await stream(tester, opening: opening, words: "On it", before: before);
+      expect(speaking(tester), isTrue);
+
+      await showState(
+        tester,
+        opening: opening,
+        state: _state(
+          messages: [
+            ...before,
+            _reply(id: "a1", text: ""),
+          ],
+        ),
+        showsChat: false,
+      );
+      await tester.pump();
+      expect(speaking(tester), isFalse);
+      // Its hold ended with it: no timer is left behind.
+      await _pumpFor(tester, milliseconds: 600);
+    });
+
     testWidgets("words that are not Sesori's own reply never make it speak", (tester) async {
       final opening = await pumpOpening(
         tester,
@@ -559,6 +609,7 @@ Widget _app({
   required bool reducedMotion,
   required bool screenReader,
   required Widget composer,
+  bool showsChat = true,
 }) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -586,7 +637,10 @@ Widget _app({
                     // Stands in for the shell's header.
                     const SesoriRingDock(),
                     Expanded(
-                      child: scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText)),
+                      // A chat that reloads shows its loading view instead.
+                      child: showsChat
+                          ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
+                          : const SizedBox.shrink(),
                     ),
                     scope.composerBuilder(
                       state: state,
