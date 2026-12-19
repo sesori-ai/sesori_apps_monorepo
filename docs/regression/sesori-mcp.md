@@ -853,10 +853,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   deletes the wake-up, so a restart finds nothing to adopt again. The duty keeps the wake-up's next time as it was
   (in UTC); its name and item name are the label ("Reminder" when blank), its item details the prompt, its command
   the wake-up's command in the session's folder (claimed before it runs, so at most once per time), and an agent's
-  duty targets its project. A one-off shows at its local minute and a calendar wake-up keeps its schedule and zone;
-  `every` N minutes becomes every ceil(N/60) hours (1 to 12) under a day, daily from a day and weekly at a week, from
-  the next time, in the bridge computer's zone (else UTC). A command wake-up the user allows after its session was
-  taken over is stored and adopted at once, and its notice names the duty. Outside sessions' wake-ups stay.
+  duty targets its project. The owner, its profile and folder are read inside that transaction, so a move or retire
+  lands wholly before or after it. A one-off shows at its local minute in the bridge computer's zone (else UTC) and a
+  calendar wake-up keeps its schedule and zone; `every` N minutes becomes every ceil(N/60) hours (1 to 12) under a
+  day, daily from a day and weekly at a week, from the next time, in UTC, so it keeps repeating by elapsed time
+  across a clock change. A repeat whose current time is being delivered when it is adopted still delivers that time
+  (its command result included), once; only later times move to the duty. A wake-up stored after its session was
+  taken over, by an Allow or a direct call already under way, is adopted at once, and its notice or result names
+  the duty. Outside sessions' wake-ups stay.
 - A wake-up belongs to the caller's root session, so a sub-agent's wake-up wakes, lists and cancels from the root,
   and a session cannot list or cancel another family's. Wake-ups are stored in the bridge database
   (`session_wake_ups`), survive a restart, and are deleted with their session. `schedule_wakeup` refuses a label

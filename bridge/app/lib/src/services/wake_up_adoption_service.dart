@@ -74,18 +74,21 @@ class WakeUpAdoptionService({
     }
   }
 
+  /// The wake-ups adopted since this bridge started. A repeat whose current
+  /// time was being delivered when it was adopted still delivers that time:
+  /// only its later times moved to the duty. In memory only, since a
+  /// restart leaves no delivery running.
+  final Set<String> _adoptedIds = {};
+
+  /// Whether [wakeUpId] became a duty since this bridge started.
+  bool wasAdopted({required String wakeUpId}) => _adoptedIds.contains(wakeUpId);
+
   /// Makes [wakeUp] a duty of its session's owner and deletes it. Null when
   /// its session is no orchestrator's or live agent's, or the wake-up is
-  /// already gone, as when another pass adopted it first.
+  /// already gone, as when another pass adopted it first. The owner, its
+  /// profile and its folder are read in the transaction, so a move or a
+  /// retirement commits wholly before or after the adoption.
   Future<SesoriDuty?> adopt({required StoredSessionWakeUp wakeUp}) async {
-    final owner = await _agents.agentForSession(sessionId: wakeUp.sessionId);
-    if (owner == null) return null;
-    final session = await _sessions.getStoredSession(sessionId: wakeUp.sessionId);
-    if (session == null) return null;
-    final projects = switch (owner.role) {
-      SesoriAgentRole.orchestrator => const <String>[],
-      SesoriAgentRole.agent => [?await _projectOf(projectId: session.projectId)],
-    };
     final name = _unframed(
       text: _cut(text: wakeUp.label.trim(), max: DutyService.maxNameLength),
     );
@@ -95,6 +98,10 @@ class WakeUpAdoptionService({
     );
     final duty = await _duties.transaction(
       action: () async {
+        final owner = await _agents.agentForSession(sessionId: wakeUp.sessionId);
+        if (owner == null) return null;
+        final session = await _sessions.getStoredSession(sessionId: wakeUp.sessionId);
+        if (session == null) return null;
         // The delete claims the wake-up, so of two passes only one adopts it.
         if (!await _wakeUps.remove(id: wakeUp.id)) return null;
         return await _duties.create(
@@ -105,7 +112,10 @@ class WakeUpAdoptionService({
           },
           name: dutyName,
           category: null,
-          projects: projects,
+          projects: switch (owner.role) {
+            SesoriAgentRole.orchestrator => const <String>[],
+            SesoriAgentRole.agent => [?await _projectOf(projectId: session.projectId)],
+          },
           cadence: _cadence(wakeUp: wakeUp),
           template: WorkTemplate(
             name: _cut(text: dutyName, max: WorkListService.maxNameLength),
@@ -128,7 +138,9 @@ class WakeUpAdoptionService({
         );
       },
     );
-    if (duty != null) Log.i("Adopted wake-up ${wakeUp.id} of session ${wakeUp.sessionId} as duty ${duty.id}");
+    if (duty == null) return null;
+    _adoptedIds.add(wakeUp.id);
+    Log.i("Adopted wake-up ${wakeUp.id} of session ${wakeUp.sessionId} as duty ${duty.id}");
     return duty;
   }
 
@@ -147,10 +159,12 @@ class WakeUpAdoptionService({
     if (adopted > 0) await _mutations.armingUpdated(sessionId: sessionId);
   }
 
-  /// The duty schedule of [wakeUp]: a calendar wake-up keeps its own; the
-  /// rest are told in the bridge computer's zone, from the wake-up's next
-  /// time. Repeats of under a day become hourly ones, of a day up to a week
-  /// daily ones, and of a week weekly ones.
+  /// The duty schedule of [wakeUp]: a calendar wake-up keeps its own, and a
+  /// one-off shows at its time in the bridge computer's zone. A repeat, which
+  /// counted elapsed minutes, is told in UTC from its next time, so it keeps
+  /// repeating by elapsed time across a clock change: under a day it becomes
+  /// an hourly one, from a day up to a week a daily one, and at a week a
+  /// weekly one.
   DutyCadence _cadence({required StoredSessionWakeUp wakeUp}) {
     switch (wakeUp.schedule) {
       case WakeUpCalendar(:final schedule, :final timeZone):
@@ -164,7 +178,7 @@ class WakeUpAdoptionService({
           timeZone: zone,
         );
       case WakeUpEvery(:final minutes) when minutes < _minutesPerDay:
-        final zone = _zone();
+        const zone = _utc;
         return DutyCadence.scheduled(
           schedule: TaskSchedule.everyHours(
             hours: ((minutes + 59) ~/ 60).clamp(1, _maxEveryHours),
@@ -173,7 +187,7 @@ class WakeUpAdoptionService({
           timeZone: zone,
         );
       case WakeUpEvery(:final minutes) when minutes < 7 * _minutesPerDay:
-        final zone = _zone();
+        const zone = _utc;
         return DutyCadence.scheduled(
           schedule: TaskSchedule.daily(
             time: _timeOf(
@@ -183,7 +197,7 @@ class WakeUpAdoptionService({
           timeZone: zone,
         );
       case WakeUpEvery():
-        final zone = _zone();
+        const zone = _utc;
         final local = _localAt(wakeUp: wakeUp, zone: zone);
         final weekday = DateTime.utc(local.year, local.month, local.day).weekday;
         return DutyCadence.scheduled(

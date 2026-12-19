@@ -149,8 +149,12 @@ class SessionWakeUpService({
       createdAt: now,
     );
     Log.i("Session ${caller.sessionId} set wake-up ${wakeUp.id} for session $rootSessionId");
+    final duty = await _adoptIfSesori(wakeUp: wakeUp);
     await _mutations.armingUpdated(sessionId: rootSessionId);
-    return WakeUpScheduled(wakeUp: wakeUp);
+    return switch (duty) {
+      SesoriDuty(id: final dutyId) => WakeUpScheduledAsDuty(dutyId: dutyId, dueAt: wakeUp.nextDueAt),
+      null => WakeUpScheduled(wakeUp: wakeUp),
+    };
   }
 
   /// The wake-ups of [caller]'s root session, soonest first.
@@ -186,9 +190,7 @@ class SessionWakeUpService({
         );
       case ScheduleCommandWakeUp(:final sessionId):
         if (await _storeAllowed(change: change) case final wakeUp?) {
-          // Stored before the adoption, so a failed one leaves the wake-up
-          // for the next start to adopt.
-          final duty = _agents.isPivotSession(sessionId: sessionId) ? await _adoption.adopt(wakeUp: wakeUp) : null;
+          final duty = await _adoptIfSesori(wakeUp: wakeUp);
           await _mutations.armingUpdated(sessionId: sessionId);
           _tell(
             sessionId: sessionId,
@@ -314,8 +316,7 @@ class SessionWakeUpService({
             // so a cancel during the command wins.
             claim: switch (wakeUp.schedule) {
               WakeUpOnce() => null,
-              WakeUpEvery() ||
-              WakeUpCalendar() => () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
+              WakeUpEvery() || WakeUpCalendar() => () => _repeatStands(wakeUp: wakeUp),
             },
           );
       }
@@ -356,6 +357,20 @@ class SessionWakeUpService({
     }
   }
 
+  /// Makes [wakeUp], just stored, a duty when Sesori took its session over
+  /// meanwhile. Stored first, so a failed adoption leaves the wake-up for the
+  /// next start to adopt.
+  Future<SesoriDuty?> _adoptIfSesori({required StoredSessionWakeUp wakeUp}) async {
+    if (!_agents.isPivotSession(sessionId: wakeUp.sessionId)) return null;
+    return await _adoption.adopt(wakeUp: wakeUp);
+  }
+
+  /// Whether the repeat [wakeUp] still delivers its current time: it was
+  /// not cancelled, or it became a duty, which takes only its later times.
+  Future<bool> _repeatStands({required StoredSessionWakeUp wakeUp}) async =>
+      await _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId) ||
+      _adoption.wasAdopted(wakeUpId: wakeUp.id);
+
   /// A one-shot removes itself, and a repeating one checks that it was not
   /// cancelled. Runs on the session's lane right before the send, or before
   /// a command runs. Both fail once the wake-up moved to another session
@@ -363,7 +378,7 @@ class SessionWakeUpService({
   Future<bool> _claim({required StoredSessionWakeUp wakeUp}) {
     return switch (wakeUp.schedule) {
       WakeUpOnce() => _wakeUps.removeFromSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
-      WakeUpEvery() || WakeUpCalendar() => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
+      WakeUpEvery() || WakeUpCalendar() => _repeatStands(wakeUp: wakeUp),
     };
   }
 
@@ -489,6 +504,12 @@ final class const _Unresolved({required final WakeUpRefusal reason}) extends _Re
 sealed class const WakeUpScheduleResult();
 
 final class const WakeUpScheduled({required final StoredSessionWakeUp wakeUp}) extends WakeUpScheduleResult;
+
+/// Sesori took the caller's session over while the wake-up was being set,
+/// so it was set as the duty [dutyId] of the session's new agent, due at
+/// [dueAt].
+final class const WakeUpScheduledAsDuty({required final String dutyId, required final DateTime dueAt})
+    extends WakeUpScheduleResult;
 
 /// The wake-up runs a command, so it waits for the user's Allow.
 final class const WakeUpAwaitingApproval() extends WakeUpScheduleResult;

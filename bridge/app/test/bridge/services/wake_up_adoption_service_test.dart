@@ -15,9 +15,11 @@ import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/session_wake_up.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
@@ -48,12 +50,18 @@ void main() {
   late DutyRepository duties;
   late RecordingArmingMutations arming;
   late String profileId;
+  late SesoriProfileRepository profiles;
+  late String localZone;
+
+  /// Runs inside each adoption's transaction, first, as a roster change
+  /// committed right before it would.
+  Future<void> Function()? beforeTransaction;
   late SesoriAgent docs;
 
   /// A fresh service over the same database, as after a restart.
   WakeUpAdoptionService newService() => WakeUpAdoptionService(
     wakeUps: wakeUps,
-    duties: duties,
+    duties: _HookedDuties(inner: duties, before: () => beforeTransaction?.call() ?? Future<void>.value()),
     agents: agents,
     sessions: sessions,
     projectIdentity: ProjectCatalogIdentityCalculator(
@@ -63,7 +71,7 @@ void main() {
     ),
     calculator: const ScheduledTaskOccurrenceCalculator(),
     mutations: arming,
-    localTimeZone: () => _zone,
+    localTimeZone: () => localZone,
     clock: Clock(() => now),
   );
 
@@ -107,7 +115,9 @@ void main() {
     addTearDown(db.close);
     // A Saturday; Bucharest is two hours ahead.
     now = DateTime.utc(2026, 12, 19, 10);
-    final profiles = await loadTestSesoriProfiles(database: db);
+    localZone = _zone;
+    beforeTransaction = null;
+    profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     sessions = singlePluginSessionRepository(
       plugin: FakeBridgePlugin(),
@@ -227,10 +237,11 @@ void main() {
     expect(arming.armedSessionIds, isEmpty);
   });
 
-  test("repeating wake-ups become hourly under a day, daily up to a week and weekly at a week", () async {
+  test("repeating wake-ups become hourly under a day, daily up to a week and weekly at a week, in UTC", () async {
     final dueAt = DateTime.utc(2026, 12, 19, 10, 30);
-    const start = TaskLocalDateTime(year: 2026, month: 12, day: 19, hour: 12, minute: 30);
-    const time = TaskTimeOfDay(hour: 12, minute: 30);
+    // Told in UTC, so they repeat by elapsed time as the wake-ups did.
+    const start = TaskLocalDateTime(year: 2026, month: 12, day: 19, hour: 10, minute: 30);
+    const time = TaskTimeOfDay(hour: 10, minute: 30);
     final expected = {
       30: const TaskSchedule.everyHours(hours: 1, start: start),
       90: const TaskSchedule.everyHours(hours: 2, start: start),
@@ -255,7 +266,7 @@ void main() {
       final duty = adopted["every $minutes"] ?? fail("missing every $minutes");
       expect(
         duty.cadence,
-        DutyCadence.scheduled(schedule: schedule, timeZone: _zone),
+        DutyCadence.scheduled(schedule: schedule, timeZone: "UTC"),
         reason: "every $minutes",
       );
       expect(duty.nextDueAt, dueAt, reason: "every $minutes starts at the wake-up's next time");
@@ -290,6 +301,181 @@ void main() {
     expect(await wakeUps.exists(id: wakeUp.id), isFalse);
     expect(await wakeUps.forSession(sessionId: "docs"), hasLength(1), reason: "only that session is adopted");
     expect(arming.armedSessionIds, ["outside"]);
+  });
+
+  /// A wake-up service over this test's database, whose session approvals
+  /// come from [autoApproval].
+  SessionWakeUpService wakeUpServiceWith({
+    required WakeUpAdoptionService adoption,
+    required ScriptedSessionNotices notices,
+    required RecordingScheduledCommands commands,
+    required PermissionAutoApprovalService autoApproval,
+    required AgentApprovalRepository approvals,
+  }) => SessionWakeUpService(
+    wakeUps: wakeUps,
+    sessions: sessions,
+    agents: agents,
+    calculator: const ScheduledTaskOccurrenceCalculator(),
+    notices: notices,
+    descriptions: const SessionWakeUpDescriptionBuilder(),
+    autoApproval: autoApproval,
+    approvals: approvals,
+    commandDescriptions: const WakeUpCommandDescriptionBuilder(),
+    commands: commands,
+    mutations: arming,
+    adoption: adoption,
+    localTimeZone: () => localZone,
+    clock: Clock(() => now),
+  );
+
+  /// Sesori takes the session "outside" over, as create_agent_from_session
+  /// does, adoption included.
+  Future<SesoriAgent> takeOver({required WakeUpAdoptionService adoption}) async {
+    final (:agent, alongside: _) = await agents.adoptSession(
+      profileId: profileId,
+      name: "Outside",
+      label: null,
+      sessionId: "outside",
+      pluginId: "fake",
+      alongside: (_) async {},
+    );
+    await adoption.adoptSession(sessionId: "outside");
+    return agent;
+  }
+
+  test("a command wake-up whose session is taken over while it is set becomes the new agent's duty", () async {
+    final adoption = newService();
+    final approvals = AgentApprovalRepository(random: Random(1));
+    addTearDown(approvals.dispose);
+    final autoApproval = _TakeoverWhileAsked();
+    final service = wakeUpServiceWith(
+      adoption: adoption,
+      notices: ScriptedSessionNotices(),
+      commands: RecordingScheduledCommands(),
+      autoApproval: autoApproval,
+      approvals: approvals,
+    );
+    late SesoriAgent agent;
+    autoApproval.onAsked = () async => agent = await takeOver(adoption: adoption);
+
+    final result = await service.schedule(
+      caller: const SesoriToolCaller(sessionId: "outside"),
+      label: "Check CI",
+      prompt: "Look at the CI run",
+      when: const WakeUpInMinutes(minutes: 5),
+      timeZone: null,
+      command: "make check",
+    );
+
+    final duty = (await allDuties()).single;
+    expect(duty.ownerAgentId, agent.id);
+    expect(duty.template.command, const WorkCommand(command: "make check", workingDirectory: "/work/app"));
+    expect(duty.nextDueAt, DateTime.utc(2026, 12, 19, 10, 5));
+    expect(await wakeUps.forSession(sessionId: "outside"), isEmpty);
+    expect(
+      result,
+      isA<WakeUpScheduledAsDuty>().having((set) => set.dutyId, "dutyId", duty.id),
+    );
+  });
+
+  test("a repeat taken over while its time is being delivered still delivers that time, once", () async {
+    final adoption = newService();
+    final notices = ScriptedSessionNotices();
+    final commands = RecordingScheduledCommands();
+    final approvals = AgentApprovalRepository(random: Random(1));
+    addTearDown(approvals.dispose);
+    final autoApproval = FakeAutoApproval()..yoloSessionIds.add("outside");
+    final service = wakeUpServiceWith(
+      adoption: adoption,
+      notices: notices,
+      commands: commands,
+      autoApproval: autoApproval,
+      approvals: approvals,
+    );
+    final plain = await addWakeUp(
+      sessionId: "outside",
+      schedule: const WakeUpSchedule.every(minutes: 60),
+      nextDueAt: now,
+      label: "Plain",
+    );
+    final withCommand = await addWakeUp(
+      sessionId: "outside",
+      schedule: const WakeUpSchedule.every(minutes: 60),
+      nextDueAt: now,
+      label: "With command",
+      command: "make check",
+    );
+    final turnEnds = Completer<void>();
+    notices.turnEnds = turnEnds.future;
+    // The takeover lands while the command runs and the plain one waits for
+    // the turn to end.
+    commands.beforeResult = () => takeOver(adoption: adoption);
+
+    await service.runDue();
+    await pumpEventQueue();
+    turnEnds.complete();
+    await pumpEventQueue();
+
+    expect(commands.runs, hasLength(1));
+    expect(
+      [for (final sent in notices.sent) sent.notice.summary],
+      unorderedEquals(["Wake-up: Plain", "Wake-up: With command"]),
+    );
+    expect(await wakeUps.exists(id: plain.id), isFalse);
+    expect(await wakeUps.exists(id: withCommand.id), isFalse);
+    final adopted = await allDuties();
+    expect(adopted, hasLength(2));
+    for (final duty in adopted) {
+      expect(duty.nextDueAt, DateTime.utc(2026, 12, 19, 11), reason: "only later times move to the duty");
+    }
+  });
+
+  test("an owner retired right before the adoption commits gets no duty, and the wake-up stays", () async {
+    final wakeUp = await addWakeUp(sessionId: "docs", schedule: const WakeUpSchedule.once(), nextDueAt: now);
+    beforeTransaction = () => agents.retire(agentId: docs.id);
+
+    await newService().adoptPending();
+
+    expect(await allDuties(), isEmpty);
+    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
+  });
+
+  test("an owner moved to another profile right before the adoption commits gets its duty there", () async {
+    final other = await profiles.createProfile(
+      name: "Other",
+      orchestratorPluginId: "fake",
+      orchestratorAccountId: null,
+    );
+    await addWakeUp(sessionId: "docs", schedule: const WakeUpSchedule.once(), nextDueAt: now);
+    beforeTransaction = () => agents.moveToProfile(agentId: docs.id, toProfileId: other.id);
+
+    await newService().adoptPending();
+
+    expect(await allDuties(), isEmpty);
+    final duty = (await duties.ofProfile(profileId: other.id)).single;
+    expect(duty.ownerAgentId, docs.id);
+  });
+
+  test("a repeat due at New York's second 01:20 keeps firing two hours apart in UTC", () async {
+    localZone = "America/New_York";
+    final dueAt = DateTime.utc(2026, 11, 1, 6, 20);
+    now = DateTime.utc(2026, 11, 1, 6);
+    await addWakeUp(sessionId: "docs", schedule: const WakeUpSchedule.every(minutes: 120), nextDueAt: dueAt);
+
+    await newService().adoptPending();
+
+    final duty = (await allDuties()).single;
+    expect(duty.nextDueAt, dueAt);
+    final cadence = duty.cadence;
+    if (cadence is! DutyCadenceScheduled) fail("not scheduled: $cadence");
+    expect(
+      const ScheduledTaskOccurrenceCalculator().nextDueAfterRun(
+        schedule: cadence.schedule,
+        timeZone: cadence.timeZone,
+        now: dueAt,
+      ),
+      DateTime.utc(2026, 11, 1, 8, 20),
+    );
   });
 
   test("a command approval the user gives after a takeover lands as the new agent's duty, run at most once", () async {
@@ -373,4 +559,42 @@ void main() {
     expect(notices.sent, hasLength(1));
     expect(await allDuties(), hasLength(1));
   });
+}
+
+/// Approvals that let every session through, and take the session over
+/// while the first one is asked.
+class _TakeoverWhileAsked() implements PermissionAutoApprovalService {
+  Future<void> Function()? onAsked;
+
+  @override
+  Future<bool> isYolo({required String sessionId}) async {
+    final takeOver = onAsked;
+    onAsked = null;
+    await takeOver?.call();
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// [inner], running [before] at the start of each transaction.
+class _HookedDuties({required final DutyRepository inner, required final Future<void> Function() before})
+    implements DutyRepository {
+  @override
+  Future<T> transaction<T>({required Future<T> Function() action}) async {
+    await before();
+    return await inner.transaction(action: action);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Function.apply(
+    switch (invocation.memberName) {
+      #create => inner.create,
+      #ofProfile => inner.ofProfile,
+      _ => throw UnimplementedError("${invocation.memberName}"),
+    },
+    invocation.positionalArguments,
+    invocation.namedArguments,
+  );
 }

@@ -121,6 +121,7 @@ void main() {
     return switch (result) {
       WakeUpScheduled(:final wakeUp) => wakeUp,
       WakeUpAwaitingApproval() => fail("awaits approval"),
+      WakeUpScheduledAsDuty() => fail("set as a duty"),
       WakeUpRefused(:final reason) => fail("refused: $reason"),
     };
   }
