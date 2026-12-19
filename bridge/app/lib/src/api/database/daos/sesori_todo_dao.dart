@@ -166,24 +166,25 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     await statement.write(SesoriTodosTableCompanion(notifiedAt: Value(notifiedAt)));
   }
 
-  Future<int> countOpen({required String profileId}) async {
-    final count = sesoriTodosTable.id.count();
-    final query = selectOnly(sesoriTodosTable)
-      ..addColumns([count])
-      ..where(
-        sesoriTodosTable.profileId.equals(profileId) & sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open),
-      );
-    final row = await query.getSingle();
-    final value = row.read(count);
-    return value ?? 0;
+  /// How many of [profileId]'s To-dos wait for the user. Issue reports are
+  /// left out: they are an agent's bug report for Sesori, not the user's work.
+  Future<int> countOpen({required String profileId}) {
+    return _count(
+      where:
+          sesoriTodosTable.profileId.equals(profileId) &
+          sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open) &
+          sesoriTodosTable.issueReport.isNull(),
+    );
   }
 
-  /// How many of [profileId]'s open To-dos are unread and not snoozed.
+  /// How many of [profileId]'s open To-dos are unread and not snoozed, issue
+  /// reports left out as in [countOpen].
   Future<int> countUnread({required String profileId}) {
     return _count(
       where:
           sesoriTodosTable.profileId.equals(profileId) &
           sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open) &
+          sesoriTodosTable.issueReport.isNull() &
           sesoriTodosTable.readAt.isNull() &
           sesoriTodosTable.snoozedUntil.isNull(),
     );

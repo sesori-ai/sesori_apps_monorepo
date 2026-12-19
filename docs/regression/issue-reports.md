@@ -16,12 +16,25 @@ covers the user's journey and the send.
 
 - Settings has a **Report an issue** row in the Support section, on mobile and desktop. It opens an empty editor:
   a page on mobile, a subpage inside the desktop settings window.
-- An open issue report To-do (a To-do with `issueReport`) shows **Review and send** and **Discard** under its
-  optional note, with "Nothing is sent until you review the report. Discard closes it and sends your note to the
-  agent." It never offers Done, Reject or Refine.
-  - **Review and send** opens the same editor in a sheet on the phone and a dialog under a pointer, pre-filled with
-    the To-do's title, details and excerpt.
-  - **Discard** is the To-do's Reject: it settles it "can't do" with the note, sends nothing, and closes the
+- An issue report To-do (a To-do with `issueReport`) reads as an **Agent bug report for Sesori**, not as the
+  user's work, on mobile and desktop:
+  - While open and not snoozed it waits in its own Inbox section, **Agent bug reports for Sesori**, with its count,
+    below the priority sections. Its row has a bug glyph, no priority bar, an accent **Agent bug report for Sesori**
+    chip and **Filed by <agent>** (**Filed by Sesori** for Sesori's own). With only reports waiting, the Inbox still
+    says "Nothing waits for you." above them.
+  - It counts as no To-do: the Inbox heading's open count, the tab badge, the profile counts
+    (`sesori.inbox.counts`, `GET /inbox` `unread`, the profile summary's open count) leave it out.
+  - Snoozed, it waits under Snoozed like any item, and its row keeps the chip and Filed by tag beside its return
+    time. Its snooze-expiry reminder push says only "Reminder: An agent bug report for Sesori is ready to review",
+    never the report's title.
+  - Its detail is titled **Agent bug report for Sesori** and shows the chip and Filed by tag above its title.
+  - Once closed, its row says **Sent to Sesori** or **Not sent** (with the user's note).
+- An open report shows **Send report to Sesori** and **Don't send** under its optional note, with "Nothing reaches
+  Sesori until you review and confirm the report. Don't send closes it and passes your note to the agent." It never
+  offers Done, Reject or Refine.
+  - **Send report to Sesori** opens the same editor in a sheet on the phone and a dialog under a pointer,
+    pre-filled with the To-do's title, details and excerpt.
+  - **Don't send** is the To-do's Reject: it settles it "can't do" with the note, sends nothing, and closes the
     detail as Reject does.
 - Older apps show a report To-do as an ordinary To-do; `POST /todo/ask` answers 409 for it.
 
@@ -94,7 +107,8 @@ The project-name redaction was not run live: a fresh bridge knows no projects. R
 - The confirmation shows text that differs from what is posted, or an unticked attachment is posted.
 - A home path, project path or name, user name, email or token reaches the server or the private issue.
 - The excerpt is ticked by default, or the email box is.
-- A report To-do offers Done, Reject or Refine, or Discard sends the report.
+- A report To-do offers Done, Reject or Refine, or Don't send sends the report.
+- A waiting report sits among the user's To-dos or adds to an open count or badge.
 - A sent agent draft leaves its To-do open while the computer is online, or a failed settle shows the send as
   failed.
 - A resend creates a second document or issue.

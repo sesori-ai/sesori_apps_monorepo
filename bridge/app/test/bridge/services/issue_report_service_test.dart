@@ -257,6 +257,40 @@ void main() {
     expect(listed.kind, kind.report);
   });
 
+  test("a waiting report counts as no To-do of the user's", () async {
+    await filed();
+
+    expect(await todos.countOpen(profileId: seo.profileId), 0);
+    expect(await todos.countUnread(profileId: seo.profileId), 0);
+    final listed = await inbox.inbox(profileId: seo.profileId, settledLimit: 0);
+    expect(listed.todos, hasLength(1));
+    expect(listed.unread, 0);
+  });
+
+  test("a snoozed report's reminder carries no report content either", () async {
+    final todo = await filed();
+    expect(
+      await inbox.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: DateTime.utc(2026, 12, 13, 8)),
+      isTrue,
+    );
+    final reminders = <InboxItemPush>[];
+    final reminded = inbox.remindedItems.listen(reminders.add);
+    addTearDown(reminded.cancel);
+
+    await inbox.resolveDueSnoozes();
+    await pumpEventQueue();
+
+    final reminder = reminders.single;
+    expect(reminder.title, InboxService.issueReportPushTitle);
+    final payload = const PushNotificationContentBuilder().inboxReminder(
+      profileName: reminder.profileName,
+      itemTitle: reminder.title,
+    );
+    for (final text in [payload.title, payload.body]) {
+      expect(text, isNot(contains("Wake-up")));
+    }
+  });
+
   test("a hidden project is redacted too", () async {
     await db.projectsDao.insertProjectIfMissing(
       projectId: "/Users/alexd/work/secret-ledger",
@@ -332,7 +366,8 @@ void main() {
         expect(text, isNot(contains(content)));
       }
     }
-    expect(counts.last.todos, 1);
+    // A report is no To-do of the user's, so the counts leave it out.
+    expect(counts.last.todos, 0);
   });
 
   test("Sesori's own report is for no agent", () async {

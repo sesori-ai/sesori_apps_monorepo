@@ -658,7 +658,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
   the user edits it (an agent is told to ask Sesori to withdraw it); `withdraw_todo` still works. `POST /todo/ask`
   answers 409 for a report, which an older app offers Refine on.
-  A report's push, at any priority, says only "An issue report is ready to review": no report content passes the auth
+  A report's push, at any priority, says only "An agent bug report for Sesori is ready to review": no report content passes the auth
   server before the user approves it. The inbox counts update as for any To-do. Filing tells no
   one; on Done the agent and Sesori hear it was sent to the Sesori team, on Reject that it was discarded and nothing
   was sent.
@@ -694,7 +694,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
   the To-do open with a Refining tag and clears the note; Done and Reject close it.
 - Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
-  and open To-do counts. Older apps skip the unknown event type.
+  and open To-do counts. The To-do count and `unread` leave issue reports out: they are agents' bug reports for
+  Sesori, not the user's work. Older apps skip the unknown event type.
 - Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one
   `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
   answers by page with their `for` agent tags, then the To-do outcomes (done or rejected) with their notes, or a line

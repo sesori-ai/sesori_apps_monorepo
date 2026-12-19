@@ -184,7 +184,7 @@ class InboxService({
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
 
   /// The push for an issue report, in place of its draft title.
-  static const String issueReportPushTitle = "An issue report is ready to review";
+  static const String issueReportPushTitle = "An agent bug report for Sesori is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
   static const int maxRejectNoteLength = 4000;
@@ -921,7 +921,7 @@ class InboxService({
       for (final page in pages)
         (profileId: page.profileId, itemId: page.page.id, title: page.page.title, priority: page.priority),
       for (final todo in todos)
-        (profileId: todo.profileId, itemId: todo.id, title: todo.title, priority: todo.priority),
+        (profileId: todo.profileId, itemId: todo.id, title: _reminderTitle(todo: todo), priority: todo.priority),
     ];
     if (woken.isEmpty) return;
     Log.i("${woken.length} snoozed inbox items came back");
@@ -936,6 +936,14 @@ class InboxService({
       }
     }
   }
+
+  /// What [todo]'s reminder push shows: its title, or for an issue report
+  /// the generic [issueReportPushTitle], since the push passes the auth server
+  /// before the user approved the report.
+  static String _reminderTitle({required Todo todo}) => switch (todo.kind) {
+    TodoIssueReport() => issueReportPushTitle,
+    TodoOrdinary() || TodoMcpSignIn() || TodoNotification() || TodoApproval() => todo.title,
+  };
 
   /// The user submitted page [pageId] as they saw it at [revision]. Unlike an
   /// agent's page, required questions may be left unanswered. A page Sesori

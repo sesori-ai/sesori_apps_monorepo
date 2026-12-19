@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
+import "../foundation/models/inbox_todo_placement.dart";
 import "models/inbox_counts.dart";
 
 /// A page [InboxRepository.findPage] found, and whether its bridge keeps read
@@ -142,7 +143,9 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
         InboxCounts(
           profileId: profileId,
           questions: data.pages.where((page) => page.state is SesoriInboxPagePending).length,
-          todos: data.todos.where((todo) => todo.state is SesoriInboxTodoOpen).length,
+          todos: data.todos
+              .where((todo) => todo.state is SesoriInboxTodoOpen && InboxTodoPlacement.of(kind: todo.kind).counts)
+              .length,
           unread: data.unread,
         ),
       ),
