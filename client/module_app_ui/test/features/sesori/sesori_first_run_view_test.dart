@@ -1,10 +1,12 @@
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -596,4 +598,63 @@ void main() {
 
     expect(find.text("Other AI tools"), findsOneWidget);
   });
+
+  group("with the real font on a 320×568 phone", () {
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    // Each picker case: nothing ready, a signed-out best tool, one ready, several ready.
+    const labelCases = [
+      (<String>{}, <String>{}),
+      (<String>{}, {"claude"}),
+      ({"claude"}, <String>{}),
+      ({"claude", "codex"}, <String>{}),
+    ];
+    for (final scale in const [1.0, 1.3, 2.0]) {
+      for (final (ready, signedOut) in labelCases) {
+        testWidgets(
+          "at ${scale}x text, every button label shows in full (ready $ready, signed out $signedOut)",
+          (tester) async {
+            _screen(tester, width: 320, height: 568);
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+            await tester.pumpWidget(
+              _view(
+                harnesses: _harnesses(ready: ready, signedOut: signedOut),
+                taps: _Taps(),
+              ),
+            );
+            await _settle(tester);
+
+            final labels = _buttonLabels(tester);
+            expect(labels, isNotEmpty);
+            for (final label in labels) {
+              final text = label.text.toPlainText();
+              expect(label.didExceedMaxLines, isFalse, reason: "'$text' is cut off");
+              // At normal size each label keeps to one line, so the buttons keep their size.
+              if (scale == 1.0) {
+                expect(
+                  label.getMaxIntrinsicWidth(double.infinity),
+                  lessThanOrEqualTo(label.size.width),
+                  reason: "'$text' wraps",
+                );
+              }
+            }
+          },
+        );
+      }
+    }
+  });
 }
+
+/// The label of every button on screen.
+List<RenderParagraph> _buttonLabels(WidgetTester tester) => tester
+    .renderObjectList<RenderParagraph>(
+      find.descendant(of: find.byType(PregoButtonsSolid), matching: find.byType(RichText)),
+    )
+    .toList();

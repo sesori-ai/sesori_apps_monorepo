@@ -232,6 +232,45 @@ void main() {
     expect(tester.widgetList<Icon>(find.byType(Icon)).map((icon) => icon.size), everyElement(16));
   });
 
+  testWidgets("a label too wide for its button ends in an ellipsis, or wraps when asked and the button grows", (
+    tester,
+  ) async {
+    Widget button({required bool labelWraps}) => PregoButtonsSolid(
+      label: "Use Claude Code",
+      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+      size: PregoButtonsSolidSize.lg,
+      fullWidth: true,
+      labelWraps: labelWraps,
+      onPressed: _noop,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 120,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  button(labelWraps: false),
+                  button(labelWraps: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final buttons = find.byType(PregoButtonsSolid);
+    final labels = tester.renderObjectList<RenderParagraph>(
+      find.descendant(of: buttons, matching: find.byType(RichText)),
+    );
+    expect(labels.first.didExceedMaxLines, isTrue);
+    expect(labels.last.didExceedMaxLines, isFalse);
+    expect(tester.getSize(buttons.last).height, greaterThan(tester.getSize(buttons.first).height));
+  });
+
   testWidgets("a focused button activates on Enter and Space", (tester) async {
     var presses = 0;
     await tester.pumpWidget(
