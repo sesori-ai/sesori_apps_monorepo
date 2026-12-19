@@ -8,7 +8,7 @@
 | 4/7 🚧 Sesori's wake-ups become duties | Done | #3466 (5d77477205) | Bridge side only. `WakeUpAdoptionService` runs in `_recoverSesori` after the task adoption and on takeover; each wake-up's delete and its duty's create share one transaction, and the delete is the claim, so two passes never make two duties. A one-off keeps the wake-up's UTC `nextDueAt`; a migrated command claims before it runs like any duty command. The allowed-command path calls a public `adopt(wakeUp:)` for the one stored wake-up instead of `adoptSession`, and its notice names the duty (`adoptedOutcome`). Review round 1: repeats map in UTC, not the bridge zone, so they keep elapsed-time spacing across DST; a wake-up in flight (its time being delivered, or its command awaiting the user's answer) is left to finish or settle, tracked by the shared `WakeUpInFlightTracker`, and adopted then, so Reject still cancels it and Allow runs that time; the owner is read inside the adoption transaction; a direct `schedule` that lands after a takeover is adopted too (`WakeUpScheduledAsDuty`). The project lookup is a copy of `DutyService._projectOf`, since the adoption service is built before `DutyService`. Retire's `cancelAllOfSession` and `allowProactive` are gone; the `settingsCheckInsDailyLimit` arb description (client) is left for the client step. The app-visible part is settled by the user's answer to open question 6 (2026-12-19): "ask Sesori for now". Until a Cancel/Pause button ships, cancelling a duty goes through Sesori, so this step needed no client change. |
 | 5/7 🌱 Agent page: one heading for duties | Done | #3470 | `sesoriWorkRecurring` reads "Duties"; its arb description covers recurring and one-off duties. A one-off row shows an alarm icon instead of the repeat one, and drops the "· next <when>" that only repeated its own time (the plan assumed it read "once"; it reads its date and time). A duty with an unknown cadence or schedule gets a neutral calendar icon and no "next". The Calendar is unchanged. The agent page's Wake-ups section already renders nothing when empty (a current bridge sends agents none), so it needed no change. The regression doc's heading rows are renamed here; the rest of step 6 stays. |
 | 6/7 🌱 Regression docs | Done | #3471 | Steps 2–5 had already documented steering, one-offs deleted on fire, the quiet-hours hold, the adoption pass, the Duties heading and `HARNESS_CAPABILITIES.md`'s wake-up paragraph; this step closes the rest. `sesori-mcp.md`: the wake-up tool rows say outside sessions only; `create_duty`/`update_duty`/`list_duties` rows carry the relative one-off and `command`; failure signals no longer say agents can't create or delete duties, and add one-off, relative and command signals; L2 lists the new duty tests and `wake_up_adoption_service_test.dart`; an L3 sentence for step 7's matrix; a known limitation (no app cancel, stale command folder, hourly floor). `sesori-agents-and-calendar.md`: one-offs in the Calendar, gone after they fire, a retired agent's one-offs moving to Sesori, an L3 check. `HARNESS_CAPABILITIES.md`: a duty's notice uses the wake-up timing. CLEANUP: a full 1.x `wake_ups` entry (outside sessions only), the agent page's wake-up section, and `WorkTemplate.command` taken off the 1.x adoption entry, since `create_duty`'s `command` uses it now. |
-| 7/7 🌿 Verify and retire | Done, plan kept open | this PR | Matrix run live on 2026-12-19 (results below) against a sandboxed bridge from origin/main 5957093deb, slot 1, Claude Code 2.1.353 and OpenCode 2.6.4 on the local test model, and the headless iOS simulator. Old-style wake-ups were seeded through the real `schedule_wakeup` tool on a pre-step-4 bridge (3dd7e3b0a4) before the new bridge started on the same database. Every cell passed on at least one harness, but two findings need a decision before the plan moves to `completed/`: (1) on a strict-schema model, which fills every optional field, `create_duty` can never succeed, because `script: ""` plus any `every_minutes` is refused as "both given" (a refusal made explicit on purpose in #3171); a Claude Code orchestrator and agent on the test model looped on it, while OpenCode left the fields out; (2) on Claude Code, a notice into the running turn of a resumed session whose model is the harness default doesn't steer: the resumed process adopts the model its first reply reports (`claude_session_process_repository.dart`, `appliedModel = message.model`), so the notice's null model reads as a model change, which needs a turn boundary; it waits for the turn end and switches with `/model default`. With a pinned model it steers. This predates the plan and hits every notice kind. |
+| 7/7 🌿 Verify and retire | Done | #3474, this PR | First run (#3474, 2026-12-19) found two gaps, now fixed: a blank `script` counts as left out in `create_duty`/`update_duty` (#3476), and a Claude prompt with no model keeps the current model (#3475). The rerun on origin/main f1d809f713 (below) passed every open cell on the harness default model with no pin or workaround, so the plan moves to `completed/`. |
 
 ## Step 7 results (2026-12-19)
 
@@ -23,3 +23,29 @@
 | Pivot session lists no `schedule_wakeup`; an outside session still does | Pass | | `tools/list`: Sesori and agent sessions have no wake-up tools and have `create_duty`/`update_duty`/`delete_duty`/`list_duties`; an outside session lists `schedule_wakeup`, `list_wakeups`, `cancel_wakeup` and set and cancelled one |
 
 Extra check: an outside session's command wake-up awaiting the user's Allow, taken over with `create_agent_from_session`, then allowed, became the new agent's duty and ran its command at its time.
+
+## Step 7 rerun (2026-12-19, after #3475 and #3476)
+
+Same sandbox setup: isolated HOME under `env -i`, slot 1, the local test model, a bridge from origin/main f1d809f713. Both agents ran on their harness default model, with no pinned model and no workaround. The bridge was restarted before the run, so Clara's Claude Code session was a resumed one, the case #3475 fixed.
+
+| Cell | Claude Code | OpenCode | Evidence |
+| --- | --- | --- | --- |
+| An agent creates `in` 2 minutes itself; it fires into its running turn | Pass | Pass | Claude: the agent's own `create_duty` (every optional field filled) created "Ping RC" at 20:54:01, next fire 20:57:00; the notice was queued into the running process at 20:57:00 and joined the turn at the `sleep 200` tool boundary (20:57:24), with no model switch. OpenCode: "Ping RO" created at 20:54:02; the shell ran 20:54:02–20:57:28 and the notice joined the same turn at 20:57:28 |
+| After the fire, the agent's own `list_duties` no longer shows the one-off | Pass | Pass | Verbatim outputs below; the bridge database held no duty afterwards |
+| `create_duty` with no prior user approval succeeds for a user-asked reminder | Pass | (Pass in the first run) | "Remind me in 45 minutes to stretch my legs": the Claude orchestrator's first `create_duty` call created Sesori's one-off "Stretch legs" (20:59:23, next fire 21:45:00); no question page was filed |
+
+Clara's `list_duties` (Claude Code, 20:57:37), verbatim:
+
+```text
+No duties.
+Categories in use: none.
+Known projects: /private/tmp/dw7/home/proj.
+```
+
+Otto's `list_duties` (OpenCode, 20:57:35), verbatim:
+
+```text
+No duties.
+Categories in use: none.
+Known projects: /private/tmp/dw7/home/proj.
+```
