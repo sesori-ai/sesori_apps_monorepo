@@ -127,7 +127,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   cyan → violet), never a change of shape or line width. Every streamed text part restarts a 500 ms hold, so short
   pauses never interrupt it; a chat that leaves mid-hold stops it. The docked ring speaks the same way. Light mode
   is softer than dark. Under reduced motion only the colours fade.
-- The composer comes last: it shows once the first turn goes idle (with or without text), or after 7 s, whichever is
+- The composer comes last: it shows once the first turn goes idle (with or without text), as soon as a one-tap card
+  shows (even while the turn is still busy, so the card and the composer appear together), or after 7 s, whichever is
   first. A pointer or key on the hidden composer reveals it at once, and with a screen reader on it shows from the
   start, so no tap or keystroke is swallowed.
 - The opening ends when the user acts: the first send, a tap on a one-tap card, or a page or To-do answer already in
@@ -240,8 +241,8 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - The first run's privacy note is missing, reworded, or says "nothing leaves your computer".
 - The first run funnels to one tool when nothing is ready, shows two filled buttons, opens "Other options" as a full
   page, hides a ready tool behind it, or shows a bare spinner while getting ready.
-- The opening greets again, shows the user's or tool rows before it ends, hides the composer past 7 s or swallows a
-  tap on it, or opens again in a chat the user already answered by taps.
+- The opening greets again, shows the user's or tool rows before it ends, hides the composer past 7 s or under a
+  shown card, or swallows a tap on it, or opens again in a chat the user already answered by taps.
 - The ring changes shape while speaking, keeps speaking long after the text stopped, moves the header title when it
   docks, or flies on a tab or chat switch.
 - A page other than the two first-run questions shows as a card, or a card tap goes unanswered.
