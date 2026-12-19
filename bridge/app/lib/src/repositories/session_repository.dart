@@ -870,6 +870,20 @@ class SessionRepository({
     }
   }
 
+  /// [BridgePluginApi.sesoriPromptReachesAgent] for the Sesori prompt
+  /// [promptId] that [sendPrompt] just sent into [sessionId]. In a record, so
+  /// the plugin's answer is not awaited here.
+  Future<({Future<bool>? reachesAgent})> sesoriPromptReachesAgent({
+    required String sessionId,
+    required String promptId,
+  }) => _useSessionPlugin(
+    sessionId: sessionId,
+    operation: SessionOperation.sesoriPromptReachesAgent,
+    body: (plugin, binding) async => (
+      reachesAgent: plugin.sesoriPromptReachesAgent(sessionId: binding.backendSessionId, promptId: promptId),
+    ),
+  );
+
   /// Removes [beforeMessageId] and every later message from [sessionId]'s
   /// conversation through the plugin's native rewind, then sends [parts] as
   /// its next prompt, as [sendPrompt] does.

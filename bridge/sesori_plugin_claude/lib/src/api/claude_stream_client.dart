@@ -6,6 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "claude_launch_spec.dart";
 import "claude_process_factory.dart";
+import "models/claude_interrupt_response_dto.dart";
 import "models/claude_mcp_status_dto.dart";
 import "models/claude_side_question_response_dto.dart";
 import "models/claude_stream_message.dart";
@@ -246,6 +247,11 @@ class ClaudeStreamClient({
       Error.throwWithStackTrace(ClaudeMcpStatusTypeException(innerError: error), stackTrace);
     }
   }
+
+  /// Interrupts the running turn and drops every frame still waiting for it.
+  Future<ClaudeInterruptResponseDto> interrupt() async => ClaudeInterruptResponseDto.fromJson(
+    await sendControlRequest(subtype: "interrupt", params: const {"cancel_queued": true}),
+  );
 
   /// The login's plan usage (`get_usage`, experimental). Skips the scan of
   /// local transcripts, which only the usage breakdown needs.

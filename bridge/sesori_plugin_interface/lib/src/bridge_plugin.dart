@@ -263,6 +263,17 @@ sealed class BridgePluginApi() {
   /// The default is empty for plugins without retained prompt presentation.
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
 
+  /// Whether the [PluginPromptOrigin.sesori] prompt [promptId], which
+  /// [sendPrompt] just accepted on [sessionId], reaches the agent. Null, the
+  /// default, when every accepted prompt does.
+  ///
+  /// Otherwise it completes with false once a Stop dropped the prompt before
+  /// the agent read it, so the bridge sends it again at the idle the Stop
+  /// ends with, and with true once the agent read it or it ended any other
+  /// way. A plugin that keeps the prompt in a queue the user can cancel
+  /// completes with true for that cancel.
+  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => null;
+
   /// Cancels the queued prompt [promptId] on [sessionId] before dispatch.
   ///
   /// Returns whether an entry was removed. The default is `false`: a plugin

@@ -179,6 +179,20 @@ class SessionNoticeService({
             return SessionNoticeOutcome.skippedInactive;
           case _NothingToSend():
             return SessionNoticeOutcome.nothingToSend;
+          // Off the lane, first in the session's line, so no later notice
+          // overtakes it while its harness may still drop it.
+          case _Unconfirmed(:final reachesAgent):
+            idle = Completer<void>();
+            if (await reachesAgent) {
+              await _operations.dispatch(
+                sessionId: sessionId,
+                operation: SessionOperation.deliverNotice,
+                body: () => _recordSent(sessionId: sessionId, onSent: onSent),
+              );
+              return SessionNoticeOutcome.sent;
+            }
+            Log.i("A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle");
+            await idle.future;
           case _Waiting(atMost: null):
             await idle.future;
           case _Waiting(:final atMost?):
@@ -275,13 +289,14 @@ class SessionNoticeService({
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }
+    final promptId = SessionPromptService.generatePromptId();
     try {
       final send = _prompts.sendWithDefaults(
         sessionId: sessionId,
         defaults: session.promptDefaults,
         send: (settings) => _prompts.sendPromptAlreadyReserved(
           sessionId: sessionId,
-          promptId: SessionPromptService.generatePromptId(),
+          promptId: promptId,
           parts: [PromptPart.text(text: text)],
           variant: settings.variant,
           fastMode: settings.fastMode,
@@ -306,6 +321,28 @@ class SessionNoticeService({
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }
+    // A harness that holds the notice for the running turn can still drop
+    // it unread when a Stop cancels what that turn holds; it is recorded only
+    // once read, and sent again at the idle otherwise.
+    final Future<bool>? reachesAgent;
+    try {
+      (:reachesAgent) = await _sessions.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not ask whether session $sessionId's harness keeps a notice; counted as read", error, stackTrace);
+      await _recordSent(sessionId: sessionId, onSent: onSent);
+      return const _Sent();
+    }
+    if (reachesAgent != null) {
+      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+      return _Unconfirmed(reachesAgent: reachesAgent);
+    }
+    await _recordSent(sessionId: sessionId, onSent: onSent);
+    return const _Sent();
+  }
+
+  /// Runs [onSent] on the lane; a failure only means a later delivery may
+  /// carry the same items again.
+  Future<void> _recordSent({required String sessionId, required Future<void> Function()? onSent}) async {
     if (onSent != null) {
       try {
         await onSent();
@@ -317,7 +354,6 @@ class SessionNoticeService({
         );
       }
     }
-    return const _Sent();
   }
 
   /// Puts [place] in [sessionId]'s line once its send could not go out: first
@@ -402,6 +438,10 @@ final class const _Sent() extends _Attempt;
 final class const _Skipped() extends _Attempt;
 
 final class const _NothingToSend() extends _Attempt;
+
+/// Sent, but the harness says whether the agent read it only once
+/// [reachesAgent] completes.
+final class const _Unconfirmed({required final Future<bool> reachesAgent}) extends _Attempt;
 
 final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 

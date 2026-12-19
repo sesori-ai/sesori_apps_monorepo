@@ -371,6 +371,10 @@ class OpenCodeV2Plugin._({
   List<PluginProjectActivitySummary> getActiveSessionsSummary() => _service.buildSummary();
   @override
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
+
+  /// Every prompt it accepts reaches the agent.
+  @override
+  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => null;
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
   @override

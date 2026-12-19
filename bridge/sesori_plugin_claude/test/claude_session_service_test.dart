@@ -269,6 +269,139 @@ void main() {
       expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
     });
 
+    // The sandbox repro on CLI 2.1.353: a `priority: next` notice written
+    // mid-tool is still queued when a Stop interrupts with `cancel_queued`,
+    // and the CLI answers with its uuid under `cancelled`; the model never
+    // reads it.
+    test("a Sesori prompt the Stop's interrupt cancelled has not reached the agent", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      await _waitForUserFrames(process, 2);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+      expect(reached, isNotNull);
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(
+        requestId: interrupt.field<String>("request_id"),
+        payload: {
+          "cancelled": [_userFrames(process)[1].field<String>("uuid")],
+          "still_queued": const <String>[],
+        },
+      );
+      process.emit(_result());
+      await abort;
+      await harness.waitForIdle();
+
+      expect(await reached, isFalse);
+      await pump();
+      final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
+      expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");
+    });
+
+    for (final (label, createNew) in [("starts", true), ("resumes", false)]) {
+      test("a Sesori prompt a Stop catches while its process $label has not reached the agent", () async {
+        harness.holdInitialize = Completer<void>();
+        await harness.enqueue("notice", promptId: "notice-1", isSynthetic: true, createNew: createNew);
+        final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+        final process = await harness.firstProcess;
+        await waitForFrame(process, "control_request");
+
+        await harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+        harness.holdInitialize?.complete();
+        await harness.waitForIdle();
+
+        expect(_userFrames(process), isEmpty);
+        expect(await reached, isFalse);
+      });
+    }
+
+    test("a Sesori prompt the interrupt left queued counts as reached, so it is not sent twice", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      await _waitForUserFrames(process, 2);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(
+        requestId: interrupt.field<String>("request_id"),
+        payload: {
+          "cancelled": const <String>[],
+          "still_queued": [_userFrames(process)[1].field<String>("uuid")],
+        },
+      );
+      process.emit(_result());
+      await abort;
+      await harness.waitForIdle();
+
+      expect(await reached, isTrue);
+      expect(harness.events.whereType<BridgeSseMessageRemoved>(), isEmpty);
+    });
+
+    test("a Sesori prompt steered into a running turn reaches the agent at the CLI's echo", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      await _waitForUserFrames(process, 2);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+      var settled = false;
+      unawaited(reached?.then((_) => settled = true));
+      await pump();
+      expect(settled, isFalse);
+
+      final frame = _userFrames(process)[1];
+      process.emit({
+        "type": "user",
+        "message": frame.field<Map<String, Object?>>("message"),
+        "session_id": testSessionId,
+        "parent_tool_use_id": null,
+        "uuid": frame.field<String>("uuid"),
+        "isReplay": true,
+      });
+
+      expect(await reached, isTrue);
+      process.emit(_result());
+      await harness.waitForIdle();
+    });
+
+    test("a Sesori prompt that starts a turn reached the agent at once", () async {
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      expect(await reached, isTrue);
+      expect(harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"), isNull);
+      process.emit(_result());
+      await harness.waitForIdle();
+    });
+
+    test("a Sesori prompt a Stop drops before its dispatch has not reached the agent", () async {
+      unawaited(harness.enqueue("first", model: "haiku"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      // A model change waits for the turn boundary, so the notice is still queued.
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true, model: "sonnet"));
+      await pump();
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      process.emit(_result());
+      await abort;
+      await harness.waitForIdle();
+
+      expect(_userFrames(process), hasLength(1));
+      expect(await reached, isFalse);
+    });
+
     test("a turn that ends while a stop waits for it goes idle once", () async {
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;
@@ -1954,6 +2087,9 @@ final class _ServiceHarness({
   /// When set, a rewound process answers `initialize` only once it completes.
   Completer<void>? holdRewind;
 
+  /// When set, every process answers `initialize` only once it completes.
+  Completer<void>? holdInitialize;
+
   Future<ClaudeProcessHandle> _spawn(ClaudeLaunchSpec spec) async {
     final process = FakeClaudeProcess(stdinCloseCompletes: stdinCloseCompletes);
     specs.add(spec);
@@ -1968,6 +2104,7 @@ final class _ServiceHarness({
         return;
       }
       if (spec.arguments.any((argument) => argument.startsWith("--resume-session-at"))) await holdRewind?.future;
+      await holdInitialize?.future;
       process.emitControlResponse(requestId: request.field<String>("request_id"), payload: sampleHandshake);
       if (failInterrupt) {
         final interrupt = await _waitForControlSubtype(process, "interrupt");
@@ -1985,6 +2122,7 @@ final class _ServiceHarness({
     ClaudePermissionMode? permissionMode,
     bool fastMode = false,
     bool isSynthetic = false,
+    bool createNew = true,
   }) {
     return service
         .enqueueTurn(
@@ -1992,7 +2130,7 @@ final class _ServiceHarness({
           isSynthetic: isSynthetic,
           sessionId: testSessionId,
           directory: "/tmp/project",
-          createNew: true,
+          createNew: createNew,
           parts: [PluginPromptPart.text(text: text)],
           model: model,
           effort: null,
