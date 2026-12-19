@@ -102,9 +102,11 @@ class SesoriSetupService({
   /// when there is no past session to ask about.
   static const _offer =
       "file your first offer (opening offer): one concrete thing you can do now, in plain words, built on what you "
-      "found, such as a helper that finishes a folder's unfinished changes. Its first option is that offer; two or "
-      "three more options are your other ideas. With no project folder found, the offer is “Show me an example”. The "
-      "user's pick approves what it says. Then follow “How you work” in your brief (get_brief).";
+      "found, such as a helper that finishes a folder's unfinished changes. Its first option is that offer, worded as "
+      "the action a tap takes and naming the helper's job, such as “Start a helper that finishes the sign-up form”; "
+      "two or three more options are your other ideas, worded the same way. With no project folder found, the offer "
+      "is “Show me an example”. The user's pick approves exactly what its words say and nothing more. Then follow "
+      "“How you work” in your brief (get_brief).";
 
   /// The opening notice's guidance for a new profile's orchestrator: [_brief]
   /// and the first run, which names what Sesori found, asks before it reads

@@ -892,7 +892,15 @@ void expectOpeningVoice({required String guidance}) {
   );
   // The app offers one-tap answers only for a page its card can show whole.
   expect(guidance, contains("no intro, no section heading or body, no option descriptions and no recommended mark"));
-  expect(guidance, contains("Its first option is that offer; two or three more options are your other ideas."));
+  // A tap approves the offer, so its words must say exactly what the tap does.
+  expect(
+    guidance,
+    contains(
+      "Its first option is that offer, worded as the action a tap takes and naming the helper's job, such as “Start "
+      "a helper that finishes the sign-up form”; two or three more options are your other ideas, worded the same way.",
+    ),
+  );
+  expect(guidance, contains("The user's pick approves exactly what its words say and nothing more."));
   expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
 }
 
