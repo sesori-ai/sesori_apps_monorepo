@@ -302,6 +302,37 @@ void main() {
     expect(await wakeUps.exists(id: wakeUp.id), isFalse);
   });
 
+  test("a one-shot whose send the harness defers stays stored until it is really sent", () async {
+    final service = buildService();
+    final wakeUp = await schedule(service: service, when: const WakeUpInMinutes(minutes: 1));
+    notices.deferrals = 1;
+    now = now.add(const Duration(minutes: 1));
+
+    await service.runDue();
+    await pumpEventQueue();
+
+    expect(notices.sent, hasLength(1));
+    expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+  });
+
+  test("a one-shot deferred and then dropped by a shutdown fires again after a restart", () async {
+    final wakeUp = await schedule(service: buildService(), when: const WakeUpInMinutes(minutes: 1));
+    notices
+      ..deferrals = 1
+      ..dropAfterDeferral = true;
+    now = now.add(const Duration(minutes: 1));
+    await buildService().runDue();
+    await pumpEventQueue();
+    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
+
+    notices.dropAfterDeferral = false;
+    await buildService().runDue();
+    await pumpEventQueue();
+
+    expect(notices.sent, hasLength(1));
+    expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+  });
+
   test("an archived session's wake-up is removed, a repeating one included", () async {
     final service = buildService();
     final wakeUp = await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 5));
@@ -612,6 +643,13 @@ class _Notices() implements SessionNoticeService {
   Completer<void>? gate;
   SessionNoticeOutcome? outcomeBeforeBuild;
 
+  /// How many built sends the harness defers next, as the real service then
+  /// builds again at the session's idle.
+  int deferrals = 0;
+
+  /// Ends a delivery after its deferrals as a bridge shutdown does.
+  bool dropAfterDeferral = false;
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -624,14 +662,25 @@ class _Notices() implements SessionNoticeService {
       outcomes.add(early);
       return early;
     }
-    final notice = await build();
-    if (notice == null) {
-      outcomes.add(SessionNoticeOutcome.nothingToSend);
-      return SessionNoticeOutcome.nothingToSend;
+    while (true) {
+      final notice = await build();
+      if (notice == null) {
+        outcomes.add(SessionNoticeOutcome.nothingToSend);
+        return SessionNoticeOutcome.nothingToSend;
+      }
+      if (deferrals > 0) {
+        deferrals--;
+        if (deferrals == 0 && dropAfterDeferral) {
+          outcomes.add(SessionNoticeOutcome.dropped);
+          return SessionNoticeOutcome.dropped;
+        }
+        continue;
+      }
+      outcomes.add(SessionNoticeOutcome.sent);
+      sent.add((sessionId: sessionId, notice: notice, timing: timing));
+      await onSent?.call();
+      return SessionNoticeOutcome.sent;
     }
-    outcomes.add(SessionNoticeOutcome.sent);
-    sent.add((sessionId: sessionId, notice: notice, timing: timing));
-    return SessionNoticeOutcome.sent;
   }
 
   @override

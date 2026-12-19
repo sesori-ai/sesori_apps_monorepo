@@ -21,6 +21,7 @@ import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_trac
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
+import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -65,6 +66,7 @@ void main() {
       tasks: _Tasks(),
       agents: agents,
       mutations: _Mutations(),
+      aborts: _Aborts(),
     );
     return SesoriMessageService(
       agents: agents,
@@ -274,6 +276,47 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
+  test("a message sent after a deferred one never overtakes it, though the harness could steer it", () async {
+    await setUpProfile(sesoriPlugin: _steering, coderPlugin: _steering);
+    sessions.quietness["coder"] = SessionQuietness.working;
+    prompts.deferNext = 1;
+    await messageCoder(text: "First.");
+    await messageCoder(text: "Second.");
+    expect(prompts.sent, isEmpty, reason: "the second waits behind the deferred first");
+
+    await endTurn(sessionId: "coder");
+    await pumpEventQueue();
+    final summaries = [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary ?? ""];
+    final heard = summaries.join("\n");
+    expect(heard.indexOf("First."), lessThan(heard.indexOf("Second.")));
+    expect(heard.indexOf("First."), isNonNegative);
+    expect([for (final message in await conversation()) message.sentAt != null], [true, true]);
+  });
+
+  test("a message behind a deferred one is not sent before it, and a restart keeps their order", () async {
+    await setUpProfile(sesoriPlugin: _steering, coderPlugin: _steering);
+    sessions.quietness["coder"] = SessionQuietness.working;
+    prompts.deferNext = 1;
+    await messageCoder(text: "First.");
+    await messageCoder(text: "Second.");
+    expect([for (final message in await conversation()) message.sentAt], [null, null]);
+
+    await events.close();
+    await pumpEventQueue();
+    events = _Events();
+    messages = buildService();
+    final resumed = messages.resumePending(agentId: null);
+    await pumpEventQueue();
+    await endTurn(sessionId: "coder");
+    await resumed;
+
+    final heard = [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary ?? ""].join("\n");
+    expect(heard.indexOf("First."), isNonNegative);
+    expect(heard.indexOf("First."), lessThan(heard.indexOf("Second.")));
+    expect([for (final message in await conversation()) message.text], ["First.", "Second."]);
+    expect([for (final message in await conversation()) message.sentAt != null], [true, true]);
+  });
+
   test("a message a steering harness defers stays unsent through a restart and arrives once at the idle", () async {
     await setUpProfile(sesoriPlugin: _steering, coderPlugin: _steering);
     sessions.quietness["coder"] = SessionQuietness.working;
@@ -352,6 +395,9 @@ final class _Prompts() implements SessionPromptService {
   /// Sessions whose harness defers every send: it can neither send now nor
   /// steer into the running turn.
   final Set<String> deferring = {};
+
+  /// How many sends the harness defers next, whatever the session.
+  int deferNext = 0;
   int attempts = 0;
 
   @override
@@ -377,6 +423,10 @@ final class _Prompts() implements SessionPromptService {
   }) async {
     attempts++;
     if (deferring.contains(sessionId)) throw const PluginPromptDeferredException(operation: "sendPrompt");
+    if (deferNext > 0) {
+      deferNext--;
+      throw const PluginPromptDeferredException(operation: "sendPrompt");
+    }
     sent.add((
       sessionId: sessionId,
       text: [
@@ -436,6 +486,14 @@ final class _Tasks() implements ScheduledTaskRepository {
 final class _Mutations() implements SessionMutationDispatcher {
   @override
   Stream<LocalSessionMutation> get mutations => const Stream.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Aborts() implements SessionAbortService {
+  @override
+  Stream<String> get abortStartedSessions => const Stream.empty();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

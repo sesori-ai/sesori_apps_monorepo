@@ -243,7 +243,13 @@ class SessionSendService({
           causeStackTrace: null,
         );
       }
-      await _deliverHandoff(source: source, target: target, transcript: transcript, summary: summary);
+      await _deliverHandoff(
+        source: source,
+        target: target,
+        transcript: transcript,
+        summary: summary,
+        targetRefusal: targetRefusal,
+      );
     } on Object {
       // The refresh can have replaced the live echo with a replayed message
       // under another id, which carries the stamp now.
@@ -618,6 +624,7 @@ class SessionSendService({
     required Session target,
     required List<MessageWithParts> transcript,
     required String summary,
+    required Future<String?> Function()? targetRefusal,
   }) async {
     final harnessName = _harnessName(pluginId: source.pluginId);
     final bytes = utf8.encode(
@@ -643,6 +650,7 @@ class SessionSendService({
     try {
       await _untilTargetTakes(
         targetId: target.id,
+        targetRefusal: targetRefusal,
         send: () => _prompts.sendWithDefaults(
           sessionId: target.id,
           defaults: target.promptDefaults,
@@ -705,10 +713,15 @@ class SessionSendService({
 
   /// Runs [send] into [targetId], and again at the target's next idle each
   /// time its harness defers it because its turn runs, so the target's work
-  /// is never stopped and nothing polls it. Waiting ends as `targetArchived`
+  /// is never stopped and nothing polls it. [targetRefusal] is asked again
+  /// before each retry. Waiting ends as `targetArchived`
   /// once the target is deleted or archived, and as `targetRefused` at bridge
   /// shutdown.
-  Future<void> _untilTargetTakes({required String targetId, required Future<void> Function() send}) async {
+  Future<void> _untilTargetTakes({
+    required String targetId,
+    required Future<String?> Function()? targetRefusal,
+    required Future<void> Function() send,
+  }) async {
     // Watching starts before the first send, so an idle between a deferral
     // and the wait is not missed. Null means the target went idle.
     var ended = Completer<SendToSessionErrorCode?>();
@@ -738,6 +751,15 @@ class SessionSendService({
         }
         if (await ended.future case final code?) throw _rejected(code: code);
         ended = Completer();
+        // The target may have been paused, retired or moved while it worked.
+        if (await targetRefusal?.call() case final reason?) {
+          throw SessionSendRejectedException(
+            code: SendToSessionErrorCode.targetRefused,
+            userFacingReason: reason,
+            cause: null,
+            causeStackTrace: null,
+          );
+        }
       }
     } finally {
       _shutdownHooks.remove(stopped);

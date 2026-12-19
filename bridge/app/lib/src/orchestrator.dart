@@ -1040,6 +1040,7 @@ class Orchestrator({
       tasks: scheduledTaskRepository,
       agents: _sesoriAgents,
       mutations: sessionMutationDispatcher,
+      aborts: sessionAbortService,
     );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,

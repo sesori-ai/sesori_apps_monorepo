@@ -820,8 +820,12 @@ defaults and queued client sends coherent.
   and the bridge sends it again at the session's next idle (event-driven, no polling).
   A Stop with a notice pending sends it at the idle the Stop ends with; an agent
   message still pending at a bridge restart is sent again after it, once; a deleted or
-  archived session drops it. A send-to-session into a busy target keeps the source
-  listed as sending until the target's turn ends, then delivers. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
+  archived session drops it. Once a notice is deferred, later notices to that session
+  wait behind it and go out in the order they came, agent messages included across
+  a restart; a one-off wake-up is removed only once it was really sent. A user's Stop
+  never waits behind a notice whose steering the harness holds. A send-to-session
+  into a busy target keeps the source listed as sending until the target's turn ends,
+  then delivers, unless the target was paused, retired or moved meanwhile. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
   advertises no steering over ACP) always use it. OMP instead steers a prompt follow-up into its running prompt turn
   through `_session/steering` when the process advertises
   `_meta.steering.supported`: the row shows Sending without Cancel, and once OMP

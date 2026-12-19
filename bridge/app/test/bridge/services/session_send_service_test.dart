@@ -932,6 +932,31 @@ void main() {
       expect(transcripts.deleted, isEmpty);
     });
 
+    test("paused while it waits is refused at the retry, not prompted", () async {
+      finishSummaryTurn();
+      prompts.targetDeferrals = 1;
+      String? refusal;
+      final sending = service.send(
+        sourceSessionId: _source,
+        targetSessionId: _target,
+        targetRefusal: () async => refusal,
+      );
+      await pumpEventQueue();
+      expect(prompts.targetAttempts, 1);
+
+      refusal = "Coder was paused meanwhile";
+      events.add(const NormalizedStatusEvent(sessionId: _target, status: SessionStatus.idle()));
+      try {
+        await sending;
+        fail("the send succeeded");
+      } on SessionSendRejectedException catch (error) {
+        expect(error.code, SendToSessionErrorCode.targetRefused);
+        expect(error.userFacingReason, "Coder was paused meanwhile");
+      }
+      expect(prompts.targetAttempts, 1);
+      expect(transcripts.deleted, [transcripts.pathFor(transcripts.saved.single)]);
+    });
+
     test("deleted while it waits is reported as archived and keeps no transcript", () async {
       final (:sending) = await deferredSend();
       await pumpEventQueue();

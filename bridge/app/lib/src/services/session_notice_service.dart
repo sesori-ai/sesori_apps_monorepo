@@ -21,6 +21,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
 import "plugin_lifecycle_service.dart";
+import "session_abort_service.dart";
 import "session_event_dispatcher.dart";
 import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
@@ -37,7 +38,7 @@ import "session_prompt_service.dart";
 /// an outbox that must survive one, such as the agent messages, stores its
 /// items itself and delivers them again at startup. Logs
 /// carry the session id and the reason, never the notice text.
-class const SessionNoticeService({
+class SessionNoticeService({
   required final SessionRepository _sessions,
   required final SessionOperationDispatcher _operations,
   required final SessionPromptService _prompts,
@@ -46,7 +47,14 @@ class const SessionNoticeService({
   required final ScheduledTaskRepository _tasks,
   required final SesoriAgentRepository _agents,
   required final SessionMutationDispatcher _mutations,
+  required final SessionAbortService _aborts,
 }) {
+  /// Per session, the deliveries whose send a harness deferred, oldest first,
+  /// and every delivery that came after one: they go out in this order, the
+  /// first one alone at a time, so a later notice never overtakes a deferred
+  /// one (as by steering into the turn the deferred one waits out).
+  final Map<String, List<_Place>> _lines = {};
+
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
   /// allows, skipping an archived or deleted session. Completes once it is
   /// sent, skipped or dropped; never throws.
@@ -92,15 +100,20 @@ class const SessionNoticeService({
     // the bridge.
     StreamSubscription<NormalizedSourcedBridgeEvent>? subscription;
     StreamSubscription<LocalSessionMutation>? removals;
+    // Created before the first check, so an idle or an answer that lands
+    // between a check and the wait is not missed.
+    var idle = Completer<void>();
+    var answered = Completer<void>();
+    final place = _Place(
+      wake: () {
+        if (!idle.isCompleted) idle.complete();
+      },
+    );
     try {
       if (await _promptableSession(sessionId: sessionId) == null) {
         Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
         return SessionNoticeOutcome.skippedInactive;
       }
-      // Listening before the first check keeps an idle or an answer that lands
-      // between a check and the wait from being missed.
-      var idle = Completer<void>();
-      var answered = Completer<void>();
       subscription = _events.events.listen(
         (sourced) {
           if (idleSessionIdOf(event: sourced.event) == sessionId && !idle.isCompleted) idle.complete();
@@ -138,6 +151,7 @@ class const SessionNoticeService({
             build: build,
             onSent: onSent,
             isOpeningNotice: isOpeningNotice,
+            place: place,
           ),
         );
         switch (attempt) {
@@ -165,8 +179,23 @@ class const SessionNoticeService({
       Log.w("Dropped a notice for session $sessionId: ${error.runtimeType}", null, stackTrace);
       return SessionNoticeOutcome.dropped;
     } finally {
+      _leaveLine(sessionId: sessionId, place: place);
       await subscription?.cancel();
       await removals?.cancel();
+    }
+  }
+
+  /// Takes [place] out of [sessionId]'s line, and lets the next delivery in
+  /// it try at once when [place] was first.
+  void _leaveLine({required String sessionId, required _Place place}) {
+    final line = _lines[sessionId];
+    if (line == null) return;
+    final wasFirst = identical(line.firstOrNull, place);
+    line.remove(place);
+    if (line.isEmpty) {
+      _lines.remove(sessionId);
+    } else if (wasFirst) {
+      line.first.wake();
     }
   }
 
@@ -178,6 +207,7 @@ class const SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required bool isOpeningNotice,
+    required _Place place,
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return const _Skipped();
@@ -188,6 +218,13 @@ class const SessionNoticeService({
     if (await _agents.isPausedSession(sessionId: sessionId) ||
         (!isOpeningNotice && await _agents.awaitsOpeningNotice(sessionId: sessionId))) {
       return const _Waiting(atMost: _heldRecheck);
+    }
+    // Behind a deferred notice, in the order they came; an agent's opening
+    // notice still goes first.
+    final line = isOpeningNotice ? null : _lines[sessionId];
+    if (line != null && !identical(line.first, place)) {
+      if (!line.contains(place)) line.add(place);
+      return const _Waiting(atMost: null);
     }
     switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
       case SessionQuietness.awaitingUser:
@@ -213,8 +250,16 @@ class const SessionNoticeService({
       reference: notice.reference,
       frame: notice.detail?.toFrame(),
     );
+    // A user's Stop never waits behind this send, which a harness may hold
+    // while it steers: it releases the lane and the notice tries again at
+    // the idle the Stop ends with. A send the harness still took meanwhile
+    // may then reach the agent twice, which the at-least-once contract allows.
+    final stopped = Completer<bool>();
+    final stops = _aborts.abortStartedSessions.listen((stoppedId) {
+      if (stoppedId == sessionId && !stopped.isCompleted) stopped.complete(false);
+    });
     try {
-      await _prompts.sendWithDefaults(
+      final send = _prompts.sendWithDefaults(
         sessionId: sessionId,
         defaults: session.promptDefaults,
         send: (settings) => _prompts.sendPromptAlreadyReserved(
@@ -231,11 +276,21 @@ class const SessionNoticeService({
           runContext: null,
         ),
       );
+      if (!await Future.any([send.then((_) => true), stopped.future])) {
+        Log.i("A Stop of session $sessionId overtook a notice's send; it tries again at the idle");
+        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+        return const _Waiting(atMost: null);
+      }
     } on PluginPromptDeferredException {
       // The harness could neither send it now nor take it into the running
-      // turn, and kept nothing: it waits here for the idle, unrecorded.
+      // turn, and kept nothing: it waits here for the idle, unrecorded, and
+      // later notices wait behind it.
       Log.i("Session $sessionId's harness deferred a notice until its turn ends");
+      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
+    } finally {
+      // A broadcast subscription stops at once; nothing to wait for.
+      unawaited(stops.cancel());
     }
     if (onSent != null) {
       try {
@@ -249,6 +304,18 @@ class const SessionNoticeService({
       }
     }
     return const _Sent();
+  }
+
+  /// Puts [place] in [sessionId]'s line once its send could not go out: first
+  /// for an agent's opening notice, otherwise last.
+  void _queueBehind({required String sessionId, required _Place place, required bool isOpeningNotice}) {
+    final line = _lines.putIfAbsent(sessionId, () => []);
+    if (line.contains(place)) return;
+    if (isOpeningNotice) {
+      line.insert(0, place);
+    } else {
+      line.add(place);
+    }
   }
 
   static const _heldRecheck = Duration(minutes: 1);
@@ -327,3 +394,6 @@ final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 /// A question, permission or form waits on the user: check again once it is
 /// answered or the session goes idle.
 final class const _AwaitingUser() extends _Attempt;
+
+/// A delivery's place in its session's line; [wake] makes it try again now.
+final class _Place({required final void Function() wake});
