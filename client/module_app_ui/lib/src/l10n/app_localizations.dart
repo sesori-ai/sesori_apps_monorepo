@@ -3328,7 +3328,7 @@ abstract class AppLocalizations {
   /// **'Created a duty'**
   String get sesoriToolCreatedDuty;
 
-  /// Transcript row for a call to Sesori's create_duty tool, naming the recurring duty it created.
+  /// Transcript row for a call to Sesori's create_duty tool, naming the duty it created.
   ///
   /// In en, this message translates to:
   /// **'Created duty “{name}”'**

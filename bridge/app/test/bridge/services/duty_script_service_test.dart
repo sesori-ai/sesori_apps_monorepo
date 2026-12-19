@@ -55,6 +55,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
+import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
@@ -197,6 +198,7 @@ void main() {
       autoApproval: autoApproval,
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
+      checkIns: FakeCheckIns(),
       secrets: secrets.service,
       secretRuns: secretRuns,
       clock: testClock,
@@ -256,7 +258,7 @@ void main() {
     expect(item.name, "Check the new prices");
     expect(item.details, "Update the pricing page.\n\nIts script printed (2026-12-08 06:00 UTC):\nPro plan: 12 → 15");
     expect(notices.sent.single.sessionId, "seo");
-    expect(notices.sent.single.timing, SessionNoticeTiming.afterTurn);
+    expect(notices.sent.single.timing, SessionNoticeTiming.derived);
     expect(
       notices.sent.single.notice.detail,
       const SesoriNotice.dutyFired(dutyName: "Price watch", itemName: "Check the new prices", subtaskCount: 0),
@@ -334,7 +336,7 @@ void main() {
     );
     expect(notices.sent, hasLength(2), reason: "the owner is told of every fire");
     expect(notices.sent.last.sessionId, "seo");
-    expect(notices.sent.last.timing, SessionNoticeTiming.afterTurn);
+    expect(notices.sent.last.timing, SessionNoticeTiming.derived);
     expect(notices.sent.last.notice.summary, "Duty “Price watch” ran · Added new output to “Check the new prices”.");
     expect(notices.sent.last.notice.guidance, contains("(id: ${first.id})"));
     expect(

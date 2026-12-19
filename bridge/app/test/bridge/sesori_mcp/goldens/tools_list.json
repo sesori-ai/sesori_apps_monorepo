@@ -2784,7 +2784,7 @@
     },
     {
       "name": "create_duty",
-      "description": "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work list and tells the owner after its turn. It is due on a schedule, or when its script reports something new; while a script duty's item is not completed, new output is added to that item instead. The user sees duties in their Calendar. Create one only after the user approved it or asked for it, except reviews your brief schedules.",
+      "description": "Create a duty: recurring or one-off work that, each time it is due, adds one item to its owner's work list and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind once) is deleted once it fires; its item stays. It is due on a schedule, or when its script reports something new; while a script duty's item is not completed, new output is added to that item instead. The user sees duties in their Calendar. It needs no user approval: when the user asks for a reminder, just create it. An agent creates duties only for itself.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2805,7 +2805,7 @@
           },
           "owner": {
             "type": "string",
-            "description": "An agent id from list_agents, or \"sesori\" for yourself. Defaults to yourself."
+            "description": "An agent id from list_agents, or \"sesori\" for Sesori. Left out, the duty is yours. An agent can name only itself."
           },
           "schedule": {
             "type": "object",
@@ -2990,7 +2990,7 @@
           },
           "owner": {
             "type": "string",
-            "description": "An agent id from list_agents, or \"sesori\" for yourself."
+            "description": "An agent id from list_agents, or \"sesori\" for Sesori."
           },
           "schedule": {
             "type": "object",
@@ -3154,7 +3154,7 @@
     },
     {
       "name": "delete_duty",
-      "description": "Sesori only. Delete a duty. Items it already added stay on their work lists.",
+      "description": "Delete a duty: Sesori any duty of its profile, an agent the duties it owns. Items it already added stay on their work lists.",
       "inputSchema": {
         "type": "object",
         "properties": {

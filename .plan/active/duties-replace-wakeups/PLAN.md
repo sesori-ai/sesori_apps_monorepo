@@ -371,6 +371,16 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
 
      Test: an outside session with a pending reminder is taken over, and the
      reminder becomes the new agent's duty with no restart.
+
+     `SessionWakeUpService._storeAllowed` writes separately from `schedule`:
+     a command wake-up whose approval was still pending at the takeover is
+     stored only when the user answers. So after `_storeAllowed` stores a
+     wake-up for a session that is by then a pivot session, it calls
+     `adoptSession` for it too.
+
+     Test (reviewer note): a pending command approval settles after a session
+     takeover, and the wake-up ends as the new agent's duty, not a skipped
+     wake-up.
    - `SesoriToolGroupIds.pivot` drops `wakeUps`. `SessionWakeUpService.schedule`
      refuses a call whose root session is a pivot session, with the text in
      Decisions.
@@ -501,8 +511,13 @@ decision changed:
 - `in` is resolved in `DutyService`, which stores the zone it used, so
   `update_duty` with `in` uses the right zone and never hits
   `incompleteCadence`;
-- the adoption pass runs in `_recoverSesori`, and the race with the wake-up
-  timer is settled by the existing claim;
+- the adoption pass runs in `_recoverSesori`; until it adopts them, the
+  wake-up timer skips the wake-ups of Sesori's sessions before it advances or
+  claims them;
+- a duty's pre-run command claims its occurrence before it runs
+  (claim-before-run): the duty is advanced, or a one-off deleted, in one
+  transaction first, so a restart loses that occurrence rather than running
+  the command twice;
 - the cleanup of fired one-offs moved to step 2, since it is a duty concern;
 - the mapping now covers blank labels, notice markers, `armingUpdated`, and
   no projects for Sesori-owned duties;

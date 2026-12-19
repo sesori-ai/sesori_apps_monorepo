@@ -35,6 +35,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
+import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -82,9 +83,10 @@ void main() {
   late DateTime now;
   late SesoriAgentRepository agents;
   late WorkListRepository work;
-  late DutyRepository duties;
+  late _PausingDuties duties;
   late ScriptedSessionNotices notices;
   late RecordingScheduledCommands commands;
+  late FakeCheckIns checkIns;
   late WorkListService workList;
   late LearningService learning;
   late DutyService service;
@@ -142,9 +144,10 @@ void main() {
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
-    duties = DutyRepository(dao: SesoriDutyDao(database: db));
+    duties = _PausingDuties(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     commands = RecordingScheduledCommands();
+    checkIns = FakeCheckIns();
     workList = WorkListService(
       agents: agents,
       work: work,
@@ -193,6 +196,7 @@ void main() {
       autoApproval: FakeAutoApproval(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: commands,
+      checkIns: checkIns,
       secrets: await loadTestSecretService(database: db),
       // No duty here has a secret, so none waits on an approval.
       secretRuns: _NoSecretRuns(),
@@ -237,119 +241,171 @@ void main() {
     }
   });
 
-  test("the orchestrator creates, lists, edits and deletes duties; an agent lists and edits only its own", () async {
-    final seoDuty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
-    // A later creation time, so the list order is the creation order.
-    now = now.add(const Duration(milliseconds: 1));
-    final ownDuty = await service.createDuty(
-      caller: _sesori,
-      name: "  Weekly review ",
-      category: "ops",
-      projects: null,
-      owner: const DutyOwnerSesori(),
-      cadence: const DutyCadence.scheduled(
-        schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
-        timeZone: _zone,
-      ),
-      template: const WorkTemplate(name: "Review the week", summary: null, details: null, subtasks: [], command: null),
-      secretId: null,
-    );
-    expect(seoDuty.ownerAgentId, seo.id);
-    expect(seoDuty.nextDueAt, DateTime.utc(2026, 12, 8, 7));
-    expect(ownDuty.name, "Weekly review");
-    expect(ownDuty.ownerAgentId, isNull);
-    expect(ownDuty.nextDueAt, DateTime.utc(2026, 12, 14, 6, 30));
-
-    expect([for (final duty in await service.listDuties(caller: _sesori)) duty.id], [seoDuty.id, ownDuty.id]);
-    expect([for (final duty in await service.listDuties(caller: _seoCaller)) duty.id], [seoDuty.id]);
-    expect(await service.listDuties(caller: const SesoriToolCaller(sessionId: "billing")), isEmpty);
-
-    final renamed = await service.updateDuty(
-      caller: _seoCaller,
-      dutyId: seoDuty.id,
-      edit: const DutyEdit(
-        name: "Morning audit",
-        category: null,
+  test(
+    "the orchestrator creates, lists, edits and deletes duties; an agent lists, edits and deletes only its own",
+    () async {
+      final seoDuty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+      // A later creation time, so the list order is the creation order.
+      now = now.add(const Duration(milliseconds: 1));
+      final ownDuty = await service.createDuty(
+        caller: _sesori,
+        name: "  Weekly review ",
+        category: "ops",
         projects: null,
-        owner: null,
-        cadence: null,
-        itemName: null,
-        itemSummary: null,
-        itemDetails: "Check the EU prices too",
-        itemSubtasks: null,
-        enabled: null,
-        secret: null,
-      ),
-    );
-    expect(renamed.name, "Morning audit");
-    expect(renamed.template.details, "Check the EU prices too");
-    expect(renamed.template.subtasks, _audit.subtasks);
-    expect(renamed.nextDueAt, seoDuty.nextDueAt, reason: "an edit that keeps the schedule keeps the next time");
-    expect((await duties.get(dutyId: seoDuty.id))?.name, "Morning audit");
-
-    expect(
-      await refusal(() => service.updateDuty(caller: _seoCaller, dutyId: ownDuty.id, edit: _noEdit)),
-      DutyRefusal.unknownDuty,
-    );
-    expect(
-      await refusal(
-        () => service.updateDuty(
-          caller: _seoCaller,
-          dutyId: seoDuty.id,
-          edit: const DutyEdit(
-            name: null,
-            category: null,
-            projects: null,
-            owner: DutyOwnerSesori(),
-            cadence: null,
-            itemName: null,
-            itemSummary: null,
-            itemDetails: null,
-            itemSubtasks: null,
-            enabled: null,
-            secret: null,
-          ),
+        owner: const DutyOwnerSesori(),
+        cadence: const DutyCadence.scheduled(
+          schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
+          timeZone: _zone,
         ),
-      ),
-      DutyRefusal.orchestratorOnly,
-    );
-    expect(await refusal(() => createDaily(owner: DutyOwnerAgent(agentId: billing.id))), DutyRefusal.unknownAgent);
-    expect(
-      await refusal(
-        () => service.createDuty(
-          caller: _seoCaller,
-          name: "Mine",
+        template: const WorkTemplate(
+          name: "Review the week",
+          summary: null,
+          details: null,
+          subtasks: [],
+          command: null,
+        ),
+        secretId: null,
+      );
+      expect(seoDuty.ownerAgentId, seo.id);
+      expect(seoDuty.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+      expect(ownDuty.name, "Weekly review");
+      expect(ownDuty.ownerAgentId, isNull);
+      expect(ownDuty.nextDueAt, DateTime.utc(2026, 12, 14, 6, 30));
+
+      expect([for (final duty in await service.listDuties(caller: _sesori)) duty.id], [seoDuty.id, ownDuty.id]);
+      expect([for (final duty in await service.listDuties(caller: _seoCaller)) duty.id], [seoDuty.id]);
+      expect(await service.listDuties(caller: const SesoriToolCaller(sessionId: "billing")), isEmpty);
+
+      final renamed = await service.updateDuty(
+        caller: _seoCaller,
+        dutyId: seoDuty.id,
+        edit: const DutyEdit(
+          name: "Morning audit",
           category: null,
           projects: null,
-          owner: const DutyOwnerSesori(),
-          cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
-          template: _audit,
-          secretId: null,
+          owner: null,
+          cadence: null,
+          itemName: null,
+          itemSummary: null,
+          itemDetails: "Check the EU prices too",
+          itemSubtasks: null,
+          enabled: null,
+          secret: null,
         ),
-      ),
-      DutyRefusal.orchestratorOnly,
+      );
+      expect(renamed.name, "Morning audit");
+      expect(renamed.template.details, "Check the EU prices too");
+      expect(renamed.template.subtasks, _audit.subtasks);
+      expect(renamed.nextDueAt, seoDuty.nextDueAt, reason: "an edit that keeps the schedule keeps the next time");
+      expect((await duties.get(dutyId: seoDuty.id))?.name, "Morning audit");
+
+      expect(
+        await refusal(() => service.updateDuty(caller: _seoCaller, dutyId: ownDuty.id, edit: _noEdit)),
+        DutyRefusal.unknownDuty,
+      );
+      expect(
+        await refusal(
+          () => service.updateDuty(
+            caller: _seoCaller,
+            dutyId: seoDuty.id,
+            edit: const DutyEdit(
+              name: null,
+              category: null,
+              projects: null,
+              owner: DutyOwnerSesori(),
+              cadence: null,
+              itemName: null,
+              itemSummary: null,
+              itemDetails: null,
+              itemSubtasks: null,
+              enabled: null,
+              secret: null,
+            ),
+          ),
+        ),
+        DutyRefusal.orchestratorOnly,
+      );
+      expect(await refusal(() => createDaily(owner: DutyOwnerAgent(agentId: billing.id))), DutyRefusal.unknownAgent);
+      expect(
+        await refusal(
+          () => service.createDuty(
+            caller: _seoCaller,
+            name: "Mine",
+            category: null,
+            projects: null,
+            owner: const DutyOwnerSesori(),
+            cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+            template: _audit,
+            secretId: null,
+          ),
+        ),
+        DutyRefusal.orchestratorOnly,
+      );
+      expect(
+        await refusal(() => service.deleteDuty(caller: _seoCaller, dutyId: ownDuty.id)),
+        DutyRefusal.unknownDuty,
+        reason: "an agent deletes only the duties it owns",
+      );
+      expect(
+        await refusal(() => service.listDuties(caller: const SesoriToolCaller(sessionId: "plain"))),
+        DutyRefusal.notSesori,
+      );
+      expect(
+        await refusal(
+          () => service.updateDuty(
+            caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+            dutyId: seoDuty.id,
+            edit: _noEdit,
+          ),
+        ),
+        DutyRefusal.unknownDuty,
+      );
+
+      expect((await service.deleteDuty(caller: _seoCaller, dutyId: seoDuty.id)).id, seoDuty.id);
+      expect([for (final duty in await service.listDuties(caller: _sesori)) duty.id], [ownDuty.id]);
+      expect((await service.deleteDuty(caller: _sesori, dutyId: ownDuty.id)).id, ownDuty.id);
+      expect(await service.listDuties(caller: _sesori), isEmpty);
+    },
+  );
+
+  test("a duty with no owner given goes to its creator, and an agent may give one only to itself", () async {
+    Future<SesoriDuty> create({required SesoriToolCaller caller, required DutyOwner? owner}) => service.createDuty(
+      caller: caller,
+      name: "Check the deploy",
+      category: null,
+      projects: null,
+      owner: owner,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      template: _audit,
+      secretId: null,
     );
+
+    final agentOwn = await create(caller: _seoCaller, owner: null);
+    expect(agentOwn.ownerAgentId, seo.id);
+    expect(agentOwn.profileId, seo.profileId);
+    expect(agentOwn.projects, [_site], reason: "an agent's duty targets its project");
     expect(
-      await refusal(() => service.deleteDuty(caller: _seoCaller, dutyId: seoDuty.id)),
-      DutyRefusal.orchestratorOnly,
+      (await create(
+        caller: _seoCaller,
+        owner: DutyOwnerAgent(agentId: seo.id),
+      )).ownerAgentId,
+      seo.id,
     );
+    expect((await create(caller: _sesori, owner: null)).ownerAgentId, isNull);
+
     expect(
-      await refusal(() => service.listDuties(caller: const SesoriToolCaller(sessionId: "plain"))),
-      DutyRefusal.notSesori,
+      await refusal(() => create(caller: _seoCaller, owner: const DutyOwnerSesori())),
+      DutyRefusal.orchestratorOnly,
     );
     expect(
       await refusal(
-        () => service.updateDuty(
-          caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
-          dutyId: seoDuty.id,
-          edit: _noEdit,
+        () => create(
+          caller: _seoCaller,
+          owner: DutyOwnerAgent(agentId: billing.id),
         ),
       ),
-      DutyRefusal.unknownDuty,
+      DutyRefusal.orchestratorOnly,
     );
-
-    expect((await service.deleteDuty(caller: _sesori, dutyId: seoDuty.id)).id, seoDuty.id);
-    expect([for (final duty in await service.listDuties(caller: _sesori)) duty.id], [ownDuty.id]);
   });
 
   test("a duty is refused a schedule, time zone or name it cannot keep", () async {
@@ -415,39 +471,43 @@ void main() {
     );
   });
 
-  test("a fire adds one item and sends one after-turn notice, then waits for the next time", () async {
-    final duty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+  test(
+    "a fire adds one item and sends one notice that steers into a running turn, then waits for the next time",
+    () async {
+      final duty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
 
-    await runDueAt(at: DateTime.utc(2026, 12, 8, 6, 59));
-    expect(await work.itemsOf(sessionId: "seo"), isEmpty, reason: "not due yet");
+      await runDueAt(at: DateTime.utc(2026, 12, 8, 6, 59));
+      expect(await work.itemsOf(sessionId: "seo"), isEmpty, reason: "not due yet");
 
-    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
-    final items = await work.itemsOf(sessionId: "seo");
-    expect(items, hasLength(1));
-    expect(items.single.name, "Audit pricing");
-    expect(items.single.summary, _audit.summary);
-    expect([for (final subtask in items.single.subtasks) subtask.text], _audit.subtasks);
-    final sent = notices.sent.single;
-    expect(sent.sessionId, "seo");
-    expect(sent.timing, SessionNoticeTiming.afterTurn);
-    expect(sent.notice.summary, "Duty “Daily audit” added “Audit pricing” (2 subtasks) to the work list.");
-    expect(sent.notice.guidance, contains("(id: ${items.single.id})"));
-    expect(sent.notice.guidance, isNot(contains("skills")), reason: "the owner has no skills");
-    expect(
-      sent.notice.detail,
-      const SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2),
-    );
-    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
+      await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+      final items = await work.itemsOf(sessionId: "seo");
+      expect(items, hasLength(1));
+      expect(items.single.name, "Audit pricing");
+      expect(items.single.summary, _audit.summary);
+      expect([for (final subtask in items.single.subtasks) subtask.text], _audit.subtasks);
+      final sent = notices.sent.single;
+      expect(sent.sessionId, "seo");
+      expect(sent.timing, SessionNoticeTiming.derived);
+      expect(sent.notice.guidance, contains("update_duty"), reason: "a recurring duty can be taught for its next run");
+      expect(sent.notice.summary, "Duty “Daily audit” added “Audit pricing” (2 subtasks) to the work list.");
+      expect(sent.notice.guidance, contains("(id: ${items.single.id})"));
+      expect(sent.notice.guidance, isNot(contains("skills")), reason: "the owner has no skills");
+      expect(
+        sent.notice.detail,
+        const SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2),
+      );
+      expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
 
-    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 1));
-    expect(await work.itemsOf(sessionId: "seo"), hasLength(1), reason: "a fire happens once per time");
+      await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 1));
+      expect(await work.itemsOf(sessionId: "seo"), hasLength(1), reason: "a fire happens once per time");
 
-    // Three days off: one fire, then the next time after now.
-    await runDueAt(at: DateTime.utc(2026, 12, 12, 8));
-    expect(await work.itemsOf(sessionId: "seo"), hasLength(2));
-    expect(notices.sent, hasLength(2));
-    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 13, 7));
-  });
+      // Three days off: one fire, then the next time after now.
+      await runDueAt(at: DateTime.utc(2026, 12, 12, 8));
+      expect(await work.itemsOf(sessionId: "seo"), hasLength(2));
+      expect(notices.sent, hasLength(2));
+      expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 13, 7));
+    },
+  );
 
   test("a duty with a command runs it first, never twice at once, and appends its result to the item", () async {
     final duty = await duties.create(
@@ -531,7 +591,7 @@ void main() {
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7));
   });
 
-  test("a one-off duty fires once and a disabled duty not at all", () async {
+  test("a one-off duty fires once and is then gone, and a disabled duty fires not at all", () async {
     final once = await service.createDuty(
       caller: _sesori,
       name: "Renew the domain",
@@ -567,7 +627,8 @@ void main() {
 
     await runDueAt(at: DateTime.utc(2026, 12, 9, 12));
     expect([for (final item in await work.itemsOf(sessionId: "orchestrator-a")) item.name], ["Renew sesori.ai"]);
-    expect((await duties.get(dutyId: once.id))?.nextDueAt, isNull);
+    expect(await duties.get(dutyId: once.id), isNull, reason: "a fired one-off deletes itself; its item stays");
+    expect(notices.sent.single.notice.guidance, isNot(contains("update_duty")), reason: "it has no next run");
 
     await runDueAt(at: DateTime.utc(2026, 12, 10, 12));
     expect(await work.itemsOf(sessionId: "orchestrator-a"), hasLength(1));
@@ -590,6 +651,156 @@ void main() {
       ),
     );
     expect(enabled.nextDueAt, DateTime.utc(2026, 12, 11, 7), reason: "enabling starts over from now");
+  });
+
+  test("an agent's delete is refused when Sesori takes the duty over while it is checked", () async {
+    final duty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    final paused = Completer<void>();
+    final resume = Completer<void>();
+    duties.beforeDelete = () {
+      paused.complete();
+      return resume.future;
+    };
+
+    final deleting = refusal(() => service.deleteDuty(caller: _seoCaller, dutyId: duty.id));
+    await paused.future;
+    duties.beforeDelete = null;
+    await service.updateDuty(
+      caller: _sesori,
+      dutyId: duty.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: null,
+        owner: DutyOwnerSesori(),
+        cadence: null,
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+        secret: null,
+      ),
+    );
+    resume.complete();
+
+    expect(await deleting, DutyRefusal.unknownDuty);
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull, reason: "Sesori's duty is kept");
+  });
+
+  test("the cleanup keeps a fired one-off that was rescheduled while it was checked", () async {
+    final duty = await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Duty",
+      category: null,
+      projects: const [],
+      cadence: DutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: _local(day: 7, hour: 9)),
+        timeZone: _zone,
+      ),
+      template: _audit,
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: now,
+      secretId: null,
+    );
+    final paused = Completer<void>();
+    final resume = Completer<void>();
+    duties.beforeDelete = () {
+      paused.complete();
+      return resume.future;
+    };
+
+    final cleaning = service.deleteFiredOneOffs();
+    await paused.future;
+    duties.beforeDelete = null;
+    final daily = await service.updateDuty(
+      caller: _sesori,
+      dutyId: duty.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: null,
+        owner: null,
+        cadence: DutyCadenceEditScheduled(schedule: _daily, timeZone: _zone),
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+        secret: null,
+      ),
+    );
+    expect(daily.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+    resume.complete();
+    await cleaning;
+
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7), reason: "now daily, kept");
+  });
+
+  test("an agent's one-off waits out quiet hours; Sesori's one-offs and recurring duties do not", () async {
+    Future<SesoriDuty> createOnce({required SesoriToolCaller caller, required String name}) => service.createDuty(
+      caller: caller,
+      name: name,
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: DutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
+        timeZone: _zone,
+      ),
+      template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+      secretId: null,
+    );
+    final agentOnce = await createOnce(caller: _seoCaller, name: "Check the deploy");
+    await createOnce(caller: _sesori, name: "Renew the domain");
+    await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+
+    checkIns.quiet = true;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 9));
+    expect([for (final item in await work.itemsOf(sessionId: "orchestrator-a")) item.name], ["Renew the domain"]);
+    expect([for (final item in await work.itemsOf(sessionId: "seo")) item.name], ["Audit pricing"]);
+    expect((await duties.get(dutyId: agentOnce.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 8), reason: "still due");
+
+    checkIns.quiet = false;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 9, 5));
+    expect([for (final item in await work.itemsOf(sessionId: "seo")) item.name], ["Audit pricing", "Check the deploy"]);
+    expect(await duties.get(dutyId: agentOnce.id), isNull);
+  });
+
+  test("one-offs that fired before they deleted themselves are cleaned up; other duties stay", () async {
+    Future<SesoriDuty> store({required TaskSchedule schedule, required bool enabled, required DateTime? nextDueAt}) =>
+        duties.create(
+          profileId: orchestrator.profileId,
+          ownerAgentId: null,
+          name: "Duty",
+          category: null,
+          projects: const [],
+          cadence: DutyCadence.scheduled(schedule: schedule, timeZone: _zone),
+          template: _audit,
+          enabled: enabled,
+          nextDueAt: nextDueAt,
+          needsReassignment: false,
+          now: now,
+          secretId: null,
+        );
+    final fired = await store(schedule: TaskSchedule.once(at: _local(day: 7, hour: 9)), enabled: true, nextDueAt: null);
+    final off = await store(schedule: TaskSchedule.once(at: _local(day: 9, hour: 9)), enabled: false, nextDueAt: null);
+    final waiting = await store(
+      schedule: TaskSchedule.once(at: _local(day: 9, hour: 9)),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 9, 7),
+    );
+    final daily = await store(schedule: _daily, enabled: false, nextDueAt: null);
+
+    await service.deleteFiredOneOffs();
+
+    expect(await duties.get(dutyId: fired.id), isNull);
+    expect([
+      for (final duty in await duties.ofProfile(profileId: orchestrator.profileId)) duty.id,
+    ], unorderedEquals([off.id, waiting.id, daily.id]));
   });
 
   test("changing the owner moves the next fire to the new owner's list", () async {
@@ -833,7 +1044,7 @@ void main() {
     );
   });
 
-  test("the tools create, list, update and delete a duty; only Sesori reassigns or deletes one", () async {
+  test("the tools create, list, update and delete a duty; only Sesori reassigns one", () async {
     final group = DutyToolGroup(duties: service);
     Future<SesoriToolResult> call({
       required SesoriToolCaller caller,
@@ -942,6 +1153,41 @@ void main() {
     final deleted = await call(caller: _sesori, tool: "delete_duty", arguments: {"duty_id": duty.id});
     expect(deleted.text, "Deleted duty “Daily audit”.");
     expect(await duties.get(dutyId: duty.id), isNull);
+
+    // An agent's own duty, with no owner given, which it deletes itself.
+    final own = await call(
+      caller: _seoCaller,
+      tool: "create_duty",
+      arguments: {
+        "name": "Check the deploy",
+        "schedule": {
+          "kind": "once",
+          "at": {"year": 2026, "month": 12, "day": 8, "hour": 10, "minute": 0},
+        },
+        "time_zone": _zone,
+      },
+    );
+    expect(own, isA<SesoriToolSuccess>());
+    final ownDuty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+    expect(ownDuty.ownerAgentId, seo.id);
+    final ownDeleted = await call(caller: _seoCaller, tool: "delete_duty", arguments: {"duty_id": ownDuty.id});
+    expect(ownDeleted.text, "Deleted duty “Check the deploy”.");
+    expect(
+      (await call(
+        caller: _seoCaller,
+        tool: "create_duty",
+        arguments: {
+          "name": "For Sesori",
+          "owner": "sesori",
+          "schedule": {
+            "kind": "daily",
+            "time": {"hour": 9, "minute": 0},
+          },
+          "time_zone": _zone,
+        },
+      )).text,
+      "Only Sesori, the orchestrator, can do that.",
+    );
   });
 
   test("GET /calendar lists a profile's duties and every fire of the next 14 days, soonest first", () async {
@@ -1049,6 +1295,25 @@ TaskLocalDateTime _local({required int day, required int hour}) =>
     TaskLocalDateTime(year: 2026, month: 12, day: day, hour: hour, minute: 0);
 
 /// Each session in its own folder.
+/// The duty repository, able to pause each conditional delete before it
+/// runs, so a test can change the duty in between.
+class _PausingDuties({required super.dao}) extends DutyRepository {
+  /// Awaited before each conditional delete; null deletes at once.
+  Future<void> Function()? beforeDelete;
+
+  @override
+  Future<bool> deleteEditable({required String dutyId, required String profileId, required String? onlyOwnedBy}) async {
+    await beforeDelete?.call();
+    return await super.deleteEditable(dutyId: dutyId, profileId: profileId, onlyOwnedBy: onlyOwnedBy);
+  }
+
+  @override
+  Future<bool> deleteFiredOneOff({required SesoriDuty duty}) async {
+    await beforeDelete?.call();
+    return await super.deleteFiredOneOff(duty: duty);
+  }
+}
+
 class const _Sessions({required final Map<String, String> directories}) implements SessionRepository {
   @override
   Future<StoredSession?> getStoredSession({required String sessionId}) async => StoredSession(

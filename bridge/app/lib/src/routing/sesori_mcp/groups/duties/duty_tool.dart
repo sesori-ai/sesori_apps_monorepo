@@ -18,7 +18,7 @@ const Map<String, Object?> _category = {
 const String _projectsDescription =
     "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your "
     "agents' sessions.";
-const String _ownerDescription = 'An agent id from list_agents, or "$sesoriOwner" for yourself.';
+const String _ownerDescription = 'An agent id from list_agents, or "$sesoriOwner" for Sesori.';
 const Map<String, Object?> _owner = {"type": "string", "description": _ownerDescription};
 const Map<String, Object?> _itemSummary = {
   "type": "string",
@@ -57,7 +57,7 @@ const Map<String, Object?> _itemSubtasks = {
 };
 
 /// The tools Sesori's orchestrator keeps its profile's duties with; an agent
-/// lists and edits the duties it owns.
+/// lists, creates, edits and deletes the duties it owns.
 enum DutyTool({
   required final String wireName,
   required final String description,
@@ -81,11 +81,12 @@ enum DutyTool({
     wireName: "create_duty",
     readOnly: false,
     description:
-        "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work "
-        "list and tells the owner after its turn. It is due on a schedule, or when its script reports something "
-        "new; while a script duty's item is not completed, new output is added to that item instead. The user sees "
-        "duties in their Calendar. Create one only after the user approved it or asked for it, except reviews your "
-        "brief schedules.",
+        "Create a duty: recurring or one-off work that, each time it is due, adds one item to its owner's work list "
+        "and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind "
+        "once) is deleted once it fires; its item stays. It is due on a schedule, or when its script reports "
+        "something new; while a script duty's item is not completed, new output is added to that item instead. The "
+        "user sees duties in their Calendar. It needs no user approval: when the user asks for a reminder, just "
+        "create it. An agent creates duties only for itself.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -96,7 +97,10 @@ enum DutyTool({
           "items": {"type": "string"},
           "description": "$_projectsDescription Defaults to the owner's project, or none for a duty you own.",
         },
-        "owner": {"type": "string", "description": "$_ownerDescription Defaults to yourself."},
+        "owner": {
+          "type": "string",
+          "description": "$_ownerDescription Left out, the duty is yours. An agent can name only itself.",
+        },
         "schedule": {...scheduleSchema, "description": "$scheduleDescription Give schedule or script."},
         "time_zone": {"type": "string", "description": "$timeZoneDescription Required with schedule."},
         "script": _script,
@@ -159,7 +163,9 @@ enum DutyTool({
   deleteDuty(
     wireName: "delete_duty",
     readOnly: false,
-    description: "Sesori only. Delete a duty. Items it already added stay on their work lists.",
+    description:
+        "Delete a duty: Sesori any duty of its profile, an agent the duties it owns. Items it already added stay on "
+        "their work lists.",
     inputSchema: {
       "type": "object",
       "properties": {"duty_id": _dutyId},

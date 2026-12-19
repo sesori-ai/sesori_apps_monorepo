@@ -121,6 +121,10 @@ class CheckInService({
   /// no-progress stop pace each agent.
   bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns, quietHoursHold: true);
 
+  /// Whether it is quiet hours now. Reads the settings only: nothing counts
+  /// toward the cap.
+  bool isQuietHours() => _isQuiet(now: _clock.now(), settings: _settings.currentSettings.checkIns);
+
   /// Whether the session [sessionId] may get its "Continue." now that its
   /// model's usage limit reset. For Sesori's and its agents' sessions an
   /// allowed one counts toward the daily cap at once, and a used-up cap holds

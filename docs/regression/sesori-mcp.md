@@ -71,9 +71,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `report_issue` | Sesori or an agent: files an issue report To-do about a Sesori problem (bridge, app, relay or a Sesori tool, never the user's own project) from `title`, `description`, an optional `excerpt` (at most 16,000 characters) and `priority`. The user reviews it and may edit, send or discard it; nothing leaves the computer without their approval. Refused outside Sesori sessions, past the limits, and for a duplicate title (see the inbox notes below). |
 | `notify_user` | Sesori or an agent: pushes `title` and `body` to the user's phone as `kind` `requested` (the user asked to be told) or `urgent` (critical, can't wait), with a `reason`, and files it as a notification To-do. Waits for the auth server and says whether it reached a device and, if not, why, plus what to do instead (never resend). Refused outside Sesori sessions, past the limits (title 80, body and reason 200 characters), and for a second urgent one from the same sender within 10 minutes (see the inbox notes below). |
 | `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, category, projects, owner, schedule and time zone (or script and interval), next fire (or off, or done) and the item it adds; then the categories in use and the known projects (the folders of the profile's agents' sessions, scratch folders excluded). |
-| `create_duty` | Orchestrator: a duty from `name`, either `schedule` with `time_zone` or `script` with `every_minutes` (1 or more; both kinds or a half of one is refused), and optional `category` (up to 40 characters), `projects` (known projects only; an unknown one is refused with the known list; default the owner agent's project, or none for Sesori), `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
+| `create_duty` | Orchestrator, or an agent for itself; no user approval: a duty from `name`, either `schedule` with `time_zone` or `script` with `every_minutes` (1 or more; both kinds or a half of one is refused), and optional `category` (up to 40 characters), `projects` (known projects only; an unknown one is refused with the known list; default the owner agent's project, or none for Sesori), `owner` (an agent id or `sesori`; left out, the caller; an agent naming `sesori` or another agent is refused) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
 | `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value, including `category` and `projects` (a new `projects` list replaces the old one); turning a duty from one kind to the other takes both fields of the new kind. Only the orchestrator changes `owner`. |
-| `delete_duty` | Orchestrator: deletes a duty by `duty_id`; items it already added stay. |
+| `delete_duty` | Orchestrator, or the agent that owns the duty: deletes a duty by `duty_id`; items it already added stay. The ownership check is repeated in the delete itself, so a duty Sesori took over meanwhile is refused to the agent. |
 | `update_instructions` | Orchestrator or agent: replaces its own saved instructions with `text` (4 KB at most). |
 | `read_skill` | Orchestrator or agent: one skill it loads, by `skill_id`, as its name, description and text. |
 | `save_skill` | Orchestrator or agent: a new skill from `name`, `description` and `text`, or changes one by `skill_id`. An agent's new skill loads for that agent only and tells the orchestrator; the orchestrator's loads for itself. |
@@ -449,15 +449,20 @@ active Hermes profile has no MCP servers of its own, because a session given one
   agent hears once resumed, and `resume_agent` sends one notice with every change made meanwhile.
 - `GET /agents/:id/work` lists the work list of one agent or orchestrator: open items oldest first, then completed
   ones most recently completed first, each with subtasks and times in UTC milliseconds; an unknown id answers 404.
-- A duty is a profile's recurring work: a schedule (the scheduled-task kinds, in an IANA time zone), an owner (one
+- A duty is a profile's recurring or one-off work: a schedule (the scheduled-task kinds, in an IANA time zone), an owner (one
   of the profile's agents, or Sesori when none is set or the owner is deleted or retired; `merge_agent` hands them to
   the agent merged into, and `move_agent` takes them to the agent's new profile) and a work template (item name,
   summary, details, subtasks). The bridge's 30-second timer runs the 1.x task pass, then the duty pass; a failure in
   one never skips the other. Each due duty fires once however many times were missed: in one transaction its next
   time moves past now and one item from the template joins its owner's work list, so an edit lands wholly before or
-  after a fire; then one `dutyFired` notice ("Duty “X” added “Y” (N subtasks) to the work list.") follows after the
-  owner's turn. The pass does not wait for that notice, and a pass that starts during shutdown fires no duty. A once
-  duty fires once; a disabled duty never. A duty due while its profile has no orchestrator to take the work stays due
+  after a fire; then one `dutyFired` notice ("Duty “X” added “Y” (N subtasks) to the work list.") goes to the owner
+  right away, with derived timing: into its running turn when the harness steers, otherwise once the turn ends (and
+  after the turn in a scheduled run's session). The pass does not wait for that notice, and a pass that starts during
+  shutdown fires no duty. A once duty fires once and deletes itself in the same transaction; its item stays, and its
+  notice drops the "put it in the duty" line. At start, once duties left enabled with no next fire by older bridges
+  are deleted, each only while it is still such a one-off when the delete runs. A once duty an agent owns that comes
+  due in quiet hours stays due and fires on the first pass after they end; Sesori's once duties and recurring duties
+  are not held. A disabled duty never fires. A duty due while its profile has no orchestrator to take the work stays due
   until one is back. While the owner is paused the item still lands but no notice is sent: the addition is stored,
   and `resume_agent` names it in its `workChanged` notice. A schedule or time zone change counts the next fire from
   the change; an owner change sends the next fire's item to the new owner.

@@ -67,6 +67,11 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return [for (final row in await _dao.listDue(now: now.millisecondsSinceEpoch)) _fromRow(row: row)];
   }
 
+  /// The enabled duties with no next fire.
+  Future<List<SesoriDuty>> enabledWithoutNextDue() async {
+    return [for (final row in await _dao.listEnabledWithoutNextDue()) _fromRow(row: row)];
+  }
+
   /// Stores [duty] in place of its older self.
   Future<void> save({required SesoriDuty duty}) => _dao.replaceDuty(row: _toRow(duty: duty));
 
@@ -103,6 +108,19 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
 
   /// True when the duty existed.
   Future<bool> delete({required String dutyId}) => _dao.deleteDuty(id: dutyId);
+
+  /// Deletes the duty [dutyId] only while it is still of [profileId] and,
+  /// given [onlyOwnedBy], still that agent's, checked in the delete itself.
+  /// True when it did.
+  Future<bool> deleteEditable({required String dutyId, required String profileId, required String? onlyOwnedBy}) =>
+      _dao.deleteDutyOf(id: dutyId, profileId: profileId, onlyOwnedBy: onlyOwnedBy);
+
+  /// Deletes [duty] only while it still has no next fire, is enabled and
+  /// keeps its cadence, checked in the delete itself. True when it did.
+  Future<bool> deleteFiredOneOff({required SesoriDuty duty}) => _dao.deleteDutyWithoutNextDue(
+    id: duty.id,
+    cadenceJson: _toRow(duty: duty).cadenceJson,
+  );
 
   /// The duties of the agent [agentId], oldest first.
   Future<List<SesoriDuty>> ownedBy({required String agentId}) async {
