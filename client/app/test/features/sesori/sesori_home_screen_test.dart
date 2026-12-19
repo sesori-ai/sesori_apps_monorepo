@@ -17,6 +17,10 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         SesoriFirstRunView,
         SesoriHomeHeader,
         SesoriInboxView,
+        SesoriOpeningReport,
+        SesoriRingDock,
+        SesoriRingHost,
+        SesoriRingPlace,
         SesoriTabBar,
         SesoriTodoDetail,
         SettingsGearButton;
@@ -1074,6 +1078,95 @@ void main() {
     expect(find.text("the chat").hitTestable(), findsOneWidget);
   });
 
+  /// Pumps [duration] in short frames, since the ring and field never settle.
+  Future<void> pumpFor(WidgetTester tester, Duration duration) async {
+    for (var elapsed = Duration.zero; elapsed < duration; elapsed += const Duration(milliseconds: 50)) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  group("Sesori's docked ring", () {
+    /// The chat in view reports the ring docked, as a chat the user acted in does.
+    Future<void> dock(WidgetTester tester, {required String sessionId}) async {
+      if (SesoriRingHost.reporterOf(tester.element(find.text("the chat").last)) case final reportOpening?) {
+        reportOpening(
+          report: SesoriOpeningReport(sessionId: sessionId, place: SesoriRingPlace.docked, speaking: false),
+        );
+      }
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// How opaque the ring shows, through every fade above it.
+    double ringOpacity(WidgetTester tester) => tester
+        .widgetList(find.ancestor(of: find.byType(PregoPresence), matching: find.byWidgetPredicate((_) => true)))
+        .fold(
+          1,
+          (product, widget) => switch (widget) {
+            AnimatedOpacity(:final opacity) || Opacity(:final opacity) => product * opacity,
+            FadeTransition(:final opacity) => product * opacity.value,
+            _ => product,
+          },
+        );
+
+    testWidgets("leads the title on the Chat, Inbox and PRs tabs, as one ring", (tester) async {
+      await tester.pumpWidget(app);
+      await pumpFor(tester, const Duration(seconds: 1));
+      await dock(tester, sessionId: "orchestrator");
+
+      for (final tab in ["chat", "inbox", "pullRequests"]) {
+        await tester.tap(find.byKey(Key("sesori-tab-$tab")).first);
+        await pumpFor(tester, const Duration(milliseconds: 500));
+
+        expect(find.byType(PregoPresence), findsOneWidget, reason: tab);
+        expect(
+          find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)),
+          findsOneWidget,
+          reason: tab,
+        );
+        expect(ringOpacity(tester), 1, reason: tab);
+        final ring = tester.getRect(find.byType(PregoPresence));
+        final title = tester.getRect(find.byKey(const Key("sesori-header-profiles")));
+        expect(ring.size, const Size.square(SesoriRingHost.dockedDiameter), reason: tab);
+        expect(ring.right, lessThanOrEqualTo(title.left), reason: tab);
+      }
+    });
+
+    testWidgets("a profile switch on the Inbox tab never shows two rings", (tester) async {
+      const other = SesoriProfileSummary(
+        id: "other",
+        name: "Other",
+        pluginId: "codex",
+        openCount: 0,
+        agentCount: 0,
+        skillCount: 0,
+        orchestrator: SesoriOrchestratorSummary(
+          agentId: "sesori",
+          projectId: "project-1",
+          sessionNumber: 2,
+          sessionId: "orchestrator-other",
+        ),
+      );
+      await tester.pumpWidget(app);
+      await pumpFor(tester, const Duration(seconds: 1));
+      await dock(tester, sessionId: "orchestrator");
+      await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
+      await pumpFor(tester, const Duration(milliseconds: 500));
+
+      homeStates.add(const SesoriHomeState.chat(profile: other, counts: null));
+      await tester.pump();
+      // Both chats are built while they cross-fade; only the new one's ring shows.
+      await dock(tester, sessionId: "orchestrator-other");
+      expect(find.text("the chat"), findsNWidgets(2));
+      expect(find.byType(PregoPresence), findsOneWidget);
+      expect(ringOpacity(tester), 1);
+
+      await pumpFor(tester, const Duration(milliseconds: 500));
+      expect(find.byType(PregoPresence), findsOneWidget);
+      expect(ringOpacity(tester), 1);
+    });
+  });
+
   group("the first run's tool actions", () {
     SesoriEligibleHarness harness({
       required String pluginId,
@@ -1181,13 +1274,6 @@ void main() {
       ],
       setup: SesoriFirstRunSetup.settingUp(pluginId: "codex"),
     );
-
-    /// Pumps [duration] in short frames, since the ring and field never settle.
-    Future<void> pumpFor(WidgetTester tester, Duration duration) async {
-      for (var elapsed = Duration.zero; elapsed < duration; elapsed += const Duration(milliseconds: 50)) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
 
     PregoHaloField field(WidgetTester tester) => tester.widget(find.byType(PregoHaloField));
 

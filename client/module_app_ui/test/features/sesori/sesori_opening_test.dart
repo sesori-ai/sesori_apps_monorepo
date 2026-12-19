@@ -997,7 +997,7 @@ Widget _app({
         // As the shells do: the host draws the ring the opening reports.
         body: SesoriRingHost(
           sessionId: "ses-1",
-          showsRing: true,
+          chatInView: true,
           child: MultiBlocProvider(
             providers: [
               BlocProvider<SessionDetailCubit>.value(value: sessionCubit),

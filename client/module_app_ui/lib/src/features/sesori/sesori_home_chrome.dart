@@ -62,7 +62,7 @@ class const SesoriHomeHeader({
             Row(
               spacing: PregoSpacing.sm,
               children: [
-                // Where Sesori's ring docks, empty until it does.
+                // Where Sesori's ring docks, on every tab; empty until it does.
                 const SesoriRingDock(),
                 Expanded(
                   child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),

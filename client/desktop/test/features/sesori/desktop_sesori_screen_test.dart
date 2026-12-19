@@ -80,7 +80,20 @@ void main() {
 
   setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
 
+  /// Whether Sesori's opening is done on this device: a return visit.
+  var openingDone = true;
+
+  /// How long that read takes.
+  var openingRead = Duration.zero;
+
+  /// The chats the user acts in, as the opening repository reports them.
+  late StreamController<String> doneSessions;
+
   setUp(() {
+    openingDone = true;
+    openingRead = Duration.zero;
+    doneSessions = StreamController<String>.broadcast();
+    addTearDown(doneSessions.close);
     repository = _Repository();
     when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
@@ -179,6 +192,14 @@ void main() {
     );
   });
 
+  SesoriOpeningRepository openingRepository() {
+    final opening = _MockSesoriOpeningRepository();
+    when(() => opening.isDone(sessionId: any(named: "sessionId")))
+        .thenAnswer((_) => Future.delayed(openingRead, () => openingDone));
+    when(() => opening.doneSessions).thenAnswer((_) => doneSessions.stream);
+    return opening;
+  }
+
   Future<void> pumpPage(
     WidgetTester tester, {
     double width = 1200,
@@ -219,6 +240,7 @@ void main() {
           child: MultiBlocProvider(
             providers: [
               RepositoryProvider.value(value: cover),
+              BlocProvider(create: (_) => SesoriOpeningFlagsCubit(repository: openingRepository())),
               BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
               BlocProvider<SesoriHomeCubit>.value(value: home),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
@@ -249,6 +271,8 @@ void main() {
                           child: SafeArea(
                             child: Stack(
                               children: [
+                                // Stands in for the opening's ring, centred above its lines.
+                                Center(child: SesoriRingSlot(sessionId: sessionId)),
                                 Align(
                                   alignment: Alignment.topLeft,
                                   child: Column(
@@ -628,19 +652,185 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  /// The chat's opening reports where Sesori's ring sits.
+  Future<void> reportRing(WidgetTester tester, {required SesoriRingPlace place}) async {
+    if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat")).last))
+        case final reportOpening?) {
+      reportOpening(
+        report: SesoriOpeningReport(sessionId: "orchestrator", place: place, speaking: false),
+      );
+    }
+    await tester.pump();
+    await tester.pump();
+  }
+
+  double switcherLeft(WidgetTester tester) =>
+      tester.getTopLeft(find.byKey(const Key("desktop-sesori-profile-switcher")).last).dx;
+  const dockWidth = SesoriRingHost.dockedDiameter + PregoSpacing.md;
+
+  testWidgets("on a first run, the profile switcher starts the toolbar until the ring docks, then makes room", (
+    tester,
+  ) async {
+    openingDone = false;
+    await pumpPage(tester);
+    final start = switcherLeft(tester);
+    await reportRing(tester, place: SesoriRingPlace.centred);
+    await tester.pump(const Duration(seconds: 1));
+    expect(switcherLeft(tester), start);
+    expect(tester.getRect(find.byType(PregoPresence)).size, const Size.square(SesoriRingHost.centredDiameter));
+
+    // The user's first send marks the opening done, then the ring flies.
+    doneSessions.add("orchestrator");
+    await tester.pump();
+    expect(switcherLeft(tester), start);
+    await reportRing(tester, place: SesoriRingPlace.docked);
+    await tester.pump(PregoMotion.slow ~/ 2);
+    expect(switcherLeft(tester), inExclusiveRange(start, start + dockWidth));
+
+    await tester.pump(PregoMotion.slow);
+    expect(switcherLeft(tester), start + dockWidth);
+    final ring = tester.getRect(find.byType(PregoPresence));
+    expect(ring.size, const Size.square(SesoriRingHost.dockedDiameter));
+    expect(ring.left, start);
+  });
+
+  /// How opaque the profile switcher shows, through every fade above it.
+  double switcherOpacity(WidgetTester tester) => tester
+      .widgetList(
+        find.ancestor(
+          of: find.byKey(const Key("desktop-sesori-profile-switcher")).last,
+          matching: find.byWidgetPredicate((_) => true),
+        ),
+      )
+      .fold(
+        1,
+        (product, widget) => switch (widget) {
+          Opacity(:final opacity) => product * opacity,
+          FadeTransition(:final opacity) => product * opacity.value,
+          _ => product,
+        },
+      );
+
+  testWidgets("on a first run whose flag is read late, the title never shows anywhere but its final place", (
+    tester,
+  ) async {
+    openingDone = false;
+    openingRead = const Duration(milliseconds: 150);
+    await pumpPage(tester, settle: false);
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      if (switcherOpacity(tester) > 0) seen.add(switcherLeft(tester));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+
+    final end = switcherLeft(tester);
+    expect(switcherOpacity(tester), 1);
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(end));
+  });
+
+  testWidgets("switching between two first-run chats never shows the title anywhere but its final place", (
+    tester,
+  ) async {
+    const side = SesoriProfileSummary(
+      id: "side",
+      name: "Side",
+      pluginId: "codex",
+      openCount: 0,
+      agentCount: 0,
+      skillCount: 0,
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "project-1",
+        sessionNumber: 2,
+        sessionId: "side-orchestrator",
+      ),
+    );
+    openingDone = false;
+    openingRead = const Duration(milliseconds: 150);
+    await pumpPage(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final main = switcherLeft(tester);
+
+    homeStates.add(const SesoriHomeState.chat(profile: side, counts: null));
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (switcherOpacity(tester) > 0) seen.add(switcherLeft(tester));
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text("Side"), findsOneWidget);
+    expect(switcherLeft(tester), main);
+    expect(seen, everyElement(main));
+  });
+
+  testWidgets("a first-run chat the user finishes as it fades out comes back with its dock open, unmoving", (
+    tester,
+  ) async {
+    const side = SesoriProfileSummary(
+      id: "side",
+      name: "Side",
+      pluginId: "codex",
+      openCount: 0,
+      agentCount: 0,
+      skillCount: 0,
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "project-1",
+        sessionNumber: 2,
+        sessionId: "side-orchestrator",
+      ),
+    );
+    openingDone = false;
+    await pumpPage(tester, settle: false);
+    await tester.pumpAndSettle();
+    final collapsed = switcherLeft(tester);
+
+    homeStates.add(const SesoriHomeState.chat(profile: side, counts: null));
+    await tester.pump(const Duration(milliseconds: 50));
+    // Main's first turn ends its opening while it fades out.
+    doneSessions.add("orchestrator");
+    await tester.pumpAndSettle();
+
+    homeStates.add(const SesoriHomeState.chat(profile: profile, counts: null));
+    await tester.pump();
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      // Main's transcript shows with its ring docked.
+      if (i == 2) await reportRing(tester, place: SesoriRingPlace.docked);
+      await tester.pump(const Duration(milliseconds: 16));
+      if (switcherOpacity(tester) > 0) seen.add(switcherLeft(tester));
+    }
+
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(collapsed + dockWidth));
+  });
+
+  testWidgets("a chat whose opening is done keeps the dock open from the first frame, so nothing moves", (
+    tester,
+  ) async {
+    await pumpPage(tester, settle: false);
+    final first = switcherLeft(tester);
+
+    // The opening's flag is read, then the transcript loads with the ring docked.
+    await tester.pump();
+    expect(switcherLeft(tester), first);
+    await reportRing(tester, place: SesoriRingPlace.docked);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(switcherLeft(tester), first);
+    expect(tester.getRect(find.byType(PregoPresence)).left + dockWidth, first);
+  });
+
   testWidgets("at the window's minimum width, the docked ring leads the profile switcher in the toolbar", (
     tester,
   ) async {
     await pumpPage(tester, width: WindowBoundsService.minimumSize.width);
     // The chat's opening reports the ring docked, as a chat the user acted in does.
-    if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat"))))
-        case final reportOpening?) {
-      reportOpening(
-        report: const SesoriOpeningReport(sessionId: "orchestrator", place: SesoriRingPlace.docked, speaking: false),
-      );
-    }
-    await tester.pump();
-    await tester.pump();
+    await reportRing(tester, place: SesoriRingPlace.docked);
 
     expect(tester.takeException(), isNull);
     final ring = tester.getRect(find.byType(PregoPresence));
@@ -1567,6 +1757,8 @@ const _pullRequest = SesoriPullRequest(
 );
 
 class _Repository() extends Mock implements DesktopInstanceRepository;
+
+class _MockSesoriOpeningRepository() extends Mock implements SesoriOpeningRepository;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 

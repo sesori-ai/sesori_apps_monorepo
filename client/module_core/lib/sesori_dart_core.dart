@@ -159,6 +159,7 @@ export "src/cubits/sesori_home/sesori_home_cubit.dart";
 export "src/cubits/sesori_home/sesori_home_state.dart";
 export "src/cubits/sesori_home/sesori_home_surface.dart";
 export "src/cubits/sesori_home/sesori_opening_cubit.dart";
+export "src/cubits/sesori_home/sesori_opening_flags_cubit.dart";
 export "src/cubits/sesori_new_profile/sesori_new_profile_cubit.dart";
 export "src/cubits/sesori_new_profile/sesori_new_profile_state.dart";
 export "src/cubits/sesori_pull_requests/sesori_auto_merge_outcome.dart";
