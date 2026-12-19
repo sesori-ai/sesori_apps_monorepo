@@ -60,7 +60,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. Completing an item a script duty added output to since `get_work_item` last showed it is refused ("New output arrived since you last read this item; read it with get_work_item, then complete it."). |
 | `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, `pull_request` with `pr` as `owner/repo#123` or its URL, or `time` with an ISO 8601 `at` carrying its UTC offset); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
 | `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
-| `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag. Its questions (and those of `add_to_question_page` and `update_question_page`) may also be `kind: "secret"` with `secret_form` (`key` or `username_password`) and `secret_retention` (`ephemeral` or `persistent`, which is refused for now); both are required for a secret question, which is never required. Never blocks the orchestrator. |
+| `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag, plus an optional `opening` (`past_sessions` or `offer`, any other value refused) that marks the first run's two pages for the app's one-tap card. Its questions (and those of `add_to_question_page` and `update_question_page`) may also be `kind: "secret"` with `secret_form` (`key` or `username_password`) and `secret_retention` (`ephemeral` or `persistent`, which is refused for now); both are required for a secret question, which is never required. Never blocks the orchestrator. |
 | `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
 | `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
 | `update_question_page` | Orchestrator: replaces a waiting page's title, intro and sections by `page_id`, even after the user opened it; the app marks it Updated. A question that keeps its id keeps the user's draft answer. Refused once the page is answered, rejected or withdrawn. |
@@ -152,22 +152,34 @@ active Hermes profile has no MCP servers of its own, because a session given one
   already sent to an agent included) adds any lasting rule through the skill's `skill_id`, with no dated history and
   under the 8 KB cap.
 - A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
-  plus a first run. Sesori files one question page with one single-choice question, "Learn from my past sessions" or
-  "Start fresh", with no intro, option descriptions or Recommended mark, and the page itself takes the answer.
+  plus a first run, in plain words (no CI, PR, main branch or agent; "a helper"). Sesori doesn't greet (the app's
+  first run already did) and starts with one chat line on what it found: the AI tools that can start now
+  (`list_harnesses`) and the user's project folders by name with only their git state, opening no file. Where it
+  finds the folders depends on a silent check when the orchestrator starts (`HomeFolderAccessRepository`, which opens
+  the system TCC database and never raises a prompt): with Full Disk Access, or on Linux and Windows, it walks the git
+  repositories under the home folder; on macOS without it, it takes the folders of the sessions the AI tools know
+  (`list_outside_sessions` with rescan, folders only, not titles), reads git state only outside `~/Desktop`,
+  `~/Documents`, `~/Downloads` and iCloud Drive, and never mentions access or what it could not read. The bridge's
+  startup diagnostics use the same check instead of listing those folders. Then Sesori files one question page
+  (`opening` `past_sessions`) with one single-choice question, "Learn from my past sessions" or "Start fresh", the
+  suggested one first, with no intro, option descriptions or Recommended mark, and the page itself takes the answer.
   The question's body says what a scan reads, that it stays on this computer (the harness's model provider sees what
   is read, as in any session) and which choice Sesori suggests, and Sesori reads nothing before the user picks the
   scan. First setup suggests the scan; a later profile suggests "Start fresh", and its scan picks only the sessions whose project folder fits the
-  profile's name, by folder alone, before reading any. "Start fresh" goes straight to the playbook. The scan posts one
+  profile's name, by folder alone, before reading any. "Start fresh" files the first offer (below), then the playbook. The scan posts one
   chat line, reads through subagents about the first user message of each session from the last 35 days, saves a
   `work-index` skill (projects with folders, recurring work, open threads), drafts a success definition per main
-  project, and files one page proposing a team, its duties and those definitions; no agent or duty exists before the
-  user approves. The stores come from each harness's descriptor (`sessionHistoryStore`), resolved as the harness
+  project, files the first offer, and once the user has picked, one page proposing a team, its duties and those
+  definitions; no agent or duty exists before the user approves. The first offer (`opening` `offer`) is one
+  single-choice page whose first option is one concrete thing Sesori can do now, worded as the action a tap takes and
+  naming the helper's job, with two or three other ideas; with no project folder found it is "Show me an example".
+  The pick approves exactly what its words say. The stores come from each harness's descriptor (`sessionHistoryStore`), resolved as the harness
   resolves them and listed with their absolute paths only when they exist: Claude Code's `projects` folder
   (`CLAUDE_CONFIG_DIR`), Codex's `sessions` (`CODEX_HOME`), OpenCode's database (`OPENCODE_DB`, `XDG_DATA_HOME`, none
   in attach mode or for a custom channel's binary), Pi's `sessions` (`PI_CODING_AGENT_SESSION_DIR`,
   `PI_CODING_AGENT_DIR`, the agent settings' `sessionDir`; its layout tells Sesori to check each project's
-  `.pi/settings.json` for a `sessionDir` of its own) and Grok's `~/.grok/sessions`. With no store, the first run skips the question and starts
-  fresh. A recovered orchestrator's notice has no first run.
+  `.pi/settings.json` for a `sessionDir` of its own) and Grok's `~/.grok/sessions`. With no store, the first run skips the question and files the
+  offer right after the found line. A recovered orchestrator's notice has no first run.
 - Skills live at `<home>/.sesori/profiles/<profile>/learning/skills/<id>/SKILL.md`: YAML frontmatter (name,
   description, `scope: everyone|sesori|agent`, `agents`, `learnedBy`, `createdAt`) and the text, 8 KB at most. The id
   is a slug of the name, unique per profile; a file that does not parse is skipped. An `everyone` skill loads for the
