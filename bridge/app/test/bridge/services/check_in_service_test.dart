@@ -180,22 +180,22 @@ void main() {
     expect(notices.sent, hasLength(4));
   });
 
-  test("two profiles and their agents share one daily cap, which starts over at local midnight", () async {
+  test("two profiles and the work loop share one daily cap, which starts over at local midnight", () async {
     await useSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 3);
     await passAt(DateTime(2026, 12, 8, 9));
 
     await passAt(DateTime(2026, 12, 8, 10));
     expect(checkedIn(), unorderedEquals(["sesori-a", "sesori-b"]));
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
-    expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
+    expect(service.allowAutoWake(), isTrue);
+    expect(service.allowAutoWake(), isFalse);
 
     await passAt(DateTime(2026, 12, 8, 23));
     expect(notices.sent, hasLength(2));
 
     await passAt(DateTime(2026, 12, 9, 0, 1));
     expect(notices.sent, hasLength(4));
-    expect(await service.allowProactive(sessionId: billing.sessionId), isTrue);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
+    expect(service.allowAutoWake(), isTrue);
+    expect(service.allowAutoWake(), isFalse);
   });
 
   test("the check-in that uses the cap says so, and a cap lowered below today's count holds everything", () async {
@@ -206,21 +206,12 @@ void main() {
     expect(notices.sent.last.notice.guidance, contains("today's check-ins are used up"));
 
     await useSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 1);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
+    expect(service.allowAutoWake(), isFalse);
     await passAt(DateTime(2026, 12, 8, 11));
     expect(notices.sent, hasLength(2));
   });
 
-  test("only agent wake-ups are limited: the orchestrator's and other sessions' pass and use nothing", () async {
-    await useSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 1);
-
-    expect(await service.allowProactive(sessionId: "sesori-a"), isTrue);
-    expect(await service.allowProactive(sessionId: "plain"), isTrue);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
-    expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
-  });
-
-  test("quiet hours hold check-ins and agent wake-ups until they end", () async {
+  test("quiet hours hold check-ins and work-loop wakes until they end", () async {
     await useSettings(
       cadenceMinutes: 60,
       quietHours: const CheckInQuietHours(startMinute: 20 * 60, endMinute: 8 * 60),
@@ -230,11 +221,12 @@ void main() {
     await passAt(DateTime(2026, 12, 8, 21));
     await passAt(DateTime(2026, 12, 9, 7, 59));
     expect(notices.sent, isEmpty);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
+    expect(service.isQuietHours(), isTrue);
+    expect(service.allowAutoWake(), isFalse);
 
     await passAt(DateTime(2026, 12, 9, 8));
     expect(notices.sent, hasLength(2));
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
+    expect(service.allowAutoWake(), isTrue);
   });
 
   test("the next check-in it names moves past the quiet hours", () async {
@@ -267,26 +259,6 @@ void main() {
     expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend, SessionNoticeOutcome.nothingToSend]);
   });
 
-  test("an agent wakes at most once per cadence, and not while it is paused", () async {
-    await useSettings(cadenceMinutes: 60, quietHours: null);
-
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
-    now = DateTime(2026, 12, 8, 9, 59);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
-    now = DateTime(2026, 12, 8, 10);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
-
-    await agents.setPause(
-      agentId: billing.id,
-      pause: SesoriAgentPause(
-        pausedAt: DateTime.utc(2026, 12, 8, 8),
-        reason: "Waiting on a To-do",
-        pausedBy: SesoriAgentPauser.self,
-      ),
-    );
-    expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
-  });
-
   test("work-loop wakes keep out of quiet hours and share the daily cap, with no cadence", () async {
     await useSettings(
       cadenceMinutes: 60,
@@ -300,7 +272,7 @@ void main() {
     now = DateTime(2026, 12, 9, 9);
     expect(service.allowAutoWake(), isTrue);
     expect(service.allowAutoWake(), isTrue);
-    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
+    expect(service.allowAutoWake(), isTrue);
     expect(service.allowAutoWake(), isFalse);
   });
 

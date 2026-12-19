@@ -79,7 +79,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   agent scheduled, soonest first, with its label and "<when>" plus "Repeats" / "Runs a command" when they apply, and a
   Cancel button. Cancel removes the row; when the bridge refuses or is unreachable the row stays and an alert says
   "Could not cancel the wake-up…". The list refreshes when the agent's or Sesori's turn ends, so a wake-up that fires
-  or one the agent schedules shows up then. Then a Recurring section for the duties
+  or one the agent schedules shows up then. A current bridge turns agents' wake-ups into duties and gives agents
+  none, so the section shows only for an older bridge. Then a Recurring section for the duties
   the agent owns, its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A
   recurring row shows its cadence, then "off" when disabled or "next <when>" for an enabled scheduled duty. A script
   duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,

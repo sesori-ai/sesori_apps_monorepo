@@ -98,6 +98,11 @@ class WakeUpToolGroup({required final SessionWakeUpService _wakeUps}) implements
   SesoriToolResult _wakeUpScheduled({required WakeUpScheduleResult result}) {
     return switch (result) {
       WakeUpScheduled(:final wakeUp) => SesoriToolSuccess(text: _wakeUpSet(wakeUp: wakeUp)),
+      WakeUpScheduledAsDuty(:final dutyId, :final dueAt) => SesoriToolSuccess(
+        text:
+            "This session is now Sesori's, which uses duties, so it is set as duty $dutyId for "
+            "${_wakeUpWords.instant(at: dueAt)}; list_duties shows it.",
+      ),
       WakeUpAwaitingApproval() => const SesoriToolSuccess(
         text:
             "Sent to the user for approval, because it runs a command. Nothing is set unless they allow it. "
@@ -112,6 +117,7 @@ class WakeUpToolGroup({required final SessionWakeUpService _wakeUps}) implements
           WakeUpRefusal.unknownTimeZone => "Unknown time_zone; use an IANA name such as Europe/Bucharest.",
           WakeUpRefusal.timeZoneNeeded =>
             "The bridge cannot tell this computer's time zone; pass time_zone, such as Europe/Bucharest.",
+          WakeUpRefusal.sesoriSession => "Sesori's sessions use duties; ask the session that started you to set one.",
         },
       ),
     };

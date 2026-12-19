@@ -50,7 +50,7 @@ import "session_options_service.dart";
 import "session_prompt_service.dart";
 import "session_send_rejected_exception.dart";
 import "session_send_service.dart";
-import "session_wake_up_service.dart";
+import "wake_up_adoption_service.dart";
 import "work_list_service.dart";
 
 /// Why [SesoriAgentService] refused a call.
@@ -236,7 +236,7 @@ class SesoriAgentService({
   required final PromptUploadRepository _pageImages,
   required final InboxService _inbox,
   required final SessionContinuationService _continuations,
-  required final SessionWakeUpService _wakeUps,
+  required final WakeUpAdoptionService _wakeUpAdoption,
   required final SessionAbortService _abort,
   required final SessionSendService _sends,
   required final SessionPromptService _prompts,
@@ -385,6 +385,9 @@ class SesoriAgentService({
         return (session: updated, result: agent);
       },
     );
+    // Its reminders become the agent's duties, as Sesori's sessions use no
+    // wake-ups.
+    await _wakeUpAdoption.adoptSession(sessionId: agent.sessionId);
     // What it was waiting on before it ran in YOLO.
     await _autoApproval.approvePending();
     unawaited(_deliverOpeningNotice(agent: agent, harnessMove: null));
@@ -423,8 +426,7 @@ class SesoriAgentService({
 
   /// How long a takeover's opening notice waits, at most, for the harness to
   /// let go of a process that holds work, and at most how many of the
-  /// session's idles. A background dev server or a recurring wake-up can
-  /// hold one for good.
+  /// session's idles. A background dev server can hold one for good.
   static const Duration openingNoticeReleaseWait = Duration(minutes: 10);
   static const int openingNoticeReleaseIdles = 5;
 
@@ -535,7 +537,7 @@ class SesoriAgentService({
                   guidance:
                       "You are ${current.name}, one of Sesori's long-lived agents, moved to a new conversation on "
                       "another harness, so your earlier conversation is not in your context. Your instructions, "
-                      "skills, duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, "
+                      "skills, duties, work list and pull request watches stay yours. Call get_brief now, "
                       "then go on with your open work; message_sesori reaches Sesori.",
                   handoff: harnessMove?.handoff ?? await _handoffRecords.forSession(sessionId: current.sessionId),
                 ),
@@ -815,7 +817,7 @@ class SesoriAgentService({
   /// project, on [model] and [variant] checked against that harness, or its
   /// default model when [model] is null. Its running turn stops first. Its
   /// name, instructions, skills, duties and worktrees stay its own, and its
-  /// work list, wake-ups, pull request watches and pages move along; an
+  /// work list, pull request watches and pages move along; an
   /// orchestrator's profile keeps the harness and account for when it is
   /// recreated. Its old session stays as a plain session, the history of
   /// what it did there. A notice then tells it to read its brief and go on
@@ -1078,7 +1080,7 @@ class SesoriAgentService({
         guidance:
             "You are Sesori, the user's orchestrator. The user moved you to a new conversation on $harnessName, so "
             "your earlier conversation is not in your context. Your profile, agents, instructions, skills, duties, "
-            "work list, wake-ups, pages and pull request watches stay yours. Call get_brief now, then go on with "
+            "work list, pages and pull request watches stay yours. Call get_brief now, then go on with "
             "your open work.",
         handoff: harnessMove.handoff,
       ),
@@ -1184,7 +1186,7 @@ class SesoriAgentService({
 
   /// Checks [model] and [variant] against [agent]'s harness, then stores them
   /// as its session's remembered selection, the one value every later turn
-  /// takes: notices, wake-ups, duties and the composer alike.
+  /// takes: notices, duties and the composer alike.
   Future<SessionPromptDefaults> _selectModel({
     required SesoriAgent agent,
     required PromptModel model,
@@ -1319,7 +1321,7 @@ class SesoriAgentService({
 
   /// Retires the agent [agentId] of the caller's profile for good. It leaves
   /// the roster, so no tool or outbox reaches it any more; its duties come
-  /// back to the orchestrator, its wake-ups are cancelled, the tool host
+  /// back to the orchestrator, one-offs included, the tool host
   /// reports its session ended, which ends its pull request watches, and a
   /// running turn is stopped. Its session, work list and messages stay as its
   /// history.
@@ -1542,7 +1544,6 @@ class SesoriAgentService({
         unawaited(_tellSecretLost(sessionId: newOwnerSessionId, duty: duty));
       }
     }
-    await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");
     return SesoriAgentRetirement(
@@ -1735,7 +1736,7 @@ class SesoriAgentService({
   /// profile's folder, and its skills move as
   /// [LearningService.moveAgentSkills] does. A file that fails to move then
   /// stays behind, logged; the database stays moved. Its session, and so its
-  /// work list, wake-ups, pull request watches and messages, goes with it as
+  /// work list, pull request watches and messages, goes with it as
   /// it is: a paused agent stays paused, and a running turn runs on.
   Future<SesoriAgentMove> moveToProfile({
     required String agentId,

@@ -15,13 +15,12 @@ import "session_notice_service.dart";
 import "work_link_text_builder.dart";
 
 /// Sesori's proactive turns: the check-ins each orchestrator gets by itself,
-/// the wake-ups its agents set, and the work loop's wakes of idle agents.
-/// All stay outside the quiet hours and share one daily cap for the whole
-/// computer, across every profile; an orchestrator checks in, and an agent
-/// wakes for its own wake-up, at most once per cadence. A
-/// profile has at most one check-in waiting for its orchestrator's turn to
-/// end. Duties, scripts, messages and answers are not proactive and never
-/// count.
+/// and the work loop's wakes of idle agents. Both stay outside the quiet
+/// hours and share one daily cap for the whole computer, across every
+/// profile; an orchestrator checks in at most once per cadence. A profile
+/// has at most one check-in waiting for its orchestrator's turn to end.
+/// Duties, scripts, messages and answers are not proactive and never count;
+/// only an agent's one-off duty waits out the quiet hours ([isQuietHours]).
 ///
 /// A check-in carries a digest of what the work loop can't move on its own,
 /// derived from the stored work lists, so Sesori opens only the lists it
@@ -65,9 +64,6 @@ class CheckInService({
   /// The profiles whose check-in waits for their orchestrator's turn to end.
   final Set<String> _waiting = {};
 
-  /// When each agent session last woke, by its session id.
-  final Map<String, DateTime> _lastWakeUpAt = {};
-
   /// The local day [_countToday] counts proactive turns of.
   DateTime? _countedDay;
   int _countToday = 0;
@@ -95,24 +91,6 @@ class CheckInService({
       _waiting.add(profile.id);
       unawaited(_checkIn(profileId: profile.id, orchestrator: orchestrator));
     }
-  }
-
-  /// Whether the agent whose session is [sessionId] may wake now, for a
-  /// wake-up it set. A wake-up that may counts toward the daily cap at once,
-  /// before its command runs or its turn waits; one that may not stays due:
-  /// the agent is paused, it is quiet hours, the agent woke less than a
-  /// cadence ago, or the cap is used up. Wake-ups of any other session,
-  /// Sesori's orchestrators included, are not limited here.
-  Future<bool> allowProactive({required String sessionId}) async {
-    if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return true;
-    if ((await _agents.agentForSession(sessionId: sessionId))?.pause != null) return false;
-    final now = _clock.now();
-    final settings = _settings.currentSettings.checkIns;
-    final last = _lastWakeUpAt[sessionId];
-    if (last != null && now.difference(last) < Duration(minutes: settings.cadenceMinutes)) return false;
-    if (!_take(now: now, settings: settings, quietHoursHold: true)) return false;
-    _lastWakeUpAt[sessionId] = now;
-    return true;
   }
 
   /// Whether the work loop may wake an idle agent now. An allowed wake

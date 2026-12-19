@@ -33,7 +33,7 @@ class SesoriMcpRequestDispatcher({
   static const String _instructionsLead =
       "Sesori's tools, served by the Sesori bridge on this computer. The bridge keeps this computer awake as the "
       "user's Keep computer awake setting asks, so never run caffeinate, systemd-inhibit, powercfg or another "
-      "keep-awake command yourself, not even before a wake-up or while waiting on a PR. When you point the user at a "
+      "keep-awake command yourself, not even while waiting for a duty, a wake-up or a PR. When you point the user at a "
       "file, write a Markdown link with its absolute path.";
 
   /// Lists and returns the granted groups' guides, for harnesses that load no

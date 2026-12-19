@@ -7,20 +7,12 @@ import "package:sesori_bridge/src/services/check_in_service.dart";
 import "scripted_session_notices.dart";
 import "sesori_roster_test_support.dart";
 
-/// Check-ins that let every wake-up through, or hold the sessions in [held],
-/// and that are in quiet hours while [quiet].
-class FakeCheckIns({final Set<String> held = const {}}) implements CheckInService {
-  final List<String> asked = [];
+/// Check-ins that are in quiet hours while [quiet].
+class FakeCheckIns() implements CheckInService {
   bool quiet = false;
 
   @override
   bool isQuietHours() => quiet;
-
-  @override
-  Future<bool> allowProactive({required String sessionId}) async {
-    asked.add(sessionId);
-    return !held.contains(sessionId);
-  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart"
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
@@ -56,6 +57,7 @@ import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/tool_group_approval_service.dart";
+import "package:sesori_bridge/src/services/wake_up_adoption_service.dart";
 import "package:sesori_bridge/src/services/wake_up_command_description_builder.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -74,7 +76,6 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/arming_test_support.dart";
-import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_command_executor.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
@@ -178,7 +179,8 @@ void main() {
       approvals: approvals,
       commandDescriptions: const WakeUpCommandDescriptionBuilder(),
       commands: commands,
-      checkIns: FakeCheckIns(),
+      adoption: const _UnusedAdoption(),
+      inFlight: WakeUpInFlightTracker(),
       localTimeZone: () => "Europe/Bucharest",
       clock: Clock(() => now),
     );
@@ -2240,6 +2242,12 @@ class _UnreadableAccess() implements SesoriMcpAccessService {
 }
 
 class _UnusedAgentWorktreeService() implements AgentWorktreeService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// No session here is Sesori's when a wake-up command is allowed.
+class const _UnusedAdoption() implements WakeUpAdoptionService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -7,6 +7,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/agent_approval_repository.dart";
 import "../repositories/models/agent_approval_change.dart";
+import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_wake_up.dart";
@@ -14,13 +15,14 @@ import "../repositories/models/stored_session.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/session_wake_up_repository.dart";
-import "check_in_service.dart";
+import "../repositories/trackers/wake_up_in_flight_tracker.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
 import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_wake_up_description_builder.dart";
+import "wake_up_adoption_service.dart";
 import "wake_up_command_description_builder.dart";
 
 /// The wake-ups agents set through Sesori's MCP server: a prompt Sesori sends
@@ -43,8 +45,9 @@ import "wake_up_command_description_builder.dart";
 /// next time before either. Logs carry ids, never labels, prompts or
 /// commands.
 ///
-/// A wake-up of one of Sesori's agents is a proactive turn: it waits, still
-/// due, until [CheckInService.allowProactive] lets it through.
+/// Sesori's own sessions, its orchestrators' and agents', use duties
+/// instead: [schedule] refuses them, and [WakeUpAdoptionService] turns the
+/// wake-ups they had into duties. Until it has, the timer leaves those alone.
 ///
 /// Every change to a session's wake-ups is announced on
 /// [SessionMutationDispatcher.armingUpdated], so the app's marks follow it.
@@ -60,7 +63,12 @@ class SessionWakeUpService({
   required final WakeUpCommandDescriptionBuilder _commandDescriptions,
   required final ScheduledCommandService _commands,
   required final SessionMutationDispatcher _mutations,
-  required final CheckInService _checkIns,
+  required final WakeUpAdoptionService _adoption,
+
+  /// Wake-ups being delivered, or waiting for the user to allow their
+  /// command. In memory only: a restart empties it, and a one-shot still
+  /// waiting then fires again.
+  required final WakeUpInFlightTracker _inFlight,
 
   /// The IANA name of the bridge computer's zone, or null when it cannot be
   /// told. Read at each request, so a changed zone applies to the next one.
@@ -71,11 +79,6 @@ class SessionWakeUpService({
 
   /// A week.
   static const int maxMinutes = 7 * 24 * 60;
-
-  /// Wake-ups being delivered, or waiting for the user to allow their
-  /// command. In memory only: a restart empties it, and a one-shot still
-  /// waiting then fires again.
-  final Set<String> _inFlight = {};
 
   /// Stores a wake-up for [caller]'s root session. [timeZone] applies to a
   /// calendar schedule; null means the bridge computer's. A [command] outside
@@ -90,6 +93,9 @@ class SessionWakeUpService({
   }) async {
     final rootSessionId = await _rootOf(sessionId: caller.sessionId);
     if (rootSessionId == null) return const WakeUpRefused(reason: WakeUpRefusal.callerGone);
+    if (_agents.isPivotSession(sessionId: rootSessionId)) {
+      return const WakeUpRefused(reason: WakeUpRefusal.sesoriSession);
+    }
     // The label is one line on the user's screen.
     final oneLine = label.replaceAll(RegExp(r"\s+"), " ").trim();
     if (oneLine.length > maxLabelLength) return const WakeUpRefused(reason: WakeUpRefusal.labelTooLong);
@@ -144,8 +150,12 @@ class SessionWakeUpService({
       createdAt: now,
     );
     Log.i("Session ${caller.sessionId} set wake-up ${wakeUp.id} for session $rootSessionId");
+    final duty = await _adoptIfSesori(wakeUp: wakeUp);
     await _mutations.armingUpdated(sessionId: rootSessionId);
-    return WakeUpScheduled(wakeUp: wakeUp);
+    return switch (duty) {
+      SesoriDuty(id: final dutyId) => WakeUpScheduledAsDuty(dutyId: dutyId, dueAt: wakeUp.nextDueAt),
+      null => WakeUpScheduled(wakeUp: wakeUp),
+    };
   }
 
   /// The wake-ups of [caller]'s root session, soonest first.
@@ -167,22 +177,10 @@ class SessionWakeUpService({
     return WakeUpCancelResult.cancelled;
   }
 
-  /// Cancels every wake-up of [sessionId], as when Sesori retires its agent.
-  /// A delivery still waiting for the session's turn to end sends nothing.
-  Future<void> cancelAllOfSession({required String sessionId}) async {
-    final wakeUps = await _wakeUps.forSession(sessionId: sessionId);
-    for (final wakeUp in wakeUps) {
-      await _wakeUps.remove(id: wakeUp.id);
-    }
-    if (wakeUps.isNotEmpty) {
-      Log.i("Cancelled the ${wakeUps.length} wake-ups of session $sessionId");
-      await _mutations.armingUpdated(sessionId: sessionId);
-    }
-  }
-
   /// Applies the user's answer to a wake-up command request, then tells the
   /// session. A confirmed command runs in the background, so this returns
-  /// before it ends.
+  /// before it ends. An allowed new wake-up of a session Sesori took over
+  /// while the user had not answered yet becomes a duty of its agent.
   Future<void> applyCommandApproval({required WakeUpCommandChange change, required PermissionReply reply}) async {
     final allowed = reply != PermissionReply.reject;
     switch (change) {
@@ -193,14 +191,22 @@ class SessionWakeUpService({
         );
       case ScheduleCommandWakeUp(:final sessionId):
         if (await _storeAllowed(change: change) case final wakeUp?) {
+          final duty = await _adoptIfSesori(wakeUp: wakeUp);
           await _mutations.armingUpdated(sessionId: sessionId);
           _tell(
             sessionId: sessionId,
-            notice: _commandDescriptions.scheduleOutcome(change: change, scheduled: wakeUp),
+            notice: switch (duty) {
+              SesoriDuty(id: final dutyId) => _commandDescriptions.adoptedOutcome(
+                change: change,
+                dutyId: dutyId,
+                dueAt: wakeUp.nextDueAt,
+              ),
+              null => _commandDescriptions.scheduleOutcome(change: change, scheduled: wakeUp),
+            },
           );
         }
       case ConfirmByModeCommand(:final wakeUp) when !allowed:
-        _inFlight.remove(wakeUp.id);
+        _inFlight.finish(wakeUpId: wakeUp.id);
         if (await _wakeUps.remove(id: wakeUp.id)) {
           Log.i("Cancelled wake-up ${wakeUp.id}: the user did not allow its command");
           await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
@@ -210,8 +216,15 @@ class SessionWakeUpService({
           );
         }
       case ConfirmByModeCommand(:final wakeUp, :final firedAt):
-        if (!await _wakeUps.markCommandAllowed(id: wakeUp.id)) {
-          _inFlight.remove(wakeUp.id);
+        final bool marked;
+        try {
+          marked = await _wakeUps.markCommandAllowed(id: wakeUp.id);
+        } on Object {
+          _inFlight.finish(wakeUpId: wakeUp.id);
+          rethrow;
+        }
+        if (!marked) {
+          _inFlight.finish(wakeUpId: wakeUp.id);
           Log.i("Wake-up ${wakeUp.id} was cancelled before its command was allowed");
           return;
         }
@@ -221,24 +234,29 @@ class SessionWakeUpService({
 
   /// Fires every wake-up whose time has come. A repeating one first moves to
   /// its first time after now, so missed times never pile up; one whose
-  /// previous occurrence is still being delivered skips this one. A Sesori
-  /// agent's wake-up that check-ins hold stays due for a later pass.
+  /// previous occurrence is still being delivered skips this one. One of
+  /// Sesori's own sessions is left, untouched, for [WakeUpAdoptionService].
   Future<void> runDue() async {
     final now = _clock.now().toUtc();
     for (final wakeUp in await _wakeUps.due(now: now)) {
+      if (_agents.isPivotSession(sessionId: wakeUp.sessionId)) continue;
       try {
-        if (!_inFlight.contains(wakeUp.id) && !await _checkIns.allowProactive(sessionId: wakeUp.sessionId)) {
-          Log.v("Held wake-up ${wakeUp.id}: its agent may not wake now");
-          continue;
-        }
+        // Reserved before the move on, so an adoption meanwhile leaves this
+        // time to be delivered.
+        final reserved = _inFlight.start(wakeUpId: wakeUp.id);
         final next = _nextAfter(wakeUp: wakeUp, now: now);
         // Before any command runs, so a restart during it never runs it
         // again for this time.
         if (next != null) {
-          await _wakeUps.setNextDueAt(id: wakeUp.id, nextDueAt: next);
-          await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
+          try {
+            await _wakeUps.setNextDueAt(id: wakeUp.id, nextDueAt: next);
+            await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
+          } on Object {
+            if (reserved) _inFlight.finish(wakeUpId: wakeUp.id);
+            rethrow;
+          }
         }
-        if (!_inFlight.add(wakeUp.id)) {
+        if (!reserved) {
           if (next != null) Log.i("Skipped an occurrence of wake-up ${wakeUp.id}: the previous one is still waiting");
           continue;
         }
@@ -323,7 +341,7 @@ class SessionWakeUpService({
     } on Object catch (error, stackTrace) {
       Log.w("Wake-up ${wakeUp.id} failed after its delivery", error, stackTrace);
     } finally {
-      if (!awaitsAnswer) _inFlight.remove(wakeUp.id);
+      if (!awaitsAnswer) await _finish(wakeUp: wakeUp);
     }
   }
 
@@ -353,6 +371,30 @@ class SessionWakeUpService({
         // The notice service logged why. A one-shot dropped after its claim
         // is gone; one dropped before it, and a repeating one, fire again.
         break;
+    }
+  }
+
+  /// Makes [wakeUp], just stored, a duty when Sesori took its session over
+  /// meanwhile. Stored first, so a failed adoption leaves the wake-up for the
+  /// next start to adopt.
+  Future<SesoriDuty?> _adoptIfSesori({required StoredSessionWakeUp wakeUp}) async {
+    if (!_agents.isPivotSession(sessionId: wakeUp.sessionId)) return null;
+    return await _adoption.adopt(wakeUpId: wakeUp.id);
+  }
+
+  /// Ends [wakeUp]'s time in flight. When Sesori took its session over
+  /// meanwhile, what is left of it, a repeat's later times, becomes a duty
+  /// now; the adoption left it alone while it was in flight.
+  Future<void> _finish({required StoredSessionWakeUp wakeUp}) async {
+    _inFlight.finish(wakeUpId: wakeUp.id);
+    try {
+      // As stored now: its session may have moved with its agent meanwhile.
+      final current = await _wakeUps.get(id: wakeUp.id);
+      if (current != null && await _adoptIfSesori(wakeUp: current) != null) {
+        await _mutations.armingUpdated(sessionId: current.sessionId);
+      }
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not adopt wake-up ${wakeUp.id} as a duty; it waits for the next start", error, stackTrace);
     }
   }
 
@@ -490,6 +532,12 @@ sealed class const WakeUpScheduleResult();
 
 final class const WakeUpScheduled({required final StoredSessionWakeUp wakeUp}) extends WakeUpScheduleResult;
 
+/// Sesori took the caller's session over while the wake-up was being set,
+/// so it was set as the duty [dutyId] of the session's new agent, due at
+/// [dueAt].
+final class const WakeUpScheduledAsDuty({required final String dutyId, required final DateTime dueAt})
+    extends WakeUpScheduleResult;
+
 /// The wake-up runs a command, so it waits for the user's Allow.
 final class const WakeUpAwaitingApproval() extends WakeUpScheduleResult;
 
@@ -508,6 +556,10 @@ enum WakeUpRefusal() {
   /// A calendar schedule without a time zone, on a computer whose zone the
   /// bridge cannot tell.
   timeZoneNeeded,
+
+  /// The caller's root session is Sesori's orchestrator's or one of its
+  /// agents', which use duties.
+  sesoriSession,
 }
 
 sealed class const WakeUpListLookup();

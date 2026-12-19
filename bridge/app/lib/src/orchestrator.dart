@@ -165,6 +165,7 @@ import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
 import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
+import "repositories/trackers/wake_up_in_flight_tracker.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -395,6 +396,7 @@ import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/user_notification_service.dart";
+import "services/wake_up_adoption_service.dart";
 import "services/wake_up_command_description_builder.dart";
 import "services/work_list_service.dart";
 import "services/worktree_service.dart";
@@ -1151,6 +1153,20 @@ class Orchestrator({
       clock: clock,
     );
     final sessionContinuationListener = SessionContinuationListener(service: sessionContinuationService);
+    final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
+    final wakeUpsInFlight = WakeUpInFlightTracker();
+    final wakeUpAdoptionService = WakeUpAdoptionService(
+      wakeUps: sessionWakeUps,
+      duties: dutyRepository,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      projectIdentity: projectCatalogIdentityCalculator,
+      calculator: scheduledTaskOccurrenceCalculator,
+      mutations: sessionMutationDispatcher,
+      inFlight: wakeUpsInFlight,
+      localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
+      clock: clock,
+    );
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
       sessions: sessionRepository,
@@ -1163,7 +1179,8 @@ class Orchestrator({
       commandDescriptions: const WakeUpCommandDescriptionBuilder(),
       commands: scheduledCommandService,
       mutations: sessionMutationDispatcher,
-      checkIns: checkInService,
+      adoption: wakeUpAdoptionService,
+      inFlight: wakeUpsInFlight,
       localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
       clock: clock,
     );
@@ -1182,7 +1199,6 @@ class Orchestrator({
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
     final networkReachability = NetworkReachabilityRepository(api: const NetworkReachabilityApi());
-    final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
     final legacyTaskAdoptionService = LegacyTaskAdoptionService(
       duties: dutyRepository,
       tasks: scheduledTaskRepository,
@@ -1421,7 +1437,7 @@ class Orchestrator({
       pageImages: pageImageRepository,
       inbox: inboxService,
       continuations: sessionContinuationService,
-      wakeUps: sessionWakeUpService,
+      wakeUpAdoption: wakeUpAdoptionService,
       abort: sessionAbortService,
       sends: sessionSendService,
       prompts: sessionPromptService,
@@ -1735,6 +1751,7 @@ class Orchestrator({
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
       legacyTaskAdoptionService: legacyTaskAdoptionService,
+      wakeUpAdoptionService: wakeUpAdoptionService,
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
@@ -1919,6 +1936,7 @@ class OrchestratorSession._({
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
   required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
+  required final WakeUpAdoptionService _wakeUpAdoptionService,
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
@@ -2238,6 +2256,8 @@ class OrchestratorSession._({
     // Tasks a failed adoption left, or a v1.16 app made while this bridge was
     // off; the notice below asks the orchestrator to give them owners.
     await _legacyTaskAdoptionService.adoptPending();
+    // Sesori's sessions use duties; the wake-up timer leaves theirs for this.
+    await _wakeUpAdoptionService.adoptPending();
     try {
       await _dutyService.deleteFiredOneOffs();
     } on Object catch (error, stackTrace) {

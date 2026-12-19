@@ -26,8 +26,8 @@ mixin _$BridgeSettingsResponse {
 /// setting out.
 @JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? get releaseTrack;/// Whether the bridge keeps its computer from going to sleep while it runs,
 /// and whether its wake lock actually holds.
-@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? get preventSleep;/// How often Sesori checks in by itself, and the limits on its check-ins
-/// and its agents' wake-ups, for the whole computer.
+@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? get preventSleep;/// How often Sesori checks in by itself, and the limits on its proactive
+/// turns, for the whole computer.
  CheckInSettings? get checkIns;
 /// Create a copy of BridgeSettingsResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -166,8 +166,8 @@ class _BridgeSettingsResponse implements BridgeSettingsResponse {
 /// Whether the bridge keeps its computer from going to sleep while it runs,
 /// and whether its wake lock actually holds.
 @override@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) final  SleepPreventionStatus? preventSleep;
-/// How often Sesori checks in by itself, and the limits on its check-ins
-/// and its agents' wake-ups, for the whole computer.
+/// How often Sesori checks in by itself, and the limits on its proactive
+/// turns, for the whole computer.
 @override final  CheckInSettings? checkIns;
 
 /// Create a copy of BridgeSettingsResponse

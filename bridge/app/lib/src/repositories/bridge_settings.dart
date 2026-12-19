@@ -222,8 +222,8 @@ class const BridgeSettings({
   /// Which of Sesori's tool groups sessions get while [agentTools] is on.
   final BridgeAgentToolGroupSettings agentToolGroups = const BridgeAgentToolGroupSettings(),
 
-  /// How often Sesori checks in, and the limits on its check-ins and its
-  /// agents' wake-ups, for every profile on the computer.
+  /// How often Sesori checks in, and the limits on its proactive turns, for
+  /// every profile on the computer.
   final CheckInSettings checkIns = CheckInSettings.defaults,
 }) {
   /// Whether the bridge keeps its computer awake while it runs.

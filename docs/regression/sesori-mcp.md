@@ -107,9 +107,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   on when it was minted, and `mint()` returns null when none is. `tools/list` and the `initialize` instructions cover
   only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
-- Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents`, `messages`, `work`, `inbox`,
-  `duties`, `learning` and `secrets`, even with `agent-tools` off. A session Sesori runs itself (its orchestrator or one
-  of its agents) gets those nine groups and only those; any
+- Once Sesori is set up, every launch also mints `pr_monitor`, `agents`, `messages`, `work`, `inbox`, `duties`,
+  `learning` and `secrets`, even with `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its
+  agents) gets those eight groups and only those, so no `schedule_wakeup`: it sets a one-off duty instead; any
   other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
   it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
   a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
@@ -281,9 +281,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - `retire_agent` keeps the agent's roster row and session and stamps `retired_at`; only an agent row can carry it. At
   once: the marker and the duties' hand-back to the orchestrator (owner null) commit in one transaction, a running turn
   stops the way Stop does (sub-agents included), its harness process is let go, its auto-continuation is turned off,
-  every wake-up of its session is cancelled, and its waiting opening notice is dropped. No bridge notice starts a turn
-  in a retired agent's session, so a command wake-up already running delivers nothing, and a command wake-up the user
-  allows after retirement is neither stored nor run. The reply names each handed-back duty with its id and each open
+  and its waiting opening notice is dropped. Its one-off duties are handed back with the rest. No bridge notice starts
+  a turn in a retired agent's session. The reply names each handed-back duty with its id and each open
   work item, which stays on the retired agent's list as history. From then on every tool reads the agent id as unknown
   (`message_agent`, work, duty, learning and `retire_agent` again), `list_agents` and `get_brief` leave it out, no
   outbox delivers to it, and its name is free for a new agent. The tool host reports its session as ended, so the PR
@@ -574,13 +573,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   name the biggest gap, and propose the agent or duty that closes it on a question page or hand the work to an
   existing agent, proposing a success skill where none exists; act, and report briefly, naming the next check-in time
   moved past quiet hours. Agents get no timer check-ins; the work loop below wakes them instead.
-- An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
-  allowed wake-up, or when the cap is used; it stays due, runs no command, and fires once allowed. An allowed one
-  counts when it comes due, before its command runs or it waits on a turn. Timer check-ins, agent wake-ups and
-  work-loop wakes share one cap for the whole computer, counted per local day, with the "Continue." Sesori's sessions
-  get after a usage-limit reset (see [quota auto continuation](quota-auto-continuation.md)), which ignores quiet
-  hours. Orchestrator wake-ups, duties,
-  scripts, messages and answers neither wait nor count. A check-in that waited into quiet hours or past the cap is
+- Timer check-ins and work-loop wakes share one cap for the whole computer, counted per local day, with the
+  "Continue." Sesori's sessions get after a usage-limit reset (see
+  [quota auto continuation](quota-auto-continuation.md)), which ignores quiet hours. Duties, scripts, messages and
+  answers neither wait nor count, except that an agent's one-off duty waits out quiet hours. A check-in that waited into quiet hours or past the cap is
   not sent.
 - **Work loop.** The same 30-second pass, after it resolves due time links, wakes each agent (not the orchestrator)
   of a profile that is not archived once it has been idle for 10 minutes with open, unblocked items. Idle means not
@@ -742,7 +738,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   server's `initialize` instructions reach Pi's system prompt as a `sesori` section.
 - The `initialize` instructions, whatever the groups, tell agents that the bridge keeps the computer awake as the
   Keep computer awake setting asks, so they run no keep-awake command (caffeinate, systemd-inhibit, powercfg) even
-  before a wake-up or while waiting on a PR. `schedule_wakeup`'s description says the same, since OpenCode gets no
+  while waiting for a duty, a wake-up or a PR. `schedule_wakeup`'s description says the same, since OpenCode gets no
   `instructions`.
 - `initialize` echoes a supported protocol version (`2024-11-05` through `2025-11-25`) and otherwise offers the newest.
   Notifications get 202 with no body. Malformed JSON is -32700, an unknown method -32601, an unknown tool -32602.
@@ -849,6 +845,23 @@ active Hermes profile has no MCP servers of its own, because a session given one
   it only there, live and on reload, into the text part's `noticePageRequestId`, so the user's line can reopen the
   page; a reference line anywhere else, such as inside a user's note, never counts. Notices without it, and every
   notice written before it, show as before, and released apps ignore the field.
+- Wake-ups serve sessions outside a Sesori profile only; Sesori's orchestrators and agents set one-off duties
+  instead. `schedule_wakeup` from a sub-agent of one of Sesori's sessions is refused with "Sesori's sessions use
+  duties; ask the session that started you to set one", and the wake-up timer never fires a wake-up of Sesori's
+  sessions. At every start, and right after `create_agent_from_session` takes a session over, each wake-up of an
+  orchestrator's or a live agent's session becomes a duty of that owner in one transaction that creates the duty and
+  deletes the wake-up, so a restart finds nothing to adopt again. The duty keeps the wake-up's next time as it was
+  (in UTC); its name and item name are the label ("Reminder" when blank), its item details the prompt, its command
+  the wake-up's command in the session's folder (claimed before it runs, so at most once per time), and an agent's
+  duty targets its project. The owner, its profile and folder are read inside that transaction, so a move or retire
+  lands wholly before or after it. A one-off shows at its local minute in the bridge computer's zone (else UTC) and a
+  calendar wake-up keeps its schedule and zone; `every` N minutes becomes every ceil(N/60) hours (1 to 12) under a
+  day, daily from a day and weekly at a week, from the next time, in UTC, so it keeps repeating by elapsed time
+  across a clock change. A wake-up whose time is being delivered, or whose command waits for the user's answer, is
+  left until that settles: its time is delivered once (command result included), Reject still cancels it, and what
+  is left, a repeat's later times, then becomes the duty. A wake-up stored after its session was
+  taken over, by an Allow or a direct call already under way, is adopted at once, and its notice or result names
+  the duty. Outside sessions' wake-ups stay.
 - A wake-up belongs to the caller's root session, so a sub-agent's wake-up wakes, lists and cancels from the root,
   and a session cannot list or cancel another family's. Wake-ups are stored in the bridge database
   (`session_wake_ups`), survive a restart, and are deleted with their session. `schedule_wakeup` refuses a label
@@ -1019,8 +1032,10 @@ task to its start and compare it with the app's view of the session. Use fixture
 - Allowing a stale request shows a failure alert, reloads the chat ("Getting everything ready…"), or leaves the next
   waiting request unopened.
 - Transcript text, a prompt or tool arguments show up in bridge logs.
-- A check-in reaches an agent or an archived profile, lands in quiet hours, or check-ins and agent wake-ups pass the
-  daily cap together; a held agent wake-up is skipped instead of firing later.
+- A check-in reaches an agent or an archived profile, lands in quiet hours, or check-ins and work-loop wakes pass the
+  daily cap together.
+- A wake-up of Sesori's sessions fires as a wake-up, is adopted twice, runs its command twice across the adoption, or
+  an outside session's wake-up is adopted.
 - A check-in's digest names a list that is moving, misses a block that waits on Sesori, lists another profile's
   items, or passes 15 lines; or `list_work` prints an item's summary.
 - A page submit after another surface's settles the page again or sends a second notice, an archived session's page

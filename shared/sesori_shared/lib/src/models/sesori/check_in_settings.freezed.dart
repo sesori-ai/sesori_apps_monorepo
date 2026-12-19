@@ -16,12 +16,12 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CheckInSettings {
 
-/// How long Sesori waits between check-ins, and the shortest time between
-/// two wake-ups of one agent.
-@strictIntJsonConverter int get cadenceMinutes;/// When no check-in or agent wake-up runs, in the bridge computer's
-/// local time; null when they may run at any hour.
- CheckInQuietHours? get quietHours;/// How many check-ins and agent wake-ups may run in one local day, across
-/// every profile on the computer. Zero turns them all off.
+/// How long Sesori waits between check-ins.
+@strictIntJsonConverter int get cadenceMinutes;/// When no check-in, wake of an idle agent or agent's one-off duty runs,
+/// in the bridge computer's local time; null when they may run at any
+/// hour.
+ CheckInQuietHours? get quietHours;/// How many check-ins and wakes of idle agents may run in one local day,
+/// across every profile on the computer. Zero turns them all off.
 @strictIntJsonConverter int get dailyCheckInCap;/// Whether Sesori and its agents send "Continue." by themselves once a
 /// model's usage limit resets. Other sessions keep their own switch.
  bool get autoContinueAfterQuota;
@@ -112,14 +112,14 @@ class _CheckInSettings extends CheckInSettings {
   const _CheckInSettings({@strictIntJsonConverter required this.cadenceMinutes, required this.quietHours, @strictIntJsonConverter required this.dailyCheckInCap, this.autoContinueAfterQuota = true}): super._();
   factory _CheckInSettings.fromJson(Map<String, dynamic> json) => _$CheckInSettingsFromJson(json);
 
-/// How long Sesori waits between check-ins, and the shortest time between
-/// two wake-ups of one agent.
+/// How long Sesori waits between check-ins.
 @override@strictIntJsonConverter final  int cadenceMinutes;
-/// When no check-in or agent wake-up runs, in the bridge computer's
-/// local time; null when they may run at any hour.
+/// When no check-in, wake of an idle agent or agent's one-off duty runs,
+/// in the bridge computer's local time; null when they may run at any
+/// hour.
 @override final  CheckInQuietHours? quietHours;
-/// How many check-ins and agent wake-ups may run in one local day, across
-/// every profile on the computer. Zero turns them all off.
+/// How many check-ins and wakes of idle agents may run in one local day,
+/// across every profile on the computer. Zero turns them all off.
 @override@strictIntJsonConverter final  int dailyCheckInCap;
 /// Whether Sesori and its agents send "Continue." by themselves once a
 /// model's usage limit resets. Other sessions keep their own switch.

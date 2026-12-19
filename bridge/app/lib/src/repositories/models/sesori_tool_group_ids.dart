@@ -26,10 +26,10 @@ abstract final class SesoriToolGroupIds() {
   static const List<SesoriToolGroupId> toggled = [tasks, pages, wakeUps, prMonitor];
 
   /// The groups the session of a Sesori orchestrator or agent gets whatever
-  /// the toggles say: every group but [tasks] and [pages], which only 1.x
-  /// sessions use. Each group a Sesori step adds joins this set.
+  /// the toggles say: every group but [tasks], [pages] and [wakeUps], which
+  /// only 1.x sessions use (Sesori's own sessions use duties instead of
+  /// wake-ups). Each group a Sesori step adds joins this set.
   static const Set<SesoriToolGroupId> pivot = {
-    wakeUps,
     prMonitor,
     agents,
     messages,

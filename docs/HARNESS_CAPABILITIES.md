@@ -244,8 +244,9 @@ sit slightly below the current pins but above the minimums. No harness
 showed its own permission prompt for `send_page`. Dismissal was checked on
 Claude Code only.
 
-Wake-ups: every harness that gets the server can call `schedule_wakeup`,
-`list_wakeups` and `cancel_wakeup`, with no harness-specific code. A wake-up,
+Wake-ups: in sessions outside a Sesori profile, every harness that gets the
+server can call `schedule_wakeup`, `list_wakeups` and `cancel_wakeup`, with no
+harness-specific code; Sesori's own sessions use one-off duties instead. A wake-up,
 one-shot or repeating, uses the outcome notice's timing: Claude Code, Codex,
 Pi, Oh My Pi and OpenCode take it into a running turn, while Antigravity,
 GitHub Copilot, Cursor, DeepSeek, Grok and Hermes hear it once the turn ends,

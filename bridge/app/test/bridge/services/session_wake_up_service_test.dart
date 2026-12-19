@@ -12,10 +12,12 @@ import "package:sesori_bridge/src/repositories/models/session_wake_up.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
+import "package:sesori_bridge/src/services/wake_up_adoption_service.dart";
 import "package:sesori_bridge/src/services/wake_up_command_description_builder.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -23,7 +25,6 @@ import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
 import "../../helpers/arming_test_support.dart";
-import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -41,7 +42,6 @@ void main() {
   late List<AgentApproval> asked;
   late RecordingScheduledCommands commands;
   late RecordingArmingMutations mutations;
-  late FakeCheckIns checkIns;
   late RetiredSessionAgents agents;
   late DateTime now;
 
@@ -59,7 +59,8 @@ void main() {
     approvals: approvals,
     commandDescriptions: const WakeUpCommandDescriptionBuilder(),
     commands: commands,
-    checkIns: checkIns,
+    adoption: const _UnusedAdoption(),
+    inFlight: WakeUpInFlightTracker(),
     localTimeZone: localTimeZone ?? () => "Europe/Bucharest",
     clock: Clock(() => now),
   );
@@ -89,7 +90,6 @@ void main() {
     addTearDown(subscription.cancel);
     commands = RecordingScheduledCommands();
     mutations = RecordingArmingMutations();
-    checkIns = FakeCheckIns();
     now = DateTime.utc(2026, 11, 15, 10);
     await insertTestSession(
       db: db,
@@ -123,6 +123,7 @@ void main() {
     return switch (result) {
       WakeUpScheduled(:final wakeUp) => wakeUp,
       WakeUpAwaitingApproval() => fail("awaits approval"),
+      WakeUpScheduledAsDuty() => fail("set as a duty"),
       WakeUpRefused(:final reason) => fail("refused: $reason"),
     };
   }
@@ -183,50 +184,40 @@ void main() {
     expect(await wakeUps.exists(id: wakeUp.id), isFalse);
   });
 
-  test("a wake-up that check-ins hold stays due, and fires once they let it through", () async {
-    checkIns = FakeCheckIns(held: {"s1"});
-    final held = buildService();
-    final wakeUp = await schedule(service: held, when: const WakeUpEveryMinutes(minutes: 10));
+  test("the timer leaves a wake-up of Sesori's sessions due and unclaimed, for the adoption", () async {
+    autoApproval.yoloSessionIds.add("s1");
+    final service = buildService();
+    final once = await schedule(service: service, when: const WakeUpInMinutes(minutes: 5), command: "make check");
+    final repeating = await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 10));
+    // The session is taken over, or the bridge restarts before the adoption.
+    agents.pivotSessionIds.add("s1");
+    mutations.armedSessionIds.clear();
 
-    now = now.add(const Duration(minutes: 10));
-    await held.runDue();
-    await pumpEventQueue();
-    expect(notices.sent, isEmpty);
-    expect(checkIns.asked, ["s1"]);
-    // Still due, not moved on to its next time.
-    expect((await wakeUps.forSession(sessionId: "s1")).single.nextDueAt, DateTime.utc(2026, 11, 15, 10, 10));
-
-    checkIns = FakeCheckIns();
-    now = now.add(const Duration(minutes: 5));
+    now = now.add(const Duration(minutes: 30));
     await buildService().runDue();
     await pumpEventQueue();
-    expect(notices.sent, hasLength(1));
-    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
+
+    expect(commands.runs, isEmpty);
+    expect(notices.sent, isEmpty);
+    expect(mutations.armedSessionIds, isEmpty);
+    expect(await wakeUps.exists(id: once.id), isTrue);
+    final kept = (await wakeUps.forSession(sessionId: "s1")).firstWhere((wakeUp) => wakeUp.id == repeating.id);
+    expect(kept.nextDueAt, repeating.nextDueAt, reason: "not moved on past the time the adoption reads");
   });
 
-  test("a held wake-up runs no command, and its turn was counted before the command ran", () async {
-    autoApproval.yoloSessionIds.add("s1");
-    checkIns = FakeCheckIns(held: {"s1"});
-    final wakeUp = await schedule(
-      service: buildService(),
+  test("a session of Sesori's is refused a wake-up and pointed at duties", () async {
+    agents.pivotSessionIds.add("s1");
+    final result = await buildService().schedule(
+      caller: _caller,
+      label: "Check",
+      prompt: "Look at CI",
       when: const WakeUpInMinutes(minutes: 5),
-      command: "make check",
+      timeZone: null,
+      command: null,
     );
 
-    now = now.add(const Duration(minutes: 5));
-    await buildService().runDue();
-    await pumpEventQueue();
-    expect(commands.runs, isEmpty);
-    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
-
-    checkIns = FakeCheckIns();
-    List<String>? askedBeforeCommand;
-    commands.beforeResult = () async => askedBeforeCommand = [...checkIns.asked];
-    await buildService().runDue();
-    await pumpEventQueue();
-    expect(commands.runs, hasLength(1));
-    expect(askedBeforeCommand, ["s1"]);
-    expect(notices.sent, hasLength(1));
+    expect(result, isA<WakeUpRefused>().having((refused) => refused.reason, "reason", WakeUpRefusal.sesoriSession));
+    expect(await wakeUps.forSession(sessionId: "s1"), isEmpty);
   });
 
   test("scheduling, firing, advancing and cancelling each announce the session's arming", () async {
@@ -292,22 +283,6 @@ void main() {
 
     expect(notices.sent, isEmpty);
     expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
-  });
-
-  test("cancelling all of a session's wake-ups removes each one and announces the arming once", () async {
-    final service = buildService();
-    await schedule(service: service, when: const WakeUpInMinutes(minutes: 5));
-    await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 10));
-    mutations.armedSessionIds.clear();
-
-    await service.cancelAllOfSession(sessionId: "s1");
-
-    expect(await wakeUps.forSession(sessionId: "s1"), isEmpty);
-    expect(mutations.armedSessionIds, ["s1"]);
-    now = now.add(const Duration(minutes: 10));
-    await service.runDue();
-    await pumpEventQueue();
-    expect(notices.sent, isEmpty);
   });
 
   test("a one-shot whose delivery a shutdown dropped fires again after a restart", () async {
@@ -517,8 +492,10 @@ void main() {
     group("set under Approve everything, once the session left it", () {
       late SessionWakeUpService service;
       late StoredSessionWakeUp wakeUp;
+      late _FlakyWakeUps flaky;
 
       setUp(() async {
+        wakeUps = flaky = _FlakyWakeUps(inner: wakeUps);
         autoApproval.yoloSessionIds.add("s1");
         service = buildService();
         wakeUp = await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 5), command: "make check");
@@ -540,6 +517,21 @@ void main() {
         await service.runDue();
         await pumpEventQueue();
         expect(asked, hasLength(1));
+      });
+
+      test("an Allow whose write fails frees it, so its next time asks again", () async {
+        flaky.failMarkAllowed = true;
+        await expectLater(
+          service.applyCommandApproval(change: askedCommand(), reply: PermissionReply.once),
+          throwsA(isA<StateError>()),
+        );
+        flaky.failMarkAllowed = false;
+
+        now = now.add(const Duration(minutes: 5));
+        await service.runDue();
+        await pumpEventQueue();
+        expect(asked, hasLength(2));
+        expect(commands.runs, isEmpty);
       });
 
       test("an Allow runs it now and later times run without asking", () async {
@@ -641,6 +633,74 @@ class _Notices() implements SessionNoticeService {
     sent.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// No session here is Sesori's when a command is allowed, so nothing is
+/// adopted.
+class const _UnusedAdoption() implements WakeUpAdoptionService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// [inner], whose next write of an allowed command fails while
+/// [failMarkAllowed].
+class _FlakyWakeUps({required final SessionWakeUpRepository inner}) implements SessionWakeUpRepository {
+  bool failMarkAllowed = false;
+
+  @override
+  Future<bool> markCommandAllowed({required String id}) async {
+    if (failMarkAllowed) throw StateError("disk I/O error");
+    return await inner.markCommandAllowed(id: id);
+  }
+
+  @override
+  Future<StoredSessionWakeUp> add({
+    required String sessionId,
+    required String label,
+    required String prompt,
+    required WakeUpCommand? command,
+    required WakeUpSchedule schedule,
+    required DateTime nextDueAt,
+    required DateTime createdAt,
+  }) => inner.add(
+    sessionId: sessionId,
+    label: label,
+    prompt: prompt,
+    command: command,
+    schedule: schedule,
+    nextDueAt: nextDueAt,
+    createdAt: createdAt,
+  );
+
+  @override
+  Future<List<StoredSessionWakeUp>> forSession({required String sessionId}) => inner.forSession(sessionId: sessionId);
+
+  @override
+  Future<List<StoredSessionWakeUp>> due({required DateTime now}) => inner.due(now: now);
+
+  @override
+  Future<StoredSessionWakeUp?> get({required String id}) => inner.get(id: id);
+
+  @override
+  Future<bool> exists({required String id}) => inner.exists(id: id);
+
+  @override
+  Future<bool> existsInSession({required String id, required String sessionId}) =>
+      inner.existsInSession(id: id, sessionId: sessionId);
+
+  @override
+  Future<bool> remove({required String id}) => inner.remove(id: id);
+
+  @override
+  Future<bool> removeFromSession({required String id, required String sessionId}) =>
+      inner.removeFromSession(id: id, sessionId: sessionId);
+
+  @override
+  Future<void> setNextDueAt({required String id, required DateTime nextDueAt}) =>
+      inner.setNextDueAt(id: id, nextDueAt: nextDueAt);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
