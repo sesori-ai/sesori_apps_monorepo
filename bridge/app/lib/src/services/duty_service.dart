@@ -682,7 +682,10 @@ class DutyService({
         action: () async {
           // Whoever owns the duty's work now takes the item.
           final owner = await _owner(duty: duty);
-          if (owner == null) return null;
+          if (owner == null) {
+            Log.w("Duty ${duty.id} of profile ${duty.profileId} lost a fire: its profile has no orchestrator");
+            return null;
+          }
           return await _addItem(
             duty: duty,
             owner: owner,

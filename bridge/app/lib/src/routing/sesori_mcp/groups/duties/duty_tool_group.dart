@@ -17,7 +17,7 @@ import "duty_tool.dart";
 /// orchestrator gives to itself or an agent, and an agent gives itself.
 class DutyToolGroup({required final DutyService _duties}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
-    nestedPlaces: {"RelativeScheduleArguments": "schedule."},
+    nestedPlaces: {"_RelativeScheduleArguments": "schedule."},
     kindFields: {
       "schedule": dutyScheduleKindFields,
     },

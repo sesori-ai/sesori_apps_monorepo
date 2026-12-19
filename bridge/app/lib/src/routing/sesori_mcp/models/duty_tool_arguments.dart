@@ -5,8 +5,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart" show TaskSchedule;
 
-import "../groups/schedule_tool_schema.dart" show relativeScheduleKind, scheduleKindFields;
-
 part "duty_tool_arguments.freezed.dart";
 part "duty_tool_arguments.g.dart";
 
@@ -70,12 +68,14 @@ sealed class DutyIdArguments with _$DutyIdArguments {
   factory fromJson(Map<String, dynamic> json) => _$DutyIdArgumentsFromJson(json);
 }
 
+/// The `schedule` kind of a duty that fires once, some minutes from now.
+const String relativeScheduleKind = "in";
+
 /// A duty's `schedule`: a task schedule, or a one-off some minutes from now.
 sealed class const DutyScheduleArgument() {
-  /// The parser checked the kind against `dutyScheduleKindFields` first.
   factory fromJson(Map<String, dynamic> json) => switch (json["kind"]) {
     relativeScheduleKind => DutyScheduleRelative(minutes: RelativeScheduleArguments.fromJson(json).minutes),
-    final String kind when scheduleKindFields.containsKey(kind) => DutyScheduleFixed(
+    "once" || "daily" || "weekdays" || "weekly" || "everyHours" => DutyScheduleFixed(
       schedule: TaskSchedule.fromJson(json),
     ),
     final kind => throw ArgumentError.value(kind, "kind", "not a schedule kind"),

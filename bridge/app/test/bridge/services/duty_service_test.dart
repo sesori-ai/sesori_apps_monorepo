@@ -1616,6 +1616,22 @@ void main() {
         ),
       ),
     );
+    await expectLater(
+      call(
+        tool: "create_duty",
+        arguments: {
+          "name": "Check",
+          "schedule": {"kind": "in", "minutes": "30"},
+        },
+      ),
+      throwsA(
+        isA<InvalidToolArguments>().having(
+          (error) => error.reason,
+          "reason",
+          "schedule.minutes is not valid; see its input schema.",
+        ),
+      ),
+    );
   });
 
   test("GET /calendar lists a profile's duties and every fire of the next 14 days, soonest first", () async {

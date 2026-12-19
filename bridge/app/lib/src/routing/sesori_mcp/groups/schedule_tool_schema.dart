@@ -3,6 +3,8 @@
 /// take.
 library;
 
+import "../models/duty_tool_arguments.dart" show relativeScheduleKind;
+
 /// The fields each `schedule` kind reads, for a `SesoriToolArgumentParser`'s
 /// `kindFields`.
 const Map<String, List<String>> scheduleKindFields = {
@@ -29,9 +31,6 @@ const Map<String, Object?> scheduleSchema = {
   },
   "required": ["kind"],
 };
-
-/// The `schedule` kind of a duty that fires once, some minutes from now.
-const String relativeScheduleKind = "in";
 
 /// [scheduleKindFields] plus the relative kind, for the duties tools.
 const Map<String, List<String>> dutyScheduleKindFields = {
