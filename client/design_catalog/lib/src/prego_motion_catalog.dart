@@ -25,11 +25,12 @@ class const MotionTokensPreview({super.key}) extends StatelessWidget {
     ("exitCurve", PregoMotion.exitCurve),
   ];
 
-  /// The width of the longest duration's bar.
-  static const _barWidth = 240.0;
   static const _barHeight = 8.0;
   static const _curveSize = 96.0;
-  static const _labelWidth = 120.0;
+
+  /// The label's share of a duration's row; the bar takes the rest.
+  static const _labelFlex = 2;
+  static const _barFlex = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -49,16 +50,25 @@ class const MotionTokensPreview({super.key}) extends StatelessWidget {
               Row(
                 spacing: PregoSpacing.lg,
                 children: [
-                  SizedBox(
-                    width: _labelWidth,
-                    child: Text(name, style: label),
+                  Expanded(
+                    flex: _labelFlex,
+                    child: Text(name, style: label, overflow: TextOverflow.ellipsis),
                   ),
-                  Container(
-                    width: _barWidth * duration.inMilliseconds / longest,
-                    height: _barHeight,
-                    decoration: BoxDecoration(
-                      color: prego.colors.fgBrandPrimary,
-                      borderRadius: BorderRadius.circular(_barHeight / 2),
+                  // The longest duration fills the bar's room; the others take their share.
+                  Expanded(
+                    flex: _barFlex,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: duration.inMilliseconds / longest,
+                        child: Container(
+                          height: _barHeight,
+                          decoration: BoxDecoration(
+                            color: prego.colors.fgBrandPrimary,
+                            borderRadius: BorderRadius.circular(_barHeight / 2),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   Text("${duration.inMilliseconds} ms", style: detail),

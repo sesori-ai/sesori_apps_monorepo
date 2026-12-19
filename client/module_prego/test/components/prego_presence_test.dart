@@ -107,7 +107,7 @@ void main() {
             SliverToBoxAdapter(
               child: Column(
                 children: [
-                  PregoPresence(phase: .waiting, diameter: 96),
+                  PregoPresence(phase: .waiting, diameter: 96, speaking: false),
                   SizedBox(height: 3000),
                 ],
               ),
@@ -188,27 +188,50 @@ void main() {
       expect(after.toARGB32(), isNot(before.toARGB32()));
     });
 
-    testWidgets("eases its level, then stops ticking once settled", (tester) async {
-      // Reduced motion holds the clock, so only the speaking level can tick.
+    testWidgets("under reduced motion settles at once, drawing no frames", (tester) async {
       await tester.pumpWidget(host(phase: .resting, reduceMotion: true));
       await pumpUntilPainted(tester);
       await tester.pump();
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      await tester.pumpWidget(host(phase: .resting, reduceMotion: true, speaking: true));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.binding.hasScheduledFrame, isTrue);
+      for (final speaking in [true, false]) {
+        await tester.pumpWidget(host(phase: .resting, reduceMotion: true, speaking: speaking));
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
+    });
 
-      await tester.pump(PregoPresence.speakingEaseIn);
+    testWidgets("scrolled out of view, settles at once, drawing no frames", (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      Widget scrolled({required bool speaking}) => MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.dark]),
+        home: CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  PregoPresence(phase: .resting, diameter: 96, speaking: speaking),
+                  const SizedBox(height: 3000),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(scrolled(speaking: false));
+      await pumpUntilPainted(tester);
+      controller.jumpTo(1200);
+      await tester.pump();
       await tester.pump();
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      await tester.pumpWidget(host(phase: .resting, reduceMotion: true));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.binding.hasScheduledFrame, isTrue);
-      await tester.pump(PregoPresence.speakingEaseOut);
-      await tester.pump();
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      for (final speaking in [true, false]) {
+        await tester.pumpWidget(scrolled(speaking: speaking));
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
     });
 
     testWidgets("holds still while its route is hidden, even as it starts speaking", (tester) async {

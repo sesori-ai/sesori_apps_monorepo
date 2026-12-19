@@ -140,6 +140,7 @@ class const SesoriFirstRunView({
                   child: PregoPresence(
                     phase: settingUp == null ? PregoPresencePhase.resting : PregoPresencePhase.waiting,
                     diameter: _presenceDiameter,
+                    speaking: false,
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.x3l),

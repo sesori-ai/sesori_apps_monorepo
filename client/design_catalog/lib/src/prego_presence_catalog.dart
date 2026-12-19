@@ -35,7 +35,7 @@ class const PresencePreview({super.key, required final PregoPresencePhase phase,
   Widget build(BuildContext context) => ColoredBox(
     color: context.prego.colors.bgSurface1,
     child: Center(
-      child: PregoPresence(phase: phase, diameter: diameter),
+      child: PregoPresence(phase: phase, diameter: diameter, speaking: false),
     ),
   );
 }

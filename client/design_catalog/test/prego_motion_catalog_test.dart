@@ -20,4 +20,15 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets("the motion tokens preview fits phone widths with no overflow", (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    // The iPhone 13 and Galaxy S20 viewports the catalog offers.
+    for (final width in [390.0, 360.0]) {
+      tester.view.physicalSize = material.Size(width, 800);
+      await tester.pumpWidget(material.MaterialApp(theme: pregoCatalogLightTheme, home: const MotionTokensPreview()));
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

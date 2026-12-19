@@ -47,7 +47,7 @@ enum PregoPresencePhase() {
 ///
 /// Reduced motion holds a still frame: no breath, flow, travel, flash or
 /// ripple. Every phase still reads, as a partial comet while waiting and a
-/// held glow once arrived. Speaking then only fades the colours, with no
+/// held glow once arrived. Speaking then only shifts the colours, at once, with no
 /// halo change. It also stops while its route is hidden and while
 /// it is scrolled out of its nearest scrollable's view. The ring is
 /// decorative: the screen around it says what is happening.
@@ -55,7 +55,7 @@ class const PregoPresence({
   super.key,
   required final PregoPresencePhase phase,
   required final double diameter,
-  final bool speaking = false,
+  required final bool speaking,
 }) extends StatefulWidget {
   /// The shader's asset key. This package's own tests see its assets without
   /// the package prefix, so they set it before the first presence builds.
@@ -201,12 +201,17 @@ class _PregoPresenceState()
   void didUpdateWidget(PregoPresence oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.speaking != oldWidget.speaking) {
-      // Under reduced motion this is only a colour fade, so it eases too.
-      _voice.animateTo(
-        _voiceTarget,
-        duration: widget.speaking ? PregoPresence.speakingEaseIn : PregoPresence.speakingEaseOut,
-        curve: PregoMotion.standardCurve,
-      );
+      // Out of view or under reduced motion it settles at once, drawing no
+      // frames for a change no one sees move.
+      if (motionAllowed) {
+        _voice.animateTo(
+          _voiceTarget,
+          duration: widget.speaking ? PregoPresence.speakingEaseIn : PregoPresence.speakingEaseOut,
+          curve: PregoMotion.standardCurve,
+        );
+      } else {
+        _voice.value = _voiceTarget;
+      }
     }
     if (widget.phase == oldWidget.phase) return;
     if (!motionAllowed) {

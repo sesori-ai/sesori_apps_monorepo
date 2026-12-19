@@ -42,7 +42,7 @@ class const HaloFieldPreview({super.key, required final bool arrived, required f
           transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
           child: settled
               ? const SizedBox.square(dimension: _presenceDiameter)
-              : PregoPresence(phase: arrived ? .arrived : .waiting, diameter: _presenceDiameter),
+              : PregoPresence(phase: arrived ? .arrived : .waiting, diameter: _presenceDiameter, speaking: false),
         ),
       ),
     ],

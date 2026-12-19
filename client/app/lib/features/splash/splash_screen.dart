@@ -127,7 +127,7 @@ class const _Branding({required final double presenceDiameter}) extends Stateles
     final prego = context.prego;
     return Column(
       children: [
-        PregoPresence(phase: .resting, diameter: presenceDiameter),
+        PregoPresence(phase: .resting, diameter: presenceDiameter, speaking: false),
         const SizedBox(height: PregoSpacing.x3l),
         PregoStagger(
           beat: .headline,
