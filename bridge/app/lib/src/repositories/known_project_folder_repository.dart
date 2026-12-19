@@ -26,15 +26,22 @@ class KnownProjectFolderRepository({
   /// How a `.git` file names the folder that holds the git data.
   static const _gitDirPrefix = "gitdir:";
 
+  /// The file in a linked worktree's git data that names the main
+  /// repository's `.git`.
+  static const _commonDirFile = "commondir";
+
   /// macOS's firmlinked view of the data volume, which holds the same folders.
   static const _dataVolume = "/System/Volumes/Data";
 
-  /// [path] with its git state when [safeLocalFolder] lets git read it, and
-  /// by name alone otherwise.
+  /// [path] with its git state when git can read it without a prompt, and
+  /// by name alone otherwise: when [safeLocalFolder] refuses [path], when it
+  /// lies in no repository, or when its repository's git data does not pass
+  /// [_repositoryRoot]'s checks.
   Future<KnownProjectFolder> describe({required String path}) async {
     final safe = safeLocalFolder(path: path);
-    if (safe == null || !_gitDataIsSafe(folder: safe)) return (path: path, uncommittedChanges: null);
-    return (path: path, uncommittedChanges: await _git.hasUncommittedChanges(projectPath: safe));
+    final root = safe == null ? null : _repositoryRoot(folder: safe);
+    if (safe == null || root == null) return (path: path, uncommittedChanges: null);
+    return (path: path, uncommittedChanges: await _git.hasUncommittedChanges(projectPath: safe, repositoryRoot: root));
   }
 
   /// Where [path] really is, links followed, when nothing on the way is
@@ -66,33 +73,66 @@ class KnownProjectFolderRepository({
     return null;
   }
 
-  /// Whether git can read [folder]'s own git data without a prompt. A `.git`
-  /// file (a linked worktree or a submodule) sends git to the folder its
-  /// `gitdir:` line names, which may lie anywhere, so that folder must pass
-  /// [safeLocalFolder] too; one that can't be read or resolved fails. With no
-  /// `.git` at all, git looks in the folders above, which the walk passed.
-  bool _gitDataIsSafe({required String folder}) {
-    final dotGit = safeLocalFolder(path: p.join(folder, ".git"));
-    if (dotGit == null) return false;
-    final type = _api.typeOf(path: dotGit);
-    if (type == FileSystemEntityType.directory || type == FileSystemEntityType.notFound) return true;
-    if (type != FileSystemEntityType.file) return false;
+  /// The top folder of the repository holding [folder], found as git finds
+  /// it, the nearest folder up with a `.git`, when all of its git data can
+  /// be read without a prompt; null when there is none, or when any of it
+  /// is gated or uncertain. A `.git` folder is the git data itself. A `.git`
+  /// file (a linked worktree or a submodule) names the folder holding it on
+  /// its `gitdir:` line, and a linked worktree's `commondir` there names the
+  /// main repository's `.git`; each must pass [safeLocalFolder].
+  String? _repositoryRoot({required String folder}) {
+    for (var current = folder; ; current = p.dirname(current)) {
+      final dotGit = safeLocalFolder(path: p.join(current, ".git"));
+      if (dotGit == null) return null;
+      final type = _api.typeOf(path: dotGit);
+      if (type == FileSystemEntityType.directory) return current;
+      if (type == FileSystemEntityType.file) return _linkedDataIsSafe(dotGit: dotGit) ? current : null;
+      if (type != FileSystemEntityType.notFound) return null;
+      if (p.equals(current, p.dirname(current))) return null;
+    }
+  }
+
+  /// Whether the git data a `.git` file at [dotGit] points to, and the main
+  /// repository's `.git` its `commondir` names, can be read without a prompt.
+  bool _linkedDataIsSafe({required String dotGit}) {
+    final gitDirLine = _line(path: dotGit, prefix: _gitDirPrefix);
+    if (gitDirLine == null) return false;
+    final gitDir = safeLocalFolder(
+      path: _resolve(path: gitDirLine, from: p.dirname(dotGit)),
+    );
+    if (gitDir == null) return false;
+    final commonDirFile = p.join(gitDir, _commonDirFile);
+    final commonDirType = _api.typeOf(path: commonDirFile);
+    if (commonDirType == FileSystemEntityType.notFound) return true;
+    if (commonDirType != FileSystemEntityType.file) return false;
+    final commonDir = _line(path: commonDirFile, prefix: "");
+    return commonDir != null &&
+        safeLocalFolder(
+              path: _resolve(path: commonDir, from: gitDir),
+            ) !=
+            null;
+  }
+
+  /// The rest of the first line of the file [path] that starts with
+  /// [prefix], trimmed; null when there is none or the file can't be read.
+  String? _line({required String path, required String prefix}) {
     final String text;
     try {
-      text = _api.readText(path: dotGit);
+      text = _api.readText(path: path);
     } on FileSystemException catch (error, stackTrace) {
-      Log.w("Could not read $dotGit", error, stackTrace);
-      return false;
+      Log.w("Could not read $path", error, stackTrace);
+      return null;
     }
     final line = text
         .split("\n")
         .map((line) => line.trim())
-        .where((line) => line.startsWith(_gitDirPrefix))
-        .firstOrNull;
-    if (line == null) return false;
-    final gitDir = line.substring(_gitDirPrefix.length).trim();
-    return safeLocalFolder(path: p.isAbsolute(gitDir) ? gitDir : p.join(p.dirname(dotGit), gitDir)) != null;
+        .where((line) => line.isNotEmpty && line.startsWith(prefix));
+    return line.firstOrNull?.substring(prefix.length).trim();
   }
+
+  /// [path] as written in a git file in [from]: absolute, or relative to it.
+  static String _resolve({required String path, required String from}) =>
+      p.normalize(p.isAbsolute(path) ? path : p.join(from, path));
 
   /// Whether [path] lies in a folder macOS gates: Desktop, Documents,
   /// Downloads and Library (iCloud Drive and other apps' data) in the home

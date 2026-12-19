@@ -159,10 +159,18 @@ void main() {
     test("reads porcelain status without optional locks", () async {
       final runner = _RecordingProcessRunner(stdout: " M a.dart\n");
 
-      expect(await api(runner: runner).hasUncommittedChanges(projectPath: "/project"), isTrue);
+      expect(
+        await api(runner: runner).hasUncommittedChanges(projectPath: "/src/app/client", repositoryRoot: "/src/app"),
+        isTrue,
+      );
+      expect(runner.workingDirectory, "/src/app/client");
       expect(runner.arguments, ["status", "--porcelain"]);
-      expect(runner.environment, const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"});
-      expect(await api(runner: _RecordingProcessRunner()).hasUncommittedChanges(projectPath: "/p"), isFalse);
+      // Git looks for its repository no higher than the checked root.
+      expect(runner.environment, const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": "/src"});
+      expect(
+        await api(runner: _RecordingProcessRunner()).hasUncommittedChanges(projectPath: "/p", repositoryRoot: "/p"),
+        isFalse,
+      );
     });
 
     test("is unknown when git fails, times out or cannot start", () async {
@@ -173,7 +181,7 @@ void main() {
         _ThrowingProcessRunner(error: StateError("anything else")),
       ]) {
         expect(
-          await api(runner: runner).hasUncommittedChanges(projectPath: "/project"),
+          await api(runner: runner).hasUncommittedChanges(projectPath: "/project", repositoryRoot: "/project"),
           isNull,
           reason: "$runner",
         );

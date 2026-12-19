@@ -647,6 +647,9 @@ void main() {
         for (final name in ["slow", "broken", "fine"])
           Directory(p.join(root, "code", name))..createSync(recursive: true),
       ].map((folder) => folder.path).toList();
+      for (final folder in [slow, broken, fine]) {
+        Directory(p.join(folder, ".git")).createSync();
+      }
       outsideSessions.folders = [slow, broken, fine];
       knownFolders.real = KnownProjectFolderRepository(
         homePath: p.join(root, "home"),

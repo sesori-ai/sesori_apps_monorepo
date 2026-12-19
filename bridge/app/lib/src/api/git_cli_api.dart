@@ -64,18 +64,19 @@ class GitCliApi({
     throw ProcessException("git", arguments, result.stderr.toString(), result.exitCode);
   }
 
-  /// Whether the work tree at [projectPath] has changes not yet committed;
-  /// null when it is no git work tree, or git fails, times out or can't start.
-  /// Takes no optional lock,
-  /// so it never blocks a git command of the user's.
-  Future<bool?> hasUncommittedChanges({required String projectPath}) async {
+  /// Whether the work tree at [projectPath], in the repository whose top
+  /// folder is [repositoryRoot], has changes not yet committed; null when it
+  /// is no git work tree, or git fails, times out or can't start. Git looks
+  /// for its repository no higher than [repositoryRoot], and takes no optional
+  /// lock, so it never blocks a git command of the user's.
+  Future<bool?> hasUncommittedChanges({required String projectPath, required String repositoryRoot}) async {
     final ProcessResult result;
     try {
       result = await _processRunner.run(
         executable: "git",
         arguments: const ["status", "--porcelain"],
         workingDirectory: projectPath,
-        environment: const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"},
+        environment: {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": p.dirname(repositoryRoot)},
       );
     } on Object catch (error, stackTrace) {
       // A folder that is gone fails to start git, and a slow repository times
