@@ -1,0 +1,162 @@
+import "package:sesori_dart_core/src/cubits/session_detail/local_send_phase.dart";
+import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
+import "package:sesori_dart_core/src/foundation/models/session_interaction_state.dart";
+import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  group("hasUserMessage", () {
+    test("is false for a chat holding only Sesori's notices and replies", () {
+      final state = _state(
+        messages: [
+          _notice(id: "n1"),
+          _reply(id: "a1", partId: "p1", text: "Hello"),
+        ],
+      );
+
+      expect(state.hasUserMessage, isFalse);
+    });
+
+    test("is true once a user message is loaded", () {
+      final state = _state(
+        messages: [
+          _reply(id: "a1", partId: "p1", text: "Hello"),
+          _user(id: "u1"),
+        ],
+      );
+
+      expect(state.hasUserMessage, isTrue);
+    });
+
+    test("counts user messages on pages not loaded yet", () {
+      final state = _state(
+        messages: [_reply(id: "a1", partId: "p1", text: "Hello")],
+        userMessagesBeforeOldest: 2,
+      );
+
+      expect(state.hasUserMessage, isTrue);
+    });
+
+    test("is false when the bridge counts no earlier user messages", () {
+      final state = _state(messages: const [], userMessagesBeforeOldest: 0);
+
+      expect(state.hasUserMessage, isFalse);
+    });
+  });
+
+  group("streamsAssistantText", () {
+    test("is true while busy with reply text streaming in", () {
+      final state = _state(
+        messages: [_reply(id: "a1", partId: "p1", text: "")],
+        status: const SessionStatus.busy(since: null),
+        streamingText: const {"p1": "Claude Code is ready"},
+      );
+
+      expect(state.streamsAssistantText, isTrue);
+    });
+
+    test("is false while busy before any text arrives", () {
+      final state = _state(
+        messages: const [],
+        status: const SessionStatus.busy(since: null),
+        streamingText: const {"p1": ""},
+      );
+
+      expect(state.streamsAssistantText, isFalse);
+    });
+
+    test("is false once idle, whatever is left in the buffer", () {
+      final state = _state(messages: const [], status: const SessionStatus.idle(), streamingText: const {"p1": "Hi"});
+
+      expect(state.streamsAssistantText, isFalse);
+    });
+  });
+}
+
+MessageWithParts _user({required String id}) => MessageWithParts(
+  info: Message.user(
+    id: id,
+    sessionID: "session-1",
+    agent: null,
+    time: null,
+    promptId: null,
+    invocation: null,
+    handoff: null,
+  ),
+  parts: const [],
+);
+
+MessageWithParts _notice({required String id}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "session-1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: MessageSender.sesori,
+    time: null,
+    notice: const SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []),
+  ),
+  parts: const [],
+);
+
+MessageWithParts _reply({required String id, required String partId, required String text}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "session-1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    time: null,
+    notice: null,
+  ),
+  parts: [MessagePart.text(id: partId, sessionID: "session-1", messageID: id, text: text)],
+);
+
+SessionDetailLoaded _state({
+  required List<MessageWithParts> messages,
+  int? userMessagesBeforeOldest,
+  SessionStatus status = const SessionStatus.idle(),
+  Map<String, String> streamingText = const {},
+}) {
+  return SessionDetailLoaded(
+    launchHandoff: null,
+    interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
+    messages: messages,
+    olderMessagesCursor: null,
+    userMessagesBeforeOldest: userMessagesBeforeOldest,
+    promptIndex: null,
+    streamingText: streamingText,
+    sessionStatus: status,
+    pendingQuestions: const [],
+    pendingPermissions: const [],
+    sessionTitle: null,
+    session: testConstSession,
+    pluginId: "opencode",
+    supportsPromptAttachments: false,
+    supportsFileUploads: false,
+    offersSessionMcp: true,
+    sideQuestions: SideQuestionAvailability.unresolved,
+    assistantAgentModel: null,
+    children: const [],
+    childStatuses: const {},
+    isRootSession: false,
+    isArchived: false,
+    queuedMessages: const [],
+    bridgePromptAttachments: const {},
+    localSend: const LocalSendPhase.idle(),
+    availableAgents: const [],
+    availableProviders: const [],
+    availableCommands: const [],
+    selectedAgent: "build",
+    selectedAgentModel: null,
+    promptDefaults: null,
+    fastMode: false,
+    stagedCommand: null,
+    isRefreshing: false,
+    cannotContinueMessage: null,
+    namesCommandInvocations: false,
+  );
+}

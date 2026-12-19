@@ -198,7 +198,7 @@ import 'package:sesori_dart_core/src/repositories/mcp_repository.dart' as _i349;
 import 'package:sesori_dart_core/src/repositories/message_image_repository.dart'
     as _i531;
 import 'package:sesori_dart_core/src/repositories/notification_preferences_repository.dart'
-    as _i458;
+    as _i459;
 import 'package:sesori_dart_core/src/repositories/notification_repository.dart'
     as _i471;
 import 'package:sesori_dart_core/src/repositories/open_sesori_profile_store.dart'
@@ -223,6 +223,8 @@ import 'package:sesori_dart_core/src/repositories/secrets_repository.dart'
     as _i747;
 import 'package:sesori_dart_core/src/repositories/sesori_funnel_store.dart'
     as _i722;
+import 'package:sesori_dart_core/src/repositories/sesori_opening_store.dart'
+    as _i458;
 import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
     as _i108;
 import 'package:sesori_dart_core/src/repositories/session_launch_repository.dart'
@@ -553,6 +555,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i722.SesoriFunnelStore>(
       () => _i722.SesoriFunnelStore(persister: gh<_i903.PersisterRepository>()),
     );
+    gh.lazySingleton<_i458.SesoriOpeningStore>(
+      () =>
+          _i458.SesoriOpeningStore(persister: gh<_i903.PersisterRepository>()),
+    );
     gh.lazySingleton<_i507.InstalledAppBuildRepository>(
       () => _i507.InstalledAppBuildRepository(
         api: gh<_i258.InstalledAppBuildApi>(),
@@ -671,8 +677,8 @@ extension GetItInjectableX on _i174.GetIt {
         preferenceRepository: gh<_i804.ProductAnalyticsPreferenceRepository>(),
       ),
     );
-    gh.lazySingleton<_i458.NotificationPreferencesRepository>(
-      () => _i458.NotificationPreferencesRepository(
+    gh.lazySingleton<_i459.NotificationPreferencesRepository>(
+      () => _i459.NotificationPreferencesRepository(
         api: gh<_i396.NotificationPreferencesApi>(),
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
       ),
@@ -680,7 +686,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i906.NotificationPreferencesService>(
       () => _i906.NotificationPreferencesService(
         authSession: gh<_i442.AuthSession>(),
-        repository: gh<_i458.NotificationPreferencesRepository>(),
+        repository: gh<_i459.NotificationPreferencesRepository>(),
       ),
       dispose: (i) => i.dispose(),
     );

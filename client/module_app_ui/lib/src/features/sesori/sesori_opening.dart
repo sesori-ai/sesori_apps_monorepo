@@ -1,0 +1,264 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "../session_detail/session_detail_opening_scope.dart";
+import "../session_detail/widgets/sesori_notice_card.dart";
+import "../session_detail/widgets/text_part_widget.dart";
+import "../session_detail/widgets/transcript_laid_out_list_view.dart";
+
+/// Sesori's chat with its opening: until the user acts, Sesori's ring sits
+/// centred above its first lines, which arrive one at a time, and the
+/// composer comes last.
+///
+/// [SesoriOpeningCubit] above says whether the chat still opens; a chat that
+/// already holds the user's words never does. The first send ends the
+/// opening for good, and the chat turns into the ordinary transcript.
+class const SesoriOpening({super.key, required final Widget child}) extends StatelessWidget {
+  /// The ring's size while it sits above the lines.
+  static const ringDiameter = 80.0;
+
+  /// The time between two lines that were already there when the opening
+  /// showed, so they still read one at a time.
+  static const lineInterval = PregoMotion.gentle;
+
+  /// How long a line takes to fade in under reduced motion, with no lift.
+  static const reducedFade = Duration(milliseconds: 300);
+
+  @override
+  Widget build(BuildContext context) => SessionDetailOpeningScope(
+    transcriptBuilder: _transcript,
+    composerBuilder: _composer,
+    child: child,
+  );
+}
+
+Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) =>
+    _OpeningTranscript(state: state, transcript: transcript);
+
+Widget _composer({required SessionDetailLoaded state, required Widget composer}) =>
+    _OpeningComposer(state: state, composer: composer);
+
+/// Whether the chat shows its opening now, for the cubit's [opening] state and
+/// the chat's [state]. Until the cubit knows, a chat without the user's words
+/// shows nothing rather than flashing the transcript.
+enum _Presentation() {
+  waiting,
+  opening,
+  transcript;
+
+  static _Presentation of({required SesoriOpeningState opening, required SessionDetailLoaded state}) {
+    if (state.hasUserMessage) return _Presentation.transcript;
+    return switch (opening) {
+      SesoriOpeningState.unknown => _Presentation.waiting,
+      SesoriOpeningState.opening => _Presentation.opening,
+      SesoriOpeningState.done => _Presentation.transcript,
+    };
+  }
+}
+
+class const _OpeningTranscript({required final SessionDetailLoaded state, required final Widget transcript})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final presentation = _Presentation.of(
+      opening: context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state),
+      state: state,
+    );
+    return BlocListener<SessionDetailCubit, SessionDetailState>(
+      // The user's first send ends the opening on this device for good.
+      listenWhen: (previous, current) => switch ((previous, current)) {
+        (SessionDetailLoaded(hasUserMessage: false), SessionDetailLoaded(hasUserMessage: true)) => true,
+        _ => false,
+      },
+      listener: (context, _) => unawaited(context.read<SesoriOpeningCubit>().markDone()),
+      child: AnimatedSwitcher(
+        duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
+        switchInCurve: PregoMotion.standardCurve,
+        switchOutCurve: PregoMotion.exitCurve,
+        child: switch (presentation) {
+          _Presentation.waiting => const SizedBox.expand(key: ValueKey(_Presentation.waiting)),
+          _Presentation.opening => _OpeningView(key: const ValueKey(_Presentation.opening), state: state),
+          _Presentation.transcript => KeyedSubtree(key: const ValueKey(_Presentation.transcript), child: transcript),
+        },
+      ),
+    );
+  }
+}
+
+/// One thing the opening shows under the ring.
+sealed class const _OpeningLine({required final String id});
+
+/// Sesori's harness divider, as the transcript shows it.
+final class const _HarnessLine({required super.id, required final String harnessName}) extends _OpeningLine;
+
+/// A line Sesori wrote, still streaming while [streaming].
+final class const _TextLine({required super.id, required final String text, required final bool streaming})
+    extends _OpeningLine;
+
+/// What the opening shows of [state]: the harness divider and the text of
+/// Sesori's own replies, in order. Its tool calls and other notices wait for
+/// the full transcript once the user acts.
+List<_OpeningLine> _linesOf({required SessionDetailLoaded state}) => [
+  for (final message in state.messages)
+    ...switch (message.info) {
+      MessageAssistant(:final id, notice: SesoriNoticeHarnessSet(:final harnessName)) => [
+        _HarnessLine(id: id, harnessName: harnessName),
+      ],
+      MessageAssistant(sender: MessageSender.agent, notice: null) => [
+        for (final part in message.parts)
+          if (part case MessagePartText(:final id, :final text))
+            if ((state.streamingText[id] ?? text).trim().isNotEmpty)
+              _TextLine(id: id, text: state.streamingText[id] ?? text, streaming: state.streamingText.containsKey(id)),
+      ],
+      MessageAssistant() || MessageUser() || MessageError() => const <_OpeningLine>[],
+    },
+];
+
+class const _OpeningView({super.key, required final SessionDetailLoaded state}) extends StatefulWidget {
+  @override
+  State<_OpeningView> createState() => _OpeningViewState();
+}
+
+class _OpeningViewState() extends State<_OpeningView> {
+  /// The lines already there when the opening showed, which enter one after
+  /// another; a line arriving later enters as it arrives.
+  late final Set<String> _initialIds = {for (final line in _linesOf(state: widget.state)) line.id};
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final lines = _linesOf(state: widget.state);
+    final initialOrder = [
+      for (final line in lines)
+        if (_initialIds.contains(line.id)) line.id,
+    ];
+    return PregoTopBarInsetBuilder(
+      builder: (context, topInset, _) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          PregoSpacing.xl,
+          topInset + PregoSpacing.x3l,
+          PregoSpacing.xl,
+          TranscriptBottomInset.of(context) + PregoSpacing.xl,
+        ),
+        children: [
+          // The ring's glow spreads half its size beyond it, so it keeps that room.
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+            child: Center(
+              child: PregoPresence(phase: PregoPresencePhase.resting, diameter: SesoriOpening.ringDiameter),
+            ),
+          ),
+          for (final line in lines)
+            _PacedLine(
+              key: ValueKey(line.id),
+              delay: switch (initialOrder.indexOf(line.id)) {
+                -1 => Duration.zero,
+                final order => SesoriOpening.lineInterval * order,
+              },
+              child: switch (line) {
+                _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
+                _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fades [child] in after [delay] and lifts it a few pixels into place, in
+/// Halo's gentle entrance; under reduced motion a short fade with no lift.
+/// Taps reach it while it fades.
+class const _PacedLine({super.key, required final Duration delay, required final Widget child}) extends StatefulWidget {
+  @override
+  State<_PacedLine> createState() => _PacedLineState();
+}
+
+class _PacedLineState() extends State<_PacedLine> with SingleTickerProviderStateMixin {
+  late final AnimationController _entrance = AnimationController(vsync: this);
+  Timer? _start;
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_entrance.value > 0 || _start != null) return;
+    _reduced = context.isReducedMotion;
+    _entrance.duration = _reduced ? SesoriOpening.reducedFade : PregoMotion.gentle;
+    _start = Timer(widget.delay, () {
+      if (mounted) _entrance.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _start?.cancel();
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _entrance,
+    child: widget.child,
+    builder: (context, child) {
+      final shown = PregoMotion.emphasizedCurve.transform(_entrance.value);
+      return Opacity(
+        opacity: _reduced ? _entrance.value : shown,
+        alwaysIncludeSemantics: true,
+        child: Transform.translate(offset: Offset(0, _reduced ? 0 : PregoStagger.rise * (1 - shown)), child: child),
+      );
+    },
+  );
+}
+
+/// The composer during the opening: it fades in once Sesori's first turn is
+/// done, so the lines read first. It always takes taps, even before it
+/// shows, and a touch shows it at once, so no tap is ever lost.
+class const _OpeningComposer({required final SessionDetailLoaded state, required final Widget composer})
+    extends StatefulWidget {
+  @override
+  State<_OpeningComposer> createState() => _OpeningComposerState();
+}
+
+class _OpeningComposerState() extends State<_OpeningComposer> {
+  /// Once shown, the composer stays.
+  bool _shown = false;
+
+  bool _shows({required SesoriOpeningState opening}) {
+    if (_shown) return true;
+    if (_Presentation.of(opening: opening, state: widget.state) == _Presentation.transcript) return true;
+    // Sesori's first turn is done: it is idle and has said something.
+    final replied = widget.state.messages.any(
+      (message) => switch (message.info) {
+        MessageAssistant(sender: MessageSender.agent, notice: null) || MessageError() => true,
+        MessageAssistant() || MessageUser() => false,
+      },
+    );
+    return replied && widget.state.shownSessionStatus is SessionStatusIdle;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final opening = context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state);
+    _shown = _shows(opening: opening);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) {
+        if (!_shown) setState(() => _shown = true);
+      },
+      child: AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
+        curve: PregoMotion.standardCurve,
+        child: widget.composer,
+      ),
+    );
+  }
+}

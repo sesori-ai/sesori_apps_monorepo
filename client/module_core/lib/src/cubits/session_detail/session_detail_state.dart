@@ -360,6 +360,22 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
   /// orbit-shaped.
   ModelOrbits? get modelOrbits => _orbits.orbits(providers: availableProviders, selected: selectedAgentModel);
 
+  /// Whether the user's own words are in this chat: a user message loaded or
+  /// before the loaded pages, or a send on its way. Sesori's notices, page
+  /// answers included, arrive as assistant messages and don't count.
+  bool get hasUserMessage =>
+      (userMessagesBeforeOldest ?? 0) > 0 ||
+      messages.any((message) => message.info is MessageUser) ||
+      localSend is! LocalSendIdle ||
+      queuedMessages.isNotEmpty ||
+      awaitingBridgeSubmissions.isNotEmpty ||
+      bridgeQueuedPrompts.isNotEmpty ||
+      launchFollowUps.isNotEmpty;
+
+  /// Whether the session is working and its reply text is streaming in now.
+  bool get streamsAssistantText =>
+      shownSessionStatus is SessionStatusBusy && streamingText.values.any((text) => text.isNotEmpty);
+
   /// The agents the composer's Mode choice offers: none in Sesori's own chat,
   /// which always runs as the harness's default agent, nor until Sesori's
   /// profiles tell whether this is that chat; else every available one.
