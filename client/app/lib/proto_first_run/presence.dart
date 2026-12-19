@@ -35,6 +35,7 @@ class PresenceSignals {
     this.ripple = -1,
     this.tint = const Color(0xFFD97757),
     this.tintAmt = 0,
+    this.calm = 0,
   });
 
   final double ignite;
@@ -49,6 +50,9 @@ class PresenceSignals {
   final double ripple;
   final Color tint;
   final double tintAmt;
+
+  /// 0 for round 4's speaking motion, 1 for the smoother proposal.
+  final double calm;
 }
 
 /// Loads both shaders once.
@@ -142,6 +146,7 @@ class _PresencePainter extends CustomPainter {
     f(s.tint.g);
     f(s.tint.b);
     f(s.tintAmt);
+    f(s.calm);
     canvas.drawRect(
       Offset.zero & size,
       Paint()

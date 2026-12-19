@@ -26,6 +26,7 @@ uniform float uVoice;      // 0..1 per-word speaking envelope
 uniform float uRipple;     // seconds since the last ripple, < 0 for none
 uniform vec3 uTint;        // accent picked up from the chosen AI
 uniform float uTintAmt;    // 0..1
+uniform float uCalm;       // 0 round-4 speaking motion, 1 the smoother proposal
 
 out vec4 fragColor;
 
@@ -162,10 +163,14 @@ vec4 ring(vec2 p, float t) {
   float radius = (0.88 + 0.025 * breath + 0.07 * uFlash + 0.03 * uArrive) * mix(0.6, 1.0, uIgnite);
 
   // Speaking bends the ring into a soft, slowly changing waveform.
-  float wave = uVoice * (0.040 * sin(3.0 * ang + t * 4.1) + 0.026 * sin(5.0 * ang - t * 6.3)
-                         + 0.018 * sin(2.0 * ang + t * 2.7));
+  // The smoother proposal (uCalm 1) keeps the two broad lobes, drops the busy
+  // five-lobe one, halves the depth and turns the shape about 2.5 times slower.
+  float spd = mix(1.0, 0.4, uCalm);
+  float wave = uVoice * mix(1.0, 0.5, uCalm)
+             * (0.040 * sin(3.0 * ang + t * 4.1 * spd) + (1.0 - uCalm) * 0.026 * sin(5.0 * ang - t * 6.3)
+                + 0.018 * sin(2.0 * ang + t * 2.7 * spd));
   float d = r - radius * (1.0 + wave);
-  float w = max(0.030 + 0.012 * uVoice, 1.1 * uPx);
+  float w = max(0.030 + mix(0.012, 0.006, uCalm) * uVoice, 1.1 * uPx);
   float line = smoothstep(w + uPx, w - uPx, abs(d));
 
   // Colour flows around the ring.
@@ -188,9 +193,9 @@ vec4 ring(vec2 p, float t) {
   float avg = mix(1.0, 0.4, uListen * (1.0 - uArrive)) * mix(1.0, mix(0.2, 1.0, uProgress), uProgressOn) * uIgnite;
   float glowLevel = mix(avg, level, exp(-abs(d) * 18.0));
 
-  float outer = exp(-max(d, 0.0) * (9.0 - 3.0 * uVoice)) * smoothstep(-0.02, 0.0, d);
+  float outer = exp(-max(d, 0.0) * (9.0 - mix(3.0, 1.5, uCalm) * uVoice)) * smoothstep(-0.02, 0.0, d);
   float inner = exp(-max(-d, 0.0) * 5.5) * smoothstep(0.02, 0.0, d);
-  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash + 0.6 * uVoice) * glowLevel;
+  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash + mix(0.6, 0.35, uCalm) * uVoice) * glowLevel;
   // A faint inner sky, so the ring holds a space rather than an object.
   float sky = smoothstep(radius, 0.0, r) * 0.07 * uIgnite;
 

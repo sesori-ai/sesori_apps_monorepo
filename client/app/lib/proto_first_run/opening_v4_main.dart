@@ -30,6 +30,9 @@ const _mode = String.fromEnvironment("PROTO_MODE", defaultValue: "live");
 const _forceReduced = bool.fromEnvironment("PROTO_REDUCED");
 const _only = String.fromEnvironment("PROTO_ONLY");
 
+/// "calm" switches the ring to the smoother speaking proposal (round 4 follow-up).
+const _smoothVoice = String.fromEnvironment("PROTO_VOICE") == "calm";
+
 /// The calm opening's beats, in seconds.
 abstract final class _C {
   static const hello = 1.6;
@@ -433,9 +436,19 @@ class _CalmOpening extends StatelessWidget {
     if (reduced) return 0;
     var v = 0.0;
     for (final (text, at) in [(_hello, _C.hello), (_o.found, _C.found), (_o.offer, _C.offer)]) {
-      v = math.max(v, voice(text: text, t: t, start: at, wordsPerSecond: 7));
+      v = math.max(
+        v,
+        _smoothVoice
+            ? calmVoice(text: text, t: t, start: at, wordsPerSecond: 7)
+            : voice(text: text, t: t, start: at, wordsPerSecond: 7),
+      );
     }
-    if (_tappable) v = math.max(v, voice(text: _o.reply, t: t, start: _C.reply));
+    if (_tappable) {
+      v = math.max(
+        v,
+        _smoothVoice ? calmVoice(text: _o.reply, t: t, start: _C.reply) : voice(text: _o.reply, t: t, start: _C.reply),
+      );
+    }
     return 0.7 * v;
   }
 
@@ -472,6 +485,7 @@ class _CalmOpening extends StatelessWidget {
       listen: offline ? 1 : 0,
       flash: reduced ? 0 : success,
       voice: offline ? 0 : _voice(),
+      calm: _smoothVoice ? 1 : 0,
       ripple: !reduced && tapped && t - _C.tap < 1.8 ? t - _C.tap : -1,
     );
 

@@ -87,6 +87,17 @@ double voice({required String text, required double t, required double start, do
   return s * s;
 }
 
+/// The smoother proposal for Sesori's voice while [text] streams: no pulse per
+/// word. The level rises over 0.4 s as the line starts, holds with a slow,
+/// shallow sway (about one swell a second), and settles over 0.7 s after the
+/// last word, like a damped envelope rather than a flicker.
+double calmVoice({required String text, required double t, required double start, double wordsPerSecond = 13}) {
+  final end = start + text.split(" ").length / wordsPerSecond;
+  final level = prog(t, start, 0.4, curve: Curves.easeInOut) * (1 - prog(t, end, 0.7, curve: Curves.easeInOut));
+  if (level <= 0) return 0;
+  return level * (0.85 + 0.15 * math.sin(2 * math.pi * 1.1 * (t - start)));
+}
+
 // ---------------------------------------------------------------- fixtures
 
 enum ProtoTone { plain, warn, good }
