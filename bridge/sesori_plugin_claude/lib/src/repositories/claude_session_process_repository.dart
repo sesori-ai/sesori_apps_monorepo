@@ -455,7 +455,9 @@ final class ClaudeSessionProcessRepository({
     required ClaudePermissionMode? permissionMode,
     required bool fastMode,
   }) async {
-    if (process.appliedModel != model) {
+    // A prompt that names no model keeps the one the process runs; it never
+    // switches back to the CLI's default.
+    if (model != null && process.appliedModel != model) {
       await process.client.sendControlRequest(
         subtype: "set_model",
         params: {"model": model},

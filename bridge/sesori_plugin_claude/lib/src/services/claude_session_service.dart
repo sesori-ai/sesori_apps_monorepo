@@ -737,8 +737,9 @@ final class ClaudeSessionService({
   }) {
     if (mode is _QueuedTurnMode && mode.entry.command != null) return true;
     final applied = _processes.appliedSelection(sessionId: sessionId);
+    // A prompt that names no model keeps the one the process runs.
     return applied != null &&
-        (applied.model != model ||
+        ((model != null && applied.model != model) ||
             applied.effort != effort ||
             applied.permissionMode != permissionMode ||
             applied.fastMode != fastMode);
