@@ -51,9 +51,11 @@ const float VOICE_LINE_SWEEP = 0.35;        // how much the sweep brightens the 
 const float VOICE_OUTER_FALLOFF = 4.5;      // halo falloff outside (9 at rest; lower is wider)
 const float VOICE_INNER_FALLOFF = 3.8;      // halo falloff inside (5.5 at rest)
 const float VOICE_SKY = 0.8;                // inner sky lift
-const float VOICE_LIGHT_GLOW_ALPHA = 0.9;   // light mode's halo opacity while speaking (0.55 at rest)
-const float VOICE_LIGHT_HUE_MIX = 0.45;     // light mode's colour turn, softer than VOICE_HUE_MIX
-const float VOICE_LIGHT_LEAN = 0.6;         // light mode's lean, softer than VOICE_LEAN
+// Light mode speaks more quietly: pigment on paper reads stronger than light on
+// black, so these keep it from ever feeling louder than dark mode.
+const float VOICE_LIGHT_GLOW_ALPHA = 0.65;  // halo opacity while speaking, just above rest (0.55) so it still lifts
+const float VOICE_LIGHT_HUE_MIX = 0.25;     // colour turn, well under VOICE_HUE_MIX
+const float VOICE_LIGHT_LEAN = 0.35;        // lean to cyan and violet, well under VOICE_LEAN
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
