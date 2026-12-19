@@ -126,17 +126,20 @@ def verify_app(*, app: Path, arch: str, log: Path) -> dict:
 
 DMG_CREATE_ATTEMPTS = 3
 DMG_CREATE_RETRY_SECONDS = 15
+# Only this final diagnostic is retried; a busy warning before a different failure is not.
+DMG_CREATE_BUSY = "hdiutil: create failed - Resource busy"
 
 
 def create_dmg(*, volume: Path, dmg: Path, log: Path) -> None:
-    """hdiutil on hosted runners sometimes fails with "Resource busy"; only that failure is retried."""
+    """hdiutil on hosted runners sometimes ends with "Resource busy"; only that final failure is retried."""
     for attempt in range(1, DMG_CREATE_ATTEMPTS + 1):
         try:
             execute(command=["hdiutil", "create", "-volname", "Sesori", "-srcfolder", str(volume),
                              "-format", "UDZO", "-fs", "HFS+", str(dmg)], log=log)
             return
         except subprocess.CalledProcessError as error:
-            if attempt == DMG_CREATE_ATTEMPTS or "Resource busy" not in (error.output or ""):
+            lines = (error.output or "").strip().splitlines()
+            if attempt == DMG_CREATE_ATTEMPTS or not lines or lines[-1].strip() != DMG_CREATE_BUSY:
                 raise
             dmg.unlink(missing_ok=True)
             print(f"hdiutil create: resource busy, retrying ({attempt}/{DMG_CREATE_ATTEMPTS})")

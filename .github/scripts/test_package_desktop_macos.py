@@ -77,6 +77,12 @@ class MacPackagingTests(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
             self.assertEqual(execute.call_count, 1)
+            busy_then_full = subprocess.CalledProcessError(
+                10, ["hdiutil"], output="Resource busy\nhdiutil: create failed - No space left on device")
+            with mock.patch.object(packaging, "execute", side_effect=[busy_then_full, "ok"]) as execute:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
+            self.assertEqual(execute.call_count, 1)
             with mock.patch.object(packaging, "execute", side_effect=[busy] * packaging.DMG_CREATE_ATTEMPTS) as execute:
                 with self.assertRaises(subprocess.CalledProcessError):
                     packaging.create_dmg(volume=root / "v", dmg=root / "S.dmg", log=root / "log")
