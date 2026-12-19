@@ -273,14 +273,29 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      The tasks tools keep the shared schema unchanged.
    - The tool parses `in` into a request-only type in `services/` (for
      example `DutyScheduleRequest`: `in(minutes)` or `at(TaskSchedule)`).
-     `DutyService` resolves it to `TaskSchedule.once` at the next whole
-     minute after now + N, in `time_zone`. `time_zone` defaults to the bridge
-     zone (a `localTimeZone` reader injected as `SessionWakeUpService` has
-     it), else UTC. The service stores the zone it used.
+     `DutyService` computes the target in UTC: the next whole minute after
+     now + N. That instant is stored as `nextDueAt` directly, and is never
+     derived back from the local schedule. The duty's `TaskSchedule.once` is
+     that instant's local minute in `time_zone`, kept for display only.
+     `time_zone` defaults to the bridge zone (a `localTimeZone` reader
+     injected as `SessionWakeUpService` has it), else UTC. The service
+     stores the zone it used.
+
+     This removes the DST refusal for relative creates and edits. For
+     example, in America/New_York on 2026-11-01, 05:50 UTC + 30 min is
+     06:20 UTC, the second 01:20. Going through `_firstDueAt` picked the
+     first 01:20 (05:20 UTC) and refused it as past.
+
+     A later edit that recomputes from the local schedule (turning the duty
+     back on, or changing its zone) can still pick the first of two repeated
+     local times, as an absolute `once` does today. That is rare and
+     existing, so it is accepted.
    - `update_duty` takes `in` too, to move a reminder. With `in`, the
      resolved zone replaces the stored one, and `in` on a script duty turns
      it into a scheduled one without needing `time_zone`, so it never hits
      `incompleteCadence`. Out of range gives `minutesOutOfRange`.
+   - Tests include the New York fall-back case above: it is stored as
+     06:20 UTC and not refused.
    - The `schedule` description lists `in` first and says: for later than a
      week, use `once` with `at`.
    - `command` on `create_duty` and `update_duty`:
@@ -316,11 +331,19 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      database, so one Drift transaction covers both. Then it calls
      `armingUpdated` for each touched session.
 
-     The wake-up timer starts earlier, in `start()`, and may race the pass.
-     That needs no lock: a wake-up the pass already moved sends nothing,
-     because `_claim` (`removeFromSession`/`existsInSession`) fails once the
-     row is gone. A repeating command wake-up already running its command
-     then runs it once more. Accepted.
+     The wake-up timer starts earlier, in `start()`, and its first tick runs
+     before `_recoverSesori`. So `SessionWakeUpService.runDue` skips any
+     wake-up whose root session is a pivot session
+     (`_agents.isPivotSession`) before it advances or claims it. This is a
+     one-line filter at the top of the loop. It means:
+     - an overdue agent one-off can't fire during quiet hours before the
+       pass adopts it;
+     - a due repeat isn't advanced past its occurrence before the pass reads
+       its `nextDueAt`.
+
+     Those rows wait for the pass, which runs on every start, and a failed
+     pass leaves them for the next start. Tests cover a delayed adoption with
+     an overdue agent one-off in quiet hours and a due repeat.
    - `SesoriToolGroupIds.pivot` drops `wakeUps`. `SessionWakeUpService.schedule`
      refuses a call whose root session is a pivot session, with the text in
      Decisions.
@@ -474,6 +497,21 @@ decision changed:
   could chain one-offs a minute apart outside quiet hours. The wake-up `in` floor was also one minute, and
   every duty shows in the Calendar. This is theoretical, so it is accepted
   with no guard.
+- **A pre-run command can run twice across a restart.** `DutyService`
+  runs a duty's command first and moves the duty on only when it fires. A
+  restart while the command runs, or after it ran but before the fire, runs
+  it again for the same occurrence. This is today's behaviour for adopted
+  1.x commands. A migrated wake-up command loses wake-ups' "never twice"
+  rule.
+
+  The fix is not a one-liner. Claiming before the run means:
+  - moving the duty on, or deleting a one-off, before the command runs;
+  - letting `_fire` add the item without its due check.
+
+  That changes `_fire`'s lose-never-duplicate contract. So this is accepted:
+  commands are checks whose result an agent reads, and running one twice
+  after a crash is rare and visible. Step 6 updates the regression doc's
+  "never twice" line for duties.
 - **Stale command folder.** A command's folder is stored when it is set, so
   it can outlive a removed worktree or a moved owner. The command then fails
   visibly in the item's details. Accepted (see Decisions).
