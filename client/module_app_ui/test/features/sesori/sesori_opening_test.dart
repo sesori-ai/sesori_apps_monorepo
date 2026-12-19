@@ -315,6 +315,98 @@ void main() {
     });
   });
 
+  group("speaking", () {
+    bool speaking(WidgetTester tester) => tester.widget<PregoPresence>(find.byType(PregoPresence)).speaking;
+
+    /// Streams [words] into reply a1 of a chat holding [messages] first.
+    Future<void> stream(
+      WidgetTester tester, {
+      required SesoriOpeningCubit opening,
+      required String words,
+      List<MessageWithParts> before = const [],
+    }) async {
+      await showState(
+        tester,
+        opening: opening,
+        state: _state(
+          messages: [
+            ...before,
+            _reply(id: "a1", text: ""),
+          ],
+          streamingText: {"a1-text": words},
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+      // The opening reports after the frame; the host redraws the ring.
+      await tester.pump();
+    }
+
+    testWidgets("the centred ring speaks from the first streamed words until the hold after the last", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+        ),
+      );
+      await tester.pump();
+      expect(speaking(tester), isFalse);
+
+      await stream(tester, opening: opening, words: "Claude Code");
+      expect(speaking(tester), isTrue);
+      // A pause shorter than the hold keeps it speaking.
+      await _pumpFor(tester, milliseconds: 400);
+      await stream(tester, opening: opening, words: "Claude Code and Codex");
+      await _pumpFor(tester, milliseconds: 400);
+      expect(speaking(tester), isTrue);
+
+      await _pumpFor(tester, milliseconds: 150);
+      expect(speaking(tester), isFalse);
+    });
+
+    testWidgets("the docked ring speaks while Sesori streams in the transcript", (tester) async {
+      final before = [_user(id: "u1")];
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            ...before,
+            _reply(id: "a1", text: ""),
+          ],
+        ),
+      );
+      await _pumpFor(tester, milliseconds: 800);
+      expect(tester.getSize(find.byType(PregoPresence)), const Size.square(SesoriRingHost.dockedDiameter));
+      expect(speaking(tester), isFalse);
+
+      await stream(tester, opening: opening, words: "On it", before: before);
+      expect(speaking(tester), isTrue);
+
+      await _pumpFor(tester, milliseconds: 550);
+      expect(speaking(tester), isFalse);
+    });
+
+    testWidgets("words that are not Sesori's own reply never make it speak", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+        ),
+      );
+      await tester.pump();
+      await showState(
+        tester,
+        opening: opening,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+          streamingText: {"other-part": "thinking"},
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+      await tester.pump();
+      expect(speaking(tester), isFalse);
+    });
+  });
+
   group("composer", () {
     testWidgets("waits while Sesori's first turn runs, yet a tap reaches it and shows it", (tester) async {
       var taps = 0;
@@ -570,6 +662,7 @@ SessionDetailLoaded _state({
   SessionStatus status = const SessionStatus.idle(),
   LocalSendPhase localSend = const LocalSendPhase.idle(),
   int? olderMessagesCursor,
+  Map<String, String> streamingText = const {},
 }) => SessionDetailLoaded(
   launchHandoff: null,
   interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
@@ -577,7 +670,7 @@ SessionDetailLoaded _state({
   olderMessagesCursor: olderMessagesCursor,
   userMessagesBeforeOldest: 0,
   promptIndex: null,
-  streamingText: const {},
+  streamingText: streamingText,
   sessionStatus: status,
   pendingQuestions: const [],
   pendingPermissions: const [],

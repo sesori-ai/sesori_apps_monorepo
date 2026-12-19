@@ -18,8 +18,12 @@ enum SesoriRingPlace() {
 }
 
 /// What a chat's opening tells its shell about Sesori's ring: the chat
-/// [sessionId] and where the ring sits.
-final class const SesoriOpeningReport({required final String sessionId, required final SesoriRingPlace place});
+/// [sessionId], where the ring sits, and whether Sesori is [speaking].
+final class const SesoriOpeningReport({
+  required final String sessionId,
+  required final SesoriRingPlace place,
+  required final bool speaking,
+});
 
 typedef SesoriOpeningReporter = void Function({required SesoriOpeningReport report});
 
@@ -120,8 +124,14 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
     return render.localToGlobal(Offset.zero, ancestor: host) & render.size;
   }
 
+  /// Whether Sesori speaks in the chat the shell shows.
+  bool get _speaking => switch (_report) {
+    SesoriOpeningReport(:final sessionId, :final speaking) when sessionId == widget.sessionId => speaking,
+    _ => false,
+  };
+
   Widget _presence({required double diameter}) =>
-      PregoPresence(key: _ringKey, phase: PregoPresencePhase.resting, diameter: diameter);
+      PregoPresence(key: _ringKey, phase: PregoPresencePhase.resting, diameter: diameter, speaking: _speaking);
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +145,7 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
       },
       flying: path != null,
       showsRing: widget.showsRing,
+      speaking: _speaking,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -186,6 +197,7 @@ class const _HostScope({
   required final SesoriRingPlace place,
   required final bool flying,
   required final bool showsRing,
+  required final bool speaking,
   required super.child,
 }) extends InheritedWidget {
   /// The ring's place for [chat], with no ring while it flies or for another chat.
@@ -196,7 +208,8 @@ class const _HostScope({
       sessionId != oldWidget.sessionId ||
       place != oldWidget.place ||
       flying != oldWidget.flying ||
-      showsRing != oldWidget.showsRing;
+      showsRing != oldWidget.showsRing ||
+      speaking != oldWidget.speaking;
 }
 
 /// The opening's centred slot for chat [sessionId]: the ring sits here, in

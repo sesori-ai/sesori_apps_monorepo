@@ -56,7 +56,7 @@ void main() {
 
   Future<void> report(WidgetTester tester, {required SesoriRingPlace place, String sessionId = "ses-1"}) async {
     reporter(
-      report: SesoriOpeningReport(sessionId: sessionId, place: place),
+      report: SesoriOpeningReport(sessionId: sessionId, place: place, speaking: false),
     );
     await tester.pump();
   }

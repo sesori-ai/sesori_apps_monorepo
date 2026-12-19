@@ -7,7 +7,10 @@ import "package:theme_prego/module_prego.dart";
 
 void main() {
   testWidgets("the presence preview shows the ring in both themes", (tester) async {
-    expect(buildPregoPresenceComponent().useCases.single.name, presenceUseCaseName);
+    expect(buildPregoPresenceComponent().useCases.map((useCase) => useCase.name), [
+      presenceUseCaseName,
+      presenceSpeakingUseCaseName,
+    ]);
 
     for (final theme in [pregoCatalogLightTheme, pregoCatalogDarkTheme]) {
       await tester.pumpWidget(
@@ -17,6 +20,18 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(PregoPresence)), const material.Size.square(120));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets("the speaking preview shows the centred and docked rings in both themes", (tester) async {
+    for (final theme in [pregoCatalogLightTheme, pregoCatalogDarkTheme]) {
+      await tester.pumpWidget(
+        material.MaterialApp(theme: theme, home: const PresenceSpeakingPreview(speaking: true)),
+      );
+      final sizes = tester.widgetList<PregoPresence>(find.byType(PregoPresence)).map((ring) => ring.diameter);
+      expect(sizes, [PresenceSpeakingPreview.centredDiameter, PresenceSpeakingPreview.dockedDiameter]);
+      expect(tester.widgetList<PregoPresence>(find.byType(PregoPresence)).every((ring) => ring.speaking), isTrue);
       expect(tester.takeException(), isNull);
     }
   });

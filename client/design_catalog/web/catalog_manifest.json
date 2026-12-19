@@ -256,12 +256,17 @@
       "id": "prego-presence",
       "name": "PregoPresence",
       "source": "client/module_prego/lib/components/presence/prego_presence.dart",
-      "scenarioCount": 1,
+      "scenarioCount": 2,
       "scenarios": [
         {
           "id": "presence-phases",
           "name": "Phases",
           "description": "Sesori's Halo ring at a chosen size: resting breathes, waiting sends a comet round the ring, and switching to arrived flashes and sends one ripple out. Check both themes and reduced motion, which holds a still frame."
+        },
+        {
+          "id": "presence-speaking",
+          "name": "Speaking",
+          "description": "Sesori's ring while it speaks, at the centred size and the header's docked size side by side: the halo widens and a bright sweep travels round it while the colours run from azure through cyan to violet; the line never moves. Toggle Speaking to see it ease in and settle. Under reduced motion only the colours change."
         }
       ]
     },
@@ -288,6 +293,19 @@
           "id": "stagger-paced-entrance",
           "name": "Paced entrance",
           "description": "Halo's screen entrance: the label, the two-tone headline, the body and the action fade up in that order. Replay runs it again. Check both themes and reduced motion, which shows everything in place at once."
+        }
+      ]
+    },
+    {
+      "id": "prego-motion",
+      "name": "PregoMotion",
+      "source": "client/module_prego/lib/motion/prego_motion.dart",
+      "scenarioCount": 1,
+      "scenarios": [
+        {
+          "id": "motion-tokens",
+          "name": "Durations and curves",
+          "description": "PregoMotion's tokens: the four durations, quick to slow, and the emphasized, standard and exit curves, each drawn as its easing over time. Use these instead of raw durations and curves."
         }
       ]
     }

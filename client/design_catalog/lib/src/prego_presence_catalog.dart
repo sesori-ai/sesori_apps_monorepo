@@ -19,6 +19,12 @@ WidgetbookComponent buildPregoPresenceComponent() => WidgetbookComponent(
         diameter: context.knobs.double.slider(label: "Diameter", initialValue: 120, min: 26, max: 240),
       ),
     ),
+    WidgetbookUseCase(
+      name: presenceSpeakingUseCaseName,
+      builder: (context) => PresenceSpeakingPreview(
+        speaking: context.knobs.boolean(label: "Speaking", initialValue: true),
+      ),
+    ),
   ],
 );
 
@@ -30,6 +36,31 @@ class const PresencePreview({super.key, required final PregoPresencePhase phase,
     color: context.prego.colors.bgSurface1,
     child: Center(
       child: PregoPresence(phase: phase, diameter: diameter),
+    ),
+  );
+}
+
+/// Sesori's ring speaking at its two sizes in the app: centred above the
+/// opening's lines, and docked in the header.
+class const PresenceSpeakingPreview({super.key, required final bool speaking}) extends StatelessWidget {
+  /// The ring's size centred above the opening's lines.
+  static const centredDiameter = 80.0;
+
+  /// The ring's size docked in the header.
+  static const dockedDiameter = 26.0;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.prego.colors.bgSurface1,
+    child: Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: PregoSpacing.x4l,
+        children: [
+          for (final diameter in [centredDiameter, dockedDiameter])
+            PregoPresence(phase: PregoPresencePhase.resting, diameter: diameter, speaking: speaking),
+        ],
+      ),
     ),
   );
 }
