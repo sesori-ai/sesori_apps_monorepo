@@ -431,9 +431,18 @@ sealed class FileQuestionPageArguments with _$FileQuestionPageArguments {
     required List<PageSectionArgument> sections,
     @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
     @JsonKey(name: "for_agent") required String? forAgent,
+    required QuestionPageOpeningArgument? opening,
   }) = _FileQuestionPageArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$FileQuestionPageArgumentsFromJson(json);
+}
+
+/// Marks one of the first run's two pages, which the app shows as one-tap
+/// cards in Sesori's chat.
+enum QuestionPageOpeningArgument() {
+  @JsonValue("past_sessions")
+  pastSessions,
+  offer,
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)

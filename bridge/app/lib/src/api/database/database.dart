@@ -84,7 +84,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 58;
+  int get schemaVersion => 59;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -618,6 +618,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretId);
         await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretTodoId);
         await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.secretDenied);
+      },
+      from58To59: (m, schema) async {
+        // No page filed before v59 is one of the first run's one-tap pages.
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.opening);
       },
     ),
     beforeOpen: (details) async {

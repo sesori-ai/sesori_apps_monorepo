@@ -82,33 +82,62 @@ class SesoriSetupService({
       "or not: only your own plain-language summary of facts and preferences. Agents rediscover commands from the "
       "repo itself. Pass this rule to any subagent you use.";
 
+  /// How every first run opens. The app's picker already greeted the user,
+  /// and the app shows the two marked pages as one-tap cards in the chat.
+  static const _opening =
+      "The app has already said hello, so don't greet. Start with one short chat line on what you found: the AI tools "
+      "that can start now (list_harnesses), and the user's project folders by name with only their git state, such "
+      "as unfinished changes. Find the folders through git alone (the git repositories under the user's home "
+      "folder) and open no file in them.\n"
+      "Write everything in this first run in plain words: never say CI, PR, main branch or agent; say “a helper” "
+      "instead of an agent.\n"
+      "The app shows two pages of this first run as one-tap cards in the chat, and you mark each with "
+      "file_question_page's opening argument: the past-sessions question with opening past_sessions, and your first "
+      "offer with opening offer. Pass opening on no other page. Keep each of the two to what its card can show: one "
+      "single-choice question, the choice you suggest first, no intro, no section heading or body, no option "
+      "descriptions and no recommended mark. Put the context in the question's body, at most three short sentences.";
+
+  /// The first offer, filed once the user answered the past-sessions question
+  /// (and after the scan when they chose it), or right after the found line
+  /// when there is no past session to ask about.
+  static const _offer =
+      "file your first offer (opening offer): one concrete thing you can do now, in plain words, built on what you "
+      "found, such as a helper that finishes a folder's unfinished changes. Its first option is that offer, worded as "
+      "the action a tap takes and naming the helper's job, such as “Start a helper that finishes the sign-up form”; "
+      "two or three more options are your other ideas, worded the same way. With no project folder found, the offer "
+      "is “Show me an example”. The user's pick approves exactly what its words say and nothing more. Then follow "
+      "“How you work” in your brief (get_brief).";
+
   /// The opening notice's guidance for a new profile's orchestrator: [_brief]
-  /// and the first run, which asks before it reads any of the past sessions
-  /// in [stores]. The first profile is suggested the scan; a later one,
-  /// [profileName], is suggested a fresh start, and a scan there keeps to
-  /// the sessions whose folder fits its name. With no store, there is
-  /// nothing to offer, so Sesori starts fresh.
+  /// and the first run, which names what Sesori found, asks before it reads
+  /// any of the past sessions in [stores], then makes one offer. The first
+  /// profile is suggested the scan; a later one, [profileName], is suggested
+  /// a fresh start, and a scan there keeps to the sessions whose folder fits
+  /// its name. With no store, there is nothing to ask, so the offer follows
+  /// the found line.
   static String _firstRunGuidance({
     required String profileName,
     required bool isFirstProfile,
     required List<HarnessSessionHistoryStore> stores,
   }) {
-    const startFresh =
-        'follow "How you work" in your brief (get_brief): ask what the user is working on and draft a success '
-        "definition per project.";
     if (stores.isEmpty) {
-      return "$_brief\n\nThis is your first run. No harness on this computer keeps past sessions you can read, so "
-          "$startFresh";
+      return "$_brief\n\n"
+          "This is your first run.\n"
+          "$_opening\n\n"
+          "No harness on this computer keeps past sessions you can read, so there is nothing to ask about them: after "
+          "your line, $_offer";
     }
-    final (suggested, scope, scanned, read) = isFirstProfile
+    final (suggested, other, scope, scanned, read) = isFirstProfile
         ? (
             _learnChoice,
+            _freshChoice,
             "",
             "about the first message of each agent session on this computer from the last 35 days",
             "read about the first user message of each session from the last 35 days",
           )
         : (
             _freshChoice,
+            _learnChoice,
             'This profile, "$profileName", is added beside the user\'s others, so a scan keeps to its work.\n',
             'only the agent sessions on this computer from the last 35 days whose folder fits "$profileName", and '
                 "about the first message of each",
@@ -119,15 +148,15 @@ class SesoriSetupService({
       for (final (:harnessName, :store) in stores) "   - $harnessName: ${store.path} (${store.layout})\n",
     ].join();
     return "$_brief\n\n"
-        "This is your first run. Ask before you read anything: file one question page (file_question_page) with one "
-        'single-choice question, "$_learnChoice" or "$_freshChoice", and suggest "$suggested". Read no past session '
-        "until the user picks the scan.\n"
+        "This is your first run.\n"
+        "$_opening\n\n"
+        "After your line, ask before you read anything: file one question page (file_question_page, opening "
+        'past_sessions) with one single-choice question, "$suggested" or "$other", and suggest "$suggested". Read no '
+        "past session until the user picks the scan.\n"
         "$scope"
-        "Keep the page to what its card in the app can show, so the user answers in one tap: no intro, no section "
-        "heading or body, no option descriptions and no recommended mark. Put the context in the question's body, at "
-        "most three short sentences: say what a scan reads ($scanned), that it stays on this computer, that the model "
+        "In the question's body, say what a scan reads ($scanned), that it stays on this computer, that the model "
         'provider behind your harness sees what you read, as in any session, and that you suggest "$suggested".\n\n'
-        'On "$_freshChoice", $startFresh\n\n'
+        'On "$_freshChoice", $_offer\n\n'
         'On "$_learnChoice":\n'
         "$_untrustedHistoryRule\n"
         "1. Say in one chat line that you are reading past sessions.\n"
@@ -136,8 +165,8 @@ class SesoriSetupService({
         "3. Save a light index as the skill work-index (save_skill, passing its skill_id when you revise it): the "
         "projects with their folders, recurring work and open threads.\n"
         '4. Following "How you work", draft a success definition per main project.\n'
-        "5. File one question page that suggests a team of agents, their duties and the success definitions, and asks "
-        "what is unclear. Create no agent or duty before the user approves.";
+        "5. Then $_offer Once the user has picked, propose the rest of the team, their duties and the success "
+        "definitions on a page of its own, and create none of it before the user approves.";
   }
 
   // One setup or recovery at a time, so two cannot both see a profile without
