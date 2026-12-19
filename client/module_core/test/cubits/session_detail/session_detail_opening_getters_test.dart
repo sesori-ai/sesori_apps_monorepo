@@ -95,6 +95,32 @@ void main() {
       expect(state.hasUserAnswer, isFalse);
     });
   });
+
+  group("agentStreamingText", () {
+    test("holds the words the agent's replies are streaming, by text part", () {
+      final state = _state(
+        messages: [
+          _reply(id: "a1", partId: "p1", text: ""),
+          _reply(id: "a2", partId: "p2", text: "Done"),
+        ],
+        streamingText: const {"p1": "Claude Code is"},
+      );
+
+      expect(state.agentStreamingText, {"p1": "Claude Code is"});
+    });
+
+    test("leaves out streams that are not the agent's reply text", () {
+      final state = _state(
+        messages: [
+          _notice(id: "n1", notice: _answered),
+          _reply(id: "a1", partId: "p1", text: "Hello"),
+        ],
+        streamingText: const {"reasoning-1": "thinking"},
+      );
+
+      expect(state.agentStreamingText, isEmpty);
+    });
+  });
 }
 
 const _answered = SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []);
@@ -154,6 +180,7 @@ SessionDetailLoaded _state({
   int? userMessagesBeforeOldest,
   LocalSendPhase localSend = const LocalSendPhase.idle(),
   List<QueuedSessionSubmission> queuedMessages = const [],
+  Map<String, String> streamingText = const {},
 }) {
   return SessionDetailLoaded(
     launchHandoff: null,
@@ -162,7 +189,7 @@ SessionDetailLoaded _state({
     olderMessagesCursor: null,
     userMessagesBeforeOldest: userMessagesBeforeOldest,
     promptIndex: null,
-    streamingText: const {},
+    streamingText: streamingText,
     sessionStatus: const SessionStatus.idle(),
     pendingQuestions: const [],
     pendingPermissions: const [],

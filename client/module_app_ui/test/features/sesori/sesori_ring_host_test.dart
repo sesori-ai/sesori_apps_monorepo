@@ -54,9 +54,14 @@ void main() {
     ),
   );
 
-  Future<void> report(WidgetTester tester, {required SesoriRingPlace place, String sessionId = "ses-1"}) async {
+  Future<void> report(
+    WidgetTester tester, {
+    required SesoriRingPlace place,
+    String sessionId = "ses-1",
+    bool speaking = false,
+  }) async {
     reporter(
-      report: SesoriOpeningReport(sessionId: sessionId, place: place),
+      report: SesoriOpeningReport(sessionId: sessionId, place: place, speaking: speaking),
     );
     await tester.pump();
   }
@@ -64,6 +69,25 @@ void main() {
   Rect ring(WidgetTester tester) => tester.getRect(find.byType(PregoPresence));
   Rect slot(WidgetTester tester) => tester.getRect(find.byType(SesoriRingSlot));
   Rect dock(WidgetTester tester) => tester.getRect(find.byType(SesoriRingDock));
+
+  testWidgets("the ring speaks as its chat reports, centred and docked", (tester) async {
+    bool speaking() => tester.widget<PregoPresence>(find.byType(PregoPresence)).speaking;
+    await pumpHost(tester);
+    await report(tester, place: SesoriRingPlace.centred, speaking: true);
+    expect(speaking(), isTrue);
+
+    await report(tester, place: SesoriRingPlace.docked, speaking: true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(ring(tester), dock(tester));
+    expect(speaking(), isTrue);
+
+    await report(tester, place: SesoriRingPlace.docked);
+    expect(speaking(), isFalse);
+
+    // Another chat's words never reach this one's ring.
+    await report(tester, place: SesoriRingPlace.docked, sessionId: "ses-2", speaking: true);
+    expect(speaking(), isFalse);
+  });
 
   testWidgets("draws no ring until the chat reports where it sits", (tester) async {
     await pumpHost(tester);

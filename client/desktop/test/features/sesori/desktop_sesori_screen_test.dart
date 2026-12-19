@@ -636,7 +636,7 @@ void main() {
     if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat"))))
         case final reportOpening?) {
       reportOpening(
-        report: const SesoriOpeningReport(sessionId: "orchestrator", place: SesoriRingPlace.docked),
+        report: const SesoriOpeningReport(sessionId: "orchestrator", place: SesoriRingPlace.docked, speaking: false),
       );
     }
     await tester.pump();

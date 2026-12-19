@@ -39,7 +39,11 @@ class TablerThin {
   static const IconData adjustments_cog = IconData(0xF7FF, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData adjustments_dollar = IconData(0xF800, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData adjustments_down = IconData(0xF801, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData adjustments_exclamation = IconData(0xF802, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData adjustments_exclamation = IconData(
+    0xF802,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_heart = IconData(0xF803, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData adjustments_horizontal = IconData(0xEC38, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData adjustments_minus = IconData(0xF804, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -57,7 +61,11 @@ class TablerThin {
   static const IconData affiliate = IconData(0xEDFF, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData air_balloon = IconData(0xF4A6, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData air_conditioning = IconData(0xF3A2, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData air_conditioning_disabled = IconData(0xF542, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData air_conditioning_disabled = IconData(
+    0xF542,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData alarm = IconData(0xEA04, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData alarm_minus = IconData(0xF630, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData alarm_off = IconData(0xF0A9, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -73,10 +81,18 @@ class TablerThin {
   static const IconData alert_square_rounded = IconData(0xF810, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData alert_triangle = IconData(0xEA06, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData alien = IconData(0xEBDE, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_center = IconData(0xF530, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_center = IconData(
+    0xF530,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_bottom_left = IconData(0xF531, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData align_box_bottom_right = IconData(0xF532, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData align_box_center_middle = IconData(0xF79F, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData align_box_center_middle = IconData(
+    0xF79F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_left_bottom = IconData(0xF533, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData align_box_left_middle = IconData(0xF534, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData align_box_left_top = IconData(0xF535, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -173,7 +189,11 @@ class TablerThin {
   static const IconData arrow_down_left_circle = IconData(0xEA12, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_down_rhombus = IconData(0xF61D, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_down_right = IconData(0xEA15, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrow_down_right_circle = IconData(0xEA14, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData arrow_down_right_circle = IconData(
+    0xEA14,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_down_square = IconData(0xED9A, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_down_tail = IconData(0xED9B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_fork = IconData(0xF04A, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -216,10 +236,22 @@ class TablerThin {
   static const IconData arrow_right_rhombus = IconData(0xF61F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_right_square = IconData(0xEDA2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_right_tail = IconData(0xEDA3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_left = IconData(0xF053, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_right = IconData(0xF054, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData arrow_rotary_first_left = IconData(
+    0xF053,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_first_right = IconData(
+    0xF054,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_rotary_last_left = IconData(0xF055, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_last_right = IconData(0xF056, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData arrow_rotary_last_right = IconData(
+    0xF056,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_rotary_left = IconData(0xF057, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_rotary_right = IconData(0xF058, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrow_rotary_straight = IconData(0xF059, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -245,8 +277,16 @@ class TablerThin {
   static const IconData arrows_cross = IconData(0xEFFE, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrows_diagonal = IconData(0xEA27, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrows_diagonal_2 = IconData(0xEA26, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize = IconData(0xEF39, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize_2 = IconData(0xEF38, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData arrows_diagonal_minimize = IconData(
+    0xEF39,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrows_diagonal_minimize_2 = IconData(
+    0xEF38,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_diff = IconData(0xF296, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrows_double_ne_sw = IconData(0xEDDE, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData arrows_double_nw_se = IconData(0xEDDF, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -332,7 +372,11 @@ class TablerThin {
   static const IconData badges_off = IconData(0xF0FC, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData baguette = IconData(0xF3A5, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ball_american_football = IconData(0xEE04, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData ball_american_football_off = IconData(0xF3C3, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData ball_american_football_off = IconData(
+    0xF3C3,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData ball_baseball = IconData(0xEFA0, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ball_basketball = IconData(0xEC28, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ball_bowling = IconData(0xEC29, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -666,7 +710,11 @@ class TablerThin {
   static const IconData brand_mongodb = IconData(0xF613, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData brand_my_oppo = IconData(0xF4D7, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData brand_mysql = IconData(0xF614, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData brand_national_geographic = IconData(0xF603, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData brand_national_geographic = IconData(
+    0xF603,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_nem = IconData(0xF5A1, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData brand_netbeans = IconData(0xEF71, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData brand_netease_music = IconData(0xF604, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -839,7 +887,11 @@ class TablerThin {
   static const IconData building_bank = IconData(0xEBE2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData building_bridge = IconData(0xEA4B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData building_bridge_2 = IconData(0xEA4A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData building_broadcast_tower = IconData(0xF4BE, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData building_broadcast_tower = IconData(
+    0xF4BE,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData building_carousel = IconData(0xED87, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData building_castle = IconData(0xED88, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData building_church = IconData(0xEA4C, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1041,7 +1093,11 @@ class TablerThin {
   static const IconData circle = IconData(0xEA6B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circle_arrow_down = IconData(0xF6F9, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circle_arrow_down_left = IconData(0xF6F6, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_right = IconData(0xF6F8, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData circle_arrow_down_right = IconData(
+    0xF6F8,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_arrow_left = IconData(0xF6FB, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circle_arrow_right = IconData(0xF6FD, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circle_arrow_up = IconData(0xF703, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1117,7 +1173,11 @@ class TablerThin {
   static const IconData circuit_battery = IconData(0xF272, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circuit_bulb = IconData(0xF273, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circuit_capacitor = IconData(0xF275, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData circuit_capacitor_polarized = IconData(0xF274, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData circuit_capacitor_polarized = IconData(
+    0xF274,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_cell = IconData(0xF277, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circuit_cell_plus = IconData(0xF276, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData circuit_changeover = IconData(0xF278, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1281,15 +1341,31 @@ class TablerThin {
   static const IconData copyright = IconData(0xEA7B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData copyright_off = IconData(0xF0DA, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData corner_down_left = IconData(0xEA7C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData corner_down_left_double = IconData(0xEE48, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData corner_down_left_double = IconData(
+    0xEE48,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_down_right = IconData(0xEA7D, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData corner_down_right_double = IconData(0xEE49, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData corner_down_right_double = IconData(
+    0xEE49,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_down = IconData(0xEA7E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData corner_left_down_double = IconData(0xEE4A, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData corner_left_down_double = IconData(
+    0xEE4A,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_up = IconData(0xEA7F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData corner_left_up_double = IconData(0xEE4B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData corner_right_down = IconData(0xEA80, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData corner_right_down_double = IconData(0xEE4C, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData corner_right_down_double = IconData(
+    0xEE4C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_right_up = IconData(0xEA81, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData corner_right_up_double = IconData(0xEE4D, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData corner_up_left = IconData(0xEA82, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1338,13 +1414,33 @@ class TablerThin {
   static const IconData currency_dirham = IconData(0xEE55, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_dogecoin = IconData(0xEF4B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_dollar = IconData(0xEB84, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_dollar_australian = IconData(0xEE56, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData currency_dollar_australian = IconData(
+    0xEE56,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dollar_brunei = IconData(0xF36C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_dollar_canadian = IconData(0xEE57, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_dollar_guyanese = IconData(0xF36D, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData currency_dollar_canadian = IconData(
+    0xEE57,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_guyanese = IconData(
+    0xF36D,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dollar_off = IconData(0xF3DC, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_dollar_singapore = IconData(0xEE58, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_dollar_zimbabwean = IconData(0xF36E, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData currency_dollar_singapore = IconData(
+    0xEE58,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_zimbabwean = IconData(
+    0xF36E,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dong = IconData(0xF36F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_dram = IconData(0xF370, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_ethereum = IconData(0xEE59, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1380,7 +1476,11 @@ class TablerThin {
   static const IconData currency_rubel = IconData(0xEE67, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_rufiyaa = IconData(0xF37A, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_rupee = IconData(0xEBAD, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData currency_rupee_nepalese = IconData(0xF37B, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData currency_rupee_nepalese = IconData(
+    0xF37B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_shekel = IconData(0xEE68, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_solana = IconData(0xF4A1, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData currency_som = IconData(0xF37C, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1419,9 +1519,17 @@ class TablerThin {
   static const IconData device_cctv = IconData(0xEE74, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_cctv_off = IconData(0xF3E3, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_computer_camera = IconData(0xEE76, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_computer_camera_off = IconData(0xEE75, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_computer_camera_off = IconData(
+    0xEE75,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop = IconData(0xEA89, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_desktop_analytics = IconData(0xEE77, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_desktop_analytics = IconData(
+    0xEE77,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_bolt = IconData(0xF85E, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_cancel = IconData(0xF85F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_check = IconData(0xF860, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1429,14 +1537,22 @@ class TablerThin {
   static const IconData device_desktop_cog = IconData(0xF862, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_dollar = IconData(0xF863, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_down = IconData(0xF864, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_desktop_exclamation = IconData(0xF865, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_desktop_exclamation = IconData(
+    0xF865,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_heart = IconData(0xF866, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_minus = IconData(0xF867, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_off = IconData(0xEE78, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_pause = IconData(0xF868, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_pin = IconData(0xF869, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_plus = IconData(0xF86A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_desktop_question = IconData(0xF86B, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_desktop_question = IconData(
+    0xF86B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_search = IconData(0xF86C, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_share = IconData(0xF86D, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_desktop_star = IconData(0xF86E, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1454,7 +1570,11 @@ class TablerThin {
   static const IconData device_imac_cog = IconData(0xF875, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_imac_dollar = IconData(0xF876, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_imac_down = IconData(0xF877, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_imac_exclamation = IconData(0xF878, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_imac_exclamation = IconData(
+    0xF878,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_imac_heart = IconData(0xF879, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_imac_minus = IconData(0xF87A, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_imac_off = IconData(0xF87B, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1475,29 +1595,113 @@ class TablerThin {
   static const IconData device_ipad_cog = IconData(0xF889, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_ipad_dollar = IconData(0xF88A, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_ipad_down = IconData(0xF88B, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_exclamation = IconData(0xF88C, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_ipad_exclamation = IconData(
+    0xF88C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_heart = IconData(0xF88D, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_ipad_horizontal = IconData(0xF647, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_bolt = IconData(0xF88E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cancel = IconData(0xF88F, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_check = IconData(0xF890, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_code = IconData(0xF891, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cog = IconData(0xF892, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_dollar = IconData(0xF893, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_down = IconData(0xF894, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_exclamation = IconData(0xF895, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_heart = IconData(0xF896, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_minus = IconData(0xF897, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_off = IconData(0xF898, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pause = IconData(0xF899, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pin = IconData(0xF89A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_plus = IconData(0xF89B, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_question = IconData(0xF89C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_search = IconData(0xF89D, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_share = IconData(0xF89E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_star = IconData(0xF89F, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_up = IconData(0xF8A0, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_x = IconData(0xF8A1, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_ipad_horizontal_bolt = IconData(
+    0xF88E,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cancel = IconData(
+    0xF88F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_check = IconData(
+    0xF890,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_code = IconData(
+    0xF891,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cog = IconData(
+    0xF892,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_dollar = IconData(
+    0xF893,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_down = IconData(
+    0xF894,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_exclamation = IconData(
+    0xF895,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_heart = IconData(
+    0xF896,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_minus = IconData(
+    0xF897,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_off = IconData(
+    0xF898,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pause = IconData(
+    0xF899,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pin = IconData(
+    0xF89A,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_plus = IconData(
+    0xF89B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_question = IconData(
+    0xF89C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_search = IconData(
+    0xF89D,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_share = IconData(
+    0xF89E,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_star = IconData(
+    0xF89F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_up = IconData(
+    0xF8A0,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_x = IconData(
+    0xF8A1,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_minus = IconData(0xF8A2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_ipad_off = IconData(0xF8A3, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_ipad_pause = IconData(0xF8A4, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1521,7 +1725,11 @@ class TablerThin {
   static const IconData device_mobile_cog = IconData(0xF8B1, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_dollar = IconData(0xF8B2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_down = IconData(0xF8B3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_mobile_exclamation = IconData(0xF8B4, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_mobile_exclamation = IconData(
+    0xF8B4,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_heart = IconData(0xF8B5, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_message = IconData(0xEE79, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_minus = IconData(0xF8B6, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1535,7 +1743,11 @@ class TablerThin {
   static const IconData device_mobile_share = IconData(0xF8BC, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_star = IconData(0xF8BD, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_mobile_up = IconData(0xF8BE, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_mobile_vibration = IconData(0xEB86, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_mobile_vibration = IconData(
+    0xEB86,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_x = IconData(0xF8BF, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_nintendo = IconData(0xF026, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_nintendo_off = IconData(0xF111, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1555,7 +1767,11 @@ class TablerThin {
   static const IconData device_tablet_cog = IconData(0xF8C4, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_tablet_dollar = IconData(0xF8C5, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_tablet_down = IconData(0xF8C6, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_tablet_exclamation = IconData(0xF8C7, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_tablet_exclamation = IconData(
+    0xF8C7,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_heart = IconData(0xF8C8, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_tablet_minus = IconData(0xF8C9, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_tablet_off = IconData(0xF063, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1579,7 +1795,11 @@ class TablerThin {
   static const IconData device_watch_cog = IconData(0xF8D7, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_watch_dollar = IconData(0xF8D8, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_watch_down = IconData(0xF8D9, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData device_watch_exclamation = IconData(0xF8DA, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData device_watch_exclamation = IconData(
+    0xF8DA,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_watch_heart = IconData(0xF8DB, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_watch_minus = IconData(0xF8DC, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData device_watch_off = IconData(0xF065, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1684,7 +1904,11 @@ class TablerThin {
   static const IconData ease_in = IconData(0xF573, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ease_in_control_point = IconData(0xF570, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ease_in_out = IconData(0xF572, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData ease_in_out_control_points = IconData(0xF571, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData ease_in_out_control_points = IconData(
+    0xF571,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData ease_out = IconData(0xF575, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ease_out_control_point = IconData(0xF574, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData edit = IconData(0xEA98, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -1916,7 +2140,11 @@ class TablerThin {
   static const IconData git_fork = IconData(0xEB8F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData git_merge = IconData(0xEAB5, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData git_pull_request = IconData(0xEAB6, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData git_pull_request_closed = IconData(0xEF7F, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData git_pull_request_closed = IconData(
+    0xEF7F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData git_pull_request_draft = IconData(0xEFB7, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData gizmo = IconData(0xF02B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData glass = IconData(0xEAB8, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2108,8 +2336,16 @@ class TablerThin {
   static const IconData info_square = IconData(0xEAC6, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData info_square_rounded = IconData(0xF635, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData inner_shadow_bottom = IconData(0xF520, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_left = IconData(0xF51E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_right = IconData(0xF51F, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData inner_shadow_bottom_left = IconData(
+    0xF51E,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData inner_shadow_bottom_right = IconData(
+    0xF51F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData inner_shadow_left = IconData(0xF521, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData inner_shadow_right = IconData(0xF522, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData inner_shadow_top = IconData(0xF525, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2140,8 +2376,16 @@ class TablerThin {
   static const IconData keyboard_show = IconData(0xEC7F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData keyframe = IconData(0xF576, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData keyframe_align_center = IconData(0xF582, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData keyframe_align_horizontal = IconData(0xF583, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData keyframe_align_vertical = IconData(0xF584, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData keyframe_align_horizontal = IconData(
+    0xF583,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData keyframe_align_vertical = IconData(
+    0xF584,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData keyframes = IconData(0xF585, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ladder = IconData(0xEFE2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData ladder_off = IconData(0xF14C, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2174,14 +2418,30 @@ class TablerThin {
   static const IconData layout_board = IconData(0xEF95, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_board_split = IconData(0xEF94, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_bottombar = IconData(0xEAD3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_collapse = IconData(0xF28B, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_expand = IconData(0xF28C, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData layout_bottombar_collapse = IconData(
+    0xF28B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_bottombar_expand = IconData(
+    0xF28C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_cards = IconData(0xEC13, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_collage = IconData(0xF389, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_columns = IconData(0xEAD4, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_dashboard = IconData(0xF02C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_distribute_horizontal = IconData(0xEAD5, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_distribute_vertical = IconData(0xEAD6, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData layout_distribute_horizontal = IconData(
+    0xEAD5,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_distribute_vertical = IconData(
+    0xEAD6,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_grid = IconData(0xEDBA, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_grid_add = IconData(0xEDB9, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_kanban = IconData(0xEC3F, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2192,11 +2452,27 @@ class TablerThin {
   static const IconData layout_off = IconData(0xF151, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_rows = IconData(0xEAD8, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData layout_sidebar = IconData(0xEADA, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_collapse = IconData(0xF004, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_expand = IconData(0xF005, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData layout_sidebar_left_collapse = IconData(
+    0xF004,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_left_expand = IconData(
+    0xF005,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_sidebar_right = IconData(0xEAD9, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_collapse = IconData(0xF006, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_expand = IconData(0xF007, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData layout_sidebar_right_collapse = IconData(
+    0xF006,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_right_expand = IconData(
+    0xF007,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData leaf = IconData(0xED4F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData leaf_off = IconData(0xF400, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData lego = IconData(0xEADC, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2531,7 +2807,11 @@ class TablerThin {
   static const IconData palette = IconData(0xEB01, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData palette_off = IconData(0xF16E, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData panorama_horizontal = IconData(0xED33, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData panorama_horizontal_off = IconData(0xF417, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData panorama_horizontal_off = IconData(
+    0xF417,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData panorama_vertical = IconData(0xED34, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData panorama_vertical_off = IconData(0xF418, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData paper_bag = IconData(0xF02F, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -2931,8 +3211,16 @@ class TablerThin {
   static const IconData sort_ascending_numbers = IconData(0xEF19, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData sort_descending = IconData(0xEB27, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData sort_descending_2 = IconData(0xEEE3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData sort_descending_letters = IconData(0xEF1A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData sort_descending_numbers = IconData(0xEF1B, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData sort_descending_letters = IconData(
+    0xEF1A,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData sort_descending_numbers = IconData(
+    0xEF1B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData sort_z_a = IconData(0xF550, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData sos = IconData(0xF24A, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData soup = IconData(0xEF2E, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -3027,63 +3315,263 @@ class TablerThin {
   static const IconData square_root_2 = IconData(0xEEF0, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData square_rotated = IconData(0xECDF, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData square_rotated_forbid = IconData(0xF01C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rotated_forbid_2 = IconData(0xF01B, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData square_rotated_forbid_2 = IconData(
+    0xF01B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rotated_off = IconData(0xEEF2, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData square_rounded = IconData(0xF59A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_down = IconData(0xF639, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_left = IconData(0xF63A, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_right = IconData(0xF63B, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_up = IconData(0xF63C, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData square_rounded_arrow_down = IconData(
+    0xF639,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_left = IconData(
+    0xF63A,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_right = IconData(
+    0xF63B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_up = IconData(
+    0xF63C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_check = IconData(0xF63D, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_down = IconData(0xF62B, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_left = IconData(0xF62C, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_right = IconData(0xF62D, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_up = IconData(0xF62E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_down = IconData(0xF64F, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_left = IconData(0xF650, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_right = IconData(0xF651, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_up = IconData(0xF652, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_a = IconData(0xF5AE, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_b = IconData(0xF5AF, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_c = IconData(0xF5B0, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_d = IconData(0xF5B1, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_e = IconData(0xF5B2, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_f = IconData(0xF5B3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_g = IconData(0xF5B4, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_h = IconData(0xF5B5, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_i = IconData(0xF5B6, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_j = IconData(0xF5B7, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_k = IconData(0xF5B8, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_l = IconData(0xF5B9, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_m = IconData(0xF5BA, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_n = IconData(0xF5BB, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_o = IconData(0xF5BC, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_p = IconData(0xF5BD, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_q = IconData(0xF5BE, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_r = IconData(0xF5BF, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_s = IconData(0xF5C0, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_t = IconData(0xF5C1, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_u = IconData(0xF5C2, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_v = IconData(0xF5C3, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_w = IconData(0xF5C4, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_x = IconData(0xF5C5, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_y = IconData(0xF5C6, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_z = IconData(0xF5C7, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData square_rounded_chevron_down = IconData(
+    0xF62B,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_left = IconData(
+    0xF62C,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_right = IconData(
+    0xF62D,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_up = IconData(
+    0xF62E,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_down = IconData(
+    0xF64F,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_left = IconData(
+    0xF650,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_right = IconData(
+    0xF651,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_up = IconData(
+    0xF652,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_a = IconData(
+    0xF5AE,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_b = IconData(
+    0xF5AF,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_c = IconData(
+    0xF5B0,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_d = IconData(
+    0xF5B1,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_e = IconData(
+    0xF5B2,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_f = IconData(
+    0xF5B3,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_g = IconData(
+    0xF5B4,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_h = IconData(
+    0xF5B5,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_i = IconData(
+    0xF5B6,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_j = IconData(
+    0xF5B7,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_k = IconData(
+    0xF5B8,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_l = IconData(
+    0xF5B9,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_m = IconData(
+    0xF5BA,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_n = IconData(
+    0xF5BB,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_o = IconData(
+    0xF5BC,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_p = IconData(
+    0xF5BD,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_q = IconData(
+    0xF5BE,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_r = IconData(
+    0xF5BF,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_s = IconData(
+    0xF5C0,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_t = IconData(
+    0xF5C1,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_u = IconData(
+    0xF5C2,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_v = IconData(
+    0xF5C3,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_w = IconData(
+    0xF5C4,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_x = IconData(
+    0xF5C5,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_y = IconData(
+    0xF5C6,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_z = IconData(
+    0xF5C7,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_minus = IconData(0xF63E, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_0 = IconData(0xF5C8, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_1 = IconData(0xF5C9, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_2 = IconData(0xF5CA, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_3 = IconData(0xF5CB, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_4 = IconData(0xF5CC, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_5 = IconData(0xF5CD, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_6 = IconData(0xF5CE, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_7 = IconData(0xF5CF, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_8 = IconData(0xF5D0, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_9 = IconData(0xF5D1, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData square_rounded_number_0 = IconData(
+    0xF5C8,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_1 = IconData(
+    0xF5C9,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_2 = IconData(
+    0xF5CA,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_3 = IconData(
+    0xF5CB,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_4 = IconData(
+    0xF5CC,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_5 = IconData(
+    0xF5CD,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_6 = IconData(
+    0xF5CE,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_7 = IconData(
+    0xF5CF,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_8 = IconData(
+    0xF5D0,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_9 = IconData(
+    0xF5D1,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_plus = IconData(0xF63F, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData square_rounded_x = IconData(0xF640, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData square_toggle = IconData(0xEEF4, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData square_toggle_horizontal = IconData(0xEEF3, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData square_toggle_horizontal = IconData(
+    0xEEF3,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_x = IconData(0xEB2B, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData squares = IconData(0xEEF6, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData squares_diagonal = IconData(0xEEF5, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -3209,7 +3697,11 @@ class TablerThin {
   static const IconData tilt_shift_off = IconData(0xF1B3, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData timeline = IconData(0xF031, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData timeline_event = IconData(0xF553, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData timeline_event_exclamation = IconData(0xF662, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData timeline_event_exclamation = IconData(
+    0xF662,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData timeline_event_minus = IconData(0xF663, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData timeline_event_plus = IconData(0xF664, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData timeline_event_text = IconData(0xF665, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -3230,7 +3722,11 @@ class TablerThin {
   static const IconData topology_bus = IconData(0xF5D9, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData topology_complex = IconData(0xF5DA, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData topology_full = IconData(0xF5DC, fontFamily: "TablerThin", fontPackage: "theme_prego");
-  static const IconData topology_full_hierarchy = IconData(0xF5DB, fontFamily: "TablerThin", fontPackage: "theme_prego");
+  static const IconData topology_full_hierarchy = IconData(
+    0xF5DB,
+    fontFamily: "TablerThin",
+    fontPackage: "theme_prego",
+  );
   static const IconData topology_ring = IconData(0xF5DF, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData topology_ring_2 = IconData(0xF5DD, fontFamily: "TablerThin", fontPackage: "theme_prego");
   static const IconData topology_ring_3 = IconData(0xF5DE, fontFamily: "TablerThin", fontPackage: "theme_prego");
@@ -3512,9 +4008,17 @@ class TablerLight {
   static const IconData adjustments_cog = IconData(0xF7FF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData adjustments_dollar = IconData(0xF800, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData adjustments_down = IconData(0xF801, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData adjustments_exclamation = IconData(0xF802, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData adjustments_exclamation = IconData(
+    0xF802,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_heart = IconData(0xF803, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData adjustments_horizontal = IconData(0xEC38, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData adjustments_horizontal = IconData(
+    0xEC38,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_minus = IconData(0xF804, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData adjustments_off = IconData(0xF0A8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData adjustments_pause = IconData(0xF805, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3530,7 +4034,11 @@ class TablerLight {
   static const IconData affiliate = IconData(0xEDFF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData air_balloon = IconData(0xF4A6, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData air_conditioning = IconData(0xF3A2, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData air_conditioning_disabled = IconData(0xF542, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData air_conditioning_disabled = IconData(
+    0xF542,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData alarm = IconData(0xEA04, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData alarm_minus = IconData(0xF630, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData alarm_off = IconData(0xF0A9, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3546,15 +4054,35 @@ class TablerLight {
   static const IconData alert_square_rounded = IconData(0xF810, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData alert_triangle = IconData(0xEA06, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData alien = IconData(0xEBDE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_center = IconData(0xF530, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_center = IconData(
+    0xF530,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_bottom_left = IconData(0xF531, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_right = IconData(0xF532, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData align_box_center_middle = IconData(0xF79F, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_right = IconData(
+    0xF532,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_center_middle = IconData(
+    0xF79F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_left_bottom = IconData(0xF533, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData align_box_left_middle = IconData(0xF534, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData align_box_left_top = IconData(0xF535, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData align_box_right_bottom = IconData(0xF536, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData align_box_right_middle = IconData(0xF537, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData align_box_right_bottom = IconData(
+    0xF536,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_right_middle = IconData(
+    0xF537,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_right_top = IconData(0xF538, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData align_box_top_center = IconData(0xF539, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData align_box_top_left = IconData(0xF53A, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3643,10 +4171,18 @@ class TablerLight {
   static const IconData arrow_down_bar = IconData(0xED98, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_down_circle = IconData(0xEA11, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_down_left = IconData(0xEA13, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_down_left_circle = IconData(0xEA12, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrow_down_left_circle = IconData(
+    0xEA12,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_down_rhombus = IconData(0xF61D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_down_right = IconData(0xEA15, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_down_right_circle = IconData(0xEA14, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrow_down_right_circle = IconData(
+    0xEA14,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_down_square = IconData(0xED9A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_down_tail = IconData(0xED9B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_fork = IconData(0xF04A, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3689,17 +4225,41 @@ class TablerLight {
   static const IconData arrow_right_rhombus = IconData(0xF61F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_right_square = IconData(0xEDA2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_right_tail = IconData(0xEDA3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_left = IconData(0xF053, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_right = IconData(0xF054, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_last_left = IconData(0xF055, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_last_right = IconData(0xF056, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrow_rotary_first_left = IconData(
+    0xF053,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_first_right = IconData(
+    0xF054,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_last_left = IconData(
+    0xF055,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_last_right = IconData(
+    0xF056,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_rotary_left = IconData(0xF057, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_rotary_right = IconData(0xF058, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_rotary_straight = IconData(0xF059, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_roundabout_left = IconData(0xF22B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_roundabout_right = IconData(0xF22C, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrow_roundabout_right = IconData(
+    0xF22C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_sharp_turn_left = IconData(0xF05A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrow_sharp_turn_right = IconData(0xF05B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrow_sharp_turn_right = IconData(
+    0xF05B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_up = IconData(0xEA25, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_up_bar = IconData(0xEDA4, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrow_up_circle = IconData(0xEA20, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3718,8 +4278,16 @@ class TablerLight {
   static const IconData arrows_cross = IconData(0xEFFE, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_diagonal = IconData(0xEA27, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_diagonal_2 = IconData(0xEA26, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize = IconData(0xEF39, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize_2 = IconData(0xEF38, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrows_diagonal_minimize = IconData(
+    0xEF39,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrows_diagonal_minimize_2 = IconData(
+    0xEF38,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_diff = IconData(0xF296, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_double_ne_sw = IconData(0xEDDE, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_double_nw_se = IconData(0xEDDF, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3738,7 +4306,11 @@ class TablerLight {
   static const IconData arrows_maximize = IconData(0xEA28, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_minimize = IconData(0xEA29, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_move = IconData(0xF22F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData arrows_move_horizontal = IconData(0xF22D, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData arrows_move_horizontal = IconData(
+    0xF22D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_move_vertical = IconData(0xF22E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_random = IconData(0xF095, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData arrows_right = IconData(0xEDB3, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3804,8 +4376,16 @@ class TablerLight {
   static const IconData badges = IconData(0xEFC3, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData badges_off = IconData(0xF0FC, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData baguette = IconData(0xF3A5, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData ball_american_football = IconData(0xEE04, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData ball_american_football_off = IconData(0xF3C3, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData ball_american_football = IconData(
+    0xEE04,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData ball_american_football_off = IconData(
+    0xF3C3,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData ball_baseball = IconData(0xEFA0, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ball_basketball = IconData(0xEC28, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ball_bowling = IconData(0xEC29, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3942,7 +4522,11 @@ class TablerLight {
   static const IconData box = IconData(0xEA45, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData box_align_bottom = IconData(0xF2A8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData box_align_bottom_left = IconData(0xF2CE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData box_align_bottom_right = IconData(0xF2CF, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData box_align_bottom_right = IconData(
+    0xF2CF,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData box_align_left = IconData(0xF2A9, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData box_align_right = IconData(0xF2AA, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData box_align_top = IconData(0xF2AB, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -3971,7 +4555,11 @@ class TablerLight {
   static const IconData brackets = IconData(0xEBCD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brackets_contain = IconData(0xF1E5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brackets_contain_end = IconData(0xF1E3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData brackets_contain_start = IconData(0xF1E4, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData brackets_contain_start = IconData(
+    0xF1E4,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData brackets_off = IconData(0xF0C0, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData braille = IconData(0xF545, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brain = IconData(0xF59F, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4090,8 +4678,16 @@ class TablerLight {
   static const IconData brand_gmail = IconData(0xEFA2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_golang = IconData(0xF78D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_google = IconData(0xEC1F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData brand_google_analytics = IconData(0xEDCB, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData brand_google_big_query = IconData(0xF612, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData brand_google_analytics = IconData(
+    0xEDCB,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData brand_google_big_query = IconData(
+    0xF612,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_google_drive = IconData(0xEC1E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_google_fit = IconData(0xF297, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_google_home = IconData(0xF601, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4139,7 +4735,11 @@ class TablerLight {
   static const IconData brand_mongodb = IconData(0xF613, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_my_oppo = IconData(0xF4D7, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_mysql = IconData(0xF614, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData brand_national_geographic = IconData(0xF603, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData brand_national_geographic = IconData(
+    0xF603,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_nem = IconData(0xF5A1, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_netbeans = IconData(0xEF71, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData brand_netease_music = IconData(0xF604, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4312,7 +4912,11 @@ class TablerLight {
   static const IconData building_bank = IconData(0xEBE2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData building_bridge = IconData(0xEA4B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData building_bridge_2 = IconData(0xEA4A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData building_broadcast_tower = IconData(0xF4BE, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData building_broadcast_tower = IconData(
+    0xF4BE,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData building_carousel = IconData(0xED87, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData building_castle = IconData(0xED88, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData building_church = IconData(0xEA4C, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4513,8 +5117,16 @@ class TablerLight {
   static const IconData christmas_tree_off = IconData(0xF3D5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circle = IconData(0xEA6B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circle_arrow_down = IconData(0xF6F9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_left = IconData(0xF6F6, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_right = IconData(0xF6F8, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData circle_arrow_down_left = IconData(
+    0xF6F6,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_arrow_down_right = IconData(
+    0xF6F8,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_arrow_left = IconData(0xF6FB, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circle_arrow_right = IconData(0xF6FD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circle_arrow_up = IconData(0xF703, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4590,14 +5202,22 @@ class TablerLight {
   static const IconData circuit_battery = IconData(0xF272, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_bulb = IconData(0xF273, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_capacitor = IconData(0xF275, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData circuit_capacitor_polarized = IconData(0xF274, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData circuit_capacitor_polarized = IconData(
+    0xF274,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_cell = IconData(0xF277, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_cell_plus = IconData(0xF276, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_changeover = IconData(0xF278, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_diode = IconData(0xF27A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_diode_zener = IconData(0xF279, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_ground = IconData(0xF27C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData circuit_ground_digital = IconData(0xF27B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData circuit_ground_digital = IconData(
+    0xF27B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_inductor = IconData(0xF27D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_motor = IconData(0xF27E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData circuit_pushbutton = IconData(0xF27F, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4754,21 +5374,45 @@ class TablerLight {
   static const IconData copyright = IconData(0xEA7B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData copyright_off = IconData(0xF0DA, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData corner_down_left = IconData(0xEA7C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_down_left_double = IconData(0xEE48, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_down_left_double = IconData(
+    0xEE48,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_down_right = IconData(0xEA7D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_down_right_double = IconData(0xEE49, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_down_right_double = IconData(
+    0xEE49,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_down = IconData(0xEA7E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_left_down_double = IconData(0xEE4A, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_left_down_double = IconData(
+    0xEE4A,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_up = IconData(0xEA7F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData corner_left_up_double = IconData(0xEE4B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData corner_right_down = IconData(0xEA80, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_right_down_double = IconData(0xEE4C, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_right_down_double = IconData(
+    0xEE4C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_right_up = IconData(0xEA81, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_right_up_double = IconData(0xEE4D, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_right_up_double = IconData(
+    0xEE4D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_up_left = IconData(0xEA82, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData corner_up_left_double = IconData(0xEE4E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData corner_up_right = IconData(0xEA83, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData corner_up_right_double = IconData(0xEE4F, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData corner_up_right_double = IconData(
+    0xEE4F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData cpu = IconData(0xEF8E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData cpu_2 = IconData(0xF075, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData cpu_off = IconData(0xF108, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4811,13 +5455,37 @@ class TablerLight {
   static const IconData currency_dirham = IconData(0xEE55, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_dogecoin = IconData(0xEF4B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_dollar = IconData(0xEB84, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_australian = IconData(0xEE56, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_brunei = IconData(0xF36C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_canadian = IconData(0xEE57, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_guyanese = IconData(0xF36D, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData currency_dollar_australian = IconData(
+    0xEE56,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_brunei = IconData(
+    0xF36C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_canadian = IconData(
+    0xEE57,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_guyanese = IconData(
+    0xF36D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dollar_off = IconData(0xF3DC, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_singapore = IconData(0xEE58, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_dollar_zimbabwean = IconData(0xF36E, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData currency_dollar_singapore = IconData(
+    0xEE58,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_zimbabwean = IconData(
+    0xF36E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dong = IconData(0xF36F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_dram = IconData(0xF370, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_ethereum = IconData(0xEE59, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4830,7 +5498,11 @@ class TablerLight {
   static const IconData currency_kip = IconData(0xF373, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_krone_czech = IconData(0xEE5C, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_krone_danish = IconData(0xEE5D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_krone_swedish = IconData(0xEE5E, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData currency_krone_swedish = IconData(
+    0xEE5E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_lari = IconData(0xF374, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_leu = IconData(0xEE5F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_lira = IconData(0xEE60, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4853,7 +5525,11 @@ class TablerLight {
   static const IconData currency_rubel = IconData(0xEE67, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_rufiyaa = IconData(0xF37A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_rupee = IconData(0xEBAD, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData currency_rupee_nepalese = IconData(0xF37B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData currency_rupee_nepalese = IconData(
+    0xF37B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_shekel = IconData(0xEE68, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_solana = IconData(0xF4A1, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData currency_som = IconData(0xF37C, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4891,10 +5567,22 @@ class TablerLight {
   static const IconData device_camera_phone = IconData(0xF233, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_cctv = IconData(0xEE74, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_cctv_off = IconData(0xF3E3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_computer_camera = IconData(0xEE76, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_computer_camera_off = IconData(0xEE75, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_computer_camera = IconData(
+    0xEE76,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_computer_camera_off = IconData(
+    0xEE75,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop = IconData(0xEA89, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_desktop_analytics = IconData(0xEE77, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_desktop_analytics = IconData(
+    0xEE77,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_bolt = IconData(0xF85E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_cancel = IconData(0xF85F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_check = IconData(0xF860, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4902,14 +5590,22 @@ class TablerLight {
   static const IconData device_desktop_cog = IconData(0xF862, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_dollar = IconData(0xF863, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_down = IconData(0xF864, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_desktop_exclamation = IconData(0xF865, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_desktop_exclamation = IconData(
+    0xF865,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_heart = IconData(0xF866, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_minus = IconData(0xF867, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_off = IconData(0xEE78, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_pause = IconData(0xF868, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_pin = IconData(0xF869, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_plus = IconData(0xF86A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_desktop_question = IconData(0xF86B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_desktop_question = IconData(
+    0xF86B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_search = IconData(0xF86C, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_share = IconData(0xF86D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_desktop_star = IconData(0xF86E, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4927,7 +5623,11 @@ class TablerLight {
   static const IconData device_imac_cog = IconData(0xF875, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_imac_dollar = IconData(0xF876, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_imac_down = IconData(0xF877, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_imac_exclamation = IconData(0xF878, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_imac_exclamation = IconData(
+    0xF878,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_imac_heart = IconData(0xF879, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_imac_minus = IconData(0xF87A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_imac_off = IconData(0xF87B, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4948,29 +5648,117 @@ class TablerLight {
   static const IconData device_ipad_cog = IconData(0xF889, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_ipad_dollar = IconData(0xF88A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_ipad_down = IconData(0xF88B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_exclamation = IconData(0xF88C, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_ipad_exclamation = IconData(
+    0xF88C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_heart = IconData(0xF88D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal = IconData(0xF647, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_bolt = IconData(0xF88E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cancel = IconData(0xF88F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_check = IconData(0xF890, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_code = IconData(0xF891, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cog = IconData(0xF892, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_dollar = IconData(0xF893, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_down = IconData(0xF894, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_exclamation = IconData(0xF895, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_heart = IconData(0xF896, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_minus = IconData(0xF897, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_off = IconData(0xF898, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pause = IconData(0xF899, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pin = IconData(0xF89A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_plus = IconData(0xF89B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_question = IconData(0xF89C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_search = IconData(0xF89D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_share = IconData(0xF89E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_star = IconData(0xF89F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_up = IconData(0xF8A0, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_x = IconData(0xF8A1, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_ipad_horizontal = IconData(
+    0xF647,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_bolt = IconData(
+    0xF88E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cancel = IconData(
+    0xF88F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_check = IconData(
+    0xF890,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_code = IconData(
+    0xF891,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cog = IconData(
+    0xF892,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_dollar = IconData(
+    0xF893,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_down = IconData(
+    0xF894,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_exclamation = IconData(
+    0xF895,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_heart = IconData(
+    0xF896,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_minus = IconData(
+    0xF897,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_off = IconData(
+    0xF898,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pause = IconData(
+    0xF899,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pin = IconData(
+    0xF89A,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_plus = IconData(
+    0xF89B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_question = IconData(
+    0xF89C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_search = IconData(
+    0xF89D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_share = IconData(
+    0xF89E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_star = IconData(
+    0xF89F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_up = IconData(
+    0xF8A0,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_x = IconData(
+    0xF8A1,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_minus = IconData(0xF8A2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_ipad_off = IconData(0xF8A3, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_ipad_pause = IconData(0xF8A4, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -4988,13 +5776,21 @@ class TablerLight {
   static const IconData device_mobile = IconData(0xEA8A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_bolt = IconData(0xF8AD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_cancel = IconData(0xF8AE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_mobile_charging = IconData(0xF224, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_mobile_charging = IconData(
+    0xF224,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_check = IconData(0xF8AF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_code = IconData(0xF8B0, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_cog = IconData(0xF8B1, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_dollar = IconData(0xF8B2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_down = IconData(0xF8B3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_mobile_exclamation = IconData(0xF8B4, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_mobile_exclamation = IconData(
+    0xF8B4,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_heart = IconData(0xF8B5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_message = IconData(0xEE79, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_minus = IconData(0xF8B6, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5002,13 +5798,21 @@ class TablerLight {
   static const IconData device_mobile_pause = IconData(0xF8B7, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_pin = IconData(0xF8B8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_plus = IconData(0xF8B9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_mobile_question = IconData(0xF8BA, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_mobile_question = IconData(
+    0xF8BA,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_rotated = IconData(0xECDB, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_search = IconData(0xF8BB, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_share = IconData(0xF8BC, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_star = IconData(0xF8BD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_mobile_up = IconData(0xF8BE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_mobile_vibration = IconData(0xEB86, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_mobile_vibration = IconData(
+    0xEB86,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_x = IconData(0xF8BF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_nintendo = IconData(0xF026, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_nintendo_off = IconData(0xF111, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5028,14 +5832,22 @@ class TablerLight {
   static const IconData device_tablet_cog = IconData(0xF8C4, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_dollar = IconData(0xF8C5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_down = IconData(0xF8C6, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_tablet_exclamation = IconData(0xF8C7, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_tablet_exclamation = IconData(
+    0xF8C7,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_heart = IconData(0xF8C8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_minus = IconData(0xF8C9, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_off = IconData(0xF063, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_pause = IconData(0xF8CA, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_pin = IconData(0xF8CB, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_plus = IconData(0xF8CC, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_tablet_question = IconData(0xF8CD, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_tablet_question = IconData(
+    0xF8CD,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_search = IconData(0xF8CE, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_share = IconData(0xF8CF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_tablet_star = IconData(0xF8D0, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5052,7 +5864,11 @@ class TablerLight {
   static const IconData device_watch_cog = IconData(0xF8D7, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_watch_dollar = IconData(0xF8D8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_watch_down = IconData(0xF8D9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData device_watch_exclamation = IconData(0xF8DA, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData device_watch_exclamation = IconData(
+    0xF8DA,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_watch_heart = IconData(0xF8DB, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_watch_minus = IconData(0xF8DC, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData device_watch_off = IconData(0xF065, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5129,7 +5945,11 @@ class TablerLight {
   static const IconData door_exit = IconData(0xEF4D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData door_off = IconData(0xF11B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData dots = IconData(0xEA95, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData dots_circle_horizontal = IconData(0xEA91, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData dots_circle_horizontal = IconData(
+    0xEA91,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData dots_diagonal = IconData(0xEA93, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData dots_diagonal_2 = IconData(0xEA92, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData dots_vertical = IconData(0xEA94, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5157,9 +5977,17 @@ class TablerLight {
   static const IconData ease_in = IconData(0xF573, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ease_in_control_point = IconData(0xF570, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ease_in_out = IconData(0xF572, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData ease_in_out_control_points = IconData(0xF571, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData ease_in_out_control_points = IconData(
+    0xF571,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData ease_out = IconData(0xF575, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData ease_out_control_point = IconData(0xF574, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData ease_out_control_point = IconData(
+    0xF574,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData edit = IconData(0xEA98, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData edit_circle = IconData(0xEE85, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData edit_circle_off = IconData(0xF11D, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5389,8 +6217,16 @@ class TablerLight {
   static const IconData git_fork = IconData(0xEB8F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData git_merge = IconData(0xEAB5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData git_pull_request = IconData(0xEAB6, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData git_pull_request_closed = IconData(0xEF7F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData git_pull_request_draft = IconData(0xEFB7, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData git_pull_request_closed = IconData(
+    0xEF7F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData git_pull_request_draft = IconData(
+    0xEFB7,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData gizmo = IconData(0xF02B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData glass = IconData(0xEAB8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData glass_full = IconData(0xEAB7, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5581,13 +6417,25 @@ class TablerLight {
   static const IconData info_square = IconData(0xEAC6, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData info_square_rounded = IconData(0xF635, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData inner_shadow_bottom = IconData(0xF520, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_left = IconData(0xF51E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_right = IconData(0xF51F, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData inner_shadow_bottom_left = IconData(
+    0xF51E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData inner_shadow_bottom_right = IconData(
+    0xF51F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData inner_shadow_left = IconData(0xF521, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData inner_shadow_right = IconData(0xF522, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData inner_shadow_top = IconData(0xF525, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData inner_shadow_top_left = IconData(0xF523, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData inner_shadow_top_right = IconData(0xF524, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData inner_shadow_top_right = IconData(
+    0xF524,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData input_search = IconData(0xF2A2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ironing_1 = IconData(0xF2F4, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ironing_2 = IconData(0xF2F5, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5613,8 +6461,16 @@ class TablerLight {
   static const IconData keyboard_show = IconData(0xEC7F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData keyframe = IconData(0xF576, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData keyframe_align_center = IconData(0xF582, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData keyframe_align_horizontal = IconData(0xF583, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData keyframe_align_vertical = IconData(0xF584, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData keyframe_align_horizontal = IconData(
+    0xF583,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData keyframe_align_vertical = IconData(
+    0xF584,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData keyframes = IconData(0xF585, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ladder = IconData(0xEFE2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData ladder_off = IconData(0xF14C, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -5647,29 +6503,65 @@ class TablerLight {
   static const IconData layout_board = IconData(0xEF95, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_board_split = IconData(0xEF94, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_bottombar = IconData(0xEAD3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_collapse = IconData(0xF28B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_expand = IconData(0xF28C, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData layout_bottombar_collapse = IconData(
+    0xF28B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_bottombar_expand = IconData(
+    0xF28C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_cards = IconData(0xEC13, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_collage = IconData(0xF389, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_columns = IconData(0xEAD4, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_dashboard = IconData(0xF02C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_distribute_horizontal = IconData(0xEAD5, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_distribute_vertical = IconData(0xEAD6, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData layout_distribute_horizontal = IconData(
+    0xEAD5,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_distribute_vertical = IconData(
+    0xEAD6,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_grid = IconData(0xEDBA, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_grid_add = IconData(0xEDB9, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_kanban = IconData(0xEC3F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_list = IconData(0xEC14, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_navbar = IconData(0xEAD7, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_navbar_collapse = IconData(0xF28D, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData layout_navbar_collapse = IconData(
+    0xF28D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_navbar_expand = IconData(0xF28E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_off = IconData(0xF151, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_rows = IconData(0xEAD8, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData layout_sidebar = IconData(0xEADA, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_collapse = IconData(0xF004, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_expand = IconData(0xF005, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData layout_sidebar_left_collapse = IconData(
+    0xF004,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_left_expand = IconData(
+    0xF005,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_sidebar_right = IconData(0xEAD9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_collapse = IconData(0xF006, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_expand = IconData(0xF007, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData layout_sidebar_right_collapse = IconData(
+    0xF006,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_right_expand = IconData(
+    0xF007,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData leaf = IconData(0xED4F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData leaf_off = IconData(0xF400, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData lego = IconData(0xEADC, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6004,7 +6896,11 @@ class TablerLight {
   static const IconData palette = IconData(0xEB01, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData palette_off = IconData(0xF16E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData panorama_horizontal = IconData(0xED33, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData panorama_horizontal_off = IconData(0xF417, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData panorama_horizontal_off = IconData(
+    0xF417,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData panorama_vertical = IconData(0xED34, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData panorama_vertical_off = IconData(0xF418, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData paper_bag = IconData(0xF02F, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6066,9 +6962,17 @@ class TablerLight {
   static const IconData photo_x = IconData(0xF367, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData physotherapist = IconData(0xEEBE, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData picture_in_picture = IconData(0xED35, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData picture_in_picture_off = IconData(0xED43, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData picture_in_picture_off = IconData(
+    0xED43,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData picture_in_picture_on = IconData(0xED44, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData picture_in_picture_top = IconData(0xEFE4, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData picture_in_picture_top = IconData(
+    0xEFE4,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData pig = IconData(0xEF52, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData pig_money = IconData(0xF38C, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData pig_off = IconData(0xF177, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6142,7 +7046,11 @@ class TablerLight {
   static const IconData premium_rights = IconData(0xEFBD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData prescription = IconData(0xEF99, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData presentation = IconData(0xEB70, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData presentation_analytics = IconData(0xEEC3, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData presentation_analytics = IconData(
+    0xEEC3,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData presentation_off = IconData(0xF183, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData printer = IconData(0xEB0E, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData printer_off = IconData(0xF184, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6231,7 +7139,11 @@ class TablerLight {
   static const IconData rollercoaster_off = IconData(0xF423, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData rosette = IconData(0xF599, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData rosette_discount = IconData(0xEE7C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData rosette_discount_check = IconData(0xF1F8, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData rosette_discount_check = IconData(
+    0xF1F8,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData rosette_discount_off = IconData(0xF3E6, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData rosette_number_0 = IconData(0xF58F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData rosette_number_1 = IconData(0xF590, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6400,12 +7312,28 @@ class TablerLight {
   static const IconData sort_a_z = IconData(0xF54F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData sort_ascending = IconData(0xEB26, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData sort_ascending_2 = IconData(0xEEE2, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData sort_ascending_letters = IconData(0xEF18, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData sort_ascending_numbers = IconData(0xEF19, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData sort_ascending_letters = IconData(
+    0xEF18,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData sort_ascending_numbers = IconData(
+    0xEF19,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData sort_descending = IconData(0xEB27, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData sort_descending_2 = IconData(0xEEE3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData sort_descending_letters = IconData(0xEF1A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData sort_descending_numbers = IconData(0xEF1B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData sort_descending_letters = IconData(
+    0xEF1A,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData sort_descending_numbers = IconData(
+    0xEF1B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData sort_z_a = IconData(0xF550, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData sos = IconData(0xF24A, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData soup = IconData(0xEF2E, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6500,63 +7428,263 @@ class TablerLight {
   static const IconData square_root_2 = IconData(0xEEF0, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData square_rotated = IconData(0xECDF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData square_rotated_forbid = IconData(0xF01C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rotated_forbid_2 = IconData(0xF01B, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData square_rotated_forbid_2 = IconData(
+    0xF01B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rotated_off = IconData(0xEEF2, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData square_rounded = IconData(0xF59A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_down = IconData(0xF639, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_left = IconData(0xF63A, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_right = IconData(0xF63B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_up = IconData(0xF63C, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData square_rounded_arrow_down = IconData(
+    0xF639,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_left = IconData(
+    0xF63A,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_right = IconData(
+    0xF63B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_up = IconData(
+    0xF63C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_check = IconData(0xF63D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_down = IconData(0xF62B, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_left = IconData(0xF62C, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_right = IconData(0xF62D, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_up = IconData(0xF62E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_down = IconData(0xF64F, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_left = IconData(0xF650, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_right = IconData(0xF651, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_up = IconData(0xF652, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_a = IconData(0xF5AE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_b = IconData(0xF5AF, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_c = IconData(0xF5B0, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_d = IconData(0xF5B1, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_e = IconData(0xF5B2, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_f = IconData(0xF5B3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_g = IconData(0xF5B4, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_h = IconData(0xF5B5, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_i = IconData(0xF5B6, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_j = IconData(0xF5B7, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_k = IconData(0xF5B8, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_l = IconData(0xF5B9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_m = IconData(0xF5BA, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_n = IconData(0xF5BB, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_o = IconData(0xF5BC, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_p = IconData(0xF5BD, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_q = IconData(0xF5BE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_r = IconData(0xF5BF, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_s = IconData(0xF5C0, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_t = IconData(0xF5C1, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_u = IconData(0xF5C2, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_v = IconData(0xF5C3, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_w = IconData(0xF5C4, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_x = IconData(0xF5C5, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_y = IconData(0xF5C6, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_z = IconData(0xF5C7, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData square_rounded_chevron_down = IconData(
+    0xF62B,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_left = IconData(
+    0xF62C,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_right = IconData(
+    0xF62D,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_up = IconData(
+    0xF62E,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_down = IconData(
+    0xF64F,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_left = IconData(
+    0xF650,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_right = IconData(
+    0xF651,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_up = IconData(
+    0xF652,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_a = IconData(
+    0xF5AE,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_b = IconData(
+    0xF5AF,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_c = IconData(
+    0xF5B0,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_d = IconData(
+    0xF5B1,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_e = IconData(
+    0xF5B2,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_f = IconData(
+    0xF5B3,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_g = IconData(
+    0xF5B4,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_h = IconData(
+    0xF5B5,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_i = IconData(
+    0xF5B6,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_j = IconData(
+    0xF5B7,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_k = IconData(
+    0xF5B8,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_l = IconData(
+    0xF5B9,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_m = IconData(
+    0xF5BA,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_n = IconData(
+    0xF5BB,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_o = IconData(
+    0xF5BC,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_p = IconData(
+    0xF5BD,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_q = IconData(
+    0xF5BE,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_r = IconData(
+    0xF5BF,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_s = IconData(
+    0xF5C0,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_t = IconData(
+    0xF5C1,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_u = IconData(
+    0xF5C2,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_v = IconData(
+    0xF5C3,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_w = IconData(
+    0xF5C4,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_x = IconData(
+    0xF5C5,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_y = IconData(
+    0xF5C6,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_z = IconData(
+    0xF5C7,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_minus = IconData(0xF63E, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_0 = IconData(0xF5C8, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_1 = IconData(0xF5C9, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_2 = IconData(0xF5CA, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_3 = IconData(0xF5CB, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_4 = IconData(0xF5CC, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_5 = IconData(0xF5CD, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_6 = IconData(0xF5CE, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_7 = IconData(0xF5CF, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_8 = IconData(0xF5D0, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_9 = IconData(0xF5D1, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData square_rounded_number_0 = IconData(
+    0xF5C8,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_1 = IconData(
+    0xF5C9,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_2 = IconData(
+    0xF5CA,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_3 = IconData(
+    0xF5CB,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_4 = IconData(
+    0xF5CC,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_5 = IconData(
+    0xF5CD,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_6 = IconData(
+    0xF5CE,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_7 = IconData(
+    0xF5CF,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_8 = IconData(
+    0xF5D0,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_9 = IconData(
+    0xF5D1,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_plus = IconData(0xF63F, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData square_rounded_x = IconData(0xF640, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData square_toggle = IconData(0xEEF4, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData square_toggle_horizontal = IconData(0xEEF3, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData square_toggle_horizontal = IconData(
+    0xEEF3,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_x = IconData(0xEB2B, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData squares = IconData(0xEEF6, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData squares_diagonal = IconData(0xEEF5, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6638,7 +7766,11 @@ class TablerLight {
   static const IconData telescope_off = IconData(0xF1AE, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData temperature = IconData(0xEB38, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData temperature_celsius = IconData(0xEB36, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData temperature_fahrenheit = IconData(0xEB37, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData temperature_fahrenheit = IconData(
+    0xEB37,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData temperature_minus = IconData(0xEBED, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData temperature_off = IconData(0xF1AF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData temperature_plus = IconData(0xEBEE, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6682,7 +7814,11 @@ class TablerLight {
   static const IconData tilt_shift_off = IconData(0xF1B3, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData timeline = IconData(0xF031, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData timeline_event = IconData(0xF553, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData timeline_event_exclamation = IconData(0xF662, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData timeline_event_exclamation = IconData(
+    0xF662,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData timeline_event_minus = IconData(0xF663, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData timeline_event_plus = IconData(0xF664, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData timeline_event_text = IconData(0xF665, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6703,7 +7839,11 @@ class TablerLight {
   static const IconData topology_bus = IconData(0xF5D9, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData topology_complex = IconData(0xF5DA, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData topology_full = IconData(0xF5DC, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData topology_full_hierarchy = IconData(0xF5DB, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData topology_full_hierarchy = IconData(
+    0xF5DB,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData topology_ring = IconData(0xF5DF, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData topology_ring_2 = IconData(0xF5DD, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData topology_ring_3 = IconData(0xF5DE, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6748,7 +7888,11 @@ class TablerLight {
   static const IconData triangle = IconData(0xEB44, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData triangle_inverted = IconData(0xF01D, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData triangle_off = IconData(0xEF02, fontFamily: "TablerLight", fontPackage: "theme_prego");
-  static const IconData triangle_square_circle = IconData(0xECE8, fontFamily: "TablerLight", fontPackage: "theme_prego");
+  static const IconData triangle_square_circle = IconData(
+    0xECE8,
+    fontFamily: "TablerLight",
+    fontPackage: "theme_prego",
+  );
   static const IconData triangles = IconData(0xF0A5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData trident = IconData(0xECC5, fontFamily: "TablerLight", fontPackage: "theme_prego");
   static const IconData trolley = IconData(0xF4CC, fontFamily: "TablerLight", fontPackage: "theme_prego");
@@ -6985,15 +8129,27 @@ class TablerRegular {
   static const IconData adjustments_cog = IconData(0xF7FF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_dollar = IconData(0xF800, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_down = IconData(0xF801, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData adjustments_exclamation = IconData(0xF802, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData adjustments_exclamation = IconData(
+    0xF802,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_heart = IconData(0xF803, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData adjustments_horizontal = IconData(0xEC38, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData adjustments_horizontal = IconData(
+    0xEC38,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_minus = IconData(0xF804, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_off = IconData(0xF0A8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_pause = IconData(0xF805, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_pin = IconData(0xF806, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_plus = IconData(0xF807, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData adjustments_question = IconData(0xF808, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData adjustments_question = IconData(
+    0xF808,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData adjustments_search = IconData(0xF809, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_share = IconData(0xF80A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData adjustments_star = IconData(0xF80B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7003,7 +8159,11 @@ class TablerRegular {
   static const IconData affiliate = IconData(0xEDFF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData air_balloon = IconData(0xF4A6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData air_conditioning = IconData(0xF3A2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData air_conditioning_disabled = IconData(0xF542, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData air_conditioning_disabled = IconData(
+    0xF542,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData alarm = IconData(0xEA04, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData alarm_minus = IconData(0xF630, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData alarm_off = IconData(0xF0A9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7016,20 +8176,60 @@ class TablerRegular {
   static const IconData alert_octagon = IconData(0xECC6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData alert_small = IconData(0xF80F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData alert_square = IconData(0xF811, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData alert_square_rounded = IconData(0xF810, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData alert_square_rounded = IconData(
+    0xF810,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData alert_triangle = IconData(0xEA06, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData alien = IconData(0xEBDE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_center = IconData(0xF530, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_left = IconData(0xF531, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_right = IconData(0xF532, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_center_middle = IconData(0xF79F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_left_bottom = IconData(0xF533, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_left_middle = IconData(0xF534, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_center = IconData(
+    0xF530,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_bottom_left = IconData(
+    0xF531,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_bottom_right = IconData(
+    0xF532,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_center_middle = IconData(
+    0xF79F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_left_bottom = IconData(
+    0xF533,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_left_middle = IconData(
+    0xF534,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_left_top = IconData(0xF535, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_right_bottom = IconData(0xF536, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_right_middle = IconData(0xF537, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData align_box_right_bottom = IconData(
+    0xF536,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_right_middle = IconData(
+    0xF537,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_right_top = IconData(0xF538, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData align_box_top_center = IconData(0xF539, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData align_box_top_center = IconData(
+    0xF539,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_top_left = IconData(0xF53A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData align_box_top_right = IconData(0xF53B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData align_center = IconData(0xEA07, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7072,9 +8272,17 @@ class TablerRegular {
   static const IconData armchair_2 = IconData(0xEFE7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData armchair_2_off = IconData(0xF3BD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData armchair_off = IconData(0xF3BE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_autofit_content = IconData(0xEF31, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_autofit_content = IconData(
+    0xEF31,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_autofit_down = IconData(0xEF32, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_autofit_height = IconData(0xEF33, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_autofit_height = IconData(
+    0xEF33,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_autofit_left = IconData(0xEF34, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_autofit_right = IconData(0xEF35, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_autofit_up = IconData(0xEF36, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7099,13 +8307,29 @@ class TablerRegular {
   static const IconData arrow_bear_right_2 = IconData(0xF046, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_big_down = IconData(0xEDDA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_big_down_line = IconData(0xEFE8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_big_down_lines = IconData(0xEFE9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_big_down_lines = IconData(
+    0xEFE9,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_big_left = IconData(0xEDDB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_big_left_line = IconData(0xEFEA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_big_left_lines = IconData(0xEFEB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_big_left_lines = IconData(
+    0xEFEB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_big_right = IconData(0xEDDC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_big_right_line = IconData(0xEFEC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_big_right_lines = IconData(0xEFED, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_big_right_line = IconData(
+    0xEFEC,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_big_right_lines = IconData(
+    0xEFED,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_big_up = IconData(0xEDDD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_big_up_line = IconData(0xEFEE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_big_up_lines = IconData(0xEFEF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7116,10 +8340,18 @@ class TablerRegular {
   static const IconData arrow_down_bar = IconData(0xED98, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_down_circle = IconData(0xEA11, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_down_left = IconData(0xEA13, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_down_left_circle = IconData(0xEA12, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_down_left_circle = IconData(
+    0xEA12,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_down_rhombus = IconData(0xF61D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_down_right = IconData(0xEA15, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_down_right_circle = IconData(0xEA14, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_down_right_circle = IconData(
+    0xEA14,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_down_square = IconData(0xED9A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_down_tail = IconData(0xED9B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_fork = IconData(0xF04A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7162,37 +8394,97 @@ class TablerRegular {
   static const IconData arrow_right_rhombus = IconData(0xF61F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_right_square = IconData(0xEDA2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_right_tail = IconData(0xEDA3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_left = IconData(0xF053, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_first_right = IconData(0xF054, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_last_left = IconData(0xF055, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_last_right = IconData(0xF056, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_rotary_first_left = IconData(
+    0xF053,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_first_right = IconData(
+    0xF054,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_last_left = IconData(
+    0xF055,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_rotary_last_right = IconData(
+    0xF056,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_rotary_left = IconData(0xF057, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_rotary_right = IconData(0xF058, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_rotary_straight = IconData(0xF059, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_roundabout_left = IconData(0xF22B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_roundabout_right = IconData(0xF22C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_sharp_turn_left = IconData(0xF05A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_sharp_turn_right = IconData(0xF05B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_rotary_straight = IconData(
+    0xF059,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_roundabout_left = IconData(
+    0xF22B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_roundabout_right = IconData(
+    0xF22C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_sharp_turn_left = IconData(
+    0xF05A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrow_sharp_turn_right = IconData(
+    0xF05B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_up = IconData(0xEA25, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_up_bar = IconData(0xEDA4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_up_circle = IconData(0xEA20, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_up_left = IconData(0xEA22, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_up_left_circle = IconData(0xEA21, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_up_left_circle = IconData(
+    0xEA21,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_up_rhombus = IconData(0xF620, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_up_right = IconData(0xEA24, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_up_right_circle = IconData(0xEA23, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_up_right_circle = IconData(
+    0xEA23,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_up_square = IconData(0xEDA6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_up_tail = IconData(0xEDA7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_wave_left_down = IconData(0xEDA8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_wave_left_down = IconData(
+    0xEDA8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_wave_left_up = IconData(0xEDA9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrow_wave_right_down = IconData(0xEDAA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrow_wave_right_down = IconData(
+    0xEDAA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrow_wave_right_up = IconData(0xEDAB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrow_zig_zag = IconData(0xF4A7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_cross = IconData(0xEFFE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_diagonal = IconData(0xEA27, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_diagonal_2 = IconData(0xEA26, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize = IconData(0xEF39, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrows_diagonal_minimize_2 = IconData(0xEF38, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrows_diagonal_minimize = IconData(
+    0xEF39,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrows_diagonal_minimize_2 = IconData(
+    0xEF38,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_diff = IconData(0xF296, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_double_ne_sw = IconData(0xEDDE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_double_nw_se = IconData(0xEDDF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7211,8 +8503,16 @@ class TablerRegular {
   static const IconData arrows_maximize = IconData(0xEA28, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_minimize = IconData(0xEA29, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_move = IconData(0xF22F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrows_move_horizontal = IconData(0xF22D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrows_move_vertical = IconData(0xF22E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrows_move_horizontal = IconData(
+    0xF22D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData arrows_move_vertical = IconData(
+    0xF22E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_random = IconData(0xF095, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_right = IconData(0xEDB3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_right_down = IconData(0xEE01, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7222,7 +8522,11 @@ class TablerRegular {
   static const IconData arrows_sort = IconData(0xEB5A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_split = IconData(0xEDB5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_split_2 = IconData(0xEDB4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData arrows_transfer_down = IconData(0xF2CC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData arrows_transfer_down = IconData(
+    0xF2CC,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData arrows_transfer_up = IconData(0xF2CD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_up = IconData(0xEDB7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData arrows_up_down = IconData(0xEDB6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7247,7 +8551,11 @@ class TablerRegular {
   static const IconData atom_off = IconData(0xF0F9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData augmented_reality = IconData(0xF023, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData augmented_reality_2 = IconData(0xF37E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData augmented_reality_off = IconData(0xF3C1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData augmented_reality_off = IconData(
+    0xF3C1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData auth_2fa = IconData(0xECA0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData award = IconData(0xEA2C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData award_off = IconData(0xF0FA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7277,8 +8585,16 @@ class TablerRegular {
   static const IconData badges = IconData(0xEFC3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData badges_off = IconData(0xF0FC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData baguette = IconData(0xF3A5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData ball_american_football = IconData(0xEE04, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData ball_american_football_off = IconData(0xF3C3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData ball_american_football = IconData(
+    0xEE04,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData ball_american_football_off = IconData(
+    0xF3C3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData ball_baseball = IconData(0xEFA0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ball_basketball = IconData(0xEC28, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ball_bowling = IconData(0xEC29, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7414,8 +8730,16 @@ class TablerRegular {
   static const IconData bowl = IconData(0xF4FA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData box = IconData(0xEA45, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData box_align_bottom = IconData(0xF2A8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData box_align_bottom_left = IconData(0xF2CE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData box_align_bottom_right = IconData(0xF2CF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData box_align_bottom_left = IconData(
+    0xF2CE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData box_align_bottom_right = IconData(
+    0xF2CF,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData box_align_left = IconData(0xF2A9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData box_align_right = IconData(0xF2AA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData box_align_top = IconData(0xF2AB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7443,8 +8767,16 @@ class TablerRegular {
   static const IconData braces_off = IconData(0xF0BF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brackets = IconData(0xEBCD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brackets_contain = IconData(0xF1E5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brackets_contain_end = IconData(0xF1E3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brackets_contain_start = IconData(0xF1E4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brackets_contain_end = IconData(
+    0xF1E3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData brackets_contain_start = IconData(
+    0xF1E4,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brackets_off = IconData(0xF0C0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData braille = IconData(0xF545, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brain = IconData(0xF59F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7492,7 +8824,11 @@ class TablerRegular {
   static const IconData brand_c_sharp = IconData(0xF003, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_cake = IconData(0xF7A3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_cakephp = IconData(0xF7AF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_campaignmonitor = IconData(0xF328, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_campaignmonitor = IconData(
+    0xF328,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_carbon = IconData(0xF348, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_cashapp = IconData(0xF391, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_chrome = IconData(0xEC18, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7502,7 +8838,11 @@ class TablerRegular {
   static const IconData brand_codesandbox = IconData(0xED6A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_cohost = IconData(0xF5D5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_coinbase = IconData(0xF209, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_comedy_central = IconData(0xF217, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_comedy_central = IconData(
+    0xF217,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_coreos = IconData(0xF5FD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_couchdb = IconData(0xF60F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_couchsurfing = IconData(0xF392, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7558,20 +8898,36 @@ class TablerRegular {
   static const IconData brand_gatsby = IconData(0xF396, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_git = IconData(0xEF6F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_github = IconData(0xEC1C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_github_copilot = IconData(0xF4A8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_github_copilot = IconData(
+    0xF4A8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_gitlab = IconData(0xEC1D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_gmail = IconData(0xEFA2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_golang = IconData(0xF78D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google = IconData(0xEC1F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_google_analytics = IconData(0xEDCB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_google_big_query = IconData(0xF612, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_google_analytics = IconData(
+    0xEDCB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData brand_google_big_query = IconData(
+    0xF612,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_google_drive = IconData(0xEC1E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google_fit = IconData(0xF297, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google_home = IconData(0xF601, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google_one = IconData(0xF232, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google_photos = IconData(0xF20C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_google_play = IconData(0xED25, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_google_podcasts = IconData(0xF656, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_google_podcasts = IconData(
+    0xF656,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_grammarly = IconData(0xF32B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_graphql = IconData(0xF32C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_gravatar = IconData(0xEDCC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7612,7 +8968,11 @@ class TablerRegular {
   static const IconData brand_mongodb = IconData(0xF613, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_my_oppo = IconData(0xF4D7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_mysql = IconData(0xF614, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData brand_national_geographic = IconData(0xF603, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData brand_national_geographic = IconData(
+    0xF603,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData brand_nem = IconData(0xF5A1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_netbeans = IconData(0xEF71, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData brand_netease_music = IconData(0xF604, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7785,7 +9145,11 @@ class TablerRegular {
   static const IconData building_bank = IconData(0xEBE2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_bridge = IconData(0xEA4B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_bridge_2 = IconData(0xEA4A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData building_broadcast_tower = IconData(0xF4BE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData building_broadcast_tower = IconData(
+    0xF4BE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData building_carousel = IconData(0xED87, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_castle = IconData(0xED88, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_church = IconData(0xEA4C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7805,7 +9169,11 @@ class TablerRegular {
   static const IconData building_store = IconData(0xEA4E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_tunnel = IconData(0xF5A6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData building_warehouse = IconData(0xEBE3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData building_wind_turbine = IconData(0xF4C0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData building_wind_turbine = IconData(
+    0xF4C0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData bulb = IconData(0xEA51, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData bulb_off = IconData(0xEA50, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData bulldozer = IconData(0xEE1D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7830,7 +9198,11 @@ class TablerRegular {
   static const IconData calendar_down = IconData(0xF828, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData calendar_due = IconData(0xF621, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData calendar_event = IconData(0xEA52, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData calendar_exclamation = IconData(0xF829, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData calendar_exclamation = IconData(
+    0xF829,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData calendar_heart = IconData(0xF82A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData calendar_minus = IconData(0xEBB9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData calendar_off = IconData(0xEE1F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7924,7 +9296,11 @@ class TablerRegular {
   static const IconData chart_area = IconData(0xEA58, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData chart_area_line = IconData(0xEA57, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData chart_arrows = IconData(0xEE2A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData chart_arrows_vertical = IconData(0xEE29, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData chart_arrows_vertical = IconData(
+    0xEE29,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData chart_bar = IconData(0xEA59, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData chart_bar_off = IconData(0xF3D2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData chart_bubble = IconData(0xEC75, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -7986,13 +9362,29 @@ class TablerRegular {
   static const IconData christmas_tree_off = IconData(0xF3D5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle = IconData(0xEA6B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_arrow_down = IconData(0xF6F9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_left = IconData(0xF6F6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_right = IconData(0xF6F8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_arrow_down_left = IconData(
+    0xF6F6,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_arrow_down_right = IconData(
+    0xF6F8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_arrow_left = IconData(0xF6FB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_arrow_right = IconData(0xF6FD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_arrow_up = IconData(0xF703, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_arrow_up_left = IconData(0xF700, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_arrow_up_right = IconData(0xF702, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_arrow_up_left = IconData(
+    0xF700,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_arrow_up_right = IconData(
+    0xF702,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_caret_down = IconData(0xF4A9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_caret_left = IconData(0xF4AA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_caret_right = IconData(0xF4AB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8000,18 +9392,38 @@ class TablerRegular {
   static const IconData circle_check = IconData(0xEA67, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_chevron_down = IconData(0xF622, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_chevron_left = IconData(0xF623, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_chevron_right = IconData(0xF624, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_chevron_right = IconData(
+    0xF624,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_chevron_up = IconData(0xF625, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_chevrons_down = IconData(0xF642, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_chevrons_left = IconData(0xF643, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_chevrons_right = IconData(0xF644, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_chevrons_down = IconData(
+    0xF642,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_chevrons_left = IconData(
+    0xF643,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_chevrons_right = IconData(
+    0xF644,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_chevrons_up = IconData(0xF645, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_dashed = IconData(0xED27, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_dot = IconData(0xEFB1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_dotted = IconData(0xED28, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_half = IconData(0xEE3F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_half_2 = IconData(0xEFF3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_half_vertical = IconData(0xEE3E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_half_vertical = IconData(
+    0xEE3E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_key = IconData(0xF633, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_letter_a = IconData(0xF441, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_letter_b = IconData(0xF442, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8053,7 +9465,11 @@ class TablerRegular {
   static const IconData circle_off = IconData(0xEE40, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_plus = IconData(0xEA69, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_rectangle = IconData(0xF010, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circle_rectangle_off = IconData(0xF0CD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circle_rectangle_off = IconData(
+    0xF0CD,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_square = IconData(0xECE4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_triangle = IconData(0xF011, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circle_x = IconData(0xEA6A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8063,19 +9479,31 @@ class TablerRegular {
   static const IconData circuit_battery = IconData(0xF272, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_bulb = IconData(0xF273, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_capacitor = IconData(0xF275, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circuit_capacitor_polarized = IconData(0xF274, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circuit_capacitor_polarized = IconData(
+    0xF274,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_cell = IconData(0xF277, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_cell_plus = IconData(0xF276, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_changeover = IconData(0xF278, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_diode = IconData(0xF27A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_diode_zener = IconData(0xF279, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_ground = IconData(0xF27C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circuit_ground_digital = IconData(0xF27B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circuit_ground_digital = IconData(
+    0xF27B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_inductor = IconData(0xF27D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_motor = IconData(0xF27E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_pushbutton = IconData(0xF27F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_resistor = IconData(0xF280, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData circuit_switch_closed = IconData(0xF281, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData circuit_switch_closed = IconData(
+    0xF281,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData circuit_switch_open = IconData(0xF282, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData circuit_voltmeter = IconData(0xF283, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData clear_all = IconData(0xEE41, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8089,7 +9517,11 @@ class TablerRegular {
   static const IconData clipboard_list = IconData(0xEA6D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData clipboard_off = IconData(0xF0CE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData clipboard_text = IconData(0xF089, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData clipboard_typography = IconData(0xF34F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData clipboard_typography = IconData(
+    0xF34F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData clipboard_x = IconData(0xEA6E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData clock = IconData(0xEA70, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData clock_2 = IconData(0xF099, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8139,7 +9571,11 @@ class TablerRegular {
   static const IconData cloud_code = IconData(0xF84E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cloud_cog = IconData(0xF84F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cloud_computing = IconData(0xF1D0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData cloud_data_connection = IconData(0xF1D1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData cloud_data_connection = IconData(
+    0xF1D1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData cloud_dollar = IconData(0xF850, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cloud_down = IconData(0xF851, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cloud_download = IconData(0xEA71, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8227,21 +9663,53 @@ class TablerRegular {
   static const IconData copyright = IconData(0xEA7B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData copyright_off = IconData(0xF0DA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData corner_down_left = IconData(0xEA7C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_down_left_double = IconData(0xEE48, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_down_left_double = IconData(
+    0xEE48,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_down_right = IconData(0xEA7D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_down_right_double = IconData(0xEE49, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_down_right_double = IconData(
+    0xEE49,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_down = IconData(0xEA7E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_left_down_double = IconData(0xEE4A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_left_down_double = IconData(
+    0xEE4A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_left_up = IconData(0xEA7F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_left_up_double = IconData(0xEE4B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_left_up_double = IconData(
+    0xEE4B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_right_down = IconData(0xEA80, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_right_down_double = IconData(0xEE4C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_right_down_double = IconData(
+    0xEE4C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_right_up = IconData(0xEA81, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_right_up_double = IconData(0xEE4D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_right_up_double = IconData(
+    0xEE4D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_up_left = IconData(0xEA82, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_up_left_double = IconData(0xEE4E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_up_left_double = IconData(
+    0xEE4E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData corner_up_right = IconData(0xEA83, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData corner_up_right_double = IconData(0xEE4F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData corner_up_right_double = IconData(
+    0xEE4F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData cpu = IconData(0xEF8E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cpu_2 = IconData(0xF075, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cpu_off = IconData(0xF108, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8250,9 +9718,17 @@ class TablerRegular {
   static const IconData creative_commons = IconData(0xEFB3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData creative_commons_by = IconData(0xF21F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData creative_commons_nc = IconData(0xF220, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData creative_commons_off = IconData(0xF10A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData creative_commons_off = IconData(
+    0xF10A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData creative_commons_sa = IconData(0xF222, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData creative_commons_zero = IconData(0xF223, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData creative_commons_zero = IconData(
+    0xF223,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData credit_card = IconData(0xEA84, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData credit_card_off = IconData(0xED11, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cricket = IconData(0xF09A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8284,13 +9760,37 @@ class TablerRegular {
   static const IconData currency_dirham = IconData(0xEE55, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_dogecoin = IconData(0xEF4B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_dollar = IconData(0xEB84, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_australian = IconData(0xEE56, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_brunei = IconData(0xF36C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_canadian = IconData(0xEE57, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_guyanese = IconData(0xF36D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData currency_dollar_australian = IconData(
+    0xEE56,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_brunei = IconData(
+    0xF36C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_canadian = IconData(
+    0xEE57,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_guyanese = IconData(
+    0xF36D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dollar_off = IconData(0xF3DC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_singapore = IconData(0xEE58, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_dollar_zimbabwean = IconData(0xF36E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData currency_dollar_singapore = IconData(
+    0xEE58,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_dollar_zimbabwean = IconData(
+    0xF36E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_dong = IconData(0xF36F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_dram = IconData(0xF370, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_ethereum = IconData(0xEE59, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8301,9 +9801,21 @@ class TablerRegular {
   static const IconData currency_guarani = IconData(0xF371, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_hryvnia = IconData(0xF372, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_kip = IconData(0xF373, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_krone_czech = IconData(0xEE5C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_krone_danish = IconData(0xEE5D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_krone_swedish = IconData(0xEE5E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData currency_krone_czech = IconData(
+    0xEE5C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_krone_danish = IconData(
+    0xEE5D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData currency_krone_swedish = IconData(
+    0xEE5E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_lari = IconData(0xF374, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_leu = IconData(0xEE5F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_lira = IconData(0xEE60, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8326,7 +9838,11 @@ class TablerRegular {
   static const IconData currency_rubel = IconData(0xEE67, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_rufiyaa = IconData(0xF37A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_rupee = IconData(0xEBAD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData currency_rupee_nepalese = IconData(0xF37B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData currency_rupee_nepalese = IconData(
+    0xF37B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData currency_shekel = IconData(0xEE68, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_solana = IconData(0xF4A1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_som = IconData(0xF37C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8339,7 +9855,11 @@ class TablerRegular {
   static const IconData currency_yuan = IconData(0xF29A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData currency_zloty = IconData(0xEE6C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData current_location = IconData(0xECEF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData current_location_off = IconData(0xF10E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData current_location_off = IconData(
+    0xF10E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData cursor_off = IconData(0xF10F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cursor_text = IconData(0xEE6D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData cut = IconData(0xEA86, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8364,34 +9884,90 @@ class TablerRegular {
   static const IconData device_camera_phone = IconData(0xF233, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_cctv = IconData(0xEE74, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_cctv_off = IconData(0xF3E3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_computer_camera = IconData(0xEE76, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_computer_camera_off = IconData(0xEE75, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_computer_camera = IconData(
+    0xEE76,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_computer_camera_off = IconData(
+    0xEE75,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop = IconData(0xEA89, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_analytics = IconData(0xEE77, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_analytics = IconData(
+    0xEE77,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_bolt = IconData(0xF85E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_cancel = IconData(0xF85F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_check = IconData(0xF860, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_cancel = IconData(
+    0xF85F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_desktop_check = IconData(
+    0xF860,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_code = IconData(0xF861, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_desktop_cog = IconData(0xF862, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_dollar = IconData(0xF863, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_dollar = IconData(
+    0xF863,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_down = IconData(0xF864, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_exclamation = IconData(0xF865, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_heart = IconData(0xF866, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_minus = IconData(0xF867, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_exclamation = IconData(
+    0xF865,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_desktop_heart = IconData(
+    0xF866,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_desktop_minus = IconData(
+    0xF867,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_off = IconData(0xEE78, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_pause = IconData(0xF868, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_pause = IconData(
+    0xF868,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_pin = IconData(0xF869, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_desktop_plus = IconData(0xF86A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_question = IconData(0xF86B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_search = IconData(0xF86C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_desktop_share = IconData(0xF86D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_desktop_question = IconData(
+    0xF86B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_desktop_search = IconData(
+    0xF86C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_desktop_share = IconData(
+    0xF86D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_desktop_star = IconData(0xF86E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_desktop_up = IconData(0xF86F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_desktop_x = IconData(0xF870, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_floppy = IconData(0xEB62, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_gamepad = IconData(0xEB63, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_gamepad_2 = IconData(0xF1D2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_heart_monitor = IconData(0xF060, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_heart_monitor = IconData(
+    0xF060,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_imac = IconData(0xF7A7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_bolt = IconData(0xF871, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_cancel = IconData(0xF872, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8400,14 +9976,22 @@ class TablerRegular {
   static const IconData device_imac_cog = IconData(0xF875, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_dollar = IconData(0xF876, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_down = IconData(0xF877, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_imac_exclamation = IconData(0xF878, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_imac_exclamation = IconData(
+    0xF878,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_imac_heart = IconData(0xF879, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_minus = IconData(0xF87A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_off = IconData(0xF87B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_pause = IconData(0xF87C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_pin = IconData(0xF87D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_plus = IconData(0xF87E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_imac_question = IconData(0xF87F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_imac_question = IconData(
+    0xF87F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_imac_search = IconData(0xF880, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_share = IconData(0xF881, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_imac_star = IconData(0xF882, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8421,67 +10005,199 @@ class TablerRegular {
   static const IconData device_ipad_cog = IconData(0xF889, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_dollar = IconData(0xF88A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_down = IconData(0xF88B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_exclamation = IconData(0xF88C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_ipad_exclamation = IconData(
+    0xF88C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_heart = IconData(0xF88D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal = IconData(0xF647, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_bolt = IconData(0xF88E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cancel = IconData(0xF88F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_check = IconData(0xF890, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_code = IconData(0xF891, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_cog = IconData(0xF892, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_dollar = IconData(0xF893, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_down = IconData(0xF894, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_exclamation = IconData(0xF895, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_heart = IconData(0xF896, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_minus = IconData(0xF897, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_off = IconData(0xF898, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pause = IconData(0xF899, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_pin = IconData(0xF89A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_plus = IconData(0xF89B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_question = IconData(0xF89C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_search = IconData(0xF89D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_share = IconData(0xF89E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_star = IconData(0xF89F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_up = IconData(0xF8A0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_horizontal_x = IconData(0xF8A1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_ipad_horizontal = IconData(
+    0xF647,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_bolt = IconData(
+    0xF88E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cancel = IconData(
+    0xF88F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_check = IconData(
+    0xF890,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_code = IconData(
+    0xF891,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_cog = IconData(
+    0xF892,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_dollar = IconData(
+    0xF893,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_down = IconData(
+    0xF894,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_exclamation = IconData(
+    0xF895,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_heart = IconData(
+    0xF896,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_minus = IconData(
+    0xF897,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_off = IconData(
+    0xF898,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pause = IconData(
+    0xF899,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_pin = IconData(
+    0xF89A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_plus = IconData(
+    0xF89B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_question = IconData(
+    0xF89C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_search = IconData(
+    0xF89D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_share = IconData(
+    0xF89E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_star = IconData(
+    0xF89F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_up = IconData(
+    0xF8A0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_ipad_horizontal_x = IconData(
+    0xF8A1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_minus = IconData(0xF8A2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_off = IconData(0xF8A3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_pause = IconData(0xF8A4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_pin = IconData(0xF8A5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_plus = IconData(0xF8A6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_ipad_question = IconData(0xF8A7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_ipad_question = IconData(
+    0xF8A7,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_ipad_search = IconData(0xF8A8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_share = IconData(0xF8A9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_star = IconData(0xF8AA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_up = IconData(0xF8AB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_ipad_x = IconData(0xF8AC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_landline_phone = IconData(0xF649, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_landline_phone = IconData(
+    0xF649,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_laptop = IconData(0xEB64, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_laptop_off = IconData(0xF061, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile = IconData(0xEA8A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_bolt = IconData(0xF8AD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_cancel = IconData(0xF8AE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_charging = IconData(0xF224, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_cancel = IconData(
+    0xF8AE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_mobile_charging = IconData(
+    0xF224,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_check = IconData(0xF8AF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_code = IconData(0xF8B0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_cog = IconData(0xF8B1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_dollar = IconData(0xF8B2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_dollar = IconData(
+    0xF8B2,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_down = IconData(0xF8B3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_exclamation = IconData(0xF8B4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_exclamation = IconData(
+    0xF8B4,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_heart = IconData(0xF8B5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_message = IconData(0xEE79, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_message = IconData(
+    0xEE79,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_minus = IconData(0xF8B6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_off = IconData(0xF062, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_pause = IconData(0xF8B7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_pin = IconData(0xF8B8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_plus = IconData(0xF8B9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_question = IconData(0xF8BA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_rotated = IconData(0xECDB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_search = IconData(0xF8BB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_question = IconData(
+    0xF8BA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_mobile_rotated = IconData(
+    0xECDB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_mobile_search = IconData(
+    0xF8BB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_share = IconData(0xF8BC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_star = IconData(0xF8BD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_mobile_up = IconData(0xF8BE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_mobile_vibration = IconData(0xEB86, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_mobile_vibration = IconData(
+    0xEB86,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_mobile_x = IconData(0xF8BF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_nintendo = IconData(0xF026, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_nintendo_off = IconData(0xF111, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8495,21 +10211,41 @@ class TablerRegular {
   static const IconData device_speaker_off = IconData(0xF112, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet = IconData(0xEA8C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_bolt = IconData(0xF8C0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_tablet_cancel = IconData(0xF8C1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_tablet_cancel = IconData(
+    0xF8C1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_check = IconData(0xF8C2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_code = IconData(0xF8C3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_cog = IconData(0xF8C4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_tablet_dollar = IconData(0xF8C5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_tablet_dollar = IconData(
+    0xF8C5,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_down = IconData(0xF8C6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_tablet_exclamation = IconData(0xF8C7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_tablet_exclamation = IconData(
+    0xF8C7,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_heart = IconData(0xF8C8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_minus = IconData(0xF8C9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_off = IconData(0xF063, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_pause = IconData(0xF8CA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_pin = IconData(0xF8CB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_plus = IconData(0xF8CC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_tablet_question = IconData(0xF8CD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_tablet_search = IconData(0xF8CE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_tablet_question = IconData(
+    0xF8CD,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData device_tablet_search = IconData(
+    0xF8CE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_tablet_share = IconData(0xF8CF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_star = IconData(0xF8D0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_tablet_up = IconData(0xF8D1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8525,19 +10261,31 @@ class TablerRegular {
   static const IconData device_watch_cog = IconData(0xF8D7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_dollar = IconData(0xF8D8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_down = IconData(0xF8D9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_watch_exclamation = IconData(0xF8DA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_watch_exclamation = IconData(
+    0xF8DA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_watch_heart = IconData(0xF8DB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_minus = IconData(0xF8DC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_off = IconData(0xF065, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_pause = IconData(0xF8DD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_pin = IconData(0xF8DE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_plus = IconData(0xF8DF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_watch_question = IconData(0xF8E0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_watch_question = IconData(
+    0xF8E0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_watch_search = IconData(0xF8E1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_share = IconData(0xF8E2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_star = IconData(0xF8E3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_stats = IconData(0xEF7D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData device_watch_stats_2 = IconData(0xEF7C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData device_watch_stats_2 = IconData(
+    0xEF7C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData device_watch_up = IconData(0xF8E4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData device_watch_x = IconData(0xF8E5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData devices = IconData(0xEB87, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8577,7 +10325,11 @@ class TablerRegular {
   static const IconData dice_6 = IconData(0xF090, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData dimensions = IconData(0xEE7B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData direction = IconData(0xEBFB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData direction_horizontal = IconData(0xEBFA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData direction_horizontal = IconData(
+    0xEBFA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData direction_sign = IconData(0xF1F7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData direction_sign_off = IconData(0xF3E5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData directions = IconData(0xEA8E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8602,7 +10354,11 @@ class TablerRegular {
   static const IconData door_exit = IconData(0xEF4D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData door_off = IconData(0xF11B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData dots = IconData(0xEA95, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData dots_circle_horizontal = IconData(0xEA91, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData dots_circle_horizontal = IconData(
+    0xEA91,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData dots_diagonal = IconData(0xEA93, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData dots_diagonal_2 = IconData(0xEA92, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData dots_vertical = IconData(0xEA94, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8628,11 +10384,23 @@ class TablerRegular {
   static const IconData ear = IconData(0xEBCE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ear_off = IconData(0xEE84, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ease_in = IconData(0xF573, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData ease_in_control_point = IconData(0xF570, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData ease_in_control_point = IconData(
+    0xF570,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData ease_in_out = IconData(0xF572, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData ease_in_out_control_points = IconData(0xF571, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData ease_in_out_control_points = IconData(
+    0xF571,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData ease_out = IconData(0xF575, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData ease_out_control_point = IconData(0xF574, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData ease_out_control_point = IconData(
+    0xF574,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData edit = IconData(0xEA98, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData edit_circle = IconData(0xEE85, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData edit_circle_off = IconData(0xF11D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8661,7 +10429,11 @@ class TablerRegular {
   static const IconData exchange_off = IconData(0xF123, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData exclamation_circle = IconData(0xF634, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData exclamation_mark = IconData(0xEFB4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData exclamation_mark_off = IconData(0xF124, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData exclamation_mark_off = IconData(
+    0xF124,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData explicit = IconData(0xF256, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData explicit_off = IconData(0xF3EA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData exposure = IconData(0xEB8C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8840,7 +10612,11 @@ class TablerRegular {
   static const IconData gender_genderfluid = IconData(0xF0E9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData gender_genderless = IconData(0xF0EA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData gender_genderqueer = IconData(0xF0EB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData gender_hermaphrodite = IconData(0xF0EC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData gender_hermaphrodite = IconData(
+    0xF0EC,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData gender_intergender = IconData(0xF0ED, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData gender_neutrois = IconData(0xF0EF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData gender_third = IconData(0xF0F0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -8862,8 +10638,16 @@ class TablerRegular {
   static const IconData git_fork = IconData(0xEB8F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData git_merge = IconData(0xEAB5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData git_pull_request = IconData(0xEAB6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData git_pull_request_closed = IconData(0xEF7F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData git_pull_request_draft = IconData(0xEFB7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData git_pull_request_closed = IconData(
+    0xEF7F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData git_pull_request_draft = IconData(
+    0xEFB7,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData gizmo = IconData(0xF02B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData glass = IconData(0xEAB8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData glass_full = IconData(0xEAB7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9054,13 +10838,29 @@ class TablerRegular {
   static const IconData info_square = IconData(0xEAC6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData info_square_rounded = IconData(0xF635, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData inner_shadow_bottom = IconData(0xF520, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_left = IconData(0xF51E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_right = IconData(0xF51F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData inner_shadow_bottom_left = IconData(
+    0xF51E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData inner_shadow_bottom_right = IconData(
+    0xF51F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData inner_shadow_left = IconData(0xF521, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData inner_shadow_right = IconData(0xF522, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData inner_shadow_top = IconData(0xF525, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData inner_shadow_top_left = IconData(0xF523, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData inner_shadow_top_right = IconData(0xF524, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData inner_shadow_top_left = IconData(
+    0xF523,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData inner_shadow_top_right = IconData(
+    0xF524,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData input_search = IconData(0xF2A2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ironing_1 = IconData(0xF2F4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ironing_2 = IconData(0xF2F5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9085,9 +10885,21 @@ class TablerRegular {
   static const IconData keyboard_off = IconData(0xEEA0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData keyboard_show = IconData(0xEC7F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData keyframe = IconData(0xF576, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData keyframe_align_center = IconData(0xF582, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData keyframe_align_horizontal = IconData(0xF583, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData keyframe_align_vertical = IconData(0xF584, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData keyframe_align_center = IconData(
+    0xF582,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData keyframe_align_horizontal = IconData(
+    0xF583,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData keyframe_align_vertical = IconData(
+    0xF584,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData keyframes = IconData(0xF585, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ladder = IconData(0xEFE2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData ladder_off = IconData(0xF14C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9120,29 +10932,73 @@ class TablerRegular {
   static const IconData layout_board = IconData(0xEF95, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_board_split = IconData(0xEF94, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_bottombar = IconData(0xEAD3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_collapse = IconData(0xF28B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_bottombar_expand = IconData(0xF28C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData layout_bottombar_collapse = IconData(
+    0xF28B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_bottombar_expand = IconData(
+    0xF28C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_cards = IconData(0xEC13, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_collage = IconData(0xF389, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_columns = IconData(0xEAD4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_dashboard = IconData(0xF02C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_distribute_horizontal = IconData(0xEAD5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_distribute_vertical = IconData(0xEAD6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData layout_distribute_horizontal = IconData(
+    0xEAD5,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_distribute_vertical = IconData(
+    0xEAD6,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_grid = IconData(0xEDBA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_grid_add = IconData(0xEDB9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_kanban = IconData(0xEC3F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_list = IconData(0xEC14, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_navbar = IconData(0xEAD7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_navbar_collapse = IconData(0xF28D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_navbar_expand = IconData(0xF28E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData layout_navbar_collapse = IconData(
+    0xF28D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_navbar_expand = IconData(
+    0xF28E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData layout_off = IconData(0xF151, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_rows = IconData(0xEAD8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData layout_sidebar = IconData(0xEADA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_collapse = IconData(0xF004, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_left_expand = IconData(0xF005, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right = IconData(0xEAD9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_collapse = IconData(0xF006, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData layout_sidebar_right_expand = IconData(0xF007, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData layout_sidebar_left_collapse = IconData(
+    0xF004,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_left_expand = IconData(
+    0xF005,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_right = IconData(
+    0xEAD9,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_right_collapse = IconData(
+    0xF006,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData layout_sidebar_right_expand = IconData(
+    0xF007,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData leaf = IconData(0xED4F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData leaf_off = IconData(0xF400, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData lego = IconData(0xEADC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9477,9 +11333,17 @@ class TablerRegular {
   static const IconData palette = IconData(0xEB01, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData palette_off = IconData(0xF16E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData panorama_horizontal = IconData(0xED33, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData panorama_horizontal_off = IconData(0xF417, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData panorama_horizontal_off = IconData(
+    0xF417,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData panorama_vertical = IconData(0xED34, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData panorama_vertical_off = IconData(0xF418, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData panorama_vertical_off = IconData(
+    0xF418,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData paper_bag = IconData(0xF02F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData paper_bag_off = IconData(0xF16F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData paperclip = IconData(0xEB02, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9539,9 +11403,21 @@ class TablerRegular {
   static const IconData photo_x = IconData(0xF367, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData physotherapist = IconData(0xEEBE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData picture_in_picture = IconData(0xED35, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData picture_in_picture_off = IconData(0xED43, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData picture_in_picture_on = IconData(0xED44, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData picture_in_picture_top = IconData(0xEFE4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData picture_in_picture_off = IconData(
+    0xED43,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData picture_in_picture_on = IconData(
+    0xED44,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData picture_in_picture_top = IconData(
+    0xEFE4,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData pig = IconData(0xEF52, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData pig_money = IconData(0xF38C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData pig_off = IconData(0xF177, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9585,7 +11461,11 @@ class TablerRegular {
   static const IconData playlist_x = IconData(0xF009, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData playstation_circle = IconData(0xF2AD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData playstation_square = IconData(0xF2AE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData playstation_triangle = IconData(0xF2AF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData playstation_triangle = IconData(
+    0xF2AF,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData playstation_x = IconData(0xF2B0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData plug = IconData(0xEBD9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData plug_connected = IconData(0xF00A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9615,7 +11495,11 @@ class TablerRegular {
   static const IconData premium_rights = IconData(0xEFBD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData prescription = IconData(0xEF99, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData presentation = IconData(0xEB70, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData presentation_analytics = IconData(0xEEC3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData presentation_analytics = IconData(
+    0xEEC3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData presentation_off = IconData(0xF183, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData printer = IconData(0xEB0E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData printer_off = IconData(0xF184, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9673,8 +11557,16 @@ class TablerRegular {
   static const IconData regex = IconData(0xF31F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData regex_off = IconData(0xF421, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData registered = IconData(0xEB14, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData relation_many_to_many = IconData(0xED7F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData relation_one_to_many = IconData(0xED80, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData relation_many_to_many = IconData(
+    0xED7F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData relation_one_to_many = IconData(
+    0xED80,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData relation_one_to_one = IconData(0xED81, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData reload = IconData(0xF3AE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData repeat = IconData(0xEB72, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9704,8 +11596,16 @@ class TablerRegular {
   static const IconData rollercoaster_off = IconData(0xF423, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData rosette = IconData(0xF599, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData rosette_discount = IconData(0xEE7C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData rosette_discount_check = IconData(0xF1F8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData rosette_discount_off = IconData(0xF3E6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData rosette_discount_check = IconData(
+    0xF1F8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData rosette_discount_off = IconData(
+    0xF3E6,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData rosette_number_0 = IconData(0xF58F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData rosette_number_1 = IconData(0xF590, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData rosette_number_2 = IconData(0xF591, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9792,7 +11692,11 @@ class TablerRegular {
   static const IconData send_off = IconData(0xF429, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData seo = IconData(0xF26B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData separator = IconData(0xEBDA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData separator_horizontal = IconData(0xEC79, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData separator_horizontal = IconData(
+    0xEC79,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData separator_vertical = IconData(0xEC7A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData server = IconData(0xEB1F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData server_2 = IconData(0xF07C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9873,12 +11777,28 @@ class TablerRegular {
   static const IconData sort_a_z = IconData(0xF54F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData sort_ascending = IconData(0xEB26, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData sort_ascending_2 = IconData(0xEEE2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData sort_ascending_letters = IconData(0xEF18, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData sort_ascending_numbers = IconData(0xEF19, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData sort_ascending_letters = IconData(
+    0xEF18,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData sort_ascending_numbers = IconData(
+    0xEF19,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData sort_descending = IconData(0xEB27, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData sort_descending_2 = IconData(0xEEE3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData sort_descending_letters = IconData(0xEF1A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData sort_descending_numbers = IconData(0xEF1B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData sort_descending_letters = IconData(
+    0xEF1A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData sort_descending_numbers = IconData(
+    0xEF1B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData sort_z_a = IconData(0xF550, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData sos = IconData(0xF24A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData soup = IconData(0xEF2E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9908,11 +11828,27 @@ class TablerRegular {
   static const IconData square_check = IconData(0xEB28, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_chevron_down = IconData(0xF627, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_chevron_left = IconData(0xF628, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_chevron_right = IconData(0xF629, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData square_chevron_right = IconData(
+    0xF629,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_chevron_up = IconData(0xF62A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_chevrons_down = IconData(0xF64B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_chevrons_left = IconData(0xF64C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_chevrons_right = IconData(0xF64D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData square_chevrons_down = IconData(
+    0xF64B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_chevrons_left = IconData(
+    0xF64C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_chevrons_right = IconData(
+    0xF64D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_chevrons_up = IconData(0xF64E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_dashed = IconData(0xEB2C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_dot = IconData(0xED59, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -9972,64 +11908,276 @@ class TablerRegular {
   static const IconData square_root = IconData(0xEEF1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_root_2 = IconData(0xEEF0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_rotated = IconData(0xECDF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rotated_forbid = IconData(0xF01C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rotated_forbid_2 = IconData(0xF01B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData square_rotated_forbid = IconData(
+    0xF01C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rotated_forbid_2 = IconData(
+    0xF01B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rotated_off = IconData(0xEEF2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_rounded = IconData(0xF59A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_down = IconData(0xF639, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_left = IconData(0xF63A, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_right = IconData(0xF63B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_up = IconData(0xF63C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_check = IconData(0xF63D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_down = IconData(0xF62B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_left = IconData(0xF62C, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_right = IconData(0xF62D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_up = IconData(0xF62E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_down = IconData(0xF64F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_left = IconData(0xF650, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_right = IconData(0xF651, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_up = IconData(0xF652, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_a = IconData(0xF5AE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_b = IconData(0xF5AF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_c = IconData(0xF5B0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_d = IconData(0xF5B1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_e = IconData(0xF5B2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_f = IconData(0xF5B3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_g = IconData(0xF5B4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_h = IconData(0xF5B5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_i = IconData(0xF5B6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_j = IconData(0xF5B7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_k = IconData(0xF5B8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_l = IconData(0xF5B9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_m = IconData(0xF5BA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_n = IconData(0xF5BB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_o = IconData(0xF5BC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_p = IconData(0xF5BD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_q = IconData(0xF5BE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_r = IconData(0xF5BF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_s = IconData(0xF5C0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_t = IconData(0xF5C1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_u = IconData(0xF5C2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_v = IconData(0xF5C3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_w = IconData(0xF5C4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_x = IconData(0xF5C5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_y = IconData(0xF5C6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_letter_z = IconData(0xF5C7, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_minus = IconData(0xF63E, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_0 = IconData(0xF5C8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_1 = IconData(0xF5C9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_2 = IconData(0xF5CA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_3 = IconData(0xF5CB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_4 = IconData(0xF5CC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_5 = IconData(0xF5CD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_6 = IconData(0xF5CE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_7 = IconData(0xF5CF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_8 = IconData(0xF5D0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_9 = IconData(0xF5D1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData square_rounded_arrow_down = IconData(
+    0xF639,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_left = IconData(
+    0xF63A,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_right = IconData(
+    0xF63B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_up = IconData(
+    0xF63C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_check = IconData(
+    0xF63D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_down = IconData(
+    0xF62B,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_left = IconData(
+    0xF62C,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_right = IconData(
+    0xF62D,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_up = IconData(
+    0xF62E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_down = IconData(
+    0xF64F,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_left = IconData(
+    0xF650,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_right = IconData(
+    0xF651,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_up = IconData(
+    0xF652,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_a = IconData(
+    0xF5AE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_b = IconData(
+    0xF5AF,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_c = IconData(
+    0xF5B0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_d = IconData(
+    0xF5B1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_e = IconData(
+    0xF5B2,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_f = IconData(
+    0xF5B3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_g = IconData(
+    0xF5B4,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_h = IconData(
+    0xF5B5,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_i = IconData(
+    0xF5B6,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_j = IconData(
+    0xF5B7,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_k = IconData(
+    0xF5B8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_l = IconData(
+    0xF5B9,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_m = IconData(
+    0xF5BA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_n = IconData(
+    0xF5BB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_o = IconData(
+    0xF5BC,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_p = IconData(
+    0xF5BD,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_q = IconData(
+    0xF5BE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_r = IconData(
+    0xF5BF,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_s = IconData(
+    0xF5C0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_t = IconData(
+    0xF5C1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_u = IconData(
+    0xF5C2,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_v = IconData(
+    0xF5C3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_w = IconData(
+    0xF5C4,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_x = IconData(
+    0xF5C5,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_y = IconData(
+    0xF5C6,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_letter_z = IconData(
+    0xF5C7,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_minus = IconData(
+    0xF63E,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_0 = IconData(
+    0xF5C8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_1 = IconData(
+    0xF5C9,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_2 = IconData(
+    0xF5CA,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_3 = IconData(
+    0xF5CB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_4 = IconData(
+    0xF5CC,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_5 = IconData(
+    0xF5CD,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_6 = IconData(
+    0xF5CE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_7 = IconData(
+    0xF5CF,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_8 = IconData(
+    0xF5D0,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_9 = IconData(
+    0xF5D1,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_plus = IconData(0xF63F, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_rounded_x = IconData(0xF640, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData square_toggle = IconData(0xEEF4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData square_toggle_horizontal = IconData(0xEEF3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData square_toggle_horizontal = IconData(
+    0xEEF3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_x = IconData(0xEB2B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData squares = IconData(0xEEF6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData squares_diagonal = IconData(0xEEF5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10111,7 +12259,11 @@ class TablerRegular {
   static const IconData telescope_off = IconData(0xF1AE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData temperature = IconData(0xEB38, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData temperature_celsius = IconData(0xEB36, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData temperature_fahrenheit = IconData(0xEB37, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData temperature_fahrenheit = IconData(
+    0xEB37,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData temperature_minus = IconData(0xEBED, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData temperature_off = IconData(0xF1AF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData temperature_plus = IconData(0xEBEE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10155,8 +12307,16 @@ class TablerRegular {
   static const IconData tilt_shift_off = IconData(0xF1B3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData timeline = IconData(0xF031, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData timeline_event = IconData(0xF553, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData timeline_event_exclamation = IconData(0xF662, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData timeline_event_minus = IconData(0xF663, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData timeline_event_exclamation = IconData(
+    0xF662,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData timeline_event_minus = IconData(
+    0xF663,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData timeline_event_plus = IconData(0xF664, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData timeline_event_text = IconData(0xF665, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData timeline_event_x = IconData(0xF666, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10176,7 +12336,11 @@ class TablerRegular {
   static const IconData topology_bus = IconData(0xF5D9, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_complex = IconData(0xF5DA, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_full = IconData(0xF5DC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData topology_full_hierarchy = IconData(0xF5DB, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData topology_full_hierarchy = IconData(
+    0xF5DB,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData topology_ring = IconData(0xF5DF, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_ring_2 = IconData(0xF5DD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_ring_3 = IconData(0xF5DE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10184,8 +12348,16 @@ class TablerRegular {
   static const IconData topology_star_2 = IconData(0xF5E0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_star_3 = IconData(0xF5E1, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData topology_star_ring = IconData(0xF5E4, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData topology_star_ring_2 = IconData(0xF5E2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData topology_star_ring_3 = IconData(0xF5E3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData topology_star_ring_2 = IconData(
+    0xF5E2,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
+  static const IconData topology_star_ring_3 = IconData(
+    0xF5E3,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData torii = IconData(0xF59B, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData tornado = IconData(0xECE2, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData tournament = IconData(0xECD0, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10221,7 +12393,11 @@ class TablerRegular {
   static const IconData triangle = IconData(0xEB44, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData triangle_inverted = IconData(0xF01D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData triangle_off = IconData(0xEF02, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData triangle_square_circle = IconData(0xECE8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData triangle_square_circle = IconData(
+    0xECE8,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData triangles = IconData(0xF0A5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData trident = IconData(0xECC5, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData trolley = IconData(0xF4CC, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10277,7 +12453,11 @@ class TablerRegular {
   static const IconData vector_bezier = IconData(0xEF1D, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData vector_bezier_2 = IconData(0xF1A3, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData vector_bezier_arc = IconData(0xF4CD, fontFamily: "TablerRegular", fontPackage: "theme_prego");
-  static const IconData vector_bezier_circle = IconData(0xF4CE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
+  static const IconData vector_bezier_circle = IconData(
+    0xF4CE,
+    fontFamily: "TablerRegular",
+    fontPackage: "theme_prego",
+  );
   static const IconData vector_off = IconData(0xF1BE, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData vector_spline = IconData(0xF565, fontFamily: "TablerRegular", fontPackage: "theme_prego");
   static const IconData vector_triangle = IconData(0xECA8, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -10442,15 +12622,35 @@ class TablerSolid {
   static const IconData alert_octagon = IconData(0xF6EF, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData alert_triangle = IconData(0xF6F0, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData alien = IconData(0xF70D, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_center = IconData(0xF70E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_center = IconData(
+    0xF70E,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_bottom_left = IconData(0xF70F, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData align_box_bottom_right = IconData(0xF710, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData align_box_center_middle = IconData(0xF7D4, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData align_box_bottom_right = IconData(
+    0xF710,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_center_middle = IconData(
+    0xF7D4,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_left_bottom = IconData(0xF711, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData align_box_left_middle = IconData(0xF712, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData align_box_left_top = IconData(0xF713, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData align_box_right_bottom = IconData(0xF714, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData align_box_right_middle = IconData(0xF7D5, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData align_box_right_bottom = IconData(
+    0xF714,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData align_box_right_middle = IconData(
+    0xF7D5,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData align_box_right_top = IconData(0xF715, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData align_box_top_center = IconData(0xF716, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData align_box_top_left = IconData(0xF717, fontFamily: "TablerSolid", fontPackage: "theme_prego");
@@ -10523,8 +12723,16 @@ class TablerSolid {
   static const IconData chess_rook = IconData(0xF72E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData circle = IconData(0xF671, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData circle_arrow_down = IconData(0xF6F4, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_left = IconData(0xF6F5, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData circle_arrow_down_right = IconData(0xF6F7, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData circle_arrow_down_left = IconData(
+    0xF6F5,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData circle_arrow_down_right = IconData(
+    0xF6F7,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData circle_arrow_left = IconData(0xF6FA, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData circle_arrow_right = IconData(0xF6FC, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData circle_arrow_up = IconData(0xF6FE, fontFamily: "TablerSolid", fontPackage: "theme_prego");
@@ -10589,13 +12797,25 @@ class TablerSolid {
   static const IconData info_circle = IconData(0xF6D8, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData info_square_rounded = IconData(0xF6D9, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData inner_shadow_bottom = IconData(0xF757, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_left = IconData(0xF758, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData inner_shadow_bottom_right = IconData(0xF759, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData inner_shadow_bottom_left = IconData(
+    0xF758,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData inner_shadow_bottom_right = IconData(
+    0xF759,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData inner_shadow_left = IconData(0xF75A, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData inner_shadow_right = IconData(0xF75B, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData inner_shadow_top = IconData(0xF75C, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData inner_shadow_top_left = IconData(0xF75D, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData inner_shadow_top_right = IconData(0xF75E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData inner_shadow_top_right = IconData(
+    0xF75E,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData jewish_star = IconData(0xF67E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData location = IconData(0xF67F, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData lock_square_rounded = IconData(0xF6DA, fontFamily: "TablerSolid", fontPackage: "theme_prego");
@@ -10638,7 +12858,11 @@ class TablerSolid {
   static const IconData rectangle_vertical = IconData(0xF69B, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData replace = IconData(0xF69C, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData rosette = IconData(0xF69D, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData rosette_discount_check = IconData(0xF746, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData rosette_discount_check = IconData(
+    0xF746,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData settings = IconData(0xF69E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData shield = IconData(0xF69F, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData shield_check = IconData(0xF761, fontFamily: "TablerSolid", fontPackage: "theme_prego");
@@ -10672,29 +12896,117 @@ class TablerSolid {
   static const IconData square_number_9 = IconData(0xF76C, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData square_rotated = IconData(0xF6A4, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData square_rounded = IconData(0xF6A5, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_down = IconData(0xF6DB, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_left = IconData(0xF6DC, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_right = IconData(0xF6DD, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_arrow_up = IconData(0xF6DE, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData square_rounded_arrow_down = IconData(
+    0xF6DB,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_left = IconData(
+    0xF6DC,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_right = IconData(
+    0xF6DD,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_arrow_up = IconData(
+    0xF6DE,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_check = IconData(0xF6DF, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_down = IconData(0xF6E0, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_left = IconData(0xF6E1, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_right = IconData(0xF6E2, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevron_up = IconData(0xF6E3, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_down = IconData(0xF6E4, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_left = IconData(0xF6E5, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_right = IconData(0xF6E6, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_chevrons_up = IconData(0xF6E7, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_0 = IconData(0xF778, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_1 = IconData(0xF779, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_2 = IconData(0xF77A, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_3 = IconData(0xF77B, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_4 = IconData(0xF77C, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_5 = IconData(0xF77D, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_6 = IconData(0xF77E, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_7 = IconData(0xF77F, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_8 = IconData(0xF780, fontFamily: "TablerSolid", fontPackage: "theme_prego");
-  static const IconData square_rounded_number_9 = IconData(0xF781, fontFamily: "TablerSolid", fontPackage: "theme_prego");
+  static const IconData square_rounded_chevron_down = IconData(
+    0xF6E0,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_left = IconData(
+    0xF6E1,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_right = IconData(
+    0xF6E2,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevron_up = IconData(
+    0xF6E3,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_down = IconData(
+    0xF6E4,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_left = IconData(
+    0xF6E5,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_right = IconData(
+    0xF6E6,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_chevrons_up = IconData(
+    0xF6E7,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_0 = IconData(
+    0xF778,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_1 = IconData(
+    0xF779,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_2 = IconData(
+    0xF77A,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_3 = IconData(
+    0xF77B,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_4 = IconData(
+    0xF77C,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_5 = IconData(
+    0xF77D,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_6 = IconData(
+    0xF77E,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_7 = IconData(
+    0xF77F,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_8 = IconData(
+    0xF780,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
+  static const IconData square_rounded_number_9 = IconData(
+    0xF781,
+    fontFamily: "TablerSolid",
+    fontPackage: "theme_prego",
+  );
   static const IconData square_rounded_plus = IconData(0xF6E8, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData square_rounded_x = IconData(0xF6E9, fontFamily: "TablerSolid", fontPackage: "theme_prego");
   static const IconData star = IconData(0xF6A6, fontFamily: "TablerSolid", fontPackage: "theme_prego");

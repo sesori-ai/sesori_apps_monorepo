@@ -30,7 +30,7 @@ class const LoginIntro({super.key}) extends StatelessWidget {
       crossAxisAlignment: .start,
       children: [
         const Center(
-          child: PregoPresence(phase: .resting, diameter: _presenceDiameter),
+          child: PregoPresence(phase: .resting, diameter: _presenceDiameter, speaking: false),
         ),
         const SizedBox(height: 48),
         PregoStagger(

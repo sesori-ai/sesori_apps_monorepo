@@ -58,7 +58,7 @@ class const _BrandArtwork() extends StatelessWidget {
         const PregoHaloField(arrived: false, settled: false, presenceAt: _presenceAt),
         const Align(
           alignment: _presenceAt,
-          child: PregoPresence(phase: .resting, diameter: 112),
+          child: PregoPresence(phase: .resting, diameter: 112, speaking: false),
         ),
         PositionedDirectional(
           start: 64,

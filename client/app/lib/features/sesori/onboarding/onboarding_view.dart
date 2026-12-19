@@ -141,6 +141,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
               child: PregoPresence(
                 phase: arrived ? PregoPresencePhase.arrived : PregoPresencePhase.waiting,
                 diameter: _presenceDiameter,
+                speaking: false,
               ),
             ),
           ),

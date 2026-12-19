@@ -1,3 +1,6 @@
+import "dart:ui" as ui;
+
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -13,6 +16,7 @@ void main() {
     PregoDesignSystem? designSystem,
     bool reduceMotion = false,
     bool tickerEnabled = true,
+    bool speaking = false,
   }) {
     return MaterialApp(
       theme: ThemeData(extensions: [designSystem ?? PregoDesignSystem.dark]),
@@ -20,7 +24,9 @@ void main() {
         data: MediaQueryData(disableAnimations: reduceMotion),
         child: TickerMode(
           enabled: tickerEnabled,
-          child: Center(child: PregoPresence(phase: phase, diameter: 96)),
+          child: Center(
+            child: PregoPresence(phase: phase, diameter: 96, speaking: speaking),
+          ),
         ),
       ),
     );
@@ -101,7 +107,7 @@ void main() {
             SliverToBoxAdapter(
               child: Column(
                 children: [
-                  PregoPresence(phase: .waiting, diameter: 96),
+                  PregoPresence(phase: .waiting, diameter: 96, speaking: false),
                   SizedBox(height: 3000),
                 ],
               ),
@@ -132,5 +138,109 @@ void main() {
 
     expect(tester.getSemantics(find.byType(PregoPresence)).label, isEmpty);
     semantics.dispose();
+  });
+
+  group("speaking", () {
+    /// The ring's pixel in its halo, just outside the line, on paper.
+    Future<ui.Color> haloPixel(WidgetTester tester) async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.descendant(of: find.byType(PregoPresence), matching: find.byType(RepaintBoundary)),
+      );
+      final bytes = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        image.dispose();
+        return data;
+      });
+      if (bytes == null) throw StateError("no pixels");
+      // 96 px box, R = 48 px: 0.95 R out along the diagonal, just past the line.
+      const x = 48 + 32;
+      const y = 48 + 32;
+      const offset = (y * 96 + x) * 4;
+      return ui.Color.fromARGB(
+        bytes.getUint8(offset + 3),
+        bytes.getUint8(offset),
+        bytes.getUint8(offset + 1),
+        bytes.getUint8(offset + 2),
+      );
+    }
+
+    Future<(ui.Color, ui.Color)> haloBeforeAndAfter(WidgetTester tester, {required bool reduceMotion}) async {
+      await tester.pumpWidget(host(phase: .resting, designSystem: PregoDesignSystem.light, reduceMotion: reduceMotion));
+      await pumpUntilPainted(tester);
+      await tester.pump(const Duration(seconds: 2));
+      final before = await haloPixel(tester);
+      await tester.pumpWidget(
+        host(phase: .resting, designSystem: PregoDesignSystem.light, reduceMotion: reduceMotion, speaking: true),
+      );
+      await tester.pump(PregoPresence.speakingEaseIn + const Duration(milliseconds: 100));
+      return (before, await haloPixel(tester));
+    }
+
+    testWidgets("lifts the halo while speaking", (tester) async {
+      final (before, after) = await haloBeforeAndAfter(tester, reduceMotion: false);
+      expect(after.a, greaterThan(before.a + 0.05));
+    });
+
+    testWidgets("under reduced motion only changes the colours, never the halo", (tester) async {
+      final (before, after) = await haloBeforeAndAfter(tester, reduceMotion: true);
+      expect(after.a, closeTo(before.a, 1 / 255));
+      expect(after.toARGB32(), isNot(before.toARGB32()));
+    });
+
+    testWidgets("under reduced motion settles at once, drawing no frames", (tester) async {
+      await tester.pumpWidget(host(phase: .resting, reduceMotion: true));
+      await pumpUntilPainted(tester);
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      for (final speaking in [true, false]) {
+        await tester.pumpWidget(host(phase: .resting, reduceMotion: true, speaking: speaking));
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
+    });
+
+    testWidgets("scrolled out of view, settles at once, drawing no frames", (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      Widget scrolled({required bool speaking}) => MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.dark]),
+        home: CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  PregoPresence(phase: .resting, diameter: 96, speaking: speaking),
+                  const SizedBox(height: 3000),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(scrolled(speaking: false));
+      await pumpUntilPainted(tester);
+      controller.jumpTo(1200);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      for (final speaking in [true, false]) {
+        await tester.pumpWidget(scrolled(speaking: speaking));
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
+    });
+
+    testWidgets("holds still while its route is hidden, even as it starts speaking", (tester) async {
+      await tester.pumpWidget(host(phase: .resting, tickerEnabled: false));
+      await pumpUntilPainted(tester);
+      await tester.pump();
+      await tester.pumpWidget(host(phase: .resting, tickerEnabled: false, speaking: true));
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
   });
 }

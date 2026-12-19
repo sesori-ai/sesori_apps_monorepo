@@ -39,6 +39,10 @@ class const SesoriOpening({super.key, required final String sessionId, required 
   /// The longest the composer stays hidden, whatever Sesori's first turn does.
   static const composerMaxWait = Duration(seconds: 7);
 
+  /// How long the ring keeps speaking after Sesori's last streamed words, so
+  /// the short pauses between parts never interrupt it.
+  static const speakingHoldAfterLastPart = Duration(milliseconds: 500);
+
   @override
   State<SesoriOpening> createState() => _SesoriOpeningState();
 }
@@ -96,16 +100,55 @@ class const _OpeningTranscript({
 }
 
 class _OpeningTranscriptState() extends State<_OpeningTranscript> {
-  SesoriRingPlace? _reported;
+  ({SesoriRingPlace place, bool speaking})? _reported;
 
-  /// Tells the shell where the ring sits once it moves, after the frame, so
-  /// the ring's last place is still drawn when it starts to fly.
-  void _report({required SesoriRingPlace place}) {
-    if (place == _reported) return;
-    _reported = place;
+  /// Runs while Sesori speaks: each change to its streamed words restarts it,
+  /// so the ring speaks until [SesoriOpening.speakingHoldAfterLastPart] after
+  /// the last.
+  Timer? _speakingHold;
+
+  @override
+  void didUpdateWidget(_OpeningTranscript oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.state.streamingText, oldWidget.state.streamingText)) return;
+    final words = widget.state.agentStreamingText;
+    final oldWords = oldWidget.state.agentStreamingText;
+    if (!words.entries.any((part) => oldWords[part.key] != part.value)) return;
+    _speakingHold?.cancel();
+    _speakingHold = Timer(SesoriOpening.speakingHoldAfterLastPart, () {
+      if (mounted) setState(() => _speakingHold = null);
+    });
+  }
+
+  /// A chat leaving mid-hold, such as one reloading, stops the ring speaking:
+  /// nothing would end it otherwise.
+  @override
+  void deactivate() {
+    final reported = _reported;
+    final reportOpening = SesoriRingHost.reporterOf(context);
+    if (reported != null && reported.speaking && reportOpening != null) {
+      _reported = (place: reported.place, speaking: false);
+      final report = SesoriOpeningReport(sessionId: widget.sessionId, place: reported.place, speaking: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => reportOpening(report: report));
+    }
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _speakingHold?.cancel();
+    super.dispose();
+  }
+
+  /// Tells the shell where the ring sits and whether Sesori speaks once that
+  /// changes, after the frame, so the ring's last place is still drawn when it
+  /// starts to fly.
+  void _report({required SesoriRingPlace place, required bool speaking}) {
+    if (_reported == (place: place, speaking: speaking)) return;
+    _reported = (place: place, speaking: speaking);
     final reportOpening = SesoriRingHost.reporterOf(context);
     if (reportOpening == null) return;
-    final report = SesoriOpeningReport(sessionId: widget.sessionId, place: place);
+    final report = SesoriOpeningReport(sessionId: widget.sessionId, place: place, speaking: speaking);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) reportOpening(report: report);
     });
@@ -130,6 +173,7 @@ class _OpeningTranscriptState() extends State<_OpeningTranscript> {
         _Presentation.opening => SesoriRingPlace.centred,
         _Presentation.transcript => SesoriRingPlace.docked,
       },
+      speaking: _speakingHold != null,
     );
     return AnimatedSwitcher(
       duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
