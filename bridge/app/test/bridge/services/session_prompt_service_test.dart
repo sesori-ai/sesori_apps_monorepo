@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/foundation/session_archived_read_only_exception.dart";
+import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
@@ -722,6 +723,7 @@ void main() {
         sessionId: "s1",
         subAgents: SessionAbortSubAgentPolicy.stop,
         useAtomicStop: false,
+        source: SessionStopSource.clientRequest,
       );
       final prompt = service.sendPrompt(
         commandSource: null,

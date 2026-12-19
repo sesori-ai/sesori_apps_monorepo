@@ -1,3 +1,4 @@
+import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/routing/abort_session_handler.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
@@ -5,6 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/log_capture.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "routing_test_helpers.dart";
 
@@ -46,6 +48,24 @@ void main() {
 
       expect(plugin.lastAbortSessionId, equals("s1"));
       expect(plugin.lastAbortUseAtomicStop, isTrue);
+    });
+
+    test("logs a client stop and an agent-operation stop under different sources", () async {
+      final output = captureLogOutput();
+
+      await handler.handle(
+        request: makeRequest("POST", "/session/abort"),
+        body: const AbortSessionRequest(sessionId: "s1", useAtomicStop: true),
+      );
+      await sessionAbortService.abortSession(
+        sessionId: "s2",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+        useAtomicStop: true,
+        source: SessionStopSource.agentPause,
+      );
+
+      expect(output.text, contains("Stopping session s1 (source: clientRequest)"));
+      expect(output.text, contains("Stopping session s2 (source: agentPause)"));
     });
 
     test("returns typed 409 when plugin performs no stop", () async {

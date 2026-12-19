@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../models/session_stop_source.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/session_continuation_repository.dart";
@@ -22,16 +23,17 @@ class SessionAbortService({
 
   Stream<String> get abortStartedSessions => _abortStartedSessionsController.stream;
 
-  /// Stops [sessionId] with the given sub-agent scope.
+  /// Stops [sessionId] with the given sub-agent scope, for [source].
   Future<SessionAbortResult> abortSession({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
     required bool useAtomicStop,
+    required SessionStopSource source,
   }) {
     final operation = _dispatcher.dispatch<SessionAbortResult>(
       sessionId: sessionId,
       operation: SessionOperation.abortSession,
-      body: () => _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop),
+      body: () => _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop, source: source),
     );
     _abortStartedSessionsController.add(sessionId);
     return operation;
@@ -43,16 +45,20 @@ class SessionAbortService({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
     required bool useAtomicStop,
+    required SessionStopSource source,
   }) {
     _abortStartedSessionsController.add(sessionId);
-    return _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop);
+    return _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop, source: source);
   }
 
   Future<SessionAbortResult> _abort({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
     required bool useAtomicStop,
+    required SessionStopSource source,
   }) async {
+    // Harnesses tell the agent any stop came from the user; this says who.
+    Log.i("Stopping session $sessionId (source: ${source.name})");
     if (await _continuations.cancelCurrentObservationAlreadyReserved(sessionId: sessionId)) {
       try {
         _mutations.continuationUpdated(session: await _views.get(sessionId: sessionId));

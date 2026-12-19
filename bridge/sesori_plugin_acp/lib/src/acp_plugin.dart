@@ -1659,6 +1659,8 @@ abstract class AcpPlugin({
     final hasPromptTurn = _inFlightTurnSessions.contains(sessionId);
     final hasAutonomousTurn = childSessionTracker.hasRootHold(sessionId: sessionId);
     if (!hasPromptTurn && !hasAutonomousTurn) return;
+    // The agent sees this cancel as the user's; the log says it made room for a prompt.
+    Log.i("[$id] Stopping session $sessionId (source: queued prompt, stop-and-send)");
     if (hasPromptTurn && _isPromptFrameWriting(sessionId: sessionId)) {
       _cancelledPromptWriteSessions.add(sessionId);
     }
