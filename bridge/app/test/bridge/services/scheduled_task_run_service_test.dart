@@ -659,6 +659,21 @@ void main() {
       expect(yolo.overrides, [("ses_1", SessionApprovalMode.yolo)]);
     });
 
+    test("a run whose prompt went out stays started when its approval mode cannot be written", () async {
+      final task = await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      yolo.failure = StateError("settings write failed");
+
+      await service.runDue();
+
+      expect(prompts.sends, hasLength(1));
+      expect((await outcomes(task.id)).first, isA<ScheduledTaskRunStarted>());
+      expect(failures, isEmpty);
+      // Still counts as going, so Run now does not send the prompt again.
+      now = now.add(const Duration(seconds: 3));
+      await expectLater(service.runNow(taskId: task.id), _refusedWith(ScheduledTaskErrorCode.previousRunActive));
+      expect(prompts.sends, hasLength(1));
+    });
+
     test("a Run now right after a continued run is refused before the harness reports the turn", () async {
       final task = await firstRun();
       await service.runDue();
@@ -1398,12 +1413,16 @@ class _FakeYoloSettings() implements YoloSettingsService {
   final List<(String, SessionApprovalMode?)> overrides = [];
   final Set<String> lockedSessionIds = {};
 
+  /// Thrown by every override write while set.
+  Object? failure;
+
   @override
   Future<Session> setSessionOverride({
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) async {
     if (lockedSessionIds.contains(sessionId)) throw const SesoriSessionApprovalLockedException();
+    if (failure case final failure?) throw failure;
     overrides.add((sessionId, approvalOverride));
     return _session(id: sessionId, approvalOverride: approvalOverride);
   }

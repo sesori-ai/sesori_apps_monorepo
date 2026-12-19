@@ -214,6 +214,37 @@ void main() {
       expect(prompts.sent, hasLength(1));
     });
 
+    test("lets a user's Stop that came while the notice waited for the lane past it, unsent", () async {
+      final renaming = Completer<void>();
+      unawaited(
+        operations.dispatch(
+          sessionId: "s1",
+          operation: SessionOperation.renameSession,
+          body: () => renaming.future,
+        ),
+      );
+      // A send would be held for good, as a harness that never answers.
+      prompts.hold = Completer<void>();
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+
+      aborts.started(sessionId: "s1");
+      var stopRan = false;
+      final stop = operations.dispatch(
+        sessionId: "s1",
+        operation: SessionOperation.abortSession,
+        body: () async => stopRan = true,
+      );
+      renaming.complete();
+      await stop.timeout(const Duration(seconds: 2), onTimeout: () => false);
+      expect(stopRan, isTrue, reason: "the Stop does not wait behind the notice's send");
+      expect(prompts.attempts, 0, reason: "the notice is not sent into the stopping turn");
+
+      prompts.hold = null;
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+    });
+
     test("is dropped once its session is deleted while it waits", () async {
       prompts.deferrals = 1;
       final delivery = _derived(service: service, sessionId: "s1");

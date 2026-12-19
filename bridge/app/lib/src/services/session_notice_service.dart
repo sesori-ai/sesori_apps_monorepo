@@ -142,18 +142,35 @@ class SessionNoticeService({
         SessionNoticeTiming.derived => (await _tasks.marksOfSessions(sessionIds: {sessionId})).containsKey(sessionId),
       };
       while (true) {
-        final attempt = await _operations.dispatch(
-          sessionId: sessionId,
-          operation: SessionOperation.deliverNotice,
-          body: () => _sendIfReady(
+        // A user's Stop never waits behind this attempt's send, which a
+        // harness may hold while it steers. Watched from before the lane is
+        // reserved: a Stop from then on releases the lane, nothing goes into
+        // the stopping turn, and the notice tries again at the idle the Stop
+        // ends with. A send the harness still took meanwhile may then reach
+        // the agent twice, which the at-least-once contract allows.
+        final stopped = Completer<bool>();
+        final stops = _aborts.abortStartedSessions.listen((stoppedId) {
+          if (stoppedId == sessionId && !stopped.isCompleted) stopped.complete(false);
+        });
+        final _Attempt attempt;
+        try {
+          attempt = await _operations.dispatch(
             sessionId: sessionId,
-            afterTurn: afterTurn,
-            build: build,
-            onSent: onSent,
-            isOpeningNotice: isOpeningNotice,
-            place: place,
-          ),
-        );
+            operation: SessionOperation.deliverNotice,
+            body: () => _sendIfReady(
+              sessionId: sessionId,
+              afterTurn: afterTurn,
+              build: build,
+              onSent: onSent,
+              isOpeningNotice: isOpeningNotice,
+              place: place,
+              stopped: stopped,
+            ),
+          );
+        } finally {
+          // A broadcast subscription stops at once; nothing to wait for.
+          unawaited(stops.cancel());
+        }
         switch (attempt) {
           case _Sent():
             return SessionNoticeOutcome.sent;
@@ -208,39 +225,6 @@ class SessionNoticeService({
     required Future<void> Function()? onSent,
     required bool isOpeningNotice,
     required _Place place,
-  }) async {
-    // A user's Stop never waits behind this send, which a harness may hold
-    // while it steers: from here on, one releases the lane and the notice
-    // tries again at the idle the Stop ends with. A send the harness still
-    // took meanwhile may then reach the agent twice, which the
-    // at-least-once contract allows.
-    final stopped = Completer<bool>();
-    final stops = _aborts.abortStartedSessions.listen((stoppedId) {
-      if (stoppedId == sessionId && !stopped.isCompleted) stopped.complete(false);
-    });
-    try {
-      return await _sendUnlessStopped(
-        sessionId: sessionId,
-        afterTurn: afterTurn,
-        build: build,
-        onSent: onSent,
-        isOpeningNotice: isOpeningNotice,
-        place: place,
-        stopped: stopped,
-      );
-    } finally {
-      // A broadcast subscription stops at once; nothing to wait for.
-      unawaited(stops.cancel());
-    }
-  }
-
-  Future<_Attempt> _sendUnlessStopped({
-    required String sessionId,
-    required bool afterTurn,
-    required Future<SessionNoticeDraft> Function() build,
-    required Future<void> Function()? onSent,
-    required bool isOpeningNotice,
-    required _Place place,
     required Completer<bool> stopped,
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
@@ -284,10 +268,10 @@ class SessionNoticeService({
       reference: notice.reference,
       frame: notice.detail?.toFrame(),
     );
-    // A Stop that came while the notice was built: nothing goes into the
-    // stopping turn.
+    // A Stop that came while the notice waited for the lane or was built:
+    // nothing goes into the stopping turn.
     if (stopped.isCompleted) {
-      Log.i("A Stop of session $sessionId came while a notice was built; it tries again at the idle");
+      Log.i("A Stop of session $sessionId came before a notice's send; it tries again at the idle");
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }

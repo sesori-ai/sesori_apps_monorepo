@@ -494,6 +494,14 @@ class ScheduledTaskRunService({
       );
     } on SesoriSessionApprovalLockedException {
       // An orchestrator's or agent's session already runs in YOLO.
+    } on Object catch (error, stackTrace) {
+      // The run started all the same, and stays started so Run now does not
+      // send its prompt again; the session keeps the mode it had.
+      Log.w(
+        "Scheduled task ${task.id} started its run but could not set session $sessionId's approval mode",
+        error,
+        stackTrace,
+      );
     }
   }
 
