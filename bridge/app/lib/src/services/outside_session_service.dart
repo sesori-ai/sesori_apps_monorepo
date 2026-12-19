@@ -145,12 +145,12 @@ class OutsideSessionService({
     return OutsideSessionList(sessions: sessions, importStillRunning: importStillRunning);
   }
 
-  /// The folders of the newest outside sessions, each once, at most [limit],
-  /// after every harness imported for at most [rescanWait]. Only the folders:
-  /// a session's title can hold its first prompt, which the user has not
-  /// agreed to share before the first run's past-sessions question.
+  /// The folders of the newest outside sessions already in the catalog, each
+  /// once, at most [limit]. No rescan: an import reads every project folder,
+  /// which without Full Disk Access raises the prompts this list avoids. Only
+  /// the folders: a session's title can hold its first prompt, which the user
+  /// has not agreed to share before the first run's past-sessions question.
   Future<List<String>> recentFolders({required int limit}) async {
-    await _rescannedWithinWait();
     final folders = <String>{};
     SessionPageCursor? cursor;
     do {

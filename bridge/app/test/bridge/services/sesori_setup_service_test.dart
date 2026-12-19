@@ -11,8 +11,10 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
@@ -25,6 +27,7 @@ import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
@@ -32,6 +35,7 @@ import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/harness_account_service.dart";
@@ -49,11 +53,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_filesystem_api.dart";
+import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../../helpers/test_drive_roots_api.dart";
 import "../routing/routing_test_helpers.dart";
 
 void main() {
@@ -74,6 +81,7 @@ void main() {
   late bool fullDiskAccess;
   late _OutsideSessions outsideSessions;
   late _KnownFolders knownFolders;
+  late SessionRepository sessionRepository;
 
   setUp(() async {
     fullDiskAccess = true;
@@ -91,7 +99,7 @@ void main() {
         store: const PluginSessionHistoryStore(path: "/home/user/.claude/projects", layout: "JSONL per session"),
       ),
     ];
-    final sessions = singlePluginSessionRepository(
+    final sessions = sessionRepository = singlePluginSessionRepository(
       plugin: plugin,
       sessionDao: db.sessionDao,
       projectsDao: db.projectsDao,
@@ -638,6 +646,41 @@ void main() {
       expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
     });
 
+    test("without Full Disk Access, setup reads the stored catalog only: no rescan and no import", () async {
+      fullDiskAccess = false;
+      await insertTestSessionInDirectory(
+        db: db,
+        sessionId: "past",
+        pluginId: "fake",
+        projectId: "/work/app",
+        directory: "/work/app",
+      );
+      final imports = _NoImports();
+      final filesystemApi = FakeFilesystemApi();
+      outsideSessions.real = OutsideSessionService(
+        sessions: sessionRepository,
+        projects: singlePluginProjectRepository(
+          projectsDao: db.projectsDao,
+          sessionDao: db.sessionDao,
+          unseenCalculator: const SessionUnseenCalculator(),
+          filesystemApi: filesystemApi,
+          gitCliApi: FakeGitCliApi(),
+        ),
+        agents: agents,
+        catalogImport: imports,
+        filesystem: FilesystemRepository(
+          filesystemApi: filesystemApi,
+          permissionValidator: const FilesystemPermissionValidator(),
+          driveRootsApi: windowsDriveRootsApi,
+        ),
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect(imports.calls, isEmpty);
+      expect(notices.delivered.single.notice.guidance, contains("   - /work/app\n"));
+    });
+
     test("a folder whose git times out or fails is named alone, and setup still starts Sesori", () async {
       fullDiskAccess = false;
       final root = Directory.systemTemp.createTempSync("sesori_setup_folders_").resolveSymbolicLinksSync();
@@ -1127,14 +1170,32 @@ class _OutsideSessions() implements OutsideSessionService {
   List<String> folders = ["/Users/me/code/app", "/Users/me/code/site", "/Users/me/Documents/thesis"];
   final limits = <int>[];
 
+  /// When set, the folders come from this real service instead.
+  OutsideSessionService? real;
+
   @override
   Future<List<String>> recentFolders({required int limit}) async {
     limits.add(limit);
-    return folders;
+    return await real?.recentFolders(limit: limit) ?? folders;
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A catalog import that records every call: the first run without Full
+/// Disk Access must start none, since an import reads every project folder.
+class _NoImports() implements CatalogImportService {
+  final calls = <Symbol>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls.add(invocation.memberName);
+    return switch (invocation.memberName) {
+      #rescanAll => Future<void>.value(),
+      _ => null,
+    };
+  }
 }
 
 /// Git state as the bridge reads it: none under Documents. A test can hand

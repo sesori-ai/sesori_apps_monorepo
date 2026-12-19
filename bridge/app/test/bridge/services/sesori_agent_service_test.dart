@@ -3319,7 +3319,8 @@ void main() {
     expect(folders.join("\n"), isNot(contains("payroll")));
     // Sesori's own sessions are not the user's projects.
     expect(folders, isNot(contains(anyOf(["/orchestrators", "/agents"]))));
-    expect(imports.rescans, 1);
+    // Only the stored catalog: a rescan would read every project folder.
+    expect(imports.rescans, 0);
   });
 
   test("list_outside_sessions narrows by harness and folder", () async {
