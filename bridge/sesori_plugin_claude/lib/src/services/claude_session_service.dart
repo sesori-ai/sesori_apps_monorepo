@@ -1003,6 +1003,11 @@ final class ClaudeSessionService({
       state.generation++;
       state.idleGeneration++;
       if (state.queue.isNotEmpty) {
+        // Never written to the CLI, even when the process was still starting:
+        // its dispatch then fails, which would otherwise count it as read.
+        for (final entry in state.queue) {
+          if (!entry.dispatched) entry.settleReach(reached: false);
+        }
         state.queue.clear();
         _emitQueueUpdate(sessionId: sessionId, state: state);
       }
