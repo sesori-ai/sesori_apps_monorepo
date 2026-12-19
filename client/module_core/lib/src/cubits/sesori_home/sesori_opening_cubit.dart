@@ -2,7 +2,7 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 
-import "../../repositories/sesori_opening_store.dart";
+import "../../repositories/sesori_opening_repository.dart";
 
 /// Where a Sesori chat's opening stands on this device.
 enum SesoriOpeningState() {
@@ -23,7 +23,7 @@ enum SesoriOpeningState() {
 /// [markDone]. A chat that already holds a user message never opens either,
 /// but that is read from the transcript by the view, not here.
 class SesoriOpeningCubit({
-  required final SesoriOpeningStore _store,
+  required final SesoriOpeningRepository _repository,
   required final String _sessionId,
 }) extends Cubit<SesoriOpeningState> {
   this : super(SesoriOpeningState.unknown) {
@@ -31,7 +31,7 @@ class SesoriOpeningCubit({
   }
 
   Future<void> _load() async {
-    final done = await _store.isDone(sessionId: _sessionId);
+    final done = await _repository.isDone(sessionId: _sessionId);
     // An action before the read finished already ended the opening.
     if (isClosed || state == SesoriOpeningState.done) return;
     emit(done ? SesoriOpeningState.done : SesoriOpeningState.opening);
@@ -42,6 +42,6 @@ class SesoriOpeningCubit({
   Future<void> markDone() async {
     if (state == SesoriOpeningState.done) return;
     emit(SesoriOpeningState.done);
-    await _store.markDone(sessionId: _sessionId);
+    await _repository.markDone(sessionId: _sessionId);
   }
 }

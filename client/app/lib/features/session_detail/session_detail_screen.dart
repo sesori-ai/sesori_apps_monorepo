@@ -64,7 +64,7 @@ class const SesoriChatSession({
   Widget build(BuildContext context) {
     // Until the user acts here, the chat shows Sesori's opening.
     return BlocProvider(
-      create: (_) => SesoriOpeningCubit(store: getIt<SesoriOpeningStore>(), sessionId: sessionId),
+      create: (_) => SesoriOpeningCubit(repository: getIt<SesoriOpeningRepository>(), sessionId: sessionId),
       child: SesoriOpening(child: _chat(context: context)),
     );
   }

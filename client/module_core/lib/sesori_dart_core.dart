@@ -357,7 +357,7 @@ export "src/repositories/project_repository.dart";
 export "src/repositories/pull_request_watch_repository.dart";
 export "src/repositories/registered_bridges_store.dart";
 export "src/repositories/secrets_repository.dart";
-export "src/repositories/sesori_opening_store.dart";
+export "src/repositories/sesori_opening_repository.dart";
 export "src/repositories/sesori_repository.dart";
 export "src/repositories/session_launch_repository.dart";
 export "src/repositories/session_repository.dart";

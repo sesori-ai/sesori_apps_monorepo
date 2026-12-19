@@ -10,7 +10,7 @@ class const DesktopSesoriChatOpening({super.key, required final String sessionId
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (_) => SesoriOpeningCubit(store: getIt<SesoriOpeningStore>(), sessionId: sessionId),
+    create: (_) => SesoriOpeningCubit(repository: getIt<SesoriOpeningRepository>(), sessionId: sessionId),
     child: SesoriOpening(child: child),
   );
 }

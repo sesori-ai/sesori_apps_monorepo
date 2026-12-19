@@ -10,7 +10,7 @@ import "../logging/logging.dart";
 /// The value is an ordinary plaintext device preference and survives logout.
 /// Session ids are globally unique, so no account prefix is needed.
 @lazySingleton
-class SesoriOpeningStore({required final PersisterRepository _persister}) {
+class SesoriOpeningRepository({required final PersisterRepository _persister}) {
   /// Whether the user has acted in [sessionId]'s chat. A failed read counts
   /// as not yet, so the chat shows its opening rather than nothing.
   Future<bool> isDone({required String sessionId}) async {

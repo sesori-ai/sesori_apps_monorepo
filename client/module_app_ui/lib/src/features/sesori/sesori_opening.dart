@@ -8,6 +8,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../session_detail/session_detail_opening_scope.dart";
+import "../session_detail/widgets/retry_error_message_card.dart";
 import "../session_detail/widgets/sesori_notice_card.dart";
 import "../session_detail/widgets/text_part_widget.dart";
 import "../session_detail/widgets/transcript_laid_out_list_view.dart";
@@ -57,7 +58,7 @@ enum _Presentation() {
 
   static _Presentation of({required SesoriOpeningState opening, required SessionDetailLoaded state}) {
     // An error in Sesori's first turn reads best where the transcript explains it.
-    if (state.hasUserMessage || state.messages.any((message) => message.info is MessageError)) {
+    if (state.hasUserAnswer || state.messages.any((message) => message.info is MessageError)) {
       return _Presentation.transcript;
     }
     return switch (opening) {
@@ -77,9 +78,10 @@ class const _OpeningTranscript({required final SessionDetailLoaded state, requir
       state: state,
     );
     return BlocListener<SessionDetailCubit, SessionDetailState>(
-      // The user's first send ends the opening on this device for good.
+      // The user's first send, or an answer from the Inbox, ends the opening
+      // on this device for good.
       listenWhen: (previous, current) => switch ((previous, current)) {
-        (SessionDetailLoaded(hasUserMessage: false), SessionDetailLoaded(hasUserMessage: true)) => true,
+        (SessionDetailLoaded(hasUserAnswer: false), SessionDetailLoaded(hasUserAnswer: true)) => true,
         _ => false,
       },
       listener: (context, _) => unawaited(context.read<SesoriOpeningCubit>().markDone()),
@@ -144,35 +146,44 @@ class _OpeningViewState() extends State<_OpeningView> {
       for (final line in lines)
         if (_initialIds.contains(line.id)) line.id,
     ];
+    final retryMessage = widget.state.retryErrorMessage;
+    // Sesori's words are content: selectable, in their own selection as the
+    // transcript's are.
     return PregoTopBarInsetBuilder(
-      builder: (context, topInset, _) => ListView(
-        padding: EdgeInsets.fromLTRB(
-          PregoSpacing.xl,
-          topInset + PregoSpacing.x3l,
-          PregoSpacing.xl,
-          TranscriptBottomInset.of(context) + PregoSpacing.xl,
-        ),
-        children: [
-          // The ring's glow spreads half its size beyond it, so it keeps that room.
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
-            child: Center(
-              child: PregoPresence(phase: PregoPresencePhase.resting, diameter: SesoriOpening.ringDiameter),
+      builder: (context, topInset, _) => SelectionContainer.disabled(
+        child: PregoReadableSelectionArea(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              PregoSpacing.xl,
+              topInset + PregoSpacing.x3l,
+              PregoSpacing.xl,
+              TranscriptBottomInset.of(context) + PregoSpacing.xl,
             ),
+            children: [
+              // The ring's glow spreads half its size beyond it, so it keeps that room.
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+                child: Center(
+                  child: PregoPresence(phase: PregoPresencePhase.resting, diameter: SesoriOpening.ringDiameter),
+                ),
+              ),
+              for (final line in lines)
+                _PacedLine(
+                  key: ValueKey(line.id),
+                  delay: switch (initialOrder.indexOf(line.id)) {
+                    -1 => Duration.zero,
+                    final order => SesoriOpening.lineInterval * order,
+                  },
+                  child: switch (line) {
+                    _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
+                    _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
+                  },
+                ),
+              // A turn that waits to retry says so, as the transcript does.
+              if (retryMessage != null) RetryErrorMessageCard(message: retryMessage),
+            ],
           ),
-          for (final line in lines)
-            _PacedLine(
-              key: ValueKey(line.id),
-              delay: switch (initialOrder.indexOf(line.id)) {
-                -1 => Duration.zero,
-                final order => SesoriOpening.lineInterval * order,
-              },
-              child: switch (line) {
-                _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
-                _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
-              },
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -261,6 +272,8 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
 
   bool _shows({required SesoriOpeningState opening}) {
     if (_shown) return true;
+    // A screen reader can't see the fade, so it gets the composer at once.
+    if (MediaQuery.accessibleNavigationOf(context)) return true;
     if (_Presentation.of(opening: opening, state: widget.state) == _Presentation.transcript) return true;
     switch (widget.state.shownSessionStatus) {
       case SessionStatusBusy() || SessionStatusRetry():

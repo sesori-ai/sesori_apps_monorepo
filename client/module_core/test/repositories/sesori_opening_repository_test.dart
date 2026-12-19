@@ -7,13 +7,13 @@ class _MockPersister() extends Mock implements PersisterRepository;
 
 void main() {
   late _MockPersister storage;
-  late SesoriOpeningStore store;
+  late SesoriOpeningRepository repository;
 
   setUpAll(() => registerFallbackValue(const SesoriOpeningDoneKey(sessionId: "fallback")));
 
   setUp(() {
     storage = _MockPersister();
-    store = SesoriOpeningStore(persister: storage);
+    repository = SesoriOpeningRepository(persister: storage);
   });
 
   test("marking a chat done stores true under that chat's key", () async {
@@ -24,7 +24,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
 
-    await store.markDone(sessionId: "ses/1");
+    await repository.markDone(sessionId: "ses/1");
 
     final key =
         verify(() => storage.writeBool(key: captureAny(named: "key"), value: true)).captured.single
@@ -39,8 +39,8 @@ void main() {
       (invocation) async => (invocation.namedArguments[#key] as BoolPersistenceKey).storageKey.endsWith("done"),
     );
 
-    expect(await store.isDone(sessionId: "done"), isTrue);
-    expect(await store.isDone(sessionId: "fresh"), isFalse);
+    expect(await repository.isDone(sessionId: "done"), isTrue);
+    expect(await repository.isDone(sessionId: "fresh"), isFalse);
   });
 
   test("a failed read counts as not done, so the opening still shows", () async {
@@ -48,7 +48,7 @@ void main() {
       () => storage.readBoolOrDefault(key: any(named: "key"), defaultValue: false),
     ).thenThrow(Exception("SQL unavailable"));
 
-    expect(await store.isDone(sessionId: "ses-1"), isFalse);
+    expect(await repository.isDone(sessionId: "ses-1"), isFalse);
   });
 
   test("a failed write is logged, not thrown", () async {
@@ -59,6 +59,6 @@ void main() {
       ),
     ).thenThrow(Exception("SQL unavailable"));
 
-    await expectLater(store.markDone(sessionId: "ses-1"), completes);
+    await expectLater(repository.markDone(sessionId: "ses-1"), completes);
   });
 }

@@ -1,3 +1,5 @@
+import "dart:ui" show SemanticsAction, SemanticsFlag;
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -12,7 +14,7 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockStore() extends Mock implements SesoriOpeningStore;
+class _MockRepository() extends Mock implements SesoriOpeningRepository;
 
 const _transcriptText = "THE TRANSCRIPT";
 const _composerText = "THE COMPOSER";
@@ -21,24 +23,25 @@ const _secondLine = "Want a quick recap of where you left off?";
 
 void main() {
   late _MockSessionDetailCubit sessionCubit;
-  late _MockStore store;
+  late _MockRepository repository;
 
   setUp(() {
     sessionCubit = _MockSessionDetailCubit();
-    store = _MockStore();
-    when(() => store.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => false);
-    when(() => store.markDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async {});
+    repository = _MockRepository();
+    when(() => repository.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => false);
+    when(() => repository.markDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async {});
   });
 
   Future<SesoriOpeningCubit> pumpOpening(
     WidgetTester tester, {
     required SessionDetailLoaded state,
     bool reducedMotion = false,
+    bool screenReader = false,
     VoidCallback? onComposerTap,
     Widget? composer,
   }) async {
     when(() => sessionCubit.state).thenReturn(state);
-    final opening = SesoriOpeningCubit(store: store, sessionId: "ses-1");
+    final opening = SesoriOpeningCubit(repository: repository, sessionId: "ses-1");
     addTearDown(opening.close);
     await tester.pumpWidget(
       _app(
@@ -46,10 +49,11 @@ void main() {
         opening: opening,
         state: state,
         reducedMotion: reducedMotion,
+        screenReader: screenReader,
         composer: composer ?? TextButton(onPressed: onComposerTap ?? () {}, child: const Text(_composerText)),
       ),
     );
-    // The cubit reads the store.
+    // The cubit reads the repository.
     await tester.pump();
     await tester.pump();
     return opening;
@@ -76,7 +80,7 @@ void main() {
     });
 
     testWidgets("a chat the user already acted in on this device shows the transcript", (tester) async {
-      when(() => store.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => true);
+      when(() => repository.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => true);
       await pumpOpening(
         tester,
         state: _state(
@@ -105,6 +109,54 @@ void main() {
       expect(find.byType(PregoPresence), findsNothing);
     });
 
+    testWidgets("a chat answered only from the Inbox shows the transcript", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _reply(id: "a1", text: _firstLine),
+            _pagesAnswered(),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(find.text(_firstLine), findsNothing);
+    });
+
+    testWidgets("a turn waiting to retry says so under Sesori's lines", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          status: const SessionStatus.retry(attempt: 1, message: "Rate limited", next: 0, since: null),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_firstLine), findsOneWidget);
+      expect(find.byType(RetryErrorMessageCard), findsOneWidget);
+    });
+
+    testWidgets("Sesori's lines are selectable, as in the transcript", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(
+        find.ancestor(
+          of: find.textContaining(_firstLine, findRichText: true),
+          matching: find.byType(PregoReadableSelectionArea),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets("the user's first send ends the opening for good", (tester) async {
       final before = _state(
         messages: [_reply(id: "a1", text: _firstLine)],
@@ -129,7 +181,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(opening.state, SesoriOpeningState.done);
-      verify(() => store.markDone(sessionId: "ses-1")).called(1);
+      verify(() => repository.markDone(sessionId: "ses-1")).called(1);
     });
   });
 
@@ -253,6 +305,27 @@ void main() {
       expect(_composerOpacity(tester), 0);
     });
 
+    testWidgets("a screen reader focusing it finds it shown", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpOpening(
+        tester,
+        screenReader: true,
+        composer: const Column(mainAxisSize: MainAxisSize.min, children: [Text(_composerText), TextField()]),
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.semantics.performAction(find.semantics.byFlag(SemanticsFlag.isTextField), SemanticsAction.focus);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>(), isNotNull);
+      expect(_composerOpacity(tester), 1);
+      semantics.dispose();
+    });
+
     testWidgets("fades in when Sesori's first turn ends without a word", (tester) async {
       final busy = _state(messages: [_harnessSet()], status: const SessionStatus.busy(since: null));
       final opening = await pumpOpening(tester, state: busy);
@@ -264,6 +337,7 @@ void main() {
         opening: opening,
         state: state,
         reducedMotion: false,
+        screenReader: false,
         composer: const Text(_composerText),
       );
       await tester.pumpWidget(app(state: _state(messages: [_harnessSet()])));
@@ -313,13 +387,14 @@ Widget _app({
   required SesoriOpeningCubit opening,
   required SessionDetailLoaded state,
   required bool reducedMotion,
+  required bool screenReader,
   required Widget composer,
 }) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
-    data: MediaQueryData(disableAnimations: reducedMotion),
+    data: MediaQueryData(disableAnimations: reducedMotion, accessibleNavigation: screenReader),
     child: Scaffold(
       body: MultiBlocProvider(
         providers: [
@@ -373,6 +448,20 @@ MessageWithParts _harnessSet() => const MessageWithParts(
     sender: MessageSender.sesori,
     time: null,
     notice: SesoriNotice.harnessSet(pluginId: "claude", harnessName: "Claude Code"),
+  ),
+  parts: [],
+);
+
+MessageWithParts _pagesAnswered() => const MessageWithParts(
+  info: Message.assistant(
+    id: "notice-answered",
+    sessionID: "ses-1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: MessageSender.sesori,
+    time: null,
+    notice: SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []),
   ),
   parts: [],
 );

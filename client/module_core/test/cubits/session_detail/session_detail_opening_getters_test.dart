@@ -13,7 +13,7 @@ void main() {
     test("is false for a chat holding only Sesori's notices and replies", () {
       final state = _state(
         messages: [
-          _notice(id: "n1"),
+          _notice(id: "n1", notice: _answered),
           _reply(id: "a1", partId: "p1", text: "Hello"),
         ],
       );
@@ -62,7 +62,42 @@ void main() {
       expect(state.hasUserMessage, isFalse);
     });
   });
+
+  group("hasUserAnswer", () {
+    test("is true for a chat answered only from the Inbox", () {
+      final state = _state(
+        messages: [
+          _reply(id: "a1", partId: "p1", text: "Hello"),
+          _notice(id: "n1", notice: _answered),
+        ],
+      );
+
+      expect(state.hasUserAnswer, isTrue);
+    });
+
+    test("is true once the user's own words are in the chat", () {
+      final state = _state(messages: [_user(id: "u1")]);
+
+      expect(state.hasUserAnswer, isTrue);
+    });
+
+    test("is false while Sesori's other notices and replies are all there is", () {
+      final state = _state(
+        messages: [
+          _notice(
+            id: "n1",
+            notice: const SesoriNotice.harnessSet(pluginId: "claude", harnessName: "Claude Code"),
+          ),
+          _reply(id: "a1", partId: "p1", text: "Hello"),
+        ],
+      );
+
+      expect(state.hasUserAnswer, isFalse);
+    });
+  });
 }
+
+const _answered = SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []);
 
 const _submission = QueuedSessionSubmission.text(
   promptId: "prompt-1",
@@ -87,7 +122,7 @@ MessageWithParts _user({required String id}) => MessageWithParts(
   parts: const [],
 );
 
-MessageWithParts _notice({required String id}) => MessageWithParts(
+MessageWithParts _notice({required String id, required SesoriNotice notice}) => MessageWithParts(
   info: Message.assistant(
     id: id,
     sessionID: "session-1",
@@ -96,7 +131,7 @@ MessageWithParts _notice({required String id}) => MessageWithParts(
     providerID: null,
     sender: MessageSender.sesori,
     time: null,
-    notice: const SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []),
+    notice: notice,
   ),
   parts: const [],
 );

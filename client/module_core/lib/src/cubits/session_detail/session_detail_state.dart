@@ -372,6 +372,18 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
       bridgeQueuedPrompts.isNotEmpty ||
       launchFollowUps.isNotEmpty;
 
+  /// Whether the user has answered Sesori in any way: [hasUserMessage], or a
+  /// question page or To-do answer the bridge noted in the chat, such as one
+  /// sent from the Inbox.
+  bool get hasUserAnswer =>
+      hasUserMessage ||
+      messages.any(
+        (message) => switch (message.info) {
+          MessageAssistant(notice: SesoriNoticePagesAnswered()) => true,
+          MessageAssistant() || MessageUser() || MessageError() => false,
+        },
+      );
+
   /// The agents the composer's Mode choice offers: none in Sesori's own chat,
   /// which always runs as the harness's default agent, nor until Sesori's
   /// profiles tell whether this is that chat; else every available one.
