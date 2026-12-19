@@ -375,6 +375,10 @@ final class PiPlugin._({
       _sessionService.queuedPrompts(sessionId: sessionId);
 
   @override
+  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      _sessionService.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
+
+  @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _sessionService.releaseProcess(sessionId: sessionId);
 

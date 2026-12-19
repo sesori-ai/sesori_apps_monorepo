@@ -2795,6 +2795,117 @@ void main() {
     expect(events.whereType<BridgeSseMessageRemoved>().single.messageID, compactionMessageId);
   });
 
+  group("a Sesori prompt steered into a running turn", () {
+    // Pi holds a steered prompt until the running turn's next step; its
+    // abort leaves the prompt in that queue, and the teardown after it
+    // discards it unread.
+    Future<({PiSessionService service, FakePiProcess process, Future<bool>? reached})> steer() async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      Future<void> send(String text) => service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-$text",
+        directory: "/project",
+        parts: [PluginPromptPart.text(text: text)],
+        userVisibleText: text,
+        variant: null,
+        model: null,
+      );
+      await send("first");
+      await _answerEntries(process);
+      final prompt = await waitForCommand(process: process, type: "prompt");
+      process.emitResponse(id: prompt.requestId, command: "prompt");
+      process.emit(frame: {"type": "agent_start"});
+      await send("notice");
+      final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice");
+      final steering = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+      expect(steering["streamingBehavior"], "steer");
+      process.emitResponse(id: steering.requestId, command: "prompt");
+      return (service: service, process: process, reached: reached);
+    }
+
+    Future<void> stop({required PiSessionService service, required FakePiProcess process}) async {
+      final abort = service.abort(sessionId: "session");
+      final abortCommand = await waitForCommand(process: process, type: "abort");
+      process.emitResponse(id: abortCommand.requestId, command: "abort");
+      await abort;
+    }
+
+    test("has not reached the agent when a Stop comes before Pi injected it", () async {
+      final (:service, :process, :reached) = await steer();
+      expect(reached, isNotNull);
+
+      await stop(service: service, process: process);
+
+      expect(await reached, isFalse);
+    });
+
+    test("reached the agent once Pi injected it, so a Stop does not send it twice", () async {
+      final (:service, :process, :reached) = await steer();
+      process.emit(
+        frame: {
+          "type": "message_end",
+          "message": {
+            "role": "user",
+            "content": [
+              {"type": "text", "text": "notice"},
+            ],
+            "timestamp": 2,
+          },
+        },
+      );
+
+      expect(await reached, isTrue);
+      await stop(service: service, process: process);
+    });
+
+    test("has not reached the agent when a Stop comes while its process resumes", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-notice",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "notice")],
+        userVisibleText: "notice",
+        variant: null,
+        model: null,
+      );
+      final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice");
+      await pumpEventQueue();
+
+      await service.abort(sessionId: "session");
+      await pumpEventQueue();
+
+      expect(process.written.where((frame) => frame["type"] == "prompt"), isEmpty);
+      expect(await reached, isFalse);
+    });
+
+    test("that the user cancelled from the queue is not sent again", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-notice",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "notice")],
+        userVisibleText: "notice",
+        variant: null,
+        model: null,
+      );
+      final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice");
+
+      expect(service.cancelQueuedPrompt(sessionId: "session", promptId: "prompt-notice"), isTrue);
+      expect(await reached, isTrue);
+    });
+  });
+
   test("a stop turns the streaming response into a stopped row live", () async {
     final process = FakePiProcess();
     final fixture = _Fixture(processes: [process]);

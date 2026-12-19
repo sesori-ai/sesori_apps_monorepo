@@ -108,6 +108,13 @@ final class _PiQueuedPromptTurn({
 }) extends _PiTurn {
   _PiQueueState queueState = _PiQueueState.visible;
 
+  /// Whether the agent reads the prompt; see [PiSessionService.sesoriPromptReachesAgent].
+  final Completer<bool> reachesAgent = Completer<bool>();
+
+  void settleReach({required bool reached}) {
+    if (!reachesAgent.isCompleted) reachesAgent.complete(reached);
+  }
+
   PluginQueuedPrompt get presentation => PluginQueuedPrompt(
     id: promptId,
     text: text,
@@ -206,6 +213,19 @@ final class PiSessionService({
     }
     return [...history, activeCompaction];
   }
+
+  /// For the Sesori prompt [promptId] accepted by [sendPrompt]: false once a
+  /// Stop dropped it before Pi injected it into the conversation (a steered
+  /// prompt waits for the running turn's next step, and Pi's abort leaves it
+  /// in a queue the teardown then discards); true once Pi injected it or it
+  /// ended any other way. Null once that is settled.
+  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => _sessions[sessionId]
+      ?.turns
+      .whereType<_PiQueuedPromptTurn>()
+      .where((turn) => turn.promptId == promptId && !turn.reachesAgent.isCompleted)
+      .firstOrNull
+      ?.reachesAgent
+      .future;
 
   bool cancelQueuedPrompt({required String sessionId, required String promptId}) {
     final state = _sessions[sessionId];
@@ -844,6 +864,7 @@ final class PiSessionService({
           final correlated = _turnForPrompt(state: state, promptId: promptId);
           if (correlated == null) continue;
           correlated.userMessageEmitted = true;
+          if (correlated is _PiQueuedPromptTurn) correlated.settleReach(reached: true);
           if (correlated is _PiQueuedPromptTurn && correlated.queueState == _PiQueueState.visible) {
             _releaseQueuedPresentation(sessionId: processFrame.sessionId, state: state, turn: correlated);
           }
@@ -1038,6 +1059,7 @@ final class PiSessionService({
     final owned = identical(state.active, turn) || state.inFlight.contains(turn) || state.queue.contains(turn);
     if (!owned) return;
     turn.settled = true;
+    if (turn is _PiQueuedPromptTurn) turn.settleReach(reached: true);
     if (turn is _PiCommandTurn && !turn.acceptance.isCompleted && failed) {
       turn.acceptance.completeError(
         failure ?? StateError("Pi command failed before acceptance"),
@@ -1176,7 +1198,11 @@ final class PiSessionService({
       (turn) => turn is _PiQueuedPromptTurn && turn.queueState == _PiQueueState.visible,
     );
     for (final turn in cancelled) {
-      if (turn is _PiQueuedPromptTurn) turn.queueState = _PiQueueState.cancelled;
+      if (turn is _PiQueuedPromptTurn) {
+        turn
+          ..settleReach(reached: turn.userMessageEmitted)
+          ..queueState = _PiQueueState.cancelled;
+      }
     }
     state
       ..active = null
@@ -1263,6 +1289,8 @@ final class PiSessionService({
         if (turn is _PiCommandTurn && !turn.acceptance.isCompleted) {
           turn.acceptance.completeError(PiTurnCancelledException(sessionId: sessionId), StackTrace.current);
         }
+        // The session is gone; the bridge skips the notice when it tries again.
+        if (turn is _PiQueuedPromptTurn) turn.settleReach(reached: turn.userMessageEmitted);
       }
       state
         ..active = null
@@ -1409,6 +1437,8 @@ final class PiSessionService({
   }) {
     if (turn.queueState != _PiQueueState.visible) return;
     turn.queueState = _PiQueueState.cancelled;
+    // The user cancelled it: nothing sends it again.
+    turn.settleReach(reached: true);
     _emitQueueUpdate(sessionId: sessionId, state: state);
   }
 
