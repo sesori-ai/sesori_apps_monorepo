@@ -35,7 +35,7 @@ import "package:sesori_bridge/src/services/yolo_settings_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show buildScheduledCommandContext, buildScheduledRunContext;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show PluginStaleOptionsException, PluginWorkingDirectoryMissingException;
+    show PluginPromptDeferredException, PluginStaleOptionsException, PluginWorkingDirectoryMissingException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
@@ -637,6 +637,41 @@ void main() {
       await expectLater(service.runNow(taskId: task.id), _refusedWith(ScheduledTaskErrorCode.previousRunActive));
       expect(prompts.sends, isEmpty);
       expect(yolo.overrides, isEmpty);
+    });
+
+    test("a run whose prompt the busy harness defers never touches the session's approval mode", () async {
+      final task = await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      prompts.error = const PluginPromptDeferredException(operation: "sendPrompt");
+
+      await service.runDue();
+
+      expect((await outcomes(task.id)).first, isA<ScheduledTaskRunFailed>());
+      expect(yolo.overrides, isEmpty, reason: "YOLO would approve the running turn's pending requests");
+    });
+
+    test("a run puts its session in the task's approval mode only once its prompt went out", () async {
+      await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      prompts.onSend = () => expect(yolo.overrides, isEmpty);
+
+      await service.runDue();
+
+      expect(prompts.sends, hasLength(1));
+      expect(yolo.overrides, [("ses_1", SessionApprovalMode.yolo)]);
+    });
+
+    test("a run whose prompt went out stays started when its approval mode cannot be written", () async {
+      final task = await firstRun(definition: _sameSession.copyWith(approvalMode: TaskApprovalMode.approveAll));
+      yolo.failure = StateError("settings write failed");
+
+      await service.runDue();
+
+      expect(prompts.sends, hasLength(1));
+      expect((await outcomes(task.id)).first, isA<ScheduledTaskRunStarted>());
+      expect(failures, isEmpty);
+      // Still counts as going, so Run now does not send the prompt again.
+      now = now.add(const Duration(seconds: 3));
+      await expectLater(service.runNow(taskId: task.id), _refusedWith(ScheduledTaskErrorCode.previousRunActive));
+      expect(prompts.sends, hasLength(1));
     });
 
     test("a Run now right after a continued run is refused before the harness reports the turn", () async {
@@ -1295,6 +1330,9 @@ class _FakePrompts() implements SessionPromptService {
   final List<(String, String)> correctionScopes = [];
   Object? error;
 
+  /// Runs as each send goes out.
+  void Function()? onSend;
+
   /// What the stale-refusal recovery resends with; null rethrows, as for a
   /// model the catalog no longer offers.
   PromptSettings? correctedSettings;
@@ -1331,6 +1369,7 @@ class _FakePrompts() implements SessionPromptService {
     required String? runContext,
   }) async {
     if (error case final error?) throw error;
+    onSend?.call();
     sends.add((
       sessionId: sessionId,
       parts: parts,
@@ -1374,12 +1413,16 @@ class _FakeYoloSettings() implements YoloSettingsService {
   final List<(String, SessionApprovalMode?)> overrides = [];
   final Set<String> lockedSessionIds = {};
 
+  /// Thrown by every override write while set.
+  Object? failure;
+
   @override
   Future<Session> setSessionOverride({
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) async {
     if (lockedSessionIds.contains(sessionId)) throw const SesoriSessionApprovalLockedException();
+    if (failure case final failure?) throw failure;
     overrides.add((sessionId, approvalOverride));
     return _session(id: sessionId, approvalOverride: approvalOverride);
   }

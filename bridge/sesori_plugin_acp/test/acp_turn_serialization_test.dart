@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
@@ -1017,6 +1018,76 @@ void main() {
       expect(errorRows(emitted), isEmpty, reason: "a follow-up's cancel is not the user's stop");
       expect(plugin.getActiveSessionsSummary(), isEmpty);
       expect(plugin.currentWorkState, PluginWorkState.idle);
+    });
+
+    test("a Sesori notice during a running tool is deferred: never queued, never cancelling the turn", () async {
+      await connect();
+      final sessionId = await createSession(cwd, "s1");
+
+      await sendPrompt(sessionId, "run the long build");
+      final firstPrompt = await waitForFrame("session/prompt");
+      fake.emit({
+        "jsonrpc": "2.0",
+        "method": AcpMethods.sessionUpdate,
+        "params": {
+          "sessionId": sessionId,
+          "update": {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "tool-1",
+            "kind": "execute",
+            "title": "Run build",
+            "status": "in_progress",
+          },
+        },
+      });
+      await pump();
+
+      await expectLater(
+        plugin.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.sesori,
+          fastMode: false,
+          promptId: "notice-1",
+          sessionId: sessionId,
+          parts: [const PluginPromptPart.text(text: "[SESORI NOTICE] a PR got a comment")],
+          variant: null,
+          agent: null,
+          model: null,
+        ),
+        throwsA(isA<PluginPromptDeferredException>()),
+      );
+      for (var i = 0; i < 10; i++) {
+        await pump();
+      }
+      expect(frames("session/cancel"), isEmpty, reason: "a notice never cancels the agent's running work");
+      expect(await plugin.getQueuedPrompts(sessionId: sessionId), isEmpty, reason: "nothing waits in the harness");
+
+      respondTo(firstPrompt, {"stopReason": "end_turn"});
+      await pump();
+      await pump();
+      expect(frames("session/prompt"), hasLength(1), reason: "the caller sends it again at the idle");
+      expect(frames("session/cancel"), isEmpty);
+      expect(errorRows(emitted), isEmpty);
+    });
+
+    test("a Sesori notice to an idle session goes out at once", () async {
+      await connect();
+      final sessionId = await createSession(cwd, "s1");
+
+      await plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.sesori,
+        fastMode: false,
+        promptId: "notice-1",
+        sessionId: sessionId,
+        parts: [const PluginPromptPart.text(text: "[SESORI NOTICE] a PR got a comment")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+
+      final noticePrompt = await waitForFrame("session/prompt");
+      expect(jsonEncode(noticePrompt["params"]), contains("[SESORI NOTICE] a PR got a comment"));
     });
 
     test("a queued prompt's preview keeps its text parts a blank line apart, in order", () async {

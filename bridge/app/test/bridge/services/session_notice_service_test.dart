@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
+
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
@@ -8,13 +10,15 @@ import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSsePermissionReplied, PluginBusyPromptHandling;
+    show BridgeSsePermissionReplied, PluginBusyPromptHandling, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -34,6 +38,9 @@ void main() {
   late _Plugins plugins;
   late _Tasks tasks;
   late RetiredSessionAgents agents;
+  late _Mutations mutations;
+  late _Aborts aborts;
+  late SessionOperationDispatcher operations;
   late SessionNoticeService service;
 
   setUp(() {
@@ -43,7 +50,9 @@ void main() {
     plugins = _Plugins();
     tasks = _Tasks();
     agents = RetiredSessionAgents();
-    final operations = SessionOperationDispatcher(sessionRepository: sessions);
+    mutations = _Mutations();
+    aborts = _Aborts();
+    operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
       sessions: sessions,
@@ -53,7 +62,236 @@ void main() {
       plugins: plugins,
       tasks: tasks,
       agents: agents,
+      mutations: mutations,
+      aborts: aborts,
     );
+  });
+
+  // A harness that can neither send a Sesori prompt now nor take it into the
+  // running turn defers it rather than queueing it or stopping the turn.
+  group("a notice the harness defers", () {
+    test("goes out at the idle a Stop ends the turn with, recorded only once really sent", () async {
+      prompts.deferrals = 1;
+      var recorded = 0;
+      var done = false;
+      final delivery = service
+          .deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => _notice,
+            onSent: () async => recorded++,
+          )
+          .then((outcome) {
+            done = true;
+            return outcome;
+          });
+      await pumpEventQueue();
+      expect(prompts.attempts, 1);
+      expect(prompts.sent, isEmpty);
+      expect(recorded, 0, reason: "a deferred notice is still the outbox's");
+      expect(done, isFalse);
+
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 1);
+    });
+
+    test("is left unrecorded at bridge shutdown, so the outbox sends it again after the restart", () async {
+      prompts.deferrals = 1;
+      var recorded = 0;
+      Future<SessionNoticeOutcome> deliver() => service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => _notice,
+        onSent: () async => recorded++,
+      );
+      final delivery = deliver();
+      await pumpEventQueue();
+
+      await events.close();
+      expect(await delivery, SessionNoticeOutcome.dropped);
+      expect(recorded, 0);
+
+      events = _Events();
+      final operations = SessionOperationDispatcher(sessionRepository: sessions);
+      addTearDown(operations.dispose);
+      service = SessionNoticeService(
+        sessions: sessions,
+        operations: operations,
+        prompts: prompts,
+        events: events,
+        plugins: plugins,
+        tasks: tasks,
+        agents: agents,
+        mutations: mutations,
+        aborts: aborts,
+      );
+      expect(await deliver(), SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 1);
+    });
+
+    test("holds later notices behind it, so the session hears them in the order they came", () async {
+      prompts.deferrals = 1;
+      Future<SessionNoticeOutcome> deliver(String summary) => service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+        onSent: null,
+      );
+      final first = deliver("First");
+      await pumpEventQueue();
+      // A steering harness would take this one into the running turn now.
+      final second = deliver("Second");
+      await pumpEventQueue();
+      expect(prompts.attempts, 1, reason: "the second waits behind the deferred first");
+      expect(prompts.sent, isEmpty);
+
+      events.idle(sessionId: "s1");
+      expect(await first, SessionNoticeOutcome.sent);
+      expect(await second, SessionNoticeOutcome.sent);
+      expect([for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary], ["First", "Second"]);
+    });
+
+    test("lets a user's Stop past a send the harness holds while it steers", () async {
+      final held = Completer<void>();
+      prompts
+        ..hold = held
+        ..deferrals = 1;
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.attempts, 1);
+
+      aborts.started(sessionId: "s1");
+      var stopRan = false;
+      await operations.dispatch(
+        sessionId: "s1",
+        operation: SessionOperation.abortSession,
+        body: () async => stopRan = true,
+      );
+      expect(stopRan, isTrue, reason: "the Stop does not wait for the steering reply");
+
+      // The stopped harness then answers the held send: not taken.
+      held.complete();
+      await pumpEventQueue();
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+    });
+
+    test("lets a user's Stop that came while the notice was built past it, unsent", () async {
+      final building = Completer<void>();
+      // A send would be held for good, as a harness that never answers.
+      prompts.hold = Completer<void>();
+      var builds = 0;
+      final delivery = service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () async {
+          if (++builds == 1) await building.future;
+          return _notice;
+        },
+        onSent: null,
+      );
+      await pumpEventQueue();
+
+      aborts.started(sessionId: "s1");
+      var stopRan = false;
+      final stop = operations.dispatch(
+        sessionId: "s1",
+        operation: SessionOperation.abortSession,
+        body: () async => stopRan = true,
+      );
+      building.complete();
+      await stop.timeout(const Duration(seconds: 2), onTimeout: () => false);
+      expect(stopRan, isTrue, reason: "the Stop does not wait behind the notice's send");
+      expect(prompts.attempts, 0, reason: "the notice is not sent into the stopping turn");
+
+      prompts.hold = null;
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(1));
+    });
+
+    test("lets a user's Stop that came while the notice waited for the lane past it, unsent", () async {
+      final renaming = Completer<void>();
+      unawaited(
+        operations.dispatch(
+          sessionId: "s1",
+          operation: SessionOperation.renameSession,
+          body: () => renaming.future,
+        ),
+      );
+      // A send would be held for good, as a harness that never answers.
+      prompts.hold = Completer<void>();
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+
+      aborts.started(sessionId: "s1");
+      var stopRan = false;
+      final stop = operations.dispatch(
+        sessionId: "s1",
+        operation: SessionOperation.abortSession,
+        body: () async => stopRan = true,
+      );
+      renaming.complete();
+      await stop.timeout(const Duration(seconds: 2), onTimeout: () => false);
+      expect(stopRan, isTrue, reason: "the Stop does not wait behind the notice's send");
+      expect(prompts.attempts, 0, reason: "the notice is not sent into the stopping turn");
+
+      prompts.hold = null;
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+    });
+
+    test("is dropped once its session is deleted while it waits", () async {
+      prompts.deferrals = 1;
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+
+      sessions.deleted = true;
+      mutations.deleted(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.skippedInactive);
+      expect(prompts.attempts, 1);
+      expect(prompts.sent, isEmpty);
+    });
+
+    test("costs nothing while its session stays busy for hours: no timer, no second try", () {
+      fakeAsync((async) {
+        // Built in the fake zone, so its lane and events run on the fake clock.
+        events = _Events();
+        mutations = _Mutations();
+        aborts = _Aborts();
+        final operations = SessionOperationDispatcher(sessionRepository: sessions);
+        service = SessionNoticeService(
+          sessions: sessions,
+          operations: operations,
+          prompts: prompts,
+          events: events,
+          plugins: plugins,
+          tasks: tasks,
+          agents: agents,
+          mutations: mutations,
+          aborts: aborts,
+        );
+        prompts.deferrals = 1;
+        var done = false;
+        unawaited(_derived(service: service, sessionId: "s1").then((_) => done = true));
+        async.elapse(Duration.zero);
+        expect(prompts.attempts, 1);
+
+        async.elapse(const Duration(hours: 6));
+        expect(prompts.attempts, 1, reason: "nothing polls the session");
+        expect(async.pendingTimers, isEmpty);
+        expect(done, isFalse);
+
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(1), reason: "the idle ends the wait");
+        operations.dispose();
+      });
+    });
   });
 
   test("a quiet session gets the notice at once, as a bridge notice prompt", () async {
@@ -465,6 +703,7 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 final class _Sessions() implements SessionRepository {
   SessionQuietness quietness = SessionQuietness.quiet;
   bool archived = false;
+  bool deleted = false;
   SessionPromptDefaults? promptDefaults;
 
   /// Thrown by every catalog read when set.
@@ -473,7 +712,7 @@ final class _Sessions() implements SessionRepository {
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async {
     if (catalogFailure case final failure?) throw failure;
-    return sessionId != "s1"
+    return sessionId != "s1" || deleted
         ? null
         : Session(
             id: sessionId,
@@ -515,6 +754,14 @@ final class _Prompts() implements SessionPromptService {
   /// Thrown by every send while set.
   Object? failure;
 
+  /// How many sends the harness defers next.
+  int deferrals = 0;
+
+  /// Holds every send until it completes, as a harness waiting on steering.
+  Completer<void>? hold;
+
+  int attempts = 0;
+
   @override
   Future<void> sendWithDefaults({
     required String sessionId,
@@ -536,7 +783,16 @@ final class _Prompts() implements SessionPromptService {
     required BridgePromptMark? mark,
     required String? runContext,
   }) async {
+    attempts++;
     if (failure case final failure?) throw failure;
+    if (hold case final hold?) {
+      this.hold = null;
+      await hold.future;
+    }
+    if (deferrals > 0) {
+      deferrals--;
+      throw const PluginPromptDeferredException(operation: "sendPrompt");
+    }
     sent.add((
       text: [
         for (final part in parts)
@@ -607,6 +863,52 @@ final class _Tasks() implements ScheduledTaskRepository {
     for (final sessionId in sessionIds.intersection(runSessionIds))
       sessionId: const SessionScheduledTaskMark(taskId: "task-1", name: "Nightly", kind: ScheduledTaskKind.recurring),
   };
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Mutations() implements SessionMutationDispatcher {
+  final StreamController<LocalSessionMutation> _controller = StreamController.broadcast(sync: true);
+
+  void deleted({required String sessionId}) => _controller.add(
+    LocalSessionMutation.deleted(
+      session: Session(
+        id: sessionId,
+        pluginId: "claude",
+        projectID: "/fixture",
+        directory: "/fixture",
+        parentID: null,
+        title: null,
+        time: const SessionTime(created: 1, updated: 2, archived: null),
+        promptDefaults: null,
+        branchName: null,
+        lastUserActivityAt: null,
+        autoContinuation: null,
+        approvalOverride: null,
+        pinOrder: null,
+        scheduledTask: null,
+        interruption: null,
+        forkedFrom: null,
+        accountId: null,
+      ),
+    ),
+  );
+
+  @override
+  Stream<LocalSessionMutation> get mutations => _controller.stream;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Aborts() implements SessionAbortService {
+  final StreamController<String> _controller = StreamController.broadcast(sync: true);
+
+  void started({required String sessionId}) => _controller.add(sessionId);
+
+  @override
+  Stream<String> get abortStartedSessions => _controller.stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

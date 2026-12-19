@@ -285,11 +285,20 @@ class SessionWakeUpService({
     try {
       switch (wakeUp.command) {
         case null:
+          // Only checked before each try: a send the harness defers until
+          // the turn ends builds again then, so a one-shot is removed only
+          // once it was really sent.
           await _deliver(
             wakeUp: wakeUp,
             firedAt: firedAt,
             ran: null,
-            claim: () => _claim(wakeUp: wakeUp),
+            claim: () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
+            onSent: switch (wakeUp.schedule) {
+              WakeUpOnce() => () async {
+                await _wakeUps.removeFromSession(id: wakeUp.id, sessionId: wakeUp.sessionId);
+              },
+              WakeUpEvery() || WakeUpCalendar() => null,
+            },
           );
         case WakeUpCommand(:final command):
           final session = await _activeSession(sessionId: wakeUp.sessionId);
@@ -335,6 +344,7 @@ class SessionWakeUpService({
               WakeUpEvery() ||
               WakeUpCalendar() => () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
             },
+            onSent: null,
           );
       }
       await _mutations.armingUpdated(sessionId: wakeUp.sessionId);
@@ -350,13 +360,14 @@ class SessionWakeUpService({
     required DateTime firedAt,
     required WakeUpCommandRun? ran,
     required Future<bool> Function()? claim,
+    required Future<void> Function()? onSent,
   }) async {
     final notice = _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: ran);
     final outcome = await _notices.deliver(
       sessionId: wakeUp.sessionId,
       timing: SessionNoticeTiming.derived,
       build: () async => claim == null || await claim() ? notice : null,
-      onSent: null,
+      onSent: onSent,
     );
     switch (outcome) {
       case SessionNoticeOutcome.sent:
@@ -368,8 +379,9 @@ class SessionWakeUpService({
       case SessionNoticeOutcome.nothingToSend:
         Log.i("Wake-up ${wakeUp.id} was cancelled before it was sent");
       case SessionNoticeOutcome.dropped:
-        // The notice service logged why. A one-shot dropped after its claim
-        // is gone; one dropped before it, and a repeating one, fire again.
+        // The notice service logged why. A plain one-shot dropped before its
+        // send, and a repeating one, fire again; a command one-shot was
+        // claimed before its command ran.
         break;
     }
   }
@@ -398,10 +410,10 @@ class SessionWakeUpService({
     }
   }
 
-  /// A one-shot removes itself, and a repeating one checks that it was not
-  /// cancelled. Runs on the session's lane right before the send, or before
-  /// a command runs. Both fail once the wake-up moved to another session
-  /// with its agent: it stays due, so the next pass fires it there.
+  /// Before a command runs: a one-shot removes itself, and a repeating one
+  /// checks that it was not cancelled. Both fail once the wake-up moved to
+  /// another session with its agent: it stays due, so the next pass fires it
+  /// there.
   Future<bool> _claim({required StoredSessionWakeUp wakeUp}) {
     return switch (wakeUp.schedule) {
       WakeUpOnce() => _wakeUps.removeFromSession(id: wakeUp.id, sessionId: wakeUp.sessionId),

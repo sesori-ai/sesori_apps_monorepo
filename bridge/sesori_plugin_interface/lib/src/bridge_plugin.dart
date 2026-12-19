@@ -195,7 +195,10 @@ sealed class BridgePluginApi() {
   /// fast mode. The bridge sends it on every call; a plugin whose models never
   /// advertise [PluginModel.fastMode] ignores it.
   ///
-  /// [origin] says who wrote the prompt; see [PluginPromptOrigin].
+  /// [origin] says who wrote the prompt; see [PluginPromptOrigin]. A
+  /// [PluginPromptOrigin.sesori] prompt never stops the running turn: one the
+  /// plugin can neither send now nor take into that turn throws
+  /// [PluginPromptDeferredException] instead of waiting in a queue.
   Future<void> sendPrompt({
     required String sessionId,
     required String promptId,

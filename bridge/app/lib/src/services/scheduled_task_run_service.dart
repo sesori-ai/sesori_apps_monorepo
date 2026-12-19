@@ -467,13 +467,26 @@ class ScheduledTaskRunService({
   }
 
   /// Sends the prompt on [sessionId]'s lane with the task's current options,
-  /// after putting the session in the task's approval mode.
+  /// then puts the session in the task's approval mode. The prompt's first
+  /// permission request may come before the mode is set; YOLO then approves
+  /// it as the mode is set.
   Future<void> _continueIn({
     required String sessionId,
     required ScheduledTaskRecord task,
     required String? commandNote,
   }) async {
     final definition = task.definition;
+    final (:command, :commandSource, :parts) = _promptOf(definition: definition);
+    await _send(
+      sessionId: sessionId,
+      task: task,
+      command: command,
+      commandSource: commandSource,
+      parts: parts,
+      commandNote: commandNote,
+    );
+    // Only once the prompt went out: a send a busy harness defers must leave
+    // the running turn's approval mode, and its pending requests, alone.
     try {
       await _yoloSettings.setSessionOverride(
         sessionId: sessionId,
@@ -481,8 +494,26 @@ class ScheduledTaskRunService({
       );
     } on SesoriSessionApprovalLockedException {
       // An orchestrator's or agent's session already runs in YOLO.
+    } on Object catch (error, stackTrace) {
+      // The run started all the same, and stays started so Run now does not
+      // send its prompt again; the session keeps the mode it had.
+      Log.w(
+        "Scheduled task ${task.id} started its run but could not set session $sessionId's approval mode",
+        error,
+        stackTrace,
+      );
     }
-    final (:command, :commandSource, :parts) = _promptOf(definition: definition);
+  }
+
+  Future<void> _send({
+    required String sessionId,
+    required ScheduledTaskRecord task,
+    required String? command,
+    required CommandSource? commandSource,
+    required List<PromptPart> parts,
+    required String? commandNote,
+  }) async {
+    final definition = task.definition;
     await _operations.dispatch(
       sessionId: sessionId,
       operation: command == null ? SessionOperation.sendPrompt : SessionOperation.sendCommand,

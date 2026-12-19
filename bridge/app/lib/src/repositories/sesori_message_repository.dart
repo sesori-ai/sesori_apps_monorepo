@@ -29,11 +29,17 @@ class SesoriMessageRepository({required final SesoriToolRecordDao _dao, required
     required SesoriMessageDirection direction,
     required String text,
   }) async {
+    // Strictly after the conversation's newest message, so the stored order
+    // is the order they came in, which deliveries keep across restarts.
+    // ponytail: two adds racing in one conversation can still tie; serialise
+    // them if that ever shows.
+    final now = _now();
+    final newest = (await messagesOf(agentSessionId: agentSessionId)).lastOrNull?.createdAt;
     final message = SesoriMessage(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "msg-", byteLength: 8),
       direction: direction,
       text: text,
-      createdAt: _now(),
+      createdAt: newest == null || now.isAfter(newest) ? now : newest.add(const Duration(milliseconds: 1)),
       sentAt: null,
     );
     await _put(agentSessionId: agentSessionId, message: message);

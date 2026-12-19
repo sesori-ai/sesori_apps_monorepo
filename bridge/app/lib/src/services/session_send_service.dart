@@ -4,7 +4,7 @@ import "dart:convert" show utf8;
 
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSseSessionError, BridgeSseSessionIdle, Log;
+    show BridgeSseSessionError, Log, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/session_archived_read_only_exception.dart";
@@ -21,6 +21,7 @@ import "chat_history_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_abort_service.dart";
 import "session_event_dispatcher.dart";
+import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_refused_exception.dart";
 import "session_prompt_service.dart";
@@ -48,6 +49,7 @@ class SessionSendService({
   required final PromptUploadRepository _transcripts,
   required final SessionTranscriptMarkdownBuilder _markdown,
   required final PluginLifecycleService _plugins,
+  required final SessionMutationDispatcher _mutations,
   required final Clock _clock,
 
   /// How long the source may take to write the summary.
@@ -103,7 +105,9 @@ class SessionSendService({
     }
   }
 
-  /// Completes once the target has accepted the handoff prompt.
+  /// Completes once the target has accepted the handoff prompt. A target
+  /// whose turn runs is never stopped for it: when its harness defers the
+  /// prompt, the send waits for the target's turn to end.
   ///
   /// [targetRefusal] runs once the summary is ready, right before the
   /// handoff prompt goes out; a reason it returns ends the send as
@@ -239,7 +243,13 @@ class SessionSendService({
           causeStackTrace: null,
         );
       }
-      await _deliverHandoff(source: source, target: target, transcript: transcript, summary: summary);
+      await _deliverHandoff(
+        source: source,
+        target: target,
+        transcript: transcript,
+        summary: summary,
+        targetRefusal: targetRefusal,
+      );
     } on Object {
       // The refresh can have replaced the live echo with a replayed message
       // under another id, which carries the stamp now.
@@ -354,9 +364,13 @@ class SessionSendService({
       } on Object catch (error, stackTrace) {
         _announceQueue(sessionId: source.id, prompts: const []);
         throw SessionSendRejectedException(
-          code: error is StaleSessionPromptOptionsException
-              ? SendToSessionErrorCode.sourceOptionsUnavailable
-              : SendToSessionErrorCode.sourceUnavailable,
+          code: switch (error) {
+            StaleSessionPromptOptionsException() => SendToSessionErrorCode.sourceOptionsUnavailable,
+            // Its harness could not take the request into a turn that started
+            // after the idle check.
+            PluginPromptDeferredException() => SendToSessionErrorCode.sourceBusy,
+            _ => SendToSessionErrorCode.sourceUnavailable,
+          },
           userFacingReason: null,
           cause: error,
           causeStackTrace: stackTrace,
@@ -447,9 +461,7 @@ class SessionSendService({
       };
       switch (payload) {
         // Harnesses report the end of a turn as either event.
-        case NormalizedStatusEvent(sessionId: final idleSessionId, status: SessionStatusIdle()) ||
-                NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final idleSessionId))
-            when idleSessionId == sessionId:
+        case _ when idleSessionIdOf(event: event) == sessionId:
           // A plugin stopping mid-turn ends it without a finished summary.
           if (forcedStop) {
             fail(code: SendToSessionErrorCode.summaryFailed);
@@ -612,6 +624,7 @@ class SessionSendService({
     required Session target,
     required List<MessageWithParts> transcript,
     required String summary,
+    required Future<String?> Function()? targetRefusal,
   }) async {
     final harnessName = _harnessName(pluginId: source.pluginId);
     final bytes = utf8.encode(
@@ -635,39 +648,47 @@ class SessionSendService({
     Log.i("Saved the transcript of session ${source.id} for ${target.id} at $transcriptPath (${bytes.length} bytes)");
 
     try {
-      await _prompts.sendWithDefaults(
-        sessionId: target.id,
-        defaults: target.promptDefaults,
-        send: (settings) => _prompts.sendPrompt(
+      await _untilTargetTakes(
+        targetId: target.id,
+        targetRefusal: targetRefusal,
+        send: () => _prompts.sendWithDefaults(
           sessionId: target.id,
-          promptId: null,
-          parts: [
-            PromptPart.text(
-              text: _handoffText(
-                sourceTitle: source.title,
-                harnessName: harnessName,
-                sourceDirectory: source.directory,
+          defaults: target.promptDefaults,
+          send: (settings) => _prompts.sendPrompt(
+            sessionId: target.id,
+            promptId: null,
+            parts: [
+              PromptPart.text(
+                text: _handoffText(
+                  sourceTitle: source.title,
+                  harnessName: harnessName,
+                  sourceDirectory: source.directory,
+                  summary: summary,
+                  transcriptPath: transcriptPath,
+                ),
+              ),
+            ],
+            variant: settings.variant,
+            fastMode: settings.fastMode,
+            agent: settings.agent,
+            model: settings.model,
+            command: null,
+            commandSource: null,
+            mark: PromptStampHandoff(
+              handoff: MessageHandoff.received(
+                sourceSessionId: source.id,
+                sourceTitle: _nonBlank(text: source.title),
                 summary: summary,
                 transcriptPath: transcriptPath,
               ),
             ),
-          ],
-          variant: settings.variant,
-          fastMode: settings.fastMode,
-          agent: settings.agent,
-          model: settings.model,
-          command: null,
-          commandSource: null,
-          mark: PromptStampHandoff(
-            handoff: MessageHandoff.received(
-              sourceSessionId: source.id,
-              sourceTitle: _nonBlank(text: source.title),
-              summary: summary,
-              transcriptPath: transcriptPath,
-            ),
           ),
         ),
       );
+    } on SessionSendRejectedException {
+      // The target was gone, or the bridge stopping, while the prompt waited.
+      await _transcripts.deleteSaved(path: transcriptPath);
+      rethrow;
     } on Object catch (error, stackTrace) {
       // Only these mean the target never took the prompt, so nothing names
       // the transcript; any other failure may come after the target took it.
@@ -687,6 +708,63 @@ class SessionSendService({
         cause: error,
         causeStackTrace: stackTrace,
       );
+    }
+  }
+
+  /// Runs [send] into [targetId], and again at the target's next idle each
+  /// time its harness defers it because its turn runs, so the target's work
+  /// is never stopped and nothing polls it. [targetRefusal] is asked again
+  /// before each retry. Waiting ends as `targetArchived`
+  /// once the target is deleted or archived, and as `targetRefused` at bridge
+  /// shutdown.
+  Future<void> _untilTargetTakes({
+    required String targetId,
+    required Future<String?> Function()? targetRefusal,
+    required Future<void> Function() send,
+  }) async {
+    // Watching starts before the first send, so an idle between a deferral
+    // and the wait is not missed. Null means the target went idle.
+    var ended = Completer<SendToSessionErrorCode?>();
+    void end({required SendToSessionErrorCode? code}) {
+      if (!ended.isCompleted) ended.complete(code);
+    }
+
+    final idles = _events.events.listen(
+      (sourced) {
+        if (idleSessionIdOf(event: sourced.event) == targetId) end(code: null);
+      },
+      // The dispatcher's own consumers report source errors.
+      onError: (Object _) {},
+    );
+    final removals = _mutations.mutations.listen((mutation) {
+      if (mutation.removes(sessionId: targetId)) end(code: SendToSessionErrorCode.targetArchived);
+    });
+    void stopped() => end(code: SendToSessionErrorCode.targetRefused);
+    _shutdownHooks.add(stopped);
+    try {
+      while (true) {
+        if (_shuttingDown) throw _rejected(code: SendToSessionErrorCode.targetRefused);
+        try {
+          return await send();
+        } on PluginPromptDeferredException {
+          Log.i("Session $targetId's harness deferred the handoff until its turn ends");
+        }
+        if (await ended.future case final code?) throw _rejected(code: code);
+        ended = Completer();
+        // The target may have been paused, retired or moved while it worked.
+        if (await targetRefusal?.call() case final reason?) {
+          throw SessionSendRejectedException(
+            code: SendToSessionErrorCode.targetRefused,
+            userFacingReason: reason,
+            cause: null,
+            causeStackTrace: null,
+          );
+        }
+      }
+    } finally {
+      _shutdownHooks.remove(stopped);
+      await idles.cancel();
+      await removals.cancel();
     }
   }
 
