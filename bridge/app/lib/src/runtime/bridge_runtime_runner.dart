@@ -8,7 +8,14 @@ import "package:meta/meta.dart";
 import "package:path/path.dart" as path;
 import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show DownloadProgress, HostIdentityProvider, PlatformOs, PlatformTarget, bridgeVersion, sesoriAttachmentsDirectory;
+    show
+        DownloadProgress,
+        HostIdentityProvider,
+        PlatformOs,
+        PlatformTarget,
+        bridgeVersion,
+        resolveUserHomeDirectory,
+        sesoriAttachmentsDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         BridgePluginDescriptor,
@@ -66,6 +73,7 @@ import "../foundation/app_onboarding_formatter.dart";
 import "../foundation/control_channel_client.dart";
 import "../foundation/data_directory_hardening.dart";
 import "../foundation/device_type_detector.dart";
+import "../foundation/gated_folders.dart";
 import "../foundation/log_failure_reporter.dart";
 import "../foundation/process_runner.dart";
 import "../foundation/process_runner_command_executor.dart";
@@ -853,6 +861,9 @@ class const BridgeRuntimeRunner._() {
           homeAccess: HomeFolderAccessRepository(
             platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
             filesystem: const FilesystemApi(),
+            gated: GatedFolders(
+              homePath: resolveUserHomeDirectory(environment: io.Platform.environment) ?? io.Directory.current.path,
+            ),
           ),
         );
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();

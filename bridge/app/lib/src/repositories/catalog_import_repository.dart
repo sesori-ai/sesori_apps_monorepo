@@ -19,6 +19,7 @@ import "../api/database/tables/catalog_hydrations_table.dart";
 import "../api/database/tables/projects_table.dart";
 import "../api/database/tables/session_table.dart";
 import "../api/filesystem_api.dart";
+import "../foundation/gated_folders.dart";
 import "../runtime/plugin_runtime.dart";
 import "models/catalog_import_control.dart";
 import "project_catalog_identity_calculator.dart";
@@ -96,10 +97,16 @@ class CatalogImportRepository({
 
   /// [keepsStoredModel] names the sessions whose stored agent and model the
   /// backend's own selection must not replace: the orchestrator's and agents'.
+  ///
+  /// [unreadableFolders] are the folders the import must not read, not even to
+  /// resolve a link, since on macOS without Full Disk Access that raises a
+  /// privacy prompt; a session or project in one is stored as reported. Null
+  /// when every folder can be read.
   Stream<CatalogImportProgress> importCatalog({
     required String pluginId,
     required CatalogImportControl control,
     required bool Function({required String sessionId}) keepsStoredModel,
+    required GatedFolders? unreadableFolders,
   }) async* {
     final publicationFinished = Completer<void>();
     ({int projectsImported, int sessionsImported, CatalogImportNewItems newItems, int completedAt})? result;
@@ -121,6 +128,7 @@ class CatalogImportRepository({
         body: (source) => _enumerateCatalog(
           pluginId: pluginId,
           source: source,
+          unreadableFolders: unreadableFolders,
           publicationFinished: publicationFinished.future,
         ),
       )) {
@@ -170,6 +178,7 @@ class CatalogImportRepository({
   Stream<Object> _enumerateCatalog({
     required String pluginId,
     required PluginCatalogImportSource source,
+    required GatedFolders? unreadableFolders,
     required Future<void> publicationFinished,
   }) async* {
     final importStartedAt = DateTime.now().millisecondsSinceEpoch;
@@ -177,7 +186,7 @@ class CatalogImportRepository({
     final observedSessions = <String, _ObservedSession>{};
     // Each reported project folder's spelling with links resolved, for this
     // import only, so a link retargeted later is followed next time.
-    final resolvedPaths = <String, String>{};
+    final resolvedPaths = _PathResolutions(unreadable: unreadableFolders);
     final cancellation = source.cancellation;
     var derivedProjectPathsByBackendId = const <String, String>{};
     String? derivedLaunchDirectory;
@@ -508,7 +517,7 @@ class CatalogImportRepository({
     required PluginCatalogCancellationSignal cancellation,
     required Map<String, _ObservedProject> observedProjects,
     required Map<String, _ObservedSession> observedSessions,
-    required Map<String, String> resolvedPaths,
+    required _PathResolutions resolvedPaths,
   }) async {
     await _resolveProjectPaths(
       resolvedPaths: resolvedPaths,
@@ -822,14 +831,14 @@ class CatalogImportRepository({
   /// the same transaction. Probes run before the transaction, so none holds it
   /// open, and a folder this import already resolved is not probed again.
   Future<Map<String, String>?> _resolveStoredProjectPathsForMerge({
-    required Map<String, String> resolvedPaths,
+    required _PathResolutions resolvedPaths,
   }) async {
     if (await _catalogHydrationsDao.hasAnyCompletion(projectionVersion: projectionVersion)) return null;
     await _resolveProjectPaths(
       resolvedPaths: resolvedPaths,
       directories: [for (final project in await _projectsDao.getAllProjects()) project.path],
     );
-    return resolvedPaths;
+    return resolvedPaths.byReported;
   }
 
   /// Merges projects stored once per spelling of one folder, which imports
@@ -1169,11 +1178,11 @@ class CatalogImportRepository({
   /// [directory], a project folder a harness reported, normalized and in the
   /// spelling [_resolveProjectPaths] recorded for it in [resolvedPaths].
   _ReportedProjectPath _reportedProjectPath({
-    required Map<String, String> resolvedPaths,
+    required _PathResolutions resolvedPaths,
     required String directory,
   }) {
     final reported = _normalizeRequiredPath(directory);
-    return (reported: reported, resolved: resolvedPaths[reported] ?? reported);
+    return (reported: reported, resolved: resolvedPaths.byReported[reported] ?? reported);
   }
 
   /// A path from a stored row, which publishes as spelled.
@@ -1191,17 +1200,25 @@ class CatalogImportRepository({
   /// working directory as spelled: `/tmp/x` rather than `/private/tmp/x` on
   /// macOS. Publishing under the resolved spelling keeps both on one project.
   Future<void> _resolveProjectPaths({
-    required Map<String, String> resolvedPaths,
+    required _PathResolutions resolvedPaths,
     required Iterable<String> directories,
   }) async {
     final pending = <String>{
       for (final directory in directories)
-        if (_normalizeRequiredPath(directory) case final reported when !resolvedPaths.containsKey(reported)) reported,
+        if (_normalizeRequiredPath(directory) case final reported when !resolvedPaths.byReported.containsKey(reported))
+          reported,
     };
     if (pending.isEmpty) return;
-    final resolved = await Future.wait([for (final path in pending) _resolveProjectPath(path: path)]);
+    final resolved = await Future.wait([
+      for (final path in pending)
+        // Even resolving a link in a gated folder raises the privacy prompt.
+        if (resolvedPaths.unreadable?.contains(path: path) ?? false)
+          Future.value(path)
+        else
+          _resolveProjectPath(path: path),
+    ]);
     for (final (index, path) in pending.indexed) {
-      resolvedPaths[path] = resolved[index];
+      resolvedPaths.byReported[path] = resolved[index];
     }
   }
 
@@ -1297,6 +1314,12 @@ class const _CatalogImportObservation({
   required final Map<String, _ObservedProject> observedProjects,
   required final Map<String, _ObservedSession> observedSessions,
   required final String? derivedLaunchDirectory,
-  required final Map<String, String> resolvedPaths,
+  required final _PathResolutions resolvedPaths,
   required final int sessionsSeen,
 });
+
+/// One import's spelling with links resolved of each reported folder, and
+/// the folders it must not read ([CatalogImportRepository.importCatalog]).
+class _PathResolutions({required final GatedFolders? unreadable}) {
+  final Map<String, String> byReported = {};
+}

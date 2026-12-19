@@ -1,10 +1,15 @@
 import "dart:async";
+import "dart:io";
 
 import "package:sesori_bridge/src/api/database/tables/catalog_hydrations_table.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/listeners/plugin_catalog_hydration_listener.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -18,6 +23,11 @@ void main() {
     return CatalogImportService(
       repository: repository,
       sesoriAgents: const FakeSesoriAgents(),
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.linux,
+        filesystem: const FilesystemApi(),
+        gated: const GatedFolders(homePath: "/home/user"),
+      ),
       orderedPluginIds: const ["selected", "other"],
       emptyHydrationPolicies: {"selected": policy, "other": policy},
     );
@@ -140,6 +150,36 @@ void main() {
       releaseImport.complete();
       await rescan;
       expect(repository.importCalls, 1);
+    });
+
+    test("an import without Full Disk Access is told which folders it must not read", () async {
+      const gated = GatedFolders(homePath: "/Users/me");
+      for (final granted in [false, true]) {
+        final repository = _FakeCatalogImportRepository(
+          completion: null,
+          hydrationGate: null,
+          releaseImport: null,
+          importError: null,
+          eligiblePluginIds: null,
+          importEligiblePluginIds: null,
+        );
+        final service = CatalogImportService(
+          repository: repository,
+          sesoriAgents: const FakeSesoriAgents(),
+          homeAccess: HomeFolderAccessRepository(
+            platform: PlatformOs.macos,
+            filesystem: _PrivacyDatabase(granted: granted),
+            gated: gated,
+          ),
+          orderedPluginIds: const ["selected"],
+          emptyHydrationPolicies: const {"selected": CatalogEmptyHydrationPolicy.complete},
+        );
+        addTearDown(service.dispose);
+
+        await service.rescanAll();
+
+        expect(repository.unreadableFolders, [if (granted) null else gated], reason: "granted: $granted");
+      }
     });
 
     test("rescanAll scans a harness again after the import it found running", () async {
@@ -384,6 +424,7 @@ class _FakeCatalogImportRepository({
   int hydrationReads = 0;
   int importCalls = 0;
   CatalogImportControl? lastControl;
+  final unreadableFolders = <GatedFolders?>[];
 
   @override
   Future<CatalogHydrationDto?> getHydrationCompletion({required String pluginId}) async {
@@ -397,9 +438,11 @@ class _FakeCatalogImportRepository({
     required String pluginId,
     required CatalogImportControl control,
     required bool Function({required String sessionId}) keepsStoredModel,
+    required GatedFolders? unreadableFolders,
   }) async* {
     importCalls++;
     lastControl = control;
+    this.unreadableFolders.add(unreadableFolders);
     if (!importStarted.isCompleted) importStarted.complete();
     yield const CatalogImportProgress.enumerating(
       pluginId: "selected",
@@ -424,5 +467,13 @@ class _FakeCatalogImportRepository({
       newItems: CatalogImportNewItems(projects: 1, sessions: 2),
       completedAt: 200,
     );
+  }
+}
+
+/// The privacy database, readable only when [granted].
+class _PrivacyDatabase({required final bool granted}) extends FilesystemApi {
+  @override
+  Future<void> openAndClose({required String path}) async {
+    if (!granted) throw const FileSystemException("Cannot open", "TCC.db", OSError("Operation not permitted", 1));
   }
 }

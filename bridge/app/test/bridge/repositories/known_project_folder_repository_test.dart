@@ -2,6 +2,7 @@ import "dart:io";
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:test/test.dart";
 
@@ -40,7 +41,7 @@ void main() {
     Link(p.join(home, "code", "app-link")).createSync(p.join(home, "code", "app"));
     git = _Git();
     repository = KnownProjectFolderRepository(
-      homePath: home,
+      gated: GatedFolders(homePath: home),
       filesystem: _Filesystem(home: home),
       git: git,
     );

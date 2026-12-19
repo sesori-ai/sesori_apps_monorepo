@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
@@ -140,6 +141,7 @@ void main() {
       homeAccess: HomeFolderAccessRepository(
         platform: PlatformOs.macos,
         filesystem: _PrivacyDatabase(granted: () => fullDiskAccess),
+        gated: const GatedFolders(homePath: "/Users/me"),
       ),
       outsideSessions: outsideSessions,
       // Short, so a test runs past it in real time.
@@ -704,7 +706,7 @@ void main() {
       }
       outsideSessions.folders = [slow, broken, fine];
       knownFolders.real = KnownProjectFolderRepository(
-        homePath: p.join(root, "home"),
+        gated: GatedFolders(homePath: p.join(root, "home")),
         filesystem: const FilesystemApi(),
         git: GitCliApi(
           processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),

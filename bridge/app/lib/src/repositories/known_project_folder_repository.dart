@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/filesystem_api.dart";
 import "../api/git_cli_api.dart";
+import "../foundation/gated_folders.dart";
 
 /// A project folder the user's AI tools know, with whether it holds changes
 /// not yet committed; [uncommittedChanges] is null when the bridge did not
@@ -16,7 +17,7 @@ typedef KnownProjectFolder = ({String path, bool? uncommittedChanges});
 /// Documents, Downloads or Library (iCloud Drive and other apps' data) in the
 /// home folder, nor on a removable or network volume, links followed.
 class KnownProjectFolderRepository({
-  required final String _homePath,
+  required final GatedFolders _gated,
   required final FilesystemApi _filesystem,
   required final GitCliApi _git,
 }) {
@@ -30,9 +31,6 @@ class KnownProjectFolderRepository({
   /// repository's `.git`.
   static const _commonDirFile = "commondir";
 
-  /// macOS's firmlinked view of the data volume, which holds the same folders.
-  static const _dataVolume = "/System/Volumes/Data";
-
   /// [path] with its git state when git can read it without a prompt, and
   /// by name alone otherwise: when [safeLocalFolder] refuses [path], when it
   /// lies in no repository, when its repository's git data does not pass
@@ -41,7 +39,7 @@ class KnownProjectFolderRepository({
   Future<KnownProjectFolder> describe({required String path}) async {
     final safe = safeLocalFolder(path: path);
     final root = safe == null ? null : _repositoryRoot(folder: safe);
-    if (safe == null || root == null || _holdsGated(path: root)) return (path: path, uncommittedChanges: null);
+    if (safe == null || root == null || _gated.anyWithin(path: root)) return (path: path, uncommittedChanges: null);
     try {
       return (
         path: path,
@@ -66,7 +64,7 @@ class KnownProjectFolderRepository({
       String? next;
       for (final (index, part) in parts.indexed.skip(1)) {
         final candidate = p.join(resolved, part);
-        if (_isGated(path: candidate)) return null;
+        if (_gated.contains(path: candidate)) return null;
         final target = _filesystem.linkTarget(path: candidate);
         if (target != null) {
           next = p.normalize(
@@ -142,36 +140,4 @@ class KnownProjectFolderRepository({
   /// [path] as written in a git file in [from]: absolute, or relative to it.
   static String _resolve({required String path, required String from}) =>
       p.normalize(p.isAbsolute(path) ? path : p.join(from, path));
-
-  /// Whether [path] lies in a folder macOS gates: Desktop, Documents,
-  /// Downloads and Library (iCloud Drive and other apps' data) in the home
-  /// folder, or a removable or network volume. Compared without case, as the
-  /// default macOS volume ignores it.
-  bool _isGated({required String path}) {
-    final lower = _comparable(path: path);
-    return _gatedRoots.any((root) => p.equals(root, lower) || p.isWithin(root, lower));
-  }
-
-  /// Whether a gated folder lies within [path], so a walk of it would read one.
-  bool _holdsGated({required String path}) {
-    final lower = _comparable(path: path);
-    return _gatedRoots.any((root) => p.equals(lower, root) || p.isWithin(lower, root));
-  }
-
-  List<String> get _gatedRoots {
-    final home = _homePath.toLowerCase();
-    return [
-      for (final folder in const ["Desktop", "Documents", "Downloads", "Library"]) p.join(home, folder.toLowerCase()),
-      "/volumes",
-      "/network",
-      "/net",
-    ];
-  }
-
-  /// [path] without case, and outside macOS's firmlinked data volume.
-  static String _comparable({required String path}) {
-    final lower = path.toLowerCase();
-    final dataVolume = _dataVolume.toLowerCase();
-    return p.isWithin(dataVolume, lower) ? p.join("/", p.relative(lower, from: dataVolume)) : lower;
-  }
 }
