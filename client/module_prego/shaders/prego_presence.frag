@@ -51,7 +51,9 @@ const float VOICE_LINE_SWEEP = 0.35;        // how much the sweep brightens the 
 const float VOICE_OUTER_FALLOFF = 4.5;      // halo falloff outside (9 at rest; lower is wider)
 const float VOICE_INNER_FALLOFF = 3.8;      // halo falloff inside (5.5 at rest)
 const float VOICE_SKY = 0.8;                // inner sky lift
-const float VOICE_LIGHT_GLOW_ALPHA = 1.2;   // light mode's halo opacity while speaking (0.55 at rest)
+const float VOICE_LIGHT_GLOW_ALPHA = 0.9;   // light mode's halo opacity while speaking (0.55 at rest)
+const float VOICE_LIGHT_HUE_MIX = 0.45;     // light mode's colour turn, softer than VOICE_HUE_MIX
+const float VOICE_LIGHT_LEAN = 0.6;         // light mode's lean, softer than VOICE_LEAN
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -98,8 +100,9 @@ vec4 ring(vec2 p, float t) {
   // travel round quickly, leaning to cyan and violet. Only the mix eases, so
   // nothing jumps.
   vec3 hue = palette(ang - t * 0.45, 0.0);
-  vec3 voiced = palette(ang - t * 2.0 * PI / VOICE_HUE_SECONDS, VOICE_LEAN);
-  hue = mix(hue, voiced, uVoiceTint * VOICE_HUE_MIX);
+  // On paper the colours turn and lean less, so the pigment never shouts.
+  vec3 voiced = palette(ang - t * 2.0 * PI / VOICE_HUE_SECONDS, mix(VOICE_LEAN, VOICE_LIGHT_LEAN, uLight));
+  hue = mix(hue, voiced, uVoiceTint * mix(VOICE_HUE_MIX, VOICE_LIGHT_HUE_MIX, uLight));
 
   // While speaking, a bright sweep travels round the ring and the whole halo
   // shimmers.
