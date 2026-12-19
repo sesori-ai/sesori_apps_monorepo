@@ -13,6 +13,13 @@ sealed class const LocalSessionMutation({required final Session session}) {
   const factory titleUpdated({required Session session}) = SessionTitleUpdated;
 
   const factory deleted({required Session session}) = SessionDeleted;
+
+  /// Whether this deletes or archives [sessionId], after which no prompt
+  /// reaches it.
+  bool removes({required String sessionId}) => switch (this) {
+    SessionDeleted() || SessionArchived() => session.id == sessionId,
+    _ => false,
+  };
 }
 
 final class const SessionTitleUpdated({required super.session}) extends LocalSessionMutation;

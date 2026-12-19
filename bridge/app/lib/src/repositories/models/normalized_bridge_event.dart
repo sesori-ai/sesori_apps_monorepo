@@ -46,3 +46,15 @@ final class const NormalizedOtherEvent({required final BridgeSseEvent event}) ex
 /// own. A handoff never wraps another handoff.
 final class const NormalizedTerminalHandoff({required final NormalizedBridgePayload payload})
     extends NormalizedBridgeEvent;
+
+/// The bridge session whose turn [event] ends, or null when it ends none.
+/// Harnesses report the end of a turn as either a status idle or a session
+/// idle event; a [NormalizedTerminalHandoff] carries one from a plugin stop.
+String? idleSessionIdOf({required NormalizedBridgeEvent event}) => switch (switch (event) {
+  NormalizedTerminalHandoff(:final payload) => payload,
+  final NormalizedBridgePayload payload => payload,
+}) {
+  NormalizedStatusEvent(:final sessionId, status: SessionStatusIdle()) => sessionId,
+  NormalizedOtherEvent(event: BridgeSseSessionIdle(:final sessionID)) => sessionID,
+  _ => null,
+};

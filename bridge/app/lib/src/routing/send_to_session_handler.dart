@@ -8,7 +8,9 @@ import "request_handler.dart";
 /// Handles `POST /session/send-to-session`: sends the source session into the
 /// target and answers once the target has accepted the handoff prompt.
 ///
-/// The request stays open while the source writes its summary. A send that
+/// The request stays open while the source writes its summary, and, for a
+/// target whose harness defers the handoff (ACP), until the target's turn
+/// ends: the target is never stopped for it. A send that
 /// did not happen answers 409 with a [SendToSessionErrorResponse]; a missing
 /// session answers 404.
 class SendToSessionHandler({required final SessionSendService _sessionSendService})

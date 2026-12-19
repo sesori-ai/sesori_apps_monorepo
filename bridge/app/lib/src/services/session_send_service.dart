@@ -4,7 +4,7 @@ import "dart:convert" show utf8;
 
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSseSessionError, BridgeSseSessionIdle, Log, PluginPromptDeferredException;
+    show BridgeSseSessionError, Log, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/session_archived_read_only_exception.dart";
@@ -358,9 +358,13 @@ class SessionSendService({
       } on Object catch (error, stackTrace) {
         _announceQueue(sessionId: source.id, prompts: const []);
         throw SessionSendRejectedException(
-          code: error is StaleSessionPromptOptionsException
-              ? SendToSessionErrorCode.sourceOptionsUnavailable
-              : SendToSessionErrorCode.sourceUnavailable,
+          code: switch (error) {
+            StaleSessionPromptOptionsException() => SendToSessionErrorCode.sourceOptionsUnavailable,
+            // Its harness could not take the request into a turn that started
+            // after the idle check.
+            PluginPromptDeferredException() => SendToSessionErrorCode.sourceBusy,
+            _ => SendToSessionErrorCode.sourceUnavailable,
+          },
           userFacingReason: null,
           cause: error,
           causeStackTrace: stackTrace,
@@ -451,9 +455,7 @@ class SessionSendService({
       };
       switch (payload) {
         // Harnesses report the end of a turn as either event.
-        case NormalizedStatusEvent(sessionId: final idleSessionId, status: SessionStatusIdle()) ||
-                NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final idleSessionId))
-            when idleSessionId == sessionId:
+        case _ when idleSessionIdOf(event: event) == sessionId:
           // A plugin stopping mid-turn ends it without a finished summary.
           if (forcedStop) {
             fail(code: SendToSessionErrorCode.summaryFailed);
@@ -716,29 +718,13 @@ class SessionSendService({
 
     final idles = _events.events.listen(
       (sourced) {
-        final payload = switch (sourced.event) {
-          NormalizedTerminalHandoff(:final payload) => payload,
-          final NormalizedBridgePayload payload => payload,
-        };
-        switch (payload) {
-          case NormalizedStatusEvent(sessionId: final idleSessionId, status: SessionStatusIdle()) ||
-                  NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final idleSessionId))
-              when idleSessionId == targetId:
-            end(code: null);
-          case _:
-            break;
-        }
+        if (idleSessionIdOf(event: sourced.event) == targetId) end(code: null);
       },
       // The dispatcher's own consumers report source errors.
       onError: (Object _) {},
     );
     final removals = _mutations.mutations.listen((mutation) {
-      switch (mutation) {
-        case SessionDeleted(:final session) || SessionArchived(:final session) when session.id == targetId:
-          end(code: SendToSessionErrorCode.targetArchived);
-        case _:
-          break;
-      }
+      if (mutation.removes(sessionId: targetId)) end(code: SendToSessionErrorCode.targetArchived);
     });
     void stopped() => end(code: SendToSessionErrorCode.targetRefused);
     _shutdownHooks.add(stopped);

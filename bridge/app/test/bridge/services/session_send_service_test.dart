@@ -609,6 +609,12 @@ void main() {
     expect(queues.last, isEmpty);
   });
 
+  test("a source whose harness defers the summary request, as a turn began after the check, is busy", () async {
+    prompts.summaryFailure = const PluginPromptDeferredException(operation: "sendPrompt");
+
+    expect(await refusalOf(send()), SendToSessionErrorCode.sourceBusy);
+  });
+
   test("a source whose saved options its harness no longer offers says so", () async {
     prompts.summaryFailure = _staleOptions();
 

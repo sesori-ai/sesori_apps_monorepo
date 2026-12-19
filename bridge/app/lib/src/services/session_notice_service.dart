@@ -6,7 +6,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSsePermissionReplied,
         BridgeSseQuestionRejected,
         BridgeSseQuestionReplied,
-        BridgeSseSessionIdle,
         Log,
         PluginBusyPromptHandling,
         PluginPromptDeferredException;
@@ -104,7 +103,7 @@ class const SessionNoticeService({
       var answered = Completer<void>();
       subscription = _events.events.listen(
         (sourced) {
-          if (_isIdle(event: sourced.event, sessionId: sessionId) && !idle.isCompleted) idle.complete();
+          if (idleSessionIdOf(event: sourced.event) == sessionId && !idle.isCompleted) idle.complete();
           if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
         },
         // The dispatcher's own consumers report source errors; the wait simply
@@ -121,13 +120,9 @@ class const SessionNoticeService({
       // A deleted or archived session never goes idle again: the next
       // attempt finds it gone and skips the notice.
       removals = _mutations.mutations.listen((mutation) {
-        switch (mutation) {
-          case SessionDeleted(:final session) || SessionArchived(:final session) when session.id == sessionId:
-            if (!idle.isCompleted) idle.complete();
-            if (!answered.isCompleted) answered.complete();
-          case _:
-            break;
-        }
+        if (!mutation.removes(sessionId: sessionId)) return;
+        if (!idle.isCompleted) idle.complete();
+        if (!answered.isCompleted) answered.complete();
       });
       final afterTurn = switch (timing) {
         SessionNoticeTiming.afterTurn => true,
@@ -264,19 +259,6 @@ class const SessionNoticeService({
     final session = await _sessions.getCatalogSession(sessionId: sessionId);
     if (session == null || session.time?.archived != null) return null;
     return await _agents.isRetiredSession(sessionId: sessionId) ? null : session;
-  }
-
-  static bool _isIdle({required NormalizedBridgeEvent event, required String sessionId}) {
-    final payload = switch (event) {
-      NormalizedTerminalHandoff(:final payload) => payload,
-      final NormalizedBridgePayload payload => payload,
-    };
-    // Harnesses report the end of a turn as either event.
-    return switch (payload) {
-      NormalizedStatusEvent(sessionId: final idleSessionId, status: SessionStatusIdle()) ||
-      NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final idleSessionId)) => idleSessionId == sessionId,
-      _ => false,
-    };
   }
 
   /// Whether [event] answers a permission or question in [sessionId], or in
