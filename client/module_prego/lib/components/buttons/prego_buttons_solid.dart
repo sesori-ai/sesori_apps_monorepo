@@ -135,6 +135,7 @@ class PregoButtonsSolid extends StatefulWidget {
     this.type = PregoButtonsSolidType.regular,
     this.fullWidth = false,
     this.contentAtStart = false,
+    this.labelWraps = false,
   }) : assert(
          hierarchy != PregoButtonsSolidHierarchy.primaryAlt || type == PregoButtonsSolidType.regular,
          'primaryAlt only supports the brand tone — Figma defines no destructive/warning variant for it.',
@@ -180,6 +181,7 @@ class PregoButtonsSolid extends StatefulWidget {
        iconOnly = true,
        fullWidth = false,
        contentAtStart = false,
+       labelWraps = false,
        label = null,
        trailingIcon = null,
        labelTrailing = null;
@@ -247,6 +249,12 @@ class PregoButtonsSolid extends StatefulWidget {
   /// A full-width button's contents start at its edge rather than its centre, so
   /// a stack of them shares one icon column.
   final bool contentAtStart;
+
+  /// A label too wide for the button wraps onto more lines and the button
+  /// grows taller, instead of the default one line that ends in an ellipsis.
+  /// For a button whose words must always show in full, such as a screen's
+  /// main choice at large text sizes.
+  final bool labelWraps;
 
   @override
   State<PregoButtonsSolid> createState() => _PregoButtonsSolidState();
@@ -387,18 +395,21 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
 
     final List<Widget> children = [];
 
-    // Flexible + ellipsis so a label wider than the button's constraints
-    // truncates on one line instead of overflowing the Row. Loose fit in a
-    // min-size Row stays legal in unbounded-width parents, where the label
-    // keeps its intrinsic width as before.
+    // Flexible so a label wider than the button's constraints truncates on
+    // one line with an ellipsis, or wraps when [labelWraps], instead of
+    // overflowing the Row. Loose fit in a min-size Row stays legal in
+    // unbounded-width parents, where the label keeps its intrinsic width.
     final labelWidget = Flexible(
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.xxs),
         child: Text(
           widget.label ?? '',
           style: textStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          // Only a wrapped label lines up its lines; a cut-off one keeps its
+          // line at the start of its box, as it always has.
+          textAlign: widget.labelWraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
+          maxLines: widget.labelWraps ? null : 1,
+          overflow: widget.labelWraps ? null : TextOverflow.ellipsis,
         ),
       ),
     );
