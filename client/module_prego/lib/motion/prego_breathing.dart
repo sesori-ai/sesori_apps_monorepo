@@ -102,11 +102,6 @@ class _PregoBreathingState()
   late final AnimationController _depth;
   bool _following = false;
 
-  bool get _appIsVisible {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    return lifecycle == null || lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -121,8 +116,7 @@ class _PregoBreathingState()
   }
 
   @override
-  bool get motionEnabled =>
-      TickerMode.valuesOf(context).enabled && _appIsVisible && (widget.active || _depth.value > 0);
+  bool get motionEnabled => TickerMode.valuesOf(context).enabled && (widget.active || _depth.value > 0);
 
   @override
   void didUpdateWidget(PregoBreathing oldWidget) {
@@ -164,12 +158,6 @@ class _PregoBreathingState()
     if (!_following) return;
     _clock.removeListener(_follow);
     _following = false;
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    syncMotion();
   }
 
   @override

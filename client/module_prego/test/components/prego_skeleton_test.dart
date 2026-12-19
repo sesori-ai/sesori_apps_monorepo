@@ -85,6 +85,46 @@ void main() {
       expect(tester.hasRunningAnimations, isTrue);
     });
 
+    testWidgets("stops sweeping while the app is hidden, and sweeps again when it comes back", (tester) async {
+      await pumpVisible(tester, skeleton());
+      expect(tester.hasRunningAnimations, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      // Flutter already stops frames while hidden; no ticker may even wait for one.
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
+    testWidgets("a shimmer first built while the app is hidden sweeps once the app comes back", (tester) async {
+      final shown = ValueNotifier<bool>(false);
+      addTearDown(shown.dispose);
+      await tester.pumpWidget(
+        harness(
+          ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (context, shown, _) => shown
+                ? const PregoShimmer(appearDelay: Duration.zero, child: PregoSkeletonBar(height: 20, width: 100))
+                : const SizedBox.shrink(),
+          ),
+        ),
+      );
+
+      shown.value = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(milliseconds: 16));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(ShaderMask), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    });
+
     testWidgets("announces the semantic label and hides the decorative bars", (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpVisible(tester, skeleton(semanticLabel: "Loading projects"));

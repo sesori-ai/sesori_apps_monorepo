@@ -30,7 +30,8 @@ bool prefersReducedMotion(BuildContext context) {
 /// [didChangeAccessibilityFeatures] fire — without it, toggling iOS Reduce
 /// Motion while the widget is on screen would never be noticed.
 ///
-/// [syncMotion] runs on [didChangeDependencies] and on accessibility changes.
+/// [syncMotion] runs on [didChangeDependencies], on accessibility changes and
+/// on app lifecycle changes.
 /// Components with their own reasons to re-evaluate — a changed widget
 /// configuration, a timer elapsing — call it themselves; it is deliberately not
 /// wired into `didUpdateWidget`, so a component can settle its own state before
@@ -49,8 +50,14 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
   /// to be, which is rarely the frame a component wants to rest on.
   void stopMotion();
 
-  /// Whether the animation should be running right now.
-  bool get motionAllowed => motionEnabled && !prefersReducedMotion(context);
+  /// Whether the animation should be running right now. A hidden, paused or
+  /// detached app shows nothing, so nothing animates until it comes back.
+  bool get motionAllowed => motionEnabled && _appIsVisible && !prefersReducedMotion(context);
+
+  bool get _appIsVisible => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => false,
+  };
 
   /// Start or stop the animation to match [motionAllowed].
   void syncMotion() {
@@ -78,6 +85,14 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
     super.didChangeAccessibilityFeatures();
     if (!mounted) return;
     // The painted frame, not just the ticker, depends on the preference.
+    setState(() {});
+    syncMotion();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    // Like reduced motion, visibility can change the painted frame, not just the ticker.
     setState(() {});
     syncMotion();
   }
