@@ -241,7 +241,9 @@ enum InboxTool({
     description:
         "Withdraw a waiting To-do the user no longer needs to do, for example because it went stale or a new one "
         "replaces it. It leaves the user's To-dos and shows as withdrawn, with your reason, among the settled ones. "
-        "Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori only.",
+        "Refused once the To-do is done, rejected or withdrawn. Sesori withdraws any To-do and finds ids with "
+        "list_todos. An agent withdraws only an issue report it filed itself, by the id report_issue returned, for "
+        "example once its fix merged.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -267,7 +269,8 @@ enum InboxTool({
         "secrets it recognizes, adds the Sesori and harness versions, and files the draft in the user's To-dos. The "
         "user reviews it, may edit or discard it, and only they send it: nothing leaves without their approval. "
         "It never blocks you; carry on with your work, and whether they sent or discarded it comes back to you as a "
-        "Sesori notice. A report can't be changed once filed. Write it so the team can act on it: what you did, "
+        "Sesori notice. A report can't be changed once filed, but you can withdraw it with withdraw_todo while it "
+        "waits. Write it so the team can act on it: what you did, "
         "what you expected and what happened instead. At most 3 reports wait at once, 5 a day, and a title matching "
         "a waiting report, or one the user discarded in the last 7 days, is refused. Sesori and its agents only.",
     inputSchema: {

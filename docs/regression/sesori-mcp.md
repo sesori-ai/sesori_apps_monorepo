@@ -67,7 +67,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. An optional `mcp_server` makes it an MCP sign-in To-do for that server (see the inbox notes below). |
 | `list_todos` | Orchestrator: the To-dos waiting for the user, oldest first, with their ids and any open refine request. |
 | `update_todo` | Orchestrator: changes a waiting To-do in place: `title` (replace, 1–200 characters), `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. A blank optional field counts as absent, so a call whose only change is a blank title is refused. While a refine request is open, every update must name it by `question_revision`, even one that only changes the title, details or summary. The app marks it Updated. Refused once the To-do is done, rejected or withdrawn. |
-| `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. Refused once it is done, rejected or withdrawn. |
+| `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. An agent may withdraw only its own waiting issue report. Refused once it is done, rejected or withdrawn. |
 | `report_issue` | Sesori or an agent: files an issue report To-do about a Sesori problem (bridge, app, relay or a Sesori tool, never the user's own project) from `title`, `description`, an optional `excerpt` (at most 16,000 characters) and `priority`. The user reviews it and may edit, send or discard it; nothing leaves the computer without their approval. Refused outside Sesori sessions, past the limits, and for a duplicate title (see the inbox notes below). |
 | `notify_user` | Sesori or an agent: pushes `title` and `body` to the user's phone as `kind` `requested` (the user asked to be told) or `urgent` (critical, can't wait), with a `reason`, and files it as a notification To-do. Waits for the auth server and says whether it reached a device and, if not, why, plus what to do instead (never resend). Refused outside Sesori sessions, past the limits (title 80, body and reason 200 characters), and for a second urgent one from the same sender within 10 minutes (see the inbox notes below). |
 | `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, category, projects, owner, schedule and time zone (or script and interval), next fire (or off, or done) and the item it adds; then the categories in use and the known projects (the folders of the profile's agents' sessions, scratch folders excluded). |
@@ -656,7 +656,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   Sesori files it. Limits per profile: at most 3 waiting, at most 5 filed in 24 hours, and a title matching (trimmed,
   whitespace collapsed, case ignored) a waiting report or one discarded in the last 7 days is refused with that
   To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
-  the user edits it (an agent is told to ask Sesori to withdraw it); `withdraw_todo` still works. `POST /todo/ask`
+  the user edits it (an agent is told to withdraw it with `withdraw_todo`); `withdraw_todo` still works. Sesori
+  withdraws any waiting report; the agent that filed one withdraws it itself while it waits, such as once the fix
+  merged. An agent is refused another agent's report and any To-do that is not a report (ask Sesori), and gets the
+  "no longer waits" refusal once its report settled. `POST /todo/ask`
   answers 409 for a report, which an older app offers Refine on.
   A report's push, at any priority, says only "An issue report is ready to review": no report content passes the auth
   server before the user approves it. The inbox counts update as for any To-do. Filing tells no

@@ -485,7 +485,10 @@ class InboxToolGroup({
             "the bridge withdraws it. Nothing changed.",
       InboxRefusal.agentIssueReport =>
         "That To-do is your issue report: only the user edits it, so no change skips its redaction. Nothing "
-            "changed. If it is wrong, ask Sesori to withdraw it, then file a new one with report_issue.",
+            "changed. If it is wrong, withdraw it with withdraw_todo, then file a new one with report_issue.",
+      InboxRefusal.notOwnIssueReport =>
+        "An agent withdraws only its own waiting issue reports. Nothing changed. To withdraw any other To-do, ask "
+            "Sesori.",
     };
   }
 }

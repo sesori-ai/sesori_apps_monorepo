@@ -188,6 +188,7 @@ void main() {
     for (final (sessionId, role, name) in [
       ("orchestrator-a", SesoriAgentRole.orchestrator, "Sesori"),
       ("seo", SesoriAgentRole.agent, "SEO"),
+      ("docs", SesoriAgentRole.agent, "Docs"),
     ]) {
       await insertTestSession(
         db: db,
@@ -211,7 +212,7 @@ void main() {
         sessionId: sessionId,
         pluginId: "claude",
       );
-      if (role == SesoriAgentRole.agent) seo = member;
+      if (sessionId == "seo") seo = member;
     }
   });
 
@@ -434,11 +435,74 @@ void main() {
       return result.text;
     }
 
-    final fromAgent = await refusal(caller: _agent);
-    expect(fromAgent, contains("ask Sesori to withdraw it, then file a new one"));
-    expect(fromAgent, isNot(contains("withdraw_todo")));
+    expect(await refusal(caller: _agent), contains("withdraw it with withdraw_todo, then file a new one"));
     expect(await refusal(caller: _orchestrator), contains("withdraw it with withdraw_todo"));
     expect((await todos.find(id: todo.id))?.details, "Scheduled it for 9:00.");
+  });
+
+  group("withdraw_todo from an agent", () {
+    Future<SesoriToolResult> withdraw({required SesoriToolCaller caller, required String todoId}) {
+      return InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: inbox,
+        reports: service,
+        notifications: UnusedUserNotificationService(),
+      ).call(tool: "withdraw_todo", caller: caller, arguments: {"todo_id": todoId, "reason": "Fixed in #42"});
+    }
+
+    test("withdraws the agent's own waiting report", () async {
+      final todo = await filed();
+
+      final result = await withdraw(caller: _agent, todoId: todo.id);
+
+      expect(result, isA<SesoriToolSuccess>());
+      expect((await todos.find(id: todo.id))?.state, isA<TodoWithdrawn>());
+    });
+
+    test("refuses another agent's report", () async {
+      final todo = await filed(caller: const SesoriToolCaller(sessionId: "docs"));
+
+      final result = await withdraw(caller: _agent, todoId: todo.id);
+
+      expect(result, isA<SesoriToolFailure>());
+      expect(result.text, contains("ask Sesori"));
+      expect((await todos.find(id: todo.id))?.state, isA<TodoOpen>());
+    });
+
+    test("refuses a To-do for the agent that is not a report", () async {
+      final todo = await inbox.fileTodo(
+        caller: _orchestrator,
+        title: "Sign the release",
+        details: "Open the store and sign.",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: seo.id,
+        mcpServerKey: null,
+      );
+
+      final result = await withdraw(caller: _agent, todoId: todo.id);
+
+      expect(result, isA<SesoriToolFailure>());
+      expect(result.text, contains("ask Sesori"));
+      expect((await todos.find(id: todo.id))?.state, isA<TodoOpen>());
+    });
+
+    test("refuses the agent's own report once it no longer waits", () async {
+      final todo = await filed();
+      await inbox.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+
+      final result = await withdraw(caller: _agent, todoId: todo.id);
+
+      expect(result, isA<SesoriToolFailure>());
+      expect(result.text, contains("no longer waits"));
+    });
+
+    test("Sesori still withdraws an agent's report", () async {
+      final todo = await filed();
+
+      expect(await withdraw(caller: _orchestrator, todoId: todo.id), isA<SesoriToolSuccess>());
+      expect((await todos.find(id: todo.id))?.state, isA<TodoWithdrawn>());
+    });
   });
 
   group("outcome", () {

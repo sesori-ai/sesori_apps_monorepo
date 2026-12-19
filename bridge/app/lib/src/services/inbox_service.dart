@@ -94,8 +94,12 @@ enum InboxRefusal() {
   issueReport,
 
   /// An agent tried to change its own issue report, which only the user
-  /// edits; only Sesori can withdraw it.
+  /// edits; the agent can still withdraw it while it waits.
   agentIssueReport,
+
+  /// An agent tried to withdraw a To-do that is not its own issue report;
+  /// only Sesori withdraws those.
+  notOwnIssueReport,
 
   /// The To-do asks the user to approve something the bridge would do, so
   /// only the bridge files, settles or withdraws it, and only its own
@@ -755,20 +759,33 @@ class InboxService({
     return updated;
   }
 
-  /// Withdraws the calling orchestrator's open To-do [todoId] for [reason],
-  /// before the user settles it, with the work items still waiting on it,
-  /// since a withdrawal ends no wait. Refused once the To-do settled.
+  /// Withdraws the open To-do [todoId] for [reason], before the user settles
+  /// it, with the work items still waiting on it, since a withdrawal ends no
+  /// wait. Sesori withdraws any of its profile's To-dos; an agent only an
+  /// issue report it filed itself. Refused once the To-do settled.
   Future<({Todo todo, List<WorkWaiter> waiters})> withdrawTodo({
     required SesoriToolCaller caller,
     required String todoId,
     required String reason,
   }) async {
     if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
-    await _ownOpenTodo(caller: caller, todoId: todoId);
+    final member =
+        await _agents.agentForSession(sessionId: caller.sessionId) ??
+        (throw const InboxRefusedException(reason: InboxRefusal.notSesori));
+    switch (member.role) {
+      case SesoriAgentRole.orchestrator:
+        await _ownOpenTodo(caller: caller, todoId: todoId);
+      case SesoriAgentRole.agent:
+        final todo = await _todos.find(id: todoId);
+        if (todo == null || todo.forAgentId != member.id || todo.kind is! TodoIssueReport) {
+          throw const InboxRefusedException(reason: InboxRefusal.notOwnIssueReport);
+        }
+        if (todo.state is! TodoOpen) throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
+    }
     final withdrawn =
         await _todos.withdraw(id: todoId, reason: reason) ??
         (throw const InboxRefusedException(reason: InboxRefusal.todoSettled));
-    Log.i("Sesori withdrew To-do $todoId");
+    Log.i("${member.name} withdrew To-do $todoId");
     await _emitCounts(profileId: withdrawn.profileId);
     return (
       todo: withdrawn,
