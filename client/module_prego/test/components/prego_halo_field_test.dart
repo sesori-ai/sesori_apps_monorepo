@@ -128,6 +128,22 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
+  testWidgets("holds still while the window is unfocused, and drifts again once focused", (tester) async {
+    await tester.pumpWidget(host());
+    await pumpUntilPainted(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
   testWidgets("is decorative: a screen reader finds nothing in it", (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(host());

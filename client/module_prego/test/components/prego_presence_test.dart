@@ -112,6 +112,53 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
+  testWidgets("holds still while the window is unfocused, and moves again once focused", (tester) async {
+    await tester.pumpWidget(host(phase: .waiting));
+    await pumpUntilPainted(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    // An unfocused desktop window (or a phone under control centre) is inactive.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("losing focus freezes the frame it was on, and focus picks up from it", (tester) async {
+    Future<List<int>> ringPixels() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.descendant(of: find.byType(PregoPresence), matching: find.byType(RepaintBoundary)),
+      );
+      final bytes = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        image.dispose();
+        return data;
+      });
+      if (bytes == null) throw StateError("no pixels");
+      return bytes.buffer.asUint8List();
+    }
+
+    await tester.pumpWidget(host(phase: .resting));
+    await pumpUntilPainted(tester);
+    // Well past the ignite, and away from the reduced-motion pose.
+    await tester.pump(const Duration(seconds: 3));
+    final moving = await ringPixels();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(await ringPixels(), moving);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(await ringPixels(), moving);
+  });
+
   testWidgets("stops while scrolled out of view, and moves again when scrolled back", (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);

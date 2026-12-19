@@ -189,7 +189,10 @@ class _PregoPresenceState()
   @override
   void stopMotion() {
     _clock.stop();
-    _time.value = _stillTime;
+    // Reduced motion holds the designed pose. Any other pause (an unfocused
+    // window, a scroll out of view) freezes where the comet is, so the ring
+    // doesn't jump when the window loses focus and resumes from the same frame.
+    if (prefersReducedMotion(context)) _time.value = _stillTime;
     _ignite.value = 1;
     _listen.value = _listenTarget;
     _arrive.value = _arriveTarget;
