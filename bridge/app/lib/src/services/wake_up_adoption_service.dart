@@ -11,6 +11,7 @@ import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/session_wake_up_repository.dart";
+import "../repositories/trackers/wake_up_in_flight_tracker.dart";
 import "duty_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
 import "session_mutation_dispatcher.dart";
@@ -34,6 +35,7 @@ class WakeUpAdoptionService({
   required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final SessionMutationDispatcher _mutations,
+  required final WakeUpInFlightTracker _inFlight,
 
   /// The IANA name of the bridge computer's zone, or null when it cannot be
   /// told; a duty of a wake-up without a zone of its own shows in it.
@@ -74,21 +76,32 @@ class WakeUpAdoptionService({
     }
   }
 
-  /// The wake-ups adopted since this bridge started. A repeat whose current
-  /// time was being delivered when it was adopted still delivers that time:
-  /// only its later times moved to the duty. In memory only, since a
-  /// restart leaves no delivery running.
-  final Set<String> _adoptedIds = {};
+  /// Makes the wake-up [wakeUpId] a duty of its session's owner and deletes
+  /// it. Null when its session is no orchestrator's or live agent's, the
+  /// wake-up is already gone, as when another pass adopted it first, or it
+  /// is in flight: its time being delivered or its command waiting for the
+  /// user's answer. [SessionWakeUpService] adopts that one once it finishes.
+  /// The wake-up, its owner, the owner's profile and its folder are read in
+  /// the transaction, so a move, a retirement or the timer moving the
+  /// wake-up on commits wholly before or after the adoption.
+  Future<SesoriDuty?> adopt({required String wakeUpId}) async {
+    final adopted = await _duties.transaction(
+      action: () async {
+        if (_inFlight.isInFlight(wakeUpId: wakeUpId)) return null;
+        final wakeUp = await _wakeUps.get(id: wakeUpId);
+        if (wakeUp == null) return null;
+        final duty = await _adoptLocked(wakeUp: wakeUp);
+        return duty == null ? null : (wakeUp: wakeUp, duty: duty);
+      },
+    );
+    if (adopted == null) return null;
+    final (:wakeUp, :duty) = adopted;
+    Log.i("Adopted wake-up ${wakeUp.id} of session ${wakeUp.sessionId} as duty ${duty.id}");
+    return duty;
+  }
 
-  /// Whether [wakeUpId] became a duty since this bridge started.
-  bool wasAdopted({required String wakeUpId}) => _adoptedIds.contains(wakeUpId);
-
-  /// Makes [wakeUp] a duty of its session's owner and deletes it. Null when
-  /// its session is no orchestrator's or live agent's, or the wake-up is
-  /// already gone, as when another pass adopted it first. The owner, its
-  /// profile and its folder are read in the transaction, so a move or a
-  /// retirement commits wholly before or after the adoption.
-  Future<SesoriDuty?> adopt({required StoredSessionWakeUp wakeUp}) async {
+  /// [adopt]'s work, inside its transaction.
+  Future<SesoriDuty?> _adoptLocked({required StoredSessionWakeUp wakeUp}) async {
     final name = _unframed(
       text: _cut(text: wakeUp.label.trim(), max: DutyService.maxNameLength),
     );
@@ -96,52 +109,44 @@ class WakeUpAdoptionService({
     final prompt = _unframed(
       text: _cut(text: wakeUp.prompt.trim(), max: WorkListService.maxDetailsLength),
     );
-    final duty = await _duties.transaction(
-      action: () async {
-        final owner = await _agents.agentForSession(sessionId: wakeUp.sessionId);
-        if (owner == null) return null;
-        final session = await _sessions.getStoredSession(sessionId: wakeUp.sessionId);
-        if (session == null) return null;
-        // The delete claims the wake-up, so of two passes only one adopts it.
-        if (!await _wakeUps.remove(id: wakeUp.id)) return null;
-        return await _duties.create(
-          profileId: owner.profileId,
-          ownerAgentId: switch (owner.role) {
-            SesoriAgentRole.orchestrator => null,
-            SesoriAgentRole.agent => owner.id,
-          },
-          name: dutyName,
-          category: null,
-          projects: switch (owner.role) {
-            SesoriAgentRole.orchestrator => const <String>[],
-            SesoriAgentRole.agent => [?await _projectOf(projectId: session.projectId)],
-          },
-          cadence: _cadence(wakeUp: wakeUp),
-          template: WorkTemplate(
-            name: _cut(text: dutyName, max: WorkListService.maxNameLength),
-            summary: null,
-            details: prompt.isEmpty ? null : prompt,
-            subtasks: const [],
-            command: switch (wakeUp.command) {
-              WakeUpCommand(:final command) => WorkCommand(
-                command: command,
-                workingDirectory: session.worktreePath ?? session.directory,
-              ),
-              null => null,
-            },
-          ),
-          enabled: true,
-          nextDueAt: wakeUp.nextDueAt,
-          needsReassignment: false,
-          secretId: null,
-          now: _clock.now().toUtc(),
-        );
+    final owner = await _agents.agentForSession(sessionId: wakeUp.sessionId);
+    if (owner == null) return null;
+    final session = await _sessions.getStoredSession(sessionId: wakeUp.sessionId);
+    if (session == null) return null;
+    // The delete claims the wake-up, so of two passes only one adopts it.
+    if (!await _wakeUps.remove(id: wakeUp.id)) return null;
+    return await _duties.create(
+      profileId: owner.profileId,
+      ownerAgentId: switch (owner.role) {
+        SesoriAgentRole.orchestrator => null,
+        SesoriAgentRole.agent => owner.id,
       },
+      name: dutyName,
+      category: null,
+      projects: switch (owner.role) {
+        SesoriAgentRole.orchestrator => const <String>[],
+        SesoriAgentRole.agent => [?await _projectOf(projectId: session.projectId)],
+      },
+      cadence: _cadence(wakeUp: wakeUp),
+      template: WorkTemplate(
+        name: _cut(text: dutyName, max: WorkListService.maxNameLength),
+        summary: null,
+        details: prompt.isEmpty ? null : prompt,
+        subtasks: const [],
+        command: switch (wakeUp.command) {
+          WakeUpCommand(:final command) => WorkCommand(
+            command: command,
+            workingDirectory: session.worktreePath ?? session.directory,
+          ),
+          null => null,
+        },
+      ),
+      enabled: true,
+      nextDueAt: wakeUp.nextDueAt,
+      needsReassignment: false,
+      secretId: null,
+      now: _clock.now().toUtc(),
     );
-    if (duty == null) return null;
-    _adoptedIds.add(wakeUp.id);
-    Log.i("Adopted wake-up ${wakeUp.id} of session ${wakeUp.sessionId} as duty ${duty.id}");
-    return duty;
   }
 
   /// Adopts each of [wakeUps], all of one session, then tells the apps.
@@ -151,7 +156,7 @@ class WakeUpAdoptionService({
     var adopted = 0;
     for (final wakeUp in wakeUps) {
       try {
-        if (await adopt(wakeUp: wakeUp) != null) adopted++;
+        if (await adopt(wakeUpId: wakeUp.id) != null) adopted++;
       } on Object catch (error, stackTrace) {
         Log.e("Could not adopt wake-up ${wakeUp.id} as a duty; it waits for the next start", error, stackTrace);
       }

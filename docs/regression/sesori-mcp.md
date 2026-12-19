@@ -857,8 +857,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   lands wholly before or after it. A one-off shows at its local minute in the bridge computer's zone (else UTC) and a
   calendar wake-up keeps its schedule and zone; `every` N minutes becomes every ceil(N/60) hours (1 to 12) under a
   day, daily from a day and weekly at a week, from the next time, in UTC, so it keeps repeating by elapsed time
-  across a clock change. A repeat whose current time is being delivered when it is adopted still delivers that time
-  (its command result included), once; only later times move to the duty. A wake-up stored after its session was
+  across a clock change. A wake-up whose time is being delivered, or whose command waits for the user's answer, is
+  left until that settles: its time is delivered once (command result included), Reject still cancels it, and what
+  is left, a repeat's later times, then becomes the duty. A wake-up stored after its session was
   taken over, by an Allow or a direct call already under way, is adopted at once, and its notice or result names
   the duty. Outside sessions' wake-ups stay.
 - A wake-up belongs to the caller's root session, so a sub-agent's wake-up wakes, lists and cancels from the root,

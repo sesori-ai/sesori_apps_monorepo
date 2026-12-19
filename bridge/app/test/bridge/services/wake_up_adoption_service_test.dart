@@ -19,6 +19,7 @@ import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
@@ -52,6 +53,7 @@ void main() {
   late String profileId;
   late SesoriProfileRepository profiles;
   late String localZone;
+  late WakeUpInFlightTracker inFlight;
 
   /// Runs inside each adoption's transaction, first, as a roster change
   /// committed right before it would.
@@ -71,6 +73,7 @@ void main() {
     ),
     calculator: const ScheduledTaskOccurrenceCalculator(),
     mutations: arming,
+    inFlight: inFlight,
     localTimeZone: () => localZone,
     clock: Clock(() => now),
   );
@@ -116,6 +119,7 @@ void main() {
     // A Saturday; Bucharest is two hours ahead.
     now = DateTime.utc(2026, 12, 19, 10);
     localZone = _zone;
+    inFlight = WakeUpInFlightTracker();
     beforeTransaction = null;
     profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
@@ -324,6 +328,7 @@ void main() {
     commands: commands,
     mutations: arming,
     adoption: adoption,
+    inFlight: inFlight,
     localTimeZone: () => localZone,
     clock: Clock(() => now),
   );
@@ -430,6 +435,77 @@ void main() {
     }
   });
 
+  group("a repeat whose command waits for the user's answer when its session is taken over", () {
+    late WakeUpAdoptionService adoption;
+    late ScriptedSessionNotices notices;
+    late RecordingScheduledCommands commands;
+    late SessionWakeUpService service;
+    late List<AgentApproval> asked;
+    late StoredSessionWakeUp wakeUp;
+    late SesoriAgent agent;
+
+    setUp(() async {
+      adoption = newService();
+      notices = ScriptedSessionNotices();
+      commands = RecordingScheduledCommands();
+      final approvals = AgentApprovalRepository(random: Random(1));
+      addTearDown(approvals.dispose);
+      asked = [];
+      final subscription = approvals.events.listen((event) {
+        if (event case AgentApprovalAsked(:final permission)) {
+          asked.add(approvals.take(requestId: permission.id, reply: PermissionReply.once) ?? fail("not pending"));
+        }
+      });
+      addTearDown(subscription.cancel);
+      // Set under Approve everything, which the session no longer has.
+      service = wakeUpServiceWith(
+        adoption: adoption,
+        notices: notices,
+        commands: commands,
+        autoApproval: FakeAutoApproval(),
+        approvals: approvals,
+      );
+      wakeUp = await addWakeUp(
+        sessionId: "outside",
+        schedule: const WakeUpSchedule.every(minutes: 60),
+        nextDueAt: now,
+        command: "make check",
+      );
+      await service.runDue();
+      await pumpEventQueue();
+      expect(asked, hasLength(1), reason: "its 10:00 time asks before the command runs");
+      agent = await takeOver(adoption: adoption);
+    });
+
+    Future<void> answer({required PermissionReply reply}) async {
+      final change = asked.single.change;
+      if (change is! WakeUpCommandChange) fail("not a wake-up command: $change");
+      await service.applyCommandApproval(change: change, reply: reply);
+      await pumpEventQueue();
+    }
+
+    test("Reject cancels it, so no duty runs the command", () async {
+      await answer(reply: PermissionReply.reject);
+
+      expect(await allDuties(), isEmpty);
+      expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+      expect(commands.runs, isEmpty);
+      expect(notices.sent.single.notice.summary, contains("so it is cancelled"));
+    });
+
+    test("Allow runs and delivers its 10:00 time, then it becomes the agent's duty from 11:00", () async {
+      await answer(reply: PermissionReply.once);
+
+      expect(commands.runs, hasLength(1));
+      expect(notices.sent.single.notice.summary, "Wake-up: Check CI");
+      final duty = (await allDuties()).single;
+      expect(duty.ownerAgentId, agent.id);
+      expect(duty.nextDueAt, DateTime.utc(2026, 12, 19, 11));
+      expect(duty.template.command, const WorkCommand(command: "make check", workingDirectory: "/work/app"));
+      expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+    });
+  });
+
   test("an owner retired right before the adoption commits gets no duty, and the wake-up stays", () async {
     final wakeUp = await addWakeUp(sessionId: "docs", schedule: const WakeUpSchedule.once(), nextDueAt: now);
     beforeTransaction = () => agents.retire(agentId: docs.id);
@@ -504,6 +580,7 @@ void main() {
       commands: commands,
       mutations: arming,
       adoption: adoption,
+      inFlight: inFlight,
       localTimeZone: () => _zone,
       clock: Clock(() => now),
     );

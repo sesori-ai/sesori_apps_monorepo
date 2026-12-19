@@ -39,6 +39,10 @@ class SessionWakeUpDao({required AppDatabase database})
         .get();
   }
 
+  Future<SessionWakeUpDto?> getWakeUp({required String id}) {
+    return (select(sessionWakeUpsTable)..where((row) => row.id.equals(id))).getSingleOrNull();
+  }
+
   Future<bool> exists({required String id}) async {
     final query = selectOnly(sessionWakeUpsTable)
       ..addColumns([sessionWakeUpsTable.id])

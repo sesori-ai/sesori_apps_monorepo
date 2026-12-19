@@ -74,6 +74,12 @@ class SessionWakeUpRepository({required final SessionWakeUpDao _dao}) {
     return [for (final row in await _dao.listDue(nowMs: now.millisecondsSinceEpoch)) _fromRow(row: row)];
   }
 
+  /// Wake-up [id] as stored now; null once it is gone.
+  Future<StoredSessionWakeUp?> get({required String id}) async {
+    final row = await _dao.getWakeUp(id: id);
+    return row == null ? null : _fromRow(row: row);
+  }
+
   Future<bool> exists({required String id}) => _dao.exists(id: id);
 
   /// True when wake-up [id] exists and still belongs to [sessionId].

@@ -165,6 +165,7 @@ import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
 import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
+import "repositories/trackers/wake_up_in_flight_tracker.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -1153,6 +1154,7 @@ class Orchestrator({
     );
     final sessionContinuationListener = SessionContinuationListener(service: sessionContinuationService);
     final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
+    final wakeUpsInFlight = WakeUpInFlightTracker();
     final wakeUpAdoptionService = WakeUpAdoptionService(
       wakeUps: sessionWakeUps,
       duties: dutyRepository,
@@ -1161,6 +1163,7 @@ class Orchestrator({
       projectIdentity: projectCatalogIdentityCalculator,
       calculator: scheduledTaskOccurrenceCalculator,
       mutations: sessionMutationDispatcher,
+      inFlight: wakeUpsInFlight,
       localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
       clock: clock,
     );
@@ -1177,6 +1180,7 @@ class Orchestrator({
       commands: scheduledCommandService,
       mutations: sessionMutationDispatcher,
       adoption: wakeUpAdoptionService,
+      inFlight: wakeUpsInFlight,
       localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
       clock: clock,
     );

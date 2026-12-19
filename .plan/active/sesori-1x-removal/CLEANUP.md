@@ -146,7 +146,8 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Wake-ups now serve only sessions outside a profile (duties-replace-wakeups step 4): Sesori's
   sessions use one-off duties. Removable with the 1.x `wake_ups` group: `WakeUpAdoptionService`
   (startup and takeover adoption of Sesori's sessions' wake-ups), `WakeUpRefusal.sesoriSession`,
-  the pivot skip in `SessionWakeUpService.runDue`, `adoptedOutcome` in
+  the pivot skip in `SessionWakeUpService.runDue` and its adopt-on-finish (`_finish`), `WakeUpInFlightTracker`'s
+  sharing with the adoption, `WakeUpScheduledAsDuty`, `adoptedOutcome` in
   `WakeUpCommandDescriptionBuilder`, and `SesoriAgentDao.moveSession`'s move of
   `session_wake_ups` rows.
 

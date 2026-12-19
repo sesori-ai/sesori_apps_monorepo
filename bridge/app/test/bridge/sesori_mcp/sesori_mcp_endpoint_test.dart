@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart"
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
@@ -179,6 +180,7 @@ void main() {
       commandDescriptions: const WakeUpCommandDescriptionBuilder(),
       commands: commands,
       adoption: const _UnusedAdoption(),
+      inFlight: WakeUpInFlightTracker(),
       localTimeZone: () => "Europe/Bucharest",
       clock: Clock(() => now),
     );
