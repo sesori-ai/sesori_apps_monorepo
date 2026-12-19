@@ -242,8 +242,9 @@ provided" instead of the fields. The key field, on phone and desktop:
 - Submitting a page with a persistent secret while the store is closed for this start, or when it refuses the write,
   stores and sends nothing: the page stays open with "Couldn't save the secret. Restart Sesori on your computer."
   (`secretNotKept`). A value longer than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password
-  together) likewise stores and sends nothing and shows "Too long to save on your computer (2560 characters max)."
-  (`secretTooLong`). Both fit the bottom bar's two lines on a phone. Older apps read both as an unknown result.
+  together) likewise stores and sends nothing and shows "Too long to save on this computer." (`secretTooLong`; the
+  limit stays on the wire but the app shows no number). The bottom bar grows to show a message in full, at any text
+  size. Older apps read both as an unknown result.
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

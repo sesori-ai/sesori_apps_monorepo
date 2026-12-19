@@ -4424,9 +4424,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSecretNotKept => 'Couldn\'t save the secret. Restart Sesori on your computer.';
 
   @override
-  String questionPageSecretTooLong(int maxBytes) {
-    return 'Too long to save on your computer ($maxBytes characters max).';
-  }
+  String get questionPageSecretTooLong => 'Too long to save on this computer.';
 
   @override
   String get questionPageChanged => 'This page was updated. Your answers are kept; check them.';

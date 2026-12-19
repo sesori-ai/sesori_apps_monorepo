@@ -992,8 +992,8 @@ void main() {
     ),
     (
       "a value over the limit",
-      const PageFeedbackSecretTooLong(maxBytes: 2560),
-      "Too long to save on your computer (2560 characters max).",
+      const PageFeedbackSecretTooLong(),
+      "Too long to save on this computer.",
     ),
     (
       "a page Sesori updated meanwhile",
