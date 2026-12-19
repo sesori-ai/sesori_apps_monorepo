@@ -30,7 +30,7 @@ import "package:theme_prego/module_prego.dart"
     show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
 
 import "../../helpers/test_helpers.dart"
-    show StubConnectionOverlayCubit, testDesktopRestartOfferCubit, testSettingsCubit;
+    show StubConnectionOverlayCubit, registerDesktopLinkEmailService, testDesktopRestartOfferCubit, testSettingsCubit;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
@@ -136,6 +136,7 @@ void main() {
   late SettingsCubit settings;
 
   setUp(() {
+    registerDesktopLinkEmailService();
     settings = testSettingsCubit(
       account: const AuthUser(
         id: "user-1",

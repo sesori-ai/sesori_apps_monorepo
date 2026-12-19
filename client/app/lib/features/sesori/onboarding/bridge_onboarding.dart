@@ -19,5 +19,6 @@ import "../../../core/routing/app_router.dart";
 part "bridge_offline_view.dart";
 part "connect_arrival_hold.dart";
 part "connect_setup_slivers.dart";
+part "desktop_link_email_action.dart";
 part "onboarding_view.dart";
 part "why_bridge_info_sheet.dart";

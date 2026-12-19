@@ -90,6 +90,7 @@ final class DeferredProductAnalyticsCandidates {
     RunCommandSharedEvent() ||
     DesktopLinkCopiedEvent() ||
     DesktopLinkSharedEvent() ||
+    DesktopLinkEmailedEvent() ||
     ProductScreenViewedEvent() ||
     ComputerSwitchedEvent() ||
     ComputerManagedEvent() ||

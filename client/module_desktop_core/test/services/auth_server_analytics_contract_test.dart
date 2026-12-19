@@ -58,6 +58,11 @@ export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
     );
   });
 
+  // Phone-only, so the check below skips it, but the auth server lists it.
+  test("the auth server lists the desktop-link email event under the phone's name", () {
+    expect(server.events, contains(const ProductAnalyticsEvent.desktopLinkEmailed().wireName));
+  });
+
   test("the auth server accepts every product event the desktop sends", () {
     final problems = <String>{};
     for (final event in _everyEvent()) {
@@ -262,6 +267,7 @@ List<ProductAnalyticsEvent> _everyEvent() {
       ProductAnalyticsEvent.desktopLinkCopied(surface: surface),
       ProductAnalyticsEvent.desktopLinkShared(surface: surface),
     ],
+    const ProductAnalyticsEvent.desktopLinkEmailed(),
     for (final screen in AnalyticsScreen.values) ProductAnalyticsEvent.screenViewed(screen: screen),
     for (final source in ComputerSwitchSource.values)
       for (final targetOnline in bools)

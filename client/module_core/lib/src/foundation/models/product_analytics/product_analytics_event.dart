@@ -400,6 +400,7 @@ sealed class const ProductAnalyticsEvent() {
   const factory runCommandShared({required OnboardingSurface surface}) = RunCommandSharedEvent;
   const factory desktopLinkCopied({required OnboardingSurface surface}) = DesktopLinkCopiedEvent;
   const factory desktopLinkShared({required OnboardingSurface surface}) = DesktopLinkSharedEvent;
+  const factory desktopLinkEmailed() = DesktopLinkEmailedEvent;
   const factory screenViewed({required AnalyticsScreen screen}) = ProductScreenViewedEvent;
   const factory computerSwitched({
     required ComputerSwitchSource source,
@@ -749,6 +750,16 @@ final class const DesktopLinkSharedEvent({required final OnboardingSurface surfa
 
   @override
   Map<String, String> get parameters => {"surface": surface.wireValue};
+}
+
+/// The auth server emailed the Sesori Desktop link to the account's own
+/// address, from the connect screen.
+final class const DesktopLinkEmailedEvent() extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "desktop_link_emailed";
+
+  @override
+  Map<String, String> get parameters => const {};
 }
 
 final class const ProductScreenViewedEvent({required final AnalyticsScreen screen}) extends ProductAnalyticsEvent {

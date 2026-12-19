@@ -4,7 +4,8 @@ part of "bridge_onboarding.dart";
 /// presence ring waiting, a small label over a two-tone headline, the account
 /// to sign in with on the computer, and that this phone listens for it. Sesori
 /// Desktop leads: its address, "Send link to my computer" (share sheet), "Copy
-/// link", then one line sending Windows to the terminal. Quiet "Why is this
+/// link", "Email me the link" ([DesktopLinkEmailAction]), then one line sending
+/// Windows to the terminal. Quiet "Why is this
 /// needed?" and "Prefer the terminal?" links follow, the latter a disclosure
 /// holding the two numbered command steps, each label carrying an "ⓘ" info
 /// popover. After about two minutes a quiet "Still waiting?" checklist joins
@@ -208,6 +209,8 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
             size: PregoButtonsSolidSize.xl,
             onPressed: () => unawaited(_copyDesktopLink(context: context, surface: OnboardingSurface.connectSetup)),
           ),
+          const SizedBox(height: PregoSpacing.md),
+          const DesktopLinkEmailAction(),
           const SizedBox(height: PregoSpacing.md),
           Text(
             loc.projectsOnboardingWindowsLine,

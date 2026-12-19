@@ -122,6 +122,7 @@ class DesktopProductAnalyticsDeliveryService({
     // connect onboarding, never by the desktop app itself.
     DesktopLinkCopiedEvent() ||
     DesktopLinkSharedEvent() ||
+    DesktopLinkEmailedEvent() ||
     FounderCallShownEvent() ||
     FounderCallLinkOpenedEvent() ||
     FounderCallDeclinedEvent() ||
