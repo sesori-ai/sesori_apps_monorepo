@@ -117,8 +117,8 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - Answers are partial: Submit never blocks on a required question. With any question unanswered it asks "Submit
   with <n> unanswered question(s)?" first, and a fully answered page sends at once.
 - Each submit names the revision of the version the user saw. A page Sesori updated since is refused as changed:
-  the page reloads with the kept answers and "This page was updated. Your answers are kept; check them before you
-  send." A withdrawn page turns read-only with "Withdrawn by Sesori · <reason>".
+  the page reloads with the kept answers and "This page was updated. Your answers are kept; check them." A
+  withdrawn page turns read-only with "Withdrawn by Sesori · <reason>".
 - Reject page takes an optional note for Sesori (`POST /inbox/page/reject`), as described in
   [agent question pages](questions-and-permissions.md#agent-question-pages). An already settled page is looked up
   and shows how it settled; a changed page reloads with the answers kept; an invalid or unknown answer from the

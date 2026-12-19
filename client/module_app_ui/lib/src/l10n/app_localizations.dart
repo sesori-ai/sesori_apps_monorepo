@@ -7579,19 +7579,19 @@ abstract class AppLocalizations {
   /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send your answers, and this page was updated. Check them before you send.'**
+  /// **'Couldn\'t send, and the page was updated. Check your answers.'**
   String get questionPageSubmitFailedChanged;
 
   /// Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
+  /// **'Couldn\'t reject, and the page was updated. Check it first.'**
   String get questionPageRejectFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///
   /// In en, this message translates to:
-  /// **'Sesori didn\'t understand the reply. Update the app and try again.'**
+  /// **'Couldn\'t read the reply. Update the app and try again.'**
   String get questionPageUnknownResult;
 
   /// Shown in the question page's bottom bar (two lines at most) when the computer's secret store refused a persistent secret answer; nothing was sent and the answers stay. The store is checked when Sesori starts on the computer, so a restart is the fix.
@@ -7609,7 +7609,7 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'This page was updated. Your answers are kept; check them before you send.'**
+  /// **'This page was updated. Your answers are kept; check them.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.

@@ -4412,15 +4412,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageRejectFailed => 'Couldn\'t reject the page. Try again.';
 
   @override
-  String get questionPageSubmitFailedChanged =>
-      'Couldn\'t send your answers, and this page was updated. Check them before you send.';
+  String get questionPageSubmitFailedChanged => 'Couldn\'t send, and the page was updated. Check your answers.';
 
   @override
-  String get questionPageRejectFailedChanged =>
-      'Couldn\'t reject the page, and it was updated. Check it before you try again.';
+  String get questionPageRejectFailedChanged => 'Couldn\'t reject, and the page was updated. Check it first.';
 
   @override
-  String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
+  String get questionPageUnknownResult => 'Couldn\'t read the reply. Update the app and try again.';
 
   @override
   String get questionPageSecretNotKept => 'Couldn\'t save the secret. Restart Sesori on your computer.';
@@ -4431,7 +4429,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get questionPageChanged => 'This page was updated. Your answers are kept; check them before you send.';
+  String get questionPageChanged => 'This page was updated. Your answers are kept; check them.';
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';

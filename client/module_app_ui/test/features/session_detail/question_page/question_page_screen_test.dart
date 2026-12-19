@@ -969,8 +969,8 @@ void main() {
   });
 
   for (final (action, message) in [
-    (PageAction.submit, "Couldn't send your answers, and this page was updated. Check them before you send."),
-    (PageAction.reject, "Couldn't reject the page, and it was updated. Check it before you try again."),
+    (PageAction.submit, "Couldn't send, and the page was updated. Check your answers."),
+    (PageAction.reject, "Couldn't reject, and the page was updated. Check it first."),
   ]) {
     testWidgets("a failed ${action.name} on a page Sesori changed meanwhile says both", (tester) async {
       await pumpScreen(
@@ -995,8 +995,18 @@ void main() {
       const PageFeedbackSecretTooLong(maxBytes: 2560),
       "Too long to save on your computer (2560 characters max).",
     ),
+    (
+      "a page Sesori updated meanwhile",
+      const PageFeedbackChanged(),
+      "This page was updated. Your answers are kept; check them.",
+    ),
+    (
+      "a reply this app can't read",
+      const PageFeedbackUnknownResult(),
+      "Couldn't read the reply. Update the app and try again.",
+    ),
   ]) {
-    testWidgets("a secret the computer didn't save after $name says so in plain words", (tester) async {
+    testWidgets("the bottom bar says what happened after $name in plain words", (tester) async {
       await pumpScreen(
         tester,
         state: editing(draft: PageDraft.empty, feedback: feedback),
