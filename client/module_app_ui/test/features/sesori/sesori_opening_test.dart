@@ -1,0 +1,361 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
+
+class _MockStore() extends Mock implements SesoriOpeningStore;
+
+const _transcriptText = "THE TRANSCRIPT";
+const _composerText = "THE COMPOSER";
+const _firstLine = "Claude Code and Codex are ready on Studio Mac.";
+const _secondLine = "Want a quick recap of where you left off?";
+
+void main() {
+  late _MockSessionDetailCubit sessionCubit;
+  late _MockStore store;
+
+  setUp(() {
+    sessionCubit = _MockSessionDetailCubit();
+    store = _MockStore();
+    when(() => store.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => false);
+    when(() => store.markDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async {});
+  });
+
+  Future<SesoriOpeningCubit> pumpOpening(
+    WidgetTester tester, {
+    required SessionDetailLoaded state,
+    bool reducedMotion = false,
+    VoidCallback? onComposerTap,
+  }) async {
+    when(() => sessionCubit.state).thenReturn(state);
+    final opening = SesoriOpeningCubit(store: store, sessionId: "ses-1");
+    addTearDown(opening.close);
+    await tester.pumpWidget(
+      _app(
+        sessionCubit: sessionCubit,
+        opening: opening,
+        state: state,
+        reducedMotion: reducedMotion,
+        onComposerTap: onComposerTap ?? () {},
+      ),
+    );
+    // The cubit reads the store.
+    await tester.pump();
+    await tester.pump();
+    return opening;
+  }
+
+  group("show and hide", () {
+    testWidgets("a chat the user has not acted in shows the ring and Sesori's lines, not the transcript", (
+      tester,
+    ) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _harnessSet(),
+            _reply(id: "a1", text: _firstLine),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(find.byType(PregoPresence), findsOneWidget);
+      expect(find.text(_firstLine), findsOneWidget);
+      expect(find.text(_transcriptText), findsNothing);
+    });
+
+    testWidgets("a chat the user already acted in on this device shows the transcript", (tester) async {
+      when(() => store.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => true);
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(find.byType(PregoPresence), findsNothing);
+    });
+
+    testWidgets("a chat that holds the user's words shows the transcript, whatever the flag says", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _reply(id: "a1", text: _firstLine),
+            _user(id: "u1"),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(find.byType(PregoPresence), findsNothing);
+    });
+
+    testWidgets("the user's first send ends the opening for good", (tester) async {
+      final before = _state(
+        messages: [_reply(id: "a1", text: _firstLine)],
+      );
+      final after = _state(
+        messages: [
+          _reply(id: "a1", text: _firstLine),
+          _user(id: "u1"),
+        ],
+      );
+      whenListen(sessionCubit, Stream<SessionDetailState>.value(after), initialState: before);
+      final opening = await pumpOpening(tester, state: before);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(opening.state, SesoriOpeningState.done);
+      verify(() => store.markDone(sessionId: "ses-1")).called(1);
+    });
+  });
+
+  group("pacing", () {
+    testWidgets("lines already there arrive one at a time, lifting into place", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _reply(id: "a1", text: _firstLine),
+            _reply(id: "a2", text: _secondLine),
+          ],
+        ),
+      );
+
+      await _pumpFor(tester, milliseconds: 300);
+      expect(_opacityOf(tester, text: _firstLine), greaterThan(0));
+      expect(_opacityOf(tester, text: _secondLine), 0);
+      expect(_liftOf(tester, text: _firstLine), greaterThan(0));
+
+      await _pumpFor(tester, milliseconds: 1200);
+      expect(_opacityOf(tester, text: _firstLine), 1);
+      expect(_opacityOf(tester, text: _secondLine), greaterThan(0));
+
+      await _pumpFor(tester, milliseconds: 1000);
+      expect(_opacityOf(tester, text: _secondLine), 1);
+      expect(_liftOf(tester, text: _secondLine), 0);
+    });
+
+    testWidgets("under reduced motion each line is a short fade with no lift, still one at a time", (tester) async {
+      await pumpOpening(
+        tester,
+        reducedMotion: true,
+        state: _state(
+          messages: [
+            _reply(id: "a1", text: _firstLine),
+            _reply(id: "a2", text: _secondLine),
+          ],
+        ),
+      );
+
+      await _pumpFor(tester, milliseconds: 150);
+      expect(_opacityOf(tester, text: _firstLine), inExclusiveRange(0, 1));
+      expect(_liftOf(tester, text: _firstLine), 0);
+
+      await _pumpFor(tester, milliseconds: 200);
+      expect(_opacityOf(tester, text: _firstLine), 1);
+      expect(_opacityOf(tester, text: _secondLine), 0);
+
+      await _pumpFor(tester, milliseconds: 600);
+      expect(_opacityOf(tester, text: _secondLine), 1);
+      expect(_liftOf(tester, text: _secondLine), 0);
+    });
+  });
+
+  group("composer", () {
+    testWidgets("waits while Sesori's first turn runs, yet a tap reaches it and shows it", (tester) async {
+      var taps = 0;
+      await pumpOpening(
+        tester,
+        onComposerTap: () => taps++,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(_composerOpacity(tester), 0);
+
+      await tester.tap(find.text(_composerText), warnIfMissed: false);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(taps, 1);
+      expect(_composerOpacity(tester), 1);
+    });
+
+    testWidgets("fades in once Sesori's first turn is done", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(_composerOpacity(tester), 1);
+    });
+
+    testWidgets("stays hidden while Sesori has said nothing yet", (tester) async {
+      await pumpOpening(tester, state: _state(messages: [_harnessSet()]));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(_composerOpacity(tester), 0);
+    });
+  });
+}
+
+/// Pumps frame by frame, so timers that start an animation get the frames to run it.
+Future<void> _pumpFor(WidgetTester tester, {required int milliseconds}) async {
+  for (var elapsed = 0; elapsed < milliseconds; elapsed += 25) {
+    await tester.pump(const Duration(milliseconds: 25));
+  }
+}
+
+double _opacityOf(WidgetTester tester, {required String text}) =>
+    tester.widget<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity)).first).opacity;
+
+double _liftOf(WidgetTester tester, {required String text}) => tester
+    .widget<Transform>(find.ancestor(of: find.text(text), matching: find.byType(Transform)).first)
+    .transform
+    .getTranslation()
+    .y;
+
+double _composerOpacity(WidgetTester tester) => tester
+    .widget<AnimatedOpacity>(find.ancestor(of: find.text(_composerText), matching: find.byType(AnimatedOpacity)))
+    .opacity;
+
+Widget _app({
+  required SessionDetailCubit sessionCubit,
+  required SesoriOpeningCubit opening,
+  required SessionDetailLoaded state,
+  required bool reducedMotion,
+  required VoidCallback onComposerTap,
+}) => MaterialApp(
+  theme: ThemeData(extensions: [PregoDesignSystem.light]),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: MediaQuery(
+    data: MediaQueryData(disableAnimations: reducedMotion),
+    child: Scaffold(
+      body: MultiBlocProvider(
+        providers: [
+          BlocProvider<SessionDetailCubit>.value(value: sessionCubit),
+          BlocProvider<SesoriOpeningCubit>.value(value: opening),
+        ],
+        child: SesoriOpening(
+          child: Builder(
+            builder: (context) {
+              final scope = SessionDetailOpeningScope.maybeOf(context);
+              if (scope == null) return const SizedBox.shrink();
+              return Column(
+                children: [
+                  Expanded(
+                    child: scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText)),
+                  ),
+                  scope.composerBuilder(
+                    state: state,
+                    composer: TextButton(onPressed: onComposerTap, child: const Text(_composerText)),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+MessageWithParts _user({required String id}) => MessageWithParts(
+  info: Message.user(
+    id: id,
+    sessionID: "ses-1",
+    agent: null,
+    time: null,
+    promptId: null,
+    invocation: null,
+    handoff: null,
+  ),
+  parts: const [],
+);
+
+MessageWithParts _harnessSet() => const MessageWithParts(
+  info: Message.assistant(
+    id: "notice-1",
+    sessionID: "ses-1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: MessageSender.sesori,
+    time: null,
+    notice: SesoriNotice.harnessSet(pluginId: "claude", harnessName: "Claude Code"),
+  ),
+  parts: [],
+);
+
+MessageWithParts _reply({required String id, required String text}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "ses-1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    time: null,
+    notice: null,
+  ),
+  parts: [MessagePart.text(id: "$id-text", sessionID: "ses-1", messageID: id, text: text)],
+);
+
+SessionDetailLoaded _state({
+  required List<MessageWithParts> messages,
+  SessionStatus status = const SessionStatus.idle(),
+}) => SessionDetailLoaded(
+  launchHandoff: null,
+  interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
+  messages: messages,
+  olderMessagesCursor: null,
+  userMessagesBeforeOldest: 0,
+  promptIndex: null,
+  streamingText: const {},
+  sessionStatus: status,
+  pendingQuestions: const [],
+  pendingPermissions: const [],
+  sessionTitle: null,
+  session: testConstSession,
+  pluginId: "claude",
+  supportsPromptAttachments: false,
+  supportsFileUploads: false,
+  offersSessionMcp: true,
+  sideQuestions: SideQuestionAvailability.unresolved,
+  assistantAgentModel: null,
+  children: const [],
+  childStatuses: const {},
+  isRootSession: true,
+  isArchived: false,
+  queuedMessages: const [],
+  bridgePromptAttachments: const {},
+  localSend: const LocalSendPhase.idle(),
+  availableAgents: const [],
+  availableProviders: const [],
+  availableCommands: const [],
+  selectedAgent: "build",
+  selectedAgentModel: null,
+  promptDefaults: null,
+  fastMode: false,
+  stagedCommand: null,
+  isRefreshing: false,
+  cannotContinueMessage: null,
+  namesCommandInvocations: false,
+);
