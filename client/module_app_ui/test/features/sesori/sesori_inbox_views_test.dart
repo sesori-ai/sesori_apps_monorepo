@@ -905,6 +905,38 @@ void main() {
     expect(links, [Uri.parse("https://example.com/zone")]);
   });
 
+  testWidgets("a To-do Sesori renamed shows its new title, marked updated, in the list and when open", (tester) async {
+    final renamed = _dns.copyWith(title: "Merge app #790", updatedAt: 3);
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {},
+        waitingPages: const [],
+        answeredPages: const [],
+        openTodos: [renamed],
+        settledTodos: const [],
+        todoOutcomes: const {},
+        tracksRead: false,
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
+    );
+    expect(find.text("Merge app #790"), findsOneWidget);
+    expect(find.text("Add a DNS record: blog CNAME"), findsNothing);
+    expect(find.text("Updated"), findsOneWidget);
+
+    // A detail opened before the rename follows it.
+    await pumpDetail(tester, todo: _dns);
+    expect(find.text("Merge app #790", findRichText: true), findsOneWidget);
+    expect(find.textContaining("Add a DNS record", findRichText: true), findsNothing);
+    expect(find.text("Updated"), findsOneWidget);
+  });
+
   testWidgets("a closed To-do opens read-only with its outcome", (tester) async {
     final withdrawn = _dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Replaced", settledAt: 5));
     when(() => cubit.state).thenReturn(

@@ -406,6 +406,7 @@ void main() {
       inbox.updateTodo(
         caller: _orchestrator,
         todoId: todo.id,
+        title: null,
         details: const TodoDetailsReplaced(details: "Something else"),
         summary: null,
         reply: null,

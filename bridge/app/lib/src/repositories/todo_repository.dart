@@ -249,8 +249,9 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// Changes the open To-do [id] in place and marks it updated: its details
-  /// by [details], its summary when [summary] is given, and answers its open
+  /// Changes the open To-do [id] in place and marks it updated: its title
+  /// and summary when [title] and [summary] are given, its details by
+  /// [details], and answers its open
   /// question, with [reply] when given. While a question is open the update
   /// must name it by [questionRevision], so an answer Sesori wrote for an
   /// earlier question leaves a newer one open; with none open it names none,
@@ -261,6 +262,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// checks together. No earlier version is kept.
   Future<TodoUpdateResult> update({
     required String id,
+    required String? title,
     required TodoDetailsChange? details,
     required String? summary,
     required String? reply,
@@ -300,6 +302,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       final now = _clock.now().millisecondsSinceEpoch;
       final written = await _dao.updateOpen(
         id: id,
+        title: title,
         details: newDetails,
         summary: summary,
         updatedAt: now,

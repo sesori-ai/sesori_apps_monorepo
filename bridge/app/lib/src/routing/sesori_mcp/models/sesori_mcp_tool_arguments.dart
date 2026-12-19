@@ -537,6 +537,7 @@ sealed class UpdateTodoArguments with _$UpdateTodoArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     @JsonKey(name: "todo_id") required String todoId,
+    required String? title,
     required String? details,
     @JsonKey(name: "append_details") required String? appendDetails,
     required String? summary,

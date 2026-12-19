@@ -172,14 +172,18 @@ class InboxToolGroup({
           (null, null) => null,
           (_?, _?) => throw const InvalidToolArguments(reason: "give details or append_details, not both."),
         };
+        final title = optionalToolText(value: args.title);
         final summary = optionalToolText(value: args.summary);
         final reply = optionalToolText(value: args.reply);
-        if (details == null && summary == null && reply == null) {
-          throw const InvalidToolArguments(reason: "give at least one of details, append_details, summary or reply.");
+        if (title == null && details == null && summary == null && reply == null) {
+          throw const InvalidToolArguments(
+            reason: "give at least one of title, details, append_details, summary or reply.",
+          );
         }
         final todo = await _inbox.updateTodo(
           caller: caller,
           todoId: args.todoId,
+          title: title,
           details: details,
           summary: summary,
           reply: reply,

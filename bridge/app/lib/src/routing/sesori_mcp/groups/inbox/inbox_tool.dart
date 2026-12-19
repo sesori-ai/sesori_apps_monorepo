@@ -187,7 +187,8 @@ enum InboxTool({
         "Change a waiting To-do in place, for example to refine it with step-by-step instructions when the user "
         "sent it back. When anything changed, rewrite `details` as the current state: what is still left to do, with "
         "done steps dropped, never an “Update:” paragraph. Use `append_details` only to add a new step. Change its "
-        "`summary`, and answer the user's refine request with a short `reply` line. While a refine request is "
+        "`title` when it no longer names what is left, its `summary`, and answer the user's refine request with a "
+        "short `reply` line. While a refine request is "
         "open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is "
         "refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier "
         "version is kept. Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori "
@@ -196,6 +197,12 @@ enum InboxTool({
       "type": "object",
       "properties": {
         "todo_id": {"type": "string"},
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": InboxService.maxTodoTitleLength,
+          "description": "Replaces the title. Up to 200 characters.",
+        },
         "details": {
           "type": "string",
           "minLength": 1,
