@@ -64,6 +64,25 @@ class const WakeUpCommandDescriptionBuilder() {
     );
   }
 
+  /// What the session hears once the user allowed a new command wake-up
+  /// after Sesori took the session over: it became the duty [dutyId], due
+  /// at [dueAt], since Sesori's sessions use duties.
+  SessionNotice adoptedOutcome({
+    required ScheduleCommandWakeUp change,
+    required String dutyId,
+    required DateTime dueAt,
+  }) {
+    return SessionNotice(
+      summary:
+          "You allowed the wake-up ${ScheduledTaskChangeDescriptionBuilder.quoted(text: change.label)} and its command.",
+      guidance:
+          "This session is now Sesori's, which uses duties, so it is set as duty $dutyId for "
+          "${_wakeUpWords.instant(at: dueAt)}; list_duties shows it. Reply in one short line.",
+      reference: null,
+      detail: null,
+    );
+  }
+
   /// What the session hears when the user rejected [wakeUp]'s command at its
   /// time: the wake-up is cancelled.
   SessionNotice confirmRejected({required StoredSessionWakeUp wakeUp}) {

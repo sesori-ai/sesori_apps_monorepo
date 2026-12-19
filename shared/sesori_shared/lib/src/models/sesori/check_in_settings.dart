@@ -6,8 +6,8 @@ part "check_in_settings.freezed.dart";
 part "check_in_settings.g.dart";
 
 /// How often Sesori checks in by itself, and the limits on every proactive
-/// turn: Sesori's check-ins and its agents' wake-ups. One setting for the
-/// whole computer, shared by every profile.
+/// turn: Sesori's check-ins and the work loop's wakes of idle agents. One
+/// setting for the whole computer, shared by every profile.
 @Freezed(fromJson: true, toJson: true)
 sealed class const CheckInSettings._() with _$CheckInSettings {
   static const int minimumCadenceMinutes = 15;
@@ -23,16 +23,16 @@ sealed class const CheckInSettings._() with _$CheckInSettings {
   );
 
   const factory({
-    /// How long Sesori waits between check-ins, and the shortest time between
-    /// two wake-ups of one agent.
+    /// How long Sesori waits between check-ins.
     @strictIntJsonConverter required int cadenceMinutes,
 
-    /// When no check-in or agent wake-up runs, in the bridge computer's
-    /// local time; null when they may run at any hour.
+    /// When no check-in, wake of an idle agent or agent's one-off duty runs,
+    /// in the bridge computer's local time; null when they may run at any
+    /// hour.
     required CheckInQuietHours? quietHours,
 
-    /// How many check-ins and agent wake-ups may run in one local day, across
-    /// every profile on the computer. Zero turns them all off.
+    /// How many check-ins and wakes of idle agents may run in one local day,
+    /// across every profile on the computer. Zero turns them all off.
     @strictIntJsonConverter required int dailyCheckInCap,
 
     /// Whether Sesori and its agents send "Continue." by themselves once a

@@ -112,6 +112,7 @@ class WakeUpToolGroup({required final SessionWakeUpService _wakeUps}) implements
           WakeUpRefusal.unknownTimeZone => "Unknown time_zone; use an IANA name such as Europe/Bucharest.",
           WakeUpRefusal.timeZoneNeeded =>
             "The bridge cannot tell this computer's time zone; pass time_zone, such as Europe/Bucharest.",
+          WakeUpRefusal.sesoriSession => "Sesori's sessions use duties; ask the session that started you to set one.",
         },
       ),
     };

@@ -52,9 +52,10 @@ class const FakeSesoriMessages({final Map<String, SesoriMessage> byId = const {}
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A roster that knows only which sessions belong to retired and to paused
-/// agents.
+/// A roster that knows only which sessions are Sesori's, and which belong to
+/// retired and to paused agents.
 final class RetiredSessionAgents() implements SesoriAgentRepository {
+  final Set<String> pivotSessionIds = {};
   final Set<String> retiredSessionIds = {};
   final Set<String> pausedSessionIds = {};
 
@@ -69,6 +70,9 @@ final class RetiredSessionAgents() implements SesoriAgentRepository {
 
   @override
   Future<bool> isRetiredSession({required String sessionId}) async => retiredSessionIds.contains(sessionId);
+
+  @override
+  bool isPivotSession({required String sessionId}) => pivotSessionIds.contains(sessionId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

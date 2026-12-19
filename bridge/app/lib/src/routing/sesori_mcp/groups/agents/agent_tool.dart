@@ -108,11 +108,11 @@ enum AgentTool({
     wireName: "set_agent_model",
     readOnly: false,
     description:
-        "Set the model and effort an agent of your profile runs on from its next turn, its duties, wake-ups and "
-        "notices included. It replaces what the user last picked in the agent's chat, and a later pick there "
+        "Set the model and effort an agent of your profile runs on from its next turn, its duties and notices "
+        "included. It replaces what the user last picked in the agent's chat, and a later pick there "
         "replaces it. A running turn keeps its model. With another harness, the agent's running turn stops and it "
-        "goes on in a new conversation on that harness, keeping its instructions, skills, duties, work list, "
-        "wake-ups and PR watches; its old conversation stays as history. With another account, for example when "
+        "goes on in a new conversation on that harness, keeping its instructions, skills, duties, work list "
+        "and PR watches; its old conversation stays as history. With another account, for example when "
         "the one it runs on fails to sign in, its running turn stops and its next turn runs on that account, in the "
         "same conversation. Model and account can be set together or alone. Find ids with list_agents. Sesori only.",
     inputSchema: {
@@ -154,7 +154,7 @@ enum AgentTool({
     readOnly: false,
     description:
         "Pause an agent in your profile: its running turn stops, and it takes no messages and starts no turn until "
-        "it is resumed. Work you add to its list and waiting wake-ups reach it once it resumes. Find ids with "
+        "it is resumed. Work you add to its list and its duties that come due reach it once it resumes. Find ids with "
         "list_agents. Sesori only.",
     inputSchema: {
       "type": "object",
@@ -185,8 +185,8 @@ enum AgentTool({
     wireName: "retire_agent",
     readOnly: false,
     description:
-        "Retire an agent of your profile for good: its turn stops, its wake-ups and pull request watches end, and "
-        "its duties come back to you. It leaves your roster and takes no more messages or work, and its name is "
+        "Retire an agent of your profile for good: its turn stops, its pull request watches end, and its duties, "
+        "one-offs included, come back to you. It leaves your roster and takes no more messages or work, and its name is "
         "free again; the user can still read its history. Find ids with list_agents. Sesori only.",
     inputSchema: {
       "type": "object",

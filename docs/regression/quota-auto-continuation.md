@@ -131,7 +131,7 @@ lists the rows that stayed unexecuted.
   again on its session lane, so a cancelled or sent continuation never shows
   again. A retirement that rolls back leaves the agent following the switch.
 - A continuation for Sesori's sessions counts toward the daily check-in cap
-  (`dailyCheckInCap`) shared with check-ins, agent wake-ups and work-loop wakes,
+  (`dailyCheckInCap`) shared with check-ins and work-loop wakes,
   right before the send. Quiet hours never hold it (one constant,
   `CheckInService.quotaContinuationWaitsOutQuietHours`). Plain sessions are never
   limited by the cap and never count.

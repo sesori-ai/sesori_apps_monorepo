@@ -53,8 +53,8 @@ sealed class BridgeSettingsResponse with _$BridgeSettingsResponse {
     // null handling and require the status once the minimum supported bridge always sends it.
     @JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) required SleepPreventionStatus? preventSleep,
 
-    /// How often Sesori checks in by itself, and the limits on its check-ins
-    /// and its agents' wake-ups, for the whole computer.
+    /// How often Sesori checks in by itself, and the limits on its proactive
+    /// turns, for the whole computer.
     // COMPATIBILITY 2026-12-08 (v2.0.0): 1.x bridges have no check-ins and omit this, so the app shows no check-in
     // settings for them. Remove null handling and require the settings once the minimum supported bridge is 2.0.0.
     required CheckInSettings? checkIns,

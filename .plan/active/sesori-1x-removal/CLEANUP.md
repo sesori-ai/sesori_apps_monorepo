@@ -143,6 +143,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   `create_duty`/`update_duty`, `list_duties`' category lines and categories list, the playbook's
   "Tag each duty with its category" line, and `SesoriCalendarDuty.category` on `GET /calendar`.
   Remove them together, after checking that every supported app decodes a missing `category` as null.
+- Wake-ups now serve only sessions outside a profile (duties-replace-wakeups step 4): Sesori's
+  sessions use one-off duties. Removable with the 1.x `wake_ups` group: `WakeUpAdoptionService`
+  (startup and takeover adoption of Sesori's sessions' wake-ups), `WakeUpRefusal.sesoriSession`,
+  the pivot skip in `SessionWakeUpService.runDue`, `adoptedOutcome` in
+  `WakeUpCommandDescriptionBuilder`, and `SesoriAgentDao.moveSession`'s move of
+  `session_wake_ups` rows.
 
 ## Client
 

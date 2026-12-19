@@ -83,7 +83,7 @@ import "package:sesori_bridge/src/services/session_options_service.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_send_rejected_exception.dart";
 import "package:sesori_bridge/src/services/session_send_service.dart";
-import "package:sesori_bridge/src/services/session_wake_up_service.dart";
+import "package:sesori_bridge/src/services/wake_up_adoption_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
@@ -137,7 +137,7 @@ void main() {
   late _RecordingImports imports;
   late _RecordingApprovals approvals;
   late _Duties duties;
-  late _WakeUps wakeUps;
+  late _WakeUpAdoption wakeUpAdoption;
   late _Continuations continuations;
   late _Aborts aborts;
   late _Handoffs handoffs;
@@ -298,7 +298,7 @@ void main() {
     );
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
     duties = _Duties(dao: SesoriDutyDao(database: db));
-    wakeUps = _WakeUps();
+    wakeUpAdoption = _WakeUpAdoption();
     continuations = _Continuations();
     sends = _Sends();
     secretStorage = FakeOsSecretStorageApi(available: true);
@@ -342,7 +342,7 @@ void main() {
       profiles: profiles,
       pageImages: pageImages,
       inbox: inbox,
-      wakeUps: wakeUps,
+      wakeUpAdoption: wakeUpAdoption,
       abort: aborts = _Aborts(),
       continuations: continuations,
       sends: sends,
@@ -2643,7 +2643,6 @@ void main() {
 
     expect(await agents.agentById(agentId: seo.id), isNull);
     expect((await duties.get(dutyId: duty.id))?.ownerAgentId, docs.id);
-    expect(wakeUps.cancelledSessions, [seo.sessionId]);
     final carried = (await work.openItemsOf(member: docs)).single;
     expect(carried.name, "Ship the fix");
     expect(carried.summary, "Small");
@@ -2950,7 +2949,6 @@ void main() {
     );
 
     expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
-    expect(wakeUps.cancelledSessions, [seo.sessionId]);
     expect(continuations.disabledSessions, [seo.sessionId]);
     expect(plugin.releasedSessions, hasLength(1));
     expect(await agents.agentById(agentId: seo.id), isNull);
@@ -3430,6 +3428,7 @@ void main() {
     expect((await db.sessionDao.getSession(sessionId: "plain"))?.approvalOverride, SessionApprovalMode.yolo);
     expect(await learning.readInstructions(member: agent), "Finish the docs pass.");
     expect(approvals.approvePendingCalls, 1);
+    expect(wakeUpAdoption.adoptedSessions, ["plain"], reason: "its reminders become the agent's duties");
     expect(overrides.single.session.approvalOverride, SessionApprovalMode.yolo);
     await pumpEventQueue();
     final opening = notices.delivered.single;
@@ -4262,11 +4261,11 @@ class _RecordingApprovals() implements PermissionAutoApprovalService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _WakeUps() implements SessionWakeUpService {
-  final List<String> cancelledSessions = [];
+class _WakeUpAdoption() implements WakeUpAdoptionService {
+  final List<String> adoptedSessions = [];
 
   @override
-  Future<void> cancelAllOfSession({required String sessionId}) async => cancelledSessions.add(sessionId);
+  Future<void> adoptSession({required String sessionId}) async => adoptedSessions.add(sessionId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
