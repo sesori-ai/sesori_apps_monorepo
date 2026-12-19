@@ -92,6 +92,8 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    // Like reduced motion, visibility can change the painted frame, not just the ticker.
+    setState(() {});
     syncMotion();
   }
 
