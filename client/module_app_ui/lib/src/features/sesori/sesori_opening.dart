@@ -27,7 +27,7 @@ import "sesori_ring_host.dart";
 class const SesoriOpening({super.key, required final String sessionId, required final Widget child})
     extends StatefulWidget {
   /// The ring's size while it sits above the lines.
-  static const ringDiameter = 80.0;
+  static const ringDiameter = SesoriRingHost.centredDiameter;
 
   /// The time between two lines that were already there when the opening
   /// showed, so they still read one at a time.

@@ -2,7 +2,6 @@ import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
-import "sesori_opening.dart";
 
 /// Where Sesori's ring sits in its chat.
 enum SesoriRingPlace() {
@@ -41,6 +40,12 @@ class const SesoriRingHost({
   /// The ring's size in the header.
   static const dockedDiameter = 26.0;
 
+  /// The ring's size while centred above the opening's lines.
+  static const centredDiameter = 80.0;
+
+  /// Each half of the flight under reduced motion: a fade out, then a fade in.
+  static const reducedFade = Duration(milliseconds: 300);
+
   /// How the chat's opening tells the host above it where the ring sits; null
   /// in a chat no host draws a ring for.
   static SesoriOpeningReporter? reporterOf(BuildContext context) =>
@@ -59,6 +64,16 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
 
   /// Where the flight runs from and to, in this host's coordinates.
   ({Rect from, Rect to})? _path;
+
+  @override
+  void didUpdateWidget(SesoriRingHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another tab or chat mid-flight: the ring lands in the dock at once.
+    if (_path != null && (widget.sessionId != oldWidget.sessionId || !widget.showsRing)) {
+      _flight.stop();
+      _path = null;
+    }
+  }
 
   @override
   void dispose() {
@@ -80,23 +95,28 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
     });
   }
 
-  /// Starts the flight from the ring in its slot to the header's dock.
+  /// Starts the flight from the ring in its slot to the header's dock. A
+  /// ring out of sight, such as one scrolled away, docks with no flight.
   void _fly() {
-    final from = _rectOf(key: _ringKey);
-    final to = _rectOf(key: _dockKey);
-    if (from == null || to == null || !widget.showsRing) return;
+    final ring = _ringKey.currentContext;
+    final from = _rectOf(box: ring);
+    final to = _rectOf(box: _dockKey.currentContext);
+    // What the ring shows through: its scrolling lines, else the whole shell.
+    final seen = _rectOf(box: ring == null ? null : Scrollable.maybeOf(ring)?.context) ?? _rectOf(box: context);
+    if (from == null || to == null || seen == null || !seen.overlaps(from) || !widget.showsRing) return;
     _path = (from: from, to: to);
-    _flight.duration = context.isReducedMotion ? SesoriOpening.reducedFade * 2 : PregoMotion.slow;
+    _flight.duration = context.isReducedMotion ? SesoriRingHost.reducedFade * 2 : PregoMotion.slow;
     _flight.forward(from: 0).whenCompleteOrCancel(() {
       if (mounted) setState(() => _path = null);
     });
   }
 
-  Rect? _rectOf({required GlobalKey key}) {
-    final box = key.currentContext?.findRenderObject();
+  /// Where [box]'s render box sits in this host.
+  Rect? _rectOf({required BuildContext? box}) {
     final host = context.findRenderObject();
-    if (box is! RenderBox || host is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero, ancestor: host) & box.size;
+    final render = box?.findRenderObject();
+    if (render is! RenderBox || host is! RenderBox || !render.attached || !render.hasSize) return null;
+    return render.localToGlobal(Offset.zero, ancestor: host) & render.size;
   }
 
   Widget _presence({required double diameter}) =>
@@ -185,9 +205,9 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_HostScope>();
     return SizedBox.square(
-      dimension: SesoriOpening.ringDiameter,
+      dimension: SesoriRingHost.centredDiameter,
       child: switch (scope?.placeFor(chat: sessionId)) {
-        SesoriRingPlace.centred => scope?.host._presence(diameter: SesoriOpening.ringDiameter),
+        SesoriRingPlace.centred => scope?.host._presence(diameter: SesoriRingHost.centredDiameter),
         SesoriRingPlace.docked || SesoriRingPlace.none || null => null,
       },
     );
@@ -210,7 +230,11 @@ class const SesoriRingDock({super.key}) extends StatelessWidget {
           child: AnimatedOpacity(
             opacity: scope.showsRing ? 1 : 0,
             duration: context.isReducedMotion ? Duration.zero : PregoMotion.quick,
-            child: scope.host._presence(diameter: SesoriRingHost.dockedDiameter),
+            // Out of view, the ring holds still rather than ticking unseen.
+            child: TickerMode(
+              enabled: scope.showsRing,
+              child: scope.host._presence(diameter: SesoriRingHost.dockedDiameter),
+            ),
           ),
         ),
         SesoriRingPlace.centred || SesoriRingPlace.none => null,

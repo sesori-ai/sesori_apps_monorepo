@@ -6,28 +6,44 @@ import "package:theme_prego/module_prego.dart";
 void main() {
   late SesoriOpeningReporter reporter;
 
-  Future<void> pumpHost(WidgetTester tester, {bool showsRing = true, bool reducedMotion = false}) => tester.pumpWidget(
+  Future<void> pumpHost(
+    WidgetTester tester, {
+    bool showsRing = true,
+    bool reducedMotion = false,
+    String sessionId = "ses-1",
+    ScrollController? lines,
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(extensions: [PregoDesignSystem.light]),
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reducedMotion),
         child: SesoriRingHost(
-          sessionId: "ses-1",
+          sessionId: sessionId,
           showsRing: showsRing,
           child: Builder(
             builder: (context) {
               reporter = SesoriRingHost.reporterOf(context) ?? ({required report}) {};
-              return const Column(
+              const slot = SesoriRingSlot(sessionId: "ses-1");
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Stands in for the header, the dock before the title.
-                  Padding(
+                  const Padding(
                     padding: EdgeInsets.all(16),
                     child: Row(children: [SesoriRingDock(), Text("Sesori")]),
                   ),
                   // Stands in for the opening's lines, with the ring's slot above them.
                   Expanded(
-                    child: Center(child: SesoriRingSlot(sessionId: "ses-1")),
+                    child: switch (lines) {
+                      null => const Center(child: slot),
+                      final lines => ListView(
+                        controller: lines,
+                        children: const [
+                          Center(child: slot),
+                          SizedBox(height: 2000),
+                        ],
+                      ),
+                    },
                   ),
                 ],
               );
@@ -133,6 +149,49 @@ void main() {
           .opacity,
       0,
     );
+  });
+
+  for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ("another tab", (tester) => pumpHost(tester, showsRing: false)),
+    ("another chat", (tester) => pumpHost(tester, sessionId: "ses-2")),
+  ]) {
+    testWidgets("switching to $name mid-flight ends the flight at once", (tester) async {
+      await pumpHost(tester);
+      await report(tester, place: SesoriRingPlace.centred);
+      await report(tester, place: SesoriRingPlace.docked);
+      await tester.pump(PregoMotion.slow ~/ 2);
+
+      await leave(tester);
+      await tester.pump();
+
+      await pumpHost(tester);
+      expect(find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)), findsOneWidget);
+    });
+  }
+
+  testWidgets("a hidden docked ring schedules no frames", (tester) async {
+    await pumpHost(tester, showsRing: false);
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets("a ring scrolled out of sight docks with no flight and keeps moving", (tester) async {
+    final lines = ScrollController();
+    addTearDown(lines.dispose);
+    await pumpHost(tester, lines: lines);
+    await report(tester, place: SesoriRingPlace.centred);
+    // Just out of sight, still built in the list's cache extent.
+    lines.jumpTo(160);
+    await tester.pump();
+    await tester.pump();
+
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump();
+
+    expect(ring(tester), dock(tester));
+    expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
   testWidgets("without a host, the dock keeps the ring's room and the slot draws nothing", (tester) async {
