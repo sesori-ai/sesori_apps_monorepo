@@ -814,7 +814,9 @@ defaults and queued client sends coherent.
   stop-and-send, immediately cancelling the active turn and
   dispatching the queued input after cancellation settles. Further already-queued
   inputs retain FIFO order; natural-completion queueing is not valid production
-  behavior. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
+  behavior for the user's own prompts. A Sesori prompt (a notice, a wake-up) never
+  cancels the agent's running work: wherever a user prompt would stop-and-send, it
+  stays Queued and goes out as the next prompt once the running turn ends. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
   advertises no steering over ACP) always use it. OMP instead steers a prompt follow-up into its running prompt turn
   through `_session/steering` when the process advertises
   `_meta.steering.supported`: the row shows Sending without Cancel, and once OMP
@@ -822,7 +824,7 @@ defaults and queued client sends coherent.
   without a cancel or a second `session/prompt`. OMP slash commands, a
   follow-up that changes the model, variant or agent, one behind another
   waiting prompt, and a failed or unrecognised steering reply (logged) keep
-  stop-and-send. A follow-up OMP does not admit returns to Queued and
+  stop-and-send for the user's prompts and wait for the turn for Sesori's. A follow-up OMP does not admit returns to Queued and
   dispatches after the running turn without a cancel. From OMP 18.20.1 a
   prompt that starts a background job (or live sub-agents) stays open until
   the job ends plus a short follow-up turn, so the session stays busy and a

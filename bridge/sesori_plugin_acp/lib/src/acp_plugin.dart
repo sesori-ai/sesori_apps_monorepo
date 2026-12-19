@@ -347,13 +347,14 @@ abstract class AcpPlugin({
   /// Whether the live agent can take a follow-up prompt into its running
   /// prompt turn without a cancel. Read as each follow-up arrives, so a
   /// harness may derive it from the current [initializeResult]. ACP v1 has no
-  /// standard steering operation, so the base uses stop-and-send.
+  /// standard steering operation, so the base uses stop-and-send for the
+  /// user's prompts and queues Sesori's until the turn ends.
   bool get supportsActiveTurnSteering => false;
 
   /// Delivers [prompt] (ACP content blocks) into [sessionId]'s running prompt
   /// turn. Called only while [supportsActiveTurnSteering] is true and a prompt
   /// turn on [sessionId] is in flight. A thrown error is logged and the
-  /// follow-up falls back to stop-and-send.
+  /// follow-up goes back to the queue as if the harness could not steer.
   Future<AcpSteeringOutcome> steerActiveTurn({
     required AcpStdioClient client,
     required String sessionId,
@@ -1325,7 +1326,7 @@ abstract class AcpPlugin({
     final steeringClient = _steeringClientFor(sessionId: sessionId, followUp: turn);
     if (steeringClient == null) {
       _enqueueTurn(sessionId: sessionId, turn: turn);
-      _cancelActiveTurnForQueuedInput(sessionId: sessionId);
+      _makeRoomForQueuedPrompt(sessionId: sessionId, origin: origin);
       return;
     }
     // The follow-up still joins the chain: an input the agent does not admit
@@ -1346,6 +1347,7 @@ abstract class AcpPlugin({
       state: state,
       turn: turn,
       predecessor: predecessor,
+      origin: origin,
     );
   }
 
@@ -1584,7 +1586,7 @@ abstract class AcpPlugin({
   /// Hands a busy-session follow-up to the harness's native steering. An
   /// admitted input is published as sent; one the agent does not admit goes
   /// back to the queue and dispatches after the running turn; a failed request
-  /// falls back to stop-and-send. A follow-up behind an unresolved
+  /// returns it to the queue as [_makeRoomForQueuedPrompt] says. A follow-up behind an unresolved
   /// [predecessor] attempt waits for it and steers only after the predecessor
   /// was steered, so it can never overtake it. An abort during the attempt
   /// discards the follow-up, as it does a prompt whose frame is still writing.
@@ -1594,6 +1596,7 @@ abstract class AcpPlugin({
     required _SessionTurnState state,
     required _QueuedAcpTurn turn,
     required _QueuedAcpPrompt? predecessor,
+    required PluginPromptOrigin origin,
   }) async {
     final queuedPrompt = turn.queuedPrompt;
     final generation = state.generation;
@@ -1611,9 +1614,9 @@ abstract class AcpPlugin({
       outcome = await steerActiveTurn(client: client, sessionId: sessionId, prompt: turn.blocks);
     } on Object catch (error, stack) {
       if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
-      Log.w("[$id] steering a follow-up into $sessionId failed; falling back to stop-and-send", error, stack);
+      Log.w("[$id] steering a follow-up into $sessionId failed; queueing it instead", error, stack);
       _returnUnsteeredFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
-      _cancelActiveTurnForQueuedInput(sessionId: sessionId);
+      _makeRoomForQueuedPrompt(sessionId: sessionId, origin: origin);
       return;
     }
     if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
@@ -1649,6 +1652,19 @@ abstract class AcpPlugin({
   }) {
     queuedPrompt.phase = _QueuedAcpPromptPhase.queued;
     if (identical(_turnStates[sessionId], state)) _emitQueueUpdate(sessionId: sessionId, state: state);
+  }
+
+  /// A queued prompt the user typed stops the running turn so it is answered
+  /// now. One Sesori wrote (a notice, a wake-up) never cancels the agent's
+  /// work: plain ACP has no mid-turn input, so it waits in the queue and goes
+  /// out as the next prompt once the turn ends.
+  void _makeRoomForQueuedPrompt({required String sessionId, required PluginPromptOrigin origin}) {
+    switch (origin) {
+      case PluginPromptOrigin.user:
+        _cancelActiveTurnForQueuedInput(sessionId: sessionId);
+      case PluginPromptOrigin.sesori:
+        Log.d("[$id] a Sesori prompt for $sessionId waits for the running turn");
+    }
   }
 
   /// Busy-session follow-ups must reach the agent immediately. Without native
