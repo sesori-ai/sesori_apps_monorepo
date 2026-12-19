@@ -141,6 +141,20 @@ class const ScheduledTaskOccurrenceCalculator() {
     return _offsetMs(location: location, utcMs: instant.millisecondsSinceEpoch) ~/ Duration.millisecondsPerMinute;
   }
 
+  /// The wall clock [timeZone] shows at [instant], to the minute.
+  ///
+  /// Throws [tz.LocationNotFoundException] for an unknown [timeZone].
+  TaskLocalDateTime localDateTimeAt({required DateTime instant, required String timeZone}) {
+    final local = tz.TZDateTime.from(instant, tz.getLocation(timeZone));
+    return TaskLocalDateTime(
+      year: local.year,
+      month: local.month,
+      day: local.day,
+      hour: local.hour,
+      minute: local.minute,
+    );
+  }
+
   /// What to do with a task due at [dueAt] that the scheduler sees at [now].
   ///
   /// A one-off task always runs when the bridge is back, since it has no next

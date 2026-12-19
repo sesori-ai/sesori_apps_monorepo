@@ -2784,7 +2784,7 @@
     },
     {
       "name": "create_duty",
-      "description": "Create a duty: recurring or one-off work that, each time it is due, adds one item to its owner's work list and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind once) is deleted once it fires; its item stays. It is due on a schedule, or when its script reports something new; while a script duty's item is not completed, new output is added to that item instead. The user sees duties in their Calendar. It needs no user approval: when the user asks for a reminder, just create it. An agent creates duties only for itself.",
+      "description": "Create a duty: recurring or one-off work that, each time it is due, adds one item to its owner's work list and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind in or once) is deleted once it fires; its item stays. It is due on a schedule, or when its script reports something new; while a script duty's item is not completed, new output is added to that item instead. The user sees duties in their Calendar. It needs no user approval: when the user asks for a reminder, just create it. An agent creates duties only for itself.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2813,12 +2813,17 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "in",
                   "once",
                   "daily",
                   "weekdays",
                   "weekly",
                   "everyHours"
                 ]
+              },
+              "minutes": {
+                "type": "integer",
+                "description": "in: minutes from now, 1 to 10080 (a week)."
               },
               "at": {
                 "type": "object",
@@ -2916,11 +2921,11 @@
             "required": [
               "kind"
             ],
-            "description": "One of {\"kind\":\"once\",\"at\":DATE_TIME}, {\"kind\":\"daily\",\"time\":TIME}, {\"kind\":\"weekdays\",\"time\":TIME} (Monday to Friday), {\"kind\":\"weekly\",\"days\":[\"monday\",...],\"time\":TIME} or {\"kind\":\"everyHours\",\"hours\":1-12,\"start\":DATE_TIME}. TIME is {\"hour\":0-23,\"minute\":0-59}; DATE_TIME is {\"year\",\"month\",\"day\",\"hour\",\"minute\"}; both are wall-clock time in time_zone. Give schedule or script."
+            "description": "{\"kind\":\"in\",\"minutes\":1-10080} fires once that many minutes from now; for later than a week, use {\"kind\":\"once\",\"at\":DATE_TIME}. Otherwise One of {\"kind\":\"once\",\"at\":DATE_TIME}, {\"kind\":\"daily\",\"time\":TIME}, {\"kind\":\"weekdays\",\"time\":TIME} (Monday to Friday), {\"kind\":\"weekly\",\"days\":[\"monday\",...],\"time\":TIME} or {\"kind\":\"everyHours\",\"hours\":1-12,\"start\":DATE_TIME}. TIME is {\"hour\":0-23,\"minute\":0-59}; DATE_TIME is {\"year\",\"month\",\"day\",\"hour\",\"minute\"}; both are wall-clock time in time_zone. Give schedule or script."
           },
           "time_zone": {
             "type": "string",
-            "description": "An IANA time zone, such as Europe/Bucharest. Required with schedule."
+            "description": "An IANA time zone, such as Europe/Bucharest. Required with schedule, except kind in, where it defaults to this computer's zone."
           },
           "script": {
             "type": "string",
@@ -2954,6 +2959,10 @@
           "secret_id": {
             "type": "string",
             "description": "With script only: the id of a persistent secret the duty's owner received on a secret question, which each run gets in its environment as run_with_secret gives it (SESORI_SECRET for a key, SESORI_USERNAME and SESORI_PASSWORD for a login). Unless the user always allows the secret, each run first asks the user to approve it, and runs that come due meanwhile are skipped; once the user denies one, the duty stops asking until its script or secret changes. The secret is hidden in what the script prints."
+          },
+          "command": {
+            "type": "string",
+            "description": "With schedule only: a shell command Sesori runs right before each fire, through a login shell in the owner's session folder (its worktree when it has one), stopped after 10 minutes. Each fire runs it at most once. The exit code, stdout and stderr are added after the item's details; a stream over 500 words comes as its file's path and its last 20 lines. Only a session set to approve everything can set it. Up to 16,000 characters."
           }
         },
         "required": [
@@ -2967,7 +2976,7 @@
     },
     {
       "name": "update_duty",
-      "description": "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; an agent changes the duties it owns. A new schedule, time zone, script or interval, or turning it back on, counts its next fire from now. To turn a scheduled duty into a script duty, give script and every_minutes, and the other way round schedule and time_zone.",
+      "description": "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; an agent changes the duties it owns. A new schedule, time zone, script or interval, or turning it back on, counts its next fire from now. To turn a scheduled duty into a script duty, give script and every_minutes, and the other way round schedule and time_zone (or a schedule of kind in alone). To move a reminder, give a new schedule.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2998,12 +3007,17 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "in",
                   "once",
                   "daily",
                   "weekdays",
                   "weekly",
                   "everyHours"
                 ]
+              },
+              "minutes": {
+                "type": "integer",
+                "description": "in: minutes from now, 1 to 10080 (a week)."
               },
               "at": {
                 "type": "object",
@@ -3104,7 +3118,8 @@
             "description": "Same as create_duty."
           },
           "time_zone": {
-            "type": "string"
+            "type": "string",
+            "description": "Same as create_duty."
           },
           "script": {
             "type": "string",
@@ -3141,6 +3156,10 @@
           "secret_id": {
             "type": "string",
             "description": "Same as create_duty; \"none\" takes the secret away."
+          },
+          "command": {
+            "type": "string",
+            "description": "Same as create_duty; \"none\" takes the command away. A new owner runs it in their folder."
           }
         },
         "required": [

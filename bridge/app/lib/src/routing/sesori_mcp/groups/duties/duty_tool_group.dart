@@ -17,9 +17,9 @@ import "duty_tool.dart";
 /// orchestrator gives to itself or an agent, and an agent gives itself.
 class DutyToolGroup({required final DutyService _duties}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
-    nestedPlaces: {},
+    nestedPlaces: {"RelativeScheduleArguments": "schedule."},
     kindFields: {
-      "schedule": scheduleKindFields,
+      "schedule": dutyScheduleKindFields,
     },
   );
 
@@ -104,17 +104,22 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             final owner? => _owner(value: owner),
             null => null,
           },
-          cadence: switch ((args.schedule, args.timeZone, args.script, args.everyMinutes)) {
-            (final schedule?, final timeZone, null, null) => DutyCadence.scheduled(
-              schedule: schedule,
-              timeZone: requiredToolText(
-                value: timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
-                field: "time_zone",
+          cadence: switch ((args.schedule, optionalToolText(value: args.timeZone), args.script, args.everyMinutes)) {
+            (DutyScheduleRelative(:final minutes), final timeZone, null, null) => DutyCadenceRequestRelative(
+              minutes: minutes,
+              timeZone: timeZone,
+            ),
+            (DutyScheduleFixed(:final schedule), final timeZone, null, null) => DutyCadenceRequestFixed(
+              cadence: DutyCadence.scheduled(
+                schedule: schedule,
+                timeZone: timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
               ),
             ),
-            (null, null, final script?, final everyMinutes) => DutyCadence.script(
-              script: script,
-              everyMinutes: everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
+            (null, null, final script?, final everyMinutes) => DutyCadenceRequestFixed(
+              cadence: DutyCadence.script(
+                script: script,
+                everyMinutes: everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
+              ),
             ),
             _ => throw const InvalidToolArguments(
               reason:
@@ -130,6 +135,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             command: null,
           ),
           secretId: optionalToolText(value: args.secretId),
+          command: optionalToolText(value: args.command),
         );
         return SesoriToolDetail.createdDuty(name: created.name).leading(
           text: "Created duty “${created.name}” (id: ${created.id}). ${_next(duty: created)}",
@@ -154,8 +160,13 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               everyMinutes: args.everyMinutes,
             )) {
               (schedule: null, timeZone: null, script: null, everyMinutes: null) => null,
+              (schedule: DutyScheduleRelative(:final minutes), :final timeZone, script: null, everyMinutes: null) =>
+                DutyCadenceEditRelative(minutes: minutes, timeZone: timeZone),
               (:final schedule, :final timeZone, script: null, everyMinutes: null) => DutyCadenceEditScheduled(
-                schedule: schedule,
+                schedule: switch (schedule) {
+                  DutyScheduleFixed(:final schedule) => schedule,
+                  DutyScheduleRelative() || null => null,
+                },
                 timeZone: timeZone,
               ),
               (schedule: null, timeZone: null, :final script, :final everyMinutes) => DutyCadenceEditScript(
@@ -180,6 +191,11 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               null => null,
               noSecret => const DutySecretCleared(),
               final secretId => DutySecretSet(secretId: secretId),
+            },
+            command: switch (optionalToolText(value: args.command)) {
+              null => null,
+              noCommand => const DutyCommandCleared(),
+              final command => DutyCommandSet(command: command),
             },
           ),
         );
@@ -226,7 +242,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
         "  runs with secret $secretId${duty.secretApproval is DutySecretApprovalDenied ? " (the user denied it; edit the script or secret to ask again)" : ""}",
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
-      if (template.command case final command?) "  runs first, in ${command.workingDirectory}: ${command.command}",
+      if (template.command case final command?)
+        "  runs a command first, in ${command.workingDirectory}: ${command.command}",
     ].join("\n");
   }
 
@@ -252,6 +269,9 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.unsupportedSchedule => "This bridge does not know that schedule kind.",
       DutyRefusal.unknownTimeZone => "time_zone is not an IANA time zone this bridge knows.",
       DutyRefusal.onceTimeInPast => "A once schedule's time has already passed.",
+      DutyRefusal.minutesOutOfRange =>
+        "schedule.minutes takes 1 to ${DutyService.maxRelativeMinutes} minutes (a week); for later, use "
+            "once with at.",
       DutyRefusal.blankScript => "script is empty.",
       DutyRefusal.scriptTooLong => "script is longer than ${DutyService.maxScriptLength} characters.",
       DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 to 10080 minutes (a week).",
@@ -260,6 +280,10 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             "and time_zone.",
       DutyRefusal.scriptNeedsApproveEverything =>
         "Only a session set to approve everything can write a duty's script, as Sesori runs it without asking.",
+      DutyRefusal.commandNeedsSchedule =>
+        "command is only for a scheduled duty: a script duty runs its script instead.",
+      DutyRefusal.blankCommand => "command is empty.",
+      DutyRefusal.commandTooLong => "command is longer than ${DutyService.maxScriptLength} characters.",
       DutyRefusal.secretNeedsScript => "secret_id is only for a script duty: its script is what runs with the secret.",
       DutyRefusal.unknownSecret =>
         "The duty owner's session received no secret of that id. A duty can use only a secret its owner received "

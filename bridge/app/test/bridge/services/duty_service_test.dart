@@ -74,6 +74,7 @@ const DutyEdit _noEdit = DutyEdit(
   itemSubtasks: null,
   enabled: null,
   secret: null,
+  command: null,
 );
 
 void main() {
@@ -87,6 +88,13 @@ void main() {
   late ScriptedSessionNotices notices;
   late RecordingScheduledCommands commands;
   late FakeCheckIns checkIns;
+  late FakeAutoApproval autoApproval;
+
+  /// The bridge computer's zone as the service reads it; null when unknown.
+  late String? localZone;
+
+  /// A fresh service over the same database, as after a restart.
+  late DutyService Function() newService;
   late WorkListService workList;
   late LearningService learning;
   late DutyService service;
@@ -115,9 +123,12 @@ void main() {
     category: null,
     projects: null,
     owner: owner,
-    cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+    cadence: const DutyCadenceRequestFixed(
+      cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+    ),
     template: _audit,
     secretId: null,
+    command: null,
   );
 
   Future<void> runDueAt({required DateTime at}) async {
@@ -174,7 +185,10 @@ void main() {
       notices: notices,
       clock: testClock,
     );
-    service = DutyService(
+    autoApproval = FakeAutoApproval();
+    localZone = _zone;
+    final secrets = await loadTestSecretService(database: db);
+    newService = () => DutyService(
       agents: agents,
       sessions: const _Sessions(
         directories: {
@@ -193,15 +207,17 @@ void main() {
       workList: workList,
       notices: notices,
       learning: learning,
-      autoApproval: FakeAutoApproval(),
+      autoApproval: autoApproval,
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: commands,
       checkIns: checkIns,
-      secrets: await loadTestSecretService(database: db),
+      secrets: secrets,
       // No duty here has a secret, so none waits on an approval.
       secretRuns: _NoSecretRuns(),
+      localTimeZone: () => localZone,
       clock: testClock,
     );
+    service = newService();
 
     for (final (name, sessionId, agentName, agentSessionId) in [
       ("A", "orchestrator-a", "SEO", "seo"),
@@ -253,9 +269,11 @@ void main() {
         category: "ops",
         projects: null,
         owner: const DutyOwnerSesori(),
-        cadence: const DutyCadence.scheduled(
-          schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
-          timeZone: _zone,
+        cadence: const DutyCadenceRequestFixed(
+          cadence: DutyCadence.scheduled(
+            schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
+            timeZone: _zone,
+          ),
         ),
         template: const WorkTemplate(
           name: "Review the week",
@@ -265,6 +283,7 @@ void main() {
           command: null,
         ),
         secretId: null,
+        command: null,
       );
       expect(seoDuty.ownerAgentId, seo.id);
       expect(seoDuty.nextDueAt, DateTime.utc(2026, 12, 8, 7));
@@ -291,6 +310,7 @@ void main() {
           itemSubtasks: null,
           enabled: null,
           secret: null,
+          command: null,
         ),
       );
       expect(renamed.name, "Morning audit");
@@ -320,6 +340,7 @@ void main() {
               itemSubtasks: null,
               enabled: null,
               secret: null,
+              command: null,
             ),
           ),
         ),
@@ -334,9 +355,12 @@ void main() {
             category: null,
             projects: null,
             owner: const DutyOwnerSesori(),
-            cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+            cadence: const DutyCadenceRequestFixed(
+              cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+            ),
             template: _audit,
             secretId: null,
+            command: null,
           ),
         ),
         DutyRefusal.orchestratorOnly,
@@ -375,9 +399,12 @@ void main() {
       category: null,
       projects: null,
       owner: owner,
-      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      cadence: const DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      ),
       template: _audit,
       secretId: null,
+      command: null,
     );
 
     final agentOwn = await create(caller: _seoCaller, owner: null);
@@ -421,9 +448,12 @@ void main() {
         category: null,
         projects: null,
         owner: const DutyOwnerSesori(),
-        cadence: DutyCadence.scheduled(schedule: schedule, timeZone: timeZone),
+        cadence: DutyCadenceRequestFixed(
+          cadence: DutyCadence.scheduled(schedule: schedule, timeZone: timeZone),
+        ),
         template: template,
         secretId: null,
+        command: null,
       ),
     );
 
@@ -509,7 +539,7 @@ void main() {
     },
   );
 
-  test("a duty with a command runs it first, never twice at once, and appends its result to the item", () async {
+  test("a duty with a command claims its time, runs it once and appends its result to the item", () async {
     final duty = await duties.create(
       profileId: orchestrator.profileId,
       ownerAgentId: null,
@@ -538,7 +568,11 @@ void main() {
     await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 50));
     expect(commands.runs, [(outputKey: "duty-${duty.id}", command: "gh run list", workingDirectory: "/work/app")]);
     expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty, reason: "the item waits for the command");
-    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7), reason: "still due");
+    expect(
+      (await duties.get(dutyId: duty.id))?.nextDueAt,
+      DateTime.utc(2026, 12, 9, 7),
+      reason: "claimed before the command ran",
+    );
 
     commandEnds.complete();
     await pumpEventQueue();
@@ -557,7 +591,7 @@ void main() {
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
   });
 
-  test("a duty whose command a shutdown stops does not fire and stays due", () async {
+  test("an adopted duty whose command a shutdown stops loses that time and never runs it again", () async {
     final duty = await duties.create(
       profileId: orchestrator.profileId,
       ownerAgentId: null,
@@ -588,7 +622,304 @@ void main() {
 
     expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty);
     expect(notices.sent, isEmpty);
-    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
+
+    // The bridge starts again the same minute.
+    commands.beforeResult = null;
+    service = newService();
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 1));
+    expect(commands.runs, hasLength(1), reason: "the command ran once for that time");
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty);
+  });
+
+  test("a command duty a restart interrupts runs its command at most once, one-off or recurring", () async {
+    autoApproval.yoloSessionIds.add("seo");
+    Future<SesoriDuty> create({required String name, required TaskSchedule schedule}) => service.createDuty(
+      caller: _seoCaller,
+      name: name,
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: schedule, timeZone: _zone),
+      ),
+      template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+      secretId: null,
+      command: "./deploy.sh",
+    );
+    final once = await create(
+      name: "Deploy once",
+      schedule: TaskSchedule.once(at: _local(day: 8, hour: 9)),
+    );
+    final daily = await create(name: "Deploy daily", schedule: _daily);
+    expect(once.template.command, const WorkCommand(command: "./deploy.sh", workingDirectory: _site));
+
+    final effects = <String>[];
+    final stop = Completer<void>();
+    commands.beforeResult = () {
+      // The command did its work before the bridge stopped.
+      effects.add("deployed");
+      return stop.future;
+    };
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+    expect(effects, hasLength(2));
+    expect(await duties.get(dutyId: once.id), isNull, reason: "a one-off is claimed by its delete");
+    expect((await duties.get(dutyId: daily.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
+
+    final disposed = service.dispose();
+    stop.complete();
+    await disposed;
+
+    commands.beforeResult = null;
+    service = newService();
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 1));
+    expect(commands.runs, hasLength(2), reason: "neither command runs again for that time");
+    expect(effects, hasLength(2));
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty, reason: "the interrupted times are lost, not replayed");
+
+    await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 20));
+    expect(commands.runs, hasLength(3), reason: "the recurring one runs at its next time");
+    expect([for (final item in await work.itemsOf(sessionId: "seo")) item.name], ["Deploy daily"]);
+  });
+
+  test("a relative one-off fires the given minutes from now, rounded up to a whole minute, shown in a zone", () async {
+    now = DateTime.utc(2026, 12, 8, 6, 0, 20);
+    Future<SesoriDuty> createIn({required int minutes, required String? timeZone}) => service.createDuty(
+      caller: _seoCaller,
+      name: "Check the deploy",
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: DutyCadenceRequestRelative(minutes: minutes, timeZone: timeZone),
+      template: _audit,
+      secretId: null,
+      command: null,
+    );
+
+    final inZone = await createIn(minutes: 30, timeZone: null);
+    expect(inZone.nextDueAt, DateTime.utc(2026, 12, 8, 6, 31));
+    expect(
+      inZone.cadence,
+      const DutyCadence.scheduled(
+        schedule: TaskSchedule.once(
+          at: TaskLocalDateTime(year: 2026, month: 12, day: 8, hour: 8, minute: 31),
+        ),
+        timeZone: _zone,
+      ),
+      reason: "this computer's zone by default",
+    );
+
+    localZone = null;
+    final inUtc = await createIn(minutes: 1, timeZone: null);
+    expect(inUtc.nextDueAt, DateTime.utc(2026, 12, 8, 6, 2));
+    expect((inUtc.cadence as DutyCadenceScheduled).timeZone, "UTC", reason: "UTC when this computer's is unknown");
+
+    expect(await refusal(() => createIn(minutes: 0, timeZone: null)), DutyRefusal.minutesOutOfRange);
+    expect(await refusal(() => createIn(minutes: 10081, timeZone: null)), DutyRefusal.minutesOutOfRange);
+    expect(await refusal(() => createIn(minutes: 5, timeZone: "Mars/Olympus")), DutyRefusal.unknownTimeZone);
+    expect((await createIn(minutes: 10080, timeZone: null)).nextDueAt, DateTime.utc(2026, 12, 15, 6, 1));
+
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 6, 31));
+    expect([for (final item in await work.itemsOf(sessionId: "seo")) item.name], ["Audit pricing", "Audit pricing"]);
+    expect(await duties.get(dutyId: inZone.id), isNull);
+    expect(await duties.get(dutyId: inUtc.id), isNull);
+  });
+
+  test("a relative one-off in the repeated hour of a fall-back keeps its exact time", () async {
+    // 05:50 UTC is 01:50 EDT; 30 minutes on is 06:20 UTC, the second 01:20 (EST).
+    now = DateTime.utc(2026, 11, 1, 5, 50);
+    final duty = await service.createDuty(
+      caller: _seoCaller,
+      name: "Check the deploy",
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: const DutyCadenceRequestRelative(minutes: 30, timeZone: "America/New_York"),
+      template: _audit,
+      secretId: null,
+      command: null,
+    );
+    expect(duty.nextDueAt, DateTime.utc(2026, 11, 1, 6, 20));
+    expect(
+      duty.cadence,
+      const DutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: TaskLocalDateTime(year: 2026, month: 11, day: 1, hour: 1, minute: 20)),
+        timeZone: "America/New_York",
+      ),
+    );
+  });
+
+  test("update_duty moves a duty to a relative one-off, script duties included", () async {
+    autoApproval.yoloSessionIds.add("orchestrator-a");
+    final script = await service.createDuty(
+      caller: _sesori,
+      name: "Price watch",
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: const DutyCadenceRequestFixed(cadence: DutyCadence.script(script: "./watch.sh", everyMinutes: 5)),
+      template: _audit,
+      secretId: null,
+      command: null,
+    );
+    now = DateTime.utc(2026, 12, 8, 6, 0, 20);
+    final moved = await service.updateDuty(
+      caller: _sesori,
+      dutyId: script.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: null,
+        owner: null,
+        cadence: DutyCadenceEditRelative(minutes: 90, timeZone: "America/New_York"),
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+        secret: null,
+        command: null,
+      ),
+    );
+    expect(moved.nextDueAt, DateTime.utc(2026, 12, 8, 7, 31));
+    expect(
+      moved.cadence,
+      const DutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: TaskLocalDateTime(year: 2026, month: 12, day: 8, hour: 2, minute: 31)),
+        timeZone: "America/New_York",
+      ),
+    );
+  });
+
+  test("a scheduled duty keeps a command in its owner's folder; a script duty cannot have one", () async {
+    autoApproval.yoloSessionIds.addAll({"orchestrator-a", "seo"});
+    DutyEdit edit({
+      DutyOwner? owner,
+      DutyCadenceEdit? cadence,
+      DutyCommandEdit? command,
+    }) => DutyEdit(
+      name: null,
+      category: null,
+      projects: null,
+      owner: owner,
+      cadence: cadence,
+      itemName: null,
+      itemSummary: null,
+      itemDetails: null,
+      itemSubtasks: null,
+      enabled: null,
+      secret: null,
+      command: command,
+    );
+
+    final duty = await service.createDuty(
+      caller: _sesori,
+      name: "Triage CI",
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: const DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      ),
+      template: _audit,
+      secretId: null,
+      command: "  gh run list  ",
+    );
+    expect(
+      duty.template.command,
+      const WorkCommand(command: "gh run list", workingDirectory: "/scratch/orchestrator-a"),
+      reason: "Sesori's folder",
+    );
+
+    final handed = await service.updateDuty(
+      caller: _sesori,
+      dutyId: duty.id,
+      edit: edit(owner: DutyOwnerAgent(agentId: seo.id)),
+    );
+    expect(handed.template.command?.workingDirectory, _site, reason: "a new owner's folder");
+
+    final changed = await service.updateDuty(
+      caller: _seoCaller,
+      dutyId: duty.id,
+      edit: edit(command: const DutyCommandSet(command: "gh pr list")),
+    );
+    expect(changed.template.command, const WorkCommand(command: "gh pr list", workingDirectory: _site));
+
+    final cleared = await service.updateDuty(
+      caller: _seoCaller,
+      dutyId: duty.id,
+      edit: edit(command: const DutyCommandCleared()),
+    );
+    expect(cleared.template.command, isNull);
+
+    await service.updateDuty(
+      caller: _seoCaller,
+      dutyId: duty.id,
+      edit: edit(command: const DutyCommandSet(command: "gh pr list")),
+    );
+    final toScript = await service.updateDuty(
+      caller: _seoCaller,
+      dutyId: duty.id,
+      edit: edit(cadence: const DutyCadenceEditScript(script: "./watch.sh", everyMinutes: 5)),
+    );
+    expect(toScript.template.command, isNull, reason: "a script duty drops its command");
+
+    expect(
+      await refusal(
+        () => service.updateDuty(
+          caller: _seoCaller,
+          dutyId: duty.id,
+          edit: edit(command: const DutyCommandSet(command: "gh pr list")),
+        ),
+      ),
+      DutyRefusal.commandNeedsSchedule,
+    );
+    expect(
+      await refusal(
+        () => service.createDuty(
+          caller: _sesori,
+          name: "Watch",
+          category: null,
+          projects: null,
+          owner: null,
+          cadence: const DutyCadenceRequestFixed(cadence: DutyCadence.script(script: "./watch.sh", everyMinutes: 5)),
+          template: _audit,
+          secretId: null,
+          command: "gh run list",
+        ),
+      ),
+      DutyRefusal.commandNeedsSchedule,
+    );
+    expect(
+      await refusal(
+        () => service.updateDuty(
+          caller: _seoCaller,
+          dutyId: duty.id,
+          edit: edit(command: DutyCommandSet(command: "x" * (DutyService.maxScriptLength + 1))),
+        ),
+      ),
+      DutyRefusal.commandTooLong,
+    );
+
+    autoApproval.yoloSessionIds.remove("orchestrator-a");
+    expect(
+      await refusal(
+        () => service.createDuty(
+          caller: _sesori,
+          name: "Triage",
+          category: null,
+          projects: null,
+          owner: null,
+          cadence: const DutyCadenceRequestFixed(
+            cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+          ),
+          template: _audit,
+          secretId: null,
+          command: "gh run list",
+        ),
+      ),
+      DutyRefusal.scriptNeedsApproveEverything,
+    );
   });
 
   test("a one-off duty fires once and is then gone, and a disabled duty fires not at all", () async {
@@ -598,12 +929,15 @@ void main() {
       category: null,
       projects: null,
       owner: const DutyOwnerSesori(),
-      cadence: DutyCadence.scheduled(
-        schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
-        timeZone: _zone,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(
+          schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
+          timeZone: _zone,
+        ),
       ),
       template: const WorkTemplate(name: "Renew sesori.ai", summary: null, details: null, subtasks: [], command: null),
       secretId: null,
+      command: null,
     );
     final daily = await createDaily(owner: const DutyOwnerSesori());
     final disabled = await service.updateDuty(
@@ -621,6 +955,7 @@ void main() {
         itemSubtasks: null,
         enabled: false,
         secret: null,
+        command: null,
       ),
     );
     expect(disabled.nextDueAt, isNull);
@@ -648,6 +983,7 @@ void main() {
         itemSubtasks: null,
         enabled: true,
         secret: null,
+        command: null,
       ),
     );
     expect(enabled.nextDueAt, DateTime.utc(2026, 12, 11, 7), reason: "enabling starts over from now");
@@ -680,6 +1016,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
     resume.complete();
@@ -731,6 +1068,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
     expect(daily.nextDueAt, DateTime.utc(2026, 12, 8, 7));
@@ -747,12 +1085,15 @@ void main() {
       category: null,
       projects: null,
       owner: null,
-      cadence: DutyCadence.scheduled(
-        schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
-        timeZone: _zone,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(
+          schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
+          timeZone: _zone,
+        ),
       ),
       template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
       secretId: null,
+      command: null,
     );
     final agentOnce = await createOnce(caller: _seoCaller, name: "Check the deploy");
     await createOnce(caller: _sesori, name: "Renew the domain");
@@ -820,6 +1161,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
 
@@ -843,6 +1185,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
     await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
@@ -945,9 +1288,12 @@ void main() {
       category: " SEO ",
       projects: [_site, _site],
       owner: const DutyOwnerSesori(),
-      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      cadence: const DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      ),
       template: _audit,
       secretId: null,
+      command: null,
     );
     expect(given.category, "SEO");
     expect(given.projects, [_site]);
@@ -967,6 +1313,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
     expect(recategorized.category, "Growth");
@@ -986,6 +1333,7 @@ void main() {
         itemSubtasks: null,
         enabled: null,
         secret: null,
+        command: null,
       ),
     );
     expect(cleared.category, "Growth");
@@ -1002,9 +1350,12 @@ void main() {
         category: null,
         projects: ["/projects/billing"],
         owner: const DutyOwnerSesori(),
-        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+        cadence: const DutyCadenceRequestFixed(
+          cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+        ),
         template: _audit,
         secretId: null,
+        command: null,
       ),
       throwsA(
         isA<UnknownDutyProjectException>().having((error) => error.project, "project", "/projects/billing").having(
@@ -1190,6 +1541,83 @@ void main() {
     );
   });
 
+  test("the tools set a relative one-off with a command, move it and take the command away", () async {
+    autoApproval.yoloSessionIds.add("seo");
+    final group = DutyToolGroup(duties: service);
+    Future<SesoriToolResult> call({required String tool, required Map<String, Object?> arguments}) =>
+        group.call(tool: tool, caller: _seoCaller, arguments: arguments);
+
+    // As a caller that fills every field sends it: the other kinds' fields
+    // and time_zone empty.
+    final created = await call(
+      tool: "create_duty",
+      arguments: {
+        "name": "Check the deploy",
+        "schedule": {"kind": "in", "minutes": 90, "at": null},
+        "time_zone": "",
+        "command": "gh run list",
+      },
+    );
+    expect(created, isA<SesoriToolSuccess>());
+    expect(created.text, contains("Next fire: 2026-12-08T07:30:00.000Z."));
+    final duty = (await duties.ownedBy(agentId: seo.id)).single;
+    expect((duty.cadence as DutyCadenceScheduled).timeZone, _zone, reason: "this computer's zone");
+    expect(duty.template.command, const WorkCommand(command: "gh run list", workingDirectory: _site));
+
+    final listed = await call(tool: "list_duties", arguments: {});
+    expect(listed.text, contains("runs a command first, in $_site: gh run list"));
+
+    final moved = await call(
+      tool: "update_duty",
+      arguments: {
+        "duty_id": duty.id,
+        "schedule": {"kind": "in", "minutes": 10},
+        "command": "none",
+      },
+    );
+    expect(moved.text, contains("Next fire: 2026-12-08T06:10:00.000Z."));
+    expect((await duties.get(dutyId: duty.id))?.template.command, isNull);
+
+    expect(
+      (await call(
+        tool: "update_duty",
+        arguments: {
+          "duty_id": duty.id,
+          "schedule": {"kind": "in", "minutes": 10081},
+        },
+      )).text,
+      contains("schedule.minutes takes 1 to 10080 minutes"),
+    );
+    expect(
+      (await call(
+        tool: "create_duty",
+        arguments: {
+          "name": "Watch",
+          "script": "./watch.sh",
+          "every_minutes": 5,
+          "command": "gh run list",
+        },
+      )).text,
+      contains("command is only for a scheduled duty"),
+    );
+    await expectLater(
+      call(
+        tool: "create_duty",
+        arguments: {
+          "name": "Check",
+          "schedule": {"kind": "in"},
+        },
+      ),
+      throwsA(
+        isA<InvalidToolArguments>().having(
+          (error) => error.reason,
+          "reason",
+          "schedule.minutes is required when schedule.kind is in.",
+        ),
+      ),
+    );
+  });
+
   test("GET /calendar lists a profile's duties and every fire of the next 14 days, soonest first", () async {
     // Each duty a millisecond later, so the list order is the creation order.
     final daily = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
@@ -1200,12 +1628,15 @@ void main() {
       category: "launch",
       projects: null,
       owner: const DutyOwnerSesori(),
-      cadence: DutyCadence.scheduled(
-        schedule: TaskSchedule.once(at: _local(day: 10, hour: 12)),
-        timeZone: _zone,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(
+          schedule: TaskSchedule.once(at: _local(day: 10, hour: 12)),
+          timeZone: _zone,
+        ),
       ),
       template: _audit,
       secretId: null,
+      command: null,
     );
     now = now.add(const Duration(milliseconds: 1));
     final off = await createDaily(owner: const DutyOwnerSesori());
@@ -1224,6 +1655,7 @@ void main() {
         itemSubtasks: null,
         enabled: false,
         secret: null,
+        command: null,
       ),
     );
     await service.createDuty(
@@ -1232,9 +1664,12 @@ void main() {
       category: null,
       projects: null,
       owner: const DutyOwnerSesori(),
-      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      cadence: const DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      ),
       template: _audit,
       secretId: null,
+      command: null,
     );
 
     final handler = GetCalendarHandler(duties: service);
