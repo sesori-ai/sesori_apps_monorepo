@@ -84,7 +84,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   one-off, then its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A duty
   row shows its cadence, then "off" when disabled or "next <when>" for an enabled recurring scheduled duty. A one-off
   has an alarm icon instead of the repeat one, reads just its date and time, and leaves once it fires. A script
-  duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
+  duty reads "Checks every N min". A duty whose cadence or schedule this app doesn't know has a calendar icon and
+  no "next". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
   Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger, so an item that blocks or
   unblocks keeps its card's place until the user lets go. Work items themselves open nothing. Last comes "Worktrees",
   only while the agent has worktrees it made with `create_worktree` (no empty state): each row shows the branch, then

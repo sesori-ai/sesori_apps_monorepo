@@ -426,20 +426,19 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
                 PregoGroupedRow(
                   iconDot: null,
                   key: Key("sesori-agent-duty-${duty.id}"),
-                  icon: _isOneOff(duty: duty) ? TablerRegular.alarm : TablerRegular.repeat,
+                  icon: switch (_runOf(duty: duty)) {
+                    _DutyRun.repeats || _DutyRun.script => TablerRegular.repeat,
+                    _DutyRun.once => TablerRegular.alarm,
+                    _DutyRun.unknown => TablerRegular.calendar,
+                  },
                   title: Text(duty.name),
                   subtitle: SesoriDutySubtitle(
                     text: [
                       sesoriDutyCadenceText(loc: loc, duty: duty),
                       if (!duty.enabled)
                         loc.sesoriDutyOff
-                      // A one-off's cadence already is its time.
-                      else if ((duty.nextDueAt, duty.cadence)
-                          case (
-                            final next?,
-                            SesoriDutyCadenceScheduled(),
-                          )
-                          when !_isOneOff(duty: duty))
+                      // A one-off's cadence already is its time; an unknown one has none to trust.
+                      else if ((duty.nextDueAt, _runOf(duty: duty)) case (final next?, _DutyRun.repeats))
                         loc.sesoriDutyNext(sesoriWhenText(context: context, ms: next)),
                     ].join(" · "),
                     duty: duty,
@@ -606,10 +605,32 @@ String _keptReasonText({required AppLocalizations loc, required SesoriAgentWorkt
       SesoriAgentWorktreeVerdict.unknown => loc.sesoriWorktreeReasonUnknown,
     };
 
-/// Whether [duty] fires once and is then gone.
-bool _isOneOff({required SesoriCalendarDuty duty}) => switch (duty.cadence) {
-  SesoriDutyCadenceScheduled(schedule: TaskScheduleOnce()) => true,
-  _ => false,
+/// How a duty runs, for its row's icon and "next" line.
+enum _DutyRun() {
+  /// On a repeating schedule, with a next time worth showing.
+  repeats,
+
+  /// A script checked on an interval.
+  script,
+
+  /// Once, then gone.
+  once,
+
+  /// A cadence or schedule this app doesn't know.
+  unknown,
+}
+
+_DutyRun _runOf({required SesoriCalendarDuty duty}) => switch (duty.cadence) {
+  SesoriDutyCadenceScheduled(:final schedule) => switch (schedule) {
+    TaskScheduleDaily() ||
+    TaskScheduleWeekdays() ||
+    TaskScheduleWeekly() ||
+    TaskScheduleEveryHours() => _DutyRun.repeats,
+    TaskScheduleOnce() => _DutyRun.once,
+    TaskScheduleUnknown() => _DutyRun.unknown,
+  },
+  SesoriDutyCadenceScript() => _DutyRun.script,
+  SesoriDutyCadenceUnknown() => _DutyRun.unknown,
 };
 
 /// The agent's wake-ups, soonest first: when each fires next, whether it

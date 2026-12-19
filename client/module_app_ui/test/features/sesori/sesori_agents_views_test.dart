@@ -862,6 +862,46 @@ void main() {
     expect(find.descendant(of: daily, matching: find.byIcon(TablerRegular.repeat)), findsOneWidget);
   });
 
+  testWidgets("a duty from a newer bridge has a neutral icon and no next time", (tester) async {
+    final next = DateTime(2027, 1, 2, 9).millisecondsSinceEpoch;
+    final unknownCadence = _duty(
+      id: "cadence",
+      cadence: const SesoriDutyCadence.unknown(),
+      label: null,
+    ).copyWith(nextDueAt: next);
+    final unknownSchedule = _duty(
+      id: "schedule",
+      cadence: const SesoriDutyCadence.scheduled(schedule: TaskSchedule.unknown(), timeZone: "UTC"),
+      label: null,
+    ).copyWith(nextDueAt: next);
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(wakeUps: const [], recurring: [unknownCadence, unknownSchedule]),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    for (final id in ["cadence", "schedule"]) {
+      final row = find.byKey(Key("sesori-agent-duty-$id"));
+      expect(find.descendant(of: row, matching: find.byIcon(TablerRegular.calendar)), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(TablerRegular.repeat)), findsNothing);
+      expect(find.descendant(of: row, matching: find.textContaining("next")), findsNothing);
+    }
+  });
+
   testWidgets("an agent's page stops a running turn, pauses and resumes it, and says when that fails", (
     tester,
   ) async {
