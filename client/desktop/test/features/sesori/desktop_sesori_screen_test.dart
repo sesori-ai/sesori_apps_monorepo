@@ -249,6 +249,8 @@ void main() {
                           child: SafeArea(
                             child: Stack(
                               children: [
+                                // Stands in for the opening's ring, centred above its lines.
+                                Center(child: SesoriRingSlot(sessionId: sessionId)),
                                 Align(
                                   alignment: Alignment.topLeft,
                                   child: Column(
@@ -628,19 +630,59 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  /// The chat's opening reports where Sesori's ring sits.
+  Future<void> reportRing(WidgetTester tester, {required SesoriRingPlace place}) async {
+    if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat"))))
+        case final reportOpening?) {
+      reportOpening(
+        report: SesoriOpeningReport(sessionId: "orchestrator", place: place, speaking: false),
+      );
+    }
+    await tester.pump();
+    await tester.pump();
+  }
+
+  double switcherLeft(WidgetTester tester) =>
+      tester.getTopLeft(find.byKey(const Key("desktop-sesori-profile-switcher"))).dx;
+  const dockWidth = SesoriRingHost.dockedDiameter + PregoSpacing.md;
+
+  testWidgets("the profile switcher starts the toolbar until the ring docks, then makes room as it flies in", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final start = switcherLeft(tester);
+    await reportRing(tester, place: SesoriRingPlace.centred);
+    await tester.pump(const Duration(seconds: 1));
+    expect(switcherLeft(tester), start);
+    expect(tester.getRect(find.byType(PregoPresence)).size, const Size.square(SesoriRingHost.centredDiameter));
+
+    await reportRing(tester, place: SesoriRingPlace.docked);
+    await tester.pump(PregoMotion.slow ~/ 2);
+    expect(switcherLeft(tester), inExclusiveRange(start, start + dockWidth));
+
+    await tester.pump(PregoMotion.slow);
+    expect(switcherLeft(tester), start + dockWidth);
+    final ring = tester.getRect(find.byType(PregoPresence));
+    expect(ring.size, const Size.square(SesoriRingHost.dockedDiameter));
+    expect(ring.left, start);
+  });
+
+  testWidgets("a chat opened already done has the dock open at once, with no slide", (tester) async {
+    await pumpPage(tester);
+    final start = switcherLeft(tester);
+
+    await reportRing(tester, place: SesoriRingPlace.docked);
+    expect(switcherLeft(tester), start + dockWidth);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(switcherLeft(tester), start + dockWidth);
+  });
+
   testWidgets("at the window's minimum width, the docked ring leads the profile switcher in the toolbar", (
     tester,
   ) async {
     await pumpPage(tester, width: WindowBoundsService.minimumSize.width);
     // The chat's opening reports the ring docked, as a chat the user acted in does.
-    if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat"))))
-        case final reportOpening?) {
-      reportOpening(
-        report: const SesoriOpeningReport(sessionId: "orchestrator", place: SesoriRingPlace.docked, speaking: false),
-      );
-    }
-    await tester.pump();
-    await tester.pump();
+    await reportRing(tester, place: SesoriRingPlace.docked);
 
     expect(tester.takeException(), isNull);
     final ring = tester.getRect(find.byType(PregoPresence));

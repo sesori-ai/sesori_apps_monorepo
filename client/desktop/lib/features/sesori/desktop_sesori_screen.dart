@@ -350,7 +350,7 @@ class const DesktopSesoriView({
                   // Sesori's ring, over the toolbar and the chat, docks before the title.
                   child: SesoriRingHost(
                     sessionId: chatState?.profile.orchestrator?.sessionId,
-                    showsRing: chatState != null,
+                    chatInView: chatState != null,
                     child:
                         // The page scrolls under the toolbar, which fades it out there.
                         // The toolbar stays while the page under it changes; only what it
@@ -983,10 +983,17 @@ class const _SesoriToolbar({
     child: Row(
       spacing: PregoSpacing.md,
       children: [
-        // Where Sesori's ring docks, empty until it does.
-        const SesoriRingDock(),
         Expanded(
-          child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+          child: Row(
+            children: [
+              // Where Sesori's ring docks: no room until it does, then the
+              // title makes room as the ring flies in.
+              const SesoriRingDock(collapses: true, gap: PregoSpacing.md),
+              Expanded(
+                child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+              ),
+            ],
+          ),
         ),
         // Bounded rather than flexible, so the title keeps the rest of the
         // band whether or not there is a line.

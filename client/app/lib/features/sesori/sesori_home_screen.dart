@@ -782,10 +782,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final tab = _tab;
     return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
       listener: (_, state) => _onPullRequests(state: state),
-      // Sesori's ring, over the header and the chat, shows on the Chat tab only.
+      // Sesori's ring, over the header and the chat: centred on the Chat tab
+      // while the opening runs, then docked before the title on every tab.
       child: SesoriRingHost(
         sessionId: orchestrator?.sessionId,
-        showsRing: tab == SesoriTab.chat,
+        chatInView: tab == SesoriTab.chat,
         child: PregoTopBarOverlay(
           backgroundColor: context.prego.colors.bgSurface1,
           bar: Column(

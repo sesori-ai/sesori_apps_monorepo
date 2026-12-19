@@ -38,8 +38,9 @@ class const SesoriRingHost({
   /// fading out on a profile switch, are ignored.
   required final String? sessionId,
 
-  /// Whether the chat is in view, such as on the phone's Chat tab.
-  required final bool showsRing,
+  /// Whether the chat is in view, such as on the phone's Chat tab. Only then
+  /// does the centred ring move or fly; the docked ring shows on every tab.
+  required final bool chatInView,
   required final Widget child,
 }) extends StatefulWidget {
   /// The ring's size in the header.
@@ -67,6 +68,10 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
   late final _flight = AnimationController(vsync: this);
   SesoriOpeningReport? _report;
 
+  /// Whether the ring has docked in this shell; a [SesoriRingDock] that
+  /// collapses opens then, and stays open.
+  var _dockOpen = false;
+
   /// Where the flight runs from and to, in this host's coordinates.
   ({Rect from, Rect to})? _path;
 
@@ -74,7 +79,7 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
   void didUpdateWidget(SesoriRingHost oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Another tab or chat mid-flight: the ring lands in the dock at once.
-    if (_path != null && (widget.sessionId != oldWidget.sessionId || !widget.showsRing)) {
+    if (_path != null && (widget.sessionId != oldWidget.sessionId || !widget.chatInView)) {
       _flight.stop();
       _path = null;
     }
@@ -97,6 +102,7 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
     setState(() {
       if (flies) _fly();
       _report = report;
+      if (report.place == SesoriRingPlace.docked) _dockOpen = true;
     });
   }
 
@@ -108,7 +114,7 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
     final to = _rectOf(box: _dockKey.currentContext);
     // What the ring shows through: its scrolling lines, else the whole shell.
     final seen = _rectOf(box: ring == null ? null : Scrollable.maybeOf(ring)?.context) ?? _rectOf(box: context);
-    if (from == null || to == null || seen == null || !seen.overlaps(from) || !widget.showsRing) return;
+    if (from == null || to == null || seen == null || !seen.overlaps(from) || !widget.chatInView) return;
     _path = (from: from, to: to);
     _flight.duration = context.isReducedMotion ? SesoriRingHost.reducedFade * 2 : PregoMotion.slow;
     _flight.forward(from: 0).whenCompleteOrCancel(() {
@@ -130,6 +136,17 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
     _ => false,
   };
 
+  /// How far a collapsing dock is open, from 0 to 1: it opens with the
+  /// flight, so the title makes room as the ring flies in.
+  double get _dockOpenness {
+    if (!_dockOpen) return 0;
+    if (_path == null) return 1;
+    final t = _flight.value;
+    // Under reduced motion it opens as the ring fades in docked.
+    if (context.isReducedMotion) return t >= 0.5 ? 1 : 0;
+    return PregoMotion.standardCurve.transform(t);
+  }
+
   Widget _presence({required double diameter}) =>
       PregoPresence(key: _ringKey, phase: PregoPresencePhase.resting, diameter: diameter, speaking: _speaking);
 
@@ -144,7 +161,8 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
         _ => SesoriRingPlace.none,
       },
       flying: path != null,
-      showsRing: widget.showsRing,
+      dockOpen: _dockOpen,
+      chatInView: widget.chatInView,
       speaking: _speaking,
       child: Stack(
         fit: StackFit.expand,
@@ -196,7 +214,8 @@ class const _HostScope({
   required final String? sessionId,
   required final SesoriRingPlace place,
   required final bool flying,
-  required final bool showsRing,
+  required final bool dockOpen,
+  required final bool chatInView,
   required final bool speaking,
   required super.child,
 }) extends InheritedWidget {
@@ -208,7 +227,8 @@ class const _HostScope({
       sessionId != oldWidget.sessionId ||
       place != oldWidget.place ||
       flying != oldWidget.flying ||
-      showsRing != oldWidget.showsRing ||
+      dockOpen != oldWidget.dockOpen ||
+      chatInView != oldWidget.chatInView ||
       speaking != oldWidget.speaking;
 }
 
@@ -227,7 +247,7 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
         // Behind another tab, the ring holds still rather than ticking unseen.
         SesoriRingPlace.centred => switch (scope) {
           final scope? => TickerMode(
-            enabled: scope.showsRing,
+            enabled: scope.chatInView,
             child: scope.host._presence(diameter: SesoriRingHost.centredDiameter),
           ),
           null => null,
@@ -239,30 +259,42 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
 }
 
 /// Where Sesori's ring docks in a shell's header; one per [SesoriRingHost].
-/// Without a host, or before the ring docks, it keeps the ring's room empty,
-/// so the title never moves.
-class const SesoriRingDock({super.key}) extends StatelessWidget {
+/// The docked ring shows here whichever tab is in view.
+///
+/// Before the ring docks, the dock keeps the ring's room empty, so the title
+/// never moves; one that [collapses] takes no room instead, and opens by the
+/// ring's width plus [gap] as the ring flies in. Once open, it stays open.
+class const SesoriRingDock({super.key, final bool collapses = false, final double gap = 0}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_HostScope>();
-    if (scope == null) return const SizedBox.square(dimension: SesoriRingHost.dockedDiameter);
-    return SizedBox.square(
-      key: scope.host._dockKey,
+    if (scope == null) {
+      return collapses ? const SizedBox.shrink() : const SizedBox.square(dimension: SesoriRingHost.dockedDiameter);
+    }
+    final host = scope.host;
+    final square = SizedBox.square(
+      key: host._dockKey,
       dimension: SesoriRingHost.dockedDiameter,
       child: switch (scope.placeFor(chat: scope.sessionId)) {
-        SesoriRingPlace.docked => ExcludeSemantics(
-          child: AnimatedOpacity(
-            opacity: scope.showsRing ? 1 : 0,
-            duration: context.isReducedMotion ? Duration.zero : PregoMotion.quick,
-            // Out of view, the ring holds still rather than ticking unseen.
-            child: TickerMode(
-              enabled: scope.showsRing,
-              child: scope.host._presence(diameter: SesoriRingHost.dockedDiameter),
-            ),
-          ),
-        ),
+        SesoriRingPlace.docked => ExcludeSemantics(child: host._presence(diameter: SesoriRingHost.dockedDiameter)),
         SesoriRingPlace.centred || SesoriRingPlace.none => null,
       },
+    );
+    if (!collapses) return square;
+    return AnimatedBuilder(
+      animation: host._flight,
+      builder: (context, ring) => SizedBox(
+        width: (SesoriRingHost.dockedDiameter + gap) * host._dockOpenness,
+        height: SesoriRingHost.dockedDiameter,
+        // The ring keeps its place at the dock's start while the dock opens.
+        child: OverflowBox(
+          alignment: AlignmentDirectional.centerStart,
+          minWidth: SesoriRingHost.dockedDiameter,
+          maxWidth: SesoriRingHost.dockedDiameter,
+          child: ring,
+        ),
+      ),
+      child: square,
     );
   }
 }
