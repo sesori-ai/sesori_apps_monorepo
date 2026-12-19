@@ -1,5 +1,7 @@
 import "package:sesori_dart_core/src/cubits/session_detail/local_send_phase.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/queued_session_submission.dart";
 import "package:sesori_dart_core/src/foundation/models/session_interaction_state.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -39,41 +41,38 @@ void main() {
       expect(state.hasUserMessage, isTrue);
     });
 
+    test("is true the moment a send is on its way", () {
+      final state = _state(
+        messages: const [],
+        localSend: const LocalSendPhase.sending(submission: _submission),
+      );
+
+      expect(state.hasUserMessage, isTrue);
+    });
+
+    test("is true while a send waits in the queue", () {
+      final state = _state(messages: const [], queuedMessages: const [_submission]);
+
+      expect(state.hasUserMessage, isTrue);
+    });
+
     test("is false when the bridge counts no earlier user messages", () {
       final state = _state(messages: const [], userMessagesBeforeOldest: 0);
 
       expect(state.hasUserMessage, isFalse);
     });
   });
-
-  group("streamsAssistantText", () {
-    test("is true while busy with reply text streaming in", () {
-      final state = _state(
-        messages: [_reply(id: "a1", partId: "p1", text: "")],
-        status: const SessionStatus.busy(since: null),
-        streamingText: const {"p1": "Claude Code is ready"},
-      );
-
-      expect(state.streamsAssistantText, isTrue);
-    });
-
-    test("is false while busy before any text arrives", () {
-      final state = _state(
-        messages: const [],
-        status: const SessionStatus.busy(since: null),
-        streamingText: const {"p1": ""},
-      );
-
-      expect(state.streamsAssistantText, isFalse);
-    });
-
-    test("is false once idle, whatever is left in the buffer", () {
-      final state = _state(messages: const [], status: const SessionStatus.idle(), streamingText: const {"p1": "Hi"});
-
-      expect(state.streamsAssistantText, isFalse);
-    });
-  });
 }
+
+const _submission = QueuedSessionSubmission.text(
+  promptId: "prompt-1",
+  text: "Catch me up on web",
+  inputMode: ComposerInputMode.typed,
+  attachments: [],
+  agent: null,
+  agentModel: null,
+  fastMode: false,
+);
 
 MessageWithParts _user({required String id}) => MessageWithParts(
   info: Message.user(
@@ -118,8 +117,8 @@ MessageWithParts _reply({required String id, required String partId, required St
 SessionDetailLoaded _state({
   required List<MessageWithParts> messages,
   int? userMessagesBeforeOldest,
-  SessionStatus status = const SessionStatus.idle(),
-  Map<String, String> streamingText = const {},
+  LocalSendPhase localSend = const LocalSendPhase.idle(),
+  List<QueuedSessionSubmission> queuedMessages = const [],
 }) {
   return SessionDetailLoaded(
     launchHandoff: null,
@@ -128,8 +127,8 @@ SessionDetailLoaded _state({
     olderMessagesCursor: null,
     userMessagesBeforeOldest: userMessagesBeforeOldest,
     promptIndex: null,
-    streamingText: streamingText,
-    sessionStatus: status,
+    streamingText: const {},
+    sessionStatus: const SessionStatus.idle(),
     pendingQuestions: const [],
     pendingPermissions: const [],
     sessionTitle: null,
@@ -144,9 +143,9 @@ SessionDetailLoaded _state({
     childStatuses: const {},
     isRootSession: false,
     isArchived: false,
-    queuedMessages: const [],
+    queuedMessages: queuedMessages,
     bridgePromptAttachments: const {},
-    localSend: const LocalSendPhase.idle(),
+    localSend: localSend,
     availableAgents: const [],
     availableProviders: const [],
     availableCommands: const [],

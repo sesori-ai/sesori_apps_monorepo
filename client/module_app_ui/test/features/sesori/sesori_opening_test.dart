@@ -1,4 +1,5 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -34,6 +35,7 @@ void main() {
     required SessionDetailLoaded state,
     bool reducedMotion = false,
     VoidCallback? onComposerTap,
+    Widget? composer,
   }) async {
     when(() => sessionCubit.state).thenReturn(state);
     final opening = SesoriOpeningCubit(store: store, sessionId: "ses-1");
@@ -44,7 +46,7 @@ void main() {
         opening: opening,
         state: state,
         reducedMotion: reducedMotion,
-        onComposerTap: onComposerTap ?? () {},
+        composer: composer ?? TextButton(onPressed: onComposerTap ?? () {}, child: const Text(_composerText)),
       ),
     );
     // The cubit reads the store.
@@ -107,11 +109,20 @@ void main() {
       final before = _state(
         messages: [_reply(id: "a1", text: _firstLine)],
       );
+      // The send counts while it is still on its way, before the bridge echoes it.
       final after = _state(
-        messages: [
-          _reply(id: "a1", text: _firstLine),
-          _user(id: "u1"),
-        ],
+        messages: [_reply(id: "a1", text: _firstLine)],
+        localSend: const LocalSendPhase.sending(
+          submission: QueuedSessionSubmission.text(
+            promptId: "prompt-1",
+            text: "Catch me up on web",
+            inputMode: ComposerInputMode.typed,
+            attachments: [],
+            agent: null,
+            agentModel: null,
+            fastMode: false,
+          ),
+        ),
       );
       whenListen(sessionCubit, Stream<SessionDetailState>.value(after), initialState: before);
       final opening = await pumpOpening(tester, state: before);
@@ -195,6 +206,34 @@ void main() {
       expect(_composerOpacity(tester), 1);
     });
 
+    testWidgets("a key press into the focused composer shows it, as desktop focuses it on open", (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpOpening(
+        tester,
+        composer: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(_composerText),
+            TextField(controller: controller, autofocus: true),
+          ],
+        ),
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(_composerOpacity(tester), 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.pump(const Duration(seconds: 1));
+
+      // The key still went to the composer, which kept its focus.
+      expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>(), isNotNull);
+      expect(_composerOpacity(tester), 1);
+    });
+
     testWidgets("fades in once Sesori's first turn is done", (tester) async {
       await pumpOpening(
         tester,
@@ -241,7 +280,7 @@ Widget _app({
   required SesoriOpeningCubit opening,
   required SessionDetailLoaded state,
   required bool reducedMotion,
-  required VoidCallback onComposerTap,
+  required Widget composer,
 }) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -266,7 +305,7 @@ Widget _app({
                   ),
                   scope.composerBuilder(
                     state: state,
-                    composer: TextButton(onPressed: onComposerTap, child: const Text(_composerText)),
+                    composer: composer,
                   ),
                 ],
               );
@@ -321,6 +360,7 @@ MessageWithParts _reply({required String id, required String text}) => MessageWi
 SessionDetailLoaded _state({
   required List<MessageWithParts> messages,
   SessionStatus status = const SessionStatus.idle(),
+  LocalSendPhase localSend = const LocalSendPhase.idle(),
 }) => SessionDetailLoaded(
   launchHandoff: null,
   interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
@@ -346,7 +386,7 @@ SessionDetailLoaded _state({
   isArchived: false,
   queuedMessages: const [],
   bridgePromptAttachments: const {},
-  localSend: const LocalSendPhase.idle(),
+  localSend: localSend,
   availableAgents: const [],
   availableProviders: const [],
   availableCommands: const [],

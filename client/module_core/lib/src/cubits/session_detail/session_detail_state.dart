@@ -372,10 +372,6 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
       bridgeQueuedPrompts.isNotEmpty ||
       launchFollowUps.isNotEmpty;
 
-  /// Whether the session is working and its reply text is streaming in now.
-  bool get streamsAssistantText =>
-      shownSessionStatus is SessionStatusBusy && streamingText.values.any((text) => text.isNotEmpty);
-
   /// The agents the composer's Mode choice offers: none in Sesori's own chat,
   /// which always runs as the harness's default agent, nor until Sesori's
   /// profiles tell whether this is that chat; else every available one.

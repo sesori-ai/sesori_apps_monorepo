@@ -53,7 +53,10 @@ enum _Presentation() {
   transcript;
 
   static _Presentation of({required SesoriOpeningState opening, required SessionDetailLoaded state}) {
-    if (state.hasUserMessage) return _Presentation.transcript;
+    // An error in Sesori's first turn reads best where the transcript explains it.
+    if (state.hasUserMessage || state.messages.any((message) => message.info is MessageError)) {
+      return _Presentation.transcript;
+    }
     return switch (opening) {
       SesoriOpeningState.unknown => _Presentation.waiting,
       SesoriOpeningState.opening => _Presentation.opening,
@@ -219,8 +222,9 @@ class _PacedLineState() extends State<_PacedLine> with SingleTickerProviderState
 }
 
 /// The composer during the opening: it fades in once Sesori's first turn is
-/// done, so the lines read first. It always takes taps, even before it
-/// shows, and a touch shows it at once, so no tap is ever lost.
+/// done, so the lines read first. It always takes taps, keys and screen
+/// readers, even before it shows, and any of them shows it at once, so no
+/// input is ever lost.
 class const _OpeningComposer({required final SessionDetailLoaded state, required final Widget composer})
     extends StatefulWidget {
   @override
@@ -248,17 +252,31 @@ class _OpeningComposerState() extends State<_OpeningComposer> {
   Widget build(BuildContext context) {
     final opening = context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state);
     _shown = _shows(opening: opening);
+    // A touch or a key press shows it at once: desktop focuses the composer
+    // as the chat opens, so typing must reveal it too.
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) {
-        if (!_shown) setState(() => _shown = true);
-      },
-      child: AnimatedOpacity(
-        opacity: _shown ? 1 : 0,
-        duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
-        curve: PregoMotion.standardCurve,
-        child: widget.composer,
+      onPointerDown: (_) => _show(),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, _) {
+          _show();
+          return KeyEventResult.ignored;
+        },
+        child: AnimatedOpacity(
+          opacity: _shown ? 1 : 0,
+          duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
+          curve: PregoMotion.standardCurve,
+          // Screen readers reach it before it shows, as touches do.
+          alwaysIncludeSemantics: true,
+          child: widget.composer,
+        ),
       ),
     );
+  }
+
+  void _show() {
+    if (!_shown) setState(() => _shown = true);
   }
 }

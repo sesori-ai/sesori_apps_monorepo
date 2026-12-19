@@ -362,13 +362,3 @@ final ButtonStyle _headerIconStyle = IconButton.styleFrom(
   padding: EdgeInsets.zero,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
-
-/// Sesori's chat on desktop, with its opening until the user acts there.
-class const DesktopSesoriChatOpening({super.key, required final String sessionId, required final Widget child})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => SesoriOpeningCubit(store: getIt<SesoriOpeningStore>(), sessionId: sessionId),
-    child: SesoriOpening(child: child),
-  );
-}
