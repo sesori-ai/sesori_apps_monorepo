@@ -1111,6 +1111,143 @@ void main() {
     expect(await duties.get(dutyId: agentOnce.id), isNull);
   });
 
+  test("a one-off handed to an agent in its quiet hours after the pass listed it stays due", () async {
+    final once = await service.createDuty(
+      caller: _sesori,
+      name: "Renew the domain",
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(
+          schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
+          timeZone: _zone,
+        ),
+      ),
+      template: _audit,
+      secretId: null,
+      command: null,
+    );
+    checkIns.quiet = true;
+    duties.afterDue = () async {
+      duties.afterDue = null;
+      await service.updateDuty(
+        caller: _sesori,
+        dutyId: once.id,
+        edit: DutyEdit(
+          name: null,
+          category: null,
+          projects: null,
+          owner: DutyOwnerAgent(agentId: seo.id),
+          cadence: null,
+          itemName: null,
+          itemSummary: null,
+          itemDetails: null,
+          itemSubtasks: null,
+          enabled: null,
+          secret: null,
+          command: null,
+        ),
+      );
+    };
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 9));
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty);
+    expect((await duties.get(dutyId: once.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 8), reason: "still due");
+  });
+
+  test("a fire runs the command the duty has when it is claimed, not when the pass listed it", () async {
+    autoApproval.yoloSessionIds.add("orchestrator-a");
+    DutyEdit commandEdit({required DutyCommandEdit command}) => DutyEdit(
+      name: null,
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: null,
+      itemName: null,
+      itemSummary: null,
+      itemDetails: null,
+      itemSubtasks: null,
+      enabled: null,
+      secret: null,
+      command: command,
+    );
+    final duty = await createDaily(owner: const DutyOwnerSesori());
+    commands.result = "exit 0";
+
+    duties.afterDue = () async {
+      duties.afterDue = null;
+      await service.updateDuty(
+        caller: _sesori,
+        dutyId: duty.id,
+        edit: commandEdit(command: const DutyCommandSet(command: "gh run list")),
+      );
+    };
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+    expect(commands.runs.map((run) => run.command), ["gh run list"], reason: "a command added meanwhile runs");
+    expect((await work.itemsOf(sessionId: "orchestrator-a")).single.details, contains("Its result:\n  exit 0"));
+
+    duties.afterDue = () async {
+      duties.afterDue = null;
+      await service.updateDuty(
+        caller: _sesori,
+        dutyId: duty.id,
+        edit: commandEdit(command: const DutyCommandCleared()),
+      );
+    };
+    await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 20));
+    expect(commands.runs, hasLength(1), reason: "a command cleared meanwhile does not run");
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), hasLength(2), reason: "and the item is still added");
+  });
+
+  test("a command's item goes to whoever owns the duty when the command ends", () async {
+    autoApproval.yoloSessionIds.add("seo");
+    Future<SesoriDuty> create({required String name, required TaskSchedule schedule}) => service.createDuty(
+      caller: _seoCaller,
+      name: name,
+      category: null,
+      projects: null,
+      owner: null,
+      cadence: DutyCadenceRequestFixed(
+        cadence: DutyCadence.scheduled(schedule: schedule, timeZone: _zone),
+      ),
+      template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+      secretId: null,
+      command: "./deploy.sh",
+    );
+    final daily = await create(name: "Deploy daily", schedule: _daily);
+    await create(
+      name: "Deploy once",
+      schedule: TaskSchedule.once(at: _local(day: 8, hour: 9)),
+    );
+    final commandEnds = Completer<void>();
+    commands.beforeResult = () => commandEnds.future;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+    expect(commands.runs, hasLength(2));
+
+    // As retire_agent does: the agent leaves the roster, its duties go to Sesori.
+    await agents.retire(agentId: seo.id);
+    final current = await duties.get(dutyId: daily.id);
+    if (current == null) fail("The daily duty is gone");
+    await duties.reassign(
+      handed: [
+        current.handedTo(
+          ownerAgentId: null,
+          secret: (secretId: null, approval: const DutySecretApprovalNone()),
+          command: current.template.command,
+          updatedAt: now,
+        ),
+      ],
+    );
+    commandEnds.complete();
+    await pumpEventQueue();
+
+    expect(
+      [for (final item in await work.itemsOf(sessionId: "orchestrator-a")) item.name]..sort(),
+      ["Deploy daily", "Deploy once"],
+    );
+  });
+
   test("one-offs that fired before they deleted themselves are cleaned up; other duties stay", () async {
     Future<SesoriDuty> store({required TaskSchedule schedule, required bool enabled, required DateTime? nextDueAt}) =>
         duties.create(
@@ -1751,6 +1888,16 @@ TaskLocalDateTime _local({required int day, required int hour}) =>
 class _PausingDuties({required super.dao}) extends DutyRepository {
   /// Awaited before each conditional delete; null deletes at once.
   Future<void> Function()? beforeDelete;
+
+  /// Awaited after a pass lists the due duties, before it fires them.
+  Future<void> Function()? afterDue;
+
+  @override
+  Future<List<SesoriDuty>> due({required DateTime now}) async {
+    final listed = await super.due(now: now);
+    await afterDue?.call();
+    return listed;
+  }
 
   @override
   Future<bool> deleteEditable({required String dutyId, required String profileId, required String? onlyOwnedBy}) async {

@@ -1477,6 +1477,14 @@ class SesoriAgentService({
             await _agents.retire(agentId: agent.id);
             final newOwnerSessionId =
                 dutiesTo?.sessionId ?? (await _agents.orchestratorOf(profileId: agent.profileId))?.sessionId;
+            // A duty's command runs in its owner's folder, so it moves too.
+            final newOwnerFolder = switch (newOwnerSessionId) {
+              final sessionId? => switch (await _sessions.getStoredSession(sessionId: sessionId)) {
+                final session? => session.worktreePath ?? session.directory,
+                null => null,
+              },
+              null => null,
+            };
             final now = _clock.now();
             final handed = <SesoriDuty>[];
             final waitingTodoIds = <String>[];
@@ -1504,6 +1512,10 @@ class SesoriAgentService({
                           },
                         )
                       : (secretId: null, approval: const DutySecretApprovalNone()),
+                  command: switch ((duty.template.command, newOwnerFolder)) {
+                    (final command?, final folder?) => WorkCommand(command: command.command, workingDirectory: folder),
+                    (final command, _) => command,
+                  },
                   updatedAt: now,
                 ),
               );

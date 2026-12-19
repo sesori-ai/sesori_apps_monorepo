@@ -500,32 +500,36 @@ class DutyService({
 
   Future<void> _runDueLocked() async {
     final now = _now();
-    final quiet = _checkIns.isQuietHours();
     for (final listed in await _duties.due(now: now)) {
-      if (listed.cadence is DutyCadenceScript) continue;
-      // An agent's one-off is its own reminder, so it stays due until quiet
-      // hours end, as its check-ins would.
-      if (quiet && listed.ownerAgentId != null && _isOneOff(cadence: listed.cadence)) continue;
-      if (listed.template.command != null) {
-        _startCommand(duty: listed, now: now);
-        continue;
-      }
+      // Its command still runs; it is claimed once that run ends.
+      if (listed.cadence is DutyCadenceScript || _commandRuns.containsKey(listed.id)) continue;
       try {
-        if (await _fire(dutyId: listed.id, now: now) case final fired?) {
-          unawaited(_tell(fired: fired));
-        }
+        final claimed = await _duties.transaction(
+          action: () async {
+            final claimed = await _claim(dutyId: listed.id, now: now);
+            if (claimed == null) return null;
+            final command = claimed.duty.template.command;
+            // Without a command, the item is added in the claim's transaction,
+            // so a crash loses neither.
+            final fired = command == null
+                ? await _addItem(duty: claimed.duty, owner: claimed.owner, appended: null)
+                : null;
+            return (duty: claimed.duty, command: command, fired: fired);
+          },
+        );
+        if (claimed?.fired case final fired?) unawaited(_tell(fired: fired));
+        if (claimed case (:final duty, command: final command?, fired: _)) _startCommand(duty: duty, command: command);
       } on Object catch (error, stackTrace) {
         Log.w("Duty ${listed.id} of profile ${listed.profileId} could not fire", error, stackTrace);
       }
     }
   }
 
-  /// Claims [duty]'s fire, then runs its command without holding up the
-  /// pass and adds its item with the result. A restart while the command
-  /// runs loses that fire rather than running the command twice.
-  void _startCommand({required SesoriDuty duty, required DateTime now}) {
-    if (_commandRuns.containsKey(duty.id)) return;
-    _commandRuns[duty.id] = _claimRunAndAdd(dutyId: duty.id, now: now).whenComplete(() {
+  /// Runs the claimed [duty]'s [command] without holding up the pass, then
+  /// adds its item with the result. A restart while the command runs loses
+  /// that fire rather than running the command twice.
+  void _startCommand({required SesoriDuty duty, required WorkCommand command}) {
+    _commandRuns[duty.id] = _runAndAdd(duty: duty, command: command).whenComplete(() {
       _commandRuns.remove(duty.id);
     });
   }
@@ -663,15 +667,8 @@ class DutyService({
     await Future.wait(_commandRuns.values.toList());
   }
 
-  Future<void> _claimRunAndAdd({required String dutyId, required DateTime now}) async {
+  Future<void> _runAndAdd({required SesoriDuty duty, required WorkCommand command}) async {
     try {
-      final claimed = await _duties.transaction(
-        action: () => _claim(dutyId: dutyId, now: now),
-      );
-      if (claimed == null) return;
-      final duty = claimed.duty;
-      final command = duty.template.command;
-      if (command == null) return;
       final result = await _commands.run(
         outputKey: "duty-${duty.id}",
         command: command.command,
@@ -680,8 +677,11 @@ class DutyService({
       if (_disposing) return;
       final fired = await _duties.transaction(
         action: () async {
-          // Whoever owns the duty's work now takes the item.
-          final owner = await _owner(duty: duty);
+          // Whoever owns the duty now takes the item: a retired owner's
+          // duties moved on, and a deleted duty's work goes to Sesori.
+          final owner =
+              await _owner(duty: await _duties.get(dutyId: duty.id) ?? duty) ??
+              await _agents.orchestratorOf(profileId: duty.profileId);
           if (owner == null) {
             Log.w("Duty ${duty.id} of profile ${duty.profileId} lost a fire: its profile has no orchestrator");
             return null;
@@ -697,7 +697,7 @@ class DutyService({
       // duty's next command nor shutdown waits for.
       if (fired != null) unawaited(_tell(fired: fired));
     } on Object catch (error, stackTrace) {
-      Log.w("Duty $dutyId could not run its command and fire", error, stackTrace);
+      Log.w("Duty ${duty.id} could not run its command and fire", error, stackTrace);
     }
   }
 
@@ -756,28 +756,12 @@ class DutyService({
     return "${utc.year}-${two(utc.month)}-${two(utc.day)} ${two(utc.hour)}:${two(utc.minute)} UTC";
   }
 
-  /// Fires the duty [dutyId], which has no command, when it is still due at
-  /// [now]: claims it and adds its work item to its owner's list, in one
-  /// transaction, so an edit lands wholly before or after the fire and a
-  /// crash loses neither. Returns what the owner is to be told; null when
-  /// [_claim] claims nothing or the owner is paused (the addition is held for
-  /// its resume).
-  Future<_DutyFired?> _fire({required String dutyId, required DateTime now}) {
-    return _duties.transaction(
-      action: () async {
-        final claimed = await _claim(dutyId: dutyId, now: now);
-        if (claimed == null) return null;
-        return await _addItem(duty: claimed.duty, owner: claimed.owner, appended: null);
-      },
-    );
-  }
-
-  /// Claims the fire of the scheduled duty [dutyId] when it is still due at
-  /// [now] and has an owner: moves it on to its next time, or deletes a
-  /// one-off. Returns the duty as it was claimed with its owner; null when it
-  /// is no longer due, or the profile has no orchestrator to take the work,
-  /// in which case the duty stays due for a later pass. Runs in the caller's
-  /// transaction.
+  /// Claims the fire of the scheduled duty [dutyId] when, as it reads now,
+  /// it is still due at [now], has an owner, and is not an agent's one-off
+  /// in quiet hours: moves it on to its next time, or deletes a one-off.
+  /// Returns the duty as it was claimed, with that owner, for the fire to
+  /// use alone; null when there is nothing to claim, in which case the duty
+  /// stays as it is. Runs in the caller's transaction.
   Future<({SesoriDuty duty, SesoriAgent owner})?> _claim({required String dutyId, required DateTime now}) async {
     final duty = await _duties.get(dutyId: dutyId);
     if (duty == null || !duty.enabled) return null;
@@ -785,11 +769,15 @@ class DutyService({
     if (duty.cadence case DutyCadenceScheduled(:final schedule, :final timeZone)) {
       final dueAt = duty.nextDueAt;
       if (dueAt == null || dueAt.isAfter(now)) return null;
+      final oneOff = _isOneOff(cadence: duty.cadence);
+      // An agent's one-off is its own reminder, so it stays due until quiet
+      // hours end, as its check-ins would.
+      if (oneOff && duty.ownerAgentId != null && _checkIns.isQuietHours()) return null;
       final owner = await _owner(duty: duty);
       // The profile's recovery logs a missing orchestrator.
       if (owner == null) return null;
       // A one-off is done once it fires; its item stays on the list.
-      if (_isOneOff(cadence: duty.cadence)) {
+      if (oneOff) {
         await _duties.delete(dutyId: duty.id);
       } else {
         await _duties.advance(

@@ -41,11 +41,12 @@ final class const SesoriDuty({
   required final DateTime updatedAt,
 }) {
   /// This duty given to the agent [ownerAgentId], or with null to its
-  /// profile's orchestrator, with the secret binding [secret], edited at
-  /// [updatedAt].
+  /// profile's orchestrator, with the secret binding [secret] and [command]
+  /// (in the new owner's folder), edited at [updatedAt].
   SesoriDuty handedTo({
     required String? ownerAgentId,
     required DutySecretBinding secret,
+    required WorkCommand? command,
     required DateTime updatedAt,
   }) => SesoriDuty(
     id: id,
@@ -55,7 +56,7 @@ final class const SesoriDuty({
     category: category,
     projects: projects,
     cadence: cadence,
-    template: template,
+    template: template.copyWith(command: command),
     enabled: enabled,
     nextDueAt: nextDueAt,
     needsReassignment: needsReassignment,
