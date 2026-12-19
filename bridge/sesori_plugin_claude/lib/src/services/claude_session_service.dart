@@ -714,7 +714,17 @@ final class ClaudeSessionService({
           if (!acceptance.isCompleted) acceptance.complete();
         case _QueuedTurnMode(:final entry):
           entry.dispatched = true;
-          unawaited(dispatch.reachesAgent.then((reached) => entry.settleReach(reached: reached)));
+          final echoedAtOnce = isSynthetic && mode.replayPromptId != null;
+          unawaited(
+            dispatch.reachesAgent.then((reached) {
+              entry.settleReach(reached: reached);
+              // Its row came from the bridge's own echo; the agent never read
+              // it, and the bridge sends it again as a new row.
+              if (!reached && echoedAtOnce) {
+                _emit(BridgeSseMessageRemoved(sessionID: sessionId, messageID: dispatch.messageId));
+              }
+            }),
+          );
           _emitQueueUpdate(sessionId: sessionId, state: state);
           if (!_dispatches.isClosed) {
             _dispatches.add(

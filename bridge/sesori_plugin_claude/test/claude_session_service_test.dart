@@ -296,6 +296,9 @@ void main() {
       await harness.waitForIdle();
 
       expect(await reached, isFalse);
+      await pump();
+      final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
+      expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");
     });
 
     test("a Sesori prompt the interrupt left queued counts as reached, so it is not sent twice", () async {
@@ -320,6 +323,7 @@ void main() {
       await harness.waitForIdle();
 
       expect(await reached, isTrue);
+      expect(harness.events.whereType<BridgeSseMessageRemoved>(), isEmpty);
     });
 
     test("a Sesori prompt steered into a running turn reaches the agent at the CLI's echo", () async {

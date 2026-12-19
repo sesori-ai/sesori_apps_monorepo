@@ -708,8 +708,8 @@ defaults and queued client sends coherent.
   A prompt the user typed is never marked.
 - On Claude Code, a Sesori prompt still steers into the running turn. When a Stop
   comes before the agent read it (mid-tool, so the CLI still held it), the Stop's
-  interrupt drops it unread; the bridge then sends it again at the idle the Stop
-  ends with, exactly once, and an outbox (agent messages, one-off wake-ups) counts
+  interrupt drops it unread and its row goes away; the bridge then sends it again at
+  the idle the Stop ends with, exactly once, as the only row, and an outbox (agent messages, one-off wake-ups) counts
   it as sent only once the agent read it. Later notices to that session wait
   behind it meanwhile and keep their order. A prompt the CLI reports still queued
   is not sent again, and a user's own prompt a Stop drops stays dropped.
