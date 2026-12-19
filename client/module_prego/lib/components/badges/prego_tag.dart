@@ -6,24 +6,35 @@ import "../../theme/prego_theme.dart";
 ///
 /// Renders an optional 14px leading glyph and a tertiary `text-xs` caption
 /// inside a hairline-bordered rounded rectangle, e.g. the auth-provider badge
-/// beside the account name in settings.
+/// beside the account name in settings. An [accent] tag stands out instead:
+/// its glyph and caption take the colour, over a light tint of it.
 class const PregoTag({
   super.key,
 
-  /// Optional leading glyph, rendered at 14px in the tertiary text colour.
+  /// Optional leading glyph, rendered at 14px in the caption's colour.
   final IconData? icon,
 
   /// The tag caption.
   required final String label,
+
+  /// The colour of an accent tag; null for the plain, tertiary one.
+  required final Color? accent,
 }) extends StatelessWidget {
+  /// How strongly an accent tag's fill and border show its colour.
+  static const double _accentFillAlpha = 0.12;
+  static const double _accentBorderAlpha = 0.32;
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final icon = this.icon;
+    final accent = this.accent;
+    final foreground = accent ?? prego.colors.textTertiary;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: prego.colors.borderPrimary),
+        color: accent?.withValues(alpha: _accentFillAlpha),
+        border: Border.all(color: accent?.withValues(alpha: _accentBorderAlpha) ?? prego.colors.borderPrimary),
         borderRadius: BorderRadius.circular(PregoRadius.sm),
       ),
       child: Padding(
@@ -35,7 +46,7 @@ class const PregoTag({
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+              Icon(icon, size: PregoIconSize.sm, color: foreground),
               const SizedBox(width: PregoSpacing.xs),
             ],
             // A label wider than the space it gets ends in an ellipsis.
@@ -44,7 +55,9 @@ class const PregoTag({
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                style: (accent == null ? prego.textTheme.textXs.regular : prego.textTheme.textXs.medium).copyWith(
+                  color: foreground,
+                ),
               ),
             ),
           ],

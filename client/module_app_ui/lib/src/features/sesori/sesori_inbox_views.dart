@@ -515,7 +515,7 @@ class const _SettledRow({
         padding: const EdgeInsets.only(top: PregoSpacing.xxs),
         child: Row(
           children: [
-            PregoTag(label: outcome.tag),
+            PregoTag(label: outcome.tag, accent: null),
             if (detail != null) ...[
               const SizedBox(width: PregoSpacing.xs),
               Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -682,7 +682,7 @@ class const _Tags({required final SesoriInboxPriority? priority, required final 
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       if (priority case final priority?) _PriorityTag(priority: priority),
-      for (final label in labels) PregoTag(label: label),
+      for (final label in labels) PregoTag(label: label, accent: null),
     ],
   );
 }
@@ -1479,9 +1479,9 @@ class const _PriorityTag({required final SesoriInboxPriority priority}) extends 
           ),
         ),
       ),
-      SesoriInboxPriority.high => PregoTag(label: loc.sesoriPriorityHigh),
-      SesoriInboxPriority.normal => PregoTag(label: loc.sesoriPriorityNormal),
-      SesoriInboxPriority.whenever => PregoTag(label: loc.sesoriPriorityWhenever),
+      SesoriInboxPriority.high => PregoTag(label: loc.sesoriPriorityHigh, accent: null),
+      SesoriInboxPriority.normal => PregoTag(label: loc.sesoriPriorityNormal, accent: null),
+      SesoriInboxPriority.whenever => PregoTag(label: loc.sesoriPriorityWhenever, accent: null),
       SesoriInboxPriority.unknown => const SizedBox.shrink(),
     };
   }

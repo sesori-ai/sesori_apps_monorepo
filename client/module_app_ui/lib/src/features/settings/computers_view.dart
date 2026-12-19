@@ -196,7 +196,7 @@ class const _ComputerRow({
             spacing: PregoSpacing.sm,
             children: [
               Flexible(child: Text(computer.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              if (isThisComputer) PregoTag(label: loc.desktopSettingsThisComputer),
+              if (isThisComputer) PregoTag(label: loc.desktopSettingsThisComputer, accent: null),
             ],
           ),
           subtitle: Column(

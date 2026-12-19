@@ -29,7 +29,7 @@ class const SystemMessageCard({
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        PregoTag(icon: tagIcon, label: tagLabel),
+        PregoTag(icon: tagIcon, label: tagLabel, accent: null),
         const SizedBox(height: PregoSpacing.md),
         AssistantMessageCard(
           projectId: projectId,

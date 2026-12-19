@@ -12,7 +12,7 @@ Widget _harness(Widget child) {
 void main() {
   testWidgets("PregoTag renders its label and optional icon", (tester) async {
     await tester.pumpWidget(
-      _harness(const PregoTag(icon: TablerSolid.brand_github, label: "GitHub")),
+      _harness(const PregoTag(icon: TablerSolid.brand_github, label: "GitHub", accent: null)),
     );
 
     expect(find.text("GitHub"), findsOneWidget);
@@ -20,10 +20,24 @@ void main() {
   });
 
   testWidgets("PregoTag renders label-only without an icon slot", (tester) async {
-    await tester.pumpWidget(_harness(const PregoTag(label: "Email")));
+    await tester.pumpWidget(_harness(const PregoTag(label: "Email", accent: null)));
 
     expect(find.text("Email"), findsOneWidget);
     expect(find.byType(Icon), findsNothing);
+  });
+
+  testWidgets("an accent PregoTag colours its caption and glyph over a tint of the accent", (tester) async {
+    const accent = Color(0xFF9530FF);
+    await tester.pumpWidget(
+      _harness(const PregoTag(icon: TablerRegular.shield_check, label: "Always allowed", accent: accent)),
+    );
+
+    expect(tester.widget<Text>(find.text("Always allowed")).style?.color, accent);
+    expect(tester.widget<Icon>(find.byIcon(TablerRegular.shield_check)).color, accent);
+    expect(
+      tester.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration,
+      isA<BoxDecoration>().having((box) => box.color, "color", accent.withValues(alpha: 0.12)),
+    );
   });
 
   testWidgets("PregoAvatarUser sizes itself and shows the user glyph", (tester) async {

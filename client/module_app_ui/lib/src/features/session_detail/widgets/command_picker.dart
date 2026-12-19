@@ -144,7 +144,7 @@ class const _SideQuestionLabel({super.key}) extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text("/btw", style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary)),
-            PregoTag(label: loc.sideQuestionCommandSource),
+            PregoTag(label: loc.sideQuestionCommandSource, accent: null),
           ],
         ),
         Text(
@@ -184,6 +184,7 @@ class const _CommandLabel({required final CommandPickerEntry entry}) extends Sta
             ),
             PregoTag(
               label: (entry.command.source ?? CommandSource.unknown).label(loc: loc),
+              accent: null,
             ),
           ],
         ),
