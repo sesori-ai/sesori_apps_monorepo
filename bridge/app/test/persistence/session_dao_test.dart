@@ -54,6 +54,12 @@ void main() {
         await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 10),
         ["/work/app", "/work/site", "/work/older"],
       );
+      // Folders of hidden projects (temporary and dot-directories, hidden as
+      // the project list hides them) are left out before the limit counts.
+      await session(id: "tmp", directory: "/tmp/scratch", at: 70);
+      await projectsDao.hideProject(projectId: "/tmp/scratch");
+      await session(id: "dot", directory: "/work/.cache", at: 80);
+      await projectsDao.hideProject(projectId: "/work/.cache");
       expect(await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 2), [
         "/work/app",
         "/work/site",

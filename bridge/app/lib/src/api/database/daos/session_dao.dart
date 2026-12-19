@@ -422,9 +422,10 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
     return {for (final row in rows) ?row.read(sessionTable.sessionId)};
   }
 
-  /// The stored directories of root sessions not archived, each once, most
-  /// recently active first (as the session list orders them), at most
-  /// [limit]; sessions in [excludedSessionIds] are left out.
+  /// The stored directories of root sessions not archived, in projects not
+  /// hidden (as the project list shows them), each once, most recently active
+  /// first (as the session list orders them), at most [limit]; sessions in
+  /// [excludedSessionIds] are left out.
   Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) async {
     final latest = _displayedAt.max();
     final query = selectOnly(sessionTable)
@@ -432,7 +433,12 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
       ..where(
         sessionTable.parentSessionId.isNull() &
             sessionTable.archivedAt.isNull() &
-            sessionTable.sessionId.isNotIn(excludedSessionIds),
+            sessionTable.sessionId.isNotIn(excludedSessionIds) &
+            sessionTable.projectId.isInQuery(
+              selectOnly(attachedDatabase.projectsTable)
+                ..addColumns([attachedDatabase.projectsTable.projectId])
+                ..where(attachedDatabase.projectsTable.hidden.equals(false)),
+            ),
       )
       ..groupBy([sessionTable.directory])
       ..orderBy([OrderingTerm.desc(latest), OrderingTerm.asc(sessionTable.directory)])
