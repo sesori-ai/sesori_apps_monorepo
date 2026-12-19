@@ -114,6 +114,8 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
         ),
       ),
+      // Whether Sesori's opening is done here, for the toolbar's ring dock.
+      RepositoryProvider.value(value: getIt<SesoriOpeningRepository>()),
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
@@ -358,6 +360,7 @@ class const DesktopSesoriView({
                         PregoTopBarOverlay(
                           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                           bar: _SesoriToolbar(
+                            sessionId: chatState?.profile.orchestrator?.sessionId,
                             title: switcher(
                               child: switch ((chatState, pendingReason)) {
                                 (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
@@ -975,6 +978,8 @@ class _PanelLayoutState() extends State<_PanelLayout> {
 /// Sesori's toolbar band: what the page shows on the left, the panel's toggle
 /// on the right.
 class const _SesoriToolbar({
+  /// Sesori's chat in view, if any.
+  required final String? sessionId,
   required final Widget title,
   required final Widget trailing,
 }) extends StatelessWidget {
@@ -986,9 +991,7 @@ class const _SesoriToolbar({
         Expanded(
           child: Row(
             children: [
-              // Where Sesori's ring docks: no room until it does, then the
-              // title makes room as the ring flies in.
-              const SesoriRingDock(collapses: true, gap: PregoSpacing.md),
+              _ToolbarRingDock(sessionId: sessionId),
               Expanded(
                 child: Align(alignment: AlignmentDirectional.centerStart, child: title),
               ),
@@ -1002,6 +1005,29 @@ class const _SesoriToolbar({
       ],
     ),
   );
+}
+
+/// Where Sesori's ring docks in the toolbar. While chat [sessionId]'s opening
+/// still runs, it takes no room until the ring docks, and the title makes
+/// room as the ring flies in. A chat whose opening is done, or not read yet,
+/// keeps the room from the first frame, so a return visit never jumps.
+class const _ToolbarRingDock({required final String? sessionId}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final sessionId = this.sessionId;
+    if (sessionId == null) return const SesoriRingDock(gap: PregoSpacing.md);
+    return BlocProvider(
+      key: ValueKey(sessionId),
+      create: (context) =>
+          SesoriOpeningCubit(repository: context.read<SesoriOpeningRepository>(), sessionId: sessionId),
+      child: Builder(
+        builder: (context) => SesoriRingDock(
+          collapses: context.watch<SesoriOpeningCubit>().state == SesoriOpeningState.opening,
+          gap: PregoSpacing.md,
+        ),
+      ),
+    );
+  }
 }
 
 class const _PlainTitle({super.key}) extends StatelessWidget {

@@ -33,7 +33,7 @@ void main() {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        SesoriRingDock(collapses: collapses, gap: _gap),
+                        SesoriRingDock(collapses: collapses, gap: collapses ? _gap : 0),
                         const Text("Sesori"),
                       ],
                     ),
@@ -381,6 +381,41 @@ void main() {
 
       await pumpHost(tester, collapses: true, chatInView: false);
       expect(dockWidth(tester), open);
+    });
+
+    testWidgets("one that doesn't collapse, as for a chat whose opening is done, keeps the room and gap", (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Row(
+            children: [
+              SesoriRingDock(gap: _gap),
+              Text("Sesori"),
+            ],
+          ),
+        ),
+      );
+      expect(dockWidth(tester), open);
+      expect(titleLeft(tester), open);
+    });
+
+    testWidgets("stays open when a later chat's ring flies in, with the title still", (tester) async {
+      await pumpHost(tester, collapses: true, sessionId: "ses-2");
+      await report(tester, place: SesoriRingPlace.docked, sessionId: "ses-2");
+      final title = titleLeft(tester);
+      expect(dockWidth(tester), open);
+
+      await pumpHost(tester, collapses: true);
+      await report(tester, place: SesoriRingPlace.centred);
+      expect(dockWidth(tester), open);
+      await report(tester, place: SesoriRingPlace.docked);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(PregoMotion.slow ~/ 10);
+        expect(dockWidth(tester), open);
+        expect(titleLeft(tester), title);
+      }
+      expect(ring(tester).topLeft, dock(tester).topLeft);
     });
 
     testWidgets("without a host, takes no room", (tester) async {

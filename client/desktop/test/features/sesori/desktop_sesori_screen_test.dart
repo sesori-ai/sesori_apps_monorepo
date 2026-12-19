@@ -80,7 +80,11 @@ void main() {
 
   setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
 
+  /// Whether Sesori's opening is done on this device: a return visit.
+  var openingDone = true;
+
   setUp(() {
+    openingDone = true;
     repository = _Repository();
     when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
@@ -179,6 +183,12 @@ void main() {
     );
   });
 
+  SesoriOpeningRepository openingRepository() {
+    final opening = _MockSesoriOpeningRepository();
+    when(() => opening.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => openingDone);
+    return opening;
+  }
+
   Future<void> pumpPage(
     WidgetTester tester, {
     double width = 1200,
@@ -219,6 +229,7 @@ void main() {
           child: MultiBlocProvider(
             providers: [
               RepositoryProvider.value(value: cover),
+              RepositoryProvider<SesoriOpeningRepository>.value(value: openingRepository()),
               BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
               BlocProvider<SesoriHomeCubit>.value(value: home),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
@@ -646,9 +657,10 @@ void main() {
       tester.getTopLeft(find.byKey(const Key("desktop-sesori-profile-switcher"))).dx;
   const dockWidth = SesoriRingHost.dockedDiameter + PregoSpacing.md;
 
-  testWidgets("the profile switcher starts the toolbar until the ring docks, then makes room as it flies in", (
+  testWidgets("on a first run, the profile switcher starts the toolbar until the ring docks, then makes room", (
     tester,
   ) async {
+    openingDone = false;
     await pumpPage(tester);
     final start = switcherLeft(tester);
     await reportRing(tester, place: SesoriRingPlace.centred);
@@ -667,14 +679,20 @@ void main() {
     expect(ring.left, start);
   });
 
-  testWidgets("a chat opened already done has the dock open at once, with no slide", (tester) async {
-    await pumpPage(tester);
-    final start = switcherLeft(tester);
+  testWidgets("a chat whose opening is done keeps the dock open from the first frame, so nothing moves", (
+    tester,
+  ) async {
+    await pumpPage(tester, settle: false);
+    final first = switcherLeft(tester);
 
+    // The opening's flag is read, then the transcript loads with the ring docked.
+    await tester.pump();
+    expect(switcherLeft(tester), first);
     await reportRing(tester, place: SesoriRingPlace.docked);
-    expect(switcherLeft(tester), start + dockWidth);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(switcherLeft(tester), start + dockWidth);
+
+    expect(switcherLeft(tester), first);
+    expect(tester.getRect(find.byType(PregoPresence)).left + dockWidth, first);
   });
 
   testWidgets("at the window's minimum width, the docked ring leads the profile switcher in the toolbar", (
@@ -1609,6 +1627,8 @@ const _pullRequest = SesoriPullRequest(
 );
 
 class _Repository() extends Mock implements DesktopInstanceRepository;
+
+class _MockSesoriOpeningRepository() extends Mock implements SesoriOpeningRepository;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 

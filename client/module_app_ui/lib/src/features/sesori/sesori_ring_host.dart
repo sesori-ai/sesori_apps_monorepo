@@ -72,8 +72,9 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
   /// collapses opens then, and stays open.
   var _dockOpen = false;
 
-  /// Where the flight runs from and to, in this host's coordinates.
-  ({Rect from, Rect to})? _path;
+  /// Where the flight runs from and to, in this host's coordinates, and
+  /// whether a collapsing dock opens with it: only the host's first docking.
+  ({Rect from, Rect to, bool opensDock})? _path;
 
   @override
   void didUpdateWidget(SesoriRingHost oldWidget) {
@@ -100,7 +101,7 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
         previous.place == SesoriRingPlace.centred &&
         report.place == SesoriRingPlace.docked;
     setState(() {
-      if (flies) _fly();
+      if (flies) _fly(opensDock: !_dockOpen);
       _report = report;
       if (report.place == SesoriRingPlace.docked) _dockOpen = true;
     });
@@ -108,14 +109,14 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
 
   /// Starts the flight from the ring in its slot to the header's dock. A
   /// ring out of sight, such as one scrolled away, docks with no flight.
-  void _fly() {
+  void _fly({required bool opensDock}) {
     final ring = _ringKey.currentContext;
     final from = _rectOf(box: ring);
     final to = _rectOf(box: _dockKey.currentContext);
     // What the ring shows through: its scrolling lines, else the whole shell.
     final seen = _rectOf(box: ring == null ? null : Scrollable.maybeOf(ring)?.context) ?? _rectOf(box: context);
     if (from == null || to == null || seen == null || !seen.overlaps(from) || !widget.chatInView) return;
-    _path = (from: from, to: to);
+    _path = (from: from, to: to, opensDock: opensDock);
     _flight.duration = context.isReducedMotion ? SesoriRingHost.reducedFade * 2 : PregoMotion.slow;
     _flight.forward(from: 0).whenCompleteOrCancel(() {
       if (mounted) setState(() => _path = null);
@@ -137,10 +138,11 @@ class _SesoriRingHostState() extends State<SesoriRingHost> with SingleTickerProv
   };
 
   /// How far a collapsing dock is open, from 0 to 1: it opens with the
-  /// flight, so the title makes room as the ring flies in.
+  /// host's first flight, so the title makes room as the ring flies in, and
+  /// never closes again, whichever chat flies later.
   double get _dockOpenness {
     if (!_dockOpen) return 0;
-    if (_path == null) return 1;
+    if (_path?.opensDock != true) return 1;
     final t = _flight.value;
     // Under reduced motion it opens as the ring fades in docked.
     if (context.isReducedMotion) return t >= 0.5 ? 1 : 0;
@@ -261,15 +263,18 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
 /// Where Sesori's ring docks in a shell's header; one per [SesoriRingHost].
 /// The docked ring shows here whichever tab is in view.
 ///
-/// Before the ring docks, the dock keeps the ring's room empty, so the title
-/// never moves; one that [collapses] takes no room instead, and opens by the
-/// ring's width plus [gap] as the ring flies in. Once open, it stays open.
+/// It takes the ring's width plus [gap], empty until the ring docks, so the
+/// title never moves. One that [collapses], as for a chat whose opening still
+/// runs, takes no room instead until the ring docks, and opens as the ring
+/// flies in. Once the ring has docked, the dock stays open.
 class const SesoriRingDock({super.key, final bool collapses = false, final double gap = 0}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_HostScope>();
     if (scope == null) {
-      return collapses ? const SizedBox.shrink() : const SizedBox.square(dimension: SesoriRingHost.dockedDiameter);
+      return collapses
+          ? const SizedBox.shrink()
+          : SizedBox(width: SesoriRingHost.dockedDiameter + gap, height: SesoriRingHost.dockedDiameter);
     }
     final host = scope.host;
     final square = SizedBox.square(
@@ -280,7 +285,12 @@ class const SesoriRingDock({super.key, final bool collapses = false, final doubl
         SesoriRingPlace.centred || SesoriRingPlace.none => null,
       },
     );
-    if (!collapses) return square;
+    if (!collapses) {
+      return Padding(
+        padding: EdgeInsetsDirectional.only(end: gap),
+        child: square,
+      );
+    }
     return AnimatedBuilder(
       animation: host._flight,
       builder: (context, ring) => SizedBox(
