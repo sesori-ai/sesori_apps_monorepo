@@ -197,12 +197,14 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
 /// Where Sesori's ring docks in a shell's header; one per [SesoriRingHost].
 /// Without a host, or before the ring docks, it keeps the ring's room empty,
 /// so the title never moves.
-class const SesoriRingDock({super.key}) extends StatelessWidget {
+class const SesoriRingDock({super.key, final bool collapses = false, final double gap = 0}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_HostScope>();
-    if (scope == null) return const SizedBox.square(dimension: SesoriRingHost.dockedDiameter);
-    return SizedBox.square(
+    if (scope == null) {
+      return collapses ? const SizedBox.shrink() : const SizedBox.square(dimension: SesoriRingHost.dockedDiameter);
+    }
+    final square = SizedBox.square(
       key: scope.host._dockKey,
       dimension: SesoriRingHost.dockedDiameter,
       child: switch (scope.placeFor(chat: scope.sessionId)) {
@@ -215,6 +217,21 @@ class const SesoriRingDock({super.key}) extends StatelessWidget {
         ),
         SesoriRingPlace.centred || SesoriRingPlace.none => null,
       },
+    );
+    if (!collapses) return square;
+    // PROPOSAL (b): no room until the ring docks; it opens as the ring flies in.
+    final docked = scope.place == SesoriRingPlace.docked;
+    return AnimatedContainer(
+      width: docked ? SesoriRingHost.dockedDiameter + gap : 0,
+      height: SesoriRingHost.dockedDiameter,
+      duration: context.isReducedMotion ? Duration.zero : PregoMotion.slow,
+      curve: PregoMotion.standardCurve,
+      child: OverflowBox(
+        alignment: AlignmentDirectional.centerStart,
+        minWidth: SesoriRingHost.dockedDiameter,
+        maxWidth: SesoriRingHost.dockedDiameter,
+        child: square,
+      ),
     );
   }
 }

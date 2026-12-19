@@ -980,10 +980,16 @@ class const _SesoriToolbar({
     child: Row(
       spacing: PregoSpacing.md,
       children: [
-        // Where Sesori's ring docks, empty until it does.
-        const SesoriRingDock(),
         Expanded(
-          child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+          child: Row(
+            children: [
+              // PROPOSAL (b): the dock takes no room until the ring docks.
+              const SesoriRingDock(collapses: true, gap: PregoSpacing.md),
+              Expanded(
+                child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+              ),
+            ],
+          ),
         ),
         // Bounded rather than flexible, so the title keeps the rest of the
         // band whether or not there is a line.

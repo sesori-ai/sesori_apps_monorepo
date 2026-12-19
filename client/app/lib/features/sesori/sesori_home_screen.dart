@@ -777,7 +777,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       // Sesori's ring, over the header and the chat, shows on the Chat tab only.
       child: SesoriRingHost(
         sessionId: orchestrator?.sessionId,
-        showsRing: tab == SesoriTab.chat,
+        // PROPOSAL (b): the docked ring shows on every tab.
+        showsRing: true,
         child: PregoTopBarOverlay(
           backgroundColor: context.prego.colors.bgSurface1,
           bar: Column(
