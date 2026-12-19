@@ -1,0 +1,269 @@
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:theme_prego/module_prego.dart";
+
+void main() {
+  late SesoriOpeningReporter reporter;
+
+  Future<void> pumpHost(
+    WidgetTester tester, {
+    bool showsRing = true,
+    bool reducedMotion = false,
+    String sessionId = "ses-1",
+    ScrollController? lines,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(extensions: [PregoDesignSystem.light]),
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reducedMotion),
+        child: SesoriRingHost(
+          sessionId: sessionId,
+          showsRing: showsRing,
+          child: Builder(
+            builder: (context) {
+              reporter = SesoriRingHost.reporterOf(context) ?? ({required report}) {};
+              const slot = SesoriRingSlot(sessionId: "ses-1");
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Stands in for the header, the dock before the title.
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Row(children: [SesoriRingDock(), Text("Sesori")]),
+                  ),
+                  // Stands in for the opening's lines, with the ring's slot above them.
+                  Expanded(
+                    child: switch (lines) {
+                      null => const Center(child: slot),
+                      final lines => ListView(
+                        controller: lines,
+                        children: const [
+                          Center(child: slot),
+                          SizedBox(height: 2000),
+                        ],
+                      ),
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> report(WidgetTester tester, {required SesoriRingPlace place, String sessionId = "ses-1"}) async {
+    reporter(
+      report: SesoriOpeningReport(sessionId: sessionId, place: place),
+    );
+    await tester.pump();
+  }
+
+  Rect ring(WidgetTester tester) => tester.getRect(find.byType(PregoPresence));
+  Rect slot(WidgetTester tester) => tester.getRect(find.byType(SesoriRingSlot));
+  Rect dock(WidgetTester tester) => tester.getRect(find.byType(SesoriRingDock));
+
+  testWidgets("draws no ring until the chat reports where it sits", (tester) async {
+    await pumpHost(tester);
+    expect(find.byType(PregoPresence), findsNothing);
+
+    await report(tester, place: SesoriRingPlace.none);
+    expect(find.byType(PregoPresence), findsNothing);
+  });
+
+  testWidgets("centred, the ring sits in the opening's slot at its full size", (tester) async {
+    await pumpHost(tester);
+    await report(tester, place: SesoriRingPlace.centred);
+
+    expect(find.descendant(of: find.byType(SesoriRingSlot), matching: find.byType(PregoPresence)), findsOneWidget);
+    expect(ring(tester).size, const Size.square(SesoriOpening.ringDiameter));
+  });
+
+  testWidgets("the user's first action flies the ring into the header over the slow token", (tester) async {
+    await pumpHost(tester);
+    await report(tester, place: SesoriRingPlace.centred);
+    final from = slot(tester);
+    final to = dock(tester);
+
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump(PregoMotion.slow ~/ 2);
+    final halfway = ring(tester);
+    expect(halfway.width, lessThan(from.width));
+    expect(halfway.width, greaterThan(to.width));
+    expect(halfway.top, lessThan(from.top));
+    expect(halfway.top, greaterThan(to.top));
+
+    await tester.pump(PregoMotion.slow);
+    expect(find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)), findsOneWidget);
+    expect(ring(tester), to);
+    expect(to.width, SesoriRingHost.dockedDiameter);
+  });
+
+  testWidgets("under reduced motion the ring fades out where it was and in where it docks", (tester) async {
+    await pumpHost(tester, reducedMotion: true);
+    await report(tester, place: SesoriRingPlace.centred);
+    final from = slot(tester);
+    final to = dock(tester);
+
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump(SesoriOpening.reducedFade ~/ 2);
+    expect(ring(tester), from);
+    expect(_flightOpacity(tester), inExclusiveRange(0, 1));
+
+    await tester.pump(SesoriOpening.reducedFade);
+    expect(ring(tester), to);
+    expect(_flightOpacity(tester), inExclusiveRange(0, 1));
+
+    await tester.pump(SesoriOpening.reducedFade);
+    expect(ring(tester), to);
+    expect(find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)), findsOneWidget);
+  });
+
+  testWidgets("a chat that opens already done shows the ring docked, with no flight", (tester) async {
+    await pumpHost(tester);
+    await report(tester, place: SesoriRingPlace.none);
+    await report(tester, place: SesoriRingPlace.docked);
+
+    expect(ring(tester), dock(tester));
+  });
+
+  testWidgets("another chat's report, such as one fading out, draws no ring", (tester) async {
+    await pumpHost(tester);
+    await report(tester, place: SesoriRingPlace.centred, sessionId: "ses-old");
+
+    expect(find.byType(PregoPresence), findsNothing);
+  });
+
+  testWidgets("hides the docked ring while the chat is out of view", (tester) async {
+    await pumpHost(tester, showsRing: false);
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(of: find.byType(PregoPresence), matching: find.byType(AnimatedOpacity)),
+          )
+          .opacity,
+      0,
+    );
+  });
+
+  for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ("another tab", (tester) => pumpHost(tester, showsRing: false)),
+    ("another chat", (tester) => pumpHost(tester, sessionId: "ses-2")),
+  ]) {
+    testWidgets("switching to $name mid-flight ends the flight at once", (tester) async {
+      await pumpHost(tester);
+      await report(tester, place: SesoriRingPlace.centred);
+      await report(tester, place: SesoriRingPlace.docked);
+      await tester.pump(PregoMotion.slow ~/ 2);
+
+      await leave(tester);
+      await tester.pump();
+
+      await pumpHost(tester);
+      expect(find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)), findsOneWidget);
+    });
+  }
+
+  testWidgets("a hidden docked ring schedules no frames", (tester) async {
+    await pumpHost(tester, showsRing: false);
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets("a centred ring behind another tab schedules no frames, and moves again on Chat", (tester) async {
+    await pumpHost(tester, showsRing: false);
+    await report(tester, place: SesoriRingPlace.centred);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await pumpHost(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("a ring scrolled out of sight docks with no flight and keeps moving", (tester) async {
+    final lines = ScrollController();
+    addTearDown(lines.dispose);
+    await pumpHost(tester, lines: lines);
+    await report(tester, place: SesoriRingPlace.centred);
+    // Just out of sight, still built in the list's cache extent.
+    lines.jumpTo(160);
+    await tester.pump();
+    await tester.pump();
+
+    await report(tester, place: SesoriRingPlace.docked);
+    await tester.pump();
+
+    expect(ring(tester), dock(tester));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("a quick switch away and back gives the ring only to the chat in view", (tester) async {
+    // As the phone's shell cross-fades chats: the one fading out is not in view.
+    Widget shell({required String chat}) => MaterialApp(
+      theme: ThemeData(extensions: [PregoDesignSystem.light]),
+      home: SesoriRingHost(
+        sessionId: chat,
+        showsRing: true,
+        child: Builder(
+          builder: (context) {
+            reporter = SesoriRingHost.reporterOf(context) ?? ({required report}) {};
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+              transitionBuilder: (child, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) => SessionDetailRouteVisibility(
+                  isVisible: animation.status != AnimationStatus.reverse,
+                  child: child,
+                ),
+              ),
+              child: Center(
+                key: ValueKey(chat),
+                child: SesoriRingSlot(sessionId: chat),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(shell(chat: "ses-1"));
+    await report(tester, place: SesoriRingPlace.centred);
+
+    await tester.pumpWidget(shell(chat: "ses-2"));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(shell(chat: "ses-1"));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PregoPresence), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(PregoPresence), findsOneWidget);
+  });
+
+  testWidgets("without a host, the dock keeps the ring's room and the slot draws nothing", (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Column(
+          children: [
+            SesoriRingDock(),
+            SesoriRingSlot(sessionId: "ses-1"),
+          ],
+        ),
+      ),
+    );
+
+    expect(dock(tester).size, const Size.square(SesoriRingHost.dockedDiameter));
+    expect(find.byType(PregoPresence), findsNothing);
+  });
+}
+
+double _flightOpacity(WidgetTester tester) =>
+    tester.widget<Opacity>(find.ancestor(of: find.byType(PregoPresence), matching: find.byType(Opacity)).first).opacity;

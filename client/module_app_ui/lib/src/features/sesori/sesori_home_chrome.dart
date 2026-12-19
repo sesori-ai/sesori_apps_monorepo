@@ -13,6 +13,7 @@ import "../../widgets/home_computer_button.dart";
 import "../../widgets/regroup_hold.dart";
 import "../../widgets/settings_gear_button.dart";
 import "sesori_agent_parts.dart" show sesoriName;
+import "sesori_ring_host.dart";
 
 /// The tabs of Sesori's home.
 enum SesoriTab() {
@@ -61,6 +62,8 @@ class const SesoriHomeHeader({
             Row(
               spacing: PregoSpacing.sm,
               children: [
+                // Where Sesori's ring docks, empty until it does.
+                const SesoriRingDock(),
                 Expanded(
                   child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
                 ),

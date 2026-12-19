@@ -11,6 +11,6 @@ class const DesktopSesoriChatOpening({super.key, required final String sessionId
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => SesoriOpeningCubit(repository: getIt<SesoriOpeningRepository>(), sessionId: sessionId),
-    child: SesoriOpening(child: child),
+    child: SesoriOpening(sessionId: sessionId, child: child),
   );
 }

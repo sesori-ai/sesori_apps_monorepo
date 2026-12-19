@@ -628,6 +628,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets("at the window's minimum width, the docked ring leads the profile switcher in the toolbar", (
+    tester,
+  ) async {
+    await pumpPage(tester, width: WindowBoundsService.minimumSize.width);
+    // The chat's opening reports the ring docked, as a chat the user acted in does.
+    if (SesoriRingHost.reporterOf(tester.element(find.byKey(const Key("orchestrator-chat"))))
+        case final reportOpening?) {
+      reportOpening(
+        report: const SesoriOpeningReport(sessionId: "orchestrator", place: SesoriRingPlace.docked),
+      );
+    }
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final ring = tester.getRect(find.byType(PregoPresence));
+    expect(ring.size, const Size.square(SesoriRingHost.dockedDiameter));
+    final switcher = tester.getRect(find.byKey(const Key("desktop-sesori-profile-switcher")));
+    expect(ring.right, lessThanOrEqualTo(switcher.left));
+    expect(ring.center.dy, closeTo(switcher.center.dy, 1));
+  });
+
   testWidgets("once Sesori's chat is live, the profile menu's New profile opens it", (tester) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("desktop-sesori-profile-switcher")));

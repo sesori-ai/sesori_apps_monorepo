@@ -30,6 +30,7 @@ export "src/features/sesori/sesori_new_profile_view.dart";
 export "src/features/sesori/sesori_opening.dart";
 export "src/features/sesori/sesori_profile_sheet.dart";
 export "src/features/sesori/sesori_pull_requests_view.dart" show SesoriPullRequestsView;
+export "src/features/sesori/sesori_ring_host.dart";
 export "src/features/sesori/sesori_status_view.dart";
 export "src/features/sesori/sesori_work_view.dart";
 export "src/features/session_detail/composer_presentation_scope.dart";

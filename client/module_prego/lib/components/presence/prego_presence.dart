@@ -120,8 +120,13 @@ class _PregoPresenceState()
     if (position != _scrollPosition) {
       _scrollPosition?.removeListener(_scheduleInViewCheck);
       _scrollPosition = position?..addListener(_scheduleInViewCheck);
-      // Built inside a scrollable, it may start out of sight.
-      if (position != null) _scheduleInViewCheck();
+      // Built inside a scrollable, it may start out of sight. Moved out of one
+      // (a GlobalKey reparent), nothing can hide it any more.
+      if (position != null) {
+        _scheduleInViewCheck();
+      } else {
+        _inView = true;
+      }
     }
     super.didChangeDependencies();
   }

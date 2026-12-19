@@ -93,7 +93,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 2));
 
-      expect(find.byType(PregoPresence), findsOneWidget);
+      expect(_centredRing, findsOneWidget);
       expect(find.text(_firstLine), findsOneWidget);
       expect(find.text(_transcriptText), findsNothing);
     });
@@ -109,7 +109,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.text(_transcriptText), findsOneWidget);
-      expect(find.byType(PregoPresence), findsNothing);
+      expect(_centredRing, findsNothing);
     });
 
     testWidgets("a chat that holds the user's words shows the transcript, whatever the flag says", (tester) async {
@@ -125,7 +125,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.text(_transcriptText), findsOneWidget);
-      expect(find.byType(PregoPresence), findsNothing);
+      expect(_centredRing, findsNothing);
     });
 
     testWidgets("a chat answered only from the Inbox shows the transcript", (tester) async {
@@ -210,11 +210,18 @@ void main() {
         ),
       );
       final opening = await pumpOpening(tester, state: before);
+      await tester.pump();
+      expect(find.descendant(of: find.byType(SesoriRingSlot), matching: find.byType(PregoPresence)), findsOneWidget);
       await showState(tester, opening: opening, state: after);
+      await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
 
       expect(opening.state, SesoriOpeningState.done);
       verify(() => repository.markDone(sessionId: "ses-1")).called(1);
+      // The ring flew from the opening into the header.
+      expect(find.descendant(of: find.byType(SesoriRingDock), matching: find.byType(PregoPresence)), findsOneWidget);
+      expect(tester.getSize(find.byType(PregoPresence)), const Size.square(SesoriRingHost.dockedDiameter));
     });
 
     testWidgets("a chat already settled when it opens is marked done once", (tester) async {
@@ -467,28 +474,36 @@ Widget _app({
   home: MediaQuery(
     data: MediaQueryData(disableAnimations: reducedMotion, accessibleNavigation: screenReader),
     child: Scaffold(
-      body: MultiBlocProvider(
-        providers: [
-          BlocProvider<SessionDetailCubit>.value(value: sessionCubit),
-          BlocProvider<SesoriOpeningCubit>.value(value: opening),
-        ],
-        child: SesoriOpening(
-          child: Builder(
-            builder: (context) {
-              final scope = SessionDetailOpeningScope.maybeOf(context);
-              if (scope == null) return const SizedBox.shrink();
-              return Column(
-                children: [
-                  Expanded(
-                    child: scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText)),
-                  ),
-                  scope.composerBuilder(
-                    state: state,
-                    composer: composer,
-                  ),
-                ],
-              );
-            },
+      // As the shells do: the host draws the ring the opening reports.
+      body: SesoriRingHost(
+        sessionId: "ses-1",
+        showsRing: true,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<SessionDetailCubit>.value(value: sessionCubit),
+            BlocProvider<SesoriOpeningCubit>.value(value: opening),
+          ],
+          child: SesoriOpening(
+            sessionId: "ses-1",
+            child: Builder(
+              builder: (context) {
+                final scope = SessionDetailOpeningScope.maybeOf(context);
+                if (scope == null) return const SizedBox.shrink();
+                return Column(
+                  children: [
+                    // Stands in for the shell's header.
+                    const SesoriRingDock(),
+                    Expanded(
+                      child: scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText)),
+                    ),
+                    scope.composerBuilder(
+                      state: state,
+                      composer: composer,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -592,4 +607,9 @@ SessionDetailLoaded _state({
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+);
+
+/// Sesori's ring at its opening size, centred above the lines.
+final _centredRing = find.byWidgetPredicate(
+  (widget) => widget is PregoPresence && widget.diameter == SesoriOpening.ringDiameter,
 );
