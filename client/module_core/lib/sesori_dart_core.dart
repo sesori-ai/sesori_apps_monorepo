@@ -239,6 +239,7 @@ export "src/foundation/models/founder_call/founder_call_progress.dart";
 export "src/foundation/models/founder_call/founder_call_sheet_request.dart";
 export "src/foundation/models/image/supported_raster_image_format.dart";
 export "src/foundation/models/inbox_settled_section.dart";
+export "src/foundation/models/inbox_todo_placement.dart";
 export "src/foundation/models/issue_report/issue_report_origin.dart";
 export "src/foundation/models/issue_report/issue_report_source.dart";
 export "src/foundation/models/notification_inbox_threshold.dart";

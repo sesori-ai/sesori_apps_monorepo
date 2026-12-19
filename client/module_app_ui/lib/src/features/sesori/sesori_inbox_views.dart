@@ -429,6 +429,7 @@ class const _InboxItems({
                   InboxOpenTodo(:final todo) => _todoSummary(todo: todo),
                 },
               ),
+              tags: _snoozedTags(item: item, loc: loc),
               onTap: () => switch (item) {
                 InboxOpenPage(:final page) => onOpenPage(page: page),
                 InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
@@ -448,6 +449,7 @@ class const _InboxItems({
             key: Key("sesori-answered-${page.page.id}"),
             title: page.page.title,
             outcome: outcome,
+            tags: null,
             onTap: () => onOpenPage(page: page),
           ),
         ),
@@ -464,6 +466,7 @@ class const _InboxItems({
             key: Key("sesori-todo-${todo.id}"),
             title: markdownLinePlainText(line: todo.title),
             outcome: outcome,
+            tags: null,
             onTap: () => onOpenTodo(todo: todo),
           ),
         ),
@@ -525,12 +528,16 @@ class const _SettledRow({
   super.key,
   required final String title,
   required final _Outcome outcome,
+
+  /// Shown below the outcome, as for a snoozed bug report; null for none.
+  required final Widget? tags,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final detail = outcome.detail;
+    final tags = this.tags;
     return PregoGroupedRow(
       iconDot: null,
       selectableText: true,
@@ -542,13 +549,20 @@ class const _SettledRow({
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: PregoSpacing.xxs),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: PregoSpacing.xs,
           children: [
-            PregoTag(label: outcome.tag, accent: null),
-            if (detail != null) ...[
-              const SizedBox(width: PregoSpacing.xs),
-              Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            ],
+            Row(
+              children: [
+                PregoTag(label: outcome.tag, accent: null),
+                if (detail != null) ...[
+                  const SizedBox(width: PregoSpacing.xs),
+                  Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ],
+              ],
+            ),
+            ?tags,
           ],
         ),
       ),
@@ -557,6 +571,20 @@ class const _SettledRow({
     );
   }
 }
+
+/// A snoozed bug report's chip and filer, so it still reads as one; null for
+/// any other snoozed item, whose row says only when it comes back.
+Widget? _snoozedTags({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
+  InboxOpenPage() => null,
+  InboxOpenTodo(:final todo) => switch (InboxTodoPlacement.of(kind: todo.kind)) {
+    InboxTodoPlacement.bugReport => _Tags(
+      priority: null,
+      issueReport: true,
+      labels: _todoTags(todo: todo, loc: loc),
+    ),
+    InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => null,
+  },
+};
 
 /// Below a settled list that continues: Show older loads the next slice, with
 /// a spinner while it comes and Try again after it failed.
@@ -641,7 +669,10 @@ class const _InboxRow({
       ),
       InboxOpenTodo(:final todo) => (
         key: Key("sesori-todo-${todo.id}"),
-        icon: todo.kind is SesoriInboxIssueReport ? TablerRegular.bug : TablerRegular.checklist,
+        icon: switch (InboxTodoPlacement.of(kind: todo.kind)) {
+          InboxTodoPlacement.bugReport => TablerRegular.bug,
+          InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => TablerRegular.checklist,
+        },
         title: markdownLinePlainText(line: todo.title),
         summary: _todoSummary(todo: todo),
         priority: todo.priority,
@@ -862,21 +893,28 @@ List<String> _pageTags({required SesoriInboxPage page, required AppLocalizations
 /// bug report, and whether it is back with Sesori to refine or Sesori changed
 /// it.
 List<String> _todoTags({required SesoriInboxTodo todo, required AppLocalizations loc}) => [
-  // A bug report's agent filed it; with none, Sesori filed it itself.
-  if (todo.kind is SesoriInboxIssueReport)
-    switch (todo.forAgent) {
-      final agent? => loc.sesoriIssueReportFiledBy(agent.name),
-      null => loc.sesoriIssueReportFiledBySesori,
-    }
-  // A notification's agent sent it; any other To-do's agent waits on it.
-  else if (todo.forAgent case final agent?)
-    todo.kind is SesoriInboxTodoNotification ? loc.sesoriTodoFrom(agent.name) : loc.sesoriTodoFor(agent.name),
+  ?_todoAgentTag(todo: todo, loc: loc),
   // While it is back with Sesori, an earlier change is beside the point.
   if (todo.question is SesoriInboxTodoQuestionAsked)
     loc.sesoriTodoRefiningTag
   else if (todo.updatedAt != null)
     loc.sesoriTodoUpdatedTag,
 ];
+
+/// Who filed, sent or waits on [todo]: a bug report's agent filed it (Sesori
+/// when it has none), a notification's agent sent it, and any other To-do's
+/// agent waits on it. Null when no agent is named.
+String? _todoAgentTag({required SesoriInboxTodo todo, required AppLocalizations loc}) {
+  final agent = todo.forAgent;
+  return switch (todo.kind) {
+    SesoriInboxIssueReport() =>
+      agent == null ? loc.sesoriIssueReportFiledBySesori : loc.sesoriIssueReportFiledBy(agent.name),
+    SesoriInboxTodoNotification() => agent == null ? null : loc.sesoriTodoFrom(agent.name),
+    SesoriInboxTodoOrdinary() ||
+    SesoriInboxTodoMcpSignIn() ||
+    SesoriInboxApproval() => agent == null ? null : loc.sesoriTodoFor(agent.name),
+  };
+}
 
 /// [todo]'s one-line summary: Sesori's own, or the first line of its details
 /// as plain text, without its list or heading marker, link targets, bold or
@@ -889,23 +927,33 @@ String _todoSummary({required SesoriInboxTodo todo}) {
 }
 
 /// Who closed [todo] and how, or null while it is open.
-_Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.state) {
-  // An approval closes as the user answered it.
-  SesoriInboxTodoDone() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),
-  SesoriInboxTodoCantDo() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeDenied, detail: null),
-  SesoriInboxTodoDone() when todo.kind is SesoriInboxIssueReport => (
-    tag: loc.sesoriIssueReportOutcomeSent,
-    detail: null,
+_Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch ((
+  InboxTodoPlacement.of(kind: todo.kind),
+  todo.state,
+)) {
+  (_, SesoriInboxTodoOpen() || SesoriInboxTodoUnknown()) => null,
+  (_, SesoriInboxTodoWithdrawn(:final reason)) => (
+    tag: loc.questionPageWithdrawnTitle,
+    detail: _nonBlank(text: reason),
   ),
-  SesoriInboxTodoCantDo(:final note) when todo.kind is SesoriInboxIssueReport => (
+  // An approval closes as the user answered it.
+  (InboxTodoPlacement.approval, SesoriInboxTodoDone()) => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),
+  (InboxTodoPlacement.approval, SesoriInboxTodoCantDo()) => (tag: loc.sesoriApprovalOutcomeDenied, detail: null),
+  // A bug report closes as sent to Sesori, or not sent with the user's note.
+  (InboxTodoPlacement.bugReport, SesoriInboxTodoDone()) => (tag: loc.sesoriIssueReportOutcomeSent, detail: null),
+  (InboxTodoPlacement.bugReport, SesoriInboxTodoCantDo(:final note)) => (
     tag: loc.sesoriIssueReportOutcomeNotSent,
     detail: _nonBlank(text: note),
   ),
-  SesoriInboxTodoDone(:final note) => (tag: loc.sesoriTodoOutcomeDone, detail: _nonBlank(text: note)),
+  (InboxTodoPlacement.usersWork, SesoriInboxTodoDone(:final note)) => (
+    tag: loc.sesoriTodoOutcomeDone,
+    detail: _nonBlank(text: note),
+  ),
   // The wire's "can't do" is the user's rejection; its note may be empty.
-  SesoriInboxTodoCantDo(:final note) => (tag: loc.sesoriTodoOutcomeRejected, detail: _nonBlank(text: note)),
-  SesoriInboxTodoWithdrawn(:final reason) => (tag: loc.questionPageWithdrawnTitle, detail: _nonBlank(text: reason)),
-  SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+  (InboxTodoPlacement.usersWork, SesoriInboxTodoCantDo(:final note)) => (
+    tag: loc.sesoriTodoOutcomeRejected,
+    detail: _nonBlank(text: note),
+  ),
 };
 
 /// Shows [todo] in a sheet on touch and a dialog under a pointer, with the

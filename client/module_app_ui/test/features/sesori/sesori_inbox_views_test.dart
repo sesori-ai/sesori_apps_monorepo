@@ -1137,6 +1137,25 @@ void main() {
     expect(tester.getTopLeft(find.byKey(const Key("sesori-todo-bug"))).dy, greaterThan(heading));
   });
 
+  testWidgets("a snoozed bug report keeps its chip and filer", (tester) async {
+    final report = _dns.copyWith(
+      kind: _draft,
+      snoozedUntil: DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch,
+    );
+    when(() => cubit.state).thenReturn(
+      loaded(open: [report]).copyWith(expandedSections: const {InboxSettledSection.snoozed}),
+    );
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
+    );
+
+    expect(find.byKey(const Key("sesori-snoozed-dns")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
+    expect(find.text("Filed by SEO"), findsOneWidget);
+    expect(find.text("0 open"), findsOneWidget);
+  });
+
   testWidgets("with only bug reports waiting, nothing waits for the user", (tester) async {
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(kind: _draft)]));
     await pump(

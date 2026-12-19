@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/models/inbox_settled_section.dart";
+import "../../foundation/models/inbox_todo_placement.dart";
 
 part "inbox_state.freezed.dart";
 
@@ -95,7 +96,8 @@ extension InboxLoadedTodos on InboxLoaded {
 
   /// How many pages and To-dos wait for the user, approvals included and
   /// issue reports left out.
-  int get waitingCount => waitingPages.length + openTodos.where((todo) => todo.kind is! SesoriInboxIssueReport).length;
+  int get waitingCount =>
+      waitingPages.length + openTodos.where((todo) => InboxTodoPlacement.of(kind: todo.kind).counts).length;
 
   /// The waiting items the user snoozed, the first back first.
   List<InboxOpenItem> get snoozedItems => [
@@ -106,7 +108,11 @@ extension InboxLoadedTodos on InboxLoaded {
   Iterable<InboxOpenItem> get _waitingItems => [
     for (final page in waitingPages) InboxOpenPage(page: page),
     for (final todo in openTodos)
-      if (todo.kind is! SesoriInboxApproval) InboxOpenTodo(todo: todo),
+      ?switch (InboxTodoPlacement.of(kind: todo.kind)) {
+        // Pinned on top instead.
+        InboxTodoPlacement.approval => null,
+        InboxTodoPlacement.usersWork || InboxTodoPlacement.bugReport => InboxOpenTodo(todo: todo),
+      },
   ];
 }
 
@@ -126,7 +132,10 @@ sealed class const InboxOpenItem() {
   /// Whether it is an agent's bug report for Sesori rather than the user's work.
   bool get isIssueReport => switch (this) {
     InboxOpenPage() => false,
-    InboxOpenTodo(:final todo) => todo.kind is SesoriInboxIssueReport,
+    InboxOpenTodo(:final todo) => switch (InboxTodoPlacement.of(kind: todo.kind)) {
+      InboxTodoPlacement.bugReport => true,
+      InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => false,
+    },
   };
 
   /// When the user last read it, or null while unread.
