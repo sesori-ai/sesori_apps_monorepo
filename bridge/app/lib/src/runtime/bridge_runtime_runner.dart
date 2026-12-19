@@ -36,6 +36,7 @@ import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
+import "../api/home_folder_access_api.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
@@ -65,7 +66,6 @@ import "../foundation/app_onboarding_formatter.dart";
 import "../foundation/control_channel_client.dart";
 import "../foundation/data_directory_hardening.dart";
 import "../foundation/device_type_detector.dart";
-import "../foundation/home_folder_access.dart";
 import "../foundation/log_failure_reporter.dart";
 import "../foundation/process_runner.dart";
 import "../foundation/process_runner_command_executor.dart";
@@ -79,6 +79,7 @@ import "../repositories/app_client_status_repository.dart";
 import "../repositories/app_onboarding_state_repository.dart";
 import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
+import "../repositories/home_folder_access_repository.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_mcp_grant_repository.dart";
@@ -847,7 +848,13 @@ class const BridgeRuntimeRunner._() {
       // startup, so default to "ok" (no degraded warning) on error.
       var filesystemAccessOk = true;
       try {
-        final diagnostics = BridgeDiagnostics(isSupervised: options.isSupervised, homeAccess: HomeFolderAccess());
+        final diagnostics = BridgeDiagnostics(
+          isSupervised: options.isSupervised,
+          homeAccess: HomeFolderAccessRepository(
+            platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+            api: const HomeFolderAccessApi(),
+          ),
+        );
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();
         await diagnostics.checkGitAvailable();
       } on Object catch (error, stackTrace) {

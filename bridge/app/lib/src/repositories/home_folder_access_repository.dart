@@ -1,0 +1,41 @@
+import "dart:io";
+
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+
+import "../api/home_folder_access_api.dart";
+
+/// Whether a walk of the user's home folder can read every folder in it
+/// without the system asking first.
+///
+/// macOS gates Desktop, Documents, Downloads and iCloud Drive behind one
+/// privacy prompt per folder, raised for the app that started the bridge (the
+/// Sesori app, or the terminal running it), and the prompt holds the reading
+/// process until answered. Only Full Disk Access lifts every gate, and it can
+/// be checked without a prompt through [HomeFolderAccessApi]. Linux and
+/// Windows have no such gate.
+class HomeFolderAccessRepository({required final PlatformOs _platform, required final HomeFolderAccessApi _api}) {
+  static const _ePerm = 1;
+  static const _eAcces = 13;
+
+  /// True when nothing in the home folder is gated: always on Linux and
+  /// Windows, and on macOS only with Full Disk Access. Never raises a prompt.
+  Future<bool> isOpen() async {
+    switch (_platform) {
+      case PlatformOs.linux || PlatformOs.windows:
+        return true;
+      case PlatformOs.macos:
+        try {
+          await _api.openPrivacyDatabase();
+          return true;
+        } on FileSystemException catch (error, stackTrace) {
+          final code = error.osError?.errorCode;
+          // A refusal is the expected answer without Full Disk Access.
+          if (code != _ePerm && code != _eAcces) {
+            Log.w("Could not tell whether Full Disk Access is granted", error, stackTrace);
+          }
+          return false;
+        }
+    }
+  }
+}

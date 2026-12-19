@@ -2,13 +2,13 @@ import "dart:io";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "../foundation/home_folder_access.dart";
+import "../repositories/home_folder_access_repository.dart";
 
 /// Startup diagnostics for the bridge.
 ///
 /// Runs checks that help surface configuration or permission issues early,
 /// before the user encounters them at runtime.
-class BridgeDiagnostics({required final bool _isSupervised, required final HomeFolderAccess _homeAccess}) {
+class BridgeDiagnostics({required final bool _isSupervised, required final HomeFolderAccessRepository _homeAccess}) {
   Future<bool> checkGitAvailable() async {
     try {
       final result = await Process.run("git", ["--version"]);

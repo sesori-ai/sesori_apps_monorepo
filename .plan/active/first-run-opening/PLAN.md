@@ -291,7 +291,7 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    process until answered; only Full Disk Access lifts every gate, and it can
    be checked without a prompt by opening the system TCC database. Linux and
    Windows have no gate.
-   - Bridge: `HomeFolderAccess` (`bridge/app/lib/src/foundation/`) is that
+   - Bridge: `HomeFolderAccessRepository` over `HomeFolderAccessApi` is that
      silent check (always open off macOS). `SesoriSetupService` checks it when
      it starts a profile's orchestrator: open keeps the home scan as built;
      gated makes the found line take the folders from `list_outside_sessions`

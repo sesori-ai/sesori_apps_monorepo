@@ -42,6 +42,7 @@ import "api/disk_space_api.dart";
 import "api/drive_roots_api.dart";
 import "api/filesystem_api.dart";
 import "api/git_cli_api.dart";
+import "api/home_folder_access_api.dart";
 import "api/os_secret_storage_api.dart";
 import "api/sesori_server_api.dart";
 import "api/shell_command_api.dart";
@@ -52,7 +53,6 @@ import "auth/token_refresh_exception.dart";
 import "auth/token_refresher.dart";
 import "control/control_status_notifier.dart";
 import "foundation/filesystem_permission_validator.dart";
-import "foundation/home_folder_access.dart";
 import "foundation/key_exchange.dart";
 import "foundation/local_time_zone.dart";
 import "foundation/process_runner.dart";
@@ -116,6 +116,7 @@ import "repositories/form_repository.dart";
 import "repositories/harness_account_repository.dart";
 import "repositories/harness_handoff_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/home_folder_access_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
@@ -1254,7 +1255,10 @@ class Orchestrator({
       accounts: harnessAccountService,
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
-      homeAccess: HomeFolderAccess(),
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+        api: const HomeFolderAccessApi(),
+      ),
     );
     final sesoriMessageHolds = SesoriMessageHoldTracker();
     final sesoriMessageService = SesoriMessageService(

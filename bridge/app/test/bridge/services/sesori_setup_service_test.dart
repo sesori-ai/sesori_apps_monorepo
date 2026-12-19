@@ -10,8 +10,9 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
-import "package:sesori_bridge/src/foundation/home_folder_access.dart";
+import "package:sesori_bridge/src/api/home_folder_access_api.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -38,6 +39,7 @@ import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show PluginSessionHistoryStore, PluginSetupAuthenticationRequired;
 import "package:sesori_shared/sesori_shared.dart";
@@ -123,12 +125,9 @@ void main() {
       legacyTasks: legacyTasks,
       work: work,
       // macOS, where the probe answers as [fullDiskAccess] says.
-      homeAccess: HomeFolderAccess.forTesting(
-        isMacOS: true,
-        open: ({required path}) async {
-          if (!fullDiskAccess)
-            throw FileSystemException("Cannot open", path, const OSError("Operation not permitted", 1));
-        },
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.macos,
+        api: _PrivacyDatabase(granted: () => fullDiskAccess),
       ),
     );
   });
@@ -1048,4 +1047,12 @@ class _LegacyTasks({required final _Notices _notices}) implements LegacyTaskAdop
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The privacy database, readable only while [granted] says so.
+class _PrivacyDatabase({required final bool Function() _granted}) implements HomeFolderAccessApi {
+  @override
+  Future<void> openPrivacyDatabase() async {
+    if (!_granted()) throw const FileSystemException("Cannot open", "TCC.db", OSError("Operation not permitted", 1));
+  }
 }

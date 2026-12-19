@@ -4,7 +4,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../foundation/home_folder_access.dart";
+import "../repositories/home_folder_access_repository.dart";
 import "../repositories/mappers/harness_start_blocker_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -63,7 +63,7 @@ class SesoriSetupService({
   required final HarnessAccountService _accounts,
   required final LegacyTaskAdoptionService _legacyTasks,
   required final WorkListRepository _work,
-  required final HomeFolderAccess _homeAccess,
+  required final HomeFolderAccessRepository _homeAccess,
 }) {
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "

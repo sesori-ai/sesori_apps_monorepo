@@ -15,8 +15,8 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/api/home_folder_access_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
-import "package:sesori_bridge/src/foundation/home_folder_access.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
@@ -24,6 +24,7 @@ import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_handoff_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -87,6 +88,7 @@ import "package:sesori_bridge/src/services/session_send_rejected_exception.dart"
 import "package:sesori_bridge/src/services/session_send_service.dart";
 import "package:sesori_bridge/src/services/wake_up_adoption_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         PluginActiveSession,
@@ -365,7 +367,7 @@ void main() {
         accounts: harnessAccounts,
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
-        homeAccess: HomeFolderAccess.forTesting(isMacOS: false, open: _neverOpened),
+        homeAccess: HomeFolderAccessRepository(platform: PlatformOs.linux, api: const HomeFolderAccessApi()),
       ),
       sessionCreation: creation,
       sessions: sessions,
@@ -4482,5 +4484,3 @@ class _UnusedAgentWorktreeService() implements AgentWorktreeService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
-
-Future<void> _neverOpened({required String path}) => throw StateError("Only macOS probes Full Disk Access");
