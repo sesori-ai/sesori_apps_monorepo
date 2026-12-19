@@ -294,16 +294,18 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    - Bridge: `HomeFolderAccessRepository` over `HomeFolderAccessApi` is that
      silent check (always open off macOS). `SesoriSetupService` checks it when
      it starts a profile's orchestrator: open keeps the home scan as built;
-     gated makes the found line take the folders from `list_outside_sessions`
-     (the sessions the AI tools keep), read git state only outside the gated
-     folders, and never mention access. `BridgeDiagnostics` uses the same
+     gated has the bridge list the folders itself (`OutsideSessionService.recentFolders`,
+     paths only, never titles, which can hold a past prompt), with git state
+     only where `KnownProjectFolderRepository` resolves a folder, links
+     followed, outside the gated folders and off removable or network
+     volumes; Sesori looks nowhere else and never mentions access. `BridgeDiagnostics` uses the same
      check instead of listing Desktop, Documents and Downloads at startup,
      which raised those prompts with no context.
    - Desktop: on macOS, while Full Disk Access is missing and not put away,
      the picker (`SesoriFirstRunView.fileAccess`) shows one line under the
      choices with Open System Settings and Not now, through the existing
-     `FileAccessCubit`; the docked Full Disk Access card stays away on the
-     first run. The phone has no ask, since access is given on the computer.
+     `FileAccessCubit`, only when the first run is confirmed to be this Mac's
+     own bridge; the docked Full Disk Access card stays away on the first run. The phone has no ask, since access is given on the computer.
    - The line's wording waits on the user's pick on a review page; the PR
      ships the recommended one, swappable in `sesoriFirstRunFileAccess`.
    No wire change. Tests: the probe, the guidance per case, the picker's ask
