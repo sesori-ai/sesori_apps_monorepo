@@ -101,6 +101,21 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isTrue);
     });
 
+    testWidgets("stops sweeping while the window is unfocused, and sweeps again once focused", (tester) async {
+      await pumpVisible(tester, skeleton());
+      expect(tester.hasRunningAnimations, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
     testWidgets("a shimmer first built while the app is hidden sweeps once the app comes back", (tester) async {
       final shown = ValueNotifier<bool>(false);
       addTearDown(shown.dispose);

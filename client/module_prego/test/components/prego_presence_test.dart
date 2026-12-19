@@ -41,6 +41,21 @@ void main() {
     expect(ring, findsOneWidget);
   }
 
+  /// Every pixel of the ring, glow included.
+  Future<List<int>> ringPixels(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.descendant(of: find.byType(PregoPresence), matching: find.byType(RepaintBoundary)),
+    );
+    final bytes = await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      image.dispose();
+      return data;
+    });
+    if (bytes == null) throw StateError("no pixels");
+    return bytes.buffer.asUint8List();
+  }
+
   testWidgets("holds its size before the shader is ready, then paints the ring in both themes", (tester) async {
     for (final system in [PregoDesignSystem.dark, PregoDesignSystem.light]) {
       await tester.pumpWidget(host(phase: .resting, designSystem: system));
@@ -110,6 +125,175 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.hasRunningAnimations, isTrue);
     expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("holds still while the window is unfocused, and moves again once focused", (tester) async {
+    await tester.pumpWidget(host(phase: .waiting));
+    await pumpUntilPainted(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    // An unfocused desktop window (or a phone under control centre) is inactive.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("losing focus freezes the frame it was on, and focus picks up from it", (tester) async {
+    await tester.pumpWidget(host(phase: .resting));
+    await pumpUntilPainted(tester);
+    // Well past the ignite, and away from the reduced-motion pose.
+    await tester.pump(const Duration(seconds: 3));
+    final moving = await ringPixels(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(await ringPixels(tester), moving);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(await ringPixels(tester), moving);
+  });
+
+  group("a transition cut off by losing focus", () {
+    /// Builds a fresh ring as run [run], once the shader is loaded, and lets its
+    /// tickers take their first frame.
+    Future<void> showRing(
+      WidgetTester tester, {
+      required int run,
+      required PregoPresencePhase phase,
+      bool speaking = false,
+    }) async {
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: ValueKey(run),
+          child: host(phase: phase, speaking: speaking),
+        ),
+      );
+      await pumpUntilPainted(tester);
+      await tester.pump();
+    }
+
+    /// Holds the window unfocused for a second, checking the frame never moves:
+    /// not on blur, not while unfocused, and not on the first frame back.
+    Future<void> unfocusForASecond(WidgetTester tester) async {
+      final cut = await ringPixels(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(await ringPixels(tester), cut);
+      await tester.pump(const Duration(seconds: 1));
+      expect(await ringPixels(tester), cut);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(await ringPixels(tester), cut);
+    }
+
+    testWidgets("ignition holds its frame, then plays its remaining 1.1 s", (tester) async {
+      // Straight through: 800 ms into the 1,400 ms ignite.
+      await showRing(tester, run: 0, phase: .resting);
+      await tester.pump(const Duration(milliseconds: 800));
+      final straight = await ringPixels(tester);
+
+      // Cut off 300 ms in, then 500 ms more once focused.
+      await showRing(tester, run: 1, phase: .resting);
+      await tester.pump(const Duration(milliseconds: 300));
+      await unfocusForASecond(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(await ringPixels(tester), straight);
+    });
+
+    /// Runs [change] on a lit ring and cuts it off 300 ms in. Checks the ring
+    /// carries on from the held frame rather than landing on [settled], a ring
+    /// that never had the transition, and reaches it in [settle].
+    Future<void> expectResumes(
+      WidgetTester tester, {
+      required Future<void> Function() change,
+      required Future<void> Function() settled,
+      required Duration settle,
+    }) async {
+      // The settled pose at the same comet time the cut-off ring will reach.
+      await settled();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 316));
+      final earlyEnd = await ringPixels(tester);
+      await tester.pump(settle);
+      final lateEnd = await ringPixels(tester);
+
+      await change();
+      await tester.pump(const Duration(milliseconds: 300));
+      await unfocusForASecond(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(await ringPixels(tester), isNot(earlyEnd), reason: "focus came back to a transition already over");
+      await tester.pump(settle);
+      expect(await ringPixels(tester), lateEnd);
+    }
+
+    testWidgets("an arrival holds its frame, then plays on from it", (tester) async {
+      await expectResumes(
+        tester,
+        settled: () => showRing(tester, run: 0, phase: .arrived),
+        change: () async {
+          await showRing(tester, run: 1, phase: .resting);
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: const ValueKey(1),
+              child: host(phase: .arrived),
+            ),
+          );
+          await tester.pump();
+        },
+        settle: PregoPresence.speakingEaseOut * 2,
+      );
+    });
+
+    testWidgets("speaking holds its frame, then eases on from it", (tester) async {
+      await expectResumes(
+        tester,
+        settled: () => showRing(tester, run: 0, phase: .resting, speaking: true),
+        change: () async {
+          await showRing(tester, run: 1, phase: .resting);
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: const ValueKey(1),
+              child: host(phase: .resting, speaking: true),
+            ),
+          );
+          await tester.pump();
+        },
+        settle: PregoPresence.speakingEaseIn,
+      );
+    });
+
+    testWidgets("a hidden app still finishes the ignition at once", (tester) async {
+      await showRing(tester, run: 0, phase: .resting);
+      await tester.pump(const Duration(milliseconds: 300));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      final resumed = await ringPixels(tester);
+
+      // A ring built while hidden skips the ignition: lit, at the same comet time.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: const ValueKey(1),
+          child: host(phase: .resting),
+        ),
+      );
+      await pumpUntilPainted(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(resumed, await ringPixels(tester));
+    });
   });
 
   testWidgets("stops while scrolled out of view, and moves again when scrolled back", (tester) async {

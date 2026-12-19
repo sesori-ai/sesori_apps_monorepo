@@ -1,3 +1,4 @@
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -126,6 +127,70 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.hasRunningAnimations, isTrue);
     expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("holds still while the window is unfocused, and drifts again once focused", (tester) async {
+    await tester.pumpWidget(host());
+    await pumpUntilPainted(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets("a flare cut off by losing focus holds its frame, then plays on from it", (tester) async {
+    Future<List<int>> pixels() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey("halo")));
+      final bytes = await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 0.25);
+        final data = await image.toByteData();
+        image.dispose();
+        return data;
+      });
+      if (bytes == null) throw StateError("no pixels");
+      return bytes.buffer.asUint8List();
+    }
+
+    Future<void> arrive({required int run}) async {
+      Widget field({required bool arrived}) => KeyedSubtree(
+        key: ValueKey(run),
+        child: RepaintBoundary(
+          key: const ValueKey("halo"),
+          child: host(arrived: arrived),
+        ),
+      );
+      await tester.pumpWidget(field(arrived: false));
+      await pumpUntilPainted(tester);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpWidget(field(arrived: true));
+      await tester.pump();
+    }
+
+    // Straight through: 800 ms into the 1,400 ms flare.
+    await arrive(run: 0);
+    await tester.pump(const Duration(milliseconds: 800));
+    final straight = await pixels();
+
+    // Cut off 300 ms in, held still while unfocused, then 500 ms more.
+    await arrive(run: 1);
+    await tester.pump(const Duration(milliseconds: 300));
+    final cut = await pixels();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 1));
+    expect(await pixels(), cut);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(await pixels(), cut);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await pixels(), straight);
   });
 
   testWidgets("is decorative: a screen reader finds nothing in it", (tester) async {

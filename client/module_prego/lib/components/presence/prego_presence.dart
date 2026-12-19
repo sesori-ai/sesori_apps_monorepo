@@ -183,13 +183,34 @@ class _PregoPresenceState()
       _timeAtStart = _time.value;
       _clock.start();
     }
+    // Carry on any transition that losing focus held part-way.
     if (_ignite.value < 1 && !_ignite.isAnimating) _ignite.forward();
+    if (_listen.value != _listenTarget && !_listen.isAnimating) {
+      _animatePhase(controller: _listen, target: _listenTarget);
+    }
+    if (_arrive.value != _arriveTarget && !_arrive.isAnimating) {
+      _animatePhase(controller: _arrive, target: _arriveTarget);
+    }
+    if (_arrival.value < 1 && !_arrival.isAnimating) _arrival.forward();
+    if (_voice.value != _voiceTarget && !_voice.isAnimating) _animateVoice();
   }
 
   @override
   void stopMotion() {
     _clock.stop();
-    _time.value = _stillTime;
+    // Reduced motion holds the designed pose. Any other pause (an unfocused
+    // window, a scroll out of view) freezes where the comet is, so the ring
+    // doesn't jump when the window loses focus and resumes from the same frame.
+    if (prefersReducedMotion(context)) _time.value = _stillTime;
+    if (motionPausedForFocus) {
+      // Still on screen: hold every transition on its frame for startMotion.
+      for (final controller in [_ignite, _listen, _arrive, _arrival, _voice]) {
+        controller.stop();
+      }
+      // A ring first built unfocused has no entrance to hold; show it lit.
+      if (_ignite.value == 0) _ignite.value = 1;
+      return;
+    }
     _ignite.value = 1;
     _listen.value = _listenTarget;
     _arrive.value = _arriveTarget;
@@ -204,11 +225,7 @@ class _PregoPresenceState()
       // Out of view or under reduced motion it settles at once, drawing no
       // frames for a change no one sees move.
       if (motionAllowed) {
-        _voice.animateTo(
-          _voiceTarget,
-          duration: widget.speaking ? PregoPresence.speakingEaseIn : PregoPresence.speakingEaseOut,
-          curve: PregoMotion.standardCurve,
-        );
+        _animateVoice();
       } else {
         _voice.value = _voiceTarget;
       }
@@ -219,9 +236,24 @@ class _PregoPresenceState()
       _arrive.value = _arriveTarget;
       return;
     }
-    _listen.animateTo(_listenTarget, curve: PregoMotion.emphasizedCurve);
-    _arrive.animateTo(_arriveTarget, curve: PregoMotion.emphasizedCurve);
+    _animatePhase(controller: _listen, target: _listenTarget);
+    _animatePhase(controller: _arrive, target: _arriveTarget);
     if (widget.phase == .arrived) _arrival.forward(from: 0);
+  }
+
+  void _animatePhase({required AnimationController controller, required double target}) {
+    controller.animateTo(target, curve: PregoMotion.emphasizedCurve);
+  }
+
+  /// Eases the voice towards its target, over the share of the full ease that
+  /// is left, so a voice resumed part-way keeps its pace.
+  void _animateVoice() {
+    final full = widget.speaking ? PregoPresence.speakingEaseIn : PregoPresence.speakingEaseOut;
+    _voice.animateTo(
+      _voiceTarget,
+      duration: full * (_voiceTarget - _voice.value).abs(),
+      curve: PregoMotion.standardCurve,
+    );
   }
 
   @override

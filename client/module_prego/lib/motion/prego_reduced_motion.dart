@@ -50,13 +50,27 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
   /// to be, which is rarely the frame a component wants to rest on.
   void stopMotion();
 
-  /// Whether the animation should be running right now. A hidden, paused or
-  /// detached app shows nothing, so nothing animates until it comes back.
-  bool get motionAllowed => motionEnabled && _appIsVisible && !prefersReducedMotion(context);
+  /// Whether the animation should be running right now. Motion runs only while
+  /// the app is in the foreground with focus. A hidden, paused or detached app
+  /// shows nothing. An inactive one is still on screen, most often an unfocused
+  /// desktop window, but ambient motion there costs battery for a window the
+  /// user isn't working in, so it holds still until focus comes back.
+  bool get motionAllowed => motionEnabled && _appIsFocused && !prefersReducedMotion(context);
 
-  bool get _appIsVisible => switch (WidgetsBinding.instance.lifecycleState) {
-    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
-    AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => false,
+  /// Whether motion is stopped only because the window lost focus. The app is
+  /// still on screen then, so a transition cut off mid-way should hold its
+  /// current frame and carry on from it in [startMotion], not jump to its end.
+  bool get motionPausedForFocus =>
+      motionEnabled &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive &&
+      !prefersReducedMotion(context);
+
+  bool get _appIsFocused => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed => true,
+    AppLifecycleState.inactive ||
+    AppLifecycleState.hidden ||
+    AppLifecycleState.paused ||
+    AppLifecycleState.detached => false,
   };
 
   /// Start or stop the animation to match [motionAllowed].
@@ -92,7 +106,7 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // Like reduced motion, visibility can change the painted frame, not just the ticker.
+    // Like reduced motion, focus and visibility can change the painted frame, not just the ticker.
     setState(() {});
     syncMotion();
   }
