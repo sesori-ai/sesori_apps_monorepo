@@ -326,6 +326,44 @@ void main() {
       expect(_userText(second, 0), "second");
     });
 
+    // The step 7 sandbox: a resumed process records the model its first
+    // reply names; a prompt that names none keeps it.
+    test("a prompt with no model steers into a resumed session's turn without switching its model", () async {
+      unawaited(harness.enqueue("first"));
+      final first = await harness.firstProcess;
+      await waitForFrame(first, "user");
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(first, "interrupt");
+      first.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      await abort;
+      await harness.waitForIdle();
+
+      unawaited(harness.enqueue("second"));
+      final second = await harness.processAt(1);
+      await waitForFrame(second, "user");
+      expect(harness.specs.last.launch, isA<ClaudeResumedSession>());
+      second.emit({
+        "type": "assistant",
+        "session_id": testSessionId,
+        "message": {
+          "id": "msg-resumed",
+          "model": "claude-opus-4-7",
+          "content": [
+            {"type": "text", "text": "Working"},
+          ],
+        },
+      });
+      await pump();
+
+      unawaited(harness.enqueue("notice", isSynthetic: true));
+      await _waitForUserFrames(second, 2);
+
+      expect(_userFrames(second)[1]["priority"], "next");
+      expect(_controlSubtypes(second), isNot(contains("set_model")));
+      second.emit(_result());
+      await harness.waitForIdle();
+    });
+
     test("abort tears down the process when interrupt fails", () async {
       await harness.dispose();
       harness = _ServiceHarness(failInterrupt: true);
