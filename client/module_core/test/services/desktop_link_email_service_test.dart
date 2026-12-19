@@ -81,9 +81,14 @@ void main() {
   }
 
   test("an unexpected answer is reported as a handled failure and logs no event", () async {
-    final error = ApiError.nonSuccessCode(errorCode: 500, rawErrorString: '{"error":"internal_server_error"}');
+    const answer = DesktopLinkEmailUnexpectedAnswer(
+      kind: DesktopLinkEmailUnexpectedKind.refusal,
+      status: 500,
+      serverError: null,
+      thrownType: null,
+    );
     when(repository.send).thenAnswer(
-      (_) async => DesktopLinkEmailUnexpected(error: error, stackTrace: StackTrace.empty),
+      (_) async => const DesktopLinkEmailUnexpected(answer: answer, stackTrace: StackTrace.empty),
     );
 
     final result = await service.send();
@@ -91,7 +96,7 @@ void main() {
     expect(result, isA<DesktopLinkEmailUnexpected>());
     verify(
       () => failureReporter.recordFailure(
-        error: error,
+        error: answer,
         stackTrace: StackTrace.empty,
         uniqueIdentifier: "desktop_link_email:unexpected",
         fatal: false,
@@ -101,4 +106,69 @@ void main() {
     ).called(1);
     verifyNoEventLogged();
   });
+
+  group("privacy", () {
+    const address = "ada@example.com";
+    late _MockDesktopLinkEmailApi api;
+    late _RecordingLogSink logs;
+    late List<Object?> reported;
+
+    setUp(() {
+      reported = [];
+      when(
+        () => failureReporter.recordFailure(
+          error: any(named: "error"),
+          stackTrace: any(named: "stackTrace"),
+          uniqueIdentifier: any(named: "uniqueIdentifier"),
+          fatal: any(named: "fatal"),
+          reason: any(named: "reason"),
+          information: any(named: "information"),
+        ),
+      ).thenAnswer((invocation) async => reported.addAll(invocation.namedArguments.values));
+      api = _MockDesktopLinkEmailApi();
+      logs = _RecordingLogSink();
+      setLogSink(sink: logs);
+      addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+      service = DesktopLinkEmailService(
+        repository: DesktopLinkEmailRepository(api: api),
+        productAnalyticsService: analytics,
+        failureReporter: failureReporter,
+      );
+    });
+
+    // A recognized 502 is a known refusal, so it is logged but not reported.
+    for (final (status, body, isReported) in [
+      (503, '{"error":"service_unavailable","email":"$address"}', true),
+      (502, '{"error":"bad_gateway","email":"$address"}', false),
+      (500, "not json, mentions $address", true),
+    ]) {
+      test("a $status whose body holds an address never logs or reports it", () async {
+        when(api.send).thenAnswer(
+          (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: status, rawErrorString: body)),
+        );
+
+        await service.send();
+
+        expect(reported, isReported ? isNotEmpty : isEmpty);
+        expect(reported.map((value) => value.toString()), everyElement(isNot(contains(address))));
+        expect(logs.records, isNotEmpty);
+        for (final record in logs.records) {
+          expect(record.message, isNot(contains(address)));
+          expect(record.diagnosticError ?? "", isNot(contains(address)));
+        }
+      });
+    }
+  });
+}
+
+class _MockDesktopLinkEmailApi() extends Mock implements DesktopLinkEmailApi;
+
+class _RecordingLogSink() implements LogSink {
+  final List<LogRecord> records = [];
+
+  @override
+  void write({required LogRecord record}) => records.add(record);
+
+  @override
+  Future<void> flush() async {}
 }

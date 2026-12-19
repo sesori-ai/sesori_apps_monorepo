@@ -24,8 +24,8 @@ class DesktopLinkEmailService({
     switch (result) {
       case DesktopLinkEmailSent():
         _reportEmailed();
-      case DesktopLinkEmailUnexpected(:final error, :final stackTrace):
-        _reportUnexpected(error: error, stackTrace: stackTrace);
+      case DesktopLinkEmailUnexpected(:final answer, :final stackTrace):
+        _reportUnexpected(answer: answer, stackTrace: stackTrace);
       case DesktopLinkEmailNotSent():
         break;
     }
@@ -44,12 +44,14 @@ class DesktopLinkEmailService({
     );
   }
 
-  void _reportUnexpected({required Object error, required StackTrace stackTrace}) {
-    loge("Unexpected answer to emailing the desktop link", error, stackTrace);
+  /// [answer] carries no response body or address, so it is safe to log and
+  /// report as is.
+  void _reportUnexpected({required DesktopLinkEmailUnexpectedAnswer answer, required StackTrace stackTrace}) {
+    loge("Unexpected answer to emailing the desktop link", answer, stackTrace);
     unawaited(
       _failureReporter
           .recordFailure(
-            error: error,
+            error: answer,
             stackTrace: stackTrace,
             uniqueIdentifier: "desktop_link_email:unexpected",
             fatal: false,

@@ -13,20 +13,18 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../helpers/test_helpers.dart";
 
-class _MockDesktopLinkEmailApi() extends Mock implements DesktopLinkEmailApi;
-
-/// The connect screen's "Email me the link", through the real repository,
-/// service and cubit against a fake auth server API: each server answer shows
-/// as the user would see it.
+/// The connect screen's "Email me the link", through the real api,
+/// repository, service and cubit against a fake authenticated HTTP client:
+/// each server answer shows as the user would see it.
 void main() {
-  late _MockDesktopLinkEmailApi api;
+  late MockAuthenticatedHttpApiClient client;
   late MockProductAnalyticsService analytics;
   late MockFailureReporter failureReporter;
 
   setUpAll(registerAllFallbackValues);
 
   setUp(() {
-    api = _MockDesktopLinkEmailApi();
+    client = MockAuthenticatedHttpApiClient();
     analytics = MockProductAnalyticsService();
     stubProductAnalyticsService(service: analytics);
     failureReporter = MockFailureReporter();
@@ -42,7 +40,7 @@ void main() {
     ).thenAnswer((_) async {});
     getIt.registerSingleton<DesktopLinkEmailService>(
       DesktopLinkEmailService(
-        repository: DesktopLinkEmailRepository(api: api),
+        repository: DesktopLinkEmailRepository(api: DesktopLinkEmailApi(client: client)),
         productAnalyticsService: analytics,
         failureReporter: failureReporter,
       ),
@@ -51,7 +49,36 @@ void main() {
 
   tearDown(getIt.reset);
 
-  void answer(ApiResponse<DesktopLinkEmailApiResponse> response) => when(api.send).thenAnswer((_) async => response);
+  When<Future<ApiResponse<DesktopLinkEmailApiResponse>>> whenPost() => when(
+    () => client.post<DesktopLinkEmailApiResponse>(
+      any(),
+      fromJson: any(named: "fromJson"),
+      headers: any(named: "headers"),
+      body: any(named: "body"),
+      contentType: any(named: "contentType"),
+      logBody: any(named: "logBody"),
+    ),
+  );
+
+  void verifyPosted({required int times}) => verify(
+    () => client.post<DesktopLinkEmailApiResponse>(
+      any(),
+      fromJson: any(named: "fromJson"),
+      headers: any(named: "headers"),
+      body: any(named: "body"),
+      contentType: any(named: "contentType"),
+      logBody: any(named: "logBody"),
+    ),
+  ).called(times);
+
+  /// A 2xx whose decoded body is [json]; null is an empty body, which the
+  /// shared client hands to the parser outside its parse guard.
+  void succeed({required Object? json}) => whenPost().thenAnswer((invocation) async {
+    final fromJson = invocation.namedArguments[#fromJson] as DesktopLinkEmailApiResponse Function(dynamic);
+    return ApiResponse.success(fromJson(json));
+  });
+
+  void answer(ApiResponse<DesktopLinkEmailApiResponse> response) => whenPost().thenAnswer((_) async => response);
 
   void refuse({required int status, required String body}) =>
       answer(ApiResponse.error(ApiError.nonSuccessCode(errorCode: status, rawErrorString: body)));
@@ -97,7 +124,7 @@ void main() {
 
   testWidgets("while sending the button waits and a second tap sends nothing more", (tester) async {
     final pending = Completer<ApiResponse<DesktopLinkEmailApiResponse>>();
-    when(api.send).thenAnswer((_) => pending.future);
+    whenPost().thenAnswer((_) => pending.future);
     await pumpAction(tester);
 
     await tester.tap(find.byType(PregoButtonsSolid));
@@ -109,11 +136,11 @@ void main() {
     pending.complete(ApiResponse.success(const DesktopLinkEmailApiResponse(email: "ada@example.com")));
     await tester.pumpAndSettle();
     expect(isLoading(tester), isFalse);
-    verify(api.send).called(1);
+    verifyPosted(times: 1);
   });
 
   testWidgets("a sent email names the address and logs desktop_link_emailed", (tester) async {
-    answer(ApiResponse.success(const DesktopLinkEmailApiResponse(email: "ada@example.com")));
+    succeed(json: {"email": "ada@example.com"});
     await pumpAction(tester);
 
     await tapEmail(tester);
@@ -205,10 +232,61 @@ void main() {
     await tapEmail(tester);
     expect(find.text("Couldn't send the email"), findsOneWidget);
 
-    answer(ApiResponse.success(const DesktopLinkEmailApiResponse(email: "ada@example.com")));
+    succeed(json: {"email": "ada@example.com"});
     await tapEmail(tester);
 
     expect(find.text("Couldn't send the email"), findsNothing);
     expect(find.text("Email sent"), findsOneWidget);
+  });
+
+  void verifyUnexpectedReported() => verify(
+    () => failureReporter.recordFailure(
+      error: any(named: "error"),
+      stackTrace: any(named: "stackTrace"),
+      uniqueIdentifier: "desktop_link_email:unexpected",
+      fatal: false,
+      reason: any(named: "reason"),
+      information: any(named: "information"),
+    ),
+  ).called(1);
+
+  void verifyNoEventLogged() => verifyNever(
+    () => analytics.logEvent(
+      event: any(named: "event"),
+      occurredAtUtc: any(named: "occurredAtUtc"),
+    ),
+  );
+
+  // The shared client hands an empty 200 and an empty 204 alike to the parser.
+  for (final status in [200, 204]) {
+    testWidgets("an empty $status ends the wait, says it couldn't send and a retry works", (tester) async {
+      succeed(json: null);
+      await pumpAction(tester);
+
+      await tapEmail(tester);
+
+      expect(isLoading(tester), isFalse);
+      expect(find.text("Couldn't send the email"), findsOneWidget);
+      verifyUnexpectedReported();
+      verifyNoEventLogged();
+
+      succeed(json: {"email": "ada@example.com"});
+      await tapEmail(tester);
+
+      expect(find.text("Email sent"), findsOneWidget);
+      verifyPosted(times: 2);
+    });
+  }
+
+  testWidgets("a success with a blank address is not a sent email", (tester) async {
+    succeed(json: {"email": " "});
+    await pumpAction(tester);
+
+    await tapEmail(tester);
+
+    expect(find.text("Email sent"), findsNothing);
+    expect(find.text("Couldn't send the email"), findsOneWidget);
+    verifyUnexpectedReported();
+    verifyNoEventLogged();
   });
 }

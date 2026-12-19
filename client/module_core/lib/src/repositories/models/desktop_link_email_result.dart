@@ -11,7 +11,7 @@ final class const DesktopLinkEmailNotSent({required final DesktopLinkEmailNotSen
 /// An answer this client does not know: a failure to report, not a reason to
 /// show.
 final class const DesktopLinkEmailUnexpected({
-  required final Object error,
+  required final DesktopLinkEmailUnexpectedAnswer answer,
   required final StackTrace stackTrace,
 }) extends DesktopLinkEmailResult;
 
@@ -24,4 +24,44 @@ enum DesktopLinkEmailNotSentReason() {
 
   /// The email provider or the network failed; trying again may work.
   sendFailed,
+}
+
+/// An unknown answer, described without the response body or the address,
+/// so it is safe to log and report.
+final class const DesktopLinkEmailUnexpectedAnswer({
+  required final DesktopLinkEmailUnexpectedKind kind,
+
+  /// The HTTP status of a refusal; null for other kinds.
+  required final int? status,
+
+  /// The refusal's error when this client knows it; null otherwise.
+  required final String? serverError,
+
+  /// The type of a thrown error; null when nothing was thrown.
+  required final String? thrownType,
+}) implements Exception {
+  @override
+  String toString() =>
+      "DesktopLinkEmailUnexpectedAnswer(kind: ${kind.name}, status: $status, serverError: $serverError, "
+      "thrownType: $thrownType)";
+}
+
+enum DesktopLinkEmailUnexpectedKind() {
+  /// A refusal whose status and error together are not a known one.
+  refusal,
+
+  /// A success without an address.
+  blankEmail,
+
+  /// A body that could not be read, or no body.
+  unreadableResponse,
+
+  /// The sign-in could not be refreshed.
+  notAuthenticated,
+
+  /// The HTTP client failed without a cause.
+  generic,
+
+  /// The request threw.
+  thrown,
 }

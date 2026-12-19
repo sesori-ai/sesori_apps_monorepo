@@ -252,7 +252,9 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   without `email` failing to restore the session.
 - "Email me the link" swallowing a tap (no answer after sending, or a second send while one is under way),
   naming an address other than the one the server returned, showing a refusal as sent, or logging
-  `desktop_link_emailed` for a send that did not go out.
+  `desktop_link_emailed` for a send that did not go out; an empty success body leaving the button spinning, or
+  one with a blank address showing as sent; or the address or a response body reaching the logs or failure
+  reporting (unknown answers are described by status and known error name only).
 - Deleting the bridge id file and restarting the bridge adding a second entry
   for the same computer, or a registration body carrying the raw machine id.
 - One tap on Log out signing the user out without the confirmation.
