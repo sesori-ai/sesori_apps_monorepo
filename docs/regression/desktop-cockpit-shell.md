@@ -123,7 +123,7 @@ home's states and first run in
   app has not reached it, the chat's shimmer rows stay, and after 10 s "Still starting this computer's bridge…" fades
   in centred over them. Bodies cross-fade over 220 ms, also under reduced motion; the body leaving takes no
   clicks, focus or announcements. On macOS Sesori's page docks the optional file-access card (Open System Settings, Not
-  now for this run); Settings › Bridge keeps the permission row. On the first run the picker asks in its own line
+  now for this run); Settings › Bridge keeps the permission row. On this Mac's own first run the picker asks in its own line
   instead (wording pending the user's pick) and the docked card stays away; Not now there hides both for the run
   ([sesori-home-and-first-run.md](sesori-home-and-first-run.md)).
 - On every other page the bridge recovery card docks under the page, never over it, so it never covers the composer:
