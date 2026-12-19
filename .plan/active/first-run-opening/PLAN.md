@@ -43,7 +43,10 @@ never merge it. The smoother speaking motion and the no-AI state mocks are on
   a second, ±15 %) while the line streams, and settles over 0.7 s after it. The
   wave keeps only the two broad lobes at half the depth and turns 2.5 times
   slower, and the glow lifts about half as much. Its PR shows a before/after
-  clip.
+  clip. These values are the proposal on branch
+  `proposal/first-run-no-ai-state` and only a starting point: step 2 waits for
+  the user's answer on question page `question-page-c01d6fb7e27da51eeeaab882fe41f67b`
+  (yes, yes with tweaks, or no) and builds what that answer says.
 - **OpenCode's free-tier wording** ("Free models. No account needed.") is
   checked against opencode.ai again before the step that ships it.
   first-run-halo checked it on 2026-12-17. Recheck within a week of release,
@@ -52,11 +55,12 @@ never merge it. The smoother speaking motion and the no-AI state mocks are on
   shows Sesori's first message. The picker already says "Hi, I'm Sesori.", so
   the orchestrator's opening does not greet again. It starts with what it
   found.
-- **No-AI state:** open until the round-4 review page is answered. The two
-  candidates are the round-4 mock (two equal cards side by side) and the
-  layout main ships since first-run-halo step 8 ("A5, round 5": best pick on
-  the left; OpenCode above an "Other options" card on the right, which opens a
-  bottom sheet on the phone and a menu on desktop). Step 7 follows the answer.
+- **No-AI state keeps what ships:** the layout main has had since
+  first-run-halo step 8 ("A5, round 5": best pick on the left; OpenCode above
+  an "Other options" card on the right, which opens a bottom sheet on the phone
+  and a menu on desktop). Round 4's two equal cards are not built. A note from
+  the user on the round-4 review page may still change details; step 7 folds
+  it in if one comes.
 
 ## Current behaviour (origin/main d80426cca8)
 
@@ -98,7 +102,11 @@ never merge it. The smoother speaking motion and the no-AI state mocks are on
 Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
 
 1. 🌱 **Plan.** This file and the tracker. No code.
-2. 🌿 **The ring speaks, in Prego.** `PregoPresence` gains a `speaking` bool.
+2. 🌿 **The ring speaks, in Prego.** Waits for the user's motion answer on
+   question page `question-page-c01d6fb7e27da51eeeaab882fe41f67b`. The values
+   below are the proposal from `proposal/first-run-no-ai-state`, a starting
+   point that the answer may tweak or reject. `PregoPresence` gains a
+   `speaking` bool.
    The widget eases one 0..1 level towards it with one more
    `AnimationController` (0.4 s up, 0.7 s down, `PregoMotion` curves), and the
    shader adds the slow ±15 % sway. `prego_presence.frag` gets one `uVoice`
@@ -112,17 +120,37 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    the same clip from the real widget. Touches `module_prego`, `design_catalog`
    and `docs/regression/design-catalog.md`.
 3. ⚙️ **The opening in Sesori's chat: layout and pacing (phone and desktop).**
-   - **Two read-only getters on `SessionDetailState`**
-     (`client/module_core/lib/src/cubits/session_detail/session_detail_state.dart`),
-     so the decision stays out of the view and nothing new is persisted:
-     - `userHasActed`: the user wrote a message, or answered a page. The
-       answer arrives as the assistant-side `SesoriNoticePagesAnswered` row
-       that `sesoriNoticeRow` in `plugin_message_mapper.dart` maps. Older pages
-       that aren't loaded yet count through `userMessagesBeforeOldest`, so an
-       old chat whose newest page is all check-ins never reopens.
-     - `streamsAssistantText`: busy, and the streaming text isn't empty.
+   - **Whether the opening shows: one persisted flag per chat, plus "the
+     chat already has a user message".** Counting page answers from the
+     transcript doesn't work: an answer arrives as an assistant-side
+     `SesoriNoticePagesAnswered` row, and `userMessagesBeforeOldest` counts
+     only user messages, so a chat answered only by taps would open again. The
+     simpler fix in the real code is a device-local flag, set the moment the
+     user acts:
+     - `SesoriOpeningStore` (`client/module_core/lib/src/repositories/sesori_opening_store.dart`),
+       a copy of the `OpenSesoriProfileStore` pattern on `PersisterRepository`,
+       with a `SesoriOpeningDoneKey(sessionId)` `BoolPersistenceKey` in
+       `client/module_core/lib/src/foundation/persistence/persistence_keys.dart`;
+     - `SesoriOpeningCubit` (`client/module_core/lib/src/cubits/sesori_home/sesori_opening_cubit.dart`),
+       one per orchestrator chat. Its states are `unknown` (reading the
+       flag), `opening` and `done`. `markDone()` writes the flag and flips to
+       `done`. Every client-side action calls it: the user's first send from
+       the composer, and any tap on a one-tap card (step 5);
+     - the opening shows only while the cubit says `opening` **and**
+       `SessionDetailState` has no user message, through a new read-only
+       getter `hasUserMessage` (a loaded user message, or
+       `userMessagesBeforeOldest > 0`). The second condition keeps chats that
+       existed before this ships from opening again after the update.
+
+     Accepted limit: the flag is per device, so a chat answered only by taps
+     on one device can show the opening once on another. That device's first
+     tap or send ends it.
+   - **`streamsAssistantText`**, a second read-only getter on
+     `SessionDetailState`
+     (`client/module_core/lib/src/cubits/session_detail/session_detail_state.dart`):
+     busy, and the streaming text isn't empty.
    - **A new `SesoriOpening`** (`module_app_ui/.../sesori/sesori_opening.dart`)
-     shows while `!userHasActed`. It lays out an 80 pt slot, centred above
+     shows while the opening is on. It lays out an 80 pt slot, centred above
      Sesori's lines, that the ring flies from in step 4. Until step 4 lands,
      the slot draws the ring itself, with `speaking` set to
      `streamsAssistantText`.
@@ -133,7 +161,9 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
      one-tap card shows, whichever comes first. A tap on the composer area
      before then focuses it at once, so no tap is swallowed.
 
-   Files: `session_detail_state.dart` (getters and unit tests), the new view,
+   Files: `session_detail_state.dart` (getters and unit tests),
+   `sesori_opening_store.dart`, `persistence_keys.dart`,
+   `sesori_opening_cubit.dart` (unit tests), the new view,
    `session_detail_loaded_view.dart` (only to let the opening own the empty
    state and the composer entrance in the Sesori chat), l10n, and widget tests
    per state.
@@ -156,22 +186,39 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
      shows two rings. Until that session's transcript has loaded, the host is
      in a third "unknown" state that draws no ring, so a return visit doesn't
      flash or fly.
-   - **The flight:** once `userHasActed` turns true, the ring moves to the
-     header at 26 pt in 1.0 s (`PregoMotion.standard`). After that it stays
-     docked, at rest. Reduced motion: it fades out and fades in docked.
+   - **The flight:** it starts on a client-side trigger: `SesoriOpeningCubit`
+     turning `done` on the user's first send or first one-tap card tap. It
+     never waits for the bridge's "Your answers went to Sesori" notice, which
+     can arrive only when the turn ends. The ring moves to the header at 26 pt
+     over `PregoMotion.slow` (900 ms) with `PregoMotion.standardCurve`. After
+     that it stays docked, at rest. Reduced motion: it fades out and fades in
+     docked.
 
    Files: `sesori_home_screen.dart`, `sesori_home_chrome.dart`,
    `desktop_sesori_screen.dart`, `sesori_chat_actions.dart` and
    `sesori_opening.dart`. Tests: widget tests for the host states, and a layout
    test for the docked header at 1.5× and 2× text and at the desktop window's
    minimum width.
-5. 🌿 **One-tap card for Sesori's questions.** While `!userHasActed`, or later
-   while the chat has no user-typed message, Sesori's newest pending page that
-   holds exactly one single-choice question renders as a card at the end of
-   the transcript. The second condition is separate from the opening because
-   the offer page arrives after the first answer has docked the ring. The card
-   shows the question, then its body (at most three short sentences, as the
-   guidance already asks), then its options:
+5. ⚙️ **One-tap card for the opening's own questions.** Only two pages become
+   cards: the past-sessions question and the first offer. Every other page,
+   contextual approvals included (for example moving an agent, with their
+   intro and Reject), keeps today's Inbox path untouched. The client
+   recognises the two pages by an explicit marker the bridge sets, not by
+   their shape:
+   - **Wire field (small):** `SesoriInboxPage` (`shared/sesori_shared/lib/src/models/sesori/sesori_inbox.dart`)
+     gains `SesoriOpeningPage? opening`, a new enum with `pastSessions`,
+     `offer` and `unknown` (`@JsonKey(unknownEnumValue: SesoriOpeningPage.unknown)`;
+     never `@Default`). Null means an ordinary page. Older bridges omit it,
+     which decodes as null. Regenerated in this step.
+   - **Matching:** an exhaustive `switch` on `opening`. `pastSessions` and
+     `offer` render the card. `null` keeps the Inbox path. `unknown` keeps the
+     Inbox path and reports through `loge` to Sentry. No `else` or default
+     branch.
+   - The card shows while the chat has no user-typed message
+     (`!hasUserMessage`), independent of the opening flag, because the offer
+     page arrives after the first answer has docked the ring. It sits at the
+     end of the transcript and shows the question, then its body (at most
+     three short sentences, as the guidance already asks), then its options:
    - the first option is the one filled button (step 6 puts the suggested
      choice first);
    - any other options sit behind a quiet "Other ideas" disclosure that opens
@@ -187,13 +234,18 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
      `setChoice` then `submit`.
    - A failure or a changed page shows on the card with a retry, so no tap goes
      unanswered.
+   - Any tap also calls `SesoriOpeningCubit.markDone()`, which docks the ring
+     (step 4).
    - Once the page settles, the card goes. The bridge's own "Your answers went
      to Sesori" row follows as it does today.
 
-   Data comes from `InboxCubit` for the open profile. No new endpoint, wire
-   field or persistence. Pages with more than one question, or with free text,
-   keep today's Inbox path. Files: `sesori_opening.dart` (the card),
-   `sesori_chat_actions.dart`, both shells' wiring, l10n, and tests.
+   Data comes from `InboxCubit` for the open profile. There is no new
+   endpoint and no client persistence. A marked page that isn't one
+   single-choice question is a bridge bug: it is reported and shown through the
+   Inbox. Files: `sesori_inbox.dart` (plus generated files),
+   `sesori_opening.dart` (the card), `sesori_chat_actions.dart`, both shells'
+   wiring, l10n, and tests (including a contextual approval page that stays
+   out of the chat).
 6. 🌿 **First-turn guidance in the round-4 voice (bridge).** Rewrite
    `_firstRunGuidance` so the orchestrator's first turn is:
    1. one short line on what it found (the ready AI tools, and the project
@@ -207,22 +259,31 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
       concrete offer in plain words, filed as a one-tap page whose first option
       is the offer and whose other two or three options are the other ideas.
 
+   The bridge sets the step-5 marker:
+   - `file_question_page` (`bridge/app/lib/src/routing/sesori_mcp/groups/inbox/inbox_tool.dart`)
+     takes an optional `opening` argument, `past_sessions` or `offer`. Only
+     the profile's orchestrator may pass it. Any other value is refused with
+     the tool's usual error.
+   - It is stored in one new nullable column on `sesori_question_pages`
+     (`bridge/app/lib/src/api/database/tables/sesori_question_pages_table.dart`,
+     with a schema migration and its test), and sent as `SesoriInboxPage.opening`.
+   - The guidance tells the orchestrator to pass it for exactly these two
+     pages.
+
    Plain-words rules go in the guidance: no "CI", "PR", "main branch" or
    "agent". Say "a helper" instead. With no projects found, the offer is "Show
    me an example". Files: `sesori_setup_service.dart` and
    `bridge/app/test/bridge/services/sesori_setup_service_test.dart` (the
-   guidance text per case: first profile, later profile, no stores). Bridge
-   only. It merges after step 5, so a one-tap offer page never lands only in
-   the Inbox.
+   guidance text per case: first profile, later profile, no stores), the
+   inbox tool, the table and the migration, with their tests. Bridge only. It
+   merges after step 5, so a marked page never reaches an app that can't show
+   it as a card.
 7. 🌿 **The picker paced like the opening, and the no-AI layout.** The picker
    (`SesoriFirstRunView`) reveals the same way: ring, then "Hi, I'm Sesori.",
    then the computer line, then the choices, through `PregoStagger`. The ring
-   grows to 80 pt to match the opening. The no-AI layout follows the review
-   page answer:
-   - if it is the shipped layout, only the pacing changes;
-   - if it is round 4's two equal cards, `_NothingReadyChoices` becomes two
-     cards side by side, `_OtherOptionsCard` turns into a quiet line under
-     them, and `SesoriFirstRunChoice` stays as it is.
+   grows to 80 pt to match the opening. The no-AI layout stays as it ships
+   (A5, round 5). This step doesn't wait on the review page. If the user's note
+   on it asks for a change, that change goes into this step.
 
    Recheck the OpenCode wording at opencode.ai first (decision above). Files:
    `sesori_first_run_view.dart`, l10n, `sesori_first_run_view_test.dart`.
@@ -235,9 +296,10 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
 9. 🌱 **Verify and retire.** Run the matrix below, record it in the tracker,
    and move the plan to `.plan/completed/first-run-opening/`.
 
-Order: 2 → 3 → 4 → 5 → 6 to merge. Steps 2 and 6 can be written in parallel
-once this plan merges, but 6 merges only after 5. Step 7 needs the review page
-answer and can run beside 3–6. Step 8 needs first-run-halo retired and 2–7
+Order: 2 → 3 → 4 → 5 → 6 to merge. Step 2 waits for the motion answer on
+question page `question-page-c01d6fb7e27da51eeeaab882fe41f67b`. Step 6 can be
+written beside 2–5 but merges only after 5. Step 7 doesn't wait on the review
+page and can run beside 3–6. Step 8 needs first-run-halo retired and 2–7
 merged.
 
 ## Verification
@@ -253,11 +315,13 @@ dev-account data:
 
 | Cell | Light | Dark | Reduced motion |
 | --- | --- | --- | --- |
-| Picker paced reveal, nothing ready (no-AI layout as answered) | ✓ | ✓ | ✓ |
+| Picker paced reveal, nothing ready (shipped no-AI layout) | ✓ | ✓ | ✓ |
 | Picker: signed out, one ready, several ready, "Other options" sheet | ✓ | ✓ | |
 | Hand-off into the opening: ring centred, lines one at a time, ring speaking | ✓ | ✓ | ✓ |
 | Past-sessions one-tap card: "Start fresh" and "Learn from my past sessions" | ✓ | ✓ | |
 | Offer one-tap card, "Other ideas" opened, a pick answered | ✓ | ✓ | |
+| A contextual approval page (for example moving an agent) stays in the Inbox, not the chat | ✓ | | |
+| A chat answered only by taps does not reopen the opening on return | ✓ | | |
 | Ring docks into the header on the first action, then stays docked on return | ✓ | ✓ | ✓ |
 | Typing before the composer has faded in (no swallowed tap) | ✓ | | |
 | No projects found: "Show me an example" offer | ✓ | | |
@@ -269,20 +333,24 @@ step that moves something includes a short simulator recording.
 
 - Step 2: one more `AnimationController` in `PregoPresence` (the speaking
   level) and one shader uniform. No timers.
-- Step 3: two derived getters on `SessionDetailState`. Nothing is stored, so a
-  reinstall or another device shows the same thing.
-- Step 4: one ring host per chat shell, with three states (unknown, opening,
-  docked), one `LayerLink` and one animation for the flight.
+- Step 3: two derived getters on `SessionDetailState`, plus one persisted
+  bool per orchestrator chat (`SesoriOpeningDoneKey`) behind
+  `SesoriOpeningStore`, and a three-state `SesoriOpeningCubit`. This is the
+  simplest correct signal: the transcript can't tell a tap-only chat apart.
+- Step 4: one ring host per chat shell, driven by `SesoriOpeningCubit`, with
+  one `LayerLink` and one animation for the flight.
 - Step 5: one `PendingPageCubit` per shown card, made by an existing factory.
-  It reads `InboxCubit`. There is no new state beyond that.
-- Step 6: text only.
+  It reads `InboxCubit`, and the only new wire field is the optional
+  `opening` marker.
+- Step 6: guidance text, one optional tool argument and one nullable column.
 - Deliberately not added:
   - an app-authored "found" line, which needs the bridge to report git state
     (see Later);
   - a stream of "speaking" events from the bridge, since the streaming state
     already exists;
   - a per-word voice signal;
-  - a stored "opening seen" flag;
+  - any synced or bridge-side "opening done" state (the device-local flag is
+    enough);
   - a link from a page to the line that announced it;
   - a ring in agent chats.
 
@@ -293,8 +361,9 @@ step that moves something includes a short simulator recording.
   there is nothing to remove.
 - Step 7 removes the picker's all-at-once entrance. If round 4's layout wins,
   it also removes `_OtherOptionsCard`.
-- No step changes a client-bridge wire contract, a persisted field or the
-  database.
+- Wire and data changes, all small: step 5 adds the optional
+  `SesoriInboxPage.opening`; step 6 adds one nullable column and a migration
+  on the bridge; step 3 adds one client preference key.
 
 ## Plan review
 
