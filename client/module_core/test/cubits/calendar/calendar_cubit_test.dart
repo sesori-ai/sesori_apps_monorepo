@@ -216,7 +216,7 @@ void main() {
     expect(sesori.checks, isEmpty);
   });
 
-  test("shows everyone's duties again once the chosen agent is gone, even if it returns", () async {
+  test("shows Sesori's duties again once the chosen agent is gone, even if it returns", () async {
     final cubit = createCubit();
     await pumpEventQueue();
     cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
@@ -226,7 +226,10 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "seo", pause: null)]));
     status.add(connectedStatus());
     await pumpEventQueue();
-    expect((cubit.state as CalendarLoaded).owner, isNull);
+    final gone = cubit.state as CalendarLoaded;
+    expect(gone.owner, const CalendarOwner.sesori());
+    // The gone agent's duties count as Sesori's now.
+    expect(gone.days.expand((day) => day.fires).map((fire) => fire.duty), [_payments, _payments, _deps]);
 
     // The agent coming back does not choose it again.
     when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
@@ -235,11 +238,11 @@ void main() {
     );
     status.add(connectedStatus());
     await pumpEventQueue();
-    expect((cubit.state as CalendarLoaded).owner, isNull);
+    expect((cubit.state as CalendarLoaded).owner, const CalendarOwner.sesori());
   });
 
   test(
-    "leaves retired agents out, shows everyone's duties once the chosen one retires, and keeps it on a rename",
+    "leaves retired agents out, shows Sesori's duties once the chosen one retires, and keeps it on a rename",
     () async {
       final cubit = createCubit();
       await pumpEventQueue();
@@ -268,7 +271,7 @@ void main() {
       status.add(connectedStatus());
       await pumpEventQueue();
       final retired = cubit.state as CalendarLoaded;
-      expect(retired.owner, isNull);
+      expect(retired.owner, const CalendarOwner.sesori());
       expect(retired.agentNames, const {"seo": "SEO"});
     },
   );

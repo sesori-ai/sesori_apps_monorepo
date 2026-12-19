@@ -39,7 +39,8 @@ class CalendarCubit({
   SesoriProfileCalendar? _loaded;
   CalendarOwner? _owner = _openingOwner;
 
-  /// Whose duties show when the calendar opens, and when another profile does.
+  /// Whose duties show when the calendar opens, when another profile does,
+  /// and when the chosen agent goes away.
   static const CalendarOwner _openingOwner = CalendarOwner.sesori();
 
   this : super(const CalendarState.loading()) {
@@ -113,9 +114,11 @@ class CalendarCubit({
     if (isClosed || loaded == null) return;
     final SesoriProfileCalendar(:calendar, :agentNames) = loaded;
     final duties = calendar.duties;
-    // An agent that went away shows everything again, and stays cleared if
-    // it comes back.
-    if (_owner case CalendarOwnerAgent(:final agentId) when !agentNames.containsKey(agentId)) _owner = null;
+    // An agent that went away shows Sesori's duties again, and stays cleared
+    // if it comes back.
+    if (_owner case CalendarOwnerAgent(:final agentId) when !agentNames.containsKey(agentId)) {
+      _owner = _openingOwner;
+    }
     final owner = _owner;
     bool shown(SesoriCalendarDuty duty) =>
         owner == null || calendarOwnerOf(duty: duty, agentNames: agentNames) == owner;
