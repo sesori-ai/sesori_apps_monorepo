@@ -145,6 +145,8 @@ void main() {
         filesystem: _PrivacyDatabase(granted: () => fullDiskAccess),
       ),
       outsideSessions: outsideSessions,
+      // Short, so a test runs past it in real time.
+      gitBudget: const Duration(milliseconds: 300),
       knownFolders: knownFolders = _KnownFolders(),
     );
   });
@@ -681,6 +683,24 @@ void main() {
       expect(notices.delivered.single.notice.guidance, contains("   - /work/app\n"));
     });
 
+    test("git checks past their budget leave the late folders named alone, and setup still starts Sesori", () async {
+      fullDiskAccess = false;
+      outsideSessions.folders = ["/work/fast", "/work/slow", "/work/late"];
+      // A stuck git, held until its own 15 s timeout.
+      knownFolders.delays = {"/work/fast": Duration.zero};
+      knownFolders.defaultDelay = const Duration(seconds: 15);
+      final started = DateTime.now();
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("   - /work/fast: unfinished changes\n"));
+      // The budget ran out on the slow folder's check, before the last one's.
+      expect(guidance, contains("   - /work/slow\n"));
+      expect(guidance, contains("   - /work/late\n"));
+    });
+
     test("a folder whose git times out or fails is named alone, and setup still starts Sesori", () async {
       fullDiskAccess = false;
       final root = Directory.systemTemp.createTempSync("sesori_setup_folders_").resolveSymbolicLinksSync();
@@ -1203,17 +1223,27 @@ class _NoImports() implements CatalogImportService {
 class _KnownFolders() implements KnownProjectFolderRepository {
   KnownProjectFolderRepository? real;
 
+  /// How long each folder's check takes; [defaultDelay] for any other, and
+  /// then every folder has unfinished changes.
+  Map<String, Duration> delays = const {};
+  Duration? defaultDelay;
+
   @override
-  Future<KnownProjectFolder> describe({required String path}) async =>
-      await real?.describe(path: path) ??
-      (
-        path: path,
-        uncommittedChanges: switch (path) {
-          "/Users/me/code/app" => true,
-          "/Users/me/code/site" => false,
-          _ => null,
-        },
-      );
+  Future<KnownProjectFolder> describe({required String path}) async {
+    if (delays[path] ?? defaultDelay case final delay?) {
+      await Future<void>.delayed(delay);
+      return (path: path, uncommittedChanges: true);
+    }
+    return await real?.describe(path: path) ??
+        (
+          path: path,
+          uncommittedChanges: switch (path) {
+            "/Users/me/code/app" => true,
+            "/Users/me/code/site" => false,
+            _ => null,
+          },
+        );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

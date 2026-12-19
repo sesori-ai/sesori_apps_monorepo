@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
+
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock, PendingOperations;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
@@ -68,10 +70,14 @@ class SesoriSetupService({
   required final HomeFolderAccessRepository _homeAccess,
   required final OutsideSessionService _outsideSessions,
   required final KnownProjectFolderRepository _knownFolders,
+  required final Duration _gitBudget,
 }) {
   /// The most project folders the first run names when the home folder is
   /// gated.
   static const _knownFolderLimit = 20;
+
+  /// All git checks of the known folders together; must stay well under the client's 180 s setup timeout.
+  static const knownFolderGitBudget = Duration(seconds: 20);
 
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
@@ -438,12 +444,23 @@ class SesoriSetupService({
   }
 
   /// The project folders the AI tools know, each with the git state the
-  /// bridge could read without a prompt, when the home folder is gated; null
-  /// when it is open.
+  /// bridge could read without a prompt within [_gitBudget], when
+  /// the home folder is gated; null when it is open. A folder not checked in
+  /// time is named alone.
   Future<List<KnownProjectFolder>?> _knownFoldersWhenGated() async {
     if (await _homeAccess.isOpen()) return null;
     final folders = await _outsideSessions.recentFolders(limit: _knownFolderLimit);
-    return [for (final folder in folders) await _knownFolders.describe(path: folder)];
+    final deadline = clock.now().add(_gitBudget);
+    return [
+      for (final folder in folders)
+        switch (deadline.difference(clock.now())) {
+          final left when left > Duration.zero =>
+            await _knownFolders
+                .describe(path: folder)
+                .timeout(left, onTimeout: () => (path: folder, uncommittedChanges: null)),
+          _ => (path: folder, uncommittedChanges: null),
+        },
+    ];
   }
 
   /// [profile] as the app lists it, with how many of its questions and

@@ -1267,6 +1267,7 @@ class Orchestrator({
         filesystem: const FilesystemApi(),
       ),
       outsideSessions: outsideSessionService,
+      gitBudget: SesoriSetupService.knownFolderGitBudget,
       knownFolders: KnownProjectFolderRepository(
         homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
         filesystem: const FilesystemApi(),

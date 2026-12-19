@@ -370,6 +370,7 @@ void main() {
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
         homeAccess: HomeFolderAccessRepository(platform: PlatformOs.linux, filesystem: const FilesystemApi()),
         outsideSessions: outsideSessions,
+        gitBudget: SesoriSetupService.knownFolderGitBudget,
         knownFolders: KnownProjectFolderRepository(
           homePath: "/home/user",
           filesystem: const FilesystemApi(),
