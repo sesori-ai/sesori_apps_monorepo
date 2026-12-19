@@ -46,13 +46,11 @@ class const _DesktopLinkEmailBody() extends StatelessWidget {
     };
 
     final shown = switch (notice) {
-      final notice? => Padding(
+      // The alert brings its own spacing around it.
+      final notice? => Semantics(
         key: ValueKey(state),
-        padding: const EdgeInsets.only(top: PregoSpacing.md),
-        child: Semantics(
-          liveRegion: true,
-          child: PregoInlineAlertsNotifications(type: notice.type, title: notice.title, supportingText: notice.body),
-        ),
+        liveRegion: true,
+        child: PregoInlineAlertsNotifications(type: notice.type, title: notice.title, supportingText: notice.body),
       ),
       null => const SizedBox(width: double.infinity),
     };
