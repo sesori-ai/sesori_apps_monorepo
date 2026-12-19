@@ -337,8 +337,8 @@ class DutyService({
     return updated;
   }
 
-  /// Deletes the duty [dutyId] of the calling orchestrator's profile; returns
-  /// it as it was.
+  /// Deletes the duty [dutyId] the caller may edit: any of the orchestrator's
+  /// profile, or one the calling agent owns; returns it as it was.
   Future<SesoriDuty> deleteDuty({required SesoriToolCaller caller, required String dutyId}) async {
     final duty = await _duty(
       member: await _member(caller: caller),

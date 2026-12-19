@@ -67,8 +67,7 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return [for (final row in await _dao.listDue(now: now.millisecondsSinceEpoch)) _fromRow(row: row)];
   }
 
-  /// The enabled duties with no next fire: one-offs that fired before a fire
-  /// deleted them.
+  /// The enabled duties with no next fire.
   Future<List<SesoriDuty>> enabledWithoutNextDue() async {
     return [for (final row in await _dao.listEnabledWithoutNextDue()) _fromRow(row: row)];
   }

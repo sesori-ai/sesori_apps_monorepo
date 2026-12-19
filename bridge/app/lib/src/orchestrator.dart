@@ -2223,7 +2223,8 @@ class OrchestratorSession._({
     return readiness.future;
   }
 
-  /// Repairs a profile whose orchestrator is missing, then delivers every
+  /// Repairs a profile whose orchestrator is missing, deletes the one-off
+  /// duties that fired before one-offs deleted themselves, then delivers every
   /// opening notice, message, work-list change, inbox answer and reassignment request that
   /// waited across the restart, so a recovered orchestrator gets what was
   /// sent to it.
