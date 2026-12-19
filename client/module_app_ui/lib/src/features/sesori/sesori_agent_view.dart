@@ -426,17 +426,20 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
                 PregoGroupedRow(
                   iconDot: null,
                   key: Key("sesori-agent-duty-${duty.id}"),
-                  icon: TablerRegular.repeat,
+                  icon: _isOneOff(duty: duty) ? TablerRegular.alarm : TablerRegular.repeat,
                   title: Text(duty.name),
                   subtitle: SesoriDutySubtitle(
                     text: [
                       sesoriDutyCadenceText(loc: loc, duty: duty),
                       if (!duty.enabled)
                         loc.sesoriDutyOff
-                      else if ((duty.nextDueAt, duty.cadence) case (
-                        final next?,
-                        SesoriDutyCadenceScheduled(),
-                      ))
+                      // A one-off's cadence already is its time.
+                      else if ((duty.nextDueAt, duty.cadence)
+                          case (
+                            final next?,
+                            SesoriDutyCadenceScheduled(),
+                          )
+                          when !_isOneOff(duty: duty))
                         loc.sesoriDutyNext(sesoriWhenText(context: context, ms: next)),
                     ].join(" · "),
                     duty: duty,
@@ -602,6 +605,12 @@ String _keptReasonText({required AppLocalizations loc, required SesoriAgentWorkt
       SesoriAgentWorktreeVerdict.folderGone ||
       SesoriAgentWorktreeVerdict.unknown => loc.sesoriWorktreeReasonUnknown,
     };
+
+/// Whether [duty] fires once and is then gone.
+bool _isOneOff({required SesoriCalendarDuty duty}) => switch (duty.cadence) {
+  SesoriDutyCadenceScheduled(schedule: TaskScheduleOnce()) => true,
+  _ => false,
+};
 
 /// The agent's wake-ups, soonest first: when each fires next, whether it
 /// repeats or runs a command, and its Cancel. A cancel that fails says so.

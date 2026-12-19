@@ -823,6 +823,45 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
   });
 
+  testWidgets("an agent's one-off duty sits under Duties with an alarm and reads its time once", (tester) async {
+    final at = DateTime(2027, 1, 2, 9);
+    final oneOff = _duty(
+      id: "recheck",
+      cadence: const SesoriDutyCadence.scheduled(
+        schedule: TaskSchedule.once(at: TaskLocalDateTime(year: 2027, month: 1, day: 2, hour: 9, minute: 0)),
+        timeZone: "UTC",
+      ),
+      label: null,
+    ).copyWith(nextDueAt: at.millisecondsSinceEpoch);
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(wakeUps: const [], recurring: [_daily, oneOff]),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Duties"), findsOneWidget);
+    expect(find.text("Wake-ups"), findsNothing);
+    final row = find.byKey(const Key("sesori-agent-duty-recheck"));
+    expect(find.descendant(of: row, matching: find.byIcon(TablerRegular.alarm)), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining("next")), findsNothing);
+    final daily = find.byKey(const Key("sesori-agent-duty-rankings"));
+    expect(find.descendant(of: daily, matching: find.byIcon(TablerRegular.repeat)), findsOneWidget);
+  });
+
   testWidgets("an agent's page stops a running turn, pauses and resumes it, and says when that fails", (
     tester,
   ) async {
@@ -1116,7 +1155,7 @@ void main() {
       tester.getTopLeft(find.text("Blocked · 1")).dy,
       greaterThan(tester.getTopLeft(find.byKey(const Key("sesori-agent-work-open"))).dy),
     );
-    expect(tester.getTopLeft(find.text("Blocked · 1")).dy, lessThan(tester.getTopLeft(find.text("Recurring")).dy));
+    expect(tester.getTopLeft(find.text("Blocked · 1")).dy, lessThan(tester.getTopLeft(find.text("Duties")).dy));
     final card = find.byKey(const Key("sesori-agent-blocked-launch"));
     expect(find.descendant(of: card, matching: find.text("Item launch")), findsOneWidget);
     expect(find.descendant(of: card, matching: find.text("Reason launch")), findsOneWidget);

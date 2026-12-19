@@ -557,15 +557,16 @@ decision changed:
 - Remove the agent page's wake-up section and the cubit plumbing once the
   minimum supported bridge includes step 4, because it only serves older
   bridges.
-- Let the user cancel or turn off a duty from the Calendar or the agent page,
-  if losing wake-ups' Cancel button is missed. The Calendar is read-only
-  today by design.
+- Cancel/Pause button for duties in the app — the user can stop or pause a
+  duty without asking Sesori (user picked 'ask Sesori' for phase 1,
+  2026-12-19).
 - A minute-level repeating duty, only if agents show a real need that
   `watch_pr` and script duties don't meet.
 
 ## Open questions
 
-All but one are settled by Sesori's review (see the section near the top).
+All are settled: 1–5 by Sesori's review (see the section near the top), 6 by
+the user.
 
 1. **Sessions outside a profile:** settled. They keep `schedule_wakeup`
    until 1.x end of support.
@@ -578,6 +579,5 @@ All but one are settled by Sesori's review (see the section near the top).
    - under a day: every ceil(N/60) hours, 1 to 12;
    - a day up to a week: daily;
    - exactly a week: weekly.
-6. **Cancelling from the app:** open, on a page for the user. The options
-   are "ask Sesori for now" (recommended) or "a Cancel button on duties from
-   day one". Step 4's app-visible part waits for the answer.
+6. **Cancelling from the app:** settled by the user (2026-12-19): ask Sesori
+   for now. A Cancel/Pause button is under Later.
