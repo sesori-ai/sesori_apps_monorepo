@@ -147,8 +147,8 @@ String toString() {
 /// @nodoc
 mixin _$WorkTemplate {
 
- String get name; String? get summary; String? get details; List<String> get subtasks;/// A shell command each fire runs first, whose result is appended to the
-/// item's details; only a duty adopted from a pre-pivot task has one.
+ String get name; String? get summary; String? get details; List<String> get subtasks;/// A shell command each fire of a scheduled duty runs first, whose result
+/// is appended to the item's details.
  WorkCommand? get command;
 /// Create a copy of WorkTemplate
 /// with the given fields replaced by the non-null parameter values.
@@ -248,8 +248,8 @@ class _WorkTemplate implements WorkTemplate {
   return EqualUnmodifiableListView(_subtasks);
 }
 
-/// A shell command each fire runs first, whose result is appended to the
-/// item's details; only a duty adopted from a pre-pivot task has one.
+/// A shell command each fire of a scheduled duty runs first, whose result
+/// is appended to the item's details.
 @override final  WorkCommand? command;
 
 /// Create a copy of WorkTemplate

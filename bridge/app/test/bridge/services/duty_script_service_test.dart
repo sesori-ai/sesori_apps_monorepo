@@ -122,9 +122,12 @@ void main() {
     category: null,
     projects: null,
     owner: DutyOwnerAgent(agentId: seo.id),
-    cadence: DutyCadence.script(script: script, everyMinutes: everyMinutes),
+    cadence: DutyCadenceRequestFixed(
+      cadence: DutyCadence.script(script: script, everyMinutes: everyMinutes),
+    ),
     template: _watch,
     secretId: null,
+    command: null,
   );
 
   Future<void> runDueAt({required DateTime at}) async {
@@ -199,6 +202,7 @@ void main() {
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
       checkIns: FakeCheckIns(),
+      localTimeZone: () => "Europe/Bucharest",
       secrets: secrets.service,
       secretRuns: secretRuns,
       clock: testClock,
@@ -834,9 +838,10 @@ void main() {
       category: null,
       projects: null,
       owner: DutyOwnerAgent(agentId: seo.id),
-      cadence: const DutyCadence.script(script: "./check-prices", everyMinutes: 1),
+      cadence: const DutyCadenceRequestFixed(cadence: DutyCadence.script(script: "./check-prices", everyMinutes: 1)),
       template: _watch,
       secretId: secretId,
+      command: null,
     );
 
     Future<SesoriDuty> edit({required String dutyId, required String? script, required DutySecretEdit? secret}) =>
@@ -855,6 +860,7 @@ void main() {
             itemSubtasks: null,
             enabled: null,
             secret: secret,
+            command: null,
           ),
         );
 
@@ -1097,6 +1103,7 @@ void main() {
           itemSubtasks: null,
           enabled: null,
           secret: null,
+          command: null,
         ),
       );
       await pumpEventQueue();
@@ -1222,14 +1229,17 @@ void main() {
           category: null,
           projects: null,
           owner: DutyOwnerAgent(agentId: seo.id),
-          cadence: const DutyCadence.script(
-            script:
-                r'printf "key %s\n" "$SESORI_SECRET" >&2; printf "%0200d" 0 | tr 0 s >&2; '
-                r'printf "%s" "${SESORI_SECRET%????????????????}" >&2; sleep 5',
-            everyMinutes: 1,
+          cadence: const DutyCadenceRequestFixed(
+            cadence: DutyCadence.script(
+              script:
+                  r'printf "key %s\n" "$SESORI_SECRET" >&2; printf "%0200d" 0 | tr 0 s >&2; '
+                  r'printf "%s" "${SESORI_SECRET%????????????????}" >&2; sleep 5',
+              everyMinutes: 1,
+            ),
           ),
           template: _watch,
           secretId: "sec-key",
+          command: null,
         );
 
         for (var run = 1; run <= DutyScriptService.failuresBeforeNotice; run++) {

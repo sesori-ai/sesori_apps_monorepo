@@ -1280,6 +1280,7 @@ class Orchestrator({
       checkIns: checkInService,
       secrets: secretService,
       secretRuns: secretRunService,
+      localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
       clock: clock,
     );
     final dutyStateRepository = DutyStateRepository(

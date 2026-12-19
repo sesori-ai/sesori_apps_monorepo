@@ -474,8 +474,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   command as `/name arguments`). A task's command becomes the template's command, pinned to the folder it ran in (a
   same-session task's live session checkout, otherwise the project folder): each fire runs it first through the
   scheduled-command runner, then appends its result to the item's details (cut to the work list's limit), and the notice
-  to the owner never holds up the duty's next command or shutdown. The duty stays due while its command runs, so later
-  passes never start it twice and a crash meanwhile fires it again after the restart. A duty's work runs without asking,
+  to the owner never holds up the duty's next command or shutdown. The fire is claimed before its command runs (a
+  recurring duty moves to its next time, a one-off is deleted), so later passes never start it twice and a crash or
+  restart while the command runs loses that fire instead of running the command again: a recurring duty fires next at
+  its following time, and a one-off is gone. A duty's work runs without asking,
   so a task from before setup that asked before acting is adopted off, while one a v1.16 app made after setup is
   adopted on and listed apart in the notice, marked when it asked before acting; one whose project is gone loses its command and is adopted off too.
   The summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A task whose

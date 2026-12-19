@@ -26,6 +26,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'item_details',
         'item_subtasks',
         'secret_id',
+        'command',
       ],
     );
     final val = _CreateDutyArguments(
@@ -38,7 +39,11 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
       owner: $checkedConvert('owner', (v) => v as String?),
       schedule: $checkedConvert(
         'schedule',
-        (v) => v == null ? null : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : DutyScheduleArgument.fromJson(
+                Map<String, dynamic>.from(v as Map),
+              ),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
       script: $checkedConvert('script', (v) => v as String?),
@@ -54,6 +59,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
         (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
       ),
       secretId: $checkedConvert('secret_id', (v) => v as String?),
+      command: $checkedConvert('command', (v) => v as String?),
     );
     return val;
   },
@@ -90,6 +96,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'item_subtasks',
         'enabled',
         'secret_id',
+        'command',
       ],
     );
     final val = _UpdateDutyArguments(
@@ -103,7 +110,11 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
       owner: $checkedConvert('owner', (v) => v as String?),
       schedule: $checkedConvert(
         'schedule',
-        (v) => v == null ? null : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : DutyScheduleArgument.fromJson(
+                Map<String, dynamic>.from(v as Map),
+              ),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
       script: $checkedConvert('script', (v) => v as String?),
@@ -120,6 +131,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
       ),
       enabled: $checkedConvert('enabled', (v) => v as bool?),
       secretId: $checkedConvert('secret_id', (v) => v as String?),
+      command: $checkedConvert('command', (v) => v as String?),
     );
     return val;
   },
@@ -142,3 +154,11 @@ _DutyIdArguments _$DutyIdArgumentsFromJson(Map json) => $checkedCreate('_DutyIdA
   );
   return val;
 }, fieldKeyMap: const {'dutyId': 'duty_id'});
+
+_RelativeScheduleArguments _$RelativeScheduleArgumentsFromJson(Map json) =>
+    $checkedCreate('_RelativeScheduleArguments', json, ($checkedConvert) {
+      final val = _RelativeScheduleArguments(
+        minutes: $checkedConvert('minutes', (v) => (v as num).toInt()),
+      );
+      return val;
+    });

@@ -2978,6 +2978,55 @@ void main() {
     expect(second.id, isNot(seo.id));
   });
 
+  test("a duty's command moves to its new owner's folder when its owner is retired or merged", () async {
+    final seo = await createAgent(name: "SEO");
+    final writer = await createAgent(name: "Writer");
+    Future<SesoriDuty> create({required String ownerAgentId}) => duties.create(
+      profileId: profileA,
+      ownerAgentId: ownerAgentId,
+      name: "Triage CI",
+      category: null,
+      projects: const [],
+      cadence: const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+        timeZone: "Europe/Bucharest",
+      ),
+      template: const WorkTemplate(
+        name: "Triage CI",
+        summary: null,
+        details: null,
+        subtasks: [],
+        command: WorkCommand(command: "gh run list", workingDirectory: "/worktrees/old"),
+      ),
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: DateTime.utc(2026, 12, 8, 8),
+      secretId: null,
+    );
+    final merged = await create(ownerAgentId: seo.id);
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": writer.id},
+    );
+    await pumpEventQueue();
+    expect((await duties.get(dutyId: merged.id))?.ownerAgentId, writer.id);
+    expect(
+      (await duties.get(dutyId: merged.id))?.template.command,
+      const WorkCommand(command: "gh run list", workingDirectory: "/scratch"),
+      reason: "Writer's folder",
+    );
+
+    final retired = await create(ownerAgentId: writer.id);
+    await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": writer.id});
+    expect(
+      (await duties.get(dutyId: retired.id))?.template.command,
+      const WorkCommand(command: "gh run list", workingDirectory: "/scratch"),
+      reason: "Sesori's folder",
+    );
+  });
+
   test("retiring a duty's owner withdraws the duty's waiting secret approval", () async {
     final seo = await createAgent(name: "SEO");
     final duty = await duties.create(

@@ -41,11 +41,12 @@ final class const SesoriDuty({
   required final DateTime updatedAt,
 }) {
   /// This duty given to the agent [ownerAgentId], or with null to its
-  /// profile's orchestrator, with the secret binding [secret], edited at
-  /// [updatedAt].
+  /// profile's orchestrator, with the secret binding [secret] and [command]
+  /// (in the new owner's folder), edited at [updatedAt].
   SesoriDuty handedTo({
     required String? ownerAgentId,
     required DutySecretBinding secret,
+    required WorkCommand? command,
     required DateTime updatedAt,
   }) => SesoriDuty(
     id: id,
@@ -55,7 +56,7 @@ final class const SesoriDuty({
     category: category,
     projects: projects,
     cadence: cadence,
-    template: template,
+    template: template.copyWith(command: command),
     enabled: enabled,
     nextDueAt: nextDueAt,
     needsReassignment: needsReassignment,
@@ -107,8 +108,8 @@ sealed class WorkTemplate with _$WorkTemplate {
     required String? details,
     required List<String> subtasks,
 
-    /// A shell command each fire runs first, whose result is appended to the
-    /// item's details; only a duty adopted from a pre-pivot task has one.
+    /// A shell command each fire of a scheduled duty runs first, whose result
+    /// is appended to the item's details.
     required WorkCommand? command,
   }) = _WorkTemplate;
 
@@ -147,7 +148,25 @@ final class const DutyEdit({
   required final List<String>? itemSubtasks,
   required final bool? enabled,
   required final DutySecretEdit? secret,
+  required final DutyCommandEdit? command,
 });
+
+/// How an edit changes a scheduled duty's pre-run command.
+sealed class const DutyCommandEdit();
+
+final class const DutyCommandSet({required final String command}) extends DutyCommandEdit;
+
+final class const DutyCommandCleared() extends DutyCommandEdit;
+
+/// The cadence a new duty is created with.
+sealed class const DutyCadenceRequest();
+
+final class const DutyCadenceRequestFixed({required final DutyCadence cadence}) extends DutyCadenceRequest;
+
+/// A one-off [minutes] from now, shown in [timeZone], or this computer's
+/// zone when null.
+final class const DutyCadenceRequestRelative({required final int minutes, required final String? timeZone})
+    extends DutyCadenceRequest;
 
 /// How an edit changes a script duty's secret.
 sealed class const DutySecretEdit();
@@ -169,3 +188,8 @@ final class const DutyCadenceEditScript({
   required final String? script,
   required final int? everyMinutes,
 }) extends DutyCadenceEdit;
+
+/// Makes the duty a one-off [minutes] from now, shown in [timeZone], or this
+/// computer's zone when null.
+final class const DutyCadenceEditRelative({required final int minutes, required final String? timeZone})
+    extends DutyCadenceEdit;

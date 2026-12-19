@@ -1,5 +1,6 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../models/duty_tool_arguments.dart" show relativeScheduleKind;
 import "../schedule_tool_schema.dart";
 
 /// The `owner` value that gives a duty to Sesori itself.
@@ -7,6 +8,9 @@ const String sesoriOwner = "sesori";
 
 /// The update_duty `secret_id` value that takes a duty's secret away.
 const String noSecret = "none";
+
+/// The update_duty `command` value that takes a duty's command away.
+const String noCommand = "none";
 
 const Map<String, Object?> _dutyId = {"type": "string"};
 const Map<String, Object?> _category = {
@@ -50,6 +54,11 @@ const Map<String, Object?> _everyMinutes = {
   "maximum": 10080,
   "description": "How often script runs, in minutes, up to a week. Required with script.",
 };
+const String _commandDescription =
+    "With schedule only: a shell command Sesori runs right before each fire, through a login shell in the owner's "
+    "session folder (its worktree when it has one), stopped after 10 minutes. Each fire runs it at most once. The "
+    "exit code, stdout and stderr are added after the item's details; a stream over 500 words comes as its file's "
+    "path and its last 20 lines. Only a session set to approve everything can set it. Up to 16,000 characters.";
 const Map<String, Object?> _itemSubtasks = {
   "type": "array",
   "items": {"type": "string"},
@@ -82,7 +91,7 @@ enum DutyTool({
     readOnly: false,
     description:
         "Create a duty: recurring or one-off work that, each time it is due, adds one item to its owner's work list "
-        "and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind "
+        "and tells the owner right away, into its running turn when its harness allows it. A one-off (schedule kind $relativeScheduleKind or "
         "once) is deleted once it fires; its item stays. It is due on a schedule, or when its script reports "
         "something new; while a script duty's item is not completed, new output is added to that item instead. The "
         "user sees duties in their Calendar. It needs no user approval: when the user asks for a reminder, just "
@@ -101,8 +110,13 @@ enum DutyTool({
           "type": "string",
           "description": "$_ownerDescription Left out, the duty is yours. An agent can name only itself.",
         },
-        "schedule": {...scheduleSchema, "description": "$scheduleDescription Give schedule or script."},
-        "time_zone": {"type": "string", "description": "$timeZoneDescription Required with schedule."},
+        "schedule": {...dutyScheduleSchema, "description": "$dutyScheduleDescription Give schedule or script."},
+        "time_zone": {
+          "type": "string",
+          "description":
+              "$timeZoneDescription Required with schedule, except kind $relativeScheduleKind, where it defaults to "
+              "this computer's zone.",
+        },
         "script": _script,
         "every_minutes": _everyMinutes,
         "item_name": {
@@ -113,6 +127,7 @@ enum DutyTool({
         "item_details": _itemDetails,
         "item_subtasks": _itemSubtasks,
         "secret_id": {"type": "string", "description": _secretDescription},
+        "command": {"type": "string", "description": _commandDescription},
       },
       "required": ["name"],
       "additionalProperties": false,
@@ -125,7 +140,8 @@ enum DutyTool({
         "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; "
         "an agent changes the duties it owns. A new schedule, time zone, script or interval, or turning it back on, "
         "counts its next fire from now. To turn a scheduled duty into a script duty, give script and "
-        "every_minutes, and the other way round schedule and time_zone.",
+        "every_minutes, and the other way round schedule and time_zone (or a schedule of kind $relativeScheduleKind "
+        "alone). To move a reminder, give a new schedule.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -138,8 +154,8 @@ enum DutyTool({
           "description": "$_projectsDescription Replaces every project; an empty list changes nothing.",
         },
         "owner": _owner,
-        "schedule": {...scheduleSchema, "description": "Same as create_duty."},
-        "time_zone": {"type": "string"},
+        "schedule": {...dutyScheduleSchema, "description": "Same as create_duty."},
+        "time_zone": {"type": "string", "description": "Same as create_duty."},
         "script": {"type": "string", "description": "Same as create_duty."},
         "every_minutes": _everyMinutes,
         "item_name": {"type": "string"},
@@ -154,6 +170,11 @@ enum DutyTool({
         "secret_id": {
           "type": "string",
           "description": 'Same as create_duty; "$noSecret" takes the secret away.',
+        },
+        "command": {
+          "type": "string",
+          "description":
+              'Same as create_duty; "$noCommand" takes the command away. A new owner runs it in their folder.',
         },
       },
       "required": ["duty_id"],

@@ -78,6 +78,15 @@ enum DutyRefusal() {
   /// The duty owner's session received no secret of that id.
   unknownSecret,
 
+  /// A relative one-off is to fire less than a minute or more than a week
+  /// from now.
+  minutesOutOfRange,
+
+  /// A command given to a script duty, which runs its script instead.
+  commandNeedsSchedule,
+  blankCommand,
+  commandTooLong,
+
   /// The secret is kept only for this bridge's run, so a duty can't keep
   /// using it.
   secretNotPersistent,
@@ -105,6 +114,10 @@ enum DutyItemChange() {
   appended,
 }
 
+/// A checked cadence; [dueAt] is set for a relative one-off, whose exact
+/// time its local wall clock may not tell.
+typedef _Planned = ({DutyCadence cadence, DateTime? dueAt});
+
 /// A fire whose [owner] is to be told what it did to [item].
 typedef _DutyFired = ({SesoriAgent owner, SesoriDuty duty, WorkItem item, DutyItemChange change});
 
@@ -128,12 +141,15 @@ class const UnknownDutyProjectException({required final String project, required
 /// each to itself or to one of its agents; an agent creates, edits and
 /// deletes the duties it owns. A duty is recurring or one-off; a one-off
 /// deletes itself when it fires, and one an agent owns waits out quiet hours.
+/// A one-off can be set some minutes from now, up to a week.
 /// A fire adds the duty's work item to its owner's list, the owner's when it
 /// fires, and tells the owner right away: into its running turn when the
 /// harness steers, otherwise once the turn ends. A paused owner is told
 /// nothing, but the item is stored as a change its resume notice carries. A
-/// duty adopted from a pre-pivot task may carry a command, which each fire
-/// runs first; its result joins the item's details. A script duty fires when its script reports something,
+/// scheduled duty may carry a command, which each fire runs first in its
+/// owner's folder; its result joins the item's details. The fire is claimed
+/// before the command runs, so a restart loses that fire rather than running
+/// the command twice. A script duty fires when its script reports something,
 /// which `DutyScriptService` runs: this service only hands it the due ones
 /// and adds the item. While the item a script duty added is not completed,
 /// blocked or not, its next fires add their output to that item rather than
@@ -152,6 +168,10 @@ class DutyService({
   required final CheckInService _checkIns,
   required final SecretService _secrets,
   required final SecretRunService _secretRuns,
+
+  /// This computer's time zone, which a relative one-off is shown in when
+  /// none is given; null when unknown, which shows it in UTC.
+  required final String? Function() _localTimeZone,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 200;
@@ -161,6 +181,11 @@ class DutyService({
   /// A week; longer waits suit a schedule better.
   static const int maxEveryMinutes = 7 * 24 * 60;
   static const Duration calendarSpan = Duration(days: 14);
+
+  /// A week; a later one-off takes a date and time.
+  static const int maxRelativeMinutes = 7 * 24 * 60;
+
+  static const String _utc = "UTC";
 
   /// Serializes passes, so no two fire the same duty.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
@@ -174,23 +199,40 @@ class DutyService({
   /// to itself. Without [projects], it targets an agent owner's project, or
   /// none. A
   /// script duty's script may run with the persistent secret [secretId],
-  /// which the owner's session received.
+  /// which the owner's session received. A scheduled duty may run [command]
+  /// in its owner's folder before each fire.
   Future<SesoriDuty> createDuty({
     required SesoriToolCaller caller,
     required String name,
     required String? category,
     required List<String>? projects,
     required DutyOwner? owner,
-    required DutyCadence cadence,
+    required DutyCadenceRequest cadence,
     required WorkTemplate template,
     required String? secretId,
+    required String? command,
   }) async {
     final member = await _member(caller: caller);
     final checkedName = _name(text: name);
     final checkedCategory = _category(text: category);
     final checkedTemplate = _template(template: template);
-    final checkedCadence = _checkedCadence(cadence: cadence);
-    if (checkedCadence is DutyCadenceScript) await _checkMayScript(caller: caller);
+    final now = _now();
+    final (cadence: checkedCadence, :dueAt) = switch (cadence) {
+      DutyCadenceRequestFixed(:final cadence) => (cadence: _checkedCadence(cadence: cadence), dueAt: null),
+      DutyCadenceRequestRelative(:final minutes, :final timeZone) => _relative(
+        minutes: minutes,
+        timeZone: timeZone,
+        now: now,
+      ),
+    };
+    final checkedCommand = switch (command) {
+      final text? => _command(text: text),
+      null => null,
+    };
+    if (checkedCommand != null && checkedCadence is! DutyCadenceScheduled) {
+      throw const DutyRefusedException(reason: DutyRefusal.commandNeedsSchedule);
+    }
+    if (checkedCadence is DutyCadenceScript || checkedCommand != null) await _checkMayScript(caller: caller);
     final ownerAgentId = await _createdOwnerAgentId(member: member, owner: owner);
     if (secretId != null) {
       if (checkedCadence is! DutyCadenceScript) throw const DutyRefusedException(reason: DutyRefusal.secretNeedsScript);
@@ -205,7 +247,6 @@ class DutyService({
       },
       (null, null) => const <String>[],
     };
-    final now = _now();
     return await _duties.create(
       profileId: member.profileId,
       ownerAgentId: ownerAgentId,
@@ -213,9 +254,14 @@ class DutyService({
       category: checkedCategory,
       projects: checkedProjects,
       cadence: checkedCadence,
-      template: checkedTemplate,
+      template: checkedTemplate.copyWith(
+        command: switch (checkedCommand) {
+          final text? => await _commandFor(profileId: member.profileId, ownerAgentId: ownerAgentId, command: text),
+          null => null,
+        },
+      ),
       enabled: true,
-      nextDueAt: _firstDueAt(cadence: checkedCadence, now: now),
+      nextDueAt: dueAt ?? _firstDueAt(cadence: checkedCadence, now: now),
       needsReassignment: false,
       secretId: secretId,
       now: now,
@@ -228,7 +274,8 @@ class DutyService({
   /// starts the duty over from now. A new script or secret asks the user
   /// again for a run with the secret, even after a denial, and a new owner
   /// asks again too; either withdraws a waiting approval. Turning a duty
-  /// into a scheduled one drops its secret.
+  /// into a scheduled one drops its secret, and into a script duty drops its
+  /// command. A command runs in its owner's folder, so a new owner moves it.
   Future<SesoriDuty> updateDuty({
     required SesoriToolCaller caller,
     required String dutyId,
@@ -247,17 +294,39 @@ class DutyService({
       final projects? => await _checkedProjects(profileId: member.profileId, projects: projects),
       null => null,
     };
-    if (edit.cadence is DutyCadenceEditScript) await _checkMayScript(caller: caller);
+    final newCommand = switch (edit.command) {
+      DutyCommandSet(:final command) => _command(text: command),
+      DutyCommandCleared() || null => null,
+    };
+    if (edit.cadence is DutyCadenceEditScript || newCommand != null) await _checkMayScript(caller: caller);
     final (:updated, :staleTodoId) = await _duties.transaction(
       action: () async {
+        final now = _now();
         final current = await _duty(member: member, dutyId: dutyId);
         final ownerAgentId = switch (edit.owner) {
           final owner? => await _ownerAgentId(profileId: current.profileId, owner: owner),
           null => current.ownerAgentId,
         };
-        final edited = _editedCadence(current: current.cadence, edit: edit.cadence);
+        final edited = _editedCadence(current: current.cadence, edit: edit.cadence, now: now);
         final rescheduled = edited != null;
-        final cadence = edited ?? current.cadence;
+        final cadence = edited?.cadence ?? current.cadence;
+        final kept = current.template.command;
+        // A command runs in its owner's folder, so a new owner moves it.
+        final commandText = newCommand ?? (ownerAgentId != current.ownerAgentId ? kept?.command : null);
+        final WorkCommand? command = switch ((cadence, edit.command)) {
+          (DutyCadenceScript(), DutyCommandSet()) => throw const DutyRefusedException(
+            reason: DutyRefusal.commandNeedsSchedule,
+          ),
+          // A script duty runs its script instead.
+          (DutyCadenceScript(), _) => null,
+          (DutyCadenceScheduled(), DutyCommandCleared()) => null,
+          (DutyCadenceScheduled(), _) when commandText != null => await _commandFor(
+            profileId: current.profileId,
+            ownerAgentId: ownerAgentId,
+            command: commandText,
+          ),
+          (DutyCadenceScheduled(), _) => kept,
+        };
         final enabled = edit.enabled ?? current.enabled;
         final secretId = switch (edit.secret) {
           null => cadence is DutyCadenceScript ? current.secretId : null,
@@ -280,10 +349,11 @@ class DutyService({
         // A waiting approval was asked for this script and secret, run in
         // this owner's folder; a new owner keeps a denial but asks again.
         final askAgain = rearmed || ownerAgentId != current.ownerAgentId;
-        final now = _now();
         final DateTime? nextDueAt;
         if (!enabled) {
           nextDueAt = null;
+        } else if (edited?.dueAt case final dueAt?) {
+          nextDueAt = dueAt;
         } else if (rescheduled || !current.enabled) {
           nextDueAt = _firstDueAt(cadence: cadence, now: now);
         } else {
@@ -304,7 +374,7 @@ class DutyService({
               summary: edit.itemSummary ?? template.summary,
               details: edit.itemDetails ?? template.details,
               subtasks: edit.itemSubtasks ?? template.subtasks,
-              command: template.command,
+              command: command,
             ),
           ),
           enabled: enabled,
@@ -430,33 +500,36 @@ class DutyService({
 
   Future<void> _runDueLocked() async {
     final now = _now();
-    final quiet = _checkIns.isQuietHours();
     for (final listed in await _duties.due(now: now)) {
-      if (listed.cadence is DutyCadenceScript) continue;
-      // An agent's one-off is its own reminder, so it stays due until quiet
-      // hours end, as its check-ins would.
-      if (quiet && listed.ownerAgentId != null && _isOneOff(cadence: listed.cadence)) continue;
-      if (listed.template.command case final command?) {
-        _startCommand(duty: listed, command: command);
-        continue;
-      }
+      // Its command still runs; it is claimed once that run ends.
+      if (listed.cadence is DutyCadenceScript || _commandRuns.containsKey(listed.id)) continue;
       try {
-        if (await _fire(dutyId: listed.id, now: now, commandResult: null) case final fired?) {
-          unawaited(_tell(fired: fired));
-        }
+        final claimed = await _duties.transaction(
+          action: () async {
+            final claimed = await _claim(dutyId: listed.id, now: now);
+            if (claimed == null) return null;
+            final command = claimed.duty.template.command;
+            // Without a command, the item is added in the claim's transaction,
+            // so a crash loses neither.
+            final fired = command == null
+                ? await _addItem(duty: claimed.duty, owner: claimed.owner, appended: null)
+                : null;
+            return (duty: claimed.duty, command: command, fired: fired);
+          },
+        );
+        if (claimed?.fired case final fired?) unawaited(_tell(fired: fired));
+        if (claimed case (:final duty, command: final command?, fired: _)) _startCommand(duty: duty, command: command);
       } on Object catch (error, stackTrace) {
         Log.w("Duty ${listed.id} of profile ${listed.profileId} could not fire", error, stackTrace);
       }
     }
   }
 
-  /// Runs [duty]'s [command] without holding up the pass, then fires the
-  /// duty with its result. The duty stays due while the command runs, so a
-  /// crash meanwhile fires it again after the restart; later passes leave it
-  /// to this run.
+  /// Runs the claimed [duty]'s [command] without holding up the pass, then
+  /// adds its item with the result. A restart while the command runs loses
+  /// that fire rather than running the command twice.
   void _startCommand({required SesoriDuty duty, required WorkCommand command}) {
-    if (_commandRuns.containsKey(duty.id)) return;
-    _commandRuns[duty.id] = _runCommandThenFire(duty: duty, command: command).whenComplete(() {
+    _commandRuns[duty.id] = _runAndAdd(duty: duty, command: command).whenComplete(() {
       _commandRuns.remove(duty.id);
     });
   }
@@ -587,39 +660,49 @@ class DutyService({
   }
 
   /// Waits for the running commands, which the command service's own
-  /// dispose stops; a duty whose command the shutdown stopped does not fire
-  /// and stays due for the next start.
+  /// dispose stops; a duty whose command the shutdown stopped already moved
+  /// on, so that fire is lost.
   Future<void> dispose() async {
     _disposing = true;
     await Future.wait(_commandRuns.values.toList());
   }
 
-  Future<void> _runCommandThenFire({required SesoriDuty duty, required WorkCommand command}) async {
+  Future<void> _runAndAdd({required SesoriDuty duty, required WorkCommand command}) async {
     try {
-      // The fire would wait for an orchestrator anyway, so the command does
-      // not run again on every pass until one is back.
-      if (await _owner(duty: duty) == null) return;
       final result = await _commands.run(
         outputKey: "duty-${duty.id}",
         command: command.command,
         workingDirectory: command.workingDirectory,
       );
       if (_disposing) return;
-      final fired = await _fire(
-        dutyId: duty.id,
-        now: _now(),
-        commandResult: _commandResult(command: command, result: result),
+      final fired = await _duties.transaction(
+        action: () async {
+          // Whoever owns the duty now takes the item: a retired owner's
+          // duties moved on, and a deleted duty's work goes to Sesori.
+          final owner =
+              await _owner(duty: await _duties.get(dutyId: duty.id) ?? duty) ??
+              await _agents.orchestratorOf(profileId: duty.profileId);
+          if (owner == null) {
+            Log.w("Duty ${duty.id} of profile ${duty.profileId} lost a fire: its profile has no orchestrator");
+            return null;
+          }
+          return await _addItem(
+            duty: duty,
+            owner: owner,
+            appended: _commandResult(command: command, result: result),
+          );
+        },
       );
       // The notice waits for the owner's turn to end, which neither the
       // duty's next command nor shutdown waits for.
       if (fired != null) unawaited(_tell(fired: fired));
     } on Object catch (error, stackTrace) {
-      Log.w("Duty ${duty.id} of profile ${duty.profileId} could not run its command and fire", error, stackTrace);
+      Log.w("Duty ${duty.id} could not run its command and fire", error, stackTrace);
     }
   }
 
-  /// How the item's details report a command's [result]. The command is the
-  /// user's own, from a pre-pivot task, so it is shown as it was written.
+  /// How the item's details report a command's [result], shown as it was
+  /// written.
   static String _commandResult({required WorkCommand command, required String result}) {
     String indented(String text) => text.split("\n").map((line) => "  $line").join("\n");
     return "Before this item was added, Sesori ran the duty's command in ${command.workingDirectory}:\n"
@@ -673,44 +756,38 @@ class DutyService({
     return "${utc.year}-${two(utc.month)}-${two(utc.day)} ${two(utc.hour)}:${two(utc.minute)} UTC";
   }
 
-  /// Fires the duty [dutyId] when it is still due at [now]: moves it on to
-  /// its next time and adds its work item to its owner's list, in one
-  /// transaction, so an edit lands wholly before or after the fire and a
-  /// crash loses neither. [commandResult], when given, is appended to the
-  /// item's details. Returns what the owner is to be told; null when the
-  /// duty is no longer due, the owner is paused (the addition is held for
-  /// its resume), or the profile has no orchestrator to take the work, in
-  /// which case the duty stays due for a later pass.
-  Future<_DutyFired?> _fire({
-    required String dutyId,
-    required DateTime now,
-    required String? commandResult,
-  }) {
-    return _duties.transaction(
-      action: () async {
-        final duty = await _duties.get(dutyId: dutyId);
-        final cadence = duty?.cadence;
-        // A duty given a script while its command ran fires from its script
-        // only.
-        if (duty == null || !duty.enabled || cadence is! DutyCadenceScheduled) return null;
-        if (duty.nextDueAt case final dueAt? when !dueAt.isAfter(now)) {
-          final owner = await _owner(duty: duty);
-          // The profile's recovery logs a missing orchestrator.
-          if (owner == null) return null;
-          // A one-off is done once it fires; its item stays on the list.
-          if (_isOneOff(cadence: cadence)) {
-            await _duties.delete(dutyId: duty.id);
-          } else {
-            await _duties.advance(
-              dutyId: duty.id,
-              nextDueAt: _calculator.nextDueAfterRun(schedule: cadence.schedule, timeZone: cadence.timeZone, now: now),
-            );
-          }
-          return await _addItem(duty: duty, owner: owner, appended: commandResult);
-        }
-        return null;
-      },
-    );
+  /// Claims the fire of the scheduled duty [dutyId] when, as it reads now,
+  /// it is still due at [now], has an owner, and is not an agent's one-off
+  /// in quiet hours: moves it on to its next time, or deletes a one-off.
+  /// Returns the duty as it was claimed, with that owner, for the fire to
+  /// use alone; null when there is nothing to claim, in which case the duty
+  /// stays as it is. Runs in the caller's transaction.
+  Future<({SesoriDuty duty, SesoriAgent owner})?> _claim({required String dutyId, required DateTime now}) async {
+    final duty = await _duties.get(dutyId: dutyId);
+    if (duty == null || !duty.enabled) return null;
+    // A duty given a script meanwhile fires from its script only.
+    if (duty.cadence case DutyCadenceScheduled(:final schedule, :final timeZone)) {
+      final dueAt = duty.nextDueAt;
+      if (dueAt == null || dueAt.isAfter(now)) return null;
+      final oneOff = _isOneOff(cadence: duty.cadence);
+      // An agent's one-off is its own reminder, so it stays due until quiet
+      // hours end, as its check-ins would.
+      if (oneOff && duty.ownerAgentId != null && _checkIns.isQuietHours()) return null;
+      final owner = await _owner(duty: duty);
+      // The profile's recovery logs a missing orchestrator.
+      if (owner == null) return null;
+      // A one-off is done once it fires; its item stays on the list.
+      if (oneOff) {
+        await _duties.delete(dutyId: duty.id);
+      } else {
+        await _duties.advance(
+          dutyId: duty.id,
+          nextDueAt: _calculator.nextDueAfterRun(schedule: schedule, timeZone: timeZone, now: now),
+        );
+      }
+      return (duty: duty, owner: owner);
+    }
+    return null;
   }
 
   /// Adds [duty]'s work item, with [appended] after its details, to
@@ -972,10 +1049,10 @@ class DutyService({
     DutyCadenceScript(:final script, :final everyMinutes) => _scriptCadence(script: script, everyMinutes: everyMinutes),
   };
 
-  /// The cadence [edit] gives a duty on [current], checked; null when it
-  /// changes none of it. Turning a duty from one kind to the other takes
-  /// every field of the new kind.
-  DutyCadence? _editedCadence({required DutyCadence current, required DutyCadenceEdit? edit}) {
+  /// The cadence [edit] gives a duty on [current] at [now], checked; null
+  /// when it changes none of it. Turning a duty from one kind to the other
+  /// takes every field of the new kind; a relative one-off needs none.
+  _Planned? _editedCadence({required DutyCadence current, required DutyCadenceEdit? edit, required DateTime now}) {
     const incomplete = DutyRefusedException(reason: DutyRefusal.incompleteCadence);
     switch (edit) {
       case null:
@@ -985,20 +1062,85 @@ class DutyService({
           DutyCadenceScheduled(:final schedule, :final timeZone) => (schedule, timeZone),
           DutyCadenceScript() => (null, null),
         };
-        return _cadence(
-          schedule: edit.schedule ?? schedule ?? (throw incomplete),
-          timeZone: edit.timeZone ?? timeZone ?? (throw incomplete),
+        return (
+          cadence: _cadence(
+            schedule: edit.schedule ?? schedule ?? (throw incomplete),
+            timeZone: edit.timeZone ?? timeZone ?? (throw incomplete),
+          ),
+          dueAt: null,
         );
       case DutyCadenceEditScript():
         final (String? script, int? everyMinutes) = switch (current) {
           DutyCadenceScript(:final script, :final everyMinutes) => (script, everyMinutes),
           DutyCadenceScheduled() => (null, null),
         };
-        return _scriptCadence(
-          script: edit.script ?? script ?? (throw incomplete),
-          everyMinutes: edit.everyMinutes ?? everyMinutes ?? (throw incomplete),
+        return (
+          cadence: _scriptCadence(
+            script: edit.script ?? script ?? (throw incomplete),
+            everyMinutes: edit.everyMinutes ?? everyMinutes ?? (throw incomplete),
+          ),
+          dueAt: null,
         );
+      case DutyCadenceEditRelative(:final minutes, :final timeZone):
+        return _relative(minutes: minutes, timeZone: timeZone, now: now);
     }
+  }
+
+  /// A one-off [minutes] from [now], rounded up to a whole minute and kept
+  /// as that instant, shown in [timeZone], else this computer's zone, else
+  /// UTC.
+  _Planned _relative({required int minutes, required String? timeZone, required DateTime now}) {
+    if (minutes < 1 || minutes > maxRelativeMinutes) {
+      throw const DutyRefusedException(reason: DutyRefusal.minutesOutOfRange);
+    }
+    final zone =
+        timeZone ??
+        switch (_localTimeZone()) {
+          final local? when _calculator.isKnownTimeZone(timeZone: local) => local,
+          _ => _utc,
+        };
+    if (!_calculator.isKnownTimeZone(timeZone: zone)) {
+      throw const DutyRefusedException(reason: DutyRefusal.unknownTimeZone);
+    }
+    final exact = now.add(Duration(minutes: minutes));
+    final minute = DateTime.utc(exact.year, exact.month, exact.day, exact.hour, exact.minute);
+    final dueAt = minute == exact ? minute : minute.add(const Duration(minutes: 1));
+    return (
+      cadence: DutyCadence.scheduled(
+        schedule: TaskSchedule.once(
+          at: _calculator.localDateTimeAt(instant: dueAt, timeZone: zone),
+        ),
+        timeZone: zone,
+      ),
+      dueAt: dueAt,
+    );
+  }
+
+  /// [text] trimmed, as a duty's pre-run command.
+  static String _command({required String text}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) throw const DutyRefusedException(reason: DutyRefusal.blankCommand);
+    if (trimmed.length > maxScriptLength) throw const DutyRefusedException(reason: DutyRefusal.commandTooLong);
+    return trimmed;
+  }
+
+  /// [command] to run in the folder of the duty owner's session: the agent
+  /// [ownerAgentId]'s, or else [profileId]'s orchestrator's.
+  Future<WorkCommand> _commandFor({
+    required String profileId,
+    required String? ownerAgentId,
+    required String command,
+  }) async {
+    final owner = switch (ownerAgentId) {
+      final agentId? => await _agents.agentById(agentId: agentId),
+      null => await _agents.orchestratorOf(profileId: profileId),
+    };
+    final session = switch (owner) {
+      final owner? => await _sessions.getStoredSession(sessionId: owner.sessionId),
+      null => null,
+    };
+    if (session == null) throw const DutyRefusedException(reason: DutyRefusal.unknownAgent);
+    return WorkCommand(command: command, workingDirectory: session.worktreePath ?? session.directory);
   }
 
   DutyCadence _scriptCadence({required String script, required int everyMinutes}) {
