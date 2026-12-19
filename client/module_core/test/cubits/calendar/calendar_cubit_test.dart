@@ -111,11 +111,32 @@ void main() {
     await status.close();
   });
 
-  test("groups the fires by local day and lists the script duties that are on", () async {
+  test("opens on Sesori's duties", () async {
     final cubit = createCubit();
     expect(cubit.state, const CalendarState.loading());
     await pumpEventQueue();
 
+    expect(
+      cubit.state,
+      CalendarState.loaded(
+        days: [
+          CalendarDay(
+            date: DateTime(2026, 12, 13),
+            fires: [CalendarFire(duty: _deps, at: _sun3)],
+          ),
+        ],
+        checks: const [],
+        agentNames: const {"seo": "SEO", "billing": "BILLING"},
+        owner: const CalendarOwner.sesori(),
+      ),
+    );
+  });
+
+  test("groups everyone's fires by local day and lists the script duties that are on", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.selectOwner(owner: null);
     expect(
       cubit.state,
       CalendarState.loaded(
@@ -189,8 +210,8 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    cubit.selectOwner(owner: const CalendarOwner.sesori());
     final sesori = cubit.state as CalendarLoaded;
+    expect(sesori.owner, const CalendarOwner.sesori());
     expect(sesori.days.expand((day) => day.fires).map((fire) => fire.duty), [orphan, _deps]);
     expect(sesori.checks, isEmpty);
   });
@@ -252,6 +273,19 @@ void main() {
     },
   );
 
+  test("keeps everyone's duties chosen through reloads", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    cubit.selectOwner(owner: null);
+
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    final reloaded = cubit.state as CalendarLoaded;
+    expect(reloaded.owner, isNull);
+    expect(reloaded.days, hasLength(3));
+    verify(() => calendarRepository.loadCalendar(profileId: "main")).called(2);
+  });
+
   test("shows a failed first load until a refresh succeeds", () async {
     when(
       () => agentsRepository.listAgents(profileId: any(named: "profileId")),
@@ -274,7 +308,7 @@ void main() {
     expect(cubit.state, isA<CalendarLoaded>());
   });
 
-  test("starts over with every duty when another profile opens", () async {
+  test("starts over on Sesori's duties when another profile opens", () async {
     final cubit = createCubit();
     await pumpEventQueue();
     cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
@@ -287,7 +321,7 @@ void main() {
 
     expect(states.first, const CalendarState.loading());
     final loaded = cubit.state as CalendarLoaded;
-    expect(loaded.owner, isNull);
+    expect(loaded.owner, const CalendarOwner.sesori());
     verify(() => calendarRepository.loadCalendar(profileId: "work")).called(1);
   });
 }
