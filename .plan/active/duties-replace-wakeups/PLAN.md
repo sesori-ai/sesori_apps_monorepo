@@ -28,6 +28,19 @@ one-off duty.
   "recurring work" and mentions "once" only inside `schedule`, and
   `schedule_wakeup` never points past its 7-day cap.
 
+## Sesori's review (2026-12-19)
+
+- **Open questions 1, 2, 3 and 5:** the recommended defaults stand.
+- **Open question 4:** agent-owned one-offs still honour quiet hours. Only
+  the check-in cadence and the daily cap are dropped for them. Step 2 adds
+  the hold.
+- **Open question 6** (the app loses the wake-up Cancel button) is on a page
+  for the user. The options are "ask Sesori for now" (recommended) or "a
+  Cancel button on duties from day one". Steps 1–3 don't depend on it, but
+  step 4's app-visible part waits for the answer. If the answer is a Cancel
+  button, a client step lands before step 4.
+- **Accepted risks:** fine as listed.
+
 ## Decisions made in this plan (engineering)
 
 - **Scope is Sesori's sessions.** Wake-ups have two users today:
@@ -98,15 +111,25 @@ one-off duty.
 - **A fire still adds a work item.** No prompt-only duty kind is added, so a
   reminder becomes an item the owner reads with `get_work_item` and
   completes. This is open question 3.
-- **Duty fires stay non-proactive.** `CheckInService.allowProactive` held an
-  agent's wake-ups:
+- **Agent-owned one-offs honour quiet hours; nothing else changes**
+  (Sesori's decision on open question 4). `CheckInService.allowProactive`
+  held an agent's wake-ups in three ways:
   - by the check-in cadence (default 2 h between wake-ups);
   - by quiet hours;
   - by the daily cap.
 
-  Duties never counted, and they keep not counting, so an agent's reminder
-  fires on time. Once the pivot sessions have no wake-ups, `allowProactive`'s
-  wake-up gate is dead and goes in step 4. This is open question 4.
+  Duties keep ignoring the cadence and the cap, so an agent's reminder fires
+  on time outside quiet hours. A one-off owned by an agent that comes due
+  during quiet hours stays due, and the first pass after they end fires it.
+  `CheckInService` gains a public `isQuietHours()` for this, and
+  `DutyService._runDueLocked` checks it for an agent-owned `TaskScheduleOnce`
+  duty before it fires or starts its command. The hold does not apply to:
+  - recurring duties;
+  - script duties;
+  - Sesori's own one-offs.
+
+  Once the pivot sessions have no wake-ups, `allowProactive`'s wake-up gate
+  is dead and goes in step 4.
 - **Migration is a startup adoption pass,** modelled on
   `LegacyTaskAdoptionService`. It is not a Drift migration, because it needs
   the agent roster and each session's folder. Each wake-up whose root session
@@ -218,6 +241,9 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      outlives the wake-up adoption.
    - `DutyService._tell`: `derived` timing instead of `afterTurn`. The
      pause-hold and completed-item checks in `build` stay as they are.
+   - Quiet hours: `CheckInService.isQuietHours()`, read by
+     `DutyService._runDueLocked`, holds an agent-owned one-off while quiet
+     hours last. It stays due and fires on the first pass after they end.
    - Texts:
      - The duties group `instructions`: "A duty is recurring or one-off work:
        each time it is due, it adds one item to its owner's work list and
@@ -237,7 +263,9 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      visible text.
    - Tests: `duty_service_test` (agent create/delete own, refused for
      another owner, a one-off deleted on fire with its item kept, `derived`
-     timing), the tool group test and the `tools_list.json` golden.
+     timing, an agent's one-off held in quiet hours while Sesori's and a
+     recurring one fire), the tool group test and the `tools_list.json`
+     golden.
 
 3. ⚙️ **Relative one-off and pre-run command.**
    - `schedule` (duty tools only, through a duty-specific schema and kind
@@ -275,7 +303,10 @@ Titles use `<emoji> [duties-replace-wakeups] <description> [step x/7]`.
      command stored and run before the fire, refused with `script`, and the
      golden.
 
-4. 🚧 **Sesori's wake-ups become duties.**
+4. 🚧 **Sesori's wake-ups become duties.** Its app-visible part waits for the
+   user's answer on open question 6. Once this step lands, agents lose their
+   wake-ups and so the app's Cancel button for them. If the user picks a
+   Cancel button on duties, that client step merges first.
    - New `WakeUpAdoptionService` (bridge `services/`), built in
      `orchestrator.dart` beside `LegacyTaskAdoptionService`. Its
      `adoptPending()` runs in `_recoverSesori`, right after
@@ -380,7 +411,8 @@ and bridges as soon as each check ends.
 
 - No new table, column or wire field. `TaskSchedule`, `SesoriDutyCadence` and
   `GET /calendar` stay as they are.
-- New: one stateless adoption service run once per start, two refusal
+- New: `CheckInService.isQuietHours()` (a read of existing settings, no
+  state), one stateless adoption service run once per start, two refusal
   reasons (`commandNeedsSchedule`, `minutesOutOfRange`), one duty-only
   schedule kind with a request-only type, and one `localTimeZone` reader
   injected into `DutyService`.
@@ -391,7 +423,8 @@ and bridges as soon as each check ends.
   - a minute-level repeating duty schedule;
   - an app action to cancel or delete a duty;
   - an approval flow for duty commands (pivot sessions approve everything);
-  - quiet-hour or cap gating for duty fires;
+  - cadence or cap gating for duty fires (only agent-owned one-offs wait out
+    quiet hours);
   - a notice telling owners their wake-ups moved (they appear in
     `list_duties`).
 
@@ -437,8 +470,8 @@ decision changed:
   duty can land mid-task. The item stays on the list either way, and the
   notice says what was added. Evidence: the user asked for steering; the
   interruption cost is plausible but unobserved. Accepted.
-- **Runaway self-reminders.** Without the check-in gate, an agent could chain
-  one-offs a minute apart. The wake-up `in` floor was also one minute, and
+- **Runaway self-reminders.** Without the check-in cadence and cap, an agent
+  could chain one-offs a minute apart outside quiet hours. The wake-up `in` floor was also one minute, and
   every duty shows in the Calendar. This is theoretical, so it is accepted
   with no guard.
 - **Stale command folder.** A command's folder is stored when it is set, so
@@ -467,24 +500,19 @@ decision changed:
 
 ## Open questions
 
-Each has a recommended default that the steps above already assume.
+All but one are settled by Sesori's review (see the section near the top).
 
-1. **Sessions outside a profile.** Should they keep `schedule_wakeup` until
-   1.x end of support? They can't own a duty. Recommended: yes, as
-   `sesori-1x-removal` phase 5 already plans.
-2. **Steering scope.** Should every duty fire steer into the running turn, or
-   only one-offs? Recommended: every fire, so there is one rule.
-3. **What a reminder fires as.** A work item plus a notice, or a bare prompt
-   like a wake-up's? Recommended: a work item, which keeps one duty model and
-   survives compaction.
-4. **Agents' reminders and check-in limits.** They no longer wait for the
-   check-in cadence, quiet hours or the daily cap. Recommended: no gate,
-   because a reminder should fire on time.
-5. **Every-N-minutes wake-ups.** Recommended: migrate them as follows, rather
-   than add a minute-level duty schedule or drop them:
+1. **Sessions outside a profile:** settled. They keep `schedule_wakeup`
+   until 1.x end of support.
+2. **Steering scope:** settled. Every duty fire steers.
+3. **What a reminder fires as:** settled. A work item plus a notice.
+4. **Agents' reminders and check-in limits:** settled. Agent-owned one-offs
+   honour quiet hours; the check-in cadence and the daily cap don't apply to
+   them.
+5. **Every-N-minutes wake-ups:** settled. They migrate as follows:
    - under a day: every ceil(N/60) hours, 1 to 12;
    - a day up to a week: daily;
    - exactly a week: weekly.
-6. **Cancelling from the app.** The app loses wake-ups' Cancel button, and
-   duties are read-only in the app. Recommended: accept for phase 1; the user
-   asks Sesori to cancel one.
+6. **Cancelling from the app:** open, on a page for the user. The options
+   are "ask Sesori for now" (recommended) or "a Cancel button on duties from
+   day one". Step 4's app-visible part waits for the answer.
