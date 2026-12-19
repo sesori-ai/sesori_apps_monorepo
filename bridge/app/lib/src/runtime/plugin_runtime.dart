@@ -1519,12 +1519,16 @@ class PluginRuntime({
     required BridgePlugin plugin,
   }) async {
     // Before the interrupt, so a timeout after the cancel went out still names its source.
-    _logStops(
-      sessionIds: _snapshotActiveSessionIds(slot: slot, plugin: plugin),
-      source: SessionStopSource.bridgeShutdown,
-    );
+    final loggedSessionIds = _snapshotActiveSessionIds(slot: slot, plugin: plugin);
+    _logStops(sessionIds: loggedSessionIds, source: SessionStopSource.bridgeShutdown);
     try {
-      await plugin.interruptActiveWork(budget: _shutdownBudget).timeout(_shutdownBudget);
+      final interruptedSessionIds = await plugin.interruptActiveWork(budget: _shutdownBudget).timeout(_shutdownBudget);
+      // The summary misses some sessions the harness still stops, such as a
+      // pending turn start or an untracked permission.
+      _logStops(
+        sessionIds: interruptedSessionIds.difference(loggedSessionIds),
+        source: SessionStopSource.bridgeShutdown,
+      );
     } on Object catch (error, stackTrace) {
       Log.w(
         'Plugin "${slot.registration.descriptor.id}" could not interrupt active work during shutdown',
@@ -1740,6 +1744,10 @@ class PluginRuntime({
     try {
       final remaining = _remainingShutdownBudget(budgetElapsed: budgetElapsed);
       interruptedSessionIds = await plugin.interruptActiveWork(budget: remaining).timeout(remaining);
+      _logStops(
+        sessionIds: interruptedSessionIds.difference(activeSessionIds),
+        source: SessionStopSource.forcedPluginStop,
+      );
       // Plugin event streams are asynchronous. Let cancellation resolutions
       // already emitted by the completed interruption reach the runtime before
       // the final handoff sentinel is enqueued.
