@@ -989,14 +989,7 @@ class const _SesoriToolbar({
       spacing: PregoSpacing.md,
       children: [
         Expanded(
-          child: Row(
-            children: [
-              _ToolbarRingDock(sessionId: sessionId),
-              Expanded(
-                child: Align(alignment: AlignmentDirectional.centerStart, child: title),
-              ),
-            ],
-          ),
+          child: _ToolbarLead(sessionId: sessionId, title: title),
         ),
         // Bounded rather than flexible, so the title keeps the rest of the
         // band whether or not there is a line.
@@ -1007,24 +1000,73 @@ class const _SesoriToolbar({
   );
 }
 
-/// Where Sesori's ring docks in the toolbar. While chat [sessionId]'s opening
-/// still runs, it takes no room until the ring docks, and the title makes
-/// room as the ring flies in. A chat whose opening is done, or not read yet,
-/// keeps the room from the first frame, so a return visit never jumps.
-class const _ToolbarRingDock({required final String? sessionId}) extends StatelessWidget {
+/// The toolbar's start: where Sesori's ring docks, then the [title].
+///
+/// While chat [sessionId]'s opening still runs, the dock takes no room until
+/// the ring docks, and the title makes room as the ring flies in. A chat whose
+/// opening is done keeps the room, so a return visit never moves the title.
+/// Until the toolbar first knows which, both are laid out but not painted,
+/// so a late read never shows the title jumping.
+class const _ToolbarLead({required final String? sessionId, required final Widget title}) extends StatefulWidget {
+  @override
+  State<_ToolbarLead> createState() => _ToolbarLeadState();
+}
+
+class _ToolbarLeadState() extends State<_ToolbarLead> {
+  SesoriOpeningCubit? _opening;
+  StreamSubscription<SesoriOpeningState>? _openingChanges;
+
+  /// Whether the toolbar has known once whether an opening runs; after that,
+  /// another chat's read no longer hides the title.
+  var _known = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _read(sessionId: widget.sessionId);
+  }
+
+  @override
+  void didUpdateWidget(_ToolbarLead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sessionId != oldWidget.sessionId) _read(sessionId: widget.sessionId);
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  /// Reads whether chat [sessionId]'s opening is done on this device.
+  void _read({required String? sessionId}) {
+    _stop();
+    if (sessionId == null) return;
+    final opening = SesoriOpeningCubit(repository: context.read<SesoriOpeningRepository>(), sessionId: sessionId);
+    _opening = opening;
+    _openingChanges = opening.stream.listen((_) => setState(() {}));
+  }
+
+  void _stop() {
+    unawaited(_openingChanges?.cancel());
+    unawaited(_opening?.close());
+    _openingChanges = null;
+    _opening = null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sessionId = this.sessionId;
-    if (sessionId == null) return const SesoriRingDock(gap: PregoSpacing.md);
-    return BlocProvider(
-      key: ValueKey(sessionId),
-      create: (context) =>
-          SesoriOpeningCubit(repository: context.read<SesoriOpeningRepository>(), sessionId: sessionId),
-      child: Builder(
-        builder: (context) => SesoriRingDock(
-          collapses: context.watch<SesoriOpeningCubit>().state == SesoriOpeningState.opening,
-          gap: PregoSpacing.md,
-        ),
+    final opening = _opening?.state;
+    if (opening != null && opening != SesoriOpeningState.unknown) _known = true;
+    return Opacity(
+      opacity: opening == null || _known ? 1 : 0,
+      child: Row(
+        children: [
+          SesoriRingDock(collapses: opening == SesoriOpeningState.opening, gap: PregoSpacing.md),
+          Expanded(
+            child: Align(alignment: AlignmentDirectional.centerStart, child: widget.title),
+          ),
+        ],
       ),
     );
   }

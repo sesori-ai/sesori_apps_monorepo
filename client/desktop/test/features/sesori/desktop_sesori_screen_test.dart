@@ -83,8 +83,12 @@ void main() {
   /// Whether Sesori's opening is done on this device: a return visit.
   var openingDone = true;
 
+  /// How long that read takes.
+  var openingRead = Duration.zero;
+
   setUp(() {
     openingDone = true;
+    openingRead = Duration.zero;
     repository = _Repository();
     when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
@@ -185,7 +189,8 @@ void main() {
 
   SesoriOpeningRepository openingRepository() {
     final opening = _MockSesoriOpeningRepository();
-    when(() => opening.isDone(sessionId: any(named: "sessionId"))).thenAnswer((_) async => openingDone);
+    when(() => opening.isDone(sessionId: any(named: "sessionId")))
+        .thenAnswer((_) => Future.delayed(openingRead, () => openingDone));
     return opening;
   }
 
@@ -677,6 +682,42 @@ void main() {
     final ring = tester.getRect(find.byType(PregoPresence));
     expect(ring.size, const Size.square(SesoriRingHost.dockedDiameter));
     expect(ring.left, start);
+  });
+
+  /// How opaque the profile switcher shows, through every fade above it.
+  double switcherOpacity(WidgetTester tester) => tester
+      .widgetList(
+        find.ancestor(
+          of: find.byKey(const Key("desktop-sesori-profile-switcher")),
+          matching: find.byWidgetPredicate((_) => true),
+        ),
+      )
+      .fold(
+        1,
+        (product, widget) => switch (widget) {
+          Opacity(:final opacity) => product * opacity,
+          FadeTransition(:final opacity) => product * opacity.value,
+          _ => product,
+        },
+      );
+
+  testWidgets("on a first run whose flag is read late, the title never shows anywhere but its final place", (
+    tester,
+  ) async {
+    openingDone = false;
+    openingRead = const Duration(milliseconds: 150);
+    await pumpPage(tester, settle: false);
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      if (switcherOpacity(tester) > 0) seen.add(switcherLeft(tester));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+
+    final end = switcherLeft(tester);
+    expect(switcherOpacity(tester), 1);
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(end));
   });
 
   testWidgets("a chat whose opening is done keeps the dock open from the first frame, so nothing moves", (
