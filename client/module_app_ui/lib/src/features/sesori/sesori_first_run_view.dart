@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
+import "sesori_ring_host.dart";
 
 /// How "Other options" opens on Sesori's first run: a bottom sheet on the
 /// phone, a menu hung off its trigger on desktop. The product shell picks it.
@@ -50,7 +51,8 @@ class const SesoriFirstRunView({
   /// The widest the first run grows, so a desktop window keeps it a column.
   static const maxWidth = 600.0;
 
-  static const _presenceDiameter = 60.0;
+  /// The ring's size, the same as in the opening the first run hands off to.
+  static const _presenceDiameter = SesoriRingHost.centredDiameter;
 
   /// How far below the first run's top inset its presence ring's centre sits,
   /// so a field behind it can spill the ring's light there.
@@ -135,81 +137,100 @@ class const SesoriFirstRunView({
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              // It reads in order, as the opening does: the ring, the greeting,
+              // what Sesori found, then the choices.
               children: [
-                Center(
-                  child: PregoPresence(
-                    phase: settingUp == null ? PregoPresencePhase.resting : PregoPresencePhase.waiting,
-                    diameter: _presenceDiameter,
-                    speaking: false,
+                PregoStagger(
+                  beat: PregoStaggerBeat.label,
+                  child: Center(
+                    child: PregoPresence(
+                      phase: settingUp == null ? PregoPresencePhase.resting : PregoPresencePhase.waiting,
+                      diameter: _presenceDiameter,
+                      speaking: false,
+                    ),
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.x3l),
-                Text(
-                  loc.sesoriFirstRunGreeting,
-                  textAlign: TextAlign.center,
-                  style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
+                PregoStagger(
+                  beat: PregoStaggerBeat.headline,
+                  child: Text(
+                    loc.sesoriFirstRunGreeting,
+                    textAlign: TextAlign.center,
+                    style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
+                  ),
                 ),
                 const SizedBox(height: PregoSpacing.md),
-                AnimatedSwitcher(
-                  duration: fade,
-                  child: Column(
-                    key: ValueKey(found),
-                    children: [
-                      Text(
-                        found,
-                        textAlign: TextAlign.center,
-                        style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary),
-                      ),
-                      const SizedBox(height: PregoSpacing.md),
-                      Text(
-                        offer,
-                        textAlign: TextAlign.center,
-                        style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
-                      ),
-                    ],
+                PregoStagger(
+                  beat: PregoStaggerBeat.body,
+                  child: AnimatedSwitcher(
+                    duration: fade,
+                    child: Column(
+                      key: ValueKey(found),
+                      children: [
+                        Text(
+                          found,
+                          textAlign: TextAlign.center,
+                          style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary),
+                        ),
+                        const SizedBox(height: PregoSpacing.md),
+                        Text(
+                          offer,
+                          textAlign: TextAlign.center,
+                          style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.x3l),
-                AnimatedSwitcher(
-                  duration: fade,
-                  layoutBuilder: (current, previous) =>
-                      Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                  child: choices,
-                ),
-                // The failure grows in below the choices, so nothing above it moves.
-                PregoAnimatedSize(
-                  duration: PregoMotion.quick,
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: failed == null
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          padding: const EdgeInsets.only(top: PregoSpacing.lg),
-                          child: Text(
-                            loc.sesoriFirstRunFailed(failed),
-                            key: const Key("sesori-first-run-failed"),
-                            textAlign: TextAlign.center,
-                            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                PregoStagger(
+                  beat: PregoStaggerBeat.actions,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: fade,
+                        layoutBuilder: (current, previous) =>
+                            Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                        child: choices,
+                      ),
+                      // The failure grows in below the choices, so nothing above it moves.
+                      PregoAnimatedSize(
+                        duration: PregoMotion.quick,
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: failed == null
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                padding: const EdgeInsets.only(top: PregoSpacing.lg),
+                                child: Text(
+                                  loc.sesoriFirstRunFailed(failed),
+                                  key: const Key("sesori-first-run-failed"),
+                                  textAlign: TextAlign.center,
+                                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: PregoSpacing.x3l),
+                      Text(
+                        loc.sesoriFirstRunPrivacy,
+                        textAlign: TextAlign.center,
+                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textQuaternary),
+                      ),
+                      const SizedBox(height: PregoSpacing.sm),
+                      Center(
+                        child: _TapTarget(
+                          onTap: onOpenSettings,
+                          child: PregoButtonsSolid(
+                            key: const Key("sesori-first-run-open-settings"),
+                            label: loc.settingsTitle,
+                            hierarchy: PregoButtonsSolidHierarchy.link,
+                            size: PregoButtonsSolidSize.sm,
+                            onPressed: onOpenSettings,
                           ),
                         ),
-                ),
-                const SizedBox(height: PregoSpacing.x3l),
-                Text(
-                  loc.sesoriFirstRunPrivacy,
-                  textAlign: TextAlign.center,
-                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textQuaternary),
-                ),
-                const SizedBox(height: PregoSpacing.sm),
-                Center(
-                  child: _TapTarget(
-                    onTap: onOpenSettings,
-                    child: PregoButtonsSolid(
-                      key: const Key("sesori-first-run-open-settings"),
-                      label: loc.settingsTitle,
-                      hierarchy: PregoButtonsSolidHierarchy.link,
-                      size: PregoButtonsSolidSize.sm,
-                      onPressed: onOpenSettings,
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],

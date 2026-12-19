@@ -1294,6 +1294,8 @@ void main() {
       tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
       addTearDown(tester.view.reset);
       await openFirstRun(tester);
+      // The ring lifts into place as the first run enters.
+      await pumpFor(tester, const Duration(seconds: 1));
 
       expect(field(tester).settled, isFalse);
       final presenceAt = field(tester).presenceAt;
