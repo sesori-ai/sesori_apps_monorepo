@@ -85,6 +85,22 @@ void main() {
       expect(tester.hasRunningAnimations, isTrue);
     });
 
+    testWidgets("stops sweeping while the app is hidden, and sweeps again when it comes back", (tester) async {
+      await pumpVisible(tester, skeleton());
+      expect(tester.hasRunningAnimations, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      // Flutter already stops frames while hidden; no ticker may even wait for one.
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
     testWidgets("announces the semantic label and hides the decorative bars", (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpVisible(tester, skeleton(semanticLabel: "Loading projects"));

@@ -132,13 +132,8 @@ class _PregoAiLoaderState()
       widget.fillMode == .keyframed &&
       widget.color == null;
 
-  bool get _appIsVisible {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    return lifecycle == null || lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive;
-  }
-
   @override
-  bool get motionEnabled => !_usesNativeRenderer && TickerMode.valuesOf(context).enabled && _appIsVisible;
+  bool get motionEnabled => !_usesNativeRenderer && TickerMode.valuesOf(context).enabled;
 
   @override
   void startMotion() {
@@ -187,12 +182,6 @@ class _PregoAiLoaderState()
     final phaseAngle = _loopClock.angle;
     _loopAngle = phaseAngle + ((_loopAngle - phaseAngle) / (2 * math.pi)).round() * 2 * math.pi;
     _rotation.value = _loopAngle + _loopOffset * (1 - _fill.value);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    syncMotion();
   }
 
   @override

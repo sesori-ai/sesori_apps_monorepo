@@ -54,6 +54,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("stops sliding while the app is hidden, and slides again when it comes back", (tester) async {
+    final samples = StreamController<double>.broadcast();
+    addTearDown(samples.close);
+    await tester.pumpWidget(
+      app(
+        child: PregoVoiceWaveform(amplitudeStream: samples.stream, barColor: Colors.white, dotColor: Colors.grey),
+      ),
+    );
+    expect(tester.hasRunningAnimations, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    // Flutter already stops frames while hidden; no ticker may even wait for one.
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
   testWidgets("paints recorded bars in the bar colour beside resting dots", (tester) async {
     const barColor = Color(0xFFFFFFFF);
     const dotColor = Color(0xFF9E9E9E);
