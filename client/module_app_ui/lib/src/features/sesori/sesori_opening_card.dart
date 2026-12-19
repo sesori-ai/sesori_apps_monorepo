@@ -74,16 +74,10 @@ class const _CardSlot({required final SessionDetailLoaded state, required final 
       risesFromBottom: true,
       children: [
         if ((card, actions) case (final card?, final actions?) when inView)
-          Padding(
+          BlocProvider(
             key: ValueKey("sesori-opening-card-${card.page.page.id}"),
-            padding: const EdgeInsets.only(bottom: _cardGap),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: BlocProvider(
-                create: (_) => actions.createPendingPageCubit(pageId: card.page.page.id),
-                child: SesoriOpeningCardView(card: card),
-              ),
-            ),
+            create: (_) => actions.createPendingPageCubit(pageId: card.page.page.id),
+            child: SesoriOpeningCardView(card: card, maxHeight: maxHeight),
           ),
       ],
     );
@@ -106,8 +100,17 @@ SesoriOpeningCard? sesoriOpeningCardFor({required BuildContext context, required
 
 /// One first-run question: its title, its body, the suggested answer as the
 /// one filled button, and the other answers behind "Other ideas". A tap
-/// answers it at once and ends the chat's opening.
-class const SesoriOpeningCardView({super.key, required final SesoriOpeningCard card}) extends StatefulWidget {
+/// answers it at once and ends the chat's opening. It is at most [maxHeight]
+/// tall, and scrolls past that.
+///
+/// A tap answers the page as opened. If Sesori changed it since the Inbox
+/// listed it into anything but one choice, there is no card: the page stays
+/// in the Inbox, and the mismatch is reported.
+class const SesoriOpeningCardView({
+  super.key,
+  required final SesoriOpeningCard card,
+  required final double maxHeight,
+}) extends StatefulWidget {
   @override
   State<SesoriOpeningCardView> createState() => _SesoriOpeningCardViewState();
 }
@@ -117,6 +120,22 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
 
   /// The answer the user tapped, which shows the wait while it sends.
   String? _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _reportIfNotOneChoice(context.read<PendingPageCubit>().state);
+  }
+
+  void _reportIfNotOneChoice(PendingPageState state) {
+    if (_opened(state) case final opened? when sesoriOpeningQuestionOf(page: opened) == null) {
+      context.read<InboxCubit>().reportInvalidOpeningPage(
+        pageId: opened.id,
+        opening: widget.card.page.opening,
+        reason: "the opened page isn't one single-choice question with options",
+      );
+    }
+  }
 
   void _pick({required SesoriOpeningQuestion shown, required PageOption option}) {
     final page = context.read<PendingPageCubit>();
@@ -141,7 +160,12 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BlocListener<PendingPageCubit, PendingPageState>(
+    listener: (context, state) => _reportIfNotOneChoice(state),
+    child: _card(context),
+  );
+
+  Widget _card(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
     final pageState = context.watch<PendingPageCubit>().state;
@@ -159,19 +183,14 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
         null,
       ),
     };
-    // The page as opened is the one a tap answers, at its revision: Sesori
-    // may have changed it since the Inbox listed it.
-    final opened = switch (pageState) {
-      PageEditing(:final page) ||
-      PageSubmitting(:final page) ||
-      PageSettledHere(:final page) ||
-      PageReadOnly(:final page) => sesoriOpeningQuestionOf(page: page),
-      PageLoading() || PageLoadFailed() || PageMissing() || PageUnsupported() => null,
+    final shown = switch (_opened(pageState)) {
+      null => widget.card.question,
+      final opened => sesoriOpeningQuestionOf(page: opened),
     };
-    final shown = opened ?? widget.card.question;
+    if (shown == null) return const SizedBox.shrink();
     final SesoriOpeningQuestion(:question, :suggested, :others) = shown;
     final body = question.body;
-    return DecoratedBox(
+    final card = DecoratedBox(
       key: const Key("sesori-opening-card"),
       decoration: BoxDecoration(
         color: prego.colors.bgSurface2,
@@ -236,8 +255,25 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
         ),
       ),
     );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _cardGap),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        child: card,
+      ),
+    );
   }
 }
+
+/// The page as opened, at the revision a tap answers: Sesori may have changed
+/// it since the Inbox listed it.
+PendingPage? _opened(PendingPageState state) => switch (state) {
+  PageEditing(:final page) ||
+  PageSubmitting(:final page) ||
+  PageSettledHere(:final page) ||
+  PageReadOnly(:final page) => page,
+  PageLoading() || PageLoadFailed() || PageMissing() || PageUnsupported() => null,
+};
 
 /// The quiet "Other ideas" line that unfolds the other answers in place.
 class const _Disclosure({required final bool open, required final VoidCallback onTap}) extends StatelessWidget {

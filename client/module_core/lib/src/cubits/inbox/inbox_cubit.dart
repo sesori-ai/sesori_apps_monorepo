@@ -435,25 +435,36 @@ class InboxCubit({
   void _reportInvalidOpeningPages({required List<SesoriInboxPage> pages}) {
     for (final page in pages) {
       if (sesoriOpeningCardOf(page: page) case SesoriOpeningCardInvalid(:final reason)) {
-        if (!_reportedOpeningPages.add(page.page.id)) continue;
-        final error = StateError("Opening page ${page.page.id} (${page.opening}) can't show as a card: $reason");
-        loge("Sesori opening page shown in the Inbox instead", error);
-        unawaited(
-          _failureReporter
-              .recordFailure(
-                error: error,
-                stackTrace: StackTrace.current,
-                uniqueIdentifier: "sesori_opening_page_invalid",
-                fatal: false,
-                reason: "Opening page can't show as a card",
-                information: [reason, "${page.opening}"],
-              )
-              .catchError((Object error, StackTrace stackTrace) {
-                logw("Failed to record an invalid opening page", error, stackTrace);
-              }),
-        );
+        reportInvalidOpeningPage(pageId: page.page.id, opening: page.opening, reason: reason);
       }
     }
+  }
+
+  /// Reports, once per page, that page [pageId], marked [opening] for the
+  /// chat's opening, can't show there as a card and stays in the Inbox, such
+  /// as a revision opened from the card that is no longer one choice.
+  void reportInvalidOpeningPage({
+    required String pageId,
+    required SesoriOpeningPage? opening,
+    required String reason,
+  }) {
+    if (!_reportedOpeningPages.add(pageId)) return;
+    final error = StateError("Opening page $pageId ($opening) can't show as a card: $reason");
+    loge("Sesori opening page shown in the Inbox instead", error);
+    unawaited(
+      _failureReporter
+          .recordFailure(
+            error: error,
+            stackTrace: StackTrace.current,
+            uniqueIdentifier: "sesori_opening_page_invalid",
+            fatal: false,
+            reason: "Opening page can't show as a card",
+            information: [reason, "$opening"],
+          )
+          .catchError((Object error, StackTrace stackTrace) {
+            logw("Failed to record an invalid opening page", error, stackTrace);
+          }),
+    );
   }
 
   /// Changes the shown lists. A send ends after the bridge answers, so a load

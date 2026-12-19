@@ -263,6 +263,22 @@ void main() {
         ),
       );
     });
+
+    test("an opened page the card can't show is reported once, however often the card sees it", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      for (var i = 0; i < 2; i++) {
+        cubit.reportInvalidOpeningPage(
+          pageId: "page-past",
+          opening: SesoriOpeningPage.pastSessions,
+          reason: "the opened page isn't one single-choice question with options",
+        );
+      }
+      await pumpEventQueue();
+
+      expect(reportedOpeningFailures(), ["sesori_opening_page_invalid"]);
+    });
   });
 
   test("loads the open profile's lists, waiting items most urgent then oldest first, settled newest first", () async {

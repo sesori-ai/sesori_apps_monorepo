@@ -600,6 +600,54 @@ void main() {
       verify(() => page.submit()).called(1);
     });
 
+    testWidgets("an opened page that is no longer one choice shows no card, stays in the Inbox and is reported once", (
+      tester,
+    ) async {
+      final states = StreamController<PendingPageState>();
+      addTearDown(states.close);
+      whenListen(page, states.stream, initialState: const PageLoading());
+      final opening = await pumpCard(tester, waiting: [_pastSessions]);
+      expect(find.byKey(const Key("sesori-opening-card")), findsOneWidget);
+
+      // Sesori changed the page since the Inbox listed it: one required text
+      // question under the same page id.
+      final textRevision = _inboxPage(
+        id: _pastSessions.page.id,
+        sessionId: testConstSession.id,
+        title: "Past sessions",
+        intro: null,
+        question: const PageQuestion(
+          id: "q-notes",
+          title: "Anything to add?",
+          body: null,
+          images: [],
+          kind: PageQuestionKind.text(),
+          isRequired: true,
+        ),
+        opening: SesoriOpeningPage.pastSessions,
+      ).page;
+      states.add(PageEditing(page: textRevision, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const Key("sesori-opening-card")), findsNothing);
+      verifyNever(
+        () => page.setChoice(
+          questionId: any(named: "questionId"),
+          optionId: any(named: "optionId"),
+        ),
+      );
+      verifyNever(() => page.submit());
+      expect(opening.state, isNot(SesoriOpeningState.done));
+      verify(
+        () => inbox.reportInvalidOpeningPage(
+          pageId: _pastSessions.page.id,
+          opening: SesoriOpeningPage.pastSessions,
+          reason: any(named: "reason"),
+        ),
+      ).called(1);
+    });
+
     testWidgets("Sesori's question and its body are selectable, the answers are not", (tester) async {
       await pumpCard(tester, waiting: [_pastSessions]);
 
