@@ -240,6 +240,7 @@ class InboxService({
     required PageDraft draft,
     required SesoriInboxPriority priority,
     required String? forAgentId,
+    required SesoriOpeningPage? opening,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
@@ -262,6 +263,7 @@ class InboxService({
         priority: priority,
         forAgentId: forAgentId,
         action: null,
+        opening: opening,
       );
     } on Object {
       await _pageDrafts.discard(composed: composed);
@@ -327,6 +329,7 @@ class InboxService({
       priority: SesoriInboxPriority.normal,
       forAgentId: forAgentId,
       action: action,
+      opening: null,
     );
     Log.i("The bridge filed question page ${page.page.id} for ${action.runtimeType}");
     await _announce(profileId: profileId, priority: SesoriInboxPriority.normal, itemId: page.page.id, title: title);

@@ -10,6 +10,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
+import "package:sesori_bridge/src/repositories/mappers/inbox_mapper.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -170,6 +171,7 @@ void main() {
       ),
       priority: priority,
       forAgentId: forAgentId,
+      opening: null,
     );
     return switch (result) {
       InboxPageWritten(:final page) => page.page.id,
@@ -288,6 +290,7 @@ void main() {
         draft: draft,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
+        opening: null,
       ),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.orchestratorOnly)),
     );
@@ -316,6 +319,7 @@ void main() {
           draft: PageDraft(title: "Launch", intro: null, sections: sections),
           priority: SesoriInboxPriority.normal,
           forAgentId: null,
+          opening: null,
         ),
         throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.noQuestions)),
       );
@@ -640,6 +644,7 @@ void main() {
       ),
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      opening: null,
     );
     final filedPage = switch (filed) {
       InboxPageWritten(:final page) => page,
@@ -973,6 +978,63 @@ void main() {
     );
   });
 
+  test("file_question_page marks the first run's pages with opening, and the inbox sends the mark", () async {
+    final group = InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
+    Future<SesoriToolResult> file({
+      required String title,
+      required String? opening,
+      String sessionId = "orchestrator-a",
+    }) {
+      return group.call(
+        tool: "file_question_page",
+        caller: SesoriToolCaller(sessionId: sessionId),
+        arguments: {
+          "title": title,
+          "sections": [
+            {
+              "questions": [
+                {
+                  "id": "q1",
+                  "title": "Pick one",
+                  "kind": "single",
+                  "options": [
+                    {"id": "a", "label": "A"},
+                    {"id": "b", "label": "B"},
+                  ],
+                },
+              ],
+            },
+          ],
+          "opening": ?opening,
+        },
+      );
+    }
+
+    for (final (title, opening) in [("Past", "past_sessions"), ("Offer", "offer"), ("Plain", null)]) {
+      final filed = await file(title: title, opening: opening);
+      expect(filed, isA<SesoriToolSuccess>(), reason: filed.text);
+    }
+    final pages = await service.pendingPages(caller: _orchestrator, query: null);
+    expect(
+      [for (final page in pages) (page.page.title, page.toInboxPage(forAgent: null).opening)],
+      [
+        ("Past", SesoriOpeningPage.pastSessions),
+        ("Offer", SesoriOpeningPage.offer),
+        ("Plain", null),
+      ],
+    );
+
+    await expectLater(file(title: "Odd", opening: "pastSessions"), throwsA(isA<InvalidToolArguments>()));
+    final fromAgent = await file(title: "Agent", opening: "offer", sessionId: "seo");
+    expect(fromAgent, isA<SesoriToolFailure>());
+    expect(await service.pendingPages(caller: _orchestrator, query: null), hasLength(3));
+  });
+
   test("a persistent secret question is refused with how to ask instead", () async {
     PageQuestionDraft secret({required String id, required PageSecretRetention retention}) => PageQuestionDraft(
       id: id,
@@ -999,6 +1061,7 @@ void main() {
       ),
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      opening: null,
     );
 
     final problem = switch (refused) {
@@ -1061,6 +1124,7 @@ void main() {
       priority: SesoriInboxPriority.normal,
       forAgentId: seo.id,
       action: null,
+      opening: null,
     );
 
     final output = await captureOutput(() async {
@@ -1153,6 +1217,7 @@ void main() {
       priority: SesoriInboxPriority.normal,
       forAgentId: seo.id,
       action: null,
+      opening: null,
     );
     await db.customStatement(
       "CREATE TRIGGER fail_answer BEFORE UPDATE ON sesori_question_pages BEGIN SELECT RAISE(ABORT, 'disk'); END",
