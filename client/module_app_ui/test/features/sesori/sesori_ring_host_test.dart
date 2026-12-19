@@ -205,6 +205,49 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
+  testWidgets("a quick switch away and back gives the ring only to the chat in view", (tester) async {
+    // As the phone's shell cross-fades chats: the one fading out is not in view.
+    Widget shell({required String chat}) => MaterialApp(
+      theme: ThemeData(extensions: [PregoDesignSystem.light]),
+      home: SesoriRingHost(
+        sessionId: chat,
+        showsRing: true,
+        child: Builder(
+          builder: (context) {
+            reporter = SesoriRingHost.reporterOf(context) ?? ({required report}) {};
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+              transitionBuilder: (child, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) => SessionDetailRouteVisibility(
+                  isVisible: animation.status != AnimationStatus.reverse,
+                  child: child,
+                ),
+              ),
+              child: Center(
+                key: ValueKey(chat),
+                child: SesoriRingSlot(sessionId: chat),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(shell(chat: "ses-1"));
+    await report(tester, place: SesoriRingPlace.centred);
+
+    await tester.pumpWidget(shell(chat: "ses-2"));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(shell(chat: "ses-1"));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PregoPresence), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(PregoPresence), findsOneWidget);
+  });
+
   testWidgets("without a host, the dock keeps the ring's room and the slot draws nothing", (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

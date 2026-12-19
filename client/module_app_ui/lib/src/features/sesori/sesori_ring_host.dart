@@ -2,6 +2,7 @@ import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../session_detail/session_detail_activity_owner.dart";
 
 /// Where Sesori's ring sits in its chat.
 enum SesoriRingPlace() {
@@ -204,9 +205,12 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_HostScope>();
+    // A chat fading out, such as one a quick profile switch back left behind
+    // next to its new self, gives the one ring up to the chat in view.
+    final inView = SessionDetailRouteVisibility.isVisibleOf(context: context);
     return SizedBox.square(
       dimension: SesoriRingHost.centredDiameter,
-      child: switch (scope?.placeFor(chat: sessionId)) {
+      child: switch (inView ? scope?.placeFor(chat: sessionId) : null) {
         // Behind another tab, the ring holds still rather than ticking unseen.
         SesoriRingPlace.centred => switch (scope) {
           final scope? => TickerMode(
