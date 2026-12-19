@@ -207,7 +207,14 @@ class const SesoriRingSlot({super.key, required final String sessionId}) extends
     return SizedBox.square(
       dimension: SesoriRingHost.centredDiameter,
       child: switch (scope?.placeFor(chat: sessionId)) {
-        SesoriRingPlace.centred => scope?.host._presence(diameter: SesoriRingHost.centredDiameter),
+        // Behind another tab, the ring holds still rather than ticking unseen.
+        SesoriRingPlace.centred => switch (scope) {
+          final scope? => TickerMode(
+            enabled: scope.showsRing,
+            child: scope.host._presence(diameter: SesoriRingHost.centredDiameter),
+          ),
+          null => null,
+        },
         SesoriRingPlace.docked || SesoriRingPlace.none || null => null,
       },
     );

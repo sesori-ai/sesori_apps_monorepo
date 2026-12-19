@@ -177,6 +177,17 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets("a centred ring behind another tab schedules no frames, and moves again on Chat", (tester) async {
+    await pumpHost(tester, showsRing: false);
+    await report(tester, place: SesoriRingPlace.centred);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await pumpHost(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
   testWidgets("a ring scrolled out of sight docks with no flight and keeps moving", (tester) async {
     final lines = ScrollController();
     addTearDown(lines.dispose);
