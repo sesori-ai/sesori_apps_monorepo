@@ -109,6 +109,32 @@ void main() {
     expect(line.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-settings"))).bottom));
   });
 
+  for (final scale in [1.5, 2.0]) {
+    testWidgets("at ${scale}x text on a narrow phone, the docked ring leads the title and the buttons fit", (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _app(
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: _header(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final dock = tester.getRect(find.byType(SesoriRingDock));
+      expect(dock.size, const Size.square(SesoriRingHost.dockedDiameter));
+      expect(dock.right, lessThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-profiles"))).left));
+      expect(tester.getRect(find.byKey(const Key("sesori-header-settings"))).right, lessThanOrEqualTo(320));
+    });
+  }
+
   group("SesoriTabBar", () {
     Widget bar({required InboxCounts? counts}) => _app(
       child: Align(

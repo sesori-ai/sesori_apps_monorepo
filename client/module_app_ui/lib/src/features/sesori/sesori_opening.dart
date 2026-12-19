@@ -12,15 +12,20 @@ import "../session_detail/widgets/retry_error_message_card.dart";
 import "../session_detail/widgets/sesori_notice_card.dart";
 import "../session_detail/widgets/text_part_widget.dart";
 import "../session_detail/widgets/transcript_laid_out_list_view.dart";
+import "sesori_ring_host.dart";
 
-/// Sesori's chat with its opening: until the user acts, Sesori's ring sits
-/// centred above its first lines, which arrive one at a time, and the
-/// composer comes last.
+/// Sesori's chat [sessionId] with its opening: until the user acts, Sesori's
+/// ring sits centred above its first lines, which arrive one at a time, and
+/// the composer comes last.
 ///
 /// [SesoriOpeningCubit] above says whether the chat still opens; a chat that
-/// already holds the user's words never does. The first send ends the
+/// already holds the user's answers never does. The first send ends the
 /// opening for good, and the chat turns into the ordinary transcript.
-class const SesoriOpening({super.key, required final Widget child}) extends StatelessWidget {
+///
+/// The shell's [SesoriRingHost] draws the ring: the opening reports where it
+/// sits through [SesoriRingHost.reporterOf].
+class const SesoriOpening({super.key, required final String sessionId, required final Widget child})
+    extends StatefulWidget {
   /// The ring's size while it sits above the lines.
   static const ringDiameter = 80.0;
 
@@ -35,15 +40,22 @@ class const SesoriOpening({super.key, required final Widget child}) extends Stat
   static const composerMaxWait = Duration(seconds: 7);
 
   @override
+  State<SesoriOpening> createState() => _SesoriOpeningState();
+}
+
+class _SesoriOpeningState() extends State<SesoriOpening> {
+  // A method: its tear-offs are equal, so the scope doesn't tell the chat it
+  // changed on every build.
+  Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) =>
+      _OpeningTranscript(sessionId: widget.sessionId, state: state, transcript: transcript);
+
+  @override
   Widget build(BuildContext context) => SessionDetailOpeningScope(
     transcriptBuilder: _transcript,
     composerBuilder: _composer,
-    child: child,
+    child: widget.child,
   );
 }
-
-Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) =>
-    _OpeningTranscript(state: state, transcript: transcript);
 
 Widget _composer({required SessionDetailLoaded state, required Widget composer}) =>
     _OpeningComposer(state: state, composer: composer);
@@ -74,10 +86,34 @@ enum _Presentation() {
   }
 }
 
-class const _OpeningTranscript({required final SessionDetailLoaded state, required final Widget transcript})
-    extends StatelessWidget {
+class const _OpeningTranscript({
+  required final String sessionId,
+  required final SessionDetailLoaded state,
+  required final Widget transcript,
+}) extends StatefulWidget {
+  @override
+  State<_OpeningTranscript> createState() => _OpeningTranscriptState();
+}
+
+class _OpeningTranscriptState() extends State<_OpeningTranscript> {
+  SesoriRingPlace? _reported;
+
+  /// Tells the shell where the ring sits once it moves, after the frame, so
+  /// the ring's last place is still drawn when it starts to fly.
+  void _report({required SesoriRingPlace place}) {
+    if (place == _reported) return;
+    _reported = place;
+    final reportOpening = SesoriRingHost.reporterOf(context);
+    if (reportOpening == null) return;
+    final report = SesoriOpeningReport(sessionId: widget.sessionId, place: place);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) reportOpening(report: report);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final opening = context.select<SesoriOpeningCubit, SesoriOpeningState>((cubit) => cubit.state);
     // The user's first send, an answer from the Inbox, or an older page ends
     // the opening on this device for good, from the first state on: once done,
@@ -88,14 +124,28 @@ class const _OpeningTranscript({required final SessionDetailLoaded state, requir
       });
     }
     final presentation = _Presentation.of(opening: opening, state: state);
+    _report(
+      place: switch (presentation) {
+        _Presentation.waiting => SesoriRingPlace.none,
+        _Presentation.opening => SesoriRingPlace.centred,
+        _Presentation.transcript => SesoriRingPlace.docked,
+      },
+    );
     return AnimatedSwitcher(
       duration: context.isReducedMotion ? SesoriOpening.reducedFade : PregoMotion.gentle,
       switchInCurve: PregoMotion.standardCurve,
       switchOutCurve: PregoMotion.exitCurve,
       child: switch (presentation) {
         _Presentation.waiting => const SizedBox.expand(key: ValueKey(_Presentation.waiting)),
-        _Presentation.opening => _OpeningView(key: const ValueKey(_Presentation.opening), state: state),
-        _Presentation.transcript => KeyedSubtree(key: const ValueKey(_Presentation.transcript), child: transcript),
+        _Presentation.opening => _OpeningView(
+          key: const ValueKey(_Presentation.opening),
+          sessionId: widget.sessionId,
+          state: state,
+        ),
+        _Presentation.transcript => KeyedSubtree(
+          key: const ValueKey(_Presentation.transcript),
+          child: widget.transcript,
+        ),
       },
     );
   }
@@ -130,7 +180,8 @@ List<_OpeningLine> _linesOf({required SessionDetailLoaded state}) => [
     },
 ];
 
-class const _OpeningView({super.key, required final SessionDetailLoaded state}) extends StatefulWidget {
+class const _OpeningView({super.key, required final String sessionId, required final SessionDetailLoaded state})
+    extends StatefulWidget {
   @override
   State<_OpeningView> createState() => _OpeningViewState();
 }
@@ -163,11 +214,9 @@ class _OpeningViewState() extends State<_OpeningView> {
             ),
             children: [
               // The ring's glow spreads half its size beyond it, so it keeps that room.
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
-                child: Center(
-                  child: PregoPresence(phase: PregoPresencePhase.resting, diameter: SesoriOpening.ringDiameter),
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+                child: Center(child: SesoriRingSlot(sessionId: widget.sessionId)),
               ),
               for (final line in lines)
                 _PacedLine(

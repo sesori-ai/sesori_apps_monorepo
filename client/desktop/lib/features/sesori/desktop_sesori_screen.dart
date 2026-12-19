@@ -346,59 +346,65 @@ class const DesktopSesoriView({
             child: Column(
               children: [
                 Expanded(
-                  // The page scrolls under the toolbar, which fades it out there.
-                  // The toolbar stays while the page under it changes; only what it
-                  // shows fades.
-                  child: PregoTopBarOverlay(
-                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                    bar: _SesoriToolbar(
-                      title: switcher(
-                        child: switch ((chatState, pendingReason)) {
-                          (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
-                            key: const ValueKey("profile"),
-                            name: profile.name,
-                            openProfileId: profile.id,
-                            onNewProfile: newProfile,
+                  // Sesori's ring, over the toolbar and the chat, docks before the title.
+                  child: SesoriRingHost(
+                    sessionId: chatState?.profile.orchestrator?.sessionId,
+                    showsRing: chatState != null,
+                    child:
+                        // The page scrolls under the toolbar, which fades it out there.
+                        // The toolbar stays while the page under it changes; only what it
+                        // shows fades.
+                        PregoTopBarOverlay(
+                          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                          bar: _SesoriToolbar(
+                            title: switcher(
+                              child: switch ((chatState, pendingReason)) {
+                                (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
+                                  key: const ValueKey("profile"),
+                                  name: profile.name,
+                                  openProfileId: profile.id,
+                                  onNewProfile: newProfile,
+                                ),
+                                // The switcher keeps its place and its menu until the chat loads;
+                                // New profile says why it waits.
+                                (null, _?) => _ProfileSwitcher(
+                                  key: const ValueKey("pendingProfile"),
+                                  name: sesoriName,
+                                  openProfileId: null,
+                                  onNewProfile: newProfile,
+                                ),
+                                (null, null) => const _PlainTitle(key: ValueKey("plain")),
+                              },
+                            ),
+                            trailing: switcher(
+                              child: switch ((chatState, pendingReason)) {
+                                (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
+                                  key: const ValueKey("toggle"),
+                                  autoHidden: autoHidden,
+                                  waiting: switch (counts) {
+                                    final counts? => counts.badge > 0,
+                                    null => false,
+                                  },
+                                  onPressed: togglePanel,
+                                ),
+                                (null, _?) => _PanelToggle(
+                                  key: const ValueKey("toggle"),
+                                  autoHidden: autoHidden,
+                                  waiting: false,
+                                  onPressed: togglePanel,
+                                ),
+                                (null, null) => const SizedBox.shrink(),
+                              },
+                            ),
                           ),
-                          // The switcher keeps its place and its menu until the chat loads;
-                          // New profile says why it waits.
-                          (null, _?) => _ProfileSwitcher(
-                            key: const ValueKey("pendingProfile"),
-                            name: sesoriName,
-                            openProfileId: null,
-                            onNewProfile: newProfile,
+                          child: AnimatedSwitcher(
+                            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                            child: body,
                           ),
-                          (null, null) => const _PlainTitle(key: ValueKey("plain")),
-                        },
-                      ),
-                      trailing: switcher(
-                        child: switch ((chatState, pendingReason)) {
-                          (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
-                            key: const ValueKey("toggle"),
-                            autoHidden: autoHidden,
-                            waiting: switch (counts) {
-                              final counts? => counts.badge > 0,
-                              null => false,
-                            },
-                            onPressed: togglePanel,
-                          ),
-                          (null, _?) => _PanelToggle(
-                            key: const ValueKey("toggle"),
-                            autoHidden: autoHidden,
-                            waiting: false,
-                            onPressed: togglePanel,
-                          ),
-                          (null, null) => const SizedBox.shrink(),
-                        },
-                      ),
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-                      child: body,
-                    ),
+                        ),
                   ),
                 ),
                 // Docked under the page rather than over it, so they never
@@ -965,12 +971,17 @@ class _PanelLayoutState() extends State<_PanelLayout> {
 
 /// Sesori's toolbar band: what the page shows on the left, the panel's toggle
 /// on the right.
-class const _SesoriToolbar({required final Widget title, required final Widget trailing}) extends StatelessWidget {
+class const _SesoriToolbar({
+  required final Widget title,
+  required final Widget trailing,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DesktopToolbarBand(
     child: Row(
       spacing: PregoSpacing.md,
       children: [
+        // Where Sesori's ring docks, empty until it does.
+        const SesoriRingDock(),
         Expanded(
           child: Align(alignment: AlignmentDirectional.centerStart, child: title),
         ),
