@@ -63,12 +63,17 @@ Widget _view({
   String? computerName = "Studio Mac",
   SesoriOtherToolsPresentation otherTools = SesoriOtherToolsPresentation.sheet,
   PregoInteractionMode mode = PregoInteractionMode.touch,
+  bool reduceMotion = false,
 }) => PregoInteractionScope(
   mode: mode,
   child: MaterialApp(
     theme: ThemeData(extensions: [PregoDesignSystem.light]),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: child ?? const SizedBox.shrink(),
+    ),
     home: Scaffold(
       body: SesoriFirstRunView(
         harnesses: harnesses,
@@ -130,7 +135,63 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// How far [content]'s entrance has come, from 0 (hidden) to 1 (in place).
+double _shown(WidgetTester tester, Finder content) => tester
+    .widget<Opacity>(
+      find
+          .descendant(
+            of: find.ancestor(of: content, matching: find.byType(PregoStagger)).first,
+            matching: find.byType(Opacity),
+          )
+          .first,
+    )
+    .opacity;
+
 void main() {
+  testWidgets("reveals the ring, the greeting, what it found, then the choices, one after another", (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_view(harnesses: _harnesses(), taps: _Taps()));
+    final ring = find.byType(PregoPresence);
+    final greeting = find.text("Hi, I'm Sesori.");
+    final found = find.text("Studio Mac is connected. To work there, I need an AI tool on it.");
+    final choices = find.text("Claude Code or Codex");
+    final footer = find.byKey(const Key("sesori-first-run-open-settings"));
+    for (final content in [ring, greeting, found, choices, footer]) {
+      expect(_shown(tester, content), 0);
+    }
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_shown(tester, ring), greaterThan(_shown(tester, greeting)));
+    expect(_shown(tester, greeting), greaterThan(0));
+    expect(_shown(tester, found), 0);
+    expect(_shown(tester, choices), 0);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_shown(tester, found), greaterThan(0));
+    expect(_shown(tester, choices), 0);
+
+    await _settle(tester);
+    for (final content in [ring, greeting, found, choices, footer]) {
+      expect(_shown(tester, content), 1);
+    }
+    // The ring is as large as in the opening the first run hands off to.
+    expect(tester.getSize(ring), const Size.square(SesoriRingHost.centredDiameter));
+  });
+
+  testWidgets("under reduced motion, shows everything in place at once", (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_view(harnesses: _harnesses(), taps: _Taps(), reduceMotion: true));
+
+    for (final content in [
+      find.byType(PregoPresence),
+      find.text("Hi, I'm Sesori."),
+      find.text("Studio Mac is connected. To work there, I need an AI tool on it."),
+      find.text("Claude Code or Codex"),
+    ]) {
+      expect(_shown(tester, content), 1);
+    }
+  });
+
   testWidgets("with nothing ready, suggests the best pick, OpenCode and the other tools", (tester) async {
     _phone(tester);
     final taps = _Taps();
