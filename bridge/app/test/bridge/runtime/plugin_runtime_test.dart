@@ -9,6 +9,8 @@ import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/log_capture.dart";
+
 const _testHostJsonStore = _UnusedHostJsonStore();
 
 void main() {
@@ -1306,6 +1308,61 @@ void main() {
     await runtime.interruptActiveWorkForShutdown();
 
     expect(plugin.interruptActiveWorkCount, 1);
+  });
+
+  test("a shutdown interrupt that times out still logs each active session's stop source", () async {
+    final api = _FakeApi(
+      activeSessionsSummary: const [
+        PluginProjectActivitySummary(
+          id: "project",
+          activeSessions: [PluginActiveSession(id: "busy", mainAgentRunning: true)],
+        ),
+      ],
+    );
+    late _FakePlugin plugin;
+    final factory = _FakeGenerationFactory(
+      startGate: Future<void>.value(),
+      pluginFactory: (_) => plugin = _FakePlugin(api: api),
+    );
+    final runtime = _runtime(
+      factory: factory,
+      shutdownBudget: const Duration(milliseconds: 20),
+    );
+    addTearDown(runtime.dispose);
+    await runtime.start(pluginId: "one");
+    final output = captureLogOutput();
+    plugin.interruptActiveWorkHandler = (_) => Completer<Set<String>>().future;
+
+    await runtime.interruptActiveWorkForShutdown();
+
+    expect(output.text, contains("Stopping session busy (source: bridgeShutdown)"));
+  });
+
+  test("a forced stop whose interrupt fails still logs each active session's stop source", () async {
+    final api = _FakeApi(
+      activeSessionsSummary: const [
+        PluginProjectActivitySummary(
+          id: "project",
+          activeSessions: [PluginActiveSession(id: "busy", mainAgentRunning: true)],
+        ),
+      ],
+    );
+    late _FakePlugin plugin;
+    final factory = _FakeGenerationFactory(
+      startGate: Future<void>.value(),
+      pluginFactory: (_) => plugin = _FakePlugin(api: api),
+    );
+    final runtime = _runtime(factory: factory);
+    addTearDown(runtime.dispose);
+    await runtime.start(pluginId: "one");
+    plugin.workStates.add(PluginWorkState.busy);
+    await _waitUntil(() => runtime.snapshot.single.workState == PluginWorkState.busy);
+    final output = captureLogOutput();
+    plugin.interruptActiveWorkHandler = (_) => Future.error(TimeoutException("cancel sent, no quiescence"));
+
+    await runtime.stop(pluginId: "one", intent: PluginStopIntent.force);
+
+    expect(output.text, contains("Stopping session busy (source: forcedPluginStop)"));
   });
 
   test("a force stop interrupts active sessions before retiring the generation", () async {
