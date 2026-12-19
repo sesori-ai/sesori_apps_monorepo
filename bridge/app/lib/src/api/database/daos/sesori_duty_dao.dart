@@ -33,6 +33,11 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         .get();
   }
 
+  /// The enabled duties with no next fire, as a fired one-off was left.
+  Future<List<SesoriDutyDto>> listEnabledWithoutNextDue() {
+    return (select(sesoriDutiesTable)..where((row) => row.enabled.equals(true) & row.nextDueAt.isNull())).get();
+  }
+
   /// Replaces the stored duty of [row]'s id.
   Future<void> replaceDuty({required SesoriDutyDto row}) async {
     await update(sesoriDutiesTable).replace(row);

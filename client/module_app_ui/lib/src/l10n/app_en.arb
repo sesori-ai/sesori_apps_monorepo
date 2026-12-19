@@ -1513,7 +1513,7 @@
   "sesoriToolCreatedDuty": "Created a duty",
   "sesoriToolCreatedNamedDuty": "Created duty “{name}”",
   "@sesoriToolCreatedNamedDuty": {
-    "description": "Transcript row for a call to Sesori's create_duty tool, naming the recurring duty it created.",
+    "description": "Transcript row for a call to Sesori's create_duty tool, naming the duty it created.",
     "placeholders": {
       "name": {
         "type": "String"

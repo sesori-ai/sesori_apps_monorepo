@@ -13,8 +13,8 @@ import "../schedule_tool_schema.dart";
 import "../secrets/secret_tool_group.dart";
 import "duty_tool.dart";
 
-/// The duties of a Sesori profile: recurring work the orchestrator gives to
-/// itself or an agent.
+/// The duties of a Sesori profile: recurring or one-off work the
+/// orchestrator gives to itself or an agent, and an agent gives itself.
 class DutyToolGroup({required final DutyService _duties}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: {},
@@ -30,13 +30,15 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
   String get title => "Duties";
 
   @override
-  String get summary => "Sesori gives itself and its agents recurring work.";
+  String get summary => "Sesori and its agents schedule recurring or one-off work.";
 
   @override
   String get instructions =>
-      "A duty is recurring work: each time it is due, it adds one item to its owner's work list and the owner is "
-      "told after its turn. While a script duty's item is not completed, its new output is added to that item "
-      "instead. Sesori creates and assigns duties; an agent can adjust the ones it owns.";
+      "A duty is recurring or one-off work: each time it is due, it adds one item to its owner's work list and tells "
+      "the owner right away, into its running turn when its harness allows it. While a script duty's item is not "
+      "completed, its new output is added to that item instead. Use a one-off duty for a reminder or to check back "
+      "later, instead of a harness timer, a sleep or a polling loop. Sesori creates duties for anyone; an agent "
+      "creates and changes its own.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in DutyTool.values) tool.definition];
@@ -100,7 +102,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           projects: _projects(given: args.projects),
           owner: switch (optionalToolText(value: args.owner)) {
             final owner? => _owner(value: owner),
-            null => const DutyOwnerSesori(),
+            null => null,
           },
           cadence: switch ((args.schedule, args.timeZone, args.script, args.everyMinutes)) {
             (final schedule?, final timeZone, null, null) => DutyCadence.scheduled(

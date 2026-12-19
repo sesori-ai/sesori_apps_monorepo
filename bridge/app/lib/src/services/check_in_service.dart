@@ -21,7 +21,7 @@ import "work_link_text_builder.dart";
 /// wakes for its own wake-up, at most once per cadence. A
 /// profile has at most one check-in waiting for its orchestrator's turn to
 /// end. Duties, scripts, messages and answers are not proactive and never
-/// count.
+/// count; only an agent's one-off duty waits out the quiet hours.
 ///
 /// A check-in carries a digest of what the work loop can't move on its own,
 /// derived from the stored work lists, so Sesori opens only the lists it
@@ -120,6 +120,10 @@ class CheckInService({
   /// it. There is no per-agent cadence: the loop's idle grace and its
   /// no-progress stop pace each agent.
   bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns, quietHoursHold: true);
+
+  /// Whether it is quiet hours now, which hold an agent's one-off duties.
+  /// Reads the settings only: nothing counts toward the cap.
+  bool isQuietHours() => _isQuiet(now: _clock.now(), settings: _settings.currentSettings.checkIns);
 
   /// Whether the session [sessionId] may get its "Continue." now that its
   /// model's usage limit reset. For Sesori's and its agents' sessions an

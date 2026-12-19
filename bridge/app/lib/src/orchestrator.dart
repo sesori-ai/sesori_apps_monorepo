@@ -1277,6 +1277,7 @@ class Orchestrator({
       autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
+      checkIns: checkInService,
       secrets: secretService,
       secretRuns: secretRunService,
       clock: clock,
@@ -2235,6 +2236,11 @@ class OrchestratorSession._({
     // Tasks a failed adoption left, or a v1.16 app made while this bridge was
     // off; the notice below asks the orchestrator to give them owners.
     await _legacyTaskAdoptionService.adoptPending();
+    try {
+      await _dutyService.deleteFiredOneOffs();
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not delete the one-off duties that already fired", error, stackTrace);
+    }
     await Future.wait([
       // An agent's messages wait while its opening notice does, and follow
       // it once it is sent; everyone else's go out right away.

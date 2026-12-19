@@ -15,6 +15,7 @@ import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
+import "check_in_service.dart";
 import "learning_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
@@ -124,13 +125,15 @@ class const UnknownDutyProjectException({required final String project, required
 /// their fires.
 ///
 /// The orchestrator creates, edits and deletes its profile's duties and gives
-/// each to itself or to one of its agents; an agent edits the duties it owns.
+/// each to itself or to one of its agents; an agent creates, edits and
+/// deletes the duties it owns. A duty is recurring or one-off; a one-off
+/// deletes itself when it fires, and one an agent owns waits out quiet hours.
 /// A fire adds the duty's work item to its owner's list, the owner's when it
-/// fires, and tells the owner after its turn, which is a reminder and so
-/// never steers. A paused owner is told nothing, but the item is stored as a
-/// change its resume notice carries. A duty adopted from a pre-pivot task
-/// may carry a command, which each fire runs first; its result joins the
-/// item's details. A script duty fires when its script reports something,
+/// fires, and tells the owner right away: into its running turn when the
+/// harness steers, otherwise once the turn ends. A paused owner is told
+/// nothing, but the item is stored as a change its resume notice carries. A
+/// duty adopted from a pre-pivot task may carry a command, which each fire
+/// runs first; its result joins the item's details. A script duty fires when its script reports something,
 /// which `DutyScriptService` runs: this service only hands it the due ones
 /// and adds the item. While the item a script duty added is not completed,
 /// blocked or not, its next fires add their output to that item rather than
@@ -146,6 +149,7 @@ class DutyService({
   required final PermissionAutoApprovalService _autoApproval,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final ScheduledCommandService _commands,
+  required final CheckInService _checkIns,
   required final SecretService _secrets,
   required final SecretRunService _secretRuns,
   required final Clock _clock,
@@ -165,8 +169,10 @@ class DutyService({
   final Map<String, Future<void>> _commandRuns = {};
   bool _disposing = false;
 
-  /// Creates a duty of the calling orchestrator's profile, given to [owner].
-  /// Without [projects], it targets an agent owner's project, or none. A
+  /// Creates a duty of the caller's profile, given to [owner], or to the
+  /// caller when null. The orchestrator gives one to anyone; an agent only
+  /// to itself. Without [projects], it targets an agent owner's project, or
+  /// none. A
   /// script duty's script may run with the persistent secret [secretId],
   /// which the owner's session received.
   Future<SesoriDuty> createDuty({
@@ -174,25 +180,25 @@ class DutyService({
     required String name,
     required String? category,
     required List<String>? projects,
-    required DutyOwner owner,
+    required DutyOwner? owner,
     required DutyCadence cadence,
     required WorkTemplate template,
     required String? secretId,
   }) async {
-    final orchestrator = await _orchestrator(caller: caller);
+    final member = await _member(caller: caller);
     final checkedName = _name(text: name);
     final checkedCategory = _category(text: category);
     final checkedTemplate = _template(template: template);
     final checkedCadence = _checkedCadence(cadence: cadence);
     if (checkedCadence is DutyCadenceScript) await _checkMayScript(caller: caller);
-    final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
+    final ownerAgentId = await _createdOwnerAgentId(member: member, owner: owner);
     if (secretId != null) {
       if (checkedCadence is! DutyCadenceScript) throw const DutyRefusedException(reason: DutyRefusal.secretNeedsScript);
-      await _checkSecret(profileId: orchestrator.profileId, ownerAgentId: ownerAgentId, secretId: secretId);
+      await _checkSecret(profileId: member.profileId, ownerAgentId: ownerAgentId, secretId: secretId);
       _checkVisible(script: checkedCadence.script);
     }
     final checkedProjects = switch ((projects, ownerAgentId)) {
-      (final given?, _) => await _checkedProjects(profileId: orchestrator.profileId, projects: given),
+      (final given?, _) => await _checkedProjects(profileId: member.profileId, projects: given),
       (null, final agentId?) => switch (await _agents.agentById(agentId: agentId)) {
         final agent? => [?await _projectOf(sessionId: agent.sessionId)],
         null => const <String>[],
@@ -201,7 +207,7 @@ class DutyService({
     };
     final now = _now();
     return await _duties.create(
-      profileId: orchestrator.profileId,
+      profileId: member.profileId,
       ownerAgentId: ownerAgentId,
       name: checkedName,
       category: checkedCategory,
@@ -334,8 +340,10 @@ class DutyService({
   /// Deletes the duty [dutyId] of the calling orchestrator's profile; returns
   /// it as it was.
   Future<SesoriDuty> deleteDuty({required SesoriToolCaller caller, required String dutyId}) async {
-    final orchestrator = await _orchestrator(caller: caller);
-    final duty = await _duty(member: orchestrator, dutyId: dutyId);
+    final duty = await _duty(
+      member: await _member(caller: caller),
+      dutyId: dutyId,
+    );
     await _duties.delete(dutyId: duty.id);
     if (duty.secretApproval case DutySecretApprovalWaiting(:final todoId)) {
       await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The duty was deleted.");
@@ -396,6 +404,16 @@ class DutyService({
     }
   }
 
+  /// Deletes the one-offs that fired before a fire deleted them, which only
+  /// kept their row with no next time. Their items stay on their lists.
+  Future<void> deleteFiredOneOffs() async {
+    for (final duty in await _duties.enabledWithoutNextDue()) {
+      if (!_isOneOff(cadence: duty.cadence)) continue;
+      await _duties.delete(dutyId: duty.id);
+      Log.i("Deleted duty ${duty.id} of profile ${duty.profileId}: a one-off that already fired");
+    }
+  }
+
   /// Fires every due scheduled duty once, however many of its times were
   /// missed, and moves it on to its next time after now. Never waits for a
   /// notice, so a busy owner holds up no other duty and no later pass.
@@ -403,8 +421,12 @@ class DutyService({
 
   Future<void> _runDueLocked() async {
     final now = _now();
+    final quiet = _checkIns.isQuietHours();
     for (final listed in await _duties.due(now: now)) {
       if (listed.cadence is DutyCadenceScript) continue;
+      // An agent's one-off is its own reminder, so it stays due until quiet
+      // hours end, as its check-ins would.
+      if (quiet && listed.ownerAgentId != null && _isOneOff(cadence: listed.cadence)) continue;
       if (listed.template.command case final command?) {
         _startCommand(duty: listed, command: command);
         continue;
@@ -666,10 +688,15 @@ class DutyService({
           final owner = await _owner(duty: duty);
           // The profile's recovery logs a missing orchestrator.
           if (owner == null) return null;
-          await _duties.advance(
-            dutyId: duty.id,
-            nextDueAt: _calculator.nextDueAfterRun(schedule: cadence.schedule, timeZone: cadence.timeZone, now: now),
-          );
+          // A one-off is done once it fires; its item stays on the list.
+          if (_isOneOff(cadence: cadence)) {
+            await _duties.delete(dutyId: duty.id);
+          } else {
+            await _duties.advance(
+              dutyId: duty.id,
+              nextDueAt: _calculator.nextDueAfterRun(schedule: cadence.schedule, timeZone: cadence.timeZone, now: now),
+            );
+          }
           return await _addItem(duty: duty, owner: owner, appended: commandResult);
         }
         return null;
@@ -736,7 +763,8 @@ class DutyService({
     null => await _agents.orchestratorOf(profileId: duty.profileId),
   };
 
-  /// Tells the fire's owner after its turn what its duty did to its item.
+  /// Tells the fire's owner what its duty did to its item: into its running
+  /// turn when the harness steers, otherwise once the turn ends.
   /// An owner that paused while the notice waited gets the change held for
   /// its resume. An item the owner completed while the notice waited needs
   /// no notice: the change came before the completion, as a duty's later
@@ -745,7 +773,7 @@ class DutyService({
     final (:owner, :duty, :item, :change) = fired;
     final outcome = await _notices.deliver(
       sessionId: owner.sessionId,
-      timing: SessionNoticeTiming.afterTurn,
+      timing: SessionNoticeTiming.derived,
       build: () async {
         if (await _workList.isCompleted(owner: owner, itemId: item.id)) {
           Log.i("Duty ${duty.id} notice to ${owner.id} dropped: work item ${item.id} was completed before it went out");
@@ -797,12 +825,16 @@ class DutyService({
             "(id: ${item.id}), which you have not completed yet. Read it with get_work_item",
       ),
     };
+    // A one-off is gone once it fires, so it has no next run to teach.
+    final nextRun = _isOneOff(cadence: duty.cadence)
+        ? ""
+        : " When this run teaches you something the next run needs, put it in the duty (update_duty) or a skill. "
+              "Ask Sesori before widening its scope, access or frequency.";
     return SessionNotice(
       summary: summary,
       guidance:
           "Your duty “${duty.name}” (id: ${duty.id}) came due and $what, do it, and complete it with "
-          "complete_work_item. When this run teaches you something the next run needs, put it in the duty (update_duty) "
-          "or a skill. Ask Sesori before widening its scope, access or frequency."
+          "complete_work_item.$nextRun"
           "${skillIndex == null ? "" : "\n\n$skillIndex"}",
       reference: null,
       detail: switch (change) {
@@ -816,17 +848,22 @@ class DutyService({
     );
   }
 
+  /// Whether [cadence] fires once only.
+  static bool _isOneOff({required DutyCadence cadence}) => switch (cadence) {
+    DutyCadenceScheduled(:final schedule) => switch (schedule) {
+      TaskScheduleOnce() => true,
+      TaskScheduleDaily() ||
+      TaskScheduleWeekdays() ||
+      TaskScheduleWeekly() ||
+      TaskScheduleEveryHours() ||
+      TaskScheduleUnknown() => false,
+    },
+    DutyCadenceScript() => false,
+  };
+
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
       await _agents.agentForSession(sessionId: caller.sessionId) ??
       (throw const DutyRefusedException(reason: DutyRefusal.notSesori));
-
-  Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {
-    final member = await _member(caller: caller);
-    if (member.role != SesoriAgentRole.orchestrator) {
-      throw const DutyRefusedException(reason: DutyRefusal.orchestratorOnly);
-    }
-    return member;
-  }
 
   /// The duty [dutyId] when [member] may edit it.
   Future<SesoriDuty> _duty({required SesoriAgent member, required String dutyId}) async {
@@ -843,6 +880,24 @@ class DutyService({
       SesoriAgentRole.orchestrator => true,
       SesoriAgentRole.agent => duty.ownerAgentId == member.id,
     };
+  }
+
+  /// The stored owner of a duty [member] creates for [owner]: null for
+  /// Sesori. A null [owner] is [member] itself; an agent may name only
+  /// itself.
+  Future<String?> _createdOwnerAgentId({required SesoriAgent member, required DutyOwner? owner}) async {
+    switch ((member.role, owner)) {
+      case (SesoriAgentRole.orchestrator, null):
+        return null;
+      case (SesoriAgentRole.orchestrator, final DutyOwner given):
+        return await _ownerAgentId(profileId: member.profileId, owner: given);
+      case (SesoriAgentRole.agent, null):
+        return member.id;
+      case (SesoriAgentRole.agent, DutyOwnerAgent(:final agentId)) when agentId == member.id:
+        return member.id;
+      case (SesoriAgentRole.agent, DutyOwnerAgent() || DutyOwnerSesori()):
+        throw const DutyRefusedException(reason: DutyRefusal.orchestratorOnly);
+    }
   }
 
   /// The stored owner of a duty of [profileId] given to [owner]: null for
