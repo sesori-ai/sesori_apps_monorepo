@@ -106,12 +106,19 @@ class _PregoHaloFieldState()
     if (_clock.isActive) return;
     _timeAtStart = _time.value;
     _clock.start();
+    // Carry on a flare that losing focus held part-way.
+    if (_flare.value < 1 && !_flare.isAnimating) _flare.forward();
   }
 
   @override
   void stopMotion() {
     _clock.stop();
-    _flare.value = 1;
+    // An unfocused window is still on screen: hold the flare on its frame.
+    if (motionPausedForFocus) {
+      _flare.stop();
+    } else {
+      _flare.value = 1;
+    }
   }
 
   @override

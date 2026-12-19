@@ -57,6 +57,14 @@ mixin PregoReducedMotionStateMixin<T extends StatefulWidget> on State<T>, Widget
   /// user isn't working in, so it holds still until focus comes back.
   bool get motionAllowed => motionEnabled && _appIsFocused && !prefersReducedMotion(context);
 
+  /// Whether motion is stopped only because the window lost focus. The app is
+  /// still on screen then, so a transition cut off mid-way should hold its
+  /// current frame and carry on from it in [startMotion], not jump to its end.
+  bool get motionPausedForFocus =>
+      motionEnabled &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive &&
+      !prefersReducedMotion(context);
+
   bool get _appIsFocused => switch (WidgetsBinding.instance.lifecycleState) {
     null || AppLifecycleState.resumed => true,
     AppLifecycleState.inactive ||
