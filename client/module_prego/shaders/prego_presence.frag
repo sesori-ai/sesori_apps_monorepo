@@ -6,6 +6,8 @@
 //   - Listening: a comet of light travels round the ring every 4.5 s.
 //   - Arrival: the ring closes, flashes and sends one ripple out, then holds a
 //     slight lift.
+//   - Speaking: the line stays where it is; the halo grows brighter and wider
+//     with a slow shimmer, and the colours lean towards cyan and violet.
 //
 // The canvas is a square twice the presence diameter; R (the ring's resting
 // radius) is 1, so the canvas spans -2..2. Dark mode outputs light that the
@@ -23,6 +25,8 @@ uniform float uListen;  // 0..1 listening
 uniform float uArrive;  // 0..1 held "arrived" lift
 uniform float uFlash;   // 0..1 decaying pulse on arrival
 uniform float uRipple;  // seconds since the arrival ripple started, < 0 for none
+uniform float uVoiceGlow; // 0..1 speaking, for the halo; 0 under reduced motion
+uniform float uVoiceTint; // 0..1 speaking, for the colour
 uniform vec3 uAzure;    // the three hues of the ring, from the theme
 uniform vec3 uCyan;
 uniform vec3 uViolet;
@@ -31,6 +35,7 @@ out vec4 fragColor;
 
 const float PI = 3.14159265;
 const float RIPPLE_SECONDS = 1.8;
+const float SHIMMER_SECONDS = 1.6;
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -65,10 +70,13 @@ vec4 ring(vec2 p, float t) {
   float w = max(0.030, 1.1 * uPx);
   float line = smoothstep(w + uPx, w - uPx, abs(d));
 
-  // Colour flows round the ring.
-  float h = ang - t * 0.45;
-  vec3 hue = uAzure * (0.5 + 0.5 * cos(h)) + uCyan * (0.5 + 0.5 * cos(h + 2.1))
-           + uViolet * (0.5 + 0.5 * cos(h + 4.2)) * 0.8;
+  // Colour flows round the ring. Speaking turns the colours a little further
+  // round and leans them from azure towards cyan and violet.
+  float tint = uVoiceTint;
+  float h = ang - t * 0.45 - 1.2 * tint;
+  vec3 hue = uAzure * (0.5 + 0.5 * cos(h)) * (1.0 - 0.35 * tint)
+           + uCyan * (0.5 + 0.5 * cos(h + 2.1)) * (1.0 + 0.25 * tint)
+           + uViolet * (0.5 + 0.5 * cos(h + 4.2)) * (0.8 + 0.35 * tint);
   hue /= 1.4;
 
   // Brightness along the ring: a comet while listening, full otherwise.
@@ -82,11 +90,16 @@ vec4 ring(vec2 p, float t) {
   float avg = mix(1.0, 0.4, listening) * uIgnite;
   float glowLevel = mix(avg, level, exp(-abs(d) * 18.0));
 
-  float outer = exp(-max(d, 0.0) * 9.0) * smoothstep(-0.02, 0.0, d);
-  float inner = exp(-max(-d, 0.0) * 5.5) * smoothstep(0.02, 0.0, d);
-  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash) * glowLevel;
+  // Speaking widens the halo and lifts it, with a slow shimmer; the line
+  // itself never moves.
+  float voice = uVoiceGlow;
+  float shimmer = 0.5 + 0.5 * sin(t * 2.0 * PI / SHIMMER_SECONDS);
+  float outer = exp(-max(d, 0.0) * mix(9.0, 5.0, voice)) * smoothstep(-0.02, 0.0, d);
+  float inner = exp(-max(-d, 0.0) * mix(5.5, 4.0, voice)) * smoothstep(0.02, 0.0, d);
+  float glow = (0.30 * outer + 0.22 * inner) * (1.0 + 0.8 * uFlash) * glowLevel
+             * (1.0 + voice * (0.6 + 0.35 * shimmer));
   // A faint inner sky, so the ring holds a space rather than an object.
-  float sky = smoothstep(radius, 0.0, r) * 0.07 * uIgnite;
+  float sky = smoothstep(radius, 0.0, r) * 0.07 * uIgnite * (1.0 + 0.8 * voice);
 
   float rip = ripple(p);
   if (uLight < 0.5) {

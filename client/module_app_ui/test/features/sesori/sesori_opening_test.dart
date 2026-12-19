@@ -306,6 +306,38 @@ void main() {
       expect(_opacityOf(tester, text: _secondLine), 1);
       expect(_liftOf(tester, text: _secondLine), 0);
     });
+
+    testWidgets("the ring speaks from Sesori's first streamed words until the hold after the last", (tester) async {
+      final opening = await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+        ),
+      );
+      bool speaking() => tester.widget<PregoPresence>(find.byType(PregoPresence)).speaking;
+      expect(speaking(), isFalse);
+
+      Future<void> stream(String text) => showState(
+        tester,
+        opening: opening,
+        state: _state(
+          messages: [_reply(id: "a1", text: "")],
+          streamingText: {"a1-text": text},
+          status: const SessionStatus.busy(since: null),
+        ),
+      );
+
+      await stream("Claude Code");
+      expect(speaking(), isTrue);
+      // A pause shorter than the hold keeps it speaking.
+      await _pumpFor(tester, milliseconds: 400);
+      await stream("Claude Code and Codex");
+      await _pumpFor(tester, milliseconds: 400);
+      expect(speaking(), isTrue);
+
+      await _pumpFor(tester, milliseconds: 150);
+      expect(speaking(), isFalse);
+    });
   });
 
   group("composer", () {
@@ -555,6 +587,7 @@ SessionDetailLoaded _state({
   SessionStatus status = const SessionStatus.idle(),
   LocalSendPhase localSend = const LocalSendPhase.idle(),
   int? olderMessagesCursor,
+  Map<String, String> streamingText = const {},
 }) => SessionDetailLoaded(
   launchHandoff: null,
   interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
@@ -562,7 +595,7 @@ SessionDetailLoaded _state({
   olderMessagesCursor: olderMessagesCursor,
   userMessagesBeforeOldest: 0,
   promptIndex: null,
-  streamingText: const {},
+  streamingText: streamingText,
   sessionStatus: status,
   pendingQuestions: const [],
   pendingPermissions: const [],

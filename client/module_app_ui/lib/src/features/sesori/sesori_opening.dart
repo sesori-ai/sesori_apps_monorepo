@@ -34,6 +34,10 @@ class const SesoriOpening({super.key, required final Widget child}) extends Stat
   /// The longest the composer stays hidden, whatever Sesori's first turn does.
   static const composerMaxWait = Duration(seconds: 7);
 
+  /// How long the ring keeps speaking after Sesori's last streamed words, so
+  /// the short pauses between parts never interrupt it.
+  static const speakingHoldAfterLastPart = Duration(milliseconds: 500);
+
   @override
   Widget build(BuildContext context) => SessionDetailOpeningScope(
     transcriptBuilder: _transcript,
@@ -163,10 +167,15 @@ class _OpeningViewState() extends State<_OpeningView> {
             ),
             children: [
               // The ring's glow spreads half its size beyond it, so it keeps that room.
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
                 child: Center(
-                  child: PregoPresence(phase: PregoPresencePhase.resting, diameter: SesoriOpening.ringDiameter),
+                  child: _SpeakingRing(
+                    streamingLines: {
+                      for (final line in lines)
+                        if (line case _TextLine(:final id, :final text, streaming: true)) id: text,
+                    },
+                  ),
                 ),
               ),
               for (final line in lines)
@@ -189,6 +198,42 @@ class _OpeningViewState() extends State<_OpeningView> {
       ),
     );
   }
+}
+
+/// Sesori's ring, speaking while its [streamingLines] change: each change
+/// restarts a [SesoriOpening.speakingHoldAfterLastPart] hold, so the ring
+/// speaks from the first streamed words until that long after the last.
+class const _SpeakingRing({required final Map<String, String> streamingLines}) extends StatefulWidget {
+  @override
+  State<_SpeakingRing> createState() => _SpeakingRingState();
+}
+
+class _SpeakingRingState() extends State<_SpeakingRing> {
+  Timer? _hold;
+
+  @override
+  void didUpdateWidget(_SpeakingRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed = widget.streamingLines.entries.any((line) => oldWidget.streamingLines[line.key] != line.value);
+    if (!changed) return;
+    _hold?.cancel();
+    _hold = Timer(SesoriOpening.speakingHoldAfterLastPart, () {
+      if (mounted) setState(() => _hold = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PregoPresence(
+    phase: PregoPresencePhase.resting,
+    diameter: SesoriOpening.ringDiameter,
+    speaking: _hold != null,
+  );
 }
 
 /// Fades [child] in after [delay] and lifts it a few pixels into place, in

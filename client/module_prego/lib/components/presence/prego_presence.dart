@@ -38,13 +38,23 @@ enum PregoPresencePhase() {
 /// The ring sits inside a [diameter] square, and its glow and ripple spread up
 /// to half a [diameter] beyond it, so give it room and don't clip it.
 ///
+/// While [speaking], the halo grows brighter and wider with a slow shimmer
+/// and the colours lean towards cyan and violet; the ring's line never moves.
+/// It eases in and out of it, so whoever sets [speaking] decides only when it
+/// starts and stops.
+///
 /// Reduced motion holds a still frame: no breath, flow, travel, flash or
 /// ripple. Every phase still reads, as a partial comet while waiting and a
-/// held glow once arrived. It also stops while its route is hidden and while
+/// held glow once arrived. Speaking then only fades the colours, with no
+/// halo change. It also stops while its route is hidden and while
 /// it is scrolled out of its nearest scrollable's view. The ring is
 /// decorative: the screen around it says what is happening.
-class const PregoPresence({super.key, required final PregoPresencePhase phase, required final double diameter})
-    extends StatefulWidget {
+class const PregoPresence({
+  super.key,
+  required final PregoPresencePhase phase,
+  required final double diameter,
+  final bool speaking = false,
+}) extends StatefulWidget {
   /// The shader's asset key. This package's own tests see its assets without
   /// the package prefix, so they set it before the first presence builds.
   @visibleForTesting
@@ -76,11 +86,15 @@ class _PregoPresenceState()
   late final AnimationController _listen;
   late final AnimationController _arrive;
 
+  /// How much the ring is speaking, eased towards [PregoPresence.speaking].
+  late final AnimationController _voice;
+
   /// Runs once per arrival, for its flash and ripple, and rests complete.
   late final AnimationController _arrival;
 
   double get _listenTarget => widget.phase == .waiting ? 1 : 0;
   double get _arriveTarget => widget.phase == .arrived ? 1 : 0;
+  double get _voiceTarget => widget.speaking ? 1 : 0;
 
   @override
   void initState() {
@@ -90,6 +104,7 @@ class _PregoPresenceState()
     _listen = AnimationController(vsync: this, duration: PregoMotion.gentle, value: _listenTarget);
     _arrive = AnimationController(vsync: this, duration: PregoMotion.gentle, value: _arriveTarget);
     _arrival = AnimationController(vsync: this, duration: _PresencePainter.arrivalDuration, value: 1);
+    _voice = AnimationController(vsync: this, value: _voiceTarget);
     final program = _program;
     if (program != null) {
       _shader = program.fragmentShader();
@@ -166,11 +181,20 @@ class _PregoPresenceState()
     _listen.value = _listenTarget;
     _arrive.value = _arriveTarget;
     _arrival.value = 1;
+    _voice.value = _voiceTarget;
   }
 
   @override
   void didUpdateWidget(PregoPresence oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.speaking != oldWidget.speaking) {
+      // Under reduced motion this is only a colour fade, so it eases too.
+      _voice.animateTo(
+        _voiceTarget,
+        duration: widget.speaking ? PregoMotion.gentle : PregoMotion.slow,
+        curve: PregoMotion.standardCurve,
+      );
+    }
     if (widget.phase == oldWidget.phase) return;
     if (!motionAllowed) {
       _listen.value = _listenTarget;
@@ -190,6 +214,7 @@ class _PregoPresenceState()
     _listen.dispose();
     _arrive.dispose();
     _arrival.dispose();
+    _voice.dispose();
     _time.dispose();
     _shader?.dispose();
     super.dispose();
@@ -217,6 +242,7 @@ class _PregoPresenceState()
           listen: _listen,
           arrive: _arrive,
           arrival: _arrival,
+          voice: _voice,
         ),
       ),
     );
@@ -236,8 +262,9 @@ class _PresencePainter({
   required final Animation<double> listen,
   required final Animation<double> arrive,
   required final AnimationController arrival,
+  required final Animation<double> voice,
 }) extends CustomPainter {
-  this : super(repaint: Listenable.merge([time, ignite, listen, arrive, arrival]));
+  this : super(repaint: Listenable.merge([time, ignite, listen, arrive, arrival, voice]));
 
   /// How long an arrival's ripple travels; its flash fades over [_flashSeconds].
   static const arrivalDuration = Duration(milliseconds: 1800);
@@ -268,6 +295,9 @@ class _PresencePainter({
       arrive.value,
       flash,
       ripple,
+      // Reduced motion keeps the halo still: speaking only shifts the colours.
+      if (reduced) 0.0 else voice.value,
+      voice.value,
       azure.r,
       azure.g,
       azure.b,
