@@ -223,6 +223,8 @@ import 'package:sesori_dart_core/src/repositories/secrets_repository.dart'
     as _i747;
 import 'package:sesori_dart_core/src/repositories/sesori_funnel_store.dart'
     as _i722;
+import 'package:sesori_dart_core/src/repositories/sesori_opening_repository.dart'
+    as _i453;
 import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
     as _i108;
 import 'package:sesori_dart_core/src/repositories/session_launch_repository.dart'
@@ -552,6 +554,11 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i722.SesoriFunnelStore>(
       () => _i722.SesoriFunnelStore(persister: gh<_i903.PersisterRepository>()),
+    );
+    gh.lazySingleton<_i453.SesoriOpeningRepository>(
+      () => _i453.SesoriOpeningRepository(
+        persister: gh<_i903.PersisterRepository>(),
+      ),
     );
     gh.lazySingleton<_i507.InstalledAppBuildRepository>(
       () => _i507.InstalledAppBuildRepository(

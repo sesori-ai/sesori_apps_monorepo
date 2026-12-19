@@ -7,6 +7,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../features/auth_gate/auth_gate.dart";
+import "../../features/sesori/desktop_sesori_chat_opening.dart";
 import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
@@ -84,32 +85,40 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
       GoRoute(
         path: AppRouteDef.sesori.path,
         builder: (BuildContext context, GoRouterState state) => DesktopSesoriScreen(
-          chatBuilder: ({required projectId, required sessionId}) => DesktopSessionDetailScreen(
-            projectId: projectId,
-            projectName: null,
+          chatBuilder: ({required projectId, required sessionId}) => DesktopSesoriChatOpening(
             sessionId: sessionId,
-            sessionTitle: null,
-            readOnly: false,
-            // Sesori's chat is no subtask and no fork, and has no toolbar to
-            // lead back to itself.
-            onOpenSesori: () {},
-            onOpenParentSession: ({required parentSessionId}) {},
-            onReturnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
-            onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
-                _pushRoute(
-                  context: context,
-                  route: AppRoute.sessionDetail(
-                    projectId: projectId,
-                    projectName: null,
-                    sessionId: sessionId,
-                    sessionTitle: sessionTitle,
-                    readOnly: readOnly,
+            child: DesktopSessionDetailScreen(
+              projectId: projectId,
+              projectName: null,
+              sessionId: sessionId,
+              sessionTitle: null,
+              readOnly: false,
+              // Sesori's chat is no subtask and no fork, and has no toolbar to
+              // lead back to itself.
+              onOpenSesori: () {},
+              onOpenParentSession: ({required parentSessionId}) {},
+              onReturnToSession: ({
+                required projectId,
+                required sessionId,
+                required sessionTitle,
+                required readOnly,
+              }) {},
+              onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+                  _pushRoute(
+                    context: context,
+                    route: AppRoute.sessionDetail(
+                      projectId: projectId,
+                      projectName: null,
+                      sessionId: sessionId,
+                      sessionTitle: sessionTitle,
+                      readOnly: readOnly,
+                    ),
                   ),
-                ),
-            onOpenHarnessSettings: () => _openHarnessSettings(context: context),
-            onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            expectedDetailRoute: AppRouteDef.sesori,
-            hasToolbar: false,
+              onOpenHarnessSettings: () => _openHarnessSettings(context: context),
+              onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
+              expectedDetailRoute: AppRouteDef.sesori,
+              hasToolbar: false,
+            ),
           ),
           onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
           onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),

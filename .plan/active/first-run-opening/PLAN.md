@@ -130,7 +130,7 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
      only user messages, so a chat answered only by taps would open again. The
      simpler fix in the real code is a device-local flag, set the moment the
      user acts:
-     - `SesoriOpeningStore` (`client/module_core/lib/src/repositories/sesori_opening_store.dart`),
+     - `SesoriOpeningRepository` (`client/module_core/lib/src/repositories/sesori_opening_repository.dart`),
        a copy of the `OpenSesoriProfileStore` pattern on `PersisterRepository`,
        with a `SesoriOpeningDoneKey(sessionId)` `BoolPersistenceKey` in
        `client/module_core/lib/src/foundation/persistence/persistence_keys.dart`;
@@ -165,7 +165,7 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
      before then focuses it at once, so no tap is swallowed.
 
    Files: `session_detail_state.dart` (getters and unit tests),
-   `sesori_opening_store.dart`, `persistence_keys.dart`,
+   `sesori_opening_repository.dart`, `persistence_keys.dart`,
    `sesori_opening_cubit.dart` (unit tests), the new view,
    `session_detail_loaded_view.dart` (only to let the opening own the empty
    state and the composer entrance in the Sesori chat), l10n, and widget tests
@@ -338,7 +338,7 @@ step that moves something includes a short simulator recording.
   level) and one shader uniform. No timers.
 - Step 3: two derived getters on `SessionDetailState`, plus one persisted
   bool per orchestrator chat (`SesoriOpeningDoneKey`) behind
-  `SesoriOpeningStore`, and a three-state `SesoriOpeningCubit`. This is the
+  `SesoriOpeningRepository`, and a three-state `SesoriOpeningCubit`. This is the
   simplest correct signal: the transcript can't tell a tap-only chat apart.
 - Step 4: one ring host per chat shell, driven by `SesoriOpeningCubit`, with
   one `LayerLink` and one animation for the flight.

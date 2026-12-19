@@ -40,6 +40,15 @@ final class const PluginPreferenceKey({required final String bridgeId}) implemen
   String get storageKey => "$prefix${Uri.encodeComponent(bridgeId)}";
 }
 
+/// Whether the user has acted in the Sesori chat [sessionId] on this device,
+/// which ends its opening there for good.
+final class const SesoriOpeningDoneKey({required final String sessionId}) implements BoolPersistenceKey {
+  static const prefix = "sesori_opening_done_v1:";
+
+  @override
+  String get storageKey => "$prefix${Uri.encodeComponent(sessionId)}";
+}
+
 /// The Sesori profile the user last opened on the computer [bridgeId].
 final class const OpenSesoriProfileKey({required final String bridgeId}) implements StringPersistenceKey {
   static const prefix = "open_sesori_profile_v1:";

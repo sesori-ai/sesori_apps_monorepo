@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
+import "../session_detail_opening_scope.dart";
 import "../session_detail_presentation_scope.dart";
 import "edit_message_dialogs.dart";
 import "handoff_session_link.dart";
@@ -136,6 +137,8 @@ class SessionDetailLoadedView extends StatelessWidget {
     required double composerInset,
   }) {
     final loc = context.loc;
+    // Sesori's chat presents its opening in place of both.
+    final opening = SessionDetailOpeningScope.maybeOf(context);
     final showEmptyState =
         !_isBusy(state: state) &&
         !state.hasRenderableMessages &&
@@ -198,19 +201,22 @@ class SessionDetailLoadedView extends StatelessWidget {
         Column(
           children: [
             Expanded(
-              child: showEmptyState
-                  ? Center(child: Text(loc.sessionDetailEmpty))
-                  : PregoTopBarInsetBuilder(
-                      builder: (context, topInset, _) => _TranscriptHeldWhileRequestSettles(
-                        state: state,
-                        builder: (state) => _buildTranscript(
-                          context: context,
+              child: _presentTranscript(
+                opening: opening,
+                transcript: showEmptyState
+                    ? Center(child: Text(loc.sessionDetailEmpty))
+                    : PregoTopBarInsetBuilder(
+                        builder: (context, topInset, _) => _TranscriptHeldWhileRequestSettles(
                           state: state,
-                          topInset: topInset,
-                          transcriptInset: transcriptInset,
+                          builder: (state) => _buildTranscript(
+                            context: context,
+                            state: state,
+                            topInset: topInset,
+                            transcriptInset: transcriptInset,
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ],
         ),
@@ -332,7 +338,13 @@ class SessionDetailLoadedView extends StatelessWidget {
                           // transcript glides down once.
                           child: CrossFadeRoomSwitcher(
                             alignment: Alignment.bottomCenter,
-                            child: KeyedSubtree(key: ValueKey(readOnly), child: controls),
+                            child: KeyedSubtree(
+                              key: ValueKey(readOnly),
+                              child: switch (opening) {
+                                final opening? => opening.composerBuilder(state: state, composer: controls),
+                                null => controls,
+                              },
+                            ),
                           ),
                         ),
                     ],
@@ -343,6 +355,12 @@ class SessionDetailLoadedView extends StatelessWidget {
           : null,
     );
   }
+
+  Widget _presentTranscript({required SessionDetailOpeningScope? opening, required Widget transcript}) =>
+      switch (opening) {
+        final opening? => opening.transcriptBuilder(state: state, transcript: transcript),
+        null => transcript,
+      };
 
   Widget _buildTranscript({
     required BuildContext context,
