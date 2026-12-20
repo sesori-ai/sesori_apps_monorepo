@@ -9084,7 +9084,10 @@ void main() {
       await _pumpTurns(
         tester,
         messages: [
-          MessageWithParts(info: ended(kind: MessageErrorKind.failure).info, parts: const []),
+          MessageWithParts(
+            info: ended(kind: MessageErrorKind.failure).info,
+            parts: const [],
+          ),
         ],
       );
 
