@@ -191,7 +191,15 @@ class PiSessionStorageApi({required Map<String, String> environment}) {
   }) async {
     final requests = ReceivePort();
     final answers = requests.listen((message) async {
-      if (message case (final String path, final SendPort reply)) reply.send(await pathAccess.mayRead(path: path));
+      if (message case (final String path, final SendPort reply)) {
+        try {
+          reply.send(await pathAccess.mayRead(path: path));
+        } on Object catch (error, stackTrace) {
+          // The isolate waits for an answer, so a failed check still gets one.
+          Log.e("[pi] could not check access to $path; skipping it", error, stackTrace);
+          reply.send(false);
+        }
+      }
     });
     try {
       final result = await _scanInIsolate(
@@ -732,10 +740,16 @@ Future<({PiSessionFileScan scan, _PiScanDiagnostics diagnostics})> _scanPiSessio
     if (!await access.mayRead(path: root.path)) continue;
     switch (root.kind) {
       case _PiScanRootKind.flat:
-        candidatePaths.addAll(_listJsonlFiles(directoryPath: root.path, diagnostics: diagnostics));
+        candidatePaths.addAll(
+          await _listJsonlFiles(directoryPath: root.path, access: access, diagnostics: diagnostics),
+        );
       case _PiScanRootKind.defaultTree:
-        for (final child in _listDirectories(directoryPath: root.path, diagnostics: diagnostics)) {
-          candidatePaths.addAll(_listJsonlFiles(directoryPath: child, diagnostics: diagnostics));
+        for (final child in await _listDirectories(
+          directoryPath: root.path,
+          access: access,
+          diagnostics: diagnostics,
+        )) {
+          candidatePaths.addAll(await _listJsonlFiles(directoryPath: child, access: access, diagnostics: diagnostics));
         }
     }
   }
@@ -1100,7 +1114,13 @@ PiSessionFile? _readSessionMetadata({
   }
 }
 
-List<String> _listJsonlFiles({required String directoryPath, required _PiScanDiagnostics diagnostics}) {
+/// A listed link is followed only when [access] allows its path, as its
+/// target may lie in a gated folder.
+Future<List<String>> _listJsonlFiles({
+  required String directoryPath,
+  required _PiReadAccess access,
+  required _PiScanDiagnostics diagnostics,
+}) async {
   final directory = Directory(directoryPath);
   try {
     if (!directory.existsSync()) return const [];
@@ -1108,6 +1128,7 @@ List<String> _listJsonlFiles({required String directoryPath, required _PiScanDia
     for (final entity in directory.listSync(followLinks: false)) {
       final path = _absolute(entity.path);
       if (!p.basename(path).endsWith(".jsonl")) continue;
+      if (entity is Link && !await access.mayRead(path: path)) continue;
       final resolvedPath = _resolveExistingFilePath(
         path: path,
         operation: "resolve Pi session file",
@@ -1128,13 +1149,18 @@ List<String> _listJsonlFiles({required String directoryPath, required _PiScanDia
   }
 }
 
-List<String> _listDirectories({required String directoryPath, required _PiScanDiagnostics diagnostics}) {
+Future<List<String>> _listDirectories({
+  required String directoryPath,
+  required _PiReadAccess access,
+  required _PiScanDiagnostics diagnostics,
+}) async {
   final directory = Directory(directoryPath);
   try {
     if (!directory.existsSync()) return const [];
     final paths = <String>[];
     for (final entity in directory.listSync(followLinks: false)) {
       final path = _absolute(entity.path);
+      if (entity is Link && !await access.mayRead(path: path)) continue;
       if (FileSystemEntity.typeSync(path, followLinks: true) == FileSystemEntityType.directory) paths.add(path);
     }
     paths.sort();

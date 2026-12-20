@@ -1102,6 +1102,15 @@ void main() {
       expect(sessions.map((session) => session.id), ["in-project"]);
     });
 
+    test("a guard that fails refuses that path, and the listing still finishes", () async {
+      final plugin = pluginWith(pathAccess: const _Failing());
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project}).timeout(const Duration(seconds: 5));
+
+      expect(sessions, isEmpty);
+    });
+
     test("a session opened in the project earlier does not lead a later listing into it", () async {
       final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
       addTearDown(plugin.dispose);
@@ -1152,6 +1161,8 @@ void main() {
           cwd: externalParent,
           parentSession: "$projectSessions/in-project.jsonl",
         );
+        // A link in its readable session folder points at a session file in Documents.
+        Link("${root.path}/child-sessions/alias.jsonl").createSync("$projectSessions/in-project.jsonl");
       });
 
       test("listing reads no settings file, session folder or parent session in Documents", () async {
@@ -1375,4 +1386,9 @@ final class const _RefusingUnder({required final String _folder}) implements Pat
     final real = exists ? File(path).resolveSymbolicLinksSync() : path;
     return !path.startsWith(_folder) && !real.startsWith(_folder);
   }
+}
+
+final class const _Failing() implements PathAccessGuard {
+  @override
+  Future<bool> mayRead({required String path}) async => throw FileSystemException("Gone while checked", path);
 }
