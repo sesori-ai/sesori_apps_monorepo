@@ -17,6 +17,11 @@ typedef VoiceSummary = ({String summary, int generationMs, bool fromCache});
 /// newest message it covered. A later request on an unchanged conversation
 /// gets it at once; a new message makes the next request write a new one.
 /// A failed summary is not kept.
+///
+/// The voice tap starts a summary and the voice agent's tool asks for it
+/// seconds later, so a request that finds the same summary still being
+/// written waits for it instead of writing another. A failed one is not
+/// shared with later requests.
 class VoiceSummaryService({
   required final ChatHistoryService _history,
   required final SessionRepository _sessions,
@@ -25,6 +30,7 @@ class VoiceSummaryService({
   required final Clock _clock,
 }) {
   final Map<String, ({String newestMessageId, GeneratedVoiceSummary summary})> _cache = {};
+  final Map<String, ({String newestMessageId, Future<GeneratedVoiceSummary> summary})> _inFlight = {};
 
   /// Aborts a summary being written, and every later one.
   void beginShutdown() => _summaries.beginShutdown();
@@ -41,11 +47,29 @@ class VoiceSummaryService({
       return (summary: cached.summary.summary, generationMs: cached.summary.generationMs, fromCache: true);
     }
 
+    final inFlight = _inFlight[sessionId];
+    if (inFlight != null && inFlight.newestMessageId == newestMessageId) {
+      final generated = await inFlight.summary;
+      return (summary: generated.summary, generationMs: generated.generationMs, fromCache: false);
+    }
+
+    final generation = _generate(sessionId: sessionId);
+    _inFlight[sessionId] = (newestMessageId: newestMessageId, summary: generation);
+    try {
+      final generated = await generation;
+      _cache[sessionId] = (newestMessageId: newestMessageId, summary: generated);
+      return (summary: generated.summary, generationMs: generated.generationMs, fromCache: false);
+    } finally {
+      if (identical(_inFlight[sessionId]?.summary, generation)) _inFlight.remove(sessionId);
+    }
+  }
+
+  Future<GeneratedVoiceSummary> _generate({required String sessionId}) async {
     final session =
         await _sessions.getCatalogSession(sessionId: sessionId) ??
         (throw StateError("Session $sessionId is not stored"));
     final messages = await _messages(sessionId: sessionId, window: const HistoryWindowAll());
-    final generated = await _summaries.generateSummary(
+    return await _summaries.generateSummary(
       transcript: _markdown.build(
         session: session,
         harnessName: session.pluginId,
@@ -53,8 +77,6 @@ class VoiceSummaryService({
         messages: messages,
       ),
     );
-    _cache[sessionId] = (newestMessageId: newestMessageId, summary: generated);
-    return (summary: generated.summary, generationMs: generated.generationMs, fromCache: false);
   }
 
   Future<List<MessageWithParts>> _messages({required String sessionId, required HistoryWindow window}) async {
