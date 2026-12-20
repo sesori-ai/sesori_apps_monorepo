@@ -313,5 +313,42 @@ void main() {
         await expectToast(tester, toast);
       });
     }
+
+    group("restarting", () {
+      for (final (stage, subtitle) in [
+        (HostRestartStage.stopping, "Restarting Sesori Bridge…"),
+        (HostRestartStage.starting, "Starting Sesori Bridge 2.4.0…"),
+        (HostRestartStage.reconnecting, "Reconnecting…"),
+      ]) {
+        testWidgets("names the stage ($stage) and opens nothing", (tester) async {
+          await pumpRow(
+            tester,
+            state: HostUpdateState.restarting(version: "2.4.0", stage: stage, slow: false),
+            offline: stage != HostRestartStage.stopping,
+          );
+
+          expect(find.text(subtitle), findsOneWidget);
+          await tapRow(tester);
+          expect(find.text("Restart Sesori Bridge"), findsNothing);
+          expect(find.text("That computer is offline"), findsNothing);
+        });
+      }
+
+      testWidgets("a slow restart says it is taking longer, in any stage", (tester) async {
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: true),
+          offline: true,
+        );
+
+        expect(find.text("This is taking longer than usual"), findsOneWidget);
+      });
+
+      testWidgets("says the bridge is updated once it is back on the new version", (tester) async {
+        await pumpRow(tester, state: const HostUpdateState.updated(version: "2.4.0"));
+
+        expect(find.text("Updated to 2.4.0"), findsOneWidget);
+      });
+    });
   });
 }

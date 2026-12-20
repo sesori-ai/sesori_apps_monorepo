@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -338,6 +339,112 @@ void main() {
       await cubit.restart();
 
       expect(restartService.restart.value, isNull);
+    });
+
+    group("stages", () {
+      const installed = HostUpdateStatus.installed(version: "2.0.1", restartable: true);
+      const offline = ConnectionStatus.bridgeOffline(
+        config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
+      );
+      HostUpdateState restarting(HostRestartStage stage, {bool slow = false}) =>
+          HostUpdateState.restarting(version: "2.0.1", stage: stage, slow: slow);
+
+      setUp(() {
+        when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
+        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      });
+
+      test("a restart walks each stage and says when the bridge came back updated", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.stopping));
+
+          statuses.add(offline);
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.starting));
+
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.reconnecting));
+
+          final load = Completer<HostUpdateLoadResult>();
+          when(() => repository.load()).thenAnswer((_) => load.future);
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.reconnecting));
+
+          load.complete(const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          async.flushMicrotasks();
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+
+          async.elapse(HostUpdateCubit.updatedHold - const Duration(milliseconds: 1));
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+          async.elapse(const Duration(milliseconds: 1));
+          expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+        });
+      });
+
+      test("a bridge that comes back still offering the update shows it again", () async {
+        final cubit = create();
+        await pumpEventQueue();
+        await cubit.restart();
+        statuses.add(offline);
+        await pumpEventQueue();
+
+        statuses.add(_connected());
+        await pumpEventQueue();
+
+        expect(cubit.state, _shown(installed));
+      });
+
+      test("a restart that takes longer than usual says so until the bridge is back", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+          statuses.add(offline);
+          async.flushMicrotasks();
+
+          async.elapse(BridgeRestartTracker.slowAfter);
+          expect(cubit.state, restarting(HostRestartStage.starting, slow: true));
+
+          when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+          async.elapse(HostUpdateCubit.updatedHold);
+        });
+      });
+
+      test("a restart the bridge never starts offers the update again", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+
+          async.elapse(HostUpdateCubit.stoppingTimeout - const Duration(seconds: 1));
+          expect(cubit.state, restarting(HostRestartStage.stopping));
+          async.elapse(const Duration(seconds: 1));
+
+          expect(cubit.state, _shown(installed));
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a refused restart shows no stage", () async {
+        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.failed);
+        final cubit = create();
+        await pumpEventQueue();
+
+        await cubit.restart();
+
+        expect(cubit.state, _shown(installed));
+      });
     });
 
     test("a switch to another computer ends it", () async {
