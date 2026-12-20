@@ -1,10 +1,12 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/widgets/desktop_restart_locked_reason.dart";
@@ -92,26 +94,50 @@ class const _AutomaticUpdateRows({required final DesktopUpdateReady? ready}) ext
   }
 }
 
+/// Fits the title, one status line and the failed state's Check now hit area
+/// at the current text size. Check for updates keeps this height in every
+/// state, centering its title alone when idle, and Restart to update shares it,
+/// so neither a check nor an arriving update moves the row.
+double? _updateRowMinHeight({required BuildContext context}) {
+  final textTheme = context.prego.textTheme;
+  final scaler = MediaQuery.textScalerOf(context);
+  return switch ((textTheme.textMd.regular, textTheme.textXs.regular)) {
+    (
+      TextStyle(fontSize: final titleSize?, height: final titleHeight?),
+      TextStyle(fontSize: final subtitleSize?, height: final subtitleHeight?),
+    ) =>
+      2 * PregoSpacing.md +
+          math.max(
+            scaler.scale(titleSize) * titleHeight + scaler.scale(subtitleSize) * subtitleHeight,
+            PregoTappable.minHitSize,
+          ),
+    _ => null,
+  };
+}
+
 class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final cubit = context.watch<DesktopUpdateCubit>();
     final check = cubit.state.check;
-    final String subtitle = switch (check) {
+    // Idle shows the title alone, since a tap is the check; a Linux package
+    // still says its system updater installs new versions.
+    final String? subtitle = switch (check) {
       DesktopUpdateCheckStatus.checking => loc.desktopUpdatesChecking,
       DesktopUpdateCheckStatus.upToDate => loc.desktopUpdatesUpToDate,
       DesktopUpdateCheckStatus.failed => loc.desktopUpdatesCheckFailed,
       DesktopUpdateCheckStatus.idle =>
-        cubit.installKind == DesktopInstallKind.linuxPackage
-            ? loc.desktopUpdatesCheckPackageDescription
-            : loc.desktopUpdatesCheckDescription,
+        cubit.installKind == DesktopInstallKind.linuxPackage ? loc.desktopUpdatesCheckPackageDescription : null,
     };
     final Duration duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180);
     return PregoGroupedRow(
       iconDot: null,
       icon: TablerRegular.cloud_download,
       title: Text(loc.desktopUpdatesCheck),
+      minHeight: _updateRowMinHeight(context: context),
+      // The subtitle slot stays even when empty, so a status line grows in
+      // under the title instead of swapping the row's layout.
       subtitle: PregoAnimatedSize(
         duration: duration,
         curve: Curves.easeOut,
@@ -125,7 +151,10 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
               ?current,
             ],
           ),
-          child: Text(subtitle, key: ValueKey(check)),
+          child: switch (subtitle) {
+            final String text => Text(text, key: ValueKey(check)),
+            null => SizedBox.shrink(key: ValueKey(check)),
+          },
         ),
       ),
       trailing: AnimatedSwitcher(
@@ -137,7 +166,8 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
             child: PregoActivityIndicator(color: null),
           ),
           DesktopUpdateCheckStatus.upToDate => const Icon(TablerRegular.check, key: ValueKey("up-to-date")),
-          DesktopUpdateCheckStatus.idle || DesktopUpdateCheckStatus.failed => ExcludeFocus(
+          DesktopUpdateCheckStatus.idle => const SizedBox.shrink(key: ValueKey("idle")),
+          DesktopUpdateCheckStatus.failed => ExcludeFocus(
             key: const ValueKey("check-now"),
             child: ExcludeSemantics(
               child: PregoButtonsSolid(
@@ -184,6 +214,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
         iconDot: null,
         icon: TablerRegular.rotate_clockwise,
         title: Text(loc.desktopUpdatesRestart),
+        minHeight: _updateRowMinHeight(context: context),
         subtitle: Text(loc.desktopUpdatesRestartDescription(version)),
         onTap: lockedReason == null
             ? () => unawaited(context.read<BridgeControlCubit>().restartToUpdate())

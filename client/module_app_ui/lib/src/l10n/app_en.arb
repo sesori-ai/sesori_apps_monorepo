@@ -100,8 +100,6 @@
   "@desktopUpdatesAutomaticDescription": {"description": "Explains the automatic updates switch."},
   "desktopUpdatesCheck": "Check for updates",
   "@desktopUpdatesCheck": {"description": "Runs one update check now."},
-  "desktopUpdatesCheckDescription": "Downloads verified updates in the background. Installs when you quit or restart.",
-  "@desktopUpdatesCheckDescription": {"description": "Windows and AppImage installs download signed updates and install them on Quit or Restart to update."},
   "desktopUpdatesChecking": "Checking for updates…",
   "@desktopUpdatesChecking": {"description": "Replaces the Check for updates description while a check runs."},
   "desktopUpdatesUpToDate": "You're up to date",
