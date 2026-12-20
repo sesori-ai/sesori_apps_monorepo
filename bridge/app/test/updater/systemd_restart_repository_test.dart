@@ -99,6 +99,27 @@ void main() {
     expect(logs.text, contains("Unknown systemd RemainAfterExit= value 'maybe'"));
   });
 
+  test("a Restart= value that doesn't restart on a clean exit is logged with the unit", () async {
+    final logs = captureLogOutput();
+
+    expect(await restarts(api(show: _show(restart: "on-failure"))), isFalse);
+    expect(logs.text, contains("sesori-bridge.service has Restart=on-failure"));
+  });
+
+  test("RemainAfterExit=yes is logged with the unit", () async {
+    final logs = captureLogOutput();
+
+    expect(await restarts(api(show: _show(remainAfterExit: "yes"))), isFalse);
+    expect(logs.text, contains("sesori-bridge.service has RemainAfterExit=yes"));
+  });
+
+  test("exit status 0 in RestartPreventExitStatus is logged with the unit and the value", () async {
+    final logs = captureLogOutput();
+
+    expect(await restarts(api(show: _show(preventExitStatus: "1 0 SIGTERM"))), isFalse);
+    expect(logs.text, contains("sesori-bridge.service has RestartPreventExitStatus=1 0 SIGTERM"));
+  });
+
   test("a bridge that isn't the unit's main process never restarts it", () async {
     // Such as a bridge started from a shell inside a tmux or code-server service.
     expect(await restarts(api(show: _show(mainPid: 77))), isFalse);

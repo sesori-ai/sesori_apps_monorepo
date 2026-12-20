@@ -78,14 +78,17 @@ class SystemdRestartRepository({required final SystemdUnitApi _api}) {
       case "no":
         break;
       case "yes":
+        Log.i("$unit has RemainAfterExit=yes, so it stays active after an exit and won't restart this bridge");
         return false;
       case final value:
         Log.e("Unknown systemd RemainAfterExit= value '$value' for $unit");
         return false;
     }
     // Exit codes and signals, separated by spaces; 0 is a clean exit.
-    final prevented = (properties[_restartPreventExitStatus] ?? "").split(" ");
+    final preventedValue = properties[_restartPreventExitStatus] ?? "";
+    final prevented = preventedValue.split(" ");
     if (prevented.contains("0") || prevented.contains("SUCCESS")) {
+      Log.i("$unit has RestartPreventExitStatus=$preventedValue, so it won't restart this bridge after a clean exit");
       return false;
     }
     final value = properties[_restart] ?? "";
@@ -97,6 +100,7 @@ class SystemdRestartRepository({required final SystemdUnitApi _api}) {
           SystemdRestartPolicy.onAbnormal ||
           SystemdRestartPolicy.onWatchdog ||
           SystemdRestartPolicy.onAbort:
+        Log.i("$unit has Restart=$value, so it won't restart this bridge after a clean exit");
         return false;
       case null:
         Log.e("Unknown systemd Restart= value '$value' for $unit");
