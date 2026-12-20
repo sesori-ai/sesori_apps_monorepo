@@ -73,6 +73,20 @@ class const DesktopRestartRow({
       ),
       DesktopRestartOfferHidden() => (null, null, false, null),
     };
+    // Through a restart the row holds the height of its tallest line, so a
+    // line that wraps at large text never moves the rows below.
+    final reserved = switch (offer) {
+      DesktopRestartOfferRestarting(:final update, :final stage) => _restartLines(
+        loc: loc,
+        update: update,
+        runningSessionCount: switch (stage) {
+          DesktopRestartStopping(:final runningSessionCount) => runningSessionCount,
+          DesktopRestartInstalling() || DesktopRestartReconnecting() => 0,
+        },
+      ),
+      DesktopRestartOfferUpdated(:final update) => _restartLines(loc: loc, update: update, runningSessionCount: 0),
+      DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <String>[],
+    };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
     return PregoGroupedRow(
       iconDot: null,
@@ -81,10 +95,16 @@ class const DesktopRestartRow({
       busy: busy,
       title: Text(loc.settingsDesktopRestartTitle),
       subtitle: switch (subtitle) {
-        final subtitle? => AnimatedSwitcher(
-          duration: duration,
-          layoutBuilder: _startAlignedLayout,
-          child: Text(subtitle, key: ValueKey(subtitle)),
+        final subtitle? => Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            for (final line in reserved) Visibility.maintain(visible: false, child: Text(line)),
+            AnimatedSwitcher(
+              duration: duration,
+              layoutBuilder: _startAlignedLayout,
+              child: Text(subtitle, key: ValueKey(subtitle)),
+            ),
+          ],
         ),
         null => null,
       },
@@ -95,6 +115,20 @@ class const DesktopRestartRow({
       onTap: offline ? null : onTap,
     );
   }
+
+  /// Every line a restart into [update] can show.
+  static List<String> _restartLines({
+    required AppLocalizations loc,
+    required DesktopUpdateVersion update,
+    required int runningSessionCount,
+  }) => [
+    loc.settingsDesktopRestartStopping(runningSessionCount),
+    loc.settingsDesktopRestartStopping(0),
+    loc.settingsDesktopRestartInstalling(_versionLabel(loc: loc, update: update)),
+    loc.settingsDesktopRestartReconnecting,
+    loc.connectionRestartSlowTitle,
+    loc.settingsDesktopRestartUpdated(_versionLabel(loc: loc, update: update)),
+  ];
 
   static Widget _startAlignedLayout(Widget? currentChild, List<Widget> previousChildren) => Stack(
     alignment: AlignmentDirectional.centerStart,
