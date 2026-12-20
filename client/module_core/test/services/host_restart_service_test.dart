@@ -93,6 +93,30 @@ void main() {
     expect(service.restart.value, isNull);
   });
 
+  test("a read from a connection that dropped again never decides the restart", () async {
+    final (service, _) = create();
+    final first = Completer<HostRunningVersionResult>();
+    when(() => repository.loadRunningVersion()).thenAnswer((_) => first.future);
+    await service.request(version: "2.0.1");
+    statuses.add(_offline("bridge"));
+    await pumpEventQueue();
+    statuses.add(_connected("bridge"));
+    await pumpEventQueue();
+
+    statuses.add(_offline("bridge"));
+    await pumpEventQueue();
+    first.complete(
+      HostRunningVersionFailure(error: ApiError.nonSuccessCode(errorCode: 503, rawErrorString: "fixture")),
+    );
+    await pumpEventQueue();
+    expect(service.restart.value, _running(HostRestartStage.starting));
+
+    runsVersion("2.0.1");
+    statuses.add(_connected("bridge"));
+    await pumpEventQueue();
+    expect(service.restart.value, const HostRestart.updated(bridgeId: "bridge", version: "2.0.1"));
+  });
+
   test("a failed version read ends the restart without claiming it", () async {
     final (service, _) = create();
     when(() => repository.loadRunningVersion()).thenAnswer(
