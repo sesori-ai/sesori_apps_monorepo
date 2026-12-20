@@ -125,6 +125,79 @@ void main() {
       });
     }
 
+    test("never answers a notification, whether the sweep or the closed drain ends it", () async {
+      final group = _StalledToolGroup();
+      final access = _DelayedAccess(group: group.id, stalled: _Lookup.groupsFor);
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: access,
+        groups: [group],
+        drainTimeout: const Duration(milliseconds: 50),
+      );
+
+      final swept = dispatcher.dispatch(
+        token: "token",
+        body: jsonEncode({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+      );
+      await access.waiting.future;
+      await dispatcher.drain();
+      expect(await swept, isA<SesoriMcpAcceptedReply>());
+
+      access.release.complete();
+      final afterDrain = await dispatcher.dispatch(
+        token: "token",
+        body: jsonEncode({
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"name": _StalledToolGroup.quickToolName, "arguments": <String, Object?>{}},
+        }),
+      );
+      expect(afterDrain, isA<SesoriMcpAcceptedReply>());
+      expect(group.calls, 0);
+    });
+
+    test("logs a tool name only when a group registers it", () async {
+      final group = _StalledToolGroup();
+      final access = _DelayedAccess(group: group.id, stalled: _Lookup.groupsFor);
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: access,
+        groups: [group],
+        drainTimeout: const Duration(milliseconds: 50),
+      );
+      String call({required String tool}) => jsonEncode({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": <String, Object?>{}},
+      });
+
+      unawaited(
+        dispatcher.dispatch(
+          token: "token",
+          body: call(tool: "caller_supplied_secret"),
+        ),
+      );
+      unawaited(
+        dispatcher.dispatch(
+          token: "token",
+          body: call(tool: _StalledToolGroup.quickToolName),
+        ),
+      );
+      await access.waiting.future;
+
+      final stderr = BufferingStdout();
+      final previousLevel = Log.level;
+      try {
+        Log.level = LogLevel.info;
+        await IOOverrides.runZoned(dispatcher.drain, stderr: () => stderr);
+      } finally {
+        Log.level = previousLevel;
+      }
+
+      expect(stderr.text, isNot(contains("caller_supplied_secret")));
+      expect(stderr.text, contains("tool call(s): unknown tool, ${_StalledToolGroup.quickToolName}\n"));
+      access.release.complete();
+    });
+
     test("ends the drain at once with nothing in flight", () async {
       final group = _StalledToolGroup();
       final dispatcher = SesoriMcpRequestDispatcher(
@@ -162,7 +235,7 @@ class _DelayedAccess({required final SesoriToolGroupId _group, required final _L
 
   Future<void> _maybeStall(_Lookup lookup) async {
     if (lookup != _stalled) return;
-    waiting.complete();
+    if (!waiting.isCompleted) waiting.complete();
     await release.future;
   }
 
