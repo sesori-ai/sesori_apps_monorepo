@@ -1192,15 +1192,6 @@ final class PiSessionService({
       _emit(BridgeSsePromptSettled(sessionID: sessionId, promptID: turn.promptId));
       return;
     }
-    if (keepPrompt && !turn.promptDispatched) {
-      // Registered so the prompt keeps its id and the text the user sent.
-      _dispatcher.registerPrompt(
-        sessionId: sessionId,
-        promptId: turn.promptId,
-        executionText: turn.payload.message,
-        userVisibleText: turn.userVisibleText,
-      );
-    }
     if ((!failed && turn.promptDispatched) || keepPrompt) {
       _emitMissingUserMessage(sessionId: sessionId, turn: turn);
     } else {
@@ -1210,18 +1201,17 @@ final class PiSessionService({
 
   void _emitMissingUserMessage({required String sessionId, required _PiTurn turn}) {
     final now = _clock.now();
-    final message = PiAgentMessageDto.user(
-      content: [
-        if (turn.payload.message.isNotEmpty) PiContentDto.text(text: turn.payload.message),
-        ...turn.payload.images.map(PiContentDto.fromJson),
-      ],
-      timestamp: now.millisecondsSinceEpoch,
-    );
-    // Synthesized locally, so there is no Pi frame to keep as raw.
-    final mappedEvents = _dispatcher.map(
+    final mappedEvents = _dispatcher.mapUnechoedPrompt(
       sessionId: sessionId,
-      event: PiMessageEndEvent(message: message, raw: const {}),
-      now: now,
+      promptId: turn.promptId,
+      userVisibleText: turn.userVisibleText,
+      message: PiUserMessageDto(
+        content: [
+          if (turn.payload.message.isNotEmpty) PiContentDto.text(text: turn.payload.message),
+          ...turn.payload.images.map(PiContentDto.fromJson),
+        ],
+        timestamp: now.millisecondsSinceEpoch,
+      ),
     );
     mappedEvents.forEach(_emit);
     turn.userMessageEmitted = mappedEvents

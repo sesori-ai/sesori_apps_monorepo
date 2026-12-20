@@ -402,13 +402,49 @@ final class PiEventDispatcher({
       correlationIndex = 0;
     }
     final correlation = correlationIndex == -1 ? null : state.pendingPrompts.removeAt(correlationIndex);
+    return _mapUser(
+      sessionId: sessionId,
+      state: state,
+      message: message,
+      exactText: correlation?.userVisibleText,
+      promptId: correlation?.promptId,
+    );
+  }
+
+  /// The user message of prompt [promptId] that Pi never echoed, built from
+  /// what was sent. It takes that prompt's own entry, never an identical
+  /// prompt's that Pi may still echo.
+  List<BridgeSseEvent> mapUnechoedPrompt({
+    required String sessionId,
+    required String promptId,
+    required String? userVisibleText,
+    required PiUserMessageDto message,
+  }) {
+    final state = _session(sessionId);
+    state.pendingPrompts.removeWhere((prompt) => prompt.promptId == promptId);
+    return _mapUser(
+      sessionId: sessionId,
+      state: state,
+      message: message,
+      exactText: userVisibleText,
+      promptId: promptId,
+    );
+  }
+
+  List<BridgeSseEvent> _mapUser({
+    required String sessionId,
+    required _SessionState state,
+    required PiUserMessageDto message,
+    required String? exactText,
+    required String? promptId,
+  }) {
     final messageId = state.identities.next(role: PiMessageIdentityRole.user, timestamp: message.timestamp);
     final mapped = _historyMapper.mapUserMessage(
       sessionId: sessionId,
       messageId: messageId,
       message: message,
-      exactText: correlation?.userVisibleText,
-      promptId: correlation?.promptId,
+      exactText: exactText,
+      promptId: promptId,
     );
     if (mapped == null) return const [];
     return [
