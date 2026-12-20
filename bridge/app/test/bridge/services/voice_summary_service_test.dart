@@ -75,6 +75,47 @@ void main() {
     expect(api.requests, hasLength(2));
   });
 
+  test("overlapping requests share one server call and get the same summary", () async {
+    final gate = Completer<void>();
+    api.gate = gate;
+
+    final first = service.summarize(sessionId: "s1");
+    final second = service.summarize(sessionId: "s1");
+    await api.started.future;
+    gate.complete();
+
+    expect(await first, (summary: "Summary 1", generationMs: 900, fromCache: false));
+    expect(await second, (summary: "Summary 1", generationMs: 900, fromCache: false));
+    expect(api.requests, hasLength(1));
+  });
+
+  test("a request after a failed shared call tries again", () async {
+    final gate = Completer<void>();
+    api
+      ..gate = gate
+      ..failure = SesoriServerApiException(
+        method: "POST",
+        statusCode: 503,
+        uri: Uri.parse("https://auth.example.test/sessions/voice-summary"),
+      );
+
+    final first = service.summarize(sessionId: "s1");
+    final second = service.summarize(sessionId: "s1");
+    await api.started.future;
+    gate.complete();
+    await expectLater(first, throwsA(isA<SesoriServerApiException>()));
+    await expectLater(second, throwsA(isA<SesoriServerApiException>()));
+    expect(api.requests, hasLength(1));
+    api
+      ..gate = null
+      ..failure = null;
+
+    final summary = await service.summarize(sessionId: "s1");
+
+    expect(summary, (summary: "Summary 2", generationMs: 900, fromCache: false));
+    expect(api.requests, hasLength(2));
+  });
+
   test("returns null for a session without messages, without asking the server", () async {
     history.messages["s1"] = [];
 
@@ -181,6 +222,9 @@ final class _Api() implements SesoriServerApi {
   final Completer<void> started = Completer<void>();
   Object? failure;
 
+  /// When set, a request waits for it before it answers or fails.
+  Completer<void>? gate;
+
   /// Whether a request waits until it is aborted.
   bool waitForAbort = false;
 
@@ -192,6 +236,8 @@ final class _Api() implements SesoriServerApi {
     requests.add(request);
     abortSignals.add(abortSignal);
     if (!started.isCompleted) started.complete();
+    final gate = this.gate;
+    if (gate != null) await gate.future;
     final failure = this.failure;
     if (failure != null) throw failure;
     if (waitForAbort) {
