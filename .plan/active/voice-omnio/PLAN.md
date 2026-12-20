@@ -310,7 +310,9 @@ These go in a small monorepo PR, or ride with step 3 (the bridge models) and ste
 As built, this is split by bridge layer: `VoiceSummaryService` (layer 3) reads the history, formats it and keeps the
 cache, because a repository may not depend on `ChatHistoryService`; `VoiceSummaryRepository` (layer 2) calls the auth
 server, clips the transcript to its newest 60,000 characters and aborts on `beginShutdown`. Tool calls are one line
-each (no output) in the transcript, which leaves more of the conversation within the cap. A request that finds a summary
+each in the transcript (no output or errors, even from a running tool), which leaves more of the conversation within
+the cap. The cache key is the newest message id plus its completion time, so a reply that was still being written
+when it was summarized gets a new summary once it finishes; only the newest request may fill the cache. A request that finds a summary
 for the same newest message still being written waits for it (the voice tap and the agent's tool call overlap), and a
 failed one is not shared with later requests.
 

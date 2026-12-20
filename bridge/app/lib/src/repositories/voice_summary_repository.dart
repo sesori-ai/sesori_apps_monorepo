@@ -1,9 +1,7 @@
-import "package:sesori_shared/sesori_shared.dart" show GenerateVoiceSummaryRequest;
+import "package:sesori_shared/sesori_shared.dart" show GenerateVoiceSummaryRequest, GenerateVoiceSummaryResponse;
 
 import "../api/sesori_server_api.dart";
 import "../foundation/abortable_request.dart";
-
-typedef GeneratedVoiceSummary = ({String summary, int generationMs});
 
 /// Has the auth server write a short summary of a conversation for a voice
 /// session. [beginShutdown] aborts a request in flight and every later one.
@@ -18,13 +16,10 @@ class VoiceSummaryRepository({required final SesoriServerApi _api}) {
 
   /// Throws what [SesoriServerApi.generateVoiceSummary] throws, including
   /// `http.RequestAbortedException` after [beginShutdown].
-  Future<GeneratedVoiceSummary> generateSummary({required String transcript}) async {
-    final response = await _api.generateVoiceSummary(
-      request: GenerateVoiceSummaryRequest(transcript: _newestPart(transcript: transcript)),
-      abortSignal: _abortSignal,
-    );
-    return (summary: response.summary, generationMs: response.generationMs);
-  }
+  Future<GenerateVoiceSummaryResponse> generateSummary({required String transcript}) => _api.generateVoiceSummary(
+    request: GenerateVoiceSummaryRequest(transcript: _newestPart(transcript: transcript)),
+    abortSignal: _abortSignal,
+  );
 
   static String _newestPart({required String transcript}) {
     if (transcript.length <= maximumTranscriptLength) return transcript;
