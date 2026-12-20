@@ -10,8 +10,9 @@ import "../../services/bridge_process_state.dart";
 import "../../services/desktop_update_service.dart";
 import "desktop_updated_notice_state.dart";
 
-/// Layer-4 owner of what a window relaunched by a restart to update says
-/// about it: that it is updated, while this computer's bridge starts and for
+/// Layer-4 owner of what a window launched after an update says about it,
+/// whether a restart to update relaunched it or a quit installed the update:
+/// that it is updated, while this computer's bridge starts and for
 /// [updatedHold] after. [DesktopUpdateService.takeUpdatedVersion] tells such a
 /// launch on every update engine.
 ///

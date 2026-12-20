@@ -365,6 +365,22 @@ void main() {
       await updates.applyDownloadedUpdate(restart: true);
       verify(() => sparkleEngine.installAndRelaunch()).called(1);
     });
+
+    test("Quit with a downloaded update records the version it leaves from; without one it records nothing", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.start();
+      await updates.applyDownloadedUpdate(restart: false);
+      verifyNever(() => instanceRepository.writeRestartedFrom(version: any(named: "version")));
+
+      sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
+      await updates.applyDownloadedUpdate(restart: false);
+
+      final List<Object?> recorded = verify(
+        () => instanceRepository.writeRestartedFrom(version: captureAny(named: "version")),
+      ).captured;
+      expect(recorded, [updates.runningVersion]);
+    });
   });
 
   group("checkForRemote outside Sparkle", () {
@@ -543,6 +559,71 @@ void main() {
       verify(() => velopackApi.applyPendingRelease(restart: true)).called(1);
     });
 
+    test("Quit with a Ready Velopack install starts the updater and records the version it leaves from", () async {
+      bundleSource = _FakeInstalledDesktopBundleSource(
+        compiledIdentity: _windowsBuild,
+        isAppImage: false,
+        channel: DesktopReleaseChannel.stable,
+      );
+      when(() => velopackApi.readPendingVersion()).thenAnswer((_) async => "1.8.5");
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);
+      when(() => feedValidator.verify(feed: any(named: "feed"))).thenAnswer((_) async {});
+      when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.check();
+
+      await updates.applyDownloadedUpdate(restart: false);
+
+      verify(() => velopackApi.applyPendingRelease(restart: false)).called(1);
+      verify(
+        () => instanceRepository.writeRestartedFrom(
+          version: const DesktopUpdateVersion(version: "1.8.4", internalBuildNumber: null),
+        ),
+      ).called(1);
+    });
+
+    test("Quit records nothing when the Velopack updater fails to start", () async {
+      bundleSource = _FakeInstalledDesktopBundleSource(
+        compiledIdentity: _windowsBuild,
+        isAppImage: false,
+        channel: DesktopReleaseChannel.stable,
+      );
+      when(() => velopackApi.readPendingVersion()).thenAnswer((_) async => "1.8.5");
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);
+      when(() => feedValidator.verify(feed: any(named: "feed"))).thenAnswer((_) async {});
+      when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
+      when(
+        () => velopackApi.applyPendingRelease(restart: any(named: "restart")),
+      ).thenThrow(StateError("updater failed to start"));
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.check();
+
+      await expectLater(updates.applyDownloadedUpdate(restart: false), throwsStateError);
+
+      verifyNever(() => instanceRepository.writeRestartedFrom(version: any(named: "version")));
+    });
+
+    test("Restart to update leaves the record to prepareRestartToUpdate", () async {
+      bundleSource = _FakeInstalledDesktopBundleSource(
+        compiledIdentity: _windowsBuild,
+        isAppImage: false,
+        channel: DesktopReleaseChannel.stable,
+      );
+      when(() => velopackApi.readPendingVersion()).thenAnswer((_) async => "1.8.5");
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);
+      when(() => feedValidator.verify(feed: any(named: "feed"))).thenAnswer((_) async {});
+      when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.check();
+
+      await updates.applyDownloadedUpdate(restart: true);
+
+      verifyNever(() => instanceRepository.writeRestartedFrom(version: any(named: "version")));
+    });
+
     test("an idle Velopack install and a Ready Linux package start nothing", () async {
       bundleSource = _FakeInstalledDesktopBundleSource(
         compiledIdentity: _windowsBuild,
@@ -564,8 +645,10 @@ void main() {
       await package.check();
       expect(package.currentState, isA<DesktopUpdateReady>());
       await package.applyDownloadedUpdate(restart: true);
+      await package.applyDownloadedUpdate(restart: false);
 
       verifyNever(() => velopackApi.applyPendingRelease(restart: any(named: "restart")));
+      verifyNever(() => instanceRepository.writeRestartedFrom(version: any(named: "version")));
     });
   });
 
