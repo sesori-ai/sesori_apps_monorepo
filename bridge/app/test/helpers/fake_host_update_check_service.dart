@@ -21,6 +21,11 @@ class FakeHostUpdateCheckService() implements HostUpdateCheckService {
     return onCheck();
   }
 
+  bool restartAccepted = false;
+
+  @override
+  Future<bool> restart() async => restartAccepted;
+
   @override
   Stream<void> get hostChanged => _hostChanges.stream;
 

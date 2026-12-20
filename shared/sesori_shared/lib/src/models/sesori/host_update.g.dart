@@ -27,12 +27,17 @@ Map<String, dynamic> _$HostUpdateUpToDateToJson(HostUpdateUpToDate instance) =>
 HostUpdateInstalled _$HostUpdateInstalledFromJson(Map json) =>
     HostUpdateInstalled(
       version: json['version'] as String,
+      restartable: json['restartable'] as bool? ?? false,
       $type: json['status'] as String?,
     );
 
 Map<String, dynamic> _$HostUpdateInstalledToJson(
   HostUpdateInstalled instance,
-) => <String, dynamic>{'version': instance.version, 'status': instance.$type};
+) => <String, dynamic>{
+  'version': instance.version,
+  'restartable': instance.restartable,
+  'status': instance.$type,
+};
 
 HostUpdateSystemManaged _$HostUpdateSystemManagedFromJson(Map json) =>
     HostUpdateSystemManaged($type: json['status'] as String?);

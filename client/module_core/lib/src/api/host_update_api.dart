@@ -14,4 +14,9 @@ class HostUpdateApi({required final RelayHttpApiClient _client}) {
   /// `hostUpdate.changed` events.
   Future<ApiResponse<SuccessEmptyResponse>> startCheck() =>
       _client.post("/host-update/check", body: null, fromJson: SuccessEmptyResponse.fromJson);
+
+  /// Answers 202 with no body before a systemd-run bridge exits into its
+  /// installed update, and 409 where it can't restart.
+  Future<ApiResponse<SuccessEmptyResponse>> requestRestart() =>
+      _client.post("/host-update/restart", body: null, fromJson: SuccessEmptyResponse.fromJson);
 }

@@ -24,8 +24,9 @@ sealed class HostUpdateStatus with _$HostUpdateStatus {
   const factory upToDate() = HostUpdateUpToDate;
 
   /// The command-line bridge installed [version]; it starts the next time the
-  /// bridge starts.
-  const factory installed({required String version}) = HostUpdateInstalled;
+  /// bridge starts. [restartable] when systemd brings the bridge back after a
+  /// clean exit, so a client can restart it (`POST /host-update/restart`).
+  const factory installed({required String version, @Default(false) bool restartable}) = HostUpdateInstalled;
 
   /// Sesori Desktop was installed from a Linux system package, so the system's
   /// software updates deliver new versions.

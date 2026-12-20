@@ -259,4 +259,59 @@ void main() {
       expect(rowHeight(tester), settledAtOnce);
     });
   });
+
+  group("a bridge that systemd restarts", () {
+    const restartable = HostUpdateState.shown(
+      status: HostUpdateStatus.installed(version: "2.4.0", restartable: true),
+      requesting: false,
+    );
+
+    testWidgets("offers the restart only once an update is installed", (tester) async {
+      when(() => cubit.restart()).thenAnswer((_) async => HostRestartResult.accepted);
+      await pumpRow(tester, state: restartable);
+
+      expect(find.text("Sesori Bridge 2.4.0 installed · Restart to update"), findsOneWidget);
+      await tapRow(tester);
+      expect(find.textContaining("systemd starts the bridge again on the new version"), findsOneWidget);
+      expect(find.text("In the bridge's terminal, press Ctrl+C, then run:"), findsNothing);
+
+      await tester.tap(find.byKey(const Key("host_restart_now")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.restart()).called(1);
+    });
+
+    testWidgets("cancelling never restarts", (tester) async {
+      await pumpRow(tester, state: restartable);
+      await tapRow(tester);
+
+      await tester.tap(find.byKey(const Key("host_restart_cancel")));
+      await tester.pumpAndSettle();
+      verifyNever(() => cubit.restart());
+    });
+
+    testWidgets("an install without such a unit keeps the manual restart steps", (tester) async {
+      await pumpRow(tester, state: _shown(const HostUpdateStatus.installed(version: "2.4.0")));
+      await tapRow(tester);
+
+      expect(find.byKey(const Key("host_restart_now")), findsNothing);
+      expect(find.text("In the bridge's terminal, press Ctrl+C, then run:"), findsOneWidget);
+    });
+
+    for (final (result, toast) in [
+      (HostRestartResult.unavailable, "This bridge can't restart from here any more. Restart it on that computer."),
+      (HostRestartResult.failed, "Couldn't restart the bridge. Try again."),
+    ]) {
+      testWidgets("a refused restart says why ($result)", (tester) async {
+        when(() => cubit.restart()).thenAnswer((_) async => result);
+        await pumpRow(tester, state: restartable);
+        await tapRow(tester);
+
+        await tester.tap(find.byKey(const Key("host_restart_now")));
+        await tester.pump();
+        await tester.pump();
+
+        await expectToast(tester, toast);
+      });
+    }
+  });
 }

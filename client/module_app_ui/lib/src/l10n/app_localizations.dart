@@ -1438,6 +1438,42 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get settingsHostRestartSheetDone;
 
+  /// Subtitle of the updates row once a command-line bridge run by a systemd service that restarts it installed an update; a tap offers the restart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Bridge {version} installed · Restart to update'**
+  String settingsHostUpdateInstalledRestartable(String version);
+
+  /// Intro of the restart sheet when the app can restart a command-line bridge that systemd brings back.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Bridge {version} is installed on {computerName}. Restarting stops the sessions running there, and systemd starts the bridge again on the new version.'**
+  String settingsHostRestartSheetRestartableIntro(String version, String computerName);
+
+  /// Button that restarts a command-line bridge into its installed update.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get settingsHostRestartNow;
+
+  /// Button that closes the restart sheet without restarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsHostRestartCancel;
+
+  /// Toast when asking a command-line bridge to restart failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t restart the bridge. Try again.'**
+  String get settingsHostRestartFailed;
+
+  /// Toast when the bridge refused a restart, for example because its service no longer restarts it.
+  ///
+  /// In en, this message translates to:
+  /// **'This bridge can\'t restart from here any more. Restart it on that computer.'**
+  String get settingsHostRestartUnavailable;
+
   /// Toast when Sesori Desktop no longer has the update a restart was asked for.
   ///
   /// In en, this message translates to:

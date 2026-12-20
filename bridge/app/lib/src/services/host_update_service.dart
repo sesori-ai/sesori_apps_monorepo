@@ -15,6 +15,10 @@ abstract interface class HostUpdateCheckService() {
   /// reports where it ended.
   Future<HostUpdateStatus> check();
 
+  /// Restarts the host into its installed update when it can; false when it
+  /// can't, or nothing is installed.
+  Future<bool> restart();
+
   /// Fires when the host changed its update state on its own, such as a
   /// background install.
   Stream<void> get hostChanged;
@@ -53,6 +57,10 @@ class HostUpdateService({required final HostUpdateCheckService _checkService}) {
     }
     return _withOutcome(resting: await _checkService.restingStatus());
   }
+
+  /// Restarts this bridge into its installed update where systemd brings it
+  /// back; false where it can't.
+  Future<bool> restart() => _disposed ? Future<bool>.value(false) : _checkService.restart();
 
   /// Starts a check, or does nothing while one runs. Its progress and outcome
   /// arrive on [changes].

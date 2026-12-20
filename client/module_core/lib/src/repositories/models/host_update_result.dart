@@ -20,3 +20,13 @@ final class const HostUpdateCheckStarted() extends HostUpdateCheckResult;
 final class const HostUpdateCheckUnsupported() extends HostUpdateCheckResult;
 
 final class const HostUpdateCheckFailure({required final ApiError error}) extends HostUpdateCheckResult;
+
+/// The outcome of asking a bridge to restart into its installed update.
+enum HostRestartResult() {
+  accepted,
+
+  /// The bridge can't restart here: no systemd unit that brings it back, no
+  /// install waiting, or a bridge older than the route.
+  unavailable,
+  failed,
+}

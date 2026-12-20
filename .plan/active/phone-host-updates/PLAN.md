@@ -56,7 +56,8 @@ In scope:
 - tests, regression docs, and an iOS-simulator L3 run.
 
 Out of scope (later phases below): real download progress and stages, auto-update policy settings, updating several
-computers at once, restart support for command-line bridges, and an "Update now" on the outdated-bridge home surface.
+computers at once, restart support for command-line bridges outside Linux systemd (step 4b), and an "Update now"
+on the outdated-bridge home surface.
 
 ## Current behavior and code anchors
 
@@ -350,8 +351,8 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
 ## Accepted limitations (evidence level: none observed; ordinary flows considered)
 
 - Bridges released before this feature can't be updated from the phone. They get the manual steps sheet.
-- A command-line bridge never restarts from the phone. The user restarts it, or its launchd/systemd service, on the
-  computer.
+- A command-line bridge restarts from the phone only under a Linux systemd unit with `Restart=always` or
+  `Restart=on-success` (step 4b). Elsewhere the user restarts it, or its launchd service, on the computer.
 - A bridge restart forgets `upToDate`/`failed` and returns to `idle`.
 - Turning on "Internal builds" and then checking before the bridge restarts still checks the stable track. The row
   already says the change applies on the next start.
@@ -367,6 +368,7 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
 | 2 | 🚧 `[phone-host-updates] Let the bridge check for and install updates on request [step 2/6]` | Shared models, SSE variant and control messages with generated code; `HostUpdateService`, both backends, the extracted gate, `UpdateCycleOutcome` and `UpdateService.runNow()`, routes, dispatcher, runner and orchestrator wiring, every exhaustive SSE/control switch; tests |
 | 3 | 🌿 `[phone-host-updates] Answer a remote update check in Sesori Desktop [step 3/6]` | Dispatcher case, `checkForRemote`, availability before a `ready` answer; tests with a fake update engine |
 | 4 | ⚙️ `[phone-host-updates] Check for and install computer updates from the phone [step 4/6]` | API, repository, cubit, `HostUpdateRow`, l10n, unit and widget tests, fixture screenshots |
+| 4b | 🌿 `[phone-host-updates] Restart a Linux systemd bridge into its update from the phone [step 4b/6]` | systemd detection (`SystemdUnitApi`, `SystemdRestartRepository`), `installed.restartable`, `POST /host-update/restart` with a clean exit, the phone's restart sheet; tests |
 | 5 | 🌱 `[phone-host-updates] Reconcile the regression docs [step 5/6]` | `bridge-installation-and-updates.md`, `desktop-bridge-supervision.md`, `desktop-distribution.md` |
 | 6 | 🌱 `[phone-host-updates] Verify and retire the plan [step 6/6]` | Run the matrix below, record it, move the plan to `.plan/completed/` |
 
@@ -455,9 +457,6 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
   possibly "install and restart when idle" for Desktop, follow the host-settings-from-phone rule.
 - **Several computers at once.** The Computers page shows each computer's update state, with one "update all" action,
   so multi-computer users don't switch computers to update each one.
-- **Restart for command-line bridges where safe.** See "Service restart": Linux systemd units with `Restart=always` or
-  `Restart=on-success` can be detected and restarted by a clean exit; macOS launchd and Windows can't be detected
-  reliably.
 - **"Update now" on the outdated-bridge home surface.** Once most bridges serve `/host-update`, the home screen's
   "bridge must be updated" surface can offer the action directly instead of only manual steps.
 
@@ -478,7 +477,7 @@ All answered on 2026-12-20, each matching the recommendation:
 ## Service restart
 
 The user asked whether the bridge can tell it runs as a service, and restart that service itself. Answer: not
-reliably, so it stays in the later phase. Command-line bridges keep no restart action in phase 1.
+reliably on macOS and Windows, so those stay manual. Linux systemd is step 4b (the user asked for it on 2026-12-20).
 
 - **No service of our own.** The bridge installs no launchd, systemd or Windows service. The only template is the
   headless-VM doc's hand-written systemd unit (`docs/SETUP_HEADLESS_VM.md:149-151`, `Restart=always`); macOS and
@@ -495,11 +494,19 @@ reliably, so it stays in the later phase. Command-line bridges keep no restart a
   - macOS offers no equivalent for an arbitrary user plist.
   - A wrong guess exits the bridge and leaves the computer unreachable from the phone. That is the one failure the
     phone can't recover from.
-- **Running sessions.** An exit stops every running session, as the Desktop restart does, so it would need the same
-  confirm sheet with the running count.
-- **Later phase.** A Linux-only "Restart to update", shown only when systemd reports `Restart=always` or
-  `Restart=on-success`, is feasible and
-  small. It is listed under later phases; it needs the user's go-ahead because it is Linux-only.
+- **Running sessions.** An exit stops every running session, as the Desktop restart does, so the confirm sheet says so.
+- **Step 4b.** On Linux only, a bridge under systemd (`INVOCATION_ID` or `NOTIFY_SOCKET`) reads its unit from the
+  unified cgroup line, which must end in that `.service`, then one `systemctl [--user] show` of `Restart`,
+  `RemainAfterExit`, `RestartPreventExitStatus` and `MainPID`. All platform reads sit behind `SystemdUnitApi`.
+  - The restart is offered only when `MainPID` is this process, `RemainAfterExit=no`, exit status 0 isn't in
+    `RestartPreventExitStatus`, and `Restart=` is `always` or `on-success`.
+  - Every known `Restart=` and `RemainAfterExit=` value is matched explicitly; an unknown one goes to `Log.e`.
+  - Any other doubt (no unit, a scope, a sub-cgroup, `systemctl` exiting nonzero, which is logged with its exit code
+    and stderr) answers no.
+  - `installed` then carries `restartable: true`. The row says "Restart to update", and its sheet's "Restart now"
+    calls `POST /host-update/restart`. That answers 202 and exits cleanly with code 0 a second later, so the 202
+    leaves first. It answers 409 where the bridge can't restart.
+  - macOS and Windows keep the manual restart sheet.
 
 ## Plan review
 

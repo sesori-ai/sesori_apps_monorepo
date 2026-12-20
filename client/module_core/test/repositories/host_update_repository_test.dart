@@ -46,4 +46,17 @@ void main() {
     expect(await repository.load(), isA<HostUpdateLoadFailure>());
     expect(await repository.startCheck(), isA<HostUpdateCheckFailure>());
   });
+
+  test("a restart is accepted with a bodiless 202, unavailable on 404 or 409, and failed otherwise", () async {
+    when(api.requestRestart).thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
+    expect(await repository.requestRestart(), HostRestartResult.accepted);
+
+    for (final code in [404, 409]) {
+      when(api.requestRestart).thenAnswer((_) async => refused(code: code));
+      expect(await repository.requestRestart(), HostRestartResult.unavailable);
+    }
+
+    when(api.requestRestart).thenAnswer((_) async => refused(code: 500));
+    expect(await repository.requestRestart(), HostRestartResult.failed);
+  });
 }
