@@ -11,9 +11,12 @@ import "package:sesori_bridge/src/api/database/daos/session_options_cache_dao.da
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/projects_table.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -114,6 +117,11 @@ class const _ImportConcurrencyBenchmark({required final _BenchmarkConfiguration 
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: HomeFolderAccessRepository(
+          platform: PlatformOs.linux,
+          filesystem: const FilesystemApi(),
+          gated: const GatedFolders(homePath: "/home/user"),
+        ),
       );
       final importDone = Completer<void>();
       final publicationStopwatch = Stopwatch();

@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
@@ -48,6 +49,7 @@ import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:sesori_plugin_interface/plugin_interface_testing.dart" show RecordingIOOverrides;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show PluginSessionHistoryStore, PluginSetupAuthenticationRequired;
 import "package:sesori_shared/sesori_shared.dart";
@@ -140,6 +142,7 @@ void main() {
       homeAccess: HomeFolderAccessRepository(
         platform: PlatformOs.macos,
         filesystem: _PrivacyDatabase(granted: () => fullDiskAccess),
+        gated: const GatedFolders(homePath: "/Users/me"),
       ),
       outsideSessions: outsideSessions,
       // Short, so a test runs past it in real time.
@@ -704,7 +707,11 @@ void main() {
       }
       outsideSessions.folders = [slow, broken, fine];
       knownFolders.real = KnownProjectFolderRepository(
-        homePath: p.join(root, "home"),
+        homeAccess: HomeFolderAccessRepository(
+          platform: PlatformOs.macos,
+          filesystem: const FilesystemApi(),
+          gated: GatedFolders(homePath: p.join(root, "home")),
+        ),
         filesystem: const FilesystemApi(),
         git: GitCliApi(
           processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),
@@ -718,6 +725,41 @@ void main() {
       expect((await service.state()).profiles.single.orchestrator, isNotNull);
       final guidance = notices.delivered.single.notice.guidance;
       expect(guidance, contains("   - $slow\n   - $broken\n   - $fine: unfinished changes\n"));
+    });
+
+    test("without Full Disk Access, setup touches nothing in Documents, even behind a link", () async {
+      fullDiskAccess = false;
+      final root = Directory.systemTemp.createTempSync("sesori_setup_gated_").resolveSymbolicLinksSync();
+      addTearDown(() => Directory(root).deleteSync(recursive: true));
+      final home = p.join(root, "home");
+      final thesis = p.join(home, "Documents", "thesis");
+      Directory(p.join(thesis, ".git")).createSync(recursive: true);
+      final alias = p.join(home, "code", "thesis");
+      Directory(p.dirname(alias)).createSync(recursive: true);
+      Link(alias).createSync(thesis);
+      outsideSessions.folders = [thesis, alias];
+      knownFolders.real = KnownProjectFolderRepository(
+        homeAccess: HomeFolderAccessRepository(
+          platform: PlatformOs.macos,
+          filesystem: const FilesystemApi(),
+          gated: GatedFolders(homePath: home),
+        ),
+        filesystem: const FilesystemApi(),
+        git: GitCliApi(
+          processRunner: _GitStatus(byFolder: const {}),
+          streamingProcessRunner: const StreamingProcessRunner(),
+          gitPathExists: ({required gitPath}) => false,
+        ),
+      );
+      final touches = RecordingIOOverrides();
+
+      await IOOverrides.runWithIOOverrides(
+        () => service.setUp(profileName: "Work", pluginId: "fake", accountId: null),
+        touches,
+      );
+
+      expect(touches.touchedUnder(folder: p.join(home, "Documents")), isEmpty);
+      expect(notices.delivered.single.notice.guidance, contains("   - $thesis\n   - $alias\n"));
     });
 
     test("without Full Disk Access and no known folder, the found line names none", () async {

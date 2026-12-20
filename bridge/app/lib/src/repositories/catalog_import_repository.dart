@@ -20,6 +20,7 @@ import "../api/database/tables/projects_table.dart";
 import "../api/database/tables/session_table.dart";
 import "../api/filesystem_api.dart";
 import "../runtime/plugin_runtime.dart";
+import "home_folder_access_repository.dart";
 import "models/catalog_import_control.dart";
 import "project_catalog_identity_calculator.dart";
 import "random_hex_id.dart";
@@ -40,6 +41,7 @@ class CatalogImportRepository({
   required final ScheduledTaskDao _scheduledTaskDao,
   required final ProjectCatalogIdentityCalculator _projectCatalogIdentityCalculator,
   required final FilesystemApi _filesystemApi,
+  required final HomeFolderAccessRepository _homeAccess,
 }) {
   /// Invalidates every durable hydration marker written by an earlier version.
   ///
@@ -817,18 +819,30 @@ class CatalogImportRepository({
   }
 
   /// [resolvedPaths] extended with the resolved spelling of every stored
-  /// project folder, for [_mergeSplitProjects], or null once an import has
-  /// recorded a hydration marker at [projectionVersion]: that import merged in
-  /// the same transaction. Probes run before the transaction, so none holds it
+  /// project folder, for [_mergeSplitProjects]. Once an import has recorded a
+  /// hydration marker at [projectionVersion], that import merged in the same
+  /// transaction, so only rows behind a privacy gate are probed, and only
+  /// while nothing is gated: an import without Full Disk Access keeps those
+  /// as reported, and they merge once access is granted. Null when there is
+  /// nothing to probe. Probes run before the transaction, so none holds it
   /// open, and a folder this import already resolved is not probed again.
   Future<Map<String, String>?> _resolveStoredProjectPathsForMerge({
     required Map<String, String> resolvedPaths,
   }) async {
-    if (await _catalogHydrationsDao.hasAnyCompletion(projectionVersion: projectionVersion)) return null;
-    await _resolveProjectPaths(
-      resolvedPaths: resolvedPaths,
-      directories: [for (final project in await _projectsDao.getAllProjects()) project.path],
-    );
+    final stored = [for (final project in await _projectsDao.getAllProjects()) project.path];
+    final List<String> probed;
+    if (!await _catalogHydrationsDao.hasAnyCompletion(projectionVersion: projectionVersion)) {
+      probed = stored;
+    } else if (await _homeAccess.isOpen()) {
+      probed = [
+        for (final path in stored)
+          if (_homeAccess.isBehindGate(path: path)) path,
+      ];
+      if (probed.isEmpty) return null;
+    } else {
+      return null;
+    }
+    await _resolveProjectPaths(resolvedPaths: resolvedPaths, directories: probed);
     return resolvedPaths;
   }
 
@@ -1199,11 +1213,18 @@ class CatalogImportRepository({
         if (_normalizeRequiredPath(directory) case final reported when !resolvedPaths.containsKey(reported)) reported,
     };
     if (pending.isEmpty) return;
-    final resolved = await Future.wait([for (final path in pending) _resolveProjectPath(path: path)]);
+    final resolved = await Future.wait([for (final path in pending) _resolveReadableProjectPath(path: path)]);
     for (final (index, path) in pending.indexed) {
       resolvedPaths[path] = resolved[index];
     }
   }
+
+  /// [path] resolved as [_resolveProjectPath] does, or as reported when
+  /// resolving it would read a gated folder ([HomeFolderAccessRepository.mayRead]):
+  /// the import is work the user did not start, so it must not raise a privacy
+  /// prompt.
+  Future<String> _resolveReadableProjectPath({required String path}) async =>
+      await _homeAccess.mayRead(path: path) ? await _resolveProjectPath(path: path) : path;
 
   /// The normalized [path] with its symbolic links resolved. A folder deleted
   /// since, common in old history, resolves through its nearest surviving

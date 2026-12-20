@@ -54,6 +54,7 @@ class OpenCodeV2Plugin._({
 
     /// Null when the server cannot carry Sesori's tools.
     required SesoriMcpAccess? sesoriMcp,
+    required PathAccessGuard pathAccess,
     required void Function() onConnected,
     required void Function() onDisconnected,
   }) {
@@ -76,6 +77,7 @@ class OpenCodeV2Plugin._({
         modelMapper: modelMapper,
         formAnswerMapper: const V2FormAnswerMapper(),
         formAnswerValidator: const V2FormAnswerValidator(),
+        pathAccess: pathAccess,
         mcpAuthentication: V2McpAuthenticationService(repository: repository, pollInterval: const Duration(seconds: 1)),
         sesoriTools: sesoriMcp == null
             ? null

@@ -108,6 +108,7 @@ void main() {
       modelMapper: models,
       formAnswerMapper: const V2FormAnswerMapper(),
       formAnswerValidator: const V2FormAnswerValidator(),
+      pathAccess: const AllPathsReadable(),
     );
   });
 

@@ -14,6 +14,7 @@ import "package:opencode_plugin/src/runtime/open_code_runtime_policy.dart";
 import "package:opencode_plugin/src/v2/opencode_v2_plugin.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show sesoriScratchDirectory;
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show RuntimeRecordDraft;
 import "package:test/test.dart";
@@ -1483,6 +1484,7 @@ class _FakeApiRecorder() {
     required String? password,
     required String? scratchRoot,
     required SesoriMcpAccess? sesoriMcp,
+    required PathAccessGuard pathAccess,
     required void Function() onConnected,
     required void Function() onDisconnected,
   }) {
@@ -1557,6 +1559,9 @@ class _FakeManagedApi({
 }
 
 class _FakeHost({@override required final PluginConfig config}) implements PluginHost {
+  @override
+  PathAccessGuard get pathAccess => const AllPathsReadable();
+
   @override
   final String stateDirectory = "/runtime";
 

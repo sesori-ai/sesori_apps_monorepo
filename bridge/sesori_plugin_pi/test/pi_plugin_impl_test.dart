@@ -1048,6 +1048,169 @@ void main() {
       expect(process.killed, isTrue);
     });
   });
+
+  group("PiPlugin without access to a project folder", () {
+    late Directory root;
+    late String project;
+    late String projectSessions;
+
+    setUp(() {
+      root = Directory(Directory.systemTemp.createTempSync("pi-plugin-access-").resolveSymbolicLinksSync());
+      project = "${root.path}/Documents/thesis";
+      projectSessions = "$project/project-sessions";
+      Directory("$project/.pi").createSync(recursive: true);
+      File("$project/.pi/settings.json").writeAsStringSync(jsonEncode({"sessionDir": "project-sessions"}));
+      Directory(projectSessions).createSync(recursive: true);
+      File("$projectSessions/in-project.jsonl").writeAsStringSync(
+        "${jsonEncode({"type": "session", "version": 3, "id": "in-project", "timestamp": "2026-08-01T00:00:00Z", "cwd": project})}\n",
+      );
+    });
+    tearDown(() => root.deleteSync(recursive: true));
+
+    PiPlugin pluginWith({required PathAccessGuard pathAccess}) => PiPlugin(
+      binaryPath: "pi",
+      storageEnvironment: const {},
+      processEnvironment: const {},
+      processFactory: ({required spec}) async => FakePiProcess(),
+      sesoriMcp: FakeSesoriMcpAccess(enabled: false),
+      clock: const _Clock(),
+      launchDirectory: root.path,
+      startupExitTimeout: const Duration(milliseconds: 100),
+      historyRpcTimeout: const Duration(seconds: 2),
+      catalogTimeout: const Duration(seconds: 2),
+      resolveIdleTimeout: () => const Duration(minutes: 5),
+      idleTimeoutChanges: const Stream<Duration?>.empty(),
+      editorTimeout: const Duration(minutes: 1),
+      pathAccess: pathAccess,
+    );
+
+    test("listing never reads the project's .pi/settings.json", () async {
+      final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project});
+
+      expect(sessions, isEmpty);
+    });
+
+    test("listing finds sessions in the project's own session folder when it may read it", () async {
+      final plugin = pluginWith(pathAccess: const AllPathsReadable());
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project});
+
+      expect(sessions.map((session) => session.id), ["in-project"]);
+    });
+
+    test("a guard that fails refuses that path, and the listing still finishes", () async {
+      final plugin = pluginWith(pathAccess: const _Failing());
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project}).timeout(const Duration(seconds: 5));
+
+      expect(sessions, isEmpty);
+    });
+
+    test("a session the user opens is found in its own folder, while background listings stay out", () async {
+      final catalog = PiSessionCatalogRepository(
+        storageApi: PiSessionStorageApi(environment: const {}),
+        pathAccess: _RefusingUnder(folder: "${root.path}/Documents"),
+      );
+      catalog.primeSessionDirectory(sessionId: "in-project", directory: project);
+
+      final found = await catalog.findSessionById(sessionId: "in-project");
+      final resolved = await catalog.resolveSession(sessionId: "in-project", knownDirectories: {project});
+
+      expect(found?.time, isNotNull, reason: "the persisted session, not the primed placeholder");
+      expect(resolved?.path, "$projectSessions/in-project.jsonl");
+      // A listing the bridge runs on its own still reads nothing there.
+      final background = PiSessionCatalogRepository(
+        storageApi: PiSessionStorageApi(environment: const {}),
+        pathAccess: _RefusingUnder(folder: "${root.path}/Documents"),
+      );
+      expect(await background.listAllSessions(knownDirectories: {project}), isEmpty);
+    });
+
+    test("a session opened in the project earlier does not lead a later listing into it", () async {
+      final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+      addTearDown(plugin.dispose);
+      plugin.primeSessionDirectory(sessionId: "primed-id", directory: project);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: const {});
+
+      expect(sessions.map((session) => session.id), isNot(contains("in-project")));
+    });
+
+    group("from a readable project", () {
+      late String linkedSettings;
+      late String foreignSessionDir;
+      late String externalParent;
+
+      String session({required String folder, required String id, required String cwd, String? parentSession}) {
+        Directory(folder).createSync(recursive: true);
+        final path = "$folder/$id.jsonl";
+        File(path).writeAsStringSync(
+          "${jsonEncode({"type": "session", "version": 3, "id": id, "timestamp": "2026-08-01T00:00:00Z", "cwd": cwd, "parentSession": parentSession})}\n",
+        );
+        return path;
+      }
+
+      void settings({required String project, required String sessionDir}) {
+        Directory("$project/.pi").createSync(recursive: true);
+        File("$project/.pi/settings.json").writeAsStringSync(jsonEncode({"sessionDir": sessionDir}));
+      }
+
+      setUp(() {
+        // Its settings file links to one in Documents, which names a readable session folder.
+        linkedSettings = "${root.path}/linked";
+        File("${root.path}/Documents/settings.json").writeAsStringSync(
+          jsonEncode({"sessionDir": "${root.path}/linked-sessions"}),
+        );
+        Directory("$linkedSettings/.pi").createSync(recursive: true);
+        Link("$linkedSettings/.pi/settings.json").createSync("${root.path}/Documents/settings.json");
+        session(folder: "${root.path}/linked-sessions", id: "via-link", cwd: linkedSettings);
+        // Its settings name a session folder in Documents.
+        foreignSessionDir = "${root.path}/foreign";
+        settings(project: foreignSessionDir, sessionDir: projectSessions);
+        // A session of it names a parent session file in Documents.
+        externalParent = "${root.path}/child";
+        settings(project: externalParent, sessionDir: "${root.path}/child-sessions");
+        session(
+          folder: "${root.path}/child-sessions",
+          id: "child",
+          cwd: externalParent,
+          parentSession: "$projectSessions/in-project.jsonl",
+        );
+        // A link in its readable session folder points at a session file in Documents.
+        Link("${root.path}/child-sessions/alias.jsonl").createSync("$projectSessions/in-project.jsonl");
+      });
+
+      test("listing reads no settings file, session folder or parent session in Documents", () async {
+        final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+        addTearDown(plugin.dispose);
+
+        final sessions = await plugin.listAllSessions(
+          knownDirectories: {linkedSettings, foreignSessionDir, externalParent},
+        );
+
+        expect(sessions.map((session) => (session.id, session.parentID)), [("child", null)]);
+      });
+
+      test("listing follows all three when it may read them", () async {
+        final plugin = pluginWith(pathAccess: const AllPathsReadable());
+        addTearDown(plugin.dispose);
+
+        final sessions = await plugin.listAllSessions(
+          knownDirectories: {linkedSettings, foreignSessionDir, externalParent},
+        );
+
+        expect(
+          sessions.map((session) => (session.id, session.parentID)),
+          unorderedEquals([("via-link", null), ("in-project", null), ("child", "in-project")]),
+        );
+      });
+    });
+  });
 }
 
 final class _Harness({
@@ -1091,6 +1254,7 @@ final class _Harness({
       resolveIdleTimeout: () => const Duration(minutes: 5),
       idleTimeoutChanges: const Stream<Duration?>.empty(),
       editorTimeout: const Duration(minutes: 1),
+      pathAccess: const AllPathsReadable(),
     );
   }
 
@@ -1232,4 +1396,19 @@ final class const _Clock() extends ServerClock {
 
   @override
   Future<void> delay({required Duration duration}) => Completer<void>().future;
+}
+
+/// Refuses [_folder] and anything in it, and any path whose links lead into it.
+final class const _RefusingUnder({required final String _folder}) implements PathAccessGuard {
+  @override
+  Future<bool> mayRead({required String path}) async {
+    final exists = FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.notFound;
+    final real = exists ? File(path).resolveSymbolicLinksSync() : path;
+    return !path.startsWith(_folder) && !real.startsWith(_folder);
+  }
+}
+
+final class const _Failing() implements PathAccessGuard {
+  @override
+  Future<bool> mayRead({required String path}) async => throw FileSystemException("Gone while checked", path);
 }

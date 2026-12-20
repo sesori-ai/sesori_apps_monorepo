@@ -11,7 +11,6 @@ import "../api/pi_rpc_client.dart";
 import "../api/pi_session_storage_api.dart";
 import "../pi_identity.dart";
 import "../pi_plugin_impl.dart";
-import "../repositories/pi_session_catalog_repository.dart";
 import "pi_bridge_plugin.dart";
 import "pi_runtime_manifest.dart";
 
@@ -29,6 +28,7 @@ typedef PiPluginFactory = PiPlugin Function({
   required Duration? Function() resolveIdleTimeout,
   required Stream<Duration?> idleTimeoutChanges,
   required Duration editorTimeout,
+  required PathAccessGuard pathAccess,
 });
 
 PiPlugin _buildPiPlugin({
@@ -45,6 +45,7 @@ PiPlugin _buildPiPlugin({
   required Duration? Function() resolveIdleTimeout,
   required Stream<Duration?> idleTimeoutChanges,
   required Duration editorTimeout,
+  required PathAccessGuard pathAccess,
 }) => PiPlugin(
   binaryPath: binaryPath,
   storageEnvironment: storageEnvironment,
@@ -59,6 +60,7 @@ PiPlugin _buildPiPlugin({
   resolveIdleTimeout: resolveIdleTimeout,
   idleTimeoutChanges: idleTimeoutChanges,
   editorTimeout: editorTimeout,
+  pathAccess: pathAccess,
 );
 
 /// Descriptor and lifecycle composition root for the local Pi CLI plugin.
@@ -313,9 +315,15 @@ final class const PiPluginDescriptor({
     required Map<String, String> environment,
     required String sessionId,
     required String directory,
-  }) async => PiSessionCatalogRepository(
-    storageApi: PiSessionStorageApi(environment: environment),
-  ).readSessionActivity(sessionId: sessionId, directory: directory);
+  }) async {
+    // Read from the session's file with no scan, so a dormant plugin can answer.
+    final modified = PiSessionStorageApi(
+      environment: environment,
+    ).readSessionModified(sessionId: sessionId, directory: directory);
+    return modified == null
+        ? const PluginSessionActivityUnavailable()
+        : PluginSessionActivityAvailable(updatedAt: modified.millisecondsSinceEpoch);
+  }
 
   @override
   Future<PluginSessionHistoryStore?> sessionHistoryStore({
@@ -394,6 +402,7 @@ final class const PiPluginDescriptor({
         resolveIdleTimeout: () => host.pluginIdleTimeout,
         idleTimeoutChanges: host.pluginIdleTimeoutChanges,
         editorTimeout: const Duration(minutes: 30),
+        pathAccess: host.pathAccess,
       );
     } on Object {
       await processFactory.dispose();

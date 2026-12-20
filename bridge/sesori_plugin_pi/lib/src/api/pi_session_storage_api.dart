@@ -5,7 +5,7 @@ import "dart:typed_data" show BytesBuilder;
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PathAccessGuard;
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "models/pi_session_history_dto.dart";
@@ -179,17 +179,41 @@ class PiSessionStorageApi({required Map<String, String> environment}) {
 
   /// Lists and stats every session file in an isolate that reads only the
   /// files whose stamp differs from [known].
+  ///
+  /// The isolate asks [pathAccess] right before it reads a settings file,
+  /// lists a session folder or reads a parent session outside them, and skips
+  /// what it refuses: on macOS such a read in a folder the user has not let
+  /// the app into raises a privacy prompt.
   Future<PiSessionFileScan> scanSessionFiles({
     required Set<String> knownDirectories,
     required Map<String, PiKnownSessionFile> known,
+    required PathAccessGuard pathAccess,
   }) async {
-    final environment = _environment;
-    final directories = Set<String>.of(knownDirectories);
-    final result = await Isolate.run(
-      () => _scanPiSessionFiles(environment: environment, knownDirectories: directories, known: known),
-    );
-    _logDiagnostics(result.diagnostics);
-    return result.scan;
+    final requests = ReceivePort();
+    final answers = requests.listen((message) async {
+      if (message case (final String path, final SendPort reply)) {
+        try {
+          reply.send(await pathAccess.mayRead(path: path));
+        } on Object catch (error, stackTrace) {
+          // The isolate waits for an answer, so a failed check still gets one.
+          Log.e("[pi] could not check access to $path; skipping it", error, stackTrace);
+          reply.send(false);
+        }
+      }
+    });
+    try {
+      final result = await _scanInIsolate(
+        environment: _environment,
+        knownDirectories: Set<String>.of(knownDirectories),
+        known: known,
+        access: requests.sendPort,
+      );
+      _logDiagnostics(result.diagnostics);
+      return result.scan;
+    } finally {
+      await answers.cancel();
+      requests.close();
+    }
   }
 
   /// Links session files into sessions, newest first: a parent path becomes
@@ -671,25 +695,61 @@ _PiHistoryReadResult _readPiSessionHistory({required String path}) {
   );
 }
 
-({PiSessionFileScan scan, _PiScanDiagnostics diagnostics}) _scanPiSessionFiles({
+/// A function of its own, so the isolate's closure captures only what it can
+/// be sent.
+Future<({PiSessionFileScan scan, _PiScanDiagnostics diagnostics})> _scanInIsolate({
   required Map<String, String> environment,
   required Set<String> knownDirectories,
   required Map<String, PiKnownSessionFile> known,
-}) {
-  final diagnostics = _PiScanDiagnostics();
-  final layout = _buildStorageLayout(
+  required SendPort access,
+}) => Isolate.run(
+  () => _scanPiSessionFiles(
     environment: environment,
     knownDirectories: knownDirectories,
+    known: known,
+    access: _PiReadAccess(ask: access),
+  ),
+);
+
+/// Asks the main isolate's path-access guard about one path.
+final class const _PiReadAccess({required final SendPort _ask}) {
+  Future<bool> mayRead({required String path}) async {
+    final reply = ReceivePort();
+    _ask.send((path, reply.sendPort));
+    final answer = await reply.first;
+    reply.close();
+    return answer == true;
+  }
+}
+
+Future<({PiSessionFileScan scan, _PiScanDiagnostics diagnostics})> _scanPiSessionFiles({
+  required Map<String, String> environment,
+  required Set<String> knownDirectories,
+  required Map<String, PiKnownSessionFile> known,
+  required _PiReadAccess access,
+}) async {
+  final diagnostics = _PiScanDiagnostics();
+  final layout = await _buildStorageLayout(
+    environment: environment,
+    knownDirectories: knownDirectories,
+    access: access,
     diagnostics: diagnostics,
   );
   final candidatePaths = <String>{};
   for (final root in layout.roots) {
+    if (!await access.mayRead(path: root.path)) continue;
     switch (root.kind) {
       case _PiScanRootKind.flat:
-        candidatePaths.addAll(_listJsonlFiles(directoryPath: root.path, diagnostics: diagnostics));
+        candidatePaths.addAll(
+          await _listJsonlFiles(directoryPath: root.path, access: access, diagnostics: diagnostics),
+        );
       case _PiScanRootKind.defaultTree:
-        for (final child in _listDirectories(directoryPath: root.path, diagnostics: diagnostics)) {
-          candidatePaths.addAll(_listJsonlFiles(directoryPath: child, diagnostics: diagnostics));
+        for (final child in await _listDirectories(
+          directoryPath: root.path,
+          access: access,
+          diagnostics: diagnostics,
+        )) {
+          candidatePaths.addAll(await _listJsonlFiles(directoryPath: child, access: access, diagnostics: diagnostics));
         }
     }
   }
@@ -716,6 +776,7 @@ _PiHistoryReadResult _readPiSessionHistory({required String path}) {
   while (pendingParents.isNotEmpty) {
     final parentPath = pendingParents.removeLast();
     if (present.contains(parentPath) || externalParents.containsKey(parentPath)) continue;
+    if (!await access.mayRead(path: parentPath)) continue;
     if (externalParentsRead == PiSessionStorageApi.externalParentLimit) {
       diagnostics.externalParentLimitReached = true;
       break;
@@ -810,11 +871,12 @@ _PiEffectiveDirectoryResult _resolveEffectiveSessionDirectory({
   );
 }
 
-_PiStorageLayout _buildStorageLayout({
+Future<_PiStorageLayout> _buildStorageLayout({
   required Map<String, String> environment,
   required Set<String> knownDirectories,
+  required _PiReadAccess access,
   required _PiScanDiagnostics diagnostics,
-}) {
+}) async {
   final home = resolveUserHomeDirectory(environment: environment);
   final bases = knownDirectories.map(_absolute).toSet().toList()..sort();
   final scopes = <_PiAgentScope>[];
@@ -858,10 +920,9 @@ _PiStorageLayout _buildStorageLayout({
 
   final globalSettingsByPath = <String, _PiSettingsValue>{};
   for (final base in bases) {
-    final projectSettings = _readSettings(
-      path: p.join(base, ".pi", "settings.json"),
-      diagnostics: diagnostics,
-    );
+    final projectSettingsPath = p.join(base, ".pi", "settings.json");
+    if (!await access.mayRead(path: projectSettingsPath)) continue;
+    final projectSettings = _readSettings(path: projectSettingsPath, diagnostics: diagnostics);
     if (projectSettings case _PiSettingsConfigured(:final sessionDirectory)) {
       addRoot(
         path: _resolvePath(
@@ -875,10 +936,9 @@ _PiStorageLayout _buildStorageLayout({
   }
   for (final scope in scopes) {
     final settingsPath = p.join(scope.agentDirectory, "settings.json");
-    final settings = globalSettingsByPath.putIfAbsent(
-      settingsPath,
-      () => _readSettings(path: settingsPath, diagnostics: diagnostics),
-    );
+    final settings = globalSettingsByPath[settingsPath] ??= await access.mayRead(path: settingsPath)
+        ? _readSettings(path: settingsPath, diagnostics: diagnostics)
+        : const _PiSettingsAbsent();
     if (settings case _PiSettingsConfigured(:final sessionDirectory)) {
       addRoot(
         path: _resolvePath(
@@ -1054,7 +1114,13 @@ PiSessionFile? _readSessionMetadata({
   }
 }
 
-List<String> _listJsonlFiles({required String directoryPath, required _PiScanDiagnostics diagnostics}) {
+/// A listed link is followed only when [access] allows its path, as its
+/// target may lie in a gated folder.
+Future<List<String>> _listJsonlFiles({
+  required String directoryPath,
+  required _PiReadAccess access,
+  required _PiScanDiagnostics diagnostics,
+}) async {
   final directory = Directory(directoryPath);
   try {
     if (!directory.existsSync()) return const [];
@@ -1062,6 +1128,7 @@ List<String> _listJsonlFiles({required String directoryPath, required _PiScanDia
     for (final entity in directory.listSync(followLinks: false)) {
       final path = _absolute(entity.path);
       if (!p.basename(path).endsWith(".jsonl")) continue;
+      if (entity is Link && !await access.mayRead(path: path)) continue;
       final resolvedPath = _resolveExistingFilePath(
         path: path,
         operation: "resolve Pi session file",
@@ -1082,13 +1149,18 @@ List<String> _listJsonlFiles({required String directoryPath, required _PiScanDia
   }
 }
 
-List<String> _listDirectories({required String directoryPath, required _PiScanDiagnostics diagnostics}) {
+Future<List<String>> _listDirectories({
+  required String directoryPath,
+  required _PiReadAccess access,
+  required _PiScanDiagnostics diagnostics,
+}) async {
   final directory = Directory(directoryPath);
   try {
     if (!directory.existsSync()) return const [];
     final paths = <String>[];
     for (final entity in directory.listSync(followLinks: false)) {
       final path = _absolute(entity.path);
+      if (entity is Link && !await access.mayRead(path: path)) continue;
       if (FileSystemEntity.typeSync(path, followLinks: true) == FileSystemEntityType.directory) paths.add(path);
     }
     paths.sort();

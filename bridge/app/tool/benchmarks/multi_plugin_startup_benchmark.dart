@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/server/repositories/process_repository.dart";
 import "package:sesori_bridge/src/server/repositories/startup_mutex_repository.dart";
 import "package:sesori_bridge/src/server/services/bridge_instance_service.dart";
 import "package:sesori_bridge/src/updater/models/managed_runtime_paths.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart" show AllPathsReadable;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 Future<void> main(List<String> args) async {
@@ -91,6 +92,7 @@ Future<_StartupSample> _runFixture({required int selectedCount}) async {
     binaryPath: p.join(runtimeDirectory.path, "bin", "sesori-bridge"),
   );
   final generationFactory = PluginGenerationFactory(
+    pathAccess: const AllPathsReadable(),
     skillBundles: SesoriSkillBundleRepository(
       storage: SesoriSkillBundleStorage(directoryPath: p.join(runtimeDirectory.path, "agent-skills")),
     ),

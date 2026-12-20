@@ -51,9 +51,10 @@ final class PiPlugin._({
     required Duration? Function() resolveIdleTimeout,
     required Stream<Duration?> idleTimeoutChanges,
     required Duration editorTimeout,
+    required PathAccessGuard pathAccess,
   }) {
     final storage = PiSessionStorageApi(environment: storageEnvironment);
-    final catalogRepository = PiSessionCatalogRepository(storageApi: storage);
+    final catalogRepository = PiSessionCatalogRepository(storageApi: storage, pathAccess: pathAccess);
     final identities = PiMessageIdentityTracker(pluginId: pluginId);
     final history = PiHistoryMapper(pluginId: pluginId);
     final processRepository = PiSessionProcessRepository(

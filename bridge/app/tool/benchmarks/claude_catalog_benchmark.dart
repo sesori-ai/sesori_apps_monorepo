@@ -36,8 +36,10 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/projects_table.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/models/session_page_cursor.dart";
@@ -52,6 +54,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
@@ -127,6 +130,11 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
         pathContext: p.context,
       ),
       filesystemApi: const FilesystemApi(),
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.linux,
+        filesystem: const FilesystemApi(),
+        gated: const GatedFolders(homePath: "/home/user"),
+      ),
     );
     var activityEntries = 0;
     final activitySubscription = importer.backendActivity.listen((batch) => activityEntries += batch.length);

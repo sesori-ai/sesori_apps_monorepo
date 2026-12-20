@@ -52,6 +52,7 @@ import "auth/token_refresh_exception.dart";
 import "auth/token_refresher.dart";
 import "control/control_status_notifier.dart";
 import "foundation/filesystem_permission_validator.dart";
+import "foundation/gated_folders.dart";
 import "foundation/key_exchange.dart";
 import "foundation/local_time_zone.dart";
 import "foundation/process_runner.dart";
@@ -809,6 +810,14 @@ class Orchestrator({
       encryptor: sessionEncryptor,
     );
 
+    final gatedFolders = GatedFolders(
+      homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
+    );
+    final homeAccess = HomeFolderAccessRepository(
+      platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+      filesystem: const FilesystemApi(),
+      gated: gatedFolders,
+    );
     final catalogImportRepository = CatalogImportRepository(
       runtime: _pluginRuntime,
       projectsDao: _database.projectsDao,
@@ -818,6 +827,7 @@ class Orchestrator({
       scheduledTaskDao: ScheduledTaskDao(database: _database),
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       filesystemApi: const FilesystemApi(),
+      homeAccess: homeAccess,
     );
     final catalogImportService = CatalogImportService(
       orderedPluginIds: pluginComposition.orderedPluginIds,
@@ -1262,14 +1272,11 @@ class Orchestrator({
       accounts: harnessAccountService,
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
-      homeAccess: HomeFolderAccessRepository(
-        platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-        filesystem: const FilesystemApi(),
-      ),
+      homeAccess: homeAccess,
       outsideSessions: outsideSessionService,
       gitBudget: SesoriSetupService.knownFolderGitBudget,
       knownFolders: KnownProjectFolderRepository(
-        homePath: resolveUserHomeDirectory(environment: Platform.environment) ?? Directory.current.path,
+        homeAccess: homeAccess,
         filesystem: const FilesystemApi(),
         git: gitCliApi,
       ),

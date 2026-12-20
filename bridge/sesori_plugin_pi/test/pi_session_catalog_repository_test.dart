@@ -5,6 +5,8 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:pi_plugin/pi_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 import "support/fake_pi_session_storage_api.dart";
@@ -18,7 +20,10 @@ void main() {
           _metadata(id: "newer", cwd: "/repo/app/", updated: 20, created: null, title: "Named"),
         ],
       );
-      final repository = PiSessionCatalogRepository(storageApi: api);
+      final repository = PiSessionCatalogRepository(
+        storageApi: api,
+        pathAccess: const AllPathsReadable(),
+      );
 
       final sessions = await repository.listAllSessions(knownDirectories: const {"/repo/app"});
 
@@ -40,6 +45,7 @@ void main() {
             _metadata(id: "first", cwd: "/repo/app", updated: 10),
           ],
         ),
+        pathAccess: const AllPathsReadable(),
       );
 
       expect(
@@ -57,6 +63,7 @@ void main() {
             _metadata(id: "grandchild", cwd: "/repo", updated: 10, parentId: "child"),
           ],
         ),
+        pathAccess: const AllPathsReadable(),
       );
 
       expect((await repository.getChildSessions(sessionId: "root")).map((session) => session.id), ["child"]);
@@ -71,6 +78,7 @@ void main() {
             _metadata(id: "leaf", cwd: "/repo/worktree", updated: 10, parentId: "child"),
           ],
         ),
+        pathAccess: const AllPathsReadable(),
       );
 
       expect(await repository.resolveDisplaySessionId(sessionId: "leaf"), "root");
@@ -79,7 +87,10 @@ void main() {
 
     test("retains primed attribution as a scan root after metadata appears", () async {
       final api = FakePiSessionStorageApi(initialSessions: const []);
-      final repository = PiSessionCatalogRepository(storageApi: api);
+      final repository = PiSessionCatalogRepository(
+        storageApi: api,
+        pathAccess: const AllPathsReadable(),
+      );
       repository.primeSessionDirectory(sessionId: "pending", directory: "/repo/new/.");
 
       final pending = await repository.listAllSessions(knownDirectories: const {});
@@ -99,6 +110,7 @@ void main() {
     test("directory priming preserves pending parent lineage", () async {
       final repository = PiSessionCatalogRepository(
         storageApi: FakePiSessionStorageApi(initialSessions: const []),
+        pathAccess: const AllPathsReadable(),
       );
       repository.recordPendingSession(
         sessionId: "child",
@@ -116,6 +128,7 @@ void main() {
     test("propagates storage failures instead of returning an empty catalog", () async {
       final repository = PiSessionCatalogRepository(
         storageApi: FakePiSessionStorageApi(initialSessions: const [], listError: StateError("scan failed")),
+        pathAccess: const AllPathsReadable(),
       );
 
       await expectLater(
@@ -131,7 +144,10 @@ void main() {
 
     setUp(() {
       disk = _DiskFixture();
-      repository = PiSessionCatalogRepository(storageApi: disk.api);
+      repository = PiSessionCatalogRepository(
+        storageApi: disk.api,
+        pathAccess: const AllPathsReadable(),
+      );
     });
     tearDown(() => disk.dispose());
 
@@ -282,9 +298,10 @@ final class _ScanRecordingStorageApi({required super.environment}) extends PiSes
   Future<PiSessionFileScan> scanSessionFiles({
     required Set<String> knownDirectories,
     required Map<String, PiKnownSessionFile> known,
+    required PathAccessGuard pathAccess,
   }) async {
     final held = gate;
-    final scan = await super.scanSessionFiles(knownDirectories: knownDirectories, known: known);
+    final scan = await super.scanSessionFiles(knownDirectories: knownDirectories, known: known, pathAccess: pathAccess);
     scans.add(scan);
     await held?.future;
     return scan;

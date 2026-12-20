@@ -36,6 +36,9 @@ class OpenCodeV2Service({
 
   /// Null when the OpenCode server predates client MCP.
   required final V2SesoriToolsService? _sesoriTools,
+
+  /// Whether a folder can be read without an OS privacy prompt.
+  required final PathAccessGuard _pathAccess,
 }) {
   static const compactionCommandName = "compact";
   static const _anthropicProviderId = "anthropic";
@@ -201,7 +204,8 @@ class OpenCodeV2Service({
       _repository.readCatalogSnapshot(cancellation: cancellation);
   // The project keeps the path the user opened.
   Future<PluginProject> getProject({required String projectId}) async =>
-      (await _repository.getProject(directory: await _realPath(directory: projectId))).copyWith(directory: projectId);
+      (await _repository.getProject(directory: await _listingPath(directory: projectId)))
+          .copyWith(directory: projectId);
   Future<List<PluginAgent>> getAgents({required String projectId}) async =>
       await _repository.getAgents(directory: await _realPath(directory: projectId));
   Future<PluginProvidersResult> getProviders({required String projectId}) async =>
@@ -258,7 +262,7 @@ class OpenCodeV2Service({
       _repository.getSessionSelection(sessionId: sessionId);
 
   Future<List<PluginSession>> getSessions({required String projectId}) async =>
-      await _repository.getSessions(directory: await _realPath(directory: projectId));
+      await _repository.getSessions(directory: await _listingPath(directory: projectId));
 
   Future<Map<String, PluginSessionStatus>> getSessionStatuses() async => {
     for (final id in await _repository.getActiveSessionIds())
@@ -608,6 +612,14 @@ class OpenCodeV2Service({
       return directory;
     }
   }
+
+  /// [_realPath] for the project and session lookups the bridge also runs in
+  /// the background, such as its catalog import. A folder [_pathAccess]
+  /// refuses stays as given: resolving a link in it would raise a privacy
+  /// prompt for work the user did not start. What the user starts, such as
+  /// creating a session, always resolves.
+  Future<String> _listingPath({required String directory}) async =>
+      await _pathAccess.mayRead(path: directory) ? await _realPath(directory: directory) : directory;
 
   /// Gives a prompt about to run the folder's Sesori tools from its first step.
   Future<void> _attachSesoriTools({required String sessionId}) async {

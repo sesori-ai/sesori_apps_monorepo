@@ -5,6 +5,7 @@ import "bridge_host_info.dart";
 import "host_json_store.dart";
 import "host_port_service.dart";
 import "host_process_service.dart";
+import "path_access_guard.dart";
 import "sesori_mcp_access.dart";
 
 /// Services the bridge offers to a starting plugin.
@@ -80,4 +81,10 @@ abstract class PluginHost() {
   /// Per-launch access to Sesori's own MCP server, which a plugin injects
   /// through its harness's per-session launch seam.
   SesoriMcpAccess get sesoriMcp;
+
+  /// Whether a path can be read without an OS privacy prompt. Work the user
+  /// did not start (catalog listing, project lookups for activity) checks it
+  /// before reading or resolving a project folder, and keeps a refused path as
+  /// reported.
+  PathAccessGuard get pathAccess;
 }
