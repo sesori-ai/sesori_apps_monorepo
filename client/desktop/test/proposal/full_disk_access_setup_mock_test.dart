@@ -284,6 +284,7 @@ void main() {
     ("desktop-granted", FdaOption.recommended, FdaMoment.granted, draftOne),
     ("desktop-b-recommended-ask-draft2", FdaOption.recommended, FdaMoment.ask, draftTwo),
     ("desktop-b-recommended-ask-draft3", FdaOption.recommended, FdaMoment.ask, draftThree),
+    ("desktop-granted-draft2", FdaOption.recommended, FdaMoment.granted, draftTwo),
   ];
   for (final (name, option, moment, copy) in cases) {
     for (final brightness in Brightness.values) {
