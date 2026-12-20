@@ -2228,7 +2228,7 @@ abstract class AcpPlugin({
     } on Object catch (error, stack) {
       // A turn stopped or cancelled meanwhile was never sent: it ends silently.
       if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
-        Log.d("[$id] queued turn on $sessionId cancelled during selection: $error");
+        Log.w("[$id] queued turn on $sessionId cancelled during selection", error, stack);
         _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
         return;
       }
@@ -2318,7 +2318,7 @@ abstract class AcpPlugin({
       // A stopped turn the agent then failed or lost instead of answering
       // `cancelled` ends as the stop, not as a failure.
       if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
-        Log.d("[$id] stopped session/prompt for $sessionId ended without a cancelled response: $error");
+        Log.w("[$id] stopped session/prompt for $sessionId ended without a cancelled response", error, stack);
         if (state.userStopGeneration == expectedGeneration) {
           eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
         }
