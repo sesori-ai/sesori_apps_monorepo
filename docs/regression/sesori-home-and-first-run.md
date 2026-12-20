@@ -311,4 +311,4 @@ than deleting a real one. Two bridges signed in to the same account share a brid
   `client/app/integration_test/sesori_home_sim_test.dart`, `client/app/integration_test/sesori_profiles_sim_test.dart`,
   `bridge/app/test/bridge/services/sesori_setup_service_test.dart`
 - `.plan/completed/sesori-pivot/TRACKER.md` rows 17, 18, 18b, 19, 20 and 22 (22c)
-- `.plan/active/first-run-opening/TRACKER.md` steps 2–7 and 6c
+- `.plan/completed/first-run-opening/TRACKER.md` steps 2–7 and 6c
