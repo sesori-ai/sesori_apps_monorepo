@@ -344,6 +344,63 @@ void main() {
         expect(find.text("This is taking longer than usual"), findsOneWidget);
       });
 
+      for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
+        testWidgets("the rows below stay put through every stage ($width wide, ${textScale}x text)", (tester) async {
+          Future<double> below(HostUpdateState state) async {
+            when(() => cubit.state).thenReturn(state);
+            await tester.pumpWidget(
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider<HostUpdateCubit>.value(value: cubit),
+                  BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+                  BlocProvider<BridgeKindCubit>.value(value: bridgeKind),
+                ],
+                child: MaterialApp(
+                  theme: buildPregoThemeData(brightness: Brightness.light),
+                  localizationsDelegates: AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                  home: Scaffold(
+                    body: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: SizedBox(
+                        width: width,
+                        child: Column(
+                          children: [
+                            HostUpdateRow(state: state, offline: false),
+                            const SizedBox(key: Key("below"), height: 1),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            return tester.getTopLeft(find.byKey(const Key("below"))).dy;
+          }
+
+          final start = await below(
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.stopping, slow: false),
+          );
+          for (final state in [
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.stopping, slow: true),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: false),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: true),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.reconnecting, slow: false),
+            const HostUpdateState.updated(version: "2.4.0"),
+          ]) {
+            expect(await below(state), start, reason: "$state");
+          }
+        });
+      }
+
       testWidgets("says the bridge is updated once it is back on the new version", (tester) async {
         await pumpRow(tester, state: const HostUpdateState.updated(version: "2.4.0"));
 
