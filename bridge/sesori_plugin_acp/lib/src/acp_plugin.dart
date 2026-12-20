@@ -2295,19 +2295,35 @@ abstract class AcpPlugin({
         return;
       }
       _retireInputOfEndedTurn(sessionId: sessionId);
-      final result = AcpPromptResult.fromJson(switch (response.raw) {
+      final rawResult = switch (response.raw) {
         null => const <String, dynamic>{},
         final Map<dynamic, dynamic> map => map.cast<String, dynamic>(),
         final raw => throw FormatException("session/prompt result is not an object: ${raw.runtimeType}"),
-      });
-      if (result.stopReason == AcpStopReason.cancelled && state.userStopGeneration == expectedGeneration) {
-        eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
+      };
+      final result = AcpPromptResult.fromJson(rawResult);
+      final String? endedMessage;
+      switch (result.stopReason) {
+        case AcpStopReason.endTurn || AcpStopReason.maxTokens || AcpStopReason.maxTurnRequests:
+          endedMessage = null;
+        case AcpStopReason.cancelled:
+          if (state.userStopGeneration == expectedGeneration) {
+            eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
+          }
+          endedMessage = null;
+        case AcpStopReason.refusal:
+          endedMessage = "$agentDisplayName declined this request.";
+        case AcpStopReason.unknown:
+          Log.e("[$id] session/prompt for $sessionId ended with unknown stopReason ${rawResult["stopReason"]}");
+          endedMessage = _stoppedBeforeFinishingMessage;
+      }
+      if (endedMessage != null && !eventMapper.showedHaltNotice(sessionId: sessionId)) {
+        _eventBuffer.add(eventMapper.mapPromptError(sessionId: sessionId, message: endedMessage));
       }
       _finishTurn(
         sessionId: sessionId,
         state: state,
         turn: turn,
-        failed: false,
+        failed: result.stopReason == AcpStopReason.unknown,
         refused: result.stopReason == AcpStopReason.refusal,
       );
     } on Object catch (error, stack) {
@@ -2412,14 +2428,20 @@ abstract class AcpPlugin({
   void _retireInputOfEndedTurn({required String sessionId}) =>
       _approvalRegistry?.withdrawForSession(sessionId: sessionId);
 
+  /// The agent's own explanation of a failed turn when it gave one; otherwise
+  /// a plain line, never a raw exception text such as "Bad state: ...".
   String _promptFailureMessage({required Object error}) {
-    if (error case AcpRpcException(:final message, :final data)) {
+    if (error case AcpRpcException(method: AcpRpcException.responseMethod, :final data)) {
       final Object? details = data is Map<Object?, Object?> ? data["details"] : null;
       if (details case final String details when details.trim().isNotEmpty) return details;
-      if (message.trim().isNotEmpty) return message;
+      if (error.hasAgentMessage) return error.message;
     }
-    return error.toString();
+    return _stoppedBeforeFinishingMessage;
   }
+
+  /// The plain line for a turn that ended without an explanation from the
+  /// agent; the cause stays in the logs.
+  String get _stoppedBeforeFinishingMessage => "$agentDisplayName stopped before finishing. Try again.";
 
   bool _turnWasCancelled({
     required _SessionTurnState state,

@@ -17,8 +17,21 @@ class AcpRpcException({
   /// The ACP `auth_required` error code.
   static const int authRequiredCode = -32000;
 
+  /// The [method] of an error the agent answered a request with.
+  static const String responseMethod = "<response>";
+
+  /// The [method] of the error every pending request fails with when the
+  /// agent process exits.
+  static const String processExitMethod = "<process>";
+
+  /// The [message] of an agent error response that carried none.
+  static const String missingMessage = "unknown error";
+
   /// Whether the agent answered a request with ACP `auth_required`.
-  bool get isAuthRequired => method == "<response>" && code == authRequiredCode;
+  bool get isAuthRequired => method == responseMethod && code == authRequiredCode;
+
+  /// Whether [message] is the agent's own words rather than text made up here.
+  bool get hasAgentMessage => method == responseMethod && message != missingMessage && message.trim().isNotEmpty;
 
   @override
   String toString() => "AcpRpcException($method, code=$code, $message)";
@@ -45,7 +58,7 @@ class AcpStdioClient({
   late final NdjsonProcessClient _transport = NdjsonProcessClient(
     responseCorrelationId: (frame) => frame["method"] == null ? frame["id"] : null,
     exitError: (code) => AcpRpcException(
-      method: "<process>",
+      method: AcpRpcException.processExitMethod,
       code: -32000,
       message: "agent process exited with code $code",
     ),
@@ -171,9 +184,9 @@ class AcpStdioClient({
       final code = error?["code"];
       final message = error?["message"];
       throw AcpRpcException(
-        method: "<response>",
+        method: AcpRpcException.responseMethod,
         code: code is int ? code : -32603,
-        message: message is String ? message : "unknown error",
+        message: message is String ? message : AcpRpcException.missingMessage,
         data: error?["data"],
       );
     }

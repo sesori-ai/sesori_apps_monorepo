@@ -146,7 +146,7 @@ class AcpAgentApi({required final AcpStdioClient client}) {
         timeout: timeout,
       );
     } on AcpRpcException catch (error) {
-      if (error.method != "<response>") rethrow;
+      if (error.method != AcpRpcException.responseMethod) rethrow;
       throw PluginAuthenticationRequiredException(
         operation: AcpMethods.authenticate,
         actionHint: "Authenticate the configured agent locally, then retry.",
