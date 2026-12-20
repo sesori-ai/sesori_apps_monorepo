@@ -461,7 +461,10 @@ class CodexEventMapper({
   /// exited: a final snapshot of each reply it was streaming, then its failed
   /// row.
   List<BridgeSseEvent> endFailedTurn({required String threadId, required String turnId}) {
-    final events = _failedTurnEvents(threadId: threadId, turnId: turnId, time: null);
+    final shownTurnId = _turnsWithFailedRow.remove(threadId);
+    final events = shownTurnId == turnId
+        ? const <BridgeSseEvent>[]
+        : _failedTurnEvents(threadId: threadId, turnId: turnId, time: null);
     _forgetStreamedReplies(threadId: threadId);
     return events;
   }
@@ -502,25 +505,31 @@ class CodexEventMapper({
     }
   }
 
+  /// The failed row of a turn whose rollout recorded its error. It stays the
+  /// turn's one row: a message-less failed `turn/completed` adds no generic
+  /// row over it.
   BridgeSseMessageUpdated mapRolloutTerminalError({
     required String threadId,
     required String turnId,
     required String message,
     required String? timestamp,
-  }) => BridgeSseMessageUpdated(
-    info: PluginMessage.error(
-      id: turnId,
-      sessionID: threadId,
-      agent: "codex",
-      modelID: _threadModel[threadId] ?? config.model,
-      providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
-      variant: _threadEffort[threadId],
-      kind: PluginErrorKind.failure,
-      errorName: "CodexError",
-      errorMessage: message,
-      time: _rolloutMessageTime(raw: timestamp),
-    ),
-  );
+  }) {
+    _turnsWithFailedRow[threadId] = turnId;
+    return BridgeSseMessageUpdated(
+      info: PluginMessage.error(
+        id: turnId,
+        sessionID: threadId,
+        agent: "codex",
+        modelID: _threadModel[threadId] ?? config.model,
+        providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
+        variant: _threadEffort[threadId],
+        kind: PluginErrorKind.failure,
+        errorName: "CodexError",
+        errorMessage: message,
+        time: _rolloutMessageTime(raw: timestamp),
+      ),
+    );
+  }
 
   /// Renders a complete repository-owned canonical tool upsert.
   List<BridgeSseEvent> mapProjectedTool({

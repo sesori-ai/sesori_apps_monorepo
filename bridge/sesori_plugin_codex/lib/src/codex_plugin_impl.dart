@@ -116,8 +116,22 @@ class CodexPlugin._({
   Future<void> stopAccountProcesses({required String accountId}) async {
     final threadIds = _sessionService.leaveAccount(accountId: accountId);
     await _accountServers.stop(accountId: accountId);
-    // What the stopped server already sent lands first, and may announce
-    // more sub-agents of the moved threads, which close with them.
+    await _closeThreadsOfGoneServer(threadIds: threadIds, accountRemoved: true);
+  }
+
+  /// Ends the running turns of an account server that exited on its own. Each
+  /// ends failed with the generic row, since nothing said why; the threads
+  /// stay on the account, whose next request starts a fresh server.
+  Future<void> _endTurnsOfExitedAccountServer({required String accountId}) =>
+      _closeThreadsOfGoneServer(threadIds: _accountServers.threadsOn(accountId: accountId), accountRemoved: false);
+
+  /// Ends the running turn of each of [threadIds] and its sub-agents with a
+  /// failed `turn/completed`, then closes them, since their server is gone.
+  /// A removed account's turn shows the account-removed row; any other gets
+  /// the generic row from its failed completion.
+  Future<void> _closeThreadsOfGoneServer({required List<String> threadIds, required bool accountRemoved}) async {
+    // What the server already sent lands first, and may announce more
+    // sub-agents of these threads, which close with them.
     await _notificationWork;
     final closing = {
       ...threadIds,
@@ -126,26 +140,15 @@ class CodexPlugin._({
     for (final threadId in closing) {
       final turnId = _activeTurnByThread[threadId];
       if (turnId != null) {
-        _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);
-        _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
+        if (accountRemoved) {
+          _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);
+          _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
+        }
         _enqueueNotification(_failedTurnCompleted(threadId: threadId, turnId: turnId));
       }
-      // The server is gone, so each thread is closed. This also retires a busy
-      // sub-agent that has no turn id yet, releasing its parent's idle.
+      // Each thread is closed, so a later turn resumes it. This also retires a
+      // busy sub-agent that has no turn id yet, releasing its parent's idle.
       _enqueueNotification(CodexServerNotification(method: "thread/closed", params: {"threadId": threadId}));
-    }
-    await _notificationWork;
-  }
-
-  /// Ends the running turns of an account server that exited on its own,
-  /// after what it sent before it exited. Each ends failed, with the generic
-  /// row, since nothing said why; the threads stay on the account, whose next
-  /// request starts a fresh server.
-  Future<void> _endTurnsOfExitedAccountServer({required String accountId}) async {
-    await _notificationWork;
-    for (final threadId in _accountServers.threadsOn(accountId: accountId)) {
-      final turnId = _activeTurnByThread[threadId];
-      if (turnId != null) _enqueueNotification(_failedTurnCompleted(threadId: threadId, turnId: turnId));
     }
     await _notificationWork;
   }
@@ -313,7 +316,7 @@ class CodexPlugin._({
     unawaited(
       _runtimeExit.then((_) {
         _runtimeExited = true;
-        _endTurnsCutByRuntimeExit();
+        return _endTurnsCutByRuntimeExit();
       }),
     );
   }
@@ -562,7 +565,7 @@ class CodexPlugin._({
     // action. A drop during a handshake, or with no session to resume, waits
     // for the next request.
     if (_runtimeExited) {
-      _endTurnsCutByRuntimeExit();
+      unawaited(_endTurnsCutByRuntimeExit());
     } else if (wasEstablished && _sessionsIdledByDisconnect.isNotEmpty) {
       unawaited(_ensureConnected());
     }
@@ -570,7 +573,11 @@ class CodexPlugin._({
 
   /// Ends each turn a drop cut off once the runtime exited, whichever of the
   /// two the plugin learns of first: the server is gone, so the turn failed.
-  void _endTurnsCutByRuntimeExit() {
+  ///
+  /// A turn whose terminal notification arrived before the drop is still in
+  /// the queue: it keeps its own ending, so the queue drains first.
+  Future<void> _endTurnsCutByRuntimeExit() async {
+    await _notificationWork;
     for (final MapEntry(key: threadId, value: turnId) in _turnsCutByDisconnect.entries) {
       _eventMapper.endFailedTurn(threadId: threadId, turnId: turnId).forEach(_eventBuffer.add);
     }
@@ -617,6 +624,12 @@ class CodexPlugin._({
     }
     final threadId = notification.threadId;
     if (threadId != null) _idleThreads.noteActivity(threadId: threadId);
+    // A turn that ended before its connection dropped keeps its own ending.
+    if (notification.method == "turn/completed" &&
+        threadId != null &&
+        _turnsCutByDisconnect[threadId] == _notificationTurnId(params: notification.params)) {
+      _turnsCutByDisconnect.remove(threadId);
+    }
     if (threadId != null && _deletedThreadIds.contains(threadId)) {
       await _interruptDeletedThreadIfStarted(
         notification: notification,

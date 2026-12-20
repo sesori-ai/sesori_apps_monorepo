@@ -1952,6 +1952,29 @@ void main() {
       expect(message.errorMessage, CodexEventMapper.turnFailedMessage);
     });
 
+    test("a rollout's terminal error stays the turn's one row over a message-less failed turn/completed", () {
+      final rolloutRow = mapper.mapRolloutTerminalError(
+        threadId: "t-limit",
+        turnId: "u-limit",
+        message: "You've hit your usage limit.",
+        timestamp: null,
+      );
+      expect((rolloutRow.info as PluginMessageError).errorMessage, "You've hit your usage limit.");
+
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "turn/completed",
+          params: {
+            "threadId": "t-limit",
+            "turn": {"id": "u-limit", "status": "failed"},
+          },
+        ),
+      );
+
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+      expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
     test("a completed or interrupted turn/completed with no error message gets no row", () {
       for (final status in const ["completed", "interrupted"]) {
         final events = mapper.mapParsed(

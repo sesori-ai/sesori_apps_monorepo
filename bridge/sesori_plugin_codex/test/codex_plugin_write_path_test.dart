@@ -1666,14 +1666,16 @@ void main() {
       skip: Platform.isWindows ? "account homes link entries" : null,
     );
 
-    for (final (:statusFirst, :spawnQueued) in [
-      (statusFirst: false, spawnQueued: false),
-      (statusFirst: true, spawnQueued: false),
-      (statusFirst: false, spawnQueued: true),
+    for (final (:statusFirst, :spawnQueued, :serverExits) in [
+      for (final serverExits in const [false, true]) ...[
+        (statusFirst: false, spawnQueued: false, serverExits: serverExits),
+        (statusFirst: true, spawnQueued: false, serverExits: serverExits),
+        (statusFirst: false, spawnQueued: true, serverExits: serverExits),
+      ],
     ]) {
       test(
-        "removing an account idles a busy sub-agent with no turn yet "
-        "(status first: $statusFirst, spawn still queued: $spawnQueued)",
+        "${serverExits ? "an account server exiting on its own" : "removing an account"} idles a busy sub-agent "
+        "with no turn yet (status first: $statusFirst, spawn still queued: $spawnQueued)",
         () async {
           final (accountPlugin, client) = await turnOnAccount();
           const childId = "019a0000-1111-2222-3333-aaaaaaaaaaab";
@@ -1708,7 +1710,13 @@ void main() {
             expect(accountPlugin.currentWorkState, PluginWorkState.busy);
           }
 
-          await accountPlugin.stopAccountProcesses(accountId: "account-a");
+          if (serverExits) {
+            final idle = accountPlugin.workState.firstWhere((state) => state == PluginWorkState.idle);
+            client.exit.complete(1);
+            await idle.timeout(const Duration(seconds: 2));
+          } else {
+            await accountPlugin.stopAccountProcesses(accountId: "account-a");
+          }
           await pumpEventQueue();
 
           final statuses = await accountPlugin.getSessionStatuses();
