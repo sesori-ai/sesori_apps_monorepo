@@ -173,6 +173,35 @@ void main() {
       expect(find.text(_firstLine), findsNothing);
     });
 
+    testWidgets("a first turn that failed before any message shows the transcript with its error", (tester) async {
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _harnessSet(),
+            const MessageWithParts(
+              info: Message.error(
+                id: "failed-1",
+                sessionID: "ses-1",
+                agent: null,
+                modelID: null,
+                providerID: null,
+                errorName: "claude_error",
+                errorMessage: "Claude Code could not complete the request.",
+                kind: MessageErrorKind.failure,
+                time: null,
+              ),
+              parts: [],
+            ),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(_transcriptText), findsOneWidget);
+      expect(_centredRing, findsNothing);
+    });
+
     testWidgets("a turn waiting to retry says so under Sesori's lines", (tester) async {
       await pumpOpening(
         tester,

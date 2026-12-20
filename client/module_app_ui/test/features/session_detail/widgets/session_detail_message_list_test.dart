@@ -9079,6 +9079,17 @@ void main() {
         greaterThan(tester.getBottomLeft(find.text("Half a story")).dy),
       );
     });
+
+    testWidgets("a turn that failed before any message shows its error alone", (tester) async {
+      await _pumpTurns(
+        tester,
+        messages: [
+          MessageWithParts(info: ended(kind: MessageErrorKind.failure).info, parts: const []),
+        ],
+      );
+
+      expect(find.text("Step interrupted"), findsOneWidget);
+    });
   });
 
   group("a turn a bridge stop cut off", () {

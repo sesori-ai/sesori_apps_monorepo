@@ -31,6 +31,9 @@ final class const ClaudeTurnFailed() extends ClaudeTurnOutcome;
 
 final class const ClaudeTurnInterrupted() extends ClaudeTurnOutcome;
 
+/// The process exited before the turn's result: nothing reported why.
+final class const ClaudeTurnExited() extends ClaudeTurnOutcome;
+
 /// A turn written to Claude's stdin.
 final class const ClaudeTurnDispatch({
   /// The uuid the stdin frame carries. The CLI keeps it for the turn's echo
@@ -916,7 +919,7 @@ final class ClaudeSessionProcessRepository({
     }
     _settlePendingTurns(
       process: process,
-      outcome: process.interrupted ? const ClaudeTurnInterrupted() : const ClaudeTurnFailed(),
+      outcome: process.interrupted ? const ClaudeTurnInterrupted() : const ClaudeTurnExited(),
     );
     try {
       await process.cancelMessages();

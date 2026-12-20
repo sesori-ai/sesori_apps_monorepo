@@ -57,11 +57,15 @@ final class ClaudePlugin({
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
     _sessions.dispatches.listen(_handleTurnDispatched).addTo(_subscriptions);
-    _sessions.projectCredentialRefusals
+    _sessions.turnFailures
         .listen(
-          (sessionId) => _eventBuffer.add(
+          (failure) => _eventBuffer.add(
             // The session id generator makes random UUIDs, which serve as message ids too.
-            _eventDispatcher.projectCredentialOverridesAccount(sessionId: sessionId, messageId: _generateSessionId()),
+            _eventDispatcher.turnFailed(
+              sessionId: failure.sessionId,
+              messageId: _generateSessionId(),
+              cause: failure.cause,
+            ),
           ),
         )
         .addTo(_subscriptions);

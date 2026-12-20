@@ -561,6 +561,89 @@ void main() {
       await subscription.cancel();
     });
 
+    test("a first prompt whose CLI fails to start ends in a failed row, not an empty chat", () async {
+      await harness.close();
+      harness = _PluginHarness(failInitialize: true);
+      final session = await harness.plugin.createSession(
+        accountId: null,
+        origin: PluginPromptOrigin.sesori,
+        fastMode: false,
+        directory: "/tmp/project",
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: "Agent",
+        model: (providerID: "anthropic", modelID: "default"),
+      );
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      await harness.plugin.sendPrompt(
+        accountId: null,
+        sessionId: session.id,
+        promptId: "prompt-1",
+        parts: const [PluginPromptPart.text(text: "hello")],
+        origin: PluginPromptOrigin.sesori,
+        variant: null,
+        fastMode: false,
+        agent: "Agent",
+        model: (providerID: "anthropic", modelID: "default"),
+      );
+      for (var attempt = 0; attempt < 100; attempt++) {
+        if (events.whereType<BridgeSseSessionError>().isNotEmpty) break;
+        await pump();
+      }
+      await subscription.cancel();
+
+      final failed = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect(failed.sessionID, session.id);
+      expect(failed.kind, PluginErrorKind.failure);
+      expect(failed.errorMessage, ClaudeEventDispatcher.turnFailedMessage);
+      expect(events.whereType<BridgeSseSessionError>().single.sessionID, session.id);
+    });
+
+    test("a CLI that exits mid-turn without a result ends the turn in a failed row", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      process.emit({"type": "result", "subtype": "success", "session_id": testSessionId, "is_error": false});
+      await pump();
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      await harness.plugin.sendPrompt(
+        accountId: null,
+        sessionId: testSessionId,
+        promptId: "prompt-2",
+        parts: const [PluginPromptPart.text(text: "next")],
+        origin: PluginPromptOrigin.user,
+        variant: null,
+        fastMode: false,
+        agent: "Agent",
+        model: (providerID: "anthropic", modelID: "default"),
+      );
+      for (var attempt = 0; attempt < 100 && _userFrames(process).length < 2; attempt++) {
+        await pump();
+      }
+      process.exit(1);
+      for (var attempt = 0; attempt < 100; attempt++) {
+        if (events.whereType<BridgeSseSessionError>().isNotEmpty) break;
+        await pump();
+      }
+      await subscription.cancel();
+
+      final failed = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect(failed.errorMessage, ClaudeEventDispatcher.turnFailedMessage);
+    });
+
     test("rejects the native /model, /effort and /fast commands as stale options", () async {
       await harness.createSession();
 

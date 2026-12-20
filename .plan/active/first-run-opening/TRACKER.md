@@ -15,6 +15,8 @@
 | 8/9 Regression docs | Done | #3480 | first-run-halo retired in #3448. `sesori-home-and-first-run.md` gets the opening (pacing, speaking, composer last, docking, one-tap cards) and the paced picker with its file-access ask (wording pending the user's pick); `sesori-questions-and-todos.md` the opening marker and card; `sesori-mcp.md` the round-4 guidance and the 6c fallback; `desktop-cockpit-shell.md` the first-run ask replacing the docked card. `design-catalog.md` already had Presence → Speaking from step 2. |
 | 9/9 Verify and retire | Done | #3486 | L3 on a headless iOS simulator against a sandboxed bridge; every cell passes after three fixes found here: #3484 (the one-tap card hid the found line; review round 1 kept one text-scaled line above a tall card at large text), #3485 (the suggested answer's label was cut off at 2× text) and #3483 (Sesori's own scratch folders were listed as found projects on a second first run). Results below. |
 
+step 9 reopened: failed first turn, fix #PRNUM
+
 ## Step 9 results (2026-12-20)
 
 Setup: headless iOS simulator `sesori-dev-1` (slot 1; iPhone-Duo, outer display), dev account, fresh profile per run, sandboxed bridge (`env -i`, isolated HOME, OpenCode pinned to the local 9router proxy model). Fixture project folders `code/acme-api` (unfinished changes), `code/garden-notes`, `Desktop/scratch` and `Documents/tax-tool`, each with one OpenCode session. No Full Disk Access was simulated with `sandbox-exec` on the bridge only (it denies TCC.db and reads under the sandbox HOME's Desktop, Documents and Downloads); no TCC or privacy setting was touched. Media: `pr-media` at 156937760b, folder `first-run-opening-verify/`.

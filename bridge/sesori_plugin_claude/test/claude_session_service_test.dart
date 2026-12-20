@@ -1782,8 +1782,8 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "sk-project"}}');
         await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
-        final refusals = <String>[];
-        final subscription = harness.service.projectCredentialRefusals.listen(refusals.add);
+        final refusals = <({String sessionId, Object cause})>[];
+        final subscription = harness.service.turnFailures.listen(refusals.add);
 
         await harness.service.enqueueTurn(
           accountId: "account-a",
@@ -1805,7 +1805,8 @@ void main() {
         await subscription.cancel();
 
         expect(harness.specs, isEmpty);
-        expect(refusals, [testSessionId]);
+        expect(refusals.single.sessionId, testSessionId);
+        expect(refusals.single.cause, isA<ClaudeProjectCredentialException>());
       });
 
       test("keeps a resident process and rearms its idle reap", () async {
