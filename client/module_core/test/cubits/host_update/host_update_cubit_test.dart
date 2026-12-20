@@ -57,6 +57,7 @@ void main() {
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
   late BridgeRestartTracker restartService;
+  late HostRestartService hostRestart;
 
   setUp(() {
     repository = _MockHostUpdateRepository();
@@ -67,6 +68,9 @@ void main() {
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     restartService = BridgeRestartTracker(connection);
+    // The bridge runs the version its health reports on connect.
+    when(() => repository.loadRunningVersion())
+        .thenAnswer((_) async => const HostRunningVersionLoaded(version: "1.0.0"));
     when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
     when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
     addTearDown(events.close);
@@ -75,11 +79,19 @@ void main() {
   });
 
   HostUpdateCubit create({String? localId}) {
+    // Made here, so a fakeAsync test's zone runs its subscriptions too.
+    hostRestart = HostRestartService(
+      connectionService: connection,
+      repository: repository,
+      bridgeRestartTracker: restartService,
+    );
+    addTearDown(hostRestart.dispose);
     final cubit = HostUpdateCubit(
       connectionService: connection,
       repository: repository,
       activeBridgeLocality: _Locality(localId: localId),
       bridgeRestartTracker: restartService,
+      hostRestartService: hostRestart,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -307,7 +319,10 @@ void main() {
   });
 
   group("restart", () {
+    const installed = HostUpdateStatus.installed(version: "2.0.1", restartable: true);
+
     test("an accepted restart is under way until the bridge is back", () async {
+      when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
       when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();
@@ -342,7 +357,6 @@ void main() {
     });
 
     group("stages", () {
-      const installed = HostUpdateStatus.installed(version: "2.0.1", restartable: true);
       const offline = ConnectionStatus.bridgeOffline(
         config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
       );
@@ -370,17 +384,20 @@ void main() {
           async.flushMicrotasks();
           expect(cubit.state, restarting(HostRestartStage.reconnecting));
 
-          final load = Completer<HostUpdateLoadResult>();
-          when(() => repository.load()).thenAnswer((_) => load.future);
+          // Back on the update: only the fresh health read confirms it.
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          final running = Completer<HostRunningVersionResult>();
+          when(() => repository.loadRunningVersion()).thenAnswer((_) => running.future);
           statuses.add(_connected());
           async.flushMicrotasks();
           expect(cubit.state, restarting(HostRestartStage.reconnecting));
 
-          load.complete(const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          running.complete(const HostRunningVersionLoaded(version: "2.0.1"));
           async.flushMicrotasks();
           expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
 
-          async.elapse(HostUpdateCubit.updatedHold - const Duration(milliseconds: 1));
+          async.elapse(HostRestartService.updatedHold - const Duration(milliseconds: 1));
           expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
           async.elapse(const Duration(milliseconds: 1));
           expect(cubit.state, _shown(const HostUpdateStatus.idle()));
@@ -430,10 +447,12 @@ void main() {
 
           when(() => repository.load())
               .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          when(() => repository.loadRunningVersion())
+              .thenAnswer((_) async => const HostRunningVersionLoaded(version: "2.0.1"));
           statuses.add(_connected());
           async.flushMicrotasks();
           expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
-          async.elapse(HostUpdateCubit.updatedHold);
+          async.elapse(HostRestartService.updatedHold);
         });
       });
 
@@ -444,7 +463,7 @@ void main() {
           cubit.restart();
           async.flushMicrotasks();
 
-          async.elapse(HostUpdateCubit.stoppingTimeout - const Duration(seconds: 1));
+          async.elapse(HostRestartService.stoppingTimeout - const Duration(seconds: 1));
           expect(cubit.state, restarting(HostRestartStage.stopping));
           async.elapse(const Duration(seconds: 1));
 
@@ -465,6 +484,7 @@ void main() {
     });
 
     test("a switch to another computer ends it", () async {
+      when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
       when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();

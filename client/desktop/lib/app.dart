@@ -120,6 +120,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             repository: getIt<HostUpdateRepository>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             bridgeRestartTracker: getIt<BridgeRestartTracker>(),
+            hostRestartService: getIt<HostRestartService>(),
           ),
         ),
         BlocProvider<SseToastCubit>(

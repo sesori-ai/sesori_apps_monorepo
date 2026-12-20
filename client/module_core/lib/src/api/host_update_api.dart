@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/api_paths.dart";
 import "client/relay_http_client.dart";
 
 /// The routes through which a bridge checks for and installs its own update,
@@ -19,4 +20,8 @@ class HostUpdateApi({required final RelayHttpApiClient _client}) {
   /// installed update, and 409 where it can't restart.
   Future<ApiResponse<SuccessEmptyResponse>> requestRestart() =>
       _client.post("/host-update/restart", body: null, fromJson: SuccessEmptyResponse.fromJson);
+
+  /// The bridge's health, read now: the connection's own copy can be cached
+  /// from before a restart.
+  Future<ApiResponse<HealthResponse>> getHealth() => _client.get(ApiPaths.health, fromJson: HealthResponse.fromJson);
 }

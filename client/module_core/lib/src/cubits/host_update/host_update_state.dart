@@ -1,6 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../services/models/host_restart.dart";
+
 part "host_update_state.freezed.dart";
 
 /// What the connected computer's update row shows.
@@ -27,16 +29,4 @@ sealed class HostUpdateState with _$HostUpdateState {
 
   /// The bridge came back on [version]; shown for a moment.
   const factory updated({required String version}) = HostUpdateUpdated;
-}
-
-/// Where a restart from the updates row is.
-enum HostRestartStage() {
-  /// The bridge accepted the restart and is stopping.
-  stopping,
-
-  /// The bridge is offline while systemd starts it again.
-  starting,
-
-  /// The relay is reconnecting, or the bridge is back until its status loads.
-  reconnecting,
 }
