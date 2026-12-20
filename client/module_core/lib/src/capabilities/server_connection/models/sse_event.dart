@@ -45,6 +45,7 @@ class SseEvent({required final SesoriSseEvent data, final String? directory}) {
     SesoriInboxCounts() ||
     SesoriProfilesChanged() ||
     SesoriDesktopUpdateChanged() ||
+    SesoriDesktopUpdateRestartStarted() ||
     SesoriHostUpdateChanged() ||
     SesoriPluginManagementChanged() ||
     SesoriPluginInstallProgress() ||

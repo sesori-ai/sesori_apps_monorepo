@@ -141,18 +141,25 @@ client's update steps shown wherever a feature needs a newer bridge.
       restarting…" while it is offline, "Reconnecting…" once it is back until the offer
       reloads, then "Updated to <version>" with a check mark for 10 seconds before the row
       goes. A Desktop that comes back still offering the same update shows it as ready
-      again.
+      again. If the computer never goes (Desktop dropped the restart, for example on a
+      locked Mac), the row gives up stopping after 60 seconds, or at once when the offer
+      changes to anything but the update it restarts into, and offers the update again.
     - While that restart keeps the bridge offline, and while the app reconnects to it, the
       connection banner says "<computer> is restarting to update" (loading) instead of
       "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
       change these settings." mid-restart. It clears once the computer is back. After 60 seconds
       without the new version it turns into a warning, "This is taking longer than usual",
       with "If Sesori Desktop doesn't come back, open it on <computer>." Other disconnects,
-      and restarts another client asked for, still show "Bridge disconnected".
+      and a Restart now another client asked for, still show "Bridge disconnected".
     - **Restart when idle** waits until no session has run on that computer for a
       continuous 15 minutes. A running session, or one with a background command still
       running, resets the clock, and the clock starts
       at the request when nothing runs.
+      Once the clock fires and the restart reaches Desktop, the bridge sends
+      `desktopUpdate.restartStarted` before the offer reads ready again. Every client then
+      walks the same stages as **Restart now** and shows the same banner, whichever client
+      scheduled it. A drop before that event, or a send that fails, is an ordinary
+      disconnect and never reads as a restart or as "Updated".
   - While a restart is pending, the row says "Restarts after 15 quiet minutes" and
     offers **Cancel**. Its sheet offers **Restart now** and **Cancel scheduled
     restart**. Every client of that bridge sees the same pending state through

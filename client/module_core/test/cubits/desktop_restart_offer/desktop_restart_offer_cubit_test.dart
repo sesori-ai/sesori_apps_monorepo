@@ -406,6 +406,66 @@ void main() {
       );
     });
 
+    group("a restart Desktop never starts", () {
+      DesktopRestartOfferCubit started(FakeAsync async) {
+        when(
+          () => repository.requestRestart(timing: DesktopRestartTiming.now),
+        ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+        final cubit = create();
+        async.flushMicrotasks();
+        unawaited(cubit.restart(timing: DesktopRestartTiming.now));
+        async.flushMicrotasks();
+        expect(cubit.state, stopping);
+        return cubit;
+      }
+
+      test("gives up stopping after a while and offers the update again", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout - const Duration(seconds: 1));
+          expect(cubit.state, stopping);
+          async.elapse(const Duration(seconds: 1));
+          expect(cubit.state, readyState);
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a fresh offer while stopping brings the offer back at once", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+          const newer = DesktopUpdateVersion(version: "1.12.0", internalBuildNumber: null);
+
+          // The bridge's echo of the update it restarts into changes nothing.
+          events.add(SseEvent(data: const SesoriSseEvent.desktopUpdateChanged(offer: _ready)));
+          async.flushMicrotasks();
+          expect(cubit.state, stopping);
+
+          events.add(
+            SseEvent(
+              data: const SesoriSseEvent.desktopUpdateChanged(offer: DesktopUpdateOffer.ready(update: newer)),
+            ),
+          );
+          async.flushMicrotasks();
+          expect(cubit.state, const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false));
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a disconnect before the timeout still walks the stages", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+
+          statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+          async.flushMicrotasks();
+          expect(cubit.state, installing);
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout * 2);
+          expect(cubit.state, installing);
+          expect(restartService.restart.value, isNotNull);
+        });
+      });
+    });
+
     test("updated stays a moment, then the row goes", () {
       fakeAsync((async) {
         when(
@@ -474,6 +534,93 @@ void main() {
 
       expect(cubit.state, scheduledState);
       expect(reportedEvents().single.parameters, {"timing": "when_idle"});
+    });
+
+    // When the idle clock fires, the bridge announces the restart it sent,
+    // then offers the update as ready again.
+    SseEvent restartStarted() => SseEvent(data: const SesoriSseEvent.desktopUpdateRestartStarted(update: _update));
+    SseEvent readyAgain() => SseEvent(data: const SesoriSseEvent.desktopUpdateChanged(offer: _ready));
+
+    Future<DesktopRestartOfferCubit> scheduled() async {
+      when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+      final cubit = create();
+      await pumpEventQueue();
+      expect(cubit.state, scheduledState);
+      return cubit;
+    }
+
+    test("a scheduled restart whose ready comes before the drop walks the stages", () async {
+      final cubit = await scheduled();
+
+      events.add(restartStarted());
+      events.add(readyAgain());
+      await pumpEventQueue();
+      expect(cubit.state, stopping);
+      expect(restartService.restart.value?.bridgeId, "bridge");
+      expect(restartService.restart.value?.app, RestartingApp.sesoriDesktop);
+
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      expect(cubit.state, installing);
+
+      statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      expect(cubit.state, reconnecting);
+
+      when(
+        () => repository.load(),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+      statuses.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
+    });
+
+    test("a scheduled restart whose drop comes before the ready walks the stages", () async {
+      final cubit = await scheduled();
+
+      events.add(restartStarted());
+      await pumpEventQueue();
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      events.add(readyAgain());
+      await pumpEventQueue();
+
+      expect(cubit.state, installing);
+      expect(restartService.restart.value?.bridgeId, "bridge");
+    });
+
+    test("a scheduled restart Desktop never starts offers the update as ready, not as scheduled", () {
+      fakeAsync((async) {
+        when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+        final cubit = create();
+        async.flushMicrotasks();
+        expect(cubit.state, scheduledState);
+
+        events.add(restartStarted());
+        events.add(readyAgain());
+        async.flushMicrotasks();
+        expect(cubit.state, stopping);
+
+        async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
+        expect(cubit.state, readyState);
+      });
+    });
+
+    test("a drop before the scheduled restart fires is not taken for it", () async {
+      final cubit = await scheduled();
+
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      expect(cubit.state, scheduledState);
+      expect(restartService.restart.value, isNull);
+
+      // A fresh bridge offers nothing until Desktop reports its update.
+      when(
+        () => repository.load(),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+      statuses.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, const DesktopRestartOfferState.hidden());
     });
 
     test("cancelling a scheduled restart returns to ready without reporting", () async {

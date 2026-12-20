@@ -45,6 +45,12 @@ class BridgeRestartTracker(final ConnectionService _connectionService) {
     });
   }
 
+  /// [bridgeId]'s computer never went: Desktop dropped the restart, so the
+  /// app stops waiting for it.
+  void markAbandoned({required String bridgeId}) {
+    if (_restart.value?.bridgeId == bridgeId) _end();
+  }
+
   void _onStatus(ConnectionStatus status) {
     final restart = _restart.value;
     if (restart == null) return;

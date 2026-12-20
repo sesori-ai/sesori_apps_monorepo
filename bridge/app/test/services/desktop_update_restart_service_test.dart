@@ -15,12 +15,16 @@ void main() {
     late FakeControlChannelClient client;
     late DesktopUpdateRestartService service;
     late List<DesktopUpdateOffer> changes;
+    late List<Object> announced;
 
     setUp(() {
       client = FakeControlChannelClient();
       service = DesktopUpdateRestartService(client: client);
       changes = [];
       service.changes.listen(changes.add);
+      announced = [];
+      service.changes.listen(announced.add);
+      service.idleRestarts.listen(announced.add);
     });
 
     int restartsSent() => client.sentMessages.whereType<ControlRestartToUpdate>().length;
@@ -91,6 +95,8 @@ void main() {
         async.elapse(const Duration(seconds: 1));
         expect(restartsSent(), 1);
         expect(service.currentOffer, const DesktopUpdateOffer.ready(update: _update));
+        // Clients learn the restart was sent before the offer reads ready again.
+        expect(announced.skip(announced.length - 2), [_update, const DesktopUpdateOffer.ready(update: _update)]);
       });
     });
 
@@ -139,6 +145,7 @@ void main() {
 
         expect(offer, const DesktopUpdateOffer.ready(update: _update));
         expect(restartsSent(), 0);
+        expect(announced.whereType<DesktopUpdateVersion>(), isEmpty);
       });
     });
 
@@ -189,6 +196,7 @@ void main() {
 
         expect(service.currentOffer, const DesktopUpdateOffer.ready(update: _update));
         expect(changes.last, const DesktopUpdateOffer.ready(update: _update));
+        expect(announced.whereType<DesktopUpdateVersion>(), isEmpty, reason: "nothing was sent");
       });
     });
 

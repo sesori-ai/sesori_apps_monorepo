@@ -156,6 +156,22 @@ Map<String, dynamic> _$SesoriDesktopUpdateChangedToJson(
   'type': instance.$type,
 };
 
+SesoriDesktopUpdateRestartStarted _$SesoriDesktopUpdateRestartStartedFromJson(
+  Map json,
+) => SesoriDesktopUpdateRestartStarted(
+  update: DesktopUpdateVersion.fromJson(
+    Map<String, dynamic>.from(json['update'] as Map),
+  ),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriDesktopUpdateRestartStartedToJson(
+  SesoriDesktopUpdateRestartStarted instance,
+) => <String, dynamic>{
+  'update': instance.update.toJson(),
+  'type': instance.$type,
+};
+
 SesoriHostUpdateChanged _$SesoriHostUpdateChangedFromJson(Map json) =>
     SesoriHostUpdateChanged(
       status: HostUpdateStatus.fromJson(

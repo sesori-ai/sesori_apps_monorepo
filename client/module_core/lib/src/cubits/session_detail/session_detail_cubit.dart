@@ -2015,6 +2015,7 @@ class SessionDetailCubit(
       SesoriInboxCounts() ||
       SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
       SesoriHostUpdateChanged() ||
       SesoriPluginManagementChanged() ||
       SesoriPluginInstallProgress() ||
@@ -2100,6 +2101,7 @@ class SessionDetailCubit(
             SesoriInboxCounts() ||
             SesoriProfilesChanged() ||
             SesoriDesktopUpdateChanged() ||
+            SesoriDesktopUpdateRestartStarted() ||
             SesoriHostUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||

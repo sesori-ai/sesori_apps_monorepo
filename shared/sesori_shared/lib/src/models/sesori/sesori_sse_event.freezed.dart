@@ -72,6 +72,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriDesktopUpdateChanged.fromJson(
             json
           );
+                case 'desktopUpdate.restartStarted':
+          return SesoriDesktopUpdateRestartStarted.fromJson(
+            json
+          );
                 case 'hostUpdate.changed':
           return SesoriHostUpdateChanged.fromJson(
             json
@@ -1073,6 +1077,90 @@ $DesktopUpdateOfferCopyWith<$Res> get offer {
   
   return $DesktopUpdateOfferCopyWith<$Res>(_self.offer, (value) {
     return _then(_self.copyWith(offer: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriDesktopUpdateRestartStarted implements SesoriSseEvent {
+  const SesoriDesktopUpdateRestartStarted({required this.update,  String? $type}): $type = $type ?? 'desktopUpdate.restartStarted';
+  factory SesoriDesktopUpdateRestartStarted.fromJson(Map<String, dynamic> json) => _$SesoriDesktopUpdateRestartStartedFromJson(json);
+
+ final  DesktopUpdateVersion update;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriDesktopUpdateRestartStartedCopyWith<SesoriDesktopUpdateRestartStarted> get copyWith => _$SesoriDesktopUpdateRestartStartedCopyWithImpl<SesoriDesktopUpdateRestartStarted>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriDesktopUpdateRestartStartedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriDesktopUpdateRestartStarted&&(identical(other.update, update) || other.update == update));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,update);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.desktopUpdateRestartStarted(update: $update)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriDesktopUpdateRestartStartedCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriDesktopUpdateRestartStartedCopyWith(SesoriDesktopUpdateRestartStarted value, $Res Function(SesoriDesktopUpdateRestartStarted) _then) = _$SesoriDesktopUpdateRestartStartedCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateVersion update
+});
+
+
+$DesktopUpdateVersionCopyWith<$Res> get update;
+
+}
+/// @nodoc
+class _$SesoriDesktopUpdateRestartStartedCopyWithImpl<$Res>
+    implements $SesoriDesktopUpdateRestartStartedCopyWith<$Res> {
+  _$SesoriDesktopUpdateRestartStartedCopyWithImpl(this._self, this._then);
+
+  final SesoriDesktopUpdateRestartStarted _self;
+  final $Res Function(SesoriDesktopUpdateRestartStarted) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? update = null,}) {
+  return _then(SesoriDesktopUpdateRestartStarted(
+update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateVersion,
+  ));
+}
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopUpdateVersionCopyWith<$Res> get update {
+  
+  return $DesktopUpdateVersionCopyWith<$Res>(_self.update, (value) {
+    return _then(_self.copyWith(update: value));
   });
 }
 }
