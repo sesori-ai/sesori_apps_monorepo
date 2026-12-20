@@ -11,6 +11,7 @@ import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../widgets/markdown_styles.dart";
 import "../session_detail/session_detail_activity_owner.dart";
 import "../session_detail/widgets/transcript_motion.dart";
 import "sesori_chat_actions.dart";
@@ -47,7 +48,10 @@ class _SesoriOpeningCardOverComposerState() extends State<SesoriOpeningCardOverC
         children: [
           _CardSlot(
             state: widget.state,
-            maxHeight: max(0, room - topInset - _composerHeight - _cardGap - PregoSpacing.md),
+            maxHeight: max(
+              0,
+              room - topInset - _composerHeight - _cardGap - PregoSpacing.md - _lastLineRoom(context: context),
+            ),
           ),
           PregoSizeObserver(
             onSizeChanged: (size) {
@@ -85,6 +89,28 @@ class const _CardSlot({required final SessionDetailLoaded state, required final 
 }
 
 const _cardGap = PregoSpacing.md;
+
+/// The room the card leaves for the last line of Sesori's words above it, at
+/// the user's text size, with the gap the opening keeps around its lines. Past
+/// it, the card scrolls, so a tall card never hides everything Sesori said.
+/// With the keyboard up the user is writing, and the card's answers need all
+/// the room left. The page's scaffold takes the keyboard out of its
+/// MediaQuery, so this reads the view's; the keyboard also changes the room,
+/// which rebuilds the card.
+double _lastLineRoom({required BuildContext context}) {
+  if (View.of(context).viewInsets.bottom > 0) return 0;
+  final painter = TextPainter(
+    text: TextSpan(
+      text: " ",
+      style: buildChatMessageMarkdownStyleSheet(prego: context.prego).p,
+    ),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+  )..layout();
+  final line = painter.height;
+  painter.dispose();
+  return line + PregoSpacing.x3l;
+}
 
 /// The card chat [state] shows, if any; call it from a build, which it makes
 /// depend on the Inbox.

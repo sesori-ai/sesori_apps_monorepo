@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:ui" show SemanticsAction, SemanticsFlag;
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -27,6 +28,8 @@ class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements Pen
 const _transcriptText = "THE TRANSCRIPT";
 const _composerText = "THE COMPOSER";
 const _firstLine = "Claude Code and Codex are ready on Studio Mac.";
+const _headerKey = Key("header");
+const _headerHeight = 54.0;
 const _foundLine =
     "Projects: web-app has unfinished changes; garden-notes has none; two more folders have no recorded state.";
 const _secondLine = "Want a quick recap of where you left off?";
@@ -493,6 +496,7 @@ void main() {
       double keyboard = 0,
       bool chatInView = true,
       Widget composer = const Text(_composerText),
+      bool topBar = false,
     }) async {
       final shown =
           state ??
@@ -502,6 +506,8 @@ void main() {
           );
       tester.view.physicalSize = screen;
       tester.view.devicePixelRatio = 1;
+      // The keyboard, as the system reports it to the view.
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
       addTearDown(tester.view.reset);
       when(() => inbox.state).thenReturn(_inboxWith(waiting: waiting));
       when(() => sessionCubit.state).thenReturn(shown);
@@ -518,6 +524,7 @@ void main() {
           textScale: textScale,
           keyboard: keyboard,
           chatInView: chatInView,
+          topBar: topBar,
           inbox: inbox,
           createPageCubit: ({required pageId}) {
             pageCubitsMade.add(pageId);
@@ -622,6 +629,55 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expectLastLineAboveCard("Other ideas open");
       });
+    }
+
+    // Under the session page's header, at large text: the card never grows
+    // so tall that it hides the last line of Sesori's words.
+    for (final screen in [const Size(320, 568), const Size(390, 680)]) {
+      for (final textScale in [1.3, 2.0]) {
+        testWidgets("at ${textScale}x text Sesori's last line stays fully in view between the header and the card "
+            "(${screen.width.toInt()}×${screen.height.toInt()})", (tester) async {
+          when(
+            () => page.state,
+          ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+          await pumpCard(
+            tester,
+            waiting: [_bigOffer],
+            screen: screen,
+            textScale: textScale,
+            topBar: true,
+            state: _state(
+              messages: [
+                _reply(id: "a1", text: _firstLine),
+                _reply(id: "a2", text: _foundLine),
+              ],
+              status: const SessionStatus.busy(since: null),
+            ),
+            composer: const SizedBox(height: 64, child: Text(_composerText)),
+          );
+          await tester.pump(const Duration(seconds: 2));
+          void expectLastLineInView(String when) {
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(of: find.text(_foundLine), matching: find.byType(RichText), matchRoot: true).first,
+            );
+            final boxes = paragraph.getBoxesForSelection(
+              const TextSelection(baseOffset: _foundLine.length - 1, extentOffset: _foundLine.length),
+            );
+            final lastLine = boxes.last.toRect().shift(paragraph.localToGlobal(Offset.zero));
+            final headerBottom = tester.getBottomLeft(find.byKey(_headerKey)).dy;
+            final cardTop = tester.getTopLeft(find.byKey(const Key("sesori-opening-card"))).dy;
+            final reason = "$when: last line $lastLine, header bottom $headerBottom, card top $cardTop";
+            expect(lastLine.top, greaterThanOrEqualTo(headerBottom), reason: reason);
+            expect(lastLine.bottom, lessThanOrEqualTo(cardTop), reason: reason);
+          }
+
+          expectLastLineInView("card shown");
+          await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expectLastLineInView("Other ideas open");
+        });
+      }
     }
 
     testWidgets("an updated page shows as opened, and a tap answers that version", (tester) async {
@@ -1026,6 +1082,7 @@ Widget _app({
   double textScale = 1,
   double keyboard = 0,
   bool chatInView = true,
+  bool topBar = false,
 }) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1058,26 +1115,42 @@ Widget _app({
                   builder: (context) {
                     final scope = SessionDetailOpeningScope.maybeOf(context);
                     if (scope == null) return const SizedBox.shrink();
+                    // As the session page lays them out: the composer floats
+                    // over the bottom of the transcript, which keeps clear of
+                    // the controls floating over it. A chat that reloads shows
+                    // its loading view instead.
+                    final chat = PregoFloatingBottomControlsLayout(
+                      contentBuilder: (context, controlsHeight) => TranscriptBottomInset(
+                        inset: controlsHeight,
+                        child: showsChat
+                            ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
+                            : const SizedBox.shrink(),
+                      ),
+                      controls: scope.composerBuilder(state: state, composer: composer),
+                    );
+                    if (topBar) {
+                      // The session page's header, over the top of the chat.
+                      return PregoTopBarOverlay(
+                        backgroundColor: const Color(0xFFFFFFFF),
+                        bar: const SizedBox(key: _headerKey, height: _headerHeight, child: SesoriRingDock()),
+                        // As the session page does: the chat fills the page
+                        // and insets its top by the header's height.
+                        child: Builder(
+                          builder: (context) => ClipRect(
+                            child: PregoTopBarInsetScope(
+                              baseInset: MediaQuery.paddingOf(context).top,
+                              bannerHeight: const AlwaysStoppedAnimation<double>(0),
+                              child: chat,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                     return Column(
                       children: [
                         // Stands in for the shell's header.
                         const SesoriRingDock(),
-                        // As the session page lays them out: the composer floats
-                        // over the bottom of the transcript.
-                        Expanded(
-                          child: PregoFloatingBottomControlsLayout(
-                            // A chat that reloads shows its loading view instead.
-                            // As the session page does, the transcript keeps clear of
-                            // the controls floating over it.
-                            contentBuilder: (context, controlsHeight) => TranscriptBottomInset(
-                              inset: controlsHeight,
-                              child: showsChat
-                                  ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
-                                  : const SizedBox.shrink(),
-                            ),
-                            controls: scope.composerBuilder(state: state, composer: composer),
-                          ),
-                        ),
+                        Expanded(child: chat),
                       ],
                     );
                   },
