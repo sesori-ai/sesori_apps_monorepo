@@ -65,6 +65,7 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false, Widget? su
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},
+      onVoice: null,
       subtitle: subtitle,
     ),
   );
