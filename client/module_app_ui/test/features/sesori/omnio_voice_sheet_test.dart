@@ -70,4 +70,20 @@ void main() {
     await tester.tap(find.byKey(const Key("omnio-voice-again")));
     verify(() => cubit.retry()).called(1);
   });
+
+  const noMetrics = OmnioVoiceMetrics(primerFetch: null, interactionCreated: null, ready: null);
+
+  testWidgets("ended in the background says so", (tester) async {
+    when(() => cubit.state).thenReturn(const OmnioVoiceEnded(metrics: noMetrics, endReason: OmnioVoiceBackgrounded()));
+    await tester.pumpWidget(_sheet(cubit: cubit));
+
+    expect(find.text("The call ended when Sesori left the screen."), findsOneWidget);
+  });
+
+  testWidgets("ended without Omnio getting ready says so", (tester) async {
+    when(() => cubit.state).thenReturn(const OmnioVoiceEnded(metrics: noMetrics, endReason: OmnioVoiceReadyTimeout()));
+    await tester.pumpWidget(_sheet(cubit: cubit));
+
+    expect(find.text("Omnio didn't get ready in time."), findsOneWidget);
+  });
 }

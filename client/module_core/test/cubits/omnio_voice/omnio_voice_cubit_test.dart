@@ -2,6 +2,8 @@ import "dart:async";
 import "dart:convert";
 
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -26,7 +28,27 @@ class _FakeOmnioConnection() implements OmnioConnection {
   void receive(String text) => incoming.add(text);
 }
 
-class _MockVoiceCapture() extends Mock implements VoiceCapture;
+class _FakeLifecycleSource() implements LifecycleSource {
+  final BehaviorSubject<LifecycleState> states = BehaviorSubject.seeded(LifecycleState.resumed);
+
+  @override
+  ValueStream<LifecycleState> get lifecycleStateStream => states;
+}
+
+class _RecordingSink() implements LogSink {
+  final List<LogRecord> records = [];
+
+  @override
+  void write({required LogRecord record}) => records.add(record);
+
+  @override
+  Future<void> flush() async {}
+
+  String get text => records.map((record) => "${record.message} ${record.diagnosticError}").join("\n");
+}
+
+/// Provider text a log must never carry.
+const _marker = "MARKER-provider-text";
 
 final _interaction = OmnioInteractionResponse(
   interactionId: "i-1",
@@ -47,28 +69,39 @@ void main() {
   late _MockOmnioRepository repository;
   late _FakeOmnioConnection connection;
   late MockFailureReporter failureReporter;
-  late _MockVoiceCapture voiceCapture;
+  late _FakeLifecycleSource lifecycle;
   late List<OmnioInteractionResponse> connected;
+  late List<OmnioConnectCancel> cancels;
   Object? connectFailure;
+  Completer<void>? connectGate;
 
   setUpAll(() {
     registerFallbackValue(StackTrace.empty);
     registerFallbackValue(_interaction);
+    registerFallbackValue(OmnioConnectCancel());
   });
 
   setUp(() {
     repository = _MockOmnioRepository();
     connection = _FakeOmnioConnection();
     failureReporter = MockFailureReporter();
-    voiceCapture = _MockVoiceCapture();
-    when(voiceCapture.prewarm).thenAnswer((_) async {});
+    lifecycle = _FakeLifecycleSource();
     connected = [];
+    cancels = [];
     connectFailure = null;
-    when(() => repository.connect(interaction: any(named: "interaction"))).thenAnswer((invocation) async {
+    connectGate = null;
+    when(
+      () => repository.connect(
+        interaction: any(named: "interaction"),
+        cancel: any(named: "cancel"),
+      ),
+    ).thenAnswer((invocation) async {
+      cancels.add(invocation.namedArguments[#cancel] as OmnioConnectCancel);
+      await connectGate?.future;
       final failure = connectFailure;
       if (failure != null) throw failure;
       connected.add(invocation.namedArguments[#interaction] as OmnioInteractionResponse);
-      return OmnioSession(connection: connection, failureReporter: failureReporter, voiceCapture: voiceCapture);
+      return OmnioSession(connection: connection, failureReporter: failureReporter);
     });
     when(() => repository.readPrimer(sessionId: "orchestrator")).thenAnswer((_) async => _primer);
     when(() => repository.createInteraction(primer: any(named: "primer"))).thenAnswer((_) async => _interaction);
@@ -84,11 +117,16 @@ void main() {
     ).thenAnswer((_) async {});
   });
 
-  OmnioVoiceCubit build({Duration stopTimeout = const Duration(seconds: 3)}) {
+  OmnioVoiceCubit build({
+    Duration stopTimeout = const Duration(seconds: 3),
+    Duration readyTimeout = const Duration(seconds: 15),
+  }) {
     final cubit = OmnioVoiceCubit(
       repository: repository,
+      lifecycleSource: lifecycle,
       sessionId: "orchestrator",
       stopTimeout: stopTimeout,
+      readyTimeout: readyTimeout,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -360,14 +398,6 @@ void main() {
     ]);
   });
 
-  test("closing the session hands the audio back to dictation", () async {
-    final cubit = await startLive();
-
-    await cubit.close();
-
-    verify(voiceCapture.prewarm).called(1);
-  });
-
   test("closing mid-conversation stops the interaction and closes the connection", () async {
     final cubit = await startLive();
 
@@ -377,5 +407,155 @@ void main() {
       {"type": "stop"},
     ]);
     expect(connection.closed, isTrue);
+  });
+
+  test("going to the background ends a live call with its own reason; a passing inactive keeps it", () async {
+    final cubit = await startLive();
+
+    lifecycle.states.add(LifecycleState.inactive);
+    await pumpEventQueue();
+    expect(cubit.state, isA<OmnioVoiceLive>());
+
+    lifecycle.states.add(LifecycleState.hidden);
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceBackgrounded>()),
+    );
+    expect(connection.sent, [
+      {"type": "stop"},
+    ]);
+    expect(connection.closed, isTrue);
+  });
+
+  test("going to the background during setup cancels the attempt and closes what it opened late", () async {
+    connectGate = Completer<void>();
+    final cubit = build();
+    final start = cubit.start();
+    await pumpEventQueue();
+    expect(cancels.single.isCancelled, isFalse);
+
+    lifecycle.states.add(LifecycleState.paused);
+    await pumpEventQueue();
+
+    expect(cancels.single.isCancelled, isTrue);
+    expect(
+      cubit.state,
+      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceBackgrounded>()),
+    );
+    connectGate?.complete();
+    await start;
+    await pumpEventQueue();
+    expect(connection.closed, isTrue);
+    expect(cubit.state, isA<OmnioVoiceEnded>());
+  });
+
+  test("closing during setup cancels the attempt and closes what it opened late", () async {
+    connectGate = Completer<void>();
+    final cubit = build();
+    final start = cubit.start();
+    await pumpEventQueue();
+
+    await cubit.close();
+    expect(cancels.single.isCancelled, isTrue);
+
+    connectGate?.complete();
+    await start;
+    await pumpEventQueue();
+    expect(connection.closed, isTrue);
+  });
+
+  test("a connection that never gets ready ends after the ready timeout", () async {
+    final cubit = build(readyTimeout: const Duration(milliseconds: 20));
+    await cubit.start();
+    expect(cubit.state, isA<OmnioVoiceConnecting>());
+
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(
+      cubit.state,
+      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceReadyTimeout>()),
+    );
+    expect(connection.closed, isTrue);
+  });
+
+  test("the ready timeout no longer applies once Omnio is ready", () async {
+    final cubit = build(readyTimeout: const Duration(milliseconds: 20));
+    await cubit.start();
+    connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
+    await pumpEventQueue();
+
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(cubit.state, isA<OmnioVoiceLive>());
+  });
+
+  group("logs", () {
+    late _RecordingSink sink;
+
+    setUp(() {
+      sink = _RecordingSink();
+      setLogSink(sink: sink);
+      addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+    });
+
+    test("keep Omnio's free text out of error, rejection and end messages", () async {
+      await startLive();
+
+      connection
+        ..receive(
+          '{"type":"message_rejected","reason":"invalid_message","message":"$_marker","message_type":"state"}',
+        )
+        ..receive('{"type":"error","error_code":500,"error_type":"internal","error_message":"$_marker"}')
+        ..receive('{"type":"interaction_ended","reason":"error","message":"$_marker"}');
+      await pumpEventQueue();
+
+      expect(sink.text, contains("internal"));
+      expect(sink.text, isNot(contains(_marker)));
+    });
+
+    test("keep a refused request's body out and log its status", () async {
+      when(
+        () => repository.createInteraction(primer: any(named: "primer")),
+      ).thenThrow(ApiError.nonSuccessCode(errorCode: 403, rawErrorString: _marker));
+      final cubit = build();
+
+      await cubit.start();
+
+      expect(cubit.state, isA<OmnioVoiceEnded>());
+      expect(sink.text, contains("403"));
+      expect(sink.text, isNot(contains(_marker)));
+    });
+
+    test("keep a refused offer's details out of the connect failure", () async {
+      connectFailure = const OmnioOfferRefused(statusCode: 400);
+      final cubit = build();
+
+      await cubit.start();
+
+      expect(cubit.state, isA<OmnioVoiceEnded>());
+      expect(sink.text, contains("400"));
+    });
+
+    test("and failure reports keep a malformed message's text out", () async {
+      await startLive();
+
+      connection.receive('{"type":"user_input","text":"$_marker"');
+      await pumpEventQueue();
+
+      final reported = verify(
+        () => failureReporter.recordFailure(
+          error: captureAny(named: "error"),
+          stackTrace: any(named: "stackTrace"),
+          uniqueIdentifier: "omnio_message_malformed",
+          fatal: false,
+          reason: any(named: "reason"),
+          information: any(named: "information"),
+        ),
+      ).captured;
+      expect(reported.single.toString(), isNot(contains(_marker)));
+      expect(sink.text, isNot(contains(_marker)));
+    });
   });
 }

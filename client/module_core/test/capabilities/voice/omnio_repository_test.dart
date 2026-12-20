@@ -13,8 +13,6 @@ class _MockPersisterRepository() extends Mock implements PersisterRepository;
 
 class _MockOmnioTransport() extends Mock implements OmnioTransport;
 
-class _MockVoiceCapture() extends Mock implements VoiceCapture;
-
 void main() {
   late _MockOmnioApi api;
   late _MockSessionApi sessionApi;
@@ -45,7 +43,6 @@ void main() {
       sessionApi: sessionApi,
       persister: persister,
       transport: _MockOmnioTransport(),
-      voiceCapture: _MockVoiceCapture(),
       failureReporter: MockFailureReporter(),
     );
   });
