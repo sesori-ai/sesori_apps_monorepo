@@ -12,7 +12,9 @@ import "../../logging/logging.dart";
 import "../../repositories/host_update_repository.dart";
 import "../../repositories/models/host_update_result.dart";
 import "../../services/bridge_restart_tracker.dart";
+import "../../services/host_restart_service.dart";
 import "../../services/models/bridge_restart.dart";
+import "../../services/models/host_restart.dart";
 import "host_update_state.dart";
 
 /// What a check request from the UI came to.
@@ -30,16 +32,20 @@ enum HostUpdateCheckOutcome() {
 /// status stays while the connection drops and comes back for the same
 /// computer, and goes on a switch to another computer or a disconnect.
 ///
-/// A restart from here is marked started in [BridgeRestartTracker], so the
-/// connection banner reads the drop as a restart.
+/// A restart from here belongs to [HostRestartService]; the row shows its
+/// stages, and [BridgeRestartTracker] says when it takes longer than usual.
 class HostUpdateCubit({
   required final ConnectionService _connectionService,
   required final HostUpdateRepository _repository,
   required final ActiveBridgeLocality _activeBridgeLocality,
   required final BridgeRestartTracker _bridgeRestartTracker,
+  required final HostRestartService _hostRestartService,
 }) extends Cubit<HostUpdateState> {
   late final StreamSubscription<ConnectionStatus> _statuses;
   late final StreamSubscription<SseEvent> _events;
+  late final StreamSubscription<BridgeRestart?> _restartRecord;
+  late final StreamSubscription<HostRestart?> _hostRestart;
+
   late final TargetBridgeChangeTracker _targetChange = TargetBridgeChangeTracker(
     initialStatus: _connectionService.currentStatus,
   );
@@ -67,6 +73,8 @@ class HostUpdateCubit({
   this : super(const HostUpdateState.hidden()) {
     _statuses = _connectionService.status.listen(_onStatus);
     _events = _connectionService.events.listen(_onEvent);
+    _restartRecord = _bridgeRestartTracker.restart.listen((_) => _emitState());
+    _hostRestart = _hostRestartService.restart.listen((_) => _emitState());
   }
 
   /// Reads the bridge's status again, after a failed read.
@@ -96,18 +104,19 @@ class HostUpdateCubit({
 
   /// Asks a systemd-run bridge to restart into its installed update. The
   /// connection drops as it exits and comes back on the new version.
-  Future<HostRestartResult> restart() async {
-    final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final result = await _repository.requestRestart();
-    switch (result) {
-      case HostRestartResult.accepted:
-        if (bridgeId == null) break;
-        _bridgeRestartTracker.markStarted(bridgeId: bridgeId, app: RestartingApp.bridge);
-      case HostRestartResult.unavailable || HostRestartResult.failed:
-        break;
-    }
-    return result;
-  }
+  Future<HostRestartResult> restart() => switch (_status) {
+    HostUpdateInstalled(:final version) => _hostRestartService.request(version: version),
+    // The restart is offered only for an installed update.
+    HostUpdateIdle() ||
+    HostUpdateChecking() ||
+    HostUpdateUpToDate() ||
+    HostUpdateSystemManaged() ||
+    HostUpdateCannotUpdate() ||
+    HostUpdateNeedsActionOnComputer() ||
+    HostUpdateFailed() ||
+    HostUpdateUnknown() ||
+    null => Future.value(HostRestartResult.unavailable),
+  };
 
   void _onStatus(ConnectionStatus status) {
     if (isClosed) return;
@@ -211,13 +220,28 @@ class HostUpdateCubit({
     _emitState();
   }
 
+  /// A slow restart of the connected bridge.
+  bool get _slow => switch (_bridgeRestartTracker.restart.value) {
+    BridgeRestart(:final bridgeId, app: RestartingApp.bridge, slow: true) =>
+      bridgeId == _connectionService.currentStatus.targetBridgeId,
+    BridgeRestart() || null => false,
+  };
+
   void _emitState() {
     if (isClosed) return;
-    emit(switch (_status) {
-      _ when _bridgeTooOld => const HostUpdateState.bridgeTooOld(),
-      _ when _loadFailed => const HostUpdateState.loadFailed(),
-      null => const HostUpdateState.hidden(),
-      final status => HostUpdateState.shown(status: status, requesting: _requesting),
+    final target = _connectionService.currentStatus.targetBridgeId;
+    emit(switch (_hostRestartService.restart.value) {
+      HostRestartRunning(:final bridgeId, :final version, :final stage) when bridgeId == target =>
+        HostUpdateState.restarting(version: version, stage: stage, slow: _slow),
+      HostRestartUpdated(:final bridgeId, :final version) when bridgeId == target => HostUpdateState.updated(
+        version: version,
+      ),
+      HostRestartRunning() || HostRestartUpdated() || null => switch (_status) {
+        _ when _bridgeTooOld => const HostUpdateState.bridgeTooOld(),
+        _ when _loadFailed => const HostUpdateState.loadFailed(),
+        null => const HostUpdateState.hidden(),
+        final status => HostUpdateState.shown(status: status, requesting: _requesting),
+      },
     });
   }
 
@@ -225,6 +249,8 @@ class HostUpdateCubit({
   Future<void> close() async {
     await _statuses.cancel();
     await _events.cancel();
+    await _restartRecord.cancel();
+    await _hostRestart.cancel();
     await super.close();
   }
 }

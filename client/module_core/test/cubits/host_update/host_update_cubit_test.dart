@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -56,6 +57,7 @@ void main() {
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
   late BridgeRestartTracker restartService;
+  late HostRestartService hostRestart;
 
   setUp(() {
     repository = _MockHostUpdateRepository();
@@ -66,6 +68,9 @@ void main() {
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     restartService = BridgeRestartTracker(connection);
+    // The bridge runs the version its health reports on connect.
+    when(() => repository.loadRunningVersion())
+        .thenAnswer((_) async => const HostRunningVersionLoaded(version: "1.0.0"));
     when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
     when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
     addTearDown(events.close);
@@ -74,11 +79,19 @@ void main() {
   });
 
   HostUpdateCubit create({String? localId}) {
+    // Made here, so a fakeAsync test's zone runs its subscriptions too.
+    hostRestart = HostRestartService(
+      connectionService: connection,
+      repository: repository,
+      bridgeRestartTracker: restartService,
+    );
+    addTearDown(hostRestart.dispose);
     final cubit = HostUpdateCubit(
       connectionService: connection,
       repository: repository,
       activeBridgeLocality: _Locality(localId: localId),
       bridgeRestartTracker: restartService,
+      hostRestartService: hostRestart,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -306,7 +319,10 @@ void main() {
   });
 
   group("restart", () {
+    const installed = HostUpdateStatus.installed(version: "2.0.1", restartable: true);
+
     test("an accepted restart is under way until the bridge is back", () async {
+      when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
       when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();
@@ -340,7 +356,135 @@ void main() {
       expect(restartService.restart.value, isNull);
     });
 
+    group("stages", () {
+      const offline = ConnectionStatus.bridgeOffline(
+        config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
+      );
+      HostUpdateState restarting(HostRestartStage stage, {bool slow = false}) =>
+          HostUpdateState.restarting(version: "2.0.1", stage: stage, slow: slow);
+
+      setUp(() {
+        when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
+        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      });
+
+      test("a restart walks each stage and says when the bridge came back updated", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.stopping));
+
+          statuses.add(offline);
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.starting));
+
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.reconnecting));
+
+          // Back on the update: only the fresh health read confirms it.
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          final running = Completer<HostRunningVersionResult>();
+          when(() => repository.loadRunningVersion()).thenAnswer((_) => running.future);
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, restarting(HostRestartStage.reconnecting));
+
+          running.complete(const HostRunningVersionLoaded(version: "2.0.1"));
+          async.flushMicrotasks();
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+
+          async.elapse(HostRestartService.updatedHold - const Duration(milliseconds: 1));
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+          async.elapse(const Duration(milliseconds: 1));
+          expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+        });
+      });
+
+      test("a bridge that comes back on its old version never says it updated", () async {
+        final cubit = create();
+        await pumpEventQueue();
+        await cubit.restart();
+        statuses.add(offline);
+        await pumpEventQueue();
+
+        // The old binary starts again: health says 1.0.0, and its status is
+        // idle because the bridge cleared the install attempt.
+        when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+        statuses.add(_connected());
+        await pumpEventQueue();
+
+        expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+      });
+
+      test("a bridge that comes back still offering the update shows it again", () async {
+        final cubit = create();
+        await pumpEventQueue();
+        await cubit.restart();
+        statuses.add(offline);
+        await pumpEventQueue();
+
+        statuses.add(_connected());
+        await pumpEventQueue();
+
+        expect(cubit.state, _shown(installed));
+      });
+
+      test("a restart that takes longer than usual says so until the bridge is back", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+          statuses.add(offline);
+          async.flushMicrotasks();
+
+          async.elapse(BridgeRestartTracker.slowAfter);
+          expect(cubit.state, restarting(HostRestartStage.starting, slow: true));
+
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          when(() => repository.loadRunningVersion())
+              .thenAnswer((_) async => const HostRunningVersionLoaded(version: "2.0.1"));
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));
+          async.elapse(HostRestartService.updatedHold);
+        });
+      });
+
+      test("a restart the bridge never starts offers the update again", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart();
+          async.flushMicrotasks();
+
+          async.elapse(HostRestartService.stoppingTimeout - const Duration(seconds: 1));
+          expect(cubit.state, restarting(HostRestartStage.stopping));
+          async.elapse(const Duration(seconds: 1));
+
+          expect(cubit.state, _shown(installed));
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a refused restart shows no stage", () async {
+        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.failed);
+        final cubit = create();
+        await pumpEventQueue();
+
+        await cubit.restart();
+
+        expect(cubit.state, _shown(installed));
+      });
+    });
+
     test("a switch to another computer ends it", () async {
+      when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
       when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();

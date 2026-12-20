@@ -59,4 +59,17 @@ void main() {
     when(api.requestRestart).thenAnswer((_) async => refused(code: 500));
     expect(await repository.requestRestart(), HostRestartResult.failed);
   });
+
+  test("the running version comes from a fresh health read", () async {
+    when(api.getHealth).thenAnswer(
+      (_) async => ApiResponse.success(
+        const HealthResponse(healthy: true, version: "2.0.1", filesystemAccessDegraded: false),
+      ),
+    );
+    final loaded = await repository.loadRunningVersion();
+    expect(loaded, isA<HostRunningVersionLoaded>().having((it) => it.version, "version", "2.0.1"));
+
+    when(api.getHealth).thenAnswer((_) async => refused(code: 503));
+    expect(await repository.loadRunningVersion(), isA<HostRunningVersionFailure>());
+  });
 }

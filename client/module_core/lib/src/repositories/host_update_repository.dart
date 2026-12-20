@@ -27,6 +27,12 @@ class HostUpdateRepository({required final HostUpdateApi _api}) {
     ErrorResponse(:final error) => _failed(error: error),
   };
 
+  /// The version the bridge runs, read fresh from its health.
+  Future<HostRunningVersionResult> loadRunningVersion() async => switch (await _api.getHealth()) {
+    SuccessResponse(:final data) => HostRunningVersionLoaded(version: data.version),
+    ErrorResponse(:final error) => HostRunningVersionFailure(error: error),
+  };
+
   static HostRestartResult _failed({required ApiError error}) {
     logw("Failed to ask the bridge to restart into its update", error);
     return HostRestartResult.failed;

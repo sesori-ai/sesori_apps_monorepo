@@ -280,6 +280,8 @@ import 'package:sesori_dart_core/src/services/foreground_notification_dispatcher
     as _i101;
 import 'package:sesori_dart_core/src/services/founder_call_service.dart'
     as _i1013;
+import 'package:sesori_dart_core/src/services/host_restart_service.dart'
+    as _i737;
 import 'package:sesori_dart_core/src/services/inbox_question_page_source.dart'
     as _i954;
 import 'package:sesori_dart_core/src/services/installation_analytics_service.dart'
@@ -936,6 +938,14 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i403.PullRequestWatchRepository(
         api: gh<_i675.PullRequestWatchApi>(),
       ),
+    );
+    gh.lazySingleton<_i737.HostRestartService>(
+      () => _i737.HostRestartService(
+        connectionService: gh<_i369.ConnectionService>(),
+        repository: gh<_i773.HostUpdateRepository>(),
+        bridgeRestartTracker: gh<_i572.BridgeRestartTracker>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i578.PendingPageService>(
       () => _i578.PendingPageService(

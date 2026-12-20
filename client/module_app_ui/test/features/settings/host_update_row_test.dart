@@ -40,7 +40,12 @@ void main() {
     when(() => cubit.check()).thenAnswer((_) async => HostUpdateCheckOutcome.started);
   });
 
-  Future<void> pumpRow(WidgetTester tester, {required HostUpdateState state, bool offline = false}) async {
+  Future<void> pumpRow(
+    WidgetTester tester, {
+    required HostUpdateState state,
+    bool offline = false,
+    ValueSetter<String?>? onSelected,
+  }) async {
     when(() => cubit.state).thenReturn(state);
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -54,12 +59,22 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: HostUpdateRow(state: state, offline: offline),
+            body: switch (onSelected) {
+              final onSelected? => SelectionArea(
+                onSelectionChanged: (content) => onSelected(content?.plainText),
+                child: HostUpdateRow(state: state, offline: offline),
+              ),
+              null => HostUpdateRow(state: state, offline: offline),
+            },
           ),
         ),
       ),
     );
   }
+
+  // The visible subtitle; while restarting, invisible copies of the other
+  // lines hold the row's height.
+  String? shownSubtitle(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key("host_update_subtitle"))).data;
 
   Future<void> tapRow(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key("host_update_setting")));
@@ -313,5 +328,154 @@ void main() {
         await expectToast(tester, toast);
       });
     }
+
+    group("restarting", () {
+      for (final (stage, subtitle) in [
+        (HostRestartStage.stopping, "Restarting Sesori Bridge…"),
+        (HostRestartStage.starting, "Starting Sesori Bridge 2.4.0…"),
+        (HostRestartStage.reconnecting, "Reconnecting…"),
+      ]) {
+        testWidgets("names the stage ($stage) and opens nothing", (tester) async {
+          await pumpRow(
+            tester,
+            state: HostUpdateState.restarting(version: "2.4.0", stage: stage, slow: false),
+            offline: stage != HostRestartStage.stopping,
+          );
+
+          expect(shownSubtitle(tester), subtitle);
+          await tapRow(tester);
+          expect(find.text("Restart Sesori Bridge"), findsNothing);
+          expect(find.text("That computer is offline"), findsNothing);
+        });
+      }
+
+      testWidgets("a slow restart says it is taking longer, in any stage", (tester) async {
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: true),
+          offline: true,
+        );
+
+        expect(shownSubtitle(tester), "This is taking longer than usual");
+      });
+
+      testWidgets("selecting the row copies only the visible stage", (tester) async {
+        String? selected;
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(
+            version: "2.4.0",
+            stage: HostRestartStage.reconnecting,
+            slow: false,
+          ),
+          offline: true,
+          onSelected: (text) => selected = text,
+        );
+
+        tester.state<SelectableRegionState>(find.byType(SelectableRegion)).selectAll(SelectionChangedCause.keyboard);
+        await tester.pump();
+
+        expect(selected, contains("Reconnecting…"));
+        for (final hidden in [
+          "Restarting Sesori Bridge…",
+          "Starting Sesori Bridge 2.4.0…",
+          "This is taking longer than usual",
+          "Updated to 2.4.0",
+        ]) {
+          expect(selected, isNot(contains(hidden)), reason: hidden);
+        }
+      });
+
+      testWidgets("screen readers hear only the visible stage", (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(
+            version: "2.4.0",
+            stage: HostRestartStage.reconnecting,
+            slow: false,
+          ),
+          offline: true,
+        );
+
+        expect(find.bySemanticsLabel(RegExp("Reconnecting…")), findsOneWidget);
+        for (final hidden in [
+          "Restarting Sesori Bridge…",
+          "Starting Sesori Bridge 2.4.0…",
+          "This is taking longer than usual",
+          "Updated to 2.4.0",
+        ]) {
+          expect(find.bySemanticsLabel(RegExp(RegExp.escape(hidden))), findsNothing, reason: hidden);
+        }
+        semantics.dispose();
+      });
+
+      for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
+        testWidgets("the rows below stay put through every stage ($width wide, ${textScale}x text)", (tester) async {
+          Future<double> below(HostUpdateState state) async {
+            when(() => cubit.state).thenReturn(state);
+            await tester.pumpWidget(
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider<HostUpdateCubit>.value(value: cubit),
+                  BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+                  BlocProvider<BridgeKindCubit>.value(value: bridgeKind),
+                ],
+                child: MaterialApp(
+                  theme: buildPregoThemeData(brightness: Brightness.light),
+                  localizationsDelegates: AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                  home: Scaffold(
+                    body: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: SizedBox(
+                        width: width,
+                        child: Column(
+                          children: [
+                            HostUpdateRow(state: state, offline: false),
+                            const SizedBox(key: Key("below"), height: 1),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            return tester.getTopLeft(find.byKey(const Key("below"))).dy;
+          }
+
+          final start = await below(
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.stopping, slow: false),
+          );
+          for (final state in [
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.stopping, slow: true),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: false),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.starting, slow: true),
+            const HostUpdateState.restarting(version: "2.4.0", stage: HostRestartStage.reconnecting, slow: false),
+            const HostUpdateState.updated(version: "2.4.0"),
+          ]) {
+            expect(await below(state), start, reason: "$state");
+          }
+        });
+      }
+
+      testWidgets("says the bridge is updated once it is back on the new version", (tester) async {
+        await pumpRow(tester, state: const HostUpdateState.updated(version: "2.4.0"));
+
+        expect(shownSubtitle(tester), "Updated to 2.4.0");
+        expect(
+          tester.widget<PregoGroupedRow>(find.byKey(const Key("host_update_setting"))).icon,
+          TablerRegular.circle_check,
+        );
+      });
+    });
   });
 }

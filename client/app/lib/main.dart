@@ -488,6 +488,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         repository: getIt<HostUpdateRepository>(),
                         activeBridgeLocality: getIt<ActiveBridgeLocality>(),
                         bridgeRestartTracker: getIt<BridgeRestartTracker>(),
+                        hostRestartService: getIt<HostRestartService>(),
                       ),
                     ),
                     BlocProvider(

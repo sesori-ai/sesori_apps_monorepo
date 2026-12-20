@@ -218,4 +218,144 @@ $HostUpdateStatusCopyWith<$Res> get status {
 }
 }
 
+/// @nodoc
+
+
+class HostUpdateRestarting implements HostUpdateState {
+  const HostUpdateRestarting({required this.version, required this.stage, required this.slow});
+  
+
+ final  String version;
+ final  HostRestartStage stage;
+ final  bool slow;
+
+/// Create a copy of HostUpdateState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HostUpdateRestartingCopyWith<HostUpdateRestarting> get copyWith => _$HostUpdateRestartingCopyWithImpl<HostUpdateRestarting>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateRestarting&&(identical(other.version, version) || other.version == version)&&(identical(other.stage, stage) || other.stage == stage)&&(identical(other.slow, slow) || other.slow == slow));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,version,stage,slow);
+}
+
+@override
+String toString() {
+    return 'HostUpdateState.restarting(version: $version, stage: $stage, slow: $slow)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HostUpdateRestartingCopyWith<$Res> implements $HostUpdateStateCopyWith<$Res> {
+  factory $HostUpdateRestartingCopyWith(HostUpdateRestarting value, $Res Function(HostUpdateRestarting) _then) = _$HostUpdateRestartingCopyWithImpl;
+@useResult
+$Res call({
+ String version, HostRestartStage stage, bool slow
+});
+
+
+
+
+}
+/// @nodoc
+class _$HostUpdateRestartingCopyWithImpl<$Res>
+    implements $HostUpdateRestartingCopyWith<$Res> {
+  _$HostUpdateRestartingCopyWithImpl(this._self, this._then);
+
+  final HostUpdateRestarting _self;
+  final $Res Function(HostUpdateRestarting) _then;
+
+/// Create a copy of HostUpdateState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? version = null,Object? stage = null,Object? slow = null,}) {
+  return _then(HostUpdateRestarting(
+version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
+as String,stage: null == stage ? _self.stage : stage // ignore: cast_nullable_to_non_nullable
+as HostRestartStage,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HostUpdateUpdated implements HostUpdateState {
+  const HostUpdateUpdated({required this.version});
+  
+
+ final  String version;
+
+/// Create a copy of HostUpdateState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HostUpdateUpdatedCopyWith<HostUpdateUpdated> get copyWith => _$HostUpdateUpdatedCopyWithImpl<HostUpdateUpdated>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateUpdated&&(identical(other.version, version) || other.version == version));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,version);
+}
+
+@override
+String toString() {
+    return 'HostUpdateState.updated(version: $version)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HostUpdateUpdatedCopyWith<$Res> implements $HostUpdateStateCopyWith<$Res> {
+  factory $HostUpdateUpdatedCopyWith(HostUpdateUpdated value, $Res Function(HostUpdateUpdated) _then) = _$HostUpdateUpdatedCopyWithImpl;
+@useResult
+$Res call({
+ String version
+});
+
+
+
+
+}
+/// @nodoc
+class _$HostUpdateUpdatedCopyWithImpl<$Res>
+    implements $HostUpdateUpdatedCopyWith<$Res> {
+  _$HostUpdateUpdatedCopyWithImpl(this._self, this._then);
+
+  final HostUpdateUpdated _self;
+  final $Res Function(HostUpdateUpdated) _then;
+
+/// Create a copy of HostUpdateState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? version = null,}) {
+  return _then(HostUpdateUpdated(
+version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
 // dart format on

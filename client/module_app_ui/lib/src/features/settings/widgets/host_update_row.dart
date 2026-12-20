@@ -47,7 +47,7 @@ class const HostUpdateRow({
   Widget build(BuildContext context) {
     final loc = context.loc;
     const chevron = Icon(TablerRegular.chevron_right);
-    final (String subtitle, Widget? trailing, bool busy, _Tap tap) = switch (state) {
+    final (String subtitle, Widget? trailing, bool busy, _Tap? tap) = switch (state) {
       // Never listed; kept for an exhaustive match.
       HostUpdateHidden() => (loc.settingsHostUpdateIdle, null, false, const _Check()),
       HostUpdateBridgeTooOld() => (
@@ -64,21 +64,65 @@ class const HostUpdateRow({
         const _AlreadyChecking(),
       ),
       HostUpdateShown(:final status) => _forStatus(loc: loc, status: status, chevron: chevron),
+      // Each stage of the restart names itself; the row has nothing to do
+      // until it is over.
+      HostUpdateRestarting(:final version, :final stage, :final slow) => (
+        slow
+            ? loc.connectionRestartSlowTitle
+            : switch (stage) {
+                HostRestartStage.stopping => loc.settingsHostRestartStopping,
+                HostRestartStage.starting => loc.settingsHostRestartStarting(version),
+                HostRestartStage.reconnecting => loc.settingsHostRestartReconnecting,
+              },
+        null,
+        true,
+        null,
+      ),
+      HostUpdateUpdated(:final version) => (loc.settingsHostRestartUpdated(version), null, false, null),
     };
+    // Through a restart the row holds the height of its tallest line, so a
+    // line that wraps at large text never moves the rows below.
+    final reserved = switch (state) {
+      HostUpdateRestarting(:final version) || HostUpdateUpdated(:final version) => [
+        loc.settingsHostRestartStopping,
+        loc.settingsHostRestartStarting(version),
+        loc.settingsHostRestartReconnecting,
+        loc.connectionRestartSlowTitle,
+        loc.settingsHostRestartUpdated(version),
+      ],
+      HostUpdateHidden() || HostUpdateBridgeTooOld() || HostUpdateLoadFailed() || HostUpdateShown() => const <String>[],
+    };
+    final subtitleText = Text(subtitle, key: const Key("host_update_subtitle"));
     final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("host_update_setting"),
-      icon: TablerRegular.download,
+      icon: state is HostUpdateUpdated ? TablerRegular.circle_check : TablerRegular.download,
       busy: busy,
       title: Text(loc.settingsHostUpdateTitle),
-      subtitle: Text(subtitle, key: const Key("host_update_subtitle")),
+      subtitle: switch (reserved) {
+        [] => subtitleText,
+        _ => Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            // Sizing only: never read out, never selected.
+            for (final line in reserved)
+              SelectionContainer.disabled(
+                child: ExcludeSemantics(child: Visibility.maintain(visible: false, child: Text(line))),
+              ),
+            subtitleText,
+          ],
+        ),
+      },
       // A failure's detail is worth copying; the tap still checks again.
       selectableText: switch (state) {
         HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
         _ => false,
       },
       trailing: trailing,
-      onTap: () => _onTap(context: context, tap: tap),
+      onTap: switch (tap) {
+        final tap? => () => _onTap(context: context, tap: tap),
+        null => null,
+      },
     );
     // A new status can take more lines, so the row grows instead of jumping.
     // It sizes the whole row, outside the selection wrapper a failure swaps

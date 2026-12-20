@@ -879,6 +879,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'This bridge can\'t restart from here any more. Restart it on that computer.';
 
   @override
+  String get settingsHostRestartStopping => 'Restarting Sesori Bridge…';
+
+  @override
+  String settingsHostRestartStarting(String version) {
+    return 'Starting Sesori Bridge $version…';
+  }
+
+  @override
+  String get settingsHostRestartReconnecting => 'Reconnecting…';
+
+  @override
+  String settingsHostRestartUpdated(String version) {
+    return 'Updated to $version';
+  }
+
+  @override
   String get settingsDesktopRestartUpdateGone => 'This update is no longer ready to install.';
 
   @override

@@ -1,6 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../services/models/host_restart.dart";
+
 part "host_update_state.freezed.dart";
 
 /// What the connected computer's update row shows.
@@ -19,4 +21,12 @@ sealed class HostUpdateState with _$HostUpdateState {
   /// report it. [requesting] while a check request from here is on its way;
   /// it never changes [status].
   const factory shown({required HostUpdateStatus status, required bool requesting}) = HostUpdateShown;
+
+  /// A restart from here into [version], at [stage]; [slow] once it takes
+  /// longer than usual.
+  const factory restarting({required String version, required HostRestartStage stage, required bool slow}) =
+      HostUpdateRestarting;
+
+  /// The bridge came back on [version]; shown for a moment.
+  const factory updated({required String version}) = HostUpdateUpdated;
 }

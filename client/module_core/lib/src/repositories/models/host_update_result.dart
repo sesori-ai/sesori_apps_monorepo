@@ -30,3 +30,10 @@ enum HostRestartResult() {
   unavailable,
   failed,
 }
+
+/// The outcome of reading the version a bridge runs.
+sealed class const HostRunningVersionResult();
+
+final class const HostRunningVersionLoaded({required final String version}) extends HostRunningVersionResult;
+
+final class const HostRunningVersionFailure({required final ApiError error}) extends HostRunningVersionResult;
