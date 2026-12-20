@@ -88,7 +88,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 ## Required Behavior
 
 - The endpoint binds only the loopback interface before any plugin starts and closes at shutdown after in-flight
-  answers finish.
+  answers finish. Shutdown waits at most 5 s for them: a tool call still running then (a stalled `gh`) is answered
+  as failed because the bridge is shutting down, and any `gh` or other command it started is killed.
 - It refuses before reading the body: any `Origin` header (403), a `Host` other than `127.0.0.1` or `localhost` with its
   own port (403), another path (404), another method (405 with `Allow: POST`), a non-JSON content type (415), a
   declared body over 1 MiB (413), and a missing or non-Bearer `Authorization` (401). A streamed body over 1 MiB is read

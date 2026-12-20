@@ -102,7 +102,7 @@ account and per-bridge ownership, and the connection states the app presents.
   a longer jittered curve, a revoked bridge re-registers, and a token change re-auths.
   A standalone bridge whose refresh token the auth server rejects (401) stops with a
   sign-in-expired message instead of reconnecting; transient refresh failures keep the backoff.
-- Ordered mutation and event lanes continue processing later work after one operation fails, and graceful shutdown drains work accepted before shutdown began.
+- Ordered mutation and event lanes continue processing later work after one operation fails, and graceful shutdown drains work accepted before shutdown began. The request drain waits at most 5 s; a routed request still running then is answered 503 "bridge is shutting down", so one stuck backend call no longer holds a restart to the 50 s backstop. Each shutdown phase logs its start and its duration at info level.
 - The bridge forwards only event kinds something consumes. OpenCode editor and
   runtime housekeeping (PTY, file-watcher, LSP, MCP, installation-updated,
   workspace and worktree notifications) and Codex MCP startup notices stop
