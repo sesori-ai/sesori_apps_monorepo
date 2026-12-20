@@ -1111,6 +1111,26 @@ void main() {
       expect(sessions, isEmpty);
     });
 
+    test("a session the user opens is found in its own folder, while background listings stay out", () async {
+      final catalog = PiSessionCatalogRepository(
+        storageApi: PiSessionStorageApi(environment: const {}),
+        pathAccess: _RefusingUnder(folder: "${root.path}/Documents"),
+      );
+      catalog.primeSessionDirectory(sessionId: "in-project", directory: project);
+
+      final found = await catalog.findSessionById(sessionId: "in-project");
+      final resolved = await catalog.resolveSession(sessionId: "in-project", knownDirectories: {project});
+
+      expect(found?.time, isNotNull, reason: "the persisted session, not the primed placeholder");
+      expect(resolved?.path, "$projectSessions/in-project.jsonl");
+      // A listing the bridge runs on its own still reads nothing there.
+      final background = PiSessionCatalogRepository(
+        storageApi: PiSessionStorageApi(environment: const {}),
+        pathAccess: _RefusingUnder(folder: "${root.path}/Documents"),
+      );
+      expect(await background.listAllSessions(knownDirectories: {project}), isEmpty);
+    });
+
     test("a session opened in the project earlier does not lead a later listing into it", () async {
       final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
       addTearDown(plugin.dispose);

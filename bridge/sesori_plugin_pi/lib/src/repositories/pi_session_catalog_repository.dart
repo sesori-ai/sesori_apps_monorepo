@@ -1,3 +1,4 @@
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show Log, PathAccessGuard, PluginSession, PluginSessionTime;
@@ -10,6 +11,11 @@ final class PiSessionCatalogRepository({
 }) {
   final Map<String, ({String directory, String? parentId})> _primedSessions = {};
   final Set<String> _knownDirectories = {};
+
+  /// Folders of the sessions the user opened or started. A scan the user
+  /// starts may read in them even where [_pathAccess] refuses, as the user
+  /// asked for that session; a scan the bridge runs on its own may not.
+  final Set<String> _openedDirectories = {};
 
   /// Every candidate session file of the last scan by path, with the stamp it
   /// was read at, so a rescan only reads new or changed files.
@@ -44,13 +50,14 @@ final class PiSessionCatalogRepository({
     final normalized = normalizeProjectDirectory(directory: directory);
     _primedSessions[sessionId] = (directory: normalized, parentId: parentSessionId);
     _knownDirectories.add(normalized);
+    _openedDirectories.add(normalized);
   }
 
   void forgetSession({required String sessionId}) => _primedSessions.remove(sessionId);
 
   Future<List<PluginSession>> listAllSessions({required Set<String> knownDirectories}) async {
     _addKnownDirectories(knownDirectories);
-    await _rescan();
+    await _rescan(userStarted: false);
     return _sessions;
   }
 
@@ -64,7 +71,7 @@ final class PiSessionCatalogRepository({
   /// Direct children from the last scan, unless the parent is not in it, plus
   /// children recorded as pending since.
   Future<List<PluginSession>> getChildSessions({required String sessionId}) async {
-    if (!_resolvedById.containsKey(sessionId)) await _rescan();
+    if (!_resolvedById.containsKey(sessionId)) await _rescan(userStarted: true);
     return [
       for (final session in _sessions)
         if (session.parentID == sessionId) session,
@@ -99,7 +106,7 @@ final class PiSessionCatalogRepository({
   /// A persisted or primed session from the last scan, or from one rescan on
   /// a miss.
   Future<PluginSession?> findSessionById({required String sessionId}) async {
-    if (!_resolvedById.containsKey(sessionId)) await _rescan();
+    if (!_resolvedById.containsKey(sessionId)) await _rescan(userStarted: true);
     return _snapshotById[sessionId];
   }
 
@@ -112,7 +119,11 @@ final class PiSessionCatalogRepository({
   }) async {
     if (!_resolvedById.containsKey(sessionId)) {
       _addKnownDirectories(knownDirectories);
-      await _rescan();
+      _openedDirectories.addAll({
+        for (final directory in knownDirectories)
+          if (directory.trim().isNotEmpty) normalizeProjectDirectory(directory: directory),
+      });
+      await _rescan(userStarted: true);
     }
     return _resolvedById[sessionId];
   }
@@ -172,25 +183,33 @@ final class PiSessionCatalogRepository({
   /// arrives meanwhile, so each of them sees the disk as of after its call.
   Future<void>? _queuedScan;
 
+  /// Whether a caller of [_queuedScan] is the user.
+  bool _queuedUserStarted = false;
+
   /// Paths deleted while the current scan runs; its merge must not re-add
   /// them.
   final Set<String> _deletedDuringScan = {};
 
-  Future<void> _rescan() {
+  Future<void> _rescan({required bool userStarted}) {
     final queued = _queuedScan;
-    if (queued != null) return queued;
+    if (queued != null) {
+      _queuedUserStarted = _queuedUserStarted || userStarted;
+      return queued;
+    }
     final inFlight = _scanInFlight;
-    if (inFlight == null) return _startScan();
+    if (inFlight == null) return _startScan(userStarted: userStarted);
+    _queuedUserStarted = userStarted;
     // The in-flight caller receives its error; the queued scan runs anyway.
     return _queuedScan = inFlight.then((_) {}, onError: (_) {}).then((_) {
       _queuedScan = null;
-      return _startScan();
+      return _startScan(userStarted: _queuedUserStarted);
     });
   }
 
-  Future<void> _startScan() => _scanInFlight = _scan().whenComplete(() => _scanInFlight = null);
+  Future<void> _startScan({required bool userStarted}) =>
+      _scanInFlight = _scan(userStarted: userStarted).whenComplete(() => _scanInFlight = null);
 
-  Future<void> _scan() async {
+  Future<void> _scan({required bool userStarted}) async {
     _deletedDuringScan.clear();
     final known = <String, PiKnownSessionFile>{
       for (final MapEntry(key: path, value: file) in _files.entries)
@@ -199,7 +218,7 @@ final class PiSessionCatalogRepository({
     final scan = await _storageApi.scanSessionFiles(
       knownDirectories: {..._knownDirectories, ..._primedSessions.values.map((session) => session.directory)},
       known: known,
-      pathAccess: _pathAccess,
+      pathAccess: userStarted ? _OpenedFolders(opened: Set.of(_openedDirectories), others: _pathAccess) : _pathAccess,
     );
     _files.removeWhere((path, _) => !scan.present.contains(path));
     for (final MapEntry(key: path, value: file) in scan.parsed.entries) {
@@ -265,4 +284,15 @@ final class PiSessionCatalogRepository({
       ),
     );
   }
+}
+
+/// Allows reads in the folders the user opened sessions in, and asks [_others]
+/// about the rest.
+final class const _OpenedFolders({
+  required final Set<String> _opened,
+  required final PathAccessGuard _others,
+}) implements PathAccessGuard {
+  @override
+  Future<bool> mayRead({required String path}) async =>
+      _opened.any((folder) => p.equals(folder, path) || p.isWithin(folder, path)) || await _others.mayRead(path: path);
 }
