@@ -40,6 +40,24 @@ final class PiEventDispatcher({
     _sessions[sessionId]?.pendingPrompts.removeWhere((prompt) => prompt.promptId == promptId);
   }
 
+  /// The failed row for a turn that ended with no response of its own; see
+  /// [PiHistoryMapper.mapTurnFailure].
+  BridgeSseEvent turnFailed({
+    required String sessionId,
+    required String key,
+    required ({String providerID, String modelID})? model,
+    required String message,
+    required DateTime now,
+  }) => BridgeSseMessageUpdated(
+    info: _historyMapper.mapTurnFailure(
+      sessionId: sessionId,
+      key: key,
+      model: model,
+      message: message,
+      timestamp: now.millisecondsSinceEpoch,
+    ),
+  );
+
   PluginMessageWithParts? activeCompactionMessage({required String sessionId}) {
     final compaction = _sessions[sessionId]?.compaction;
     if (compaction == null) return null;

@@ -1037,6 +1037,82 @@ void main() {
     await _waitForIdle(service: service, sessionId: "session");
   });
 
+  test("a new run first seen through get_state still shows its own failure on exit", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(processes: [process]);
+    addTearDown(fixture.dispose);
+    final service = fixture.service();
+    final events = <BridgeSseEvent>[];
+    service.events.listen(events.add);
+
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "settling-first",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "first")],
+      userVisibleText: "first",
+      variant: null,
+      model: null,
+    );
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "settling-steer",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "steer")],
+      userVisibleText: "steer",
+      variant: null,
+      model: null,
+    );
+
+    await _answerEntries(process);
+    final firstPrompt = await waitForCommand(process: process, type: "prompt");
+    process.emit(frame: {"type": "agent_start"});
+    process.emitResponse(id: firstPrompt.requestId, command: "prompt");
+    final steeringPrompt = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+    process.emit(
+      frame: {
+        "type": "message_end",
+        "message": {
+          "role": "assistant",
+          "provider": "openai",
+          "stopReason": "error",
+          "content": <Object?>[],
+          "timestamp": 5,
+          "errorMessage": "Provider overloaded",
+        },
+      },
+    );
+    process.emit(frame: {"type": "agent_settled"});
+    process.emitResponse(id: steeringPrompt.requestId, command: "prompt");
+    final stateCommand = await waitForCommand(process: process, type: "get_state");
+    // The new run is seen first through the state response, before its agent_start.
+    process.emitResponse(
+      id: stateCommand.requestId,
+      command: "get_state",
+      data: _stateData(process: process, streaming: true),
+    );
+    await pump();
+    process.emit(frame: {"type": "agent_start"});
+    process.emit(
+      frame: {
+        "type": "message_end",
+        "message": {
+          "role": "user",
+          "content": [
+            {"type": "text", "text": "steer"},
+          ],
+          "timestamp": 6,
+        },
+      },
+    );
+    await pump();
+    process.exit(code: 9);
+    await _waitForEventCount<BridgeSseSessionError>(events: events, count: 1);
+    await _waitForIdle(service: service, sessionId: "session");
+
+    expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded", "Pi could not run this turn."]);
+  });
+
   test("a selection-changing follow-up waits for the active Pi run boundary", () async {
     final process = FakePiProcess();
     final fixture = _Fixture(processes: [process]);
@@ -2306,6 +2382,7 @@ void main() {
     expect(toast.message, contains("/login"));
     expect(toast.message, isNot(contains("/private")));
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, toast.message);
     expect(errors, [
       isA<PluginAuthenticationRequiredException>()
           .having((error) => error.recovery, "recovery", PluginAuthenticationRecovery.login)
@@ -2382,6 +2459,208 @@ void main() {
 
     expect(events.whereType<BridgeSseTuiToastShow>(), isEmpty);
     expect(errors, isEmpty);
+    final failed = _failedRows(events).single;
+    expect(failed.sessionID, "session");
+    expect(failed.kind, PluginErrorKind.failure);
+    expect(failed.errorMessage, "Pi could not run this turn.");
+  });
+
+  test("a prompt whose Pi process exits mid-turn ends in one failed row", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(processes: [process]);
+    addTearDown(fixture.dispose);
+    final service = fixture.service();
+    final events = <BridgeSseEvent>[];
+    service.events.listen(events.add);
+
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "prompt-exit-mid-turn",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "prompt")],
+      userVisibleText: "prompt",
+      variant: null,
+      model: null,
+    );
+    await _answerEntries(process);
+    final prompt = await waitForCommand(process: process, type: "prompt");
+    process.emit(frame: {"type": "agent_start"});
+    process.emitResponse(id: prompt.requestId, command: "prompt");
+    process.exit(code: 9);
+    await _waitForEvent<BridgeSseSessionError>(events: events);
+    await _waitForIdle(service: service, sessionId: "session");
+
+    final failed = _failedRows(events).single;
+    expect(failed.sessionID, "session");
+    expect(failed.kind, PluginErrorKind.failure);
+    expect(failed.errorMessage, "Pi could not run this turn.");
+  });
+
+  group("a Pi run that already showed its failure", () {
+    const providerError = <String, Object?>{
+      "role": "assistant",
+      "provider": "openai",
+      "stopReason": "error",
+      "content": <Object?>[],
+      "timestamp": 5,
+      "errorMessage": "Provider overloaded",
+    };
+
+    for (final after in const ["message_end", "agent_end", "auto_retry_start"]) {
+      test("keeps it as the run's one row when Pi exits after $after", () async {
+        final process = FakePiProcess();
+        final fixture = _Fixture(processes: [process]);
+        addTearDown(fixture.dispose);
+        final service = fixture.service();
+        final events = <BridgeSseEvent>[];
+        service.events.listen(events.add);
+
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-provider-error",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "prompt")],
+          userVisibleText: "prompt",
+          variant: null,
+          model: null,
+        );
+        await _answerEntries(process);
+        final prompt = await waitForCommand(process: process, type: "prompt");
+        process.emitResponse(id: prompt.requestId, command: "prompt");
+        process.emit(frame: {"type": "agent_start"});
+        process.emit(frame: {"type": "message_end", "message": providerError});
+        if (after != "message_end") process.emit(frame: {"type": "agent_end", "willRetry": true});
+        if (after == "auto_retry_start") {
+          process.emit(frame: {"type": "auto_retry_start", "attempt": 1, "delayMs": 10});
+        }
+        await pump();
+        process.exit(code: 9);
+        await _waitForEvent<BridgeSseSessionError>(events: events);
+        await _waitForIdle(service: service, sessionId: "session");
+
+        expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded"]);
+      });
+    }
+
+    test("keeps it as the one row when an extension-initiated run exits", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process])..idleTimeout = null;
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      final events = <BridgeSseEvent>[];
+      service.events.listen(events.add);
+
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-before-extension-run",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "start")],
+        userVisibleText: "start",
+        variant: null,
+        model: null,
+      );
+      await _answerEntries(process);
+      final prompt = await waitForCommand(process: process, type: "prompt");
+      process.emit(frame: {"type": "agent_start"});
+      process.emitResponse(id: prompt.requestId, command: "prompt");
+      process.emit(frame: {"type": "agent_settled"});
+      await _waitForIdle(service: service, sessionId: "session");
+      events.clear();
+
+      process.emit(frame: {"type": "agent_start"});
+      process.emit(frame: {"type": "message_end", "message": providerError});
+      await _waitForEvent<BridgeSseMessageUpdated>(events: events);
+      process.exit(code: 9);
+      await _waitForEvent<BridgeSseSessionError>(events: events);
+
+      expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded"]);
+    });
+  });
+
+  group("one Pi run with two echoed prompts", () {
+    for (final providerErrorFirst in const [false, true]) {
+      test("ends in one failed row when Pi exits (provider error first: $providerErrorFirst)", () async {
+        final process = FakePiProcess();
+        final fixture = _Fixture(processes: [process]);
+        addTearDown(fixture.dispose);
+        final service = fixture.service();
+        final events = <BridgeSseEvent>[];
+        service.events.listen(events.add);
+
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-run-1",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "first")],
+          userVisibleText: "first",
+          variant: null,
+          model: null,
+        );
+        await _answerEntries(process);
+        final first = await waitForCommand(process: process, type: "prompt");
+        process.emit(frame: {"type": "agent_start"});
+        process.emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "user",
+              "content": [
+                {"type": "text", "text": "first"},
+              ],
+              "timestamp": 1,
+            },
+          },
+        );
+        process.emitResponse(id: first.requestId, command: "prompt");
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-run-2",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "second")],
+          userVisibleText: "second",
+          variant: null,
+          model: null,
+        );
+        final second = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+        process.emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "user",
+              "content": [
+                {"type": "text", "text": "second"},
+              ],
+              "timestamp": 2,
+            },
+          },
+        );
+        process.emitResponse(id: second.requestId, command: "prompt");
+        if (providerErrorFirst) {
+          process.emit(
+            frame: {
+              "type": "message_end",
+              "message": {
+                "role": "assistant",
+                "provider": "openai",
+                "stopReason": "error",
+                "content": <Object?>[],
+                "timestamp": 3,
+                "errorMessage": "Provider overloaded",
+              },
+            },
+          );
+        }
+        await pump();
+        process.exit(code: 9);
+        await _waitForEventCount<BridgeSseSessionError>(events: events, count: 2);
+        await _waitForIdle(service: service, sessionId: "session");
+
+        expect(
+          _failedRows(events).map((row) => row.errorMessage),
+          [if (providerErrorFirst) "Provider overloaded" else "Pi could not run this turn."],
+        );
+      });
+    }
   });
 
   test("command exit before response or dialog fails acceptance", () async {
@@ -2409,6 +2688,7 @@ void main() {
     await expectLater(accepted, throwsA(isA<PiRpcProcessExitException>()));
     await _waitForIdle(service: service, sessionId: "session");
     expect(events.whereType<BridgeSsePromptSettled>(), isEmpty);
+    expect(_failedRows(events), isEmpty);
   });
 
   test("post-acceptance process exit fails the active turn", () async {
@@ -2444,6 +2724,7 @@ void main() {
 
     await _waitForIdle(service: service, sessionId: "session");
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, "Pi could not run this turn.");
     final settlement = events.whereType<BridgeSsePromptSettled>().single;
     expect(settlement.promptID, "prompt-19");
   });
@@ -3359,6 +3640,7 @@ void main() {
     expect(service.sessionStatuses["session"], const PluginSessionStatus.idle());
     expect(service.currentWorkState, PluginWorkState.idle);
     expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, "Pi could not run this turn.");
   });
 
   test("idle reap and disposal terminate residents", () async {
@@ -3784,6 +4066,9 @@ final class _BufferingStdout() implements Stdout {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
+
+Iterable<PluginMessageError> _failedRows(List<BridgeSseEvent> events) =>
+    events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>();
 
 Future<void> _answerEntries(FakePiProcess process, {bool answerInitialSelection = true}) async {
   await _answerNthEntries(process, count: 1);

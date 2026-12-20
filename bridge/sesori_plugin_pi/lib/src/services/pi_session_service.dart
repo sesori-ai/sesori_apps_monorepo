@@ -54,6 +54,10 @@ final class _PiSessionTurnState({required final String initialDirectory}) {
   /// The current resident whose frames may outlive a bridge-admitted prompt.
   int? residentGeneration;
   bool agentRunning = false;
+
+  /// Whether the current agent run already shows its failure, Pi's own or the
+  /// bridge's: the run's turns then add no further failed row.
+  bool runFailureShown = false;
   PluginQuotaInterruption? quotaCandidate;
   int generation = 0;
   int idleGeneration = 0;
@@ -600,7 +604,7 @@ final class PiSessionService({
       turn.responseSucceeded = true;
       if (turn is _PiCommandTurn) _acceptCommand(turn);
       if (turn is _PiCompactionTurn) {
-        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
         return;
       }
       await Future<void>.delayed(Duration.zero);
@@ -613,7 +617,7 @@ final class PiSessionService({
         if (!_isCurrent(sessionId: sessionId, state: state, turn: turn, generation: generation)) return;
       }
       if (turn.agentSettled) {
-        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
         return;
       }
       if (turn.settlementObservedBeforeAcceptance || !turn.agentStarted) {
@@ -622,7 +626,7 @@ final class PiSessionService({
         await Future<void>.delayed(Duration.zero);
         if (!_isCurrent(sessionId: sessionId, state: state, turn: turn, generation: generation)) return;
         if (turn.agentSettled) {
-          _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+          _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
           return;
         }
         var hasAgentWork =
@@ -640,7 +644,7 @@ final class PiSessionService({
           await Future<void>.delayed(Duration.zero);
           if (!_isCurrent(sessionId: sessionId, state: state, turn: turn, generation: generation)) return;
           if (turn.agentSettled) {
-            _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+            _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
             return;
           }
           hasAgentWork =
@@ -649,12 +653,15 @@ final class PiSessionService({
               agentState.pendingMessageCount > 0;
         }
         if (!hasAgentWork) {
-          _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+          _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
           return;
         }
         turn
           ..agentStarted = true
           ..settlementObservedBeforeAcceptance = false;
+        // A new run can show up here before its agent_start: it starts with
+        // no failure shown.
+        if (!state.agentRunning && agentState.streaming) state.runFailureShown = false;
         state.agentRunning = state.agentRunning || agentState.streaming;
       }
       _moveInFlight(sessionId: sessionId, state: state, turn: turn);
@@ -663,7 +670,7 @@ final class PiSessionService({
         turn.acceptance.completeError(error, stack);
       }
       if (_ownsTurn(sessionId: sessionId, state: state, turn: turn, generation: generation)) {
-        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
       }
     } on Object catch (error, stack) {
       final disposition = _processes.classifyFailure(error: error);
@@ -673,7 +680,7 @@ final class PiSessionService({
       }
       if (!_ownsTurn(sessionId: sessionId, state: state, turn: turn, generation: generation)) return;
       if (turn is _PiQueuedPromptTurn && turn.queueState == _PiQueueState.cancelled) {
-        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+        _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
         return;
       }
       final connection = turn.connection;
@@ -686,7 +693,7 @@ final class PiSessionService({
         if (disposition == PiSessionProcessFailureDisposition.request) {
           if (turn.agentSettled) {
             Log.w("[pi] failed to refresh settled command state for session id=$sessionId", error, stack);
-            _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null);
+            _finish(sessionId: sessionId, state: state, turn: turn, failed: false, failure: null, endsRun: false);
             return;
           }
           if (turn.agentStarted) {
@@ -742,7 +749,14 @@ final class PiSessionService({
         // Pi rejects a started compaction only after its compaction_end, which
         // already shows the failure note.
         final reported = turn is _PiCompactionTurn && turn.accepted;
-        _finish(sessionId: sessionId, state: state, turn: turn, failed: !reported, failure: reported ? null : error);
+        _finish(
+          sessionId: sessionId,
+          state: state,
+          turn: turn,
+          failed: !reported,
+          failure: reported ? null : error,
+          endsRun: false,
+        );
       }
       // After the turn's own failure, so the session shows it before the
       // bridge marks Pi as needing a login.
@@ -802,6 +816,7 @@ final class PiSessionService({
           state.quotaCandidate = null;
         }
         final wasAgentRunning = state.agentRunning;
+        if (event is PiAgentStartEvent && !wasAgentRunning) state.runFailureShown = false;
         if (event is PiAgentStartEvent) {
           state.agentRunning = true;
           for (final turn in generationTurns) {
@@ -858,6 +873,7 @@ final class PiSessionService({
           if (!serviceOwnsLifecycle) _emit(mapped);
           if (mapped is! BridgeSseMessageUpdated) continue;
           final info = mapped.info;
+          if (info case PluginMessageError(kind: PluginErrorKind.failure)) state.runFailureShown = true;
           if (info is! PluginMessageUser) continue;
           final promptId = info.promptId;
           if (promptId == null) continue;
@@ -886,6 +902,7 @@ final class PiSessionService({
                 turn: turn,
                 failed: false,
                 failure: null,
+                endsRun: false,
               );
             }
           }
@@ -972,7 +989,9 @@ final class PiSessionService({
     ];
     final agentInitiatedTurnFailed = affected.isEmpty && state.agentRunning;
     if (affected.isEmpty && !agentInitiatedTurnFailed) return;
-    final failure = PiRpcProcessExitException(exitCode: exit.exitCode);
+    final exitError = PiRpcProcessExitException(exitCode: exit.exitCode);
+    // Pi left a missing login on stderr: its failed rows say so.
+    final Object failure = exit.authUnavailable ? PiSessionAuthenticationException(innerError: exitError) : exitError;
     state.quotaCandidate = null;
     _clearCompaction(sessionId: exit.sessionId);
     state.agentRunning = false;
@@ -988,6 +1007,17 @@ final class PiSessionService({
           status: const PluginSessionStatus.idle(),
         ),
       );
+      if (!state.runFailureShown) {
+        _emit(
+          _dispatcher.turnFailed(
+            sessionId: exit.sessionId,
+            key: "exit-${exit.generation}",
+            model: null,
+            message: _processes.turnFailureMessage(sessionId: exit.sessionId, error: failure),
+            now: _clock.now(),
+          ),
+        );
+      }
       _emit(BridgeSseSessionError(sessionID: exit.sessionId));
       _emit(BridgeSseSessionIdle(sessionID: exit.sessionId));
       _emit(const BridgeSseProjectUpdated());
@@ -1019,6 +1049,7 @@ final class PiSessionService({
         turn: turn,
         failed: !cancelled,
         failure: cancelled ? null : failure,
+        endsRun: true,
       );
     }
   }
@@ -1044,6 +1075,7 @@ final class PiSessionService({
         turn: turn,
         failed: !cancelled,
         failure: cancelled ? null : failure,
+        endsRun: true,
       );
     }
   }
@@ -1054,6 +1086,10 @@ final class PiSessionService({
     required _PiTurn turn,
     required bool failed,
     required Object? failure,
+
+    /// Whether [failure] ended the whole agent run (the process exited or the
+    /// connection failed), so the run's turns share one failed row.
+    required bool endsRun,
   }) {
     if (turn.settled || !identical(_sessions[sessionId], state)) return;
     final owned = identical(state.active, turn) || state.inFlight.contains(turn) || state.queue.contains(turn);
@@ -1075,11 +1111,35 @@ final class PiSessionService({
     if (turn is _PiQueuedPromptTurn) {
       _releaseQueuedPresentation(sessionId: sessionId, state: state, turn: turn);
     }
+    // The turns of one agent run share its one failed row.
+    final sharesRunOutcome = endsRun && turn.agentStarted;
+    if (failed && failure != null && _showsFailedRow(turn) && !(sharesRunOutcome && state.runFailureShown)) {
+      if (sharesRunOutcome) state.runFailureShown = true;
+      _emit(
+        _dispatcher.turnFailed(
+          sessionId: sessionId,
+          key: turn.promptId,
+          model: turn.model,
+          message: _processes.turnFailureMessage(sessionId: sessionId, error: failure),
+          now: _clock.now(),
+        ),
+      );
+    }
     if (failed) _emit(BridgeSseSessionError(sessionID: sessionId));
     unawaited(_clearPendingWhenPersisted(sessionId: sessionId, directory: state.directory));
     _startNext(sessionId: sessionId, state: state);
     _settleStatus(sessionId: sessionId, state: state);
   }
+
+  /// Whether a failed [turn] needs its own failed row: without one the chat
+  /// shows nothing of a turn that ended with no response.
+  bool _showsFailedRow(_PiTurn turn) => switch (turn) {
+    _PiInitialTurn() || _PiQueuedPromptTurn() => true,
+    // A command not yet accepted hands the error to its caller instead.
+    _PiSlashCommandTurn(:final accepted) => accepted,
+    // Its compaction row ends with the failure note.
+    _PiCompactionTurn() => false,
+  };
 
   /// Keeps the session busy while work remains; otherwise publishes idle to the
   /// chat and the activity summary together and arms the reap.
