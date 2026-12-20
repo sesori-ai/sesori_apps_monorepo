@@ -193,6 +193,8 @@ class SesoriMcpRequestDispatcher({
       granted = await _access.groupsFor(token: token);
     } on Object catch (error, stackTrace) {
       Log.w("Sesori MCP could not read a token's grant", error, stackTrace);
+      // A notification gets no response, not even an error.
+      if (parsed is _Notification) return const SesoriMcpAcceptedReply();
       return _error(id: null, code: _internalError, message: "The bridge could not read this session's grant.");
     }
     if (granted == null) return const SesoriMcpUnauthorizedReply();
