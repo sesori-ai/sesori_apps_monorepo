@@ -454,36 +454,49 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
   possibly "install and restart when idle" for Desktop, follow the host-settings-from-phone rule.
 - **Several computers at once.** The Computers page shows each computer's update state, with one "update all" action,
   so multi-computer users don't switch computers to update each one.
-- **Restart for command-line bridges where safe.** For example, a bridge running under launchd/systemd with
-  keep-alive could exit cleanly and let the service bring it back. That needs reliable supervisor detection, so it
-  waits for evidence that users want it.
+- **Restart for command-line bridges where safe.** See "Service restart": Linux systemd units with `Restart=always`
+  can be detected and restarted by a clean exit; macOS launchd and Windows can't be detected reliably.
 - **"Update now" on the outdated-bridge home surface.** Once most bridges serve `/host-update`, the home screen's
   "bridge must be updated" surface can offer the action directly instead of only manual steps.
 
-## Open questions (Q1–Q4 pending with the user; Q5–Q6 decided)
+## Decided questions
 
-- Q1. Where the control lives:
-  - (a) the first row of the computer's Bridge settings section, in the restart row's slot (recommended);
-  - (b) the Computers page, per computer;
-  - (c) both.
-- Q2. For a command-line bridge, is install a separate tap?
-  - (a) one tap: "Check for updates" checks and installs, and restart stays separate where supported (recommended);
-  - (b) check first, then an "Install <version>" button.
-- Q3. After a command-line install (restart unsupported):
-  - (a) "Sesori Bridge X installed · Restart the bridge on that computer to finish", where a tap opens the restart
-    steps (recommended);
-  - (b) a quiet "Installed, applies on next start" with no tap.
-- Q4. Row copy (title "Updates", subtitles as in the table above):
-  - (a) approve as drafted (recommended);
-  - (b) shorter labels, such as "Check", "Checking…", "Up to date", "Installed, restart to finish".
+All answered on 2026-12-20, each matching the recommendation:
 
-Decided by Sesori on 2026-12-20 (no longer open):
+- Q1. The control lives at the top of the computer's Bridge settings, in the restart row's slot (user).
+- Q2. On a command-line bridge, one tap checks and installs; restart stays separate where supported (user).
+- Q3. After an install, the row says "Installed · Restart the bridge on that computer to finish", and a tap opens the
+  restart-only sheet (user).
+- Q4. Row copy and the restart-only sheet are approved as drafted (user).
+- Q5. Desktop's "Automatic updates" toggle on the phone goes to a later phase (Sesori).
+- Q6. An installed command-line update gets no Settings-gear dot (Sesori).
+- The `needsActionOnComputer` row string is on the user's page, with the draft recommended. Build with the draft; a
+  different pick is a string swap.
 
-- Q5. Desktop's "Automatic updates" toggle on the phone goes to a later phase.
-- Q6. An installed command-line update gets no Settings-gear dot.
+## Service restart
 
-Q1–Q4 are pending on the user's question page; implement the recommended options until answered, and fold the answers
-in when they arrive.
+The user asked whether the bridge can tell it runs as a service, and restart that service itself. Answer: not
+reliably, so it stays in the later phase. Command-line bridges keep no restart action in phase 1.
+
+- **No service of our own.** The bridge installs no launchd, systemd or Windows service. The only template is the
+  headless-VM doc's hand-written systemd unit (`docs/SETUP_HEADLESS_VM.md:149-151`, `Restart=always`); macOS and
+  Windows users write their own.
+- **Detection is partial.**
+  - systemd sets `INVOCATION_ID` (and `NOTIFY_SOCKET` only for `Type=notify`), which reliably says "under systemd".
+  - launchd sets `XPC_SERVICE_NAME`, but Terminal shells inherit a value too, so it can't tell a LaunchAgent from a
+    terminal run.
+  - A Windows service has no signal we use.
+- **Restart-on-exit depends on config we can't read reliably.** Exiting cleanly only brings the bridge back under
+  systemd `Restart=always`, not the default `Restart=no` or `on-failure`. Under launchd it needs `KeepAlive` true, not
+  `KeepAlive {SuccessfulExit=false}`.
+  - On Linux the unit's policy could be read (`systemctl show -p Restart` for the unit named in `/proc/self/cgroup`).
+  - macOS offers no equivalent for an arbitrary user plist.
+  - A wrong guess exits the bridge and leaves the computer unreachable from the phone. That is the one failure the
+    phone can't recover from.
+- **Running sessions.** An exit stops every running session, as the Desktop restart does, so it would need the same
+  confirm sheet with the running count.
+- **Later phase.** A Linux-only "Restart to update", shown only when systemd reports `Restart=always`, is feasible and
+  small. It is listed under later phases; it needs the user's go-ahead because it is Linux-only.
 
 ## Plan review
 
