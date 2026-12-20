@@ -44,12 +44,13 @@ class HostRestartService({
   late bool _wasConnected = _connectionService.currentStatus is ConnectionConnected;
   Timer? _timer;
 
-  /// Bumped when the computer changes, so a request answered afterwards
-  /// starts nothing.
-  int _targets = 0;
+  /// Bumped whenever a restart attempt is cleared (a switch, a disconnect, an
+  /// end), so a request answered afterwards starts nothing.
+  int _attempts = 0;
 
-  /// Each version read's number; only the latest one decides.
-  int _reads = 0;
+  /// Bumped whenever the connection a version read started on ends, and on
+  /// every new read, so only a read on the current connection decides.
+  int _connections = 0;
 
   this {
     _statuses = _connectionService.status.listen(_onStatus);
@@ -61,11 +62,11 @@ class HostRestartService({
   /// Asks the connected bridge to restart into its installed [version].
   Future<HostRestartResult> request({required String version}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final target = _targets;
+    final attempt = _attempts;
     final result = await _repository.requestRestart();
     switch (result) {
       case HostRestartResult.accepted:
-        if (bridgeId == null || target != _targets || _restart.isClosed) break;
+        if (bridgeId == null || attempt != _attempts || _restart.isClosed) break;
         _start(bridgeId: bridgeId, version: version);
       case HostRestartResult.unavailable || HostRestartResult.failed:
         break;
@@ -93,7 +94,8 @@ class HostRestartService({
     final targetChanged = _targetChange.changed(status: status);
     final wasConnected = _wasConnected;
     _wasConnected = status is ConnectionConnected;
-    if (targetChanged) _targets++;
+    // A read in flight belongs to the connection that just ended.
+    if (status is! ConnectionConnected) _connections++;
     if (targetChanged || status is ConnectionDisconnected) {
       _end();
       return;
@@ -113,10 +115,8 @@ class HostRestartService({
   /// Moves a running restart to [stage]; false when none runs.
   bool _advance({required HostRestartStage stage}) {
     if (_restart.value case HostRestartRunning(:final bridgeId, :final version)) {
-      // The bridge went: the restart is under way, and a read from before
-      // this change no longer speaks for it.
+      // The bridge went: the restart is under way.
       _timer?.cancel();
-      _reads++;
       _restart.add(HostRestart.running(bridgeId: bridgeId, version: version, stage: stage));
       return true;
     }
@@ -125,9 +125,9 @@ class HostRestartService({
 
   /// Reads the version the bridge came back on and settles the restart.
   Future<void> _confirm() async {
-    final read = ++_reads;
+    final connection = ++_connections;
     final result = await _repository.loadRunningVersion();
-    if (read != _reads || _restart.isClosed) return;
+    if (connection != _connections || _restart.isClosed) return;
     final restart = _restart.value;
     if (restart is! HostRestartRunning) return;
     switch (result) {
@@ -155,7 +155,8 @@ class HostRestartService({
   void _end() {
     _timer?.cancel();
     _timer = null;
-    _reads++;
+    _attempts++;
+    _connections++;
     if (_restart.value != null) _restart.add(null);
   }
 
