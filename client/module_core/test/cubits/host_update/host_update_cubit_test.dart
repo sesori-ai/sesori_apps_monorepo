@@ -317,9 +317,11 @@ void main() {
         const BridgeRestart(bridgeId: "bridge", app: RestartingApp.bridge, slow: false),
       );
 
-      statuses.add(ConnectionStatus.bridgeOffline(
-          config: const ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
-        ));
+      statuses.add(
+        const ConnectionStatus.bridgeOffline(
+          config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
+        ),
+      );
       await pumpEventQueue();
       expect(restartService.restart.value, isNotNull);
 

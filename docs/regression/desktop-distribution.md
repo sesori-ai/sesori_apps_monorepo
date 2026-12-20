@@ -60,8 +60,17 @@ locks the controls (bridge turning on or off, sign-out, launch at login change, 
 greys out, and a tap shows the reason in its tooltip instead of restarting. The Settings row
 answers a locked tap the same way, with the same reason. The button is absent while no update
 is ready, on DEB/RPM until a new bundle is installed, and on development builds.
+After the click the button shows a spinner (a still one with reduced motion) and "Stopping 2
+agents…" (live count; "Restarting…" with none running), and page toolbars follow its new width.
+The Settings row says the same, with "They continue after the restart. Then Sesori installs
+<version> and reopens." Another click on either answers "Already restarting. Sesori reopens on
+its own." in the tooltip. After the relaunch into the update, the connection pill says "Updated
+to Sesori <version> · Starting the bridge…" with a spinner until the app connects or the start
+ends, then "Updated to Sesori <version>" for 5 seconds. A bridge left off shows only the latter.
+A connection problem keeps the pill for itself.
 Failure signals: the button never appears once Settings offers the restart, a page title slides
-under it, a locked tap on either does nothing visible, or a tap restarts without the update.
+under it, a locked tap on either does nothing visible, a tap restarts without the update, or
+the relaunched window never says it was updated or keeps saying the bridge is starting.
 
 A phone connected to this computer's bridge can also restart into a ready update (see
 `bridge-installation-and-updates.md`). That request runs the same restart to update as the

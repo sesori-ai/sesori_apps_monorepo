@@ -258,6 +258,8 @@ import 'package:sesori_dart_core/src/services/attribution_service.dart'
     as _i492;
 import 'package:sesori_dart_core/src/services/bridge_key_directory_service.dart'
     as _i82;
+import 'package:sesori_dart_core/src/services/bridge_restart_service.dart'
+    as _i1030;
 import 'package:sesori_dart_core/src/services/bridge_settings_service.dart'
     as _i1033;
 import 'package:sesori_dart_core/src/services/catalog_rescan_service.dart'
@@ -371,6 +373,10 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i556.PageDraftRepository>(
       () => _i556.PageDraftRepository(),
+    );
+    gh.lazySingleton<_i1030.BridgeRestartService>(
+      () => _i1030.BridgeRestartService(),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i293.ComposerImageDownscaleBuilder>(
       () => const _i293.ComposerImageDownscaleBuilder(),

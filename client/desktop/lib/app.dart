@@ -24,6 +24,9 @@ import "core/widgets/desktop_window_drag_area.dart";
 /// recompose every desktop destination.
 class const SesoriDesktopApp({
   required final bool hiddenLaunch,
+
+  /// Whether this launch is the relaunch into an installed update.
+  required final bool afterUpdate,
   required final AppearanceMode initialAppearance,
   required final ChatInputMode initialChatInputMode,
   required final DesktopTextSize initialTextSize,
@@ -68,7 +71,7 @@ class const SesoriDesktopApp({
         // A mouse drives this shell: shared widgets draw their pointer presentation.
         child: PregoInteractionScope(
           mode: PregoInteractionMode.pointer,
-          child: _DesktopAppShell(hiddenLaunch: hiddenLaunch),
+          child: _DesktopAppShell(hiddenLaunch: hiddenLaunch, afterUpdate: afterUpdate),
         ),
       ),
     );
@@ -77,7 +80,8 @@ class const SesoriDesktopApp({
 
 /// Owns eager desktop supervision and relay-client effects beneath the
 /// preference providers and above all routed destinations.
-class const _DesktopAppShell({required final bool hiddenLaunch}) extends StatelessWidget {
+class const _DesktopAppShell({required final bool hiddenLaunch, required final bool afterUpdate})
+    extends StatelessWidget {
   static const String _appTitle = "Sesori";
 
   @override
@@ -95,6 +99,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           create: (_) => ConnectionOverlayCubit(
             getIt<ConnectionService>(),
             getIt<RegisteredBridgesService>(),
+            bridgeRestartService: getIt<BridgeRestartService>(),
           ),
         ),
         // App-wide so every "how to update" action opens the steps for the
@@ -110,6 +115,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             sseEventTracker: getIt<SseEventTracker>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+            bridgeRestartService: getIt<BridgeRestartService>(),
           ),
         ),
         BlocProvider<HostUpdateCubit>(
@@ -117,6 +123,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             connectionService: getIt<ConnectionService>(),
             repository: getIt<HostUpdateRepository>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            bridgeRestartService: getIt<BridgeRestartService>(),
           ),
         ),
         BlocProvider<SseToastCubit>(
@@ -159,6 +166,16 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             );
             return cubit;
           },
+        ),
+        // Created with the app, so it sees the bridge's first start.
+        BlocProvider<DesktopUpdatedNoticeCubit>(
+          lazy: false,
+          create: (_) => DesktopUpdatedNoticeCubit(
+            afterUpdate: afterUpdate,
+            updateService: getIt(),
+            processService: getIt(),
+            connectionService: getIt(),
+          ),
         ),
         // Created with the app, so the launch it opens with counts as loading.
         BlocProvider<LocalBridgeStartupCubit>(

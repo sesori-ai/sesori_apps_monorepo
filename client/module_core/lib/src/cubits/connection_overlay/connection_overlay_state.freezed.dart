@@ -243,4 +243,76 @@ String toString() {
 
 
 
+/// @nodoc
+
+
+class ConnectionOverlayBridgeRestarting implements ConnectionOverlayState {
+  const ConnectionOverlayBridgeRestarting({required this.computerName, required this.app, required this.slow});
+  
+
+ final  String computerName;
+ final  RestartingApp app;
+ final  bool slow;
+
+/// Create a copy of ConnectionOverlayState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ConnectionOverlayBridgeRestartingCopyWith<ConnectionOverlayBridgeRestarting> get copyWith => _$ConnectionOverlayBridgeRestartingCopyWithImpl<ConnectionOverlayBridgeRestarting>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionOverlayBridgeRestarting&&(identical(other.computerName, computerName) || other.computerName == computerName)&&(identical(other.app, app) || other.app == app)&&(identical(other.slow, slow) || other.slow == slow));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,computerName,app,slow);
+}
+
+@override
+String toString() {
+    return 'ConnectionOverlayState.bridgeRestarting(computerName: $computerName, app: $app, slow: $slow)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ConnectionOverlayBridgeRestartingCopyWith<$Res> implements $ConnectionOverlayStateCopyWith<$Res> {
+  factory $ConnectionOverlayBridgeRestartingCopyWith(ConnectionOverlayBridgeRestarting value, $Res Function(ConnectionOverlayBridgeRestarting) _then) = _$ConnectionOverlayBridgeRestartingCopyWithImpl;
+@useResult
+$Res call({
+ String computerName, RestartingApp app, bool slow
+});
+
+
+
+
+}
+/// @nodoc
+class _$ConnectionOverlayBridgeRestartingCopyWithImpl<$Res>
+    implements $ConnectionOverlayBridgeRestartingCopyWith<$Res> {
+  _$ConnectionOverlayBridgeRestartingCopyWithImpl(this._self, this._then);
+
+  final ConnectionOverlayBridgeRestarting _self;
+  final $Res Function(ConnectionOverlayBridgeRestarting) _then;
+
+/// Create a copy of ConnectionOverlayState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? computerName = null,Object? app = null,Object? slow = null,}) {
+  return _then(ConnectionOverlayBridgeRestarting(
+computerName: null == computerName ? _self.computerName : computerName // ignore: cast_nullable_to_non_nullable
+as String,app: null == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
+as RestartingApp,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
 // dart format on

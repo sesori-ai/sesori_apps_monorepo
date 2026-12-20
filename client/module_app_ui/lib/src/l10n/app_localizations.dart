@@ -472,6 +472,36 @@ abstract class AppLocalizations {
   /// **'Sesori is already quitting.'**
   String get desktopUpdatesRestartLockedQuitting;
 
+  /// Answers another click on Restart to update while the app already restarts into the update.
+  ///
+  /// In en, this message translates to:
+  /// **'Already restarting. Sesori reopens on its own.'**
+  String get desktopUpdatesRestartLockedRestarting;
+
+  /// Restart to update's label after the click, while Sesori stops this computer's running agents before it quits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Restarting…} =1{Stopping 1 agent…} other{Stopping {count} agents…}}'**
+  String desktopUpdatesRestartStopping(int count);
+
+  /// Under the Settings row's stopping label after Restart to update was clicked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Sesori closes and reopens with version {version}.} =1{It continues after the restart. Then Sesori installs {version} and reopens.} other{They continue after the restart. Then Sesori installs {version} and reopens.}}'**
+  String desktopUpdatesRestartStoppingDescription(int count, String version);
+
+  /// Shown after Sesori relaunched into an update, until this computer's bridge connects.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to Sesori {version} · Starting the bridge…'**
+  String desktopUpdatedStartingBridge(String version);
+
+  /// Shown for a moment after Sesori relaunched into an update and the bridge connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to Sesori {version}'**
+  String desktopUpdated(String version);
+
   /// Settings owned by the connected bridge, which may be on another computer.
   ///
   /// In en, this message translates to:
@@ -1156,6 +1186,30 @@ abstract class AppLocalizations {
   /// **'Bridge disconnected'**
   String get bridgeDisconnectedTitle;
 
+  /// Connection banner while a computer restarts into an update this app asked for, instead of Bridge disconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'{computerName} is restarting to update'**
+  String connectionRestartingTitle(String computerName);
+
+  /// Connection banner when a restart into an update has not come back within a minute.
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking longer than usual'**
+  String get connectionRestartSlowTitle;
+
+  /// Under This is taking longer than usual, for a Sesori Desktop restart.
+  ///
+  /// In en, this message translates to:
+  /// **'If Sesori Desktop doesn\'t come back, open it on {computerName}.'**
+  String connectionRestartSlowDesktop(String computerName);
+
+  /// Under This is taking longer than usual, for a command-line bridge restart that its service manager brings back.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bridge doesn\'t come back, check it on {computerName}.'**
+  String connectionRestartSlowBridge(String computerName);
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
@@ -1216,11 +1270,29 @@ abstract class AppLocalizations {
   /// **'Restarts after 15 quiet minutes'**
   String get settingsDesktopRestartScheduled;
 
-  /// Subtitle of the restart-to-update row after the computer accepted a restart now.
+  /// Subtitle of the restart-to-update row after the computer accepted a restart now, while Sesori Desktop stops its running agents; counts down live.
   ///
   /// In en, this message translates to:
-  /// **'Restarting Sesori Desktop…'**
-  String get settingsDesktopRestartRestarting;
+  /// **'{count, plural, =0{Restarting Sesori Desktop…} =1{Stopping 1 agent…} other{Stopping {count} agents…}}'**
+  String settingsDesktopRestartStopping(int count);
+
+  /// Subtitle of the restart-to-update row while the computer's Sesori Desktop is offline, installing the update and relaunching.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {version} and restarting…'**
+  String settingsDesktopRestartInstalling(String version);
+
+  /// Subtitle of the restart-to-update row once the computer is back, until its new version reports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get settingsDesktopRestartReconnecting;
+
+  /// Subtitle of the restart-to-update row for a moment after the computer came back on the update.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to {version}'**
+  String settingsDesktopRestartUpdated(String version);
 
   /// Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle.
   ///

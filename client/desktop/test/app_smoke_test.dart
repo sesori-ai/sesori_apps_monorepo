@@ -71,6 +71,7 @@ void main() {
     await tester.pumpWidget(
       const SesoriDesktopApp(
         hiddenLaunch: false,
+        afterUpdate: false,
         initialAppearance: AppearanceMode.dark,
         initialChatInputMode: ChatInputMode.voiceFirst,
         initialTextSize: DesktopTextSize.standard,

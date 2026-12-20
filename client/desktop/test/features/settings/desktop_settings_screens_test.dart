@@ -555,7 +555,7 @@ void main() {
     (1, "Stopping 1 agent…", "It continues after the restart. Then Sesori installs 2.0.1 and reopens."),
     (0, "Restarting…", "Sesori closes and reopens with version 2.0.1."),
   ]) {
-    testWidgets("after the click with $agents agents the row reads \"$title\"; another click says why", (
+    testWidgets("after the click with $agents agents the row reads $title; another click says why", (
       tester,
     ) async {
       updateStates.add(const DesktopUpdateReady(version: "2.0.1", internalBuildNumber: null));

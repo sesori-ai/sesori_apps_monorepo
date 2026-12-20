@@ -1,5 +1,6 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateVersion;
 
 import "../api/desktop_relaunch_api.dart";
 import "../api/desktop_update_feed_api.dart";
@@ -43,6 +44,16 @@ class DesktopUpdateRepository._create({
     compiledIdentity: _bundleSource.compiledIdentity,
     isAppImage: _bundleSource.isAppImage,
   );
+
+  /// The version this process runs, as an update to it would be named; null
+  /// for a source build.
+  DesktopUpdateVersion? runningVersion() => switch (_bundleSource.compiledIdentity) {
+    final DesktopBundleIdentity identity => DesktopUpdateVersion(
+      version: identity.version,
+      internalBuildNumber: _bundleSource.channel == DesktopReleaseChannel.internal ? identity.buildNumber : null,
+    ),
+    null => null,
+  };
 
   /// The state before any check has run.
   DesktopUpdateState initialState() => switch (installKind) {

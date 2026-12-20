@@ -10,4 +10,5 @@ String? desktopRestartLockedReason({required AppLocalizations loc, required Brid
       BridgeControlActivity.signingOut => loc.desktopUpdatesRestartLockedSigningOut,
       BridgeControlActivity.configuringLaunchAtLogin => loc.desktopUpdatesRestartLockedLaunchAtLogin,
       BridgeControlActivity.quitting => loc.desktopUpdatesRestartLockedQuitting,
+      BridgeControlActivity.restartingToUpdate => loc.desktopUpdatesRestartLockedRestarting,
     };

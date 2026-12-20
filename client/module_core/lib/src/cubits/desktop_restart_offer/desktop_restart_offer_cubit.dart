@@ -13,6 +13,8 @@ import "../../logging/logging.dart";
 import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/desktop_update_offer_result.dart";
+import "../../services/bridge_restart_service.dart";
+import "../../services/models/bridge_restart.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -25,13 +27,22 @@ import "desktop_restart_offer_state.dart";
 /// bridge and command-line bridges never do. The offer stays put while the
 /// connection drops and comes back for the same computer, and goes on a switch
 /// to another computer or a disconnect.
+///
+/// A restart now from here walks [DesktopRestartStage]s as the connection
+/// shows them, and ends in [DesktopRestartOfferState.updated] once the bridge
+/// no longer offers that update. [BridgeRestartService] holds it meanwhile, so
+/// the connection banner reads the drop as a restart.
 class DesktopRestartOfferCubit({
   required final ConnectionService _connectionService,
   required final DesktopUpdateOfferRepository _repository,
   required final SseEventTracker _sseEventTracker,
   required final ActiveBridgeLocality _activeBridgeLocality,
   required final ProductAnalyticsService _productAnalyticsService,
+  required final BridgeRestartService _bridgeRestartService,
 }) extends Cubit<DesktopRestartOfferState> {
+  /// How long "Updated to …" stays before the row goes.
+  static const Duration updatedHold = Duration(seconds: 10);
+
   late final StreamSubscription<ConnectionStatus> _statuses;
   late final StreamSubscription<SseEvent> _events;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activity;
@@ -48,8 +59,10 @@ class DesktopRestartOfferCubit({
   bool _wasConnected = false;
   bool _busy = false;
 
-  /// After an accepted restart now, until the connection changes.
-  bool _restarting = false;
+  /// A restart now from here, from its acceptance until a moment after it
+  /// came back; none otherwise.
+  _Restart? _restart;
+  Timer? _updatedTimer;
 
   /// Bumped when the computer, or whether it offers a restart, changes, so a
   /// request answered afterwards leaves the state alone.
@@ -68,7 +81,7 @@ class DesktopRestartOfferCubit({
   Future<DesktopRestartRequestOutcome> restart({required DesktopRestartTiming timing}) => _request(
     send: () => _repository.requestRestart(timing: timing),
     onAccepted: () {
-      if (timing == DesktopRestartTiming.now) _restarting = true;
+      if (timing == DesktopRestartTiming.now) _startRestart();
       _logRequested(timing: timing);
     },
   );
@@ -111,6 +124,25 @@ class DesktopRestartOfferCubit({
     DesktopUpdateOfferUnsupported() || DesktopUpdateOfferFailure() => DesktopRestartRequestOutcome.failed,
   };
 
+  void _startRestart() {
+    final bridgeId = _connectionService.currentStatus.targetBridgeId;
+    final update = switch (_offer) {
+      DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update) => update,
+      DesktopUpdateOfferNone() => null,
+    };
+    if (bridgeId == null || update == null) return;
+    _restart = _Restarting(bridgeId: bridgeId, update: update, stage: _Stage.stopping);
+    _bridgeRestartService.markStarted(bridgeId: bridgeId, app: RestartingApp.sesoriDesktop);
+  }
+
+  /// Moves a restart from here to [stage]; nothing when none runs.
+  void _advance({required _Stage stage}) {
+    if (_restart case _Restarting(:final bridgeId, :final update)) {
+      _restart = _Restarting(bridgeId: bridgeId, update: update, stage: stage);
+      _emitState();
+    }
+  }
+
   void _onStatus(ConnectionStatus status) {
     if (isClosed) return;
     final targetChanged = _targetChange.changed(status: status);
@@ -130,18 +162,26 @@ class DesktopRestartOfferCubit({
         }
         if (targetChanged) _reset();
         // A reconnect loads again: the offer may have moved meanwhile, and a
-        // restart now ends here.
+        // restart now waits for it to learn whether the update arrived.
         if (!_offersRestart || !wasConnected) {
           _offersRestart = true;
+          if (!wasConnected) _advance(stage: _Stage.reconnecting);
           unawaited(_load());
         }
-      case ConnectionReconnecting() || ConnectionLost() || ConnectionBridgeOffline():
+      // A reset on a switch leaves no restart to advance.
+      case ConnectionBridgeOffline():
+        if (targetChanged) _reset();
+        _advance(stage: _Stage.installing);
+      case ConnectionReconnecting():
+        if (targetChanged) _reset();
+        _advance(stage: _Stage.reconnecting);
+      case ConnectionLost():
         if (targetChanged) _reset();
     }
   }
 
   void _onEvent(SseEvent event) {
-    if (isClosed || !_offersRestart || _restarting) return;
+    if (isClosed || !_offersRestart || _restart is _Restarting) return;
     if (event.data case SesoriDesktopUpdateChanged(:final offer)) {
       _offer = offer;
       _emitState();
@@ -155,17 +195,32 @@ class DesktopRestartOfferCubit({
     switch (result) {
       case DesktopUpdateOfferLoaded(:final offer):
         _offer = offer;
-        _restarting = false;
       case DesktopUpdateOfferUnsupported() || DesktopUpdateNotReady():
         _offer = const DesktopUpdateOffer.none();
-        _restarting = false;
       case DesktopUpdateOfferFailure(:final error):
         // What is shown stays until the next reconnect or offer event.
         logw("Failed to load the Desktop update offer", error);
         return;
     }
+    if (_restart case _Restarting(:final bridgeId, :final update)) {
+      _bridgeRestartService.markEnded(bridgeId: bridgeId);
+      // Still offering the same update, Desktop came back without it.
+      _restart = _offers(update: update) ? null : _Updated(update: update);
+      if (_restart is _Updated) {
+        _updatedTimer = Timer(updatedHold, () {
+          _restart = null;
+          _emitState();
+        });
+      }
+    }
     _emitState();
   }
+
+  bool _offers({required DesktopUpdateVersion update}) => switch (_offer) {
+    DesktopUpdateOfferReady(update: final offered) ||
+    DesktopUpdateOfferRestartWhenIdle(update: final offered) => offered == update,
+    DesktopUpdateOfferNone() => false,
+  };
 
   void _reset() {
     _targets++;
@@ -173,26 +228,37 @@ class DesktopRestartOfferCubit({
     _offer = const DesktopUpdateOffer.none();
     _offersRestart = false;
     _busy = false;
-    _restarting = false;
+    if (_restart case _Restarting(:final bridgeId)) _bridgeRestartService.markEnded(bridgeId: bridgeId);
+    _restart = null;
+    _updatedTimer?.cancel();
     _emitState();
   }
 
   void _emitState() {
     if (isClosed) return;
-    emit(switch (_offer) {
-      DesktopUpdateOfferNone() => const DesktopRestartOfferState.hidden(),
-      DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update) when _restarting =>
-        DesktopRestartOfferState.restarting(update: update),
-      DesktopUpdateOfferReady(:final update) => DesktopRestartOfferState.ready(
+    emit(switch (_restart) {
+      _Restarting(:final update, :final stage) => DesktopRestartOfferState.restarting(
         update: update,
-        runningSessionCount: _runningSessionCount,
-        busy: _busy,
+        stage: switch (stage) {
+          _Stage.stopping => DesktopRestartStage.stopping(runningSessionCount: _runningSessionCount),
+          _Stage.installing => const DesktopRestartStage.installing(),
+          _Stage.reconnecting => const DesktopRestartStage.reconnecting(),
+        },
       ),
-      DesktopUpdateOfferRestartWhenIdle(:final update) => DesktopRestartOfferState.scheduled(
-        update: update,
-        runningSessionCount: _runningSessionCount,
-        busy: _busy,
-      ),
+      _Updated(:final update) => DesktopRestartOfferState.updated(update: update),
+      null => switch (_offer) {
+        DesktopUpdateOfferNone() => const DesktopRestartOfferState.hidden(),
+        DesktopUpdateOfferReady(:final update) => DesktopRestartOfferState.ready(
+          update: update,
+          runningSessionCount: _runningSessionCount,
+          busy: _busy,
+        ),
+        DesktopUpdateOfferRestartWhenIdle(:final update) => DesktopRestartOfferState.scheduled(
+          update: update,
+          runningSessionCount: _runningSessionCount,
+          busy: _busy,
+        ),
+      },
     });
   }
 
@@ -221,9 +287,29 @@ class DesktopRestartOfferCubit({
 
   @override
   Future<void> close() async {
+    _updatedTimer?.cancel();
     await _statuses.cancel();
     await _events.cancel();
     await _activity.cancel();
     await super.close();
   }
+}
+
+/// A restart now from here.
+sealed class const _Restart();
+
+/// [bridgeId] accepted a restart into [update], which the app sees at [stage].
+final class const _Restarting({
+  required final String bridgeId,
+  required final DesktopUpdateVersion update,
+  required final _Stage stage,
+}) extends _Restart;
+
+/// Desktop came back on [update].
+final class const _Updated({required final DesktopUpdateVersion update}) extends _Restart;
+
+enum _Stage() {
+  stopping,
+  installing,
+  reconnecting,
 }

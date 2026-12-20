@@ -27,6 +27,10 @@ class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements
 
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 
+class _MockDesktopUpdatedNoticeCubit()
+    extends MockCubit<DesktopUpdatedNoticeState>
+    implements DesktopUpdatedNoticeCubit;
+
 /// The shell's record of what covers the page's trailing edge.
 RepositoryProvider<DesktopTrailingPanelCover> _panelCover() =>
     RepositoryProvider(create: (_) => DesktopTrailingPanelCover(), dispose: (cover) => cover.dispose());
@@ -516,6 +520,12 @@ void main() {
         const Stream<LocalBridgeStartupState>.empty(),
         initialState: LocalBridgeStartupState.settled,
       );
+      final updatedNotice = _MockDesktopUpdatedNoticeCubit();
+      whenListen(
+        updatedNotice,
+        const Stream<DesktopUpdatedNoticeState>.empty(),
+        initialState: const DesktopUpdatedNoticeState.hidden(),
+      );
       Widget page({required Key? key}) => _composerScope(
         imageClipboard: _MockImageClipboard.new,
         child: DesktopSessionDetailView(
@@ -583,6 +593,7 @@ void main() {
             BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
             BlocProvider<BridgeControlCubit>.value(value: bridge),
             BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
+            BlocProvider<DesktopUpdatedNoticeCubit>.value(value: updatedNotice),
             _panelCover(),
           ],
           // The desktop is a pointer surface: its menus draw shortcut labels.

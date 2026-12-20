@@ -242,8 +242,12 @@ void main() {
       await tester.pump();
     }
 
-    for (final (count, label) in [(2, "Stopping 2 agents…"), (1, "Stopping 1 agent…"), (0, "Restarting Sesori Desktop…")]) {
-      testWidgets("stopping $count reads \"$label\"", (tester) async {
+    for (final (count, label) in [
+      (2, "Stopping 2 agents…"),
+      (1, "Stopping 1 agent…"),
+      (0, "Restarting Sesori Desktop…"),
+    ]) {
+      testWidgets("stopping $count reads $label", (tester) async {
         await pumpStage(
           tester,
           DesktopRestartOfferState.restarting(

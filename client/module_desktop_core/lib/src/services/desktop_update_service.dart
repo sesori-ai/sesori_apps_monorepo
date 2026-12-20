@@ -3,7 +3,7 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult;
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult, DesktopUpdateVersion;
 
 import "../foundation/desktop_automatic_updates.dart";
 import "../foundation/models/desktop_install_kind.dart";
@@ -40,6 +40,9 @@ class DesktopUpdateService._create({
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
 
   DesktopInstallKind get installKind => _updateRepository.installKind;
+
+  /// The version this process runs; null for a source build.
+  DesktopUpdateVersion? get runningVersion => _updateRepository.runningVersion();
 
   ValueStream<DesktopUpdateState> get states => _states.stream;
 

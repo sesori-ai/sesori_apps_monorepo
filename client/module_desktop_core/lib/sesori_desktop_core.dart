@@ -27,6 +27,8 @@ export "src/cubits/desktop_attention_preference/desktop_attention_preference_cub
 export "src/cubits/desktop_side_panel/desktop_side_panel_cubit.dart";
 export "src/cubits/desktop_text_size/desktop_text_size_cubit.dart";
 export "src/cubits/desktop_update/desktop_update_cubit.dart";
+export "src/cubits/desktop_updated_notice/desktop_updated_notice_cubit.dart";
+export "src/cubits/desktop_updated_notice/desktop_updated_notice_state.dart";
 export "src/cubits/file_access/file_access_cubit.dart";
 export "src/cubits/file_access/file_access_state.dart";
 export "src/cubits/last_sign_in_provider/last_sign_in_provider_cubit.dart";

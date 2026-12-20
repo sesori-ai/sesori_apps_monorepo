@@ -454,6 +454,7 @@ class const _SesoriAppShell() extends StatelessWidget {
             create: (_) => ConnectionOverlayCubit(
               getIt<ConnectionService>(),
               getIt<RegisteredBridgesService>(),
+              bridgeRestartService: getIt<BridgeRestartService>(),
             ),
             child: BlocProvider(
               create: (_) => SseToastCubit(
@@ -478,6 +479,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         sseEventTracker: getIt<SseEventTracker>(),
                         activeBridgeLocality: getIt<ActiveBridgeLocality>(),
                         productAnalyticsService: getIt<ProductAnalyticsService>(),
+                        bridgeRestartService: getIt<BridgeRestartService>(),
                       ),
                     ),
                     BlocProvider(
@@ -485,6 +487,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         connectionService: getIt<ConnectionService>(),
                         repository: getIt<HostUpdateRepository>(),
                         activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                        bridgeRestartService: getIt<BridgeRestartService>(),
                       ),
                     ),
                     BlocProvider(

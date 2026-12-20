@@ -241,10 +241,11 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
 
 
 class DesktopRestartOfferRestarting implements DesktopRestartOfferState {
-  const DesktopRestartOfferRestarting({required this.update});
+  const DesktopRestartOfferRestarting({required this.update, required this.stage});
   
 
  final  DesktopUpdateVersion update;
+ final  DesktopRestartStage stage;
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
@@ -256,18 +257,18 @@ $DesktopRestartOfferRestartingCopyWith<DesktopRestartOfferRestarting> get copyWi
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferRestarting&&(identical(other.update, update) || other.update == update));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferRestarting&&(identical(other.update, update) || other.update == update)&&(identical(other.stage, stage) || other.stage == stage));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,update);
+    return Object.hash(runtimeType,update,stage);
 }
 
 @override
 String toString() {
-    return 'DesktopRestartOfferState.restarting(update: $update)';
+    return 'DesktopRestartOfferState.restarting(update: $update, stage: $stage)';
 }
 
 
@@ -278,11 +279,11 @@ abstract mixin class $DesktopRestartOfferRestartingCopyWith<$Res> implements $De
   factory $DesktopRestartOfferRestartingCopyWith(DesktopRestartOfferRestarting value, $Res Function(DesktopRestartOfferRestarting) _then) = _$DesktopRestartOfferRestartingCopyWithImpl;
 @useResult
 $Res call({
- DesktopUpdateVersion update
+ DesktopUpdateVersion update, DesktopRestartStage stage
 });
 
 
-$DesktopUpdateVersionCopyWith<$Res> get update;
+$DesktopUpdateVersionCopyWith<$Res> get update;$DesktopRestartStageCopyWith<$Res> get stage;
 
 }
 /// @nodoc
@@ -295,8 +296,95 @@ class _$DesktopRestartOfferRestartingCopyWithImpl<$Res>
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? update = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? stage = null,}) {
   return _then(DesktopRestartOfferRestarting(
+update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateVersion,stage: null == stage ? _self.stage : stage // ignore: cast_nullable_to_non_nullable
+as DesktopRestartStage,
+  ));
+}
+
+/// Create a copy of DesktopRestartOfferState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopUpdateVersionCopyWith<$Res> get update {
+  
+  return $DesktopUpdateVersionCopyWith<$Res>(_self.update, (value) {
+    return _then(_self.copyWith(update: value));
+  });
+}/// Create a copy of DesktopRestartOfferState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopRestartStageCopyWith<$Res> get stage {
+  
+  return $DesktopRestartStageCopyWith<$Res>(_self.stage, (value) {
+    return _then(_self.copyWith(stage: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class DesktopRestartOfferUpdated implements DesktopRestartOfferState {
+  const DesktopRestartOfferUpdated({required this.update});
+  
+
+ final  DesktopUpdateVersion update;
+
+/// Create a copy of DesktopRestartOfferState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DesktopRestartOfferUpdatedCopyWith<DesktopRestartOfferUpdated> get copyWith => _$DesktopRestartOfferUpdatedCopyWithImpl<DesktopRestartOfferUpdated>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferUpdated&&(identical(other.update, update) || other.update == update));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,update);
+}
+
+@override
+String toString() {
+    return 'DesktopRestartOfferState.updated(update: $update)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DesktopRestartOfferUpdatedCopyWith<$Res> implements $DesktopRestartOfferStateCopyWith<$Res> {
+  factory $DesktopRestartOfferUpdatedCopyWith(DesktopRestartOfferUpdated value, $Res Function(DesktopRestartOfferUpdated) _then) = _$DesktopRestartOfferUpdatedCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateVersion update
+});
+
+
+$DesktopUpdateVersionCopyWith<$Res> get update;
+
+}
+/// @nodoc
+class _$DesktopRestartOfferUpdatedCopyWithImpl<$Res>
+    implements $DesktopRestartOfferUpdatedCopyWith<$Res> {
+  _$DesktopRestartOfferUpdatedCopyWithImpl(this._self, this._then);
+
+  final DesktopRestartOfferUpdated _self;
+  final $Res Function(DesktopRestartOfferUpdated) _then;
+
+/// Create a copy of DesktopRestartOfferState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? update = null,}) {
+  return _then(DesktopRestartOfferUpdated(
 update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
 as DesktopUpdateVersion,
   ));
@@ -313,5 +401,168 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
   });
 }
 }
+
+/// @nodoc
+mixin _$DesktopRestartStage {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartStage);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'DesktopRestartStage()';
+}
+
+
+}
+
+/// @nodoc
+class $DesktopRestartStageCopyWith<$Res>  {
+$DesktopRestartStageCopyWith(DesktopRestartStage _, $Res Function(DesktopRestartStage) __);
+}
+
+
+
+/// @nodoc
+
+
+class DesktopRestartStopping implements DesktopRestartStage {
+  const DesktopRestartStopping({required this.runningSessionCount});
+  
+
+ final  int runningSessionCount;
+
+/// Create a copy of DesktopRestartStage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DesktopRestartStoppingCopyWith<DesktopRestartStopping> get copyWith => _$DesktopRestartStoppingCopyWithImpl<DesktopRestartStopping>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartStopping&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,runningSessionCount);
+}
+
+@override
+String toString() {
+    return 'DesktopRestartStage.stopping(runningSessionCount: $runningSessionCount)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DesktopRestartStoppingCopyWith<$Res> implements $DesktopRestartStageCopyWith<$Res> {
+  factory $DesktopRestartStoppingCopyWith(DesktopRestartStopping value, $Res Function(DesktopRestartStopping) _then) = _$DesktopRestartStoppingCopyWithImpl;
+@useResult
+$Res call({
+ int runningSessionCount
+});
+
+
+
+
+}
+/// @nodoc
+class _$DesktopRestartStoppingCopyWithImpl<$Res>
+    implements $DesktopRestartStoppingCopyWith<$Res> {
+  _$DesktopRestartStoppingCopyWithImpl(this._self, this._then);
+
+  final DesktopRestartStopping _self;
+  final $Res Function(DesktopRestartStopping) _then;
+
+/// Create a copy of DesktopRestartStage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? runningSessionCount = null,}) {
+  return _then(DesktopRestartStopping(
+runningSessionCount: null == runningSessionCount ? _self.runningSessionCount : runningSessionCount // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class DesktopRestartInstalling implements DesktopRestartStage {
+  const DesktopRestartInstalling();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartInstalling);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'DesktopRestartStage.installing()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class DesktopRestartReconnecting implements DesktopRestartStage {
+  const DesktopRestartReconnecting();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartReconnecting);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'DesktopRestartStage.reconnecting()';
+}
+
+
+}
+
+
+
 
 // dart format on

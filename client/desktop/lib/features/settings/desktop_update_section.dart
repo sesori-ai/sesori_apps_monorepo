@@ -200,11 +200,24 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final activity = context.select((BridgeControlCubit control) => control.state.activity);
+    final agents = context.select((BridgeControlCubit control) => control.state.controlStatus.activeSessionCount);
     final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
     final ready = widget.ready;
     final String version = switch (ready.internalBuildNumber) {
       final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
       null => ready.version,
+    };
+    // After the click it says what Sesori is doing until the window goes.
+    final (String title, String subtitle) = switch (activity) {
+      BridgeControlActivity.restartingToUpdate => (
+        loc.desktopUpdatesRestartStopping(agents),
+        loc.desktopUpdatesRestartStoppingDescription(agents, version),
+      ),
+      BridgeControlActivity.idle ||
+      BridgeControlActivity.toggling ||
+      BridgeControlActivity.signingOut ||
+      BridgeControlActivity.configuringLaunchAtLogin ||
+      BridgeControlActivity.quitting => (loc.desktopUpdatesRestart, loc.desktopUpdatesRestartDescription(version)),
     };
     return Tooltip(
       key: _tooltip,
@@ -213,9 +226,10 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
       child: PregoGroupedRow(
         iconDot: null,
         icon: TablerRegular.rotate_clockwise,
-        title: Text(loc.desktopUpdatesRestart),
+        busy: activity == BridgeControlActivity.restartingToUpdate,
+        title: Text(title),
         minHeight: _updateRowMinHeight(context: context),
-        subtitle: Text(loc.desktopUpdatesRestartDescription(version)),
+        subtitle: Text(subtitle),
         onTap: lockedReason == null
             ? () => unawaited(context.read<BridgeControlCubit>().restartToUpdate())
             : () => _tooltip.currentState?.ensureTooltipVisible(),

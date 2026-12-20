@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../services/models/bridge_restart.dart";
 
 part "connection_overlay_state.freezed.dart";
 
@@ -36,4 +37,13 @@ sealed class ConnectionOverlayState with _$ConnectionOverlayState {
   /// The non-blocking bridge-offline banner — shown only when the account has a
   /// registered bridge, so an offline bridge is worth flagging.
   const factory bridgeOffline() = ConnectionOverlayBridgeOffline;
+
+  /// The bridge is offline because [computerName] restarts [app] into an
+  /// update this app asked for: a wait, not a disconnect. [slow] once it has
+  /// taken longer than a restart usually does.
+  const factory bridgeRestarting({
+    required String computerName,
+    required RestartingApp app,
+    required bool slow,
+  }) = ConnectionOverlayBridgeRestarting;
 }

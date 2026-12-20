@@ -764,8 +764,13 @@ void main() {
     );
 
     for (final (agents, label) in [(2, "Stopping 2 agents…"), (1, "Stopping 1 agent…"), (0, "Restarting…")]) {
-      testWidgets("after the click it spins and reads \"$label\", and the page keeps clear of it", (tester) async {
-        await tester.pumpWidget(app(state: restarting(agents: agents), child: shell(child: toolbarPage)));
+      testWidgets("after the click it spins and reads $label, and the page keeps clear of it", (tester) async {
+        await tester.pumpWidget(
+          app(
+            state: restarting(agents: agents),
+            child: shell(child: toolbarPage),
+          ),
+        );
         await tester.pump();
 
         expect(find.descendant(of: restartButton, matching: find.text(label)), findsOneWidget);
@@ -1531,7 +1536,8 @@ class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 
-class _MockDesktopUpdatedNoticeCubit() extends MockCubit<DesktopUpdatedNoticeState>
+class _MockDesktopUpdatedNoticeCubit()
+    extends MockCubit<DesktopUpdatedNoticeState>
     implements DesktopUpdatedNoticeCubit;
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {

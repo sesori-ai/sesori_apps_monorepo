@@ -47,15 +47,31 @@ class const DesktopRestartRow({
         busy,
         () => unawaited(_openSheet(context: context)),
       ),
-      // Desktop is on its way down; the connection's drop ends this.
-      DesktopRestartOfferRestarting() => (loc.settingsDesktopRestartRestarting, null, true, null),
+      // Each stage of the restart names itself; the row has nothing to do
+      // until it is over.
+      DesktopRestartOfferRestarting(:final update, :final stage) => (
+        switch (stage) {
+          DesktopRestartStopping(:final runningSessionCount) => loc.settingsDesktopRestartStopping(runningSessionCount),
+          DesktopRestartInstalling() => loc.settingsDesktopRestartInstalling(_versionLabel(loc: loc, update: update)),
+          DesktopRestartReconnecting() => loc.settingsDesktopRestartReconnecting,
+        },
+        null,
+        true,
+        null,
+      ),
+      DesktopRestartOfferUpdated(:final update) => (
+        loc.settingsDesktopRestartUpdated(_versionLabel(loc: loc, update: update)),
+        null,
+        false,
+        null,
+      ),
       DesktopRestartOfferHidden() => (null, null, false, null),
     };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
     return PregoGroupedRow(
       iconDot: null,
       key: const Key("desktop_restart_setting"),
-      icon: TablerRegular.rotate_clockwise,
+      icon: offer is DesktopRestartOfferUpdated ? TablerRegular.circle_check : TablerRegular.rotate_clockwise,
       busy: busy,
       title: Text(loc.settingsDesktopRestartTitle),
       subtitle: switch (subtitle) {
@@ -164,12 +180,20 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
         true,
         busy,
       ),
-      DesktopRestartOfferRestarting() || DesktopRestartOfferHidden() => (null, 0, false, true),
+      DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => (
+        null,
+        0,
+        false,
+        true,
+      ),
     };
     void choose(_RestartChoice choice) => Navigator.of(context).pop(choice);
     final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
-      listenWhen: (_, next) => next is DesktopRestartOfferHidden || next is DesktopRestartOfferRestarting,
+      listenWhen: (_, next) => switch (next) {
+        DesktopRestartOfferHidden() || DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() => true,
+        DesktopRestartOfferReady() || DesktopRestartOfferScheduled() => false,
+      },
       // A choice already popped the sheet; while it animates out, popping
       // again would close the route underneath.
       listener: (context, _) {
