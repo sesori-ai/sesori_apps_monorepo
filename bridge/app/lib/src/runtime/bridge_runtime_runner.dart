@@ -592,9 +592,12 @@ class const BridgeRuntimeRunner._() {
           !options.isSupervised &&
           managedBlocker == null &&
           await SystemdRestartRepository(
-            api: SystemdUnitApi(processRunner: processRunner),
-            environment: environment,
-            isLinux: io.Platform.isLinux,
+            api: SystemdUnitApi(
+              processRunner: processRunner,
+              environment: environment,
+              isLinux: io.Platform.isLinux,
+              ownPid: io.pid,
+            ),
           ).restartsOnCleanExit();
       final hostUpdateService = HostUpdateService(
         checkService: switch (desktopHostUpdateCheckService) {

@@ -25,47 +25,89 @@ enum SystemdRestartPolicy() {
   };
 }
 
+const String _restart = "Restart";
+const String _remainAfterExit = "RemainAfterExit";
+const String _restartPreventExitStatus = "RestartPreventExitStatus";
+const String _mainPid = "MainPID";
+
 /// Whether systemd brings this bridge back after a clean exit, so a client
 /// can restart it into an installed update. Linux only, and it fails closed:
 /// any doubt answers no.
-class SystemdRestartRepository({
-  required final SystemdUnitApi _api,
-  required final Map<String, String> _environment,
-  required final bool _isLinux,
-}) {
+///
+/// It takes all of these: this process is the unit's main process,
+/// `Restart=always` or `on-success`, exit status 0 isn't in
+/// `RestartPreventExitStatus=`, and `RemainAfterExit=no` (otherwise the unit
+/// stays active after the exit and is never restarted).
+class SystemdRestartRepository({required final SystemdUnitApi _api}) {
   Future<bool> restartsOnCleanExit() async {
-    if (!_isLinux || (_environment["INVOCATION_ID"] == null && _environment["NOTIFY_SOCKET"] == null)) {
+    if (!_api.startedBySystemd) {
       return false;
     }
     try {
       final unit = _serviceUnit(cgroup: await _api.readOwnCgroup());
       if (unit == null) {
-        Log.w("Running under systemd, but no service unit found in this process's cgroup");
+        Log.w("Started by systemd, but no service unit ends this process's cgroup");
         return false;
       }
-      final value = await _api.readRestartSetting(unit: unit.name, userManager: unit.userManager);
-      if (value == null) {
-        Log.w("Couldn't read Restart= for ${unit.name}");
+      final output = await _api.showUnit(
+        unit: unit.name,
+        userManager: unit.userManager,
+        properties: const [_restart, _remainAfterExit, _restartPreventExitStatus, _mainPid],
+      );
+      if (output.exitCode != 0) {
+        Log.w("systemctl show ${unit.name} exited ${output.exitCode}: ${output.stderr.trim()}");
         return false;
       }
-      switch (SystemdRestartPolicy.parse(value: value)) {
-        case SystemdRestartPolicy.always || SystemdRestartPolicy.onSuccess:
-          return true;
-        case SystemdRestartPolicy.no ||
-            SystemdRestartPolicy.onFailure ||
-            SystemdRestartPolicy.onAbnormal ||
-            SystemdRestartPolicy.onWatchdog ||
-            SystemdRestartPolicy.onAbort:
-          return false;
-        case null:
-          Log.e("Unknown systemd Restart= value '$value' for ${unit.name}");
-          return false;
-      }
+      return _restartsOnCleanExit(
+        unit: unit.name,
+        properties: _properties(stdout: output.stdout),
+      );
     } on Object catch (error, stackTrace) {
       Log.w("Couldn't tell whether systemd restarts this bridge", error, stackTrace);
       return false;
     }
   }
+
+  bool _restartsOnCleanExit({required String unit, required Map<String, String> properties}) {
+    final mainPid = int.tryParse(properties[_mainPid] ?? "");
+    if (mainPid != _api.ownPid) {
+      Log.i("This bridge isn't $unit's main process (MainPID ${properties[_mainPid]}), so it won't restart it");
+      return false;
+    }
+    switch (properties[_remainAfterExit]) {
+      case "no":
+        break;
+      case "yes":
+        return false;
+      case final value:
+        Log.e("Unknown systemd RemainAfterExit= value '$value' for $unit");
+        return false;
+    }
+    // Exit codes and signals, separated by spaces; 0 is a clean exit.
+    final prevented = (properties[_restartPreventExitStatus] ?? "").split(" ");
+    if (prevented.contains("0") || prevented.contains("SUCCESS")) {
+      return false;
+    }
+    final value = properties[_restart] ?? "";
+    switch (SystemdRestartPolicy.parse(value: value)) {
+      case SystemdRestartPolicy.always || SystemdRestartPolicy.onSuccess:
+        return true;
+      case SystemdRestartPolicy.no ||
+          SystemdRestartPolicy.onFailure ||
+          SystemdRestartPolicy.onAbnormal ||
+          SystemdRestartPolicy.onWatchdog ||
+          SystemdRestartPolicy.onAbort:
+        return false;
+      case null:
+        Log.e("Unknown systemd Restart= value '$value' for $unit");
+        return false;
+    }
+  }
+
+  static Map<String, String> _properties({required String stdout}) => {
+    for (final line in stdout.split("\n"))
+      if (line.indexOf("=") case final index when index > 0) line.substring(0, index): line.substring(index + 1).trim(),
+  };
 
   /// The `.service` unit that ends the unified (`0::`) cgroup line, and whether a
   /// user manager (`user@UID.service`) runs it.

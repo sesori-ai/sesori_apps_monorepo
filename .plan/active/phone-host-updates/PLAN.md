@@ -496,9 +496,13 @@ reliably on macOS and Windows, so those stay manual. Linux systemd is step 4b (t
     phone can't recover from.
 - **Running sessions.** An exit stops every running session, as the Desktop restart does, so the confirm sheet says so.
 - **Step 4b.** On Linux only, a bridge under systemd (`INVOCATION_ID` or `NOTIFY_SOCKET`) reads its unit from the
-  unified cgroup line, which must end in that `.service`, then `systemctl [--user] show --property=Restart --value`.
-  - Every known `Restart=` value is matched explicitly; only `always` and `on-success` offer the restart.
-  - An unknown value goes to `Log.e`. Any other doubt (no unit, a scope, a sub-cgroup, a failed read) answers no.
+  unified cgroup line, which must end in that `.service`, then one `systemctl [--user] show` of `Restart`,
+  `RemainAfterExit`, `RestartPreventExitStatus` and `MainPID`. All platform reads sit behind `SystemdUnitApi`.
+  - The restart is offered only when `MainPID` is this process, `RemainAfterExit=no`, exit status 0 isn't in
+    `RestartPreventExitStatus`, and `Restart=` is `always` or `on-success`.
+  - Every known `Restart=` and `RemainAfterExit=` value is matched explicitly; an unknown one goes to `Log.e`.
+  - Any other doubt (no unit, a scope, a sub-cgroup, `systemctl` exiting nonzero, which is logged with its exit code
+    and stderr) answers no.
   - `installed` then carries `restartable: true`. The row says "Restart to update", and its sheet's "Restart now"
     calls `POST /host-update/restart`. That answers 202 and exits cleanly with code 0 a second later, so the 202
     leaves first. It answers 409 where the bridge can't restart.
