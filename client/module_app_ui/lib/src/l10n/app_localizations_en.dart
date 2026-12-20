@@ -708,6 +708,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartCancelFailed => 'Couldn\'t cancel the scheduled restart. Try again.';
 
   @override
+  String get settingsHostUpdateTitle => 'Updates';
+
+  @override
+  String get settingsHostUpdateIdle => 'Check for updates';
+
+  @override
+  String get settingsHostUpdateChecking => 'Checking and installing…';
+
+  @override
+  String get settingsHostUpdateUpToDate => 'Up to date';
+
+  @override
+  String settingsHostUpdateInstalled(String version) {
+    return 'Sesori Bridge $version installed · Restart the bridge on that computer to finish';
+  }
+
+  @override
+  String get settingsHostUpdateSystemManaged => 'Updates come through the system\'s software updates';
+
+  @override
+  String get settingsHostUpdateNeedsActionOnComputer =>
+      'Installing this update needs a password on that Mac. Choose Check for updates in Sesori there.';
+
+  @override
+  String get settingsHostUpdateDevelopmentBuild => 'This is a development build, so it doesn\'t update itself';
+
+  @override
+  String get settingsHostUpdateNotManagedInstall =>
+      'This bridge wasn\'t set up by the installer, so it can\'t update itself';
+
+  @override
+  String get settingsHostUpdateNpmPackage =>
+      'This bridge runs straight from its npm package, so it can\'t update itself';
+
+  @override
+  String settingsHostUpdateFailed(String detail) {
+    return 'Couldn\'t update: $detail';
+  }
+
+  @override
+  String get settingsHostUpdateBridgeTooOld => 'Update the bridge to check from here';
+
+  @override
+  String get settingsHostUpdateUnknown => 'Couldn\'t read the update status';
+
+  @override
+  String get settingsHostUpdateBusy => 'Already checking for updates';
+
+  @override
+  String get settingsHostUpdateOffline => 'That computer is offline';
+
+  @override
+  String get settingsHostUpdateCheckFailed => 'Couldn\'t reach that computer. Try again.';
+
+  @override
+  String get settingsHostRestartSheetTitle => 'Restart Sesori Bridge';
+
+  @override
+  String settingsHostRestartSheetIntro(String version, String computerName) {
+    return 'Sesori Bridge $version is installed on $computerName. It starts the next time the bridge restarts. Sessions running on that computer stop when it restarts.';
+  }
+
+  @override
+  String get settingsHostRestartSheetThatComputer => 'that computer';
+
+  @override
+  String get settingsHostRestartSheetTerminal => 'In the bridge\'s terminal, press Ctrl+C, then run:';
+
+  @override
+  String get settingsHostRestartSheetDone => 'Done';
+
+  @override
   String get settingsDesktopRestartUpdateGone => 'This update is no longer ready to install.';
 
   @override

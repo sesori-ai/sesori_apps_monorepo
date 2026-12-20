@@ -27,6 +27,9 @@ final class const ComputerSwitcherState({
   /// names.
   String? get currentId => targetId ?? localId ?? computers.firstOrNull?.id;
 
+  /// The [currentId] computer's name, or null while the list doesn't name it.
+  String? get currentName => computers.where((computer) => computer.id == currentId).firstOrNull?.name;
+
   /// Whether the app works on a computer other than this surface's own. A
   /// missing target counts as this computer.
   bool get viewsAnotherComputer => targetId != null && targetId != localId;

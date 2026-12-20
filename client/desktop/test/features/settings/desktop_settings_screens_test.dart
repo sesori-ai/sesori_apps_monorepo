@@ -399,6 +399,9 @@ void main() {
           BlocProvider<DesktopRestartOfferCubit>(
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
           ),
+          BlocProvider<HostUpdateCubit>(
+            create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
+          ),
           BlocProvider<FileAccessCubit>.value(value: fileAccess),
           BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
           BlocProvider<DesktopTextSizeCubit>.value(value: textSizeCubit),
@@ -470,6 +473,9 @@ void main() {
         BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
         BlocProvider<DesktopRestartOfferCubit>(
           create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+        ),
+        BlocProvider<HostUpdateCubit>(
+          create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
         ),
         BlocProvider(create: (_) => DesktopUpdateCubit(service: desktopUpdateService)),
       ],

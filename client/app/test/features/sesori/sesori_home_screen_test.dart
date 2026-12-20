@@ -34,7 +34,12 @@ import "package:theme_prego/module_prego.dart"
     show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
 
 import "../../helpers/test_helpers.dart"
-    show StubConnectionOverlayCubit, registerDesktopLinkEmailService, testDesktopRestartOfferCubit, testSettingsCubit;
+    show
+        StubConnectionOverlayCubit,
+        registerDesktopLinkEmailService,
+        testDesktopRestartOfferCubit,
+        testHostUpdateCubit,
+        testSettingsCubit;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
@@ -254,6 +259,9 @@ void main() {
         BlocProvider<ComputerSwitcherCubit>.value(value: computers),
         BlocProvider<DesktopRestartOfferCubit>(
           create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+        ),
+        BlocProvider<HostUpdateCubit>(
+          create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
         ),
         BlocProvider<SesoriHomeCubit>.value(value: home),
         BlocProvider<ProfileSwitcherCubit>.value(value: switcher),

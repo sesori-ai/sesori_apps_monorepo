@@ -1,0 +1,243 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/test_helpers.dart";
+
+class _MockHostUpdateRepository() extends Mock implements HostUpdateRepository;
+
+class _Locality({required final String? localId}) implements ActiveBridgeLocality {
+  @override
+  bool isLocalBridge({required String bridgeId}) => bridgeId == localId;
+
+  @override
+  String? get localBridgeId => localId;
+
+  @override
+  Stream<String?> get localBridgeIdStream => const Stream.empty();
+}
+
+class _RecordingSink() implements LogSink {
+  final List<LogRecord> records = [];
+
+  @override
+  void write({required LogRecord record}) => records.add(record);
+
+  @override
+  Future<void> flush() async {}
+}
+
+ConnectionStatus _connected({String bridgeId = "bridge"}) => ConnectionStatus.connected(
+  config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId),
+  health: const HealthResponse(
+    healthy: true,
+    version: "1.0.0",
+    filesystemAccessDegraded: false,
+    bridgeKind: BridgeKind.cli,
+  ),
+);
+
+ConnectionStatus _reconnecting({String bridgeId = "bridge"}) => ConnectionStatus.reconnecting(
+  config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId),
+);
+
+HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false}) =>
+    HostUpdateState.shown(status: status, requesting: requesting);
+
+void main() {
+  setUpAll(registerAllFallbackValues);
+
+  late _MockHostUpdateRepository repository;
+  late MockConnectionService connection;
+  late StreamController<SseEvent> events;
+  late BehaviorSubject<ConnectionStatus> statuses;
+
+  setUp(() {
+    repository = _MockHostUpdateRepository();
+    connection = MockConnectionService();
+    events = StreamController<SseEvent>.broadcast();
+    statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected());
+    when(() => connection.events).thenAnswer((_) => events.stream);
+    when(() => connection.status).thenAnswer((_) => statuses);
+    when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
+    when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+    when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
+    addTearDown(events.close);
+    addTearDown(statuses.close);
+  });
+
+  HostUpdateCubit create({String? localId}) {
+    final cubit = HostUpdateCubit(
+      connectionService: connection,
+      repository: repository,
+      activeBridgeLocality: _Locality(localId: localId),
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
+
+  void push(HostUpdateStatus status) => events.add(SseEvent(data: SesoriSseEvent.hostUpdateChanged(status: status)));
+
+  test("a remote bridge's status shows once loaded", () async {
+    final cubit = create();
+    await pumpEventQueue();
+
+    expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+  });
+
+  test("this surface's own bridge is never followed", () async {
+    final cubit = create(localId: "bridge");
+    await pumpEventQueue();
+    push(const HostUpdateStatus.checking());
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.hidden());
+    verifyNever(() => repository.load());
+  });
+
+  test("a 404 means the bridge is too old", () async {
+    when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoadUnsupported());
+    final cubit = create();
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.bridgeTooOld());
+  });
+
+  test("status events are followed", () async {
+    final cubit = create();
+    await pumpEventQueue();
+    push(const HostUpdateStatus.checking());
+    await pumpEventQueue();
+    expect(cubit.state, _shown(const HostUpdateStatus.checking()));
+
+    push(const HostUpdateStatus.installed(version: "2.0.0"));
+    await pumpEventQueue();
+    expect(cubit.state, _shown(const HostUpdateStatus.installed(version: "2.0.0")));
+  });
+
+  test("the status stays while the connection drops for the same computer", () async {
+    final cubit = create();
+    await pumpEventQueue();
+    push(const HostUpdateStatus.upToDate());
+    await pumpEventQueue();
+
+    statuses.add(_reconnecting());
+    await pumpEventQueue();
+
+    expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+  });
+
+  test("a switch to another computer resets and loads that one", () async {
+    final cubit = create();
+    await pumpEventQueue();
+    push(const HostUpdateStatus.upToDate());
+    await pumpEventQueue();
+    when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoadUnsupported());
+
+    statuses.add(_connected(bridgeId: "other"));
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.bridgeTooOld());
+  });
+
+  test("a disconnect hides the row", () async {
+    final cubit = create();
+    await pumpEventQueue();
+
+    statuses.add(const ConnectionStatus.disconnected());
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.hidden());
+  });
+
+  test("a check is requesting until the POST answers, and never moves the status", () async {
+    final answer = Completer<HostUpdateCheckResult>();
+    when(() => repository.startCheck()).thenAnswer((_) => answer.future);
+    final cubit = create();
+    await pumpEventQueue();
+
+    final outcome = cubit.check();
+    expect(cubit.state, _shown(const HostUpdateStatus.idle(), requesting: true));
+
+    answer.complete(const HostUpdateCheckStarted());
+    expect(await outcome, HostUpdateCheckOutcome.started);
+    expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+  });
+
+  test("status events that arrive before the POST answers win", () async {
+    final answer = Completer<HostUpdateCheckResult>();
+    when(() => repository.startCheck()).thenAnswer((_) => answer.future);
+    final cubit = create();
+    await pumpEventQueue();
+
+    final outcome = cubit.check();
+    push(const HostUpdateStatus.checking());
+    push(const HostUpdateStatus.upToDate());
+    await pumpEventQueue();
+    answer.complete(const HostUpdateCheckStarted());
+    await outcome;
+
+    expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+  });
+
+  test("a failed POST reports failure and keeps the status", () async {
+    when(() => repository.startCheck()).thenAnswer(
+      (_) async => HostUpdateCheckFailure(error: ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
+    );
+    final cubit = create();
+    await pumpEventQueue();
+    push(const HostUpdateStatus.upToDate());
+    await pumpEventQueue();
+
+    expect(await cubit.check(), HostUpdateCheckOutcome.failed);
+    expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+  });
+
+  group("unknown values", () {
+    late _RecordingSink sink;
+
+    setUp(() {
+      sink = _RecordingSink();
+      setLogSink(sink: sink);
+      addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+    });
+
+    List<LogRecord> errors() => sink.records.where((record) => record.level == LogLevel.error).toList();
+
+    test("are shown and reported once per kind per session", () async {
+      final cubit = create();
+      await pumpEventQueue();
+
+      push(const HostUpdateStatus.unknown());
+      push(const HostUpdateStatus.unknown());
+      push(const HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.unknown));
+      push(const HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.unknown));
+      await pumpEventQueue();
+      expect(cubit.state, _shown(const HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.unknown)));
+
+      // A switch to another computer is still the same app session.
+      when(
+        () => repository.load(),
+      ).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.unknown()));
+      statuses.add(_connected(bridgeId: "other"));
+      await pumpEventQueue();
+
+      expect(cubit.state, _shown(const HostUpdateStatus.unknown()));
+      expect(errors(), hasLength(2));
+    });
+
+    test("known blockers are never reported", () async {
+      create();
+      await pumpEventQueue();
+
+      push(const HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.developmentBuild));
+      await pumpEventQueue();
+
+      expect(errors(), isEmpty);
+    });
+  });
+}

@@ -481,6 +481,13 @@ class const _SesoriAppShell() extends StatelessWidget {
                       ),
                     ),
                     BlocProvider(
+                      create: (_) => HostUpdateCubit(
+                        connectionService: getIt<ConnectionService>(),
+                        repository: getIt<HostUpdateRepository>(),
+                        activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                      ),
+                    ),
+                    BlocProvider(
                       create: (_) => FeedbackPromptCubit(
                         feedbackPromptService: getIt<FeedbackPromptService>(),
                         appReviewClient: getIt<AppReviewClient>(),

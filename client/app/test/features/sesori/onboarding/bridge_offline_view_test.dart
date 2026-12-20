@@ -116,6 +116,9 @@ void main() {
           BlocProvider<DesktopRestartOfferCubit>(
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
           ),
+          BlocProvider<HostUpdateCubit>(
+            create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
+          ),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -413,6 +416,9 @@ void main() {
           BlocProvider<ConnectionOverlayCubit>.value(value: overlayCubit),
           BlocProvider<DesktopRestartOfferCubit>(
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+          ),
+          BlocProvider<HostUpdateCubit>(
+            create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
           ),
         ],
         child: MaterialApp.router(

@@ -23,6 +23,8 @@ import "../capabilities/voice/voice_api.dart";
 import "../cubits/bridge_kind/bridge_kind_cubit.dart";
 import "../cubits/desktop_restart_offer/desktop_restart_offer_cubit.dart";
 import "../cubits/desktop_restart_offer/desktop_restart_offer_state.dart";
+import "../cubits/host_update/host_update_cubit.dart";
+import "../cubits/host_update/host_update_state.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
@@ -720,6 +722,18 @@ class MockDesktopRestartOfferCubit() extends Mock implements DesktopRestartOffer
 /// A [DesktopRestartOfferCubit] that stays at [state].
 DesktopRestartOfferCubit testDesktopRestartOfferCubit({required DesktopRestartOfferState state}) {
   final cubit = MockDesktopRestartOfferCubit();
+  when(() => cubit.state).thenReturn(state);
+  when(() => cubit.stream).thenAnswer((_) => const Stream.empty());
+  when(() => cubit.isClosed).thenReturn(false);
+  when(cubit.close).thenAnswer((_) async {});
+  return cubit;
+}
+
+class MockHostUpdateCubit() extends Mock implements HostUpdateCubit;
+
+/// A [HostUpdateCubit] that stays at [state].
+HostUpdateCubit testHostUpdateCubit({required HostUpdateState state}) {
+  final cubit = MockHostUpdateCubit();
   when(() => cubit.state).thenReturn(state);
   when(() => cubit.stream).thenAnswer((_) => const Stream.empty());
   when(() => cubit.isClosed).thenReturn(false);
