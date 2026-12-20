@@ -262,7 +262,7 @@ void _dumpTexts(String label) {
       .whereType<Text>()
       .map((text) => text.data);
   // ignore: avoid_print
-  print("SESORI_TEXTS $label: ${texts.nonNulls.join(" | ")}");
+  print("SESORI_TEXTS $label (${DateTime.now().timeZoneName}): ${texts.nonNulls.join(" | ")}");
 }
 
 /// Widgets whose string key starts with [prefix].
