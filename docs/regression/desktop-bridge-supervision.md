@@ -20,6 +20,17 @@ and keep native close/quit behavior safe.
   exit as its Settings row, only while an update is ready and controls aren't
   locked. Otherwise Desktop logs the dropped request. This is how a remote client
   restarts Desktop into its update.
+- The helper's `check_for_updates` runs Desktop's own update check for a remote
+  client, without the interactive path: no alert or update window on the Mac.
+  Desktop answers `update_check_finished` with `ready`, `upToDate`, `systemManaged`
+  (DEB/RPM), `developmentBuild` (answered without checking), `needsAuthorization`
+  or `failed`. For `ready` it sends `update_availability` first, so the client's
+  restart row appears before its Updates row leaves checking. When installing on
+  macOS would need a password (the app bundle or its parent isn't writable by this
+  user, or the user can't match its owner and group), Desktop answers
+  `needsAuthorization` at once without downloading; a probe error answers the same.
+  The helper bounds the wait at 15 minutes and maps a lost channel or timeout to a
+  failed check.
 - If desktop cannot obtain a fresh token while its account remains authenticated,
   it asks the helper to retry later and desktop shows waiting for authentication. Only a missing/signed-out session takes the
   existing login-required path; an offline token refresh must not be treated as

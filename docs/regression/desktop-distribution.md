@@ -46,6 +46,9 @@ is ready, **Restart to update** cross-fades into the same row slot, so the rows 
 Internal builds show the build number beside the version ("1.10.0 (build 1066)"); stable builds
 show the version only. Failure signals: the row shows no progress, says up to date after a
 failed check, or the rows jump when the restart row arrives.
+A remote client's check (`check_for_updates`, see `desktop-bridge-supervision.md`) runs the same
+single `check()` through the background path, so it downloads silently even with Automatic
+updates off; Settings and the app menu keep the interactive path.
 
 An always-on window never quits, so a ready update is also offered in the main window: a quiet
 **Restart to update** button (brand-coloured icon and label) on the title line, after the
