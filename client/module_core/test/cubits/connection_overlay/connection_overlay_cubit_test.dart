@@ -356,6 +356,7 @@ void main() {
       const studioConfig = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "t", bridgeId: "studio");
       const studioOffline = ConnectionStatus.bridgeOffline(config: studioConfig);
       const studioConnected = ConnectionStatus.connected(config: studioConfig, health: health);
+      const studioReconnecting = ConnectionStatus.reconnecting(config: studioConfig);
 
       setUp(() {
         registeredStream.add(true);
@@ -395,6 +396,34 @@ void main() {
           statusStream.add(studioConnected);
           async.flushMicrotasks();
           expect(restartService.restart.value, isNull);
+          expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test("stays up through the reconnect until the computer is back", () {
+        fakeAsync((async) {
+          final cubit = buildCubit();
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          restartService.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          async.flushMicrotasks();
+
+          statusStream.add(studioReconnecting);
+          async.elapse(ConnectionOverlayCubit.defaultReconnectingGrace * 2);
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: false,
+            ),
+          );
+
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
           expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
           unawaited(cubit.close());
           async.flushMicrotasks();
