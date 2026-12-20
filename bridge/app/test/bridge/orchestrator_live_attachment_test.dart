@@ -18,6 +18,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/fake_host_update_check_service.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
@@ -414,6 +415,7 @@ class _LiveAttachmentHarness({
       bridgeKind: BridgeKind.cli,
       statusNotifier: null,
       desktopUpdateRestartService: null,
+      hostUpdateService: idleHostUpdateService(),
       startupRetryService: BridgeStartupRetryService(),
       sesoriMcpRequests: const Stream.empty(),
       sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),

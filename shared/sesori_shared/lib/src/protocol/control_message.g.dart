@@ -158,6 +158,35 @@ Map<String, dynamic> _$ControlUpdateAvailabilityToJson(
   'type': instance.$type,
 };
 
+ControlCheckForUpdates _$ControlCheckForUpdatesFromJson(Map json) =>
+    ControlCheckForUpdates($type: json['type'] as String?);
+
+Map<String, dynamic> _$ControlCheckForUpdatesToJson(
+  ControlCheckForUpdates instance,
+) => <String, dynamic>{'type': instance.$type};
+
+ControlUpdateCheckFinished _$ControlUpdateCheckFinishedFromJson(Map json) =>
+    ControlUpdateCheckFinished(
+      result: $enumDecode(_$DesktopUpdateCheckResultEnumMap, json['result']),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$ControlUpdateCheckFinishedToJson(
+  ControlUpdateCheckFinished instance,
+) => <String, dynamic>{
+  'result': _$DesktopUpdateCheckResultEnumMap[instance.result]!,
+  'type': instance.$type,
+};
+
+const _$DesktopUpdateCheckResultEnumMap = {
+  DesktopUpdateCheckResult.ready: 'ready',
+  DesktopUpdateCheckResult.upToDate: 'up_to_date',
+  DesktopUpdateCheckResult.systemManaged: 'system_managed',
+  DesktopUpdateCheckResult.developmentBuild: 'development_build',
+  DesktopUpdateCheckResult.needsAuthorization: 'needs_authorization',
+  DesktopUpdateCheckResult.failed: 'failed',
+};
+
 ControlRestartToUpdate _$ControlRestartToUpdateFromJson(Map json) =>
     ControlRestartToUpdate($type: json['type'] as String?);
 

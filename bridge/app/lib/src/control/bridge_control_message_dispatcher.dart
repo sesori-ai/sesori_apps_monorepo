@@ -7,6 +7,7 @@ import "../foundation/control_channel_client.dart";
 import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
+import "../services/desktop_host_update_check_service.dart";
 import "../services/desktop_update_restart_service.dart";
 
 /// The single inbound subscriber/decoder for GUI→helper control messages in
@@ -25,6 +26,7 @@ class BridgeControlMessageDispatcher({
   required final ControlPromptService _promptService,
   required final ControlUnregisterService _unregisterService,
   required final DesktopUpdateRestartService _desktopUpdateRestartService,
+  required final DesktopHostUpdateCheckService _desktopHostUpdateCheckService,
   required final Future<void> Function() _shutdown,
 }) {
   StreamSubscription<String>? _subscription;
@@ -70,11 +72,14 @@ class BridgeControlMessageDispatcher({
         unawaited(_unregisterService.handleUnregisterAndExit());
       case ControlUpdateAvailability(:final ready):
         _desktopUpdateRestartService.handleUpdateAvailability(ready: ready);
+      case ControlUpdateCheckFinished(:final result):
+        _desktopHostUpdateCheckService.handleCheckFinished(result: result);
       case ControlTokenRequest():
       case ControlStatus():
       case ControlPromptRequest():
       case ControlRegistered():
       case ControlRestartToUpdate():
+      case ControlCheckForUpdates():
         // Helper→GUI variants have no inbound meaning here.
         Log.d("[control][dispatcher] ignoring inbound ${message.runtimeType}");
     }

@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_message_formatter.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_output_formatter.dart';
 import 'package:sesori_bridge/src/updater/foundation/github_rate_limit_exception.dart';
 import 'package:sesori_bridge/src/updater/models/release_info.dart';
 import 'package:sesori_bridge/src/updater/models/update_apply_outcome.dart';
+import 'package:sesori_bridge/src/updater/models/update_cycle_outcome.dart';
 import 'package:sesori_bridge/src/updater/models/update_install_result.dart';
 import 'package:sesori_bridge/src/updater/models/update_resolution.dart';
 import 'package:sesori_bridge/src/updater/models/update_result.dart';
@@ -28,6 +32,17 @@ class _FakeReleaseRepository() implements ReleaseRepository {
   Future<ReleaseInfo?> checkForNewerRelease() async {
     checkCount++;
     if (onCheck case final check?) return await check();
+    return null;
+  }
+
+  /// A user check's fresh resolution; falls back to [onCheck] when unset.
+  int freshCheckCount = 0;
+  Future<ReleaseInfo?> Function()? onFetch;
+
+  @override
+  Future<ReleaseInfo?> fetchNewerRelease() async {
+    freshCheckCount++;
+    if (onFetch ?? onCheck case final fetch?) return await fetch();
     return null;
   }
 
@@ -344,6 +359,194 @@ void main() {
         async.elapse(const Duration(hours: 8));
         async.flushMicrotasks();
         expect(release.checkCount, 0);
+      });
+    });
+  });
+
+  group('runNow', () {
+    UpdateCycleOutcome? runNowIn(FakeAsync async, UpdateService service) {
+      UpdateCycleOutcome? outcome;
+      unawaited(service.runNow().then((value) => outcome = value));
+      async.flushMicrotasks();
+      return outcome;
+    }
+
+    test('applies a newer release even where background updates are disabled', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService(environment: const {'SESORI_NO_UPDATE': '1', 'CI': 'true'});
+
+      fakeAsync((async) {
+        expect(runNowIn(async, service), const UpdateCycleApplied(version: '2.0.0'));
+        expect(apply.appliedVersions, equals(['2.0.0']));
+        // The same bookkeeping as a background apply: the baseline advances.
+        expect(release.advancedBaselines, equals(['2.0.0']));
+      });
+    });
+
+    test('resolves fresh when a warm cache says up to date', () {
+      release.onCheck = () async => null;
+      release.onFetch = () async => _release(version: '2.0.0');
+      final service = buildService();
+
+      fakeAsync((async) {
+        service.start();
+        async.flushMicrotasks();
+        expect(apply.appliedVersions, isEmpty);
+
+        expect(runNowIn(async, service), const UpdateCycleApplied(version: '2.0.0'));
+        expect(release.freshCheckCount, 1);
+        expect(apply.appliedVersions, equals(['2.0.0']));
+        service.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('after a swap whose record write failed, runs nothing and reports the installed version', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      apply.onApply = (release) => UpdateApplied(version: release.version, durablyRecorded: false);
+      final service = buildService();
+
+      fakeAsync((async) {
+        service.start();
+        async.flushMicrotasks();
+        expect(apply.appliedVersions, equals(['2.0.0']));
+
+        expect(runNowIn(async, service), const UpdateCycleApplied(version: '2.0.0'));
+        expect(runNowIn(async, service), const UpdateCycleApplied(version: '2.0.0'));
+        expect(apply.appliedVersions, equals(['2.0.0']), reason: 'no second swap');
+        expect(release.freshCheckCount, 0);
+        expect(service.installedVersion, '2.0.0');
+        service.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('reports no newer release', () {
+      fakeAsync((async) {
+        expect(runNowIn(async, buildService()), const UpdateCycleNoNewerRelease());
+        expect(install.stageCount, 0);
+      });
+    });
+
+    test('reports a transient network error explicitly while staying off stderr', () {
+      release.onCheck = () async => throw const SocketException('offline');
+
+      fakeAsync((async) {
+        final outcome = runNowIn(async, buildService());
+        expect(outcome, isA<UpdateCycleTransientFailure>());
+        expect(errors, isEmpty);
+      });
+    });
+
+    test('reports a rate limit explicitly', () {
+      release.onCheck = () async => throw GitHubRateLimitException(resetAt: DateTime(2030), authenticated: false);
+
+      fakeAsync((async) {
+        expect(
+          runNowIn(async, buildService()),
+          isA<UpdateCycleTransientFailure>().having((outcome) => outcome.reason, 'reason', contains('rate limit')),
+        );
+      });
+    });
+
+    test('reports a transient stage failure explicitly', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      install.result = const UpdateInstallStageFailed(result: UpdateResult.networkError);
+
+      fakeAsync((async) {
+        expect(
+          runNowIn(async, buildService()),
+          UpdateCycleTransientFailure(reason: UpdateResult.networkError.userFacingReason),
+        );
+      });
+    });
+
+    test('reports disposal mid-cycle as cancelled', () {
+      late UpdateService service;
+      release.onCheck = () async {
+        await service.dispose();
+        return _release(version: '2.0.0');
+      };
+      service = buildService();
+
+      fakeAsync((async) {
+        expect(runNowIn(async, service), const UpdateCycleCancelled());
+        expect(apply.appliedVersions, isEmpty);
+      });
+    });
+
+    test('publishes every outcome, background cycles included', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService();
+      final published = <UpdateCycleOutcome>[];
+
+      fakeAsync((async) {
+        service.outcomes.listen(published.add);
+        service.start();
+        async.flushMicrotasks();
+
+        expect(published, [const UpdateCycleApplied(version: '2.0.0')]);
+        service.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('reports a stage failure with its reason', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      install.result = const UpdateInstallStageFailed(result: UpdateResult.checksumFailed);
+
+      fakeAsync((async) {
+        expect(
+          runNowIn(async, buildService()),
+          UpdateCycleFailed(reason: UpdateResult.checksumFailed.userFacingReason),
+        );
+      });
+    });
+
+    test('reports an apply failure with its reason', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      apply.onApply = (_) => const UpdateApplyFailed(reason: 'disk full', logPath: '/tmp/.sesori-bridge-update.log');
+
+      fakeAsync((async) {
+        expect(runNowIn(async, buildService()), const UpdateCycleFailed(reason: 'disk full'));
+      });
+    });
+
+    test('reports lock contention', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      apply.onApply = (_) => const UpdateApplyLockBusy();
+
+      fakeAsync((async) {
+        expect(runNowIn(async, buildService()), const UpdateCycleLockBusy());
+      });
+    });
+
+    test('joins a running background cycle instead of starting another', () {
+      final service = buildService();
+
+      fakeAsync((async) {
+        final releaseCheck = Completer<ReleaseInfo?>();
+        release.onCheck = () => releaseCheck.future;
+        service.start();
+        async.flushMicrotasks();
+        expect(release.checkCount, 1);
+
+        final outcome = runNowIn(async, service);
+        expect(outcome, isNull);
+        expect(release.checkCount, 1);
+
+        UpdateCycleOutcome? joined;
+        unawaited(service.runNow().then((value) => joined = value));
+        releaseCheck.complete(_release(version: '2.0.0'));
+        async.flushMicrotasks();
+
+        expect(joined, const UpdateCycleApplied(version: '2.0.0'));
+        expect(release.checkCount, 1);
+        // The background cycle installed 2.0.0, so the user check runs nothing more.
+        expect(release.freshCheckCount, 0);
+        expect(apply.appliedVersions, equals(['2.0.0']));
+        service.dispose();
+        async.flushMicrotasks();
       });
     });
   });

@@ -156,6 +156,21 @@ Map<String, dynamic> _$SesoriDesktopUpdateChangedToJson(
   'type': instance.$type,
 };
 
+SesoriHostUpdateChanged _$SesoriHostUpdateChangedFromJson(Map json) =>
+    SesoriHostUpdateChanged(
+      status: HostUpdateStatus.fromJson(
+        Map<String, dynamic>.from(json['status'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriHostUpdateChangedToJson(
+  SesoriHostUpdateChanged instance,
+) => <String, dynamic>{
+  'status': instance.status.toJson(),
+  'type': instance.$type,
+};
+
 SesoriPluginInstallProgress _$SesoriPluginInstallProgressFromJson(Map json) =>
     SesoriPluginInstallProgress(
       pluginId: json['pluginId'] as String,

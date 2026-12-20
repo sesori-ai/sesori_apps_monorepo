@@ -5,6 +5,7 @@ import "dart:typed_data";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult;
 import "package:test/test.dart";
 
 void main() {
@@ -244,6 +245,71 @@ void main() {
       );
     });
 
+    group("checkForRemote", () {
+      setUp(() {
+        when(() => sparkleEngine.installNeedsAuthorization()).thenAnswer((_) async => false);
+      });
+
+      test("a download Sparkle finds answers ready", () async {
+        when(() => sparkleEngine.checkNow()).thenAnswer((_) async {
+          sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
+        });
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.ready);
+      });
+
+      test("a finished check with nothing new answers up to date", () async {
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.upToDate);
+      });
+
+      test("a failed check answers failed", () async {
+        when(() => sparkleEngine.checkNow()).thenThrow(StateError("offline"));
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.failed);
+      });
+
+      test("an install needing authorization answers at once and never checks, toggle off", () async {
+        when(() => instanceRepository.readAutomaticUpdates()).thenAnswer((_) async => DesktopAutomaticUpdates.disabled);
+        when(() => sparkleEngine.installNeedsAuthorization()).thenAnswer((_) async => true);
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.needsAuthorization);
+        verifyNever(() => sparkleEngine.checkNow());
+      });
+
+      test("a failing authorization probe fails closed", () async {
+        when(() => sparkleEngine.installNeedsAuthorization()).thenThrow(StateError("probe failed"));
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.needsAuthorization);
+        verifyNever(() => sparkleEngine.checkNow());
+      });
+
+      test("an update already downloaded answers ready without probing", () async {
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.start();
+        sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
+
+        expect(await updates.checkForRemote(), DesktopUpdateCheckResult.ready);
+        verifyNever(() => sparkleEngine.installNeedsAuthorization());
+      });
+    });
+
     test("a remote restart joins the Sparkle restart requests only while an update is ready", () async {
       final StreamController<void> sparkleRestarts = StreamController<void>.broadcast(sync: true);
       addTearDown(sparkleRestarts.close);
@@ -294,6 +360,27 @@ void main() {
       verifyNever(() => sparkleEngine.installAndRelaunch());
       await updates.applyDownloadedUpdate(restart: true);
       verify(() => sparkleEngine.installAndRelaunch()).called(1);
+    });
+  });
+
+  group("checkForRemote outside Sparkle", () {
+    test("a source build answers development build without checking", () async {
+      bundleSource = _FakeInstalledDesktopBundleSource(
+        compiledIdentity: null,
+        isAppImage: false,
+        channel: DesktopReleaseChannel.stable,
+      );
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      expect(await updates.checkForRemote(), DesktopUpdateCheckResult.developmentBuild);
+    });
+
+    test("a Linux package with nothing new installed answers system managed", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      expect(await updates.checkForRemote(), DesktopUpdateCheckResult.systemManaged);
     });
   });
 

@@ -56,6 +56,14 @@ ControlMessage _$ControlMessageFromJson(
           return ControlUpdateAvailability.fromJson(
             json
           );
+                case 'check_for_updates':
+          return ControlCheckForUpdates.fromJson(
+            json
+          );
+                case 'update_check_finished':
+          return ControlUpdateCheckFinished.fromJson(
+            json
+          );
                 case 'restart_to_update':
           return ControlRestartToUpdate.fromJson(
             json
@@ -815,6 +823,120 @@ $DesktopUpdateVersionCopyWith<$Res>? get ready {
     return _then(_self.copyWith(ready: value));
   });
 }
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlCheckForUpdates implements ControlMessage {
+  const ControlCheckForUpdates({ String? $type}): $type = $type ?? 'check_for_updates';
+  factory ControlCheckForUpdates.fromJson(Map<String, dynamic> json) => _$ControlCheckForUpdatesFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlCheckForUpdatesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlCheckForUpdates);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ControlMessage.checkForUpdates()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlUpdateCheckFinished implements ControlMessage {
+  const ControlUpdateCheckFinished({required this.result,  String? $type}): $type = $type ?? 'update_check_finished';
+  factory ControlUpdateCheckFinished.fromJson(Map<String, dynamic> json) => _$ControlUpdateCheckFinishedFromJson(json);
+
+ final  DesktopUpdateCheckResult result;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ControlUpdateCheckFinishedCopyWith<ControlUpdateCheckFinished> get copyWith => _$ControlUpdateCheckFinishedCopyWithImpl<ControlUpdateCheckFinished>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlUpdateCheckFinishedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlUpdateCheckFinished&&(identical(other.result, result) || other.result == result));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,result);
+}
+
+@override
+String toString() {
+    return 'ControlMessage.updateCheckFinished(result: $result)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ControlUpdateCheckFinishedCopyWith<$Res> implements $ControlMessageCopyWith<$Res> {
+  factory $ControlUpdateCheckFinishedCopyWith(ControlUpdateCheckFinished value, $Res Function(ControlUpdateCheckFinished) _then) = _$ControlUpdateCheckFinishedCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateCheckResult result
+});
+
+
+
+
+}
+/// @nodoc
+class _$ControlUpdateCheckFinishedCopyWithImpl<$Res>
+    implements $ControlUpdateCheckFinishedCopyWith<$Res> {
+  _$ControlUpdateCheckFinishedCopyWithImpl(this._self, this._then);
+
+  final ControlUpdateCheckFinished _self;
+  final $Res Function(ControlUpdateCheckFinished) _then;
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? result = null,}) {
+  return _then(ControlUpdateCheckFinished(
+result: null == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateCheckResult,
+  ));
+}
+
+
 }
 
 /// @nodoc

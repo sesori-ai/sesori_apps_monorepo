@@ -912,5 +912,35 @@ void main() {
         expect(await repository.checkForNewerRelease(), isNull);
       });
     });
+
+    group('fetchNewerRelease', () {
+      test('ignores a warm cache and finds a newer published release', () async {
+        var httpCallCount = 0;
+        final client = MockClient((_) async {
+          httpCallCount++;
+          return http.Response(jsonEncode([_releaseJson(version: '0.3.0')]), 200);
+        });
+        final cache = _FakeCache(
+          readResult: CachedRelease(
+            latestVersion: '0.2.0',
+            downloadUrl: 'https://example.com/dl/asset.tar.gz',
+            checksumsUrl: 'https://example.com/dl/checksums.txt',
+            assetName: _defaultTarget.assetName,
+            track: ReleaseTrack.stable,
+            checkedAt: DateTime.now(),
+          ),
+        );
+        final repository = _makeRepository(httpClient: client, cache: cache, currentVersion: '0.2.0');
+
+        expect(await repository.checkForNewerRelease(), isNull, reason: 'the warm cache says up to date');
+        expect(httpCallCount, 0);
+
+        final result = await repository.fetchNewerRelease();
+
+        expect(result?.version, '0.3.0');
+        expect(httpCallCount, 1);
+        expect(cache.writtenReleases.single.latestVersion, '0.3.0');
+      });
+    });
   });
 }

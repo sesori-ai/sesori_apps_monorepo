@@ -61,6 +61,7 @@ void main() {
       statusTracker: statusTracker,
       promptTracker: promptTracker,
       updateService: updateService,
+      controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
       identityKeyService: identityKeyService,
     );
     await dispatcher.start();
@@ -221,6 +222,43 @@ void main() {
     verify(() => updateService.requestRemoteRestart()).called(1);
   });
 
+  test("check_for_updates sends a ready update's availability before the answer", () async {
+    when(() => updateService.checkForRemote()).thenAnswer((_) async => DesktopUpdateCheckResult.ready);
+    when(
+      () => updateService.currentState,
+    ).thenReturn(const DesktopUpdateReady(version: "2.1.0", internalBuildNumber: null));
+    final WebSocket helper = await connectHelper();
+    final Future<List<Object?>> replies = helper.take(2).toList();
+
+    sendFromHelper(helper, const ControlMessage.checkForUpdates());
+
+    final List<ControlMessage> messages = [
+      for (final Object? frame in await replies) ControlMessage.fromJson(jsonDecodeMap(frame as String? ?? "")),
+    ];
+    expect(messages, const [
+      ControlMessage.updateAvailability(
+        ready: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+      ),
+      ControlMessage.updateCheckFinished(result: DesktopUpdateCheckResult.ready),
+    ]);
+  });
+
+  test("check_for_updates answers a non-ready result alone", () async {
+    when(
+      () => updateService.checkForRemote(),
+    ).thenAnswer((_) async => DesktopUpdateCheckResult.needsAuthorization);
+    when(() => updateService.currentState).thenReturn(const DesktopUpdateIdle());
+    final WebSocket helper = await connectHelper();
+    final Future<Object?> reply = helper.first;
+
+    sendFromHelper(helper, const ControlMessage.checkForUpdates());
+
+    expect(
+      ControlMessage.fromJson(jsonDecodeMap(await reply as String? ?? "")),
+      const ControlMessage.updateCheckFinished(result: DesktopUpdateCheckResult.needsAuthorization),
+    );
+  });
+
   test("an undecodable frame is skipped and the pipeline keeps working", () async {
     final WebSocket helper = await connectHelper();
 
@@ -239,6 +277,7 @@ void main() {
     sendFromHelper(helper, const ControlMessage.shutdown());
     sendFromHelper(helper, const ControlMessage.unregisterAndExit());
     sendFromHelper(helper, const ControlMessage.updateAvailability(ready: null));
+    sendFromHelper(helper, const ControlMessage.updateCheckFinished(result: DesktopUpdateCheckResult.upToDate));
     sendFromHelper(helper, const ControlMessage.registered(bridgeId: "still-alive", identityKey: "key-x"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
 

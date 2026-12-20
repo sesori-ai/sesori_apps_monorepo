@@ -31,6 +31,31 @@ bool isManagedInstall({
   return normalizedExecutablePath == normalizedManagedExecutablePath;
 }
 
+/// Why a binary can't update itself in place, whatever the environment says.
+enum ManagedInstallBlocker() {
+  /// Run directly from an npm-owned package payload.
+  npmPackagePayload,
+
+  /// Not the managed install: a dev build, a source run or a copied binary.
+  notManagedInstall,
+}
+
+/// The gate `sesori-bridge update` and a client's update check share: null
+/// when [executablePath] is the managed install it may update in place.
+ManagedInstallBlocker? managedInstallBlocker({
+  required String executablePath,
+  required String managedExecutablePath,
+}) {
+  if (unsupportedPackageRuntimeMessage(executablePath: executablePath, managedExecutablePath: managedExecutablePath) !=
+      null) {
+    return ManagedInstallBlocker.npmPackagePayload;
+  }
+  if (!isManagedInstall(executablePath: executablePath, managedExecutablePath: managedExecutablePath)) {
+    return ManagedInstallBlocker.notManagedInstall;
+  }
+  return null;
+}
+
 bool isCiEnvironment({required Map<String, String> environment}) {
   const ciVars = [
     'CI',

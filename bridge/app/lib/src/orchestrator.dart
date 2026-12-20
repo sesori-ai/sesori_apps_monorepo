@@ -233,6 +233,7 @@ import "routing/get_weekly_allowances_handler.dart";
 import "routing/harness_account_handlers.dart";
 import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
+import "routing/host_update_handlers.dart";
 import "routing/lookup_page_handler.dart";
 import "routing/mark_session_seen_handler.dart";
 import "routing/merge_side_chat_handler.dart";
@@ -329,6 +330,7 @@ import "services/duty_service.dart";
 import "services/first_session_milestone_service.dart";
 import "services/harness_account_service.dart";
 import "services/harness_handoff_service.dart";
+import "services/host_update_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -457,6 +459,8 @@ class Orchestrator({
   required final ControlStatusNotifier? _statusNotifier,
   // Supervised mode only: Desktop's ready update and the restart routes.
   required final DesktopUpdateRestartService? _desktopUpdateRestartService,
+  // Every bridge: a client's update check of this computer.
+  required final HostUpdateService _hostUpdateService,
   required final ReconnectBackoffPolicy _reconnectBackoff,
   required final List<Duration> _permissionRetryDelays,
   required final BridgeStartupRetryService _startupRetryService,
@@ -1712,6 +1716,8 @@ class Orchestrator({
           RestartDesktopToUpdateHandler(service: desktopUpdateRestartService),
           CancelDesktopRestartHandler(service: desktopUpdateRestartService),
         ],
+        GetHostUpdateHandler(service: _hostUpdateService),
+        CheckHostUpdateHandler(service: _hostUpdateService),
       ],
     );
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
@@ -1839,6 +1845,7 @@ class Orchestrator({
       sessionSendService: sessionSendService,
       statusNotifier: _statusNotifier,
       desktopUpdateRestartService: _desktopUpdateRestartService,
+      hostUpdateService: _hostUpdateService,
       reconnectBackoff: _reconnectBackoff,
       startupRetryService: _startupRetryService,
     );
@@ -2026,6 +2033,7 @@ class OrchestratorSession._({
   required final SessionSendService _sessionSendService,
   required final ControlStatusNotifier? _statusNotifier,
   required final DesktopUpdateRestartService? _desktopUpdateRestartService,
+  required final HostUpdateService _hostUpdateService,
   required final ReconnectBackoffPolicy _reconnectBackoff,
   required final BridgeStartupRetryService _startupRetryService,
 }) {
@@ -2090,6 +2098,9 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     Rx.merge([_sesoriSetupService.profileChanges, _sesoriAgentService.orchestratorMoves])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged()))
+        .addTo(_subscriptions);
+    _hostUpdateService.changes
+        .listen((status) => _enqueueWireEvent(SesoriSseEvent.hostUpdateChanged(status: status)))
         .addTo(_subscriptions);
     _desktopUpdateRestartService?.changes
         .listen((offer) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateChanged(offer: offer)))
@@ -3313,6 +3324,7 @@ class OrchestratorSession._({
       SesoriInboxCounts() ||
       SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
+      SesoriHostUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriWeeklyAllowanceChanged() ||
       SesoriPluginAuthenticationProgress() ||
@@ -3624,6 +3636,7 @@ class OrchestratorSession._({
           SesoriInboxCounts() ||
           SesoriProfilesChanged() ||
           SesoriDesktopUpdateChanged() ||
+          SesoriHostUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriWeeklyAllowanceChanged() ||
           SesoriPluginAuthenticationProgress() ||

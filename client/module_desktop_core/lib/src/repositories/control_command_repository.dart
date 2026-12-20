@@ -8,7 +8,8 @@ import "../foundation/models/desktop_update_state.dart";
 ///
 /// Expected process shutdown remains the bridge-process repository's atomic
 /// operation. This repository exposes prompt answers, the logout-specific
-/// unregister request, and the ready update Desktop could restart into.
+/// unregister request, the ready update Desktop could restart into, and the
+/// answer to a client's update check.
 @lazySingleton
 class ControlCommandRepository({required final ControlChannelApi _api}) {
   void answerPrompt({required String id, required bool accepted}) {
@@ -33,5 +34,10 @@ class ControlCommandRepository({required final ControlChannelApi _api}) {
       DesktopUpdateIdle() || DesktopUpdateManagedBySystem() || DesktopUpdateUnavailable() => null,
     };
     _api.send(message: ControlMessage.updateAvailability(ready: ready));
+  }
+
+  /// Answers the helper's update check, which a client asked for.
+  void reportCheckFinished({required DesktopUpdateCheckResult result}) {
+    _api.send(message: ControlMessage.updateCheckFinished(result: result));
   }
 }

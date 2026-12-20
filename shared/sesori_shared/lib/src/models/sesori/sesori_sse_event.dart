@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 import "catalog_import_progress.dart";
 import "desktop_update.dart";
+import "host_update.dart";
 import "mcp.dart";
 import "message.dart";
 import "message_part.dart";
@@ -112,6 +113,10 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   /// bridges emit it.
   @FreezedUnionValue("desktopUpdate.changed")
   const factory desktopUpdateChanged({required DesktopUpdateOffer offer}) = SesoriDesktopUpdateChanged;
+
+  /// Where a client-started update check of this computer stands changed.
+  @FreezedUnionValue("hostUpdate.changed")
+  const factory hostUpdateChanged({required HostUpdateStatus status}) = SesoriHostUpdateChanged;
 
   /// Progress of a phone-triggered managed runtime install for one plugin.
   /// [percent] is only meaningful while [PluginInstallPhase.downloading] with a

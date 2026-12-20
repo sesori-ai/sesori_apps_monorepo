@@ -61,6 +61,7 @@ export "src/models/sesori/fork_session_request.dart";
 export "src/models/sesori/form_field.dart";
 export "src/models/sesori/form_value.dart";
 export "src/models/sesori/health_response.dart";
+export "src/models/sesori/host_update.dart";
 export "src/models/sesori/mark_session_seen_request.dart";
 export "src/models/sesori/mcp.dart";
 export "src/models/sesori/mcp_action.dart";

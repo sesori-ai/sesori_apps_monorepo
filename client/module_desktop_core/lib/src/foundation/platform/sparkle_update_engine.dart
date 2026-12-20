@@ -19,6 +19,12 @@ abstract interface class SparkleUpdateEngine() {
   /// and appears on [downloadedUpdates] before this completes.
   Future<void> checkNow();
 
+  /// Whether installing an update into this app would need an administrator's
+  /// authorization, so Sparkle would ask for it interactively. Mirrors
+  /// Sparkle's own `SPUSystemNeedsAuthorizationAccessForBundlePath`, failing
+  /// closed: the runner answers true whenever its probe can't tell.
+  Future<bool> installNeedsAuthorization();
+
   /// Each update Sparkle has downloaded and verified. It installs when the
   /// app terminates normally.
   Stream<SparkleDownloadedUpdate> get downloadedUpdates;

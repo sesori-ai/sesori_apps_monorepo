@@ -87,6 +87,10 @@ class DesktopUpdateRepository._create({
   /// reports a downloaded update on [sparkleDownloads], not here.
   Future<void> checkSparkle() => _sparkleEngine.checkNow();
 
+  /// Whether installing a Sparkle update needs an administrator's
+  /// authorization (see [SparkleUpdateEngine.installNeedsAuthorization]).
+  Future<bool> sparkleInstallNeedsAuthorization() => _sparkleEngine.installNeedsAuthorization();
+
   Future<void> installSparkleUpdateAndRelaunch() => _sparkleEngine.installAndRelaunch();
 
   /// Starts Velopack's updater for the downloaded package; it installs once this process exits.

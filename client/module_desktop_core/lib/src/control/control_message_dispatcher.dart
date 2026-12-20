@@ -6,6 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
+import "../repositories/control_command_repository.dart";
 import "../services/desktop_update_service.dart";
 import "../services/hosted_bridge_identity_key_service.dart";
 import "../trackers/bridge_prompt_tracker.dart";
@@ -27,6 +28,7 @@ class ControlMessageDispatcher({
   required final BridgeStatusTracker _statusTracker,
   required final BridgePromptTracker _promptTracker,
   required final DesktopUpdateService _updateService,
+  required final ControlCommandRepository _controlCommands,
   required final HostedBridgeIdentityKeyService _identityKeyService,
 }) {
   StreamSubscription<ControlChannelEvent>? _eventSubscription;
@@ -94,14 +96,46 @@ class ControlMessageDispatcher({
         _promptTracker.addPrompt(prompt: message);
       case ControlRestartToUpdate():
         _updateService.requestRemoteRestart();
+      case ControlCheckForUpdates():
+        unawaited(_answerUpdateCheck());
       case ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||
           ControlShutdown() ||
           ControlUnregisterAndExit() ||
-          ControlUpdateAvailability():
+          ControlUpdateAvailability() ||
+          ControlUpdateCheckFinished():
         // GUI→helper-direction variants are never inbound commands.
         logd("Ignoring a GUI-direction control message arriving inbound");
+    }
+  }
+
+  /// Runs a client's update check and answers the helper. A ready update is
+  /// re-sent as availability first, so the client shows the restart offer
+  /// before the check ends and never flashes "Check for updates".
+  Future<void> _answerUpdateCheck() async {
+    final int epoch = _connectionEpoch;
+    final DesktopUpdateCheckResult result = await _updateService.checkForRemote();
+    if (_eventSubscription == null || epoch != _connectionEpoch) {
+      logd("Dropping an update check answer for a connection that no longer exists");
+      return;
+    }
+    try {
+      switch (result) {
+        case DesktopUpdateCheckResult.ready:
+          _controlCommands.reportUpdateAvailability(state: _updateService.currentState);
+        case DesktopUpdateCheckResult.upToDate ||
+            DesktopUpdateCheckResult.systemManaged ||
+            DesktopUpdateCheckResult.developmentBuild ||
+            DesktopUpdateCheckResult.needsAuthorization ||
+            DesktopUpdateCheckResult.failed:
+          break;
+      }
+      _controlCommands.reportCheckFinished(result: result);
+    } on Object catch (error, stackTrace) {
+      // Best-effort: the helper may have dropped meanwhile; its own answer
+      // timeout ends the client's wait.
+      logw("Failed to answer the helper's update check", error, stackTrace);
     }
   }
 
