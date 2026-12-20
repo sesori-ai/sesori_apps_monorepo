@@ -423,11 +423,16 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
   }
 
   /// The stored directories of root sessions not archived, in projects not
-  /// hidden (as the project list shows them), each once, most recently active
-  /// first (as the session list orders them), at most [limit]; sessions in
-  /// [excludedSessionIds] are left out.
-  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) async {
+  /// hidden (as the project list shows them) other than [excludedProjectId],
+  /// each once, most recently active first (as the session list orders them),
+  /// at most [limit]; sessions in [excludedSessionIds] are left out.
+  Future<List<String>> getRecentRootDirectories({
+    required Set<String> excludedSessionIds,
+    required String excludedProjectId,
+    required int limit,
+  }) async {
     final latest = _displayedAt.max();
+    final projects = attachedDatabase.projectsTable;
     final query = selectOnly(sessionTable)
       ..addColumns([sessionTable.directory, latest])
       ..where(
@@ -435,9 +440,9 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
             sessionTable.archivedAt.isNull() &
             sessionTable.sessionId.isNotIn(excludedSessionIds) &
             sessionTable.projectId.isInQuery(
-              selectOnly(attachedDatabase.projectsTable)
-                ..addColumns([attachedDatabase.projectsTable.projectId])
-                ..where(attachedDatabase.projectsTable.hidden.equals(false)),
+              selectOnly(projects)
+                ..addColumns([projects.projectId])
+                ..where(projects.hidden.equals(false) & projects.projectId.equals(excludedProjectId).not()),
             ),
       )
       ..groupBy([sessionTable.directory])
