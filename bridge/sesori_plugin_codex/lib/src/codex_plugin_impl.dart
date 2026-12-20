@@ -624,12 +624,6 @@ class CodexPlugin._({
     }
     final threadId = notification.threadId;
     if (threadId != null) _idleThreads.noteActivity(threadId: threadId);
-    // A turn that ended before its connection dropped keeps its own ending.
-    if (notification.method == "turn/completed" &&
-        threadId != null &&
-        _turnsCutByDisconnect[threadId] == _notificationTurnId(params: notification.params)) {
-      _turnsCutByDisconnect.remove(threadId);
-    }
     if (threadId != null && _deletedThreadIds.contains(threadId)) {
       await _interruptDeletedThreadIfStarted(
         notification: notification,
@@ -721,6 +715,14 @@ class CodexPlugin._({
         notification.method == "turn/completed" && threadId != null && _userStoppedThreadIds.remove(threadId)
         ? _eventMapper.mapStoppedTurn(threadId: threadId, params: notification.params)
         : const <BridgeSseEvent>[];
+    // A turn that ended before its connection dropped keeps its own ending.
+    // This runs after the rollout drain above, since a drop during it records
+    // the turn as cut off.
+    if (notification.method == "turn/completed" &&
+        threadId != null &&
+        _turnsCutByDisconnect[threadId] == _notificationTurnId(params: notification.params)) {
+      _turnsCutByDisconnect.remove(threadId);
+    }
     final activityChanged = _maintainBookkeeping(notification: notification);
     final projectedTool = correlatableItem == null
         ? _toolLifecycleTracker.observeUncorrelatedAppServerItem(

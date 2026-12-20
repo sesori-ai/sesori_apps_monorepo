@@ -547,7 +547,13 @@ void main() {
       expect((await plugin.getSessionStatuses())["t-running"], isNot(isA<PluginSessionStatusBusy>()));
     });
 
-    for (final exitFirst in const [false, true]) {
+    for (final (:exitFirst, :closeDelay) in const [
+      (exitFirst: false, closeDelay: Duration.zero),
+      (exitFirst: true, closeDelay: Duration.zero),
+      // The drop lands while the completion still drains its rollout.
+      (exitFirst: false, closeDelay: Duration(milliseconds: 35)),
+      (exitFirst: true, closeDelay: Duration(milliseconds: 35)),
+    ]) {
       for (final (:label, :turn, :rowMessage) in const [
         (label: "completed", turn: {"id": "turn-1", "status": "completed"}, rowMessage: null),
         (label: "interrupted", turn: {"id": "turn-1", "status": "interrupted"}, rowMessage: null),
@@ -567,7 +573,7 @@ void main() {
         ),
       ]) {
         test("a turn $label right before the drop keeps its own ending on a runtime exit "
-            "(exit first: $exitFirst)", () async {
+            "(exit first: $exitFirst, close delay: ${closeDelay.inMilliseconds} ms)", () async {
           final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
           addTearDown(() => codexHome.delete(recursive: true));
           final runtimeExit = Completer<void>();
@@ -577,7 +583,7 @@ void main() {
             codexHome: codexHome.path,
             runtimeExit: runtimeExit.future,
             onEvent: events.add,
-            beforeDrop: (socket) {
+            beforeDrop: (socket) async {
               socket.add(
                 jsonEncode({
                   "jsonrpc": "2.0",
@@ -586,6 +592,7 @@ void main() {
                 }),
               );
               if (exitFirst) runtimeExit.complete();
+              await Future<void>.delayed(closeDelay);
             },
             reply: ({required connection, required method, required threadId, required socket}) {
               if (connection > 1) {
@@ -962,7 +969,7 @@ Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
   required void Function(BridgeSseEvent event)? onEvent,
 
   /// Runs on the first connection right before the drop.
-  required void Function(WebSocket socket)? beforeDrop,
+  required Future<void> Function(WebSocket socket)? beforeDrop,
   required FutureOr<Map<String, Object?>?> Function({
     required int connection,
     required String method,
@@ -1026,7 +1033,7 @@ Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
   }
   await busy.timeout(const Duration(seconds: 2));
   final idled = plugin.events.where((event) => event is BridgeSseSessionIdle).take(threadIds.length).drain<void>();
-  beforeDrop?.call(socket);
+  await beforeDrop?.call(socket);
   await socket.close(WebSocketStatus.goingAway);
   await idled.timeout(const Duration(seconds: 2));
   return (plugin: plugin, connectionCount: () => connectionCount);
