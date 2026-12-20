@@ -142,8 +142,10 @@ client's update steps shown wherever a feature needs a newer bridge.
       reloads, then "Updated to <version>" with a check mark for 10 seconds before the row
       goes. A Desktop that comes back still offering the same update shows it as ready
       again.
-    - While that restart keeps the bridge offline, the connection banner says "<computer>
-      is restarting to update" (loading) instead of "Bridge disconnected". After 60 seconds
+    - While that restart keeps the bridge offline, and while the app reconnects to it, the
+      connection banner says "<computer> is restarting to update" (loading) instead of
+      "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
+      change these settings." mid-restart. It clears once the computer is back. After 60 seconds
       without the new version it turns into a warning, "This is taking longer than usual",
       with "If Sesori Desktop doesn't come back, open it on <computer>." Other disconnects,
       and restarts another client asked for, still show "Bridge disconnected".

@@ -115,7 +115,9 @@ class ConnectionOverlayCubit(
   }) {
     return switch (status) {
       ConnectionLost(:final reason) => ConnectionOverlayState.connectionLost(reason: reason),
-      ConnectionReconnecting() => const ConnectionOverlayState.reconnecting(),
+      // A restart keeps its banner until the computer is back.
+      ConnectionReconnecting() =>
+        _restarting(status: status, restart: restart, bridges: bridges) ?? const ConnectionOverlayState.reconnecting(),
       ConnectionBridgeOffline() =>
         _restarting(status: status, restart: restart, bridges: bridges) ??
             (isRegistered
