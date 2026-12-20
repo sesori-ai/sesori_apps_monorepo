@@ -1,7 +1,6 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs, isSshSession;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "../api/system_settings_api.dart";
 import "../repositories/system_settings_repository.dart";
 import "../repositories/terminal_prompt_repository.dart";
 
@@ -46,11 +45,6 @@ enum FullDiskAccessHost() {
       "System Settings › General › Sharing › Remote Login › Allow full disk access for remote users",
   };
 
-  SystemSettingsPane get settingsPane => switch (this) {
-    FullDiskAccessHost.terminalApp || FullDiskAccessHost.bridgeBinary => SystemSettingsPane.fullDiskAccess,
-    FullDiskAccessHost.remoteLogin => SystemSettingsPane.sharing,
-  };
-
   String get explanation =>
       "Full Disk Access is off for $subject.\n"
       "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
@@ -66,8 +60,9 @@ enum FullDiskAccessHost() {
 /// answer.
 ///
 /// It asks to open System Settings only right after an interactive login,
-/// when the user is at the keyboard anyway. Every other start prints one line
-/// and never waits.
+/// when the user is at the keyboard anyway, and never over SSH, where the pane
+/// would open on a screen the user can't see. Every other start prints one
+/// line and never waits.
 class FullDiskAccessPromptService({
   required final PlatformOs _platform,
   required final Map<String, String> _environment,
@@ -91,9 +86,19 @@ class FullDiskAccessPromptService({
       return;
     }
 
+    switch (host) {
+      case FullDiskAccessHost.remoteLogin:
+        // System Settings would open on the Mac's own screen, which an SSH
+        // user can't see: explain without offering to open it.
+        _prompt.showLine(message: host.explanation);
+        return;
+      case FullDiskAccessHost.terminalApp:
+      case FullDiskAccessHost.bridgeBinary:
+        break;
+    }
     if (!await _prompt.askOpenSystemSettings(explanation: host.explanation)) return;
     try {
-      await _systemSettings.open(pane: host.settingsPane);
+      await _systemSettings.openFullDiskAccess();
     } on Object catch (error, stackTrace) {
       Log.w("Could not open System Settings for Full Disk Access", error, stackTrace);
     }

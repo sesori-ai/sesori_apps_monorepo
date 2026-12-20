@@ -16,12 +16,11 @@ const _terminalBlock =
     "sesori-bridge again.\n"
     "Open System Settings now? [y/N]";
 
-const _sshBlock =
+const _sshExplanation =
     "Full Disk Access is off for Remote Login (sshd-keygen-wrapper).\n"
     "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
     "Turn it on in System Settings › General › Sharing › Remote Login › Allow full disk access for remote users, "
-    "then start sesori-bridge again.\n"
-    "Open System Settings now? [y/N]";
+    "then start sesori-bridge again.";
 
 const _terminalLine =
     "Full Disk Access is off for your terminal app: agents may wait at macOS prompts. "
@@ -36,7 +35,6 @@ const _binaryLine =
     "prompts. Turn it on in System Settings › Privacy & Security › Full Disk Access.";
 
 const _settingsUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
-const _sharingUrl = "x-apple.systempreferences:com.apple.Sharing-Settings.extension";
 
 void main() {
   late _FakeTerminalPromptApi terminal;
@@ -96,7 +94,7 @@ void main() {
       expect(processRunner.calls, isEmpty);
     });
 
-    test("over SSH names Remote Login and y opens Sharing", () async {
+    test("over SSH explains Remote Login without asking or opening anything", () async {
       terminal.answer = "y";
 
       await service(environment: {"SSH_CONNECTION": "10.0.0.2 5000 10.0.0.1 22"}).remind(
@@ -104,10 +102,9 @@ void main() {
         interactiveLogin: true,
       );
 
-      expect(terminal.prompts, [_sshBlock]);
-      expect(processRunner.calls, [
-        ["open", _sharingUrl],
-      ]);
+      expect(terminal.readCount, 0);
+      expect(terminal.lines, [_sshExplanation]);
+      expect(processRunner.calls, isEmpty);
     });
 
     test("a failing open is logged and startup carries on", () async {
