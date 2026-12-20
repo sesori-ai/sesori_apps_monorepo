@@ -38,7 +38,8 @@ Setup notes for reruns:
 - `fake_desktop_control_peer.dart` runs only with an `l3-sandbox.sh` HOME and a data dir and token file inside it; see
   its header for the invocation.
 - The integration test finds Home by the Settings gear (chat and outdated-bridge homes) or the first-run Settings label,
-  checks the signed-in email before acting, and never prints screen contents.
+  checks the signed-in email before acting, cues no screenshot until that check passes, and never prints screen
+  contents.
 - About 10 unauthenticated GitHub API calls in all.
 
 ## Final Disposition

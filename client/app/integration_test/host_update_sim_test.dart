@@ -7,6 +7,8 @@ import "package:sesori_mobile/core/routing/app_router.dart";
 import "package:sesori_mobile/core/sesori_test_mode.dart";
 import "package:sesori_mobile/main.dart" as app;
 
+import "host_update_sim_output.dart";
+
 /// Simulator check for the computer's update row in Settings (plan
 /// `phone-host-updates`). Needs a running bridge on the same account; the
 /// bridge's setup decides what the row can show, so a wrapping script picks
@@ -22,7 +24,9 @@ import "package:sesori_mobile/main.dart" as app;
 ///   a tap then shows the offline toast.
 /// - `too_old`: a bridge without `/host-update`. The tap opens the manual sheet.
 ///
-/// Each `HOST_UPDATE_STEP:` line is a screenshot cue for the script.
+/// Each `HOST_UPDATE_STEP:` line is a screenshot cue for the script. Cues
+/// start only after the signed-in account is checked; earlier lines are
+/// `HOST_UPDATE_DIAG:` diagnostics (see [hostUpdateSimLine]).
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 const _scenario = String.fromEnvironment("HOST_UPDATE_SCENARIO");
@@ -56,7 +60,7 @@ void main() {
         await _pumpUntil(tester, home, "home");
       }
 
-      await _step(_shows(gear) ? "home with the gear" : "home with a Settings label");
+      _report(_shows(gear) ? "home with the gear" : "home with a Settings label");
       appRouter.go("/settings");
       final row = find.byKey(const Key("host_update_setting"));
       final desktopRow = find.byKey(const Key("desktop_restart_setting"));
@@ -64,6 +68,7 @@ void main() {
       // A reused simulator can be signed in to another account; never act on
       // its computer. The account row shows the signed-in email.
       if (!_shows(find.text(_email))) fail("The simulator is signed in to another account. Sign it out first.");
+      _accountVerified = true;
       // Centered, so the glass app bar never covers the row a tap aims at.
       await Scrollable.ensureVisible((row.evaluate().isEmpty ? desktopRow : row).evaluate().first, alignment: 0.5);
       await _waitForSubtitle(tester, (s) => s != loc.settingsHostUpdateChecking, "a settled row");
@@ -145,10 +150,20 @@ Future<void> _waitForSubtitle(
   Duration timeout = const Duration(seconds: 60),
 }) => _pumpUntil(tester, () => matches(_subtitle()), what, timeout: timeout);
 
-Future<void> _step(String name) async {
+/// Whether the signed-in account is the requested dev account. Until it is,
+/// nothing cues a screenshot.
+bool _accountVerified = false;
+
+void _report(String message) {
   // ignore: avoid_print
-  print("HOST_UPDATE_STEP: $name");
-  await Future<void>.delayed(const Duration(seconds: 3));
+  print(hostUpdateSimLine(message: message, accountVerified: _accountVerified));
+}
+
+/// Cues a screenshot (once the account is verified) and holds the screen
+/// still long enough for it.
+Future<void> _step(String name) async {
+  _report(name);
+  if (_accountVerified) await Future<void>.delayed(const Duration(seconds: 3));
 }
 
 late void Function() _restoreTestErrorHandler;
@@ -174,7 +189,7 @@ Future<void> _pumpUntil(
     if (DateTime.now().isAfter(deadline)) {
       _restoreTestErrorHandler();
       // Never prints screen contents: they can hold another account's data.
-      await _step("timed out waiting for $what");
+      _report("timed out waiting for $what");
       fail("timed out waiting for $what");
     }
     await Future<void>.delayed(const Duration(milliseconds: 250));
