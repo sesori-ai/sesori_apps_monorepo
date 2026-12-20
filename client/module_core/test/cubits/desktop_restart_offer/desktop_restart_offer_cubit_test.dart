@@ -589,6 +589,23 @@ void main() {
       expect(restartService.restart.value?.bridgeId, "bridge");
     });
 
+    test("a scheduled restart Desktop never starts offers the update as ready, not as scheduled", () {
+      fakeAsync((async) {
+        when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+        final cubit = create();
+        async.flushMicrotasks();
+        expect(cubit.state, scheduledState);
+
+        events.add(restartStarted());
+        events.add(readyAgain());
+        async.flushMicrotasks();
+        expect(cubit.state, stopping);
+
+        async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
+        expect(cubit.state, readyState);
+      });
+    });
+
     test("a drop before the scheduled restart fires is not taken for it", () async {
       final cubit = await scheduled();
 
