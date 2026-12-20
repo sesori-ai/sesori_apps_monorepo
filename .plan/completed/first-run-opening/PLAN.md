@@ -363,6 +363,15 @@ dev-account data:
 Each step also runs its own widget or bridge tests, analyze and format. Any
 step that moves something includes a short simulator recording.
 
+Accepted reduction (user, 2026-12-20): the plan closes with four Home L3 cells
+only partly checked, each covered by its own PR's tests, with nothing failing in
+what ran (recorded in TRACKER.md, "Step 9 matrix gaps"):
+- the seven other production harness plugins, which the sandbox can't install or
+  pin to the local test model;
+- a 1.x bridge's update page, since no 1.x build was made;
+- a failed load, which has no injection hook in the simulator walk;
+- live badges from another device, which need a second signed-in client.
+
 ## Complexity budget
 
 - Step 2: one more `AnimationController` in `PregoPresence` (the speaking
