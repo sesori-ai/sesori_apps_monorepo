@@ -68,12 +68,16 @@ class _FakeApplyService() implements UpdateApplyService {
   final List<String> appliedVersions = <String>[];
   UpdateApplyOutcome Function(ReleaseInfo release)? onApply;
 
+  /// When set, an apply stays in flight until this completes.
+  Completer<void>? hold;
+
   @override
   bool supportsInSessionChaining = true;
 
   @override
   Future<UpdateApplyOutcome> apply({required ReleaseInfo release, required String stagingPath}) async {
     appliedVersions.add(release.version);
+    if (hold case final hold?) await hold.future;
     return onApply?.call(release) ?? UpdateApplied(version: release.version, durablyRecorded: true);
   }
 }
@@ -324,6 +328,71 @@ void main() {
       // The disposed cycle bailed before any destructive work.
       expect(install.stageCount, 0);
       expect(apply.appliedVersions, isEmpty);
+    });
+  });
+
+  group('dispose', () {
+    // ponytail: these drive the cycle through runNow; the background cycle runs the same apply.
+    test('waits for an apply in flight to finish', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService();
+
+      fakeAsync((async) {
+        apply.hold = Completer<void>();
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+        expect(apply.appliedVersions, equals(['2.0.0']));
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.elapse(const Duration(seconds: 5));
+        expect(disposed, isFalse);
+
+        apply.hold?.complete();
+        async.flushMicrotasks();
+        expect(disposed, isTrue);
+        expect(infoMessages.join('\n'), contains('2.0.0'));
+      });
+    });
+
+    test('returns at once when no apply is in flight', () {
+      final service = buildService();
+
+      fakeAsync((async) {
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.flushMicrotasks();
+        expect(disposed, isTrue);
+      });
+    });
+
+    test('stops waiting for a stuck apply after applyShutdownWait', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService();
+
+      fakeAsync((async) {
+        apply.hold = Completer<void>();
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.elapse(UpdateService.applyShutdownWait - const Duration(milliseconds: 1));
+        expect(disposed, isFalse);
+
+        async.elapse(const Duration(milliseconds: 1));
+        expect(disposed, isTrue);
+        expect(logOutput.text, contains('still installing'));
+      });
     });
   });
 

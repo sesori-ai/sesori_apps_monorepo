@@ -50,10 +50,15 @@ class UpdateService({
   StreamSubscription<void>? _subscription;
   bool _disposed = false;
   ({Future<UpdateCycleOutcome> outcome, bool fresh})? _inFlight;
+  Future<UpdateApplyOutcome>? _applying;
   String? _installedVersion;
   final PublishSubject<UpdateCycleOutcome> _outcomes = PublishSubject<UpdateCycleOutcome>();
 
   static const Duration _pollInterval = Duration(hours: 4);
+
+  /// How long [dispose] waits for an in-place swap already running. A swap is a
+  /// few renames and deletes, so this only bounds a stuck filesystem.
+  static const Duration applyShutdownWait = Duration(seconds: 10);
 
   /// Begins the initial + periodic check/stage/apply pipeline in the
   /// background. A no-op when updates are disabled, this is not the managed
@@ -78,10 +83,21 @@ class UpdateService({
             );
   }
 
+  /// Stops the schedule and waits, up to [applyShutdownWait], for a swap already
+  /// running, so shutdown does not leave an install half done.
   Future<void> dispose() async {
     _disposed = true;
     await _subscription?.cancel();
     _subscription = null;
+    if (_applying case final applying?) {
+      // A failed apply is reported by the cycle that started it.
+      await applying
+          .then<void>((_) {}, onError: (Object _) {})
+          .timeout(
+            applyShutdownWait,
+            onTimeout: () => Log.w('Update still installing after ${applyShutdownWait.inSeconds}s; shutting down'),
+          );
+    }
     await _outcomes.close();
   }
 
@@ -205,10 +221,17 @@ class UpdateService({
       if (_disposed) {
         return const UpdateCycleCancelled();
       }
-      final UpdateApplyOutcome outcome = await _updateApplyService.apply(
+      final Future<UpdateApplyOutcome> applying = _updateApplyService.apply(
         release: release,
         stagingPath: stagingPath,
       );
+      _applying = applying;
+      final UpdateApplyOutcome outcome;
+      try {
+        outcome = await applying;
+      } finally {
+        _applying = null;
+      }
       switch (outcome) {
         case UpdateApplied(:final version, :final durablyRecorded):
           _emitLines(_messageFormatter.installedPendingActivation(toVersion: version));
