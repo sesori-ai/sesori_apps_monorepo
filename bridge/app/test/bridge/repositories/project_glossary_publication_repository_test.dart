@@ -142,4 +142,10 @@ class _FakeSesoriServerApi({final Object? failure}) implements SesoriServerApi {
     required String accessToken,
     required AbortSignal abortSignal,
   }) => throw UnimplementedError();
+
+  @override
+  Future<GenerateVoiceSummaryResponse> generateVoiceSummary({
+    required GenerateVoiceSummaryRequest request,
+    required AbortSignal abortSignal,
+  }) => throw UnimplementedError();
 }

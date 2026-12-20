@@ -263,6 +263,75 @@ void main() {
     });
   });
 
+  group("SesoriServerApi voice summary", () {
+    test("posts the transcript with a bearer token and decodes the summary", () async {
+      late http.Request request;
+      final tokenRefresher = FakeTokenRefresher(token: "secret-token");
+      final api = SesoriServerApi(
+        authBackendUrl: "https://auth.example.test/",
+        client: MockClient((incoming) async {
+          request = incoming;
+          return http.Response('{"summary":"A chat.","generationMs":850}', 200);
+        }),
+        requestDeadline: const Duration(seconds: 1),
+        tokenRefresher: tokenRefresher,
+      );
+
+      final response = await api.generateVoiceSummary(
+        request: const GenerateVoiceSummaryRequest(transcript: "# Chat"),
+        abortSignal: AbortSignal(),
+      );
+
+      expect(response, const GenerateVoiceSummaryResponse(summary: "A chat.", generationMs: 850));
+      expect(request.method, "POST");
+      expect(request.url, Uri.parse("https://auth.example.test/sessions/voice-summary"));
+      expect(request.headers["Authorization"], "Bearer secret-token");
+      expect(jsonDecode(request.body), {"transcript": "# Chat"});
+      expect(tokenRefresher.forceRefreshValues, [false]);
+    });
+
+    test("force-refreshes once after a 401", () async {
+      final requests = <http.Request>[];
+      final tokenRefresher = FakeTokenRefresher(token: "stale", refreshedToken: "fresh");
+      final api = SesoriServerApi(
+        authBackendUrl: "https://auth.example.test",
+        client: MockClient((request) async {
+          requests.add(request);
+          return request.headers["Authorization"] == "Bearer stale"
+              ? http.Response("unauthorized", 401)
+              : http.Response('{"summary":"A chat.","generationMs":850}', 200);
+        }),
+        requestDeadline: const Duration(seconds: 1),
+        tokenRefresher: tokenRefresher,
+      );
+
+      await api.generateVoiceSummary(
+        request: const GenerateVoiceSummaryRequest(transcript: "# Chat"),
+        abortSignal: AbortSignal(),
+      );
+
+      expect(requests, hasLength(2));
+      expect(tokenRefresher.forceRefreshValues, [false, true]);
+    });
+
+    test("rejects a denied request", () async {
+      final api = SesoriServerApi(
+        authBackendUrl: "https://auth.example.test",
+        client: MockClient((_) async => http.Response("forbidden", 403)),
+        requestDeadline: const Duration(seconds: 1),
+        tokenRefresher: FakeTokenRefresher(token: "token"),
+      );
+
+      await expectLater(
+        api.generateVoiceSummary(
+          request: const GenerateVoiceSummaryRequest(transcript: "# Chat"),
+          abortSignal: AbortSignal(),
+        ),
+        throwsA(isA<SesoriServerApiException>().having((error) => error.statusCode, "statusCode", 403)),
+      );
+    });
+  });
+
   group("SesoriServerApi first session", () {
     test("posts with the given token, omitting a missing bridge id", () async {
       late http.Request request;

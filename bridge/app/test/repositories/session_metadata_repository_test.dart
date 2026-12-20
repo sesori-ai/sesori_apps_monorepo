@@ -159,6 +159,12 @@ class _FakeSesoriServerApi({final Object? failure}) implements SesoriServerApi {
     required String accessToken,
     required AbortSignal abortSignal,
   }) => throw UnimplementedError();
+
+  @override
+  Future<GenerateVoiceSummaryResponse> generateVoiceSummary({
+    required GenerateVoiceSummaryRequest request,
+    required AbortSignal abortSignal,
+  }) => throw UnimplementedError();
 }
 
 class const _BridgeIdProvider(@override final String? bridgeId) implements BridgeIdProvider;
