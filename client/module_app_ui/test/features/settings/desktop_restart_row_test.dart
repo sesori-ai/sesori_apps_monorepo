@@ -20,7 +20,7 @@ DesktopRestartOfferState _ready({required int running, required bool busy}) =>
     DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy);
 
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
-    DesktopRestartOfferState.restarting(update: _update, stage: stage);
+    DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
 
 const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0);
 
@@ -251,6 +251,7 @@ void main() {
         await pumpStage(
           tester,
           DesktopRestartOfferState.restarting(
+            slow: false,
             update: fixture,
             stage: DesktopRestartStage.stopping(runningSessionCount: count),
           ),
@@ -264,7 +265,11 @@ void main() {
     testWidgets("installing names the version", (tester) async {
       await pumpStage(
         tester,
-        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.installing()),
+        const DesktopRestartOfferState.restarting(
+          slow: false,
+          update: fixture,
+          stage: DesktopRestartStage.installing(),
+        ),
       );
 
       expect(find.text("Installing 2.0.1 and restarting…"), findsOneWidget);
@@ -274,10 +279,25 @@ void main() {
     testWidgets("reconnecting says so", (tester) async {
       await pumpStage(
         tester,
-        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.reconnecting()),
+        const DesktopRestartOfferState.restarting(
+          slow: false,
+          update: fixture,
+          stage: DesktopRestartStage.reconnecting(),
+        ),
       );
 
       expect(find.text("Reconnecting…"), findsOneWidget);
+      expect(row(tester).busy, isTrue);
+    });
+
+    testWidgets("a slow restart says it is taking longer, in any stage", (tester) async {
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(slow: true, update: fixture, stage: DesktopRestartStage.installing()),
+      );
+
+      expect(find.text("This is taking longer than usual"), findsOneWidget);
+      expect(find.text("Installing 2.0.1 and restarting…"), findsNothing);
       expect(row(tester).busy, isTrue);
     });
 
@@ -292,7 +312,11 @@ void main() {
     testWidgets("with reduced motion the busy row's spinner stands still", (tester) async {
       await pumpStage(
         tester,
-        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.installing()),
+        const DesktopRestartOfferState.restarting(
+          slow: false,
+          update: fixture,
+          stage: DesktopRestartStage.installing(),
+        ),
         reduceMotion: true,
       );
 
