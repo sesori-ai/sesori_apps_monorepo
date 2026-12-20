@@ -99,6 +99,7 @@ import "../repositories/wake_lock_repository.dart";
 import "../server/api/process_id_lookup_api.dart";
 import "../server/api/runtime_file_api.dart";
 import "../server/api/system_process_api.dart";
+import "../server/api/system_settings_api.dart";
 import "../server/api/terminal_prompt_api.dart";
 import "../server/api/windows_job_object_api.dart";
 import "../server/foundation/bridge_replace_prompt.dart";
@@ -108,8 +109,10 @@ import "../server/host/plugin_state_directory.dart";
 import "../server/repositories/bridge_instance_repository.dart";
 import "../server/repositories/process_repository.dart";
 import "../server/repositories/startup_mutex_repository.dart";
+import "../server/repositories/system_settings_repository.dart";
 import "../server/repositories/terminal_prompt_repository.dart";
 import "../server/services/bridge_instance_service.dart";
+import "../server/services/full_disk_access_prompt_service.dart";
 import "../services/app_client_onboarding_service.dart";
 import "../services/bridge_startup_retry_service.dart";
 import "../services/cli_host_update_check_adapter.dart";
@@ -601,6 +604,7 @@ class const BridgeRuntimeRunner._() {
       // TokenService, which refreshes against the auth server with the locally
       // stored refresh token (no GUI exists to ask).
       final String authAccessToken;
+      var interactiveLogin = false;
       final AccessTokenProvider accessTokenProvider;
       final TokenRefresher tokenRefresher;
       final supervisedTokenService = controlChannelTokenService;
@@ -630,8 +634,9 @@ class const BridgeRuntimeRunner._() {
         accessTokenProvider = supervisedTokenService;
         tokenRefresher = supervisedTokenService;
       } else {
-        final authTokens = await runtimeAuthService.ensureAuthenticated(options: options);
-        authAccessToken = authTokens.accessToken;
+        final auth = await runtimeAuthService.ensureAuthenticated(options: options);
+        interactiveLogin = auth.interactiveLogin;
+        authAccessToken = auth.tokens.accessToken;
         final tokenService = TokenService(
           initialToken: authAccessToken,
           loadTokens: () => loadTokens(dataDirectory: options.dataDirectory),
@@ -895,6 +900,16 @@ class const BridgeRuntimeRunner._() {
         await diagnostics.checkGitAvailable();
       } on Object catch (error, stackTrace) {
         Log.w("Startup diagnostics failed; continuing without a degraded-access warning", error, stackTrace);
+      }
+      if (!options.isSupervised) {
+        // The desktop app asks for its own bridge; a command-line bridge asks here.
+        await FullDiskAccessPromptService(
+          platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+          environment: io.Platform.environment,
+          prompt: terminalPromptRepository,
+          systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
+          abortSignal: startAbortController.signal,
+        ).remind(accessOpen: filesystemAccessOk, interactiveLogin: interactiveLogin);
       }
 
       // A signal received during diagnostics had no session to cancel yet.

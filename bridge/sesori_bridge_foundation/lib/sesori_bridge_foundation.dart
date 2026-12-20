@@ -22,4 +22,5 @@ export "src/secret_redaction.dart";
 export "src/semantic_version.dart";
 export "src/sesori_agent_instructions.dart";
 export "src/sesori_data_directory.dart";
+export "src/ssh_session.dart";
 export "src/system_context.dart";
