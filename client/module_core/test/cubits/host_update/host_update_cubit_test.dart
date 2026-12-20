@@ -387,6 +387,22 @@ void main() {
         });
       });
 
+      test("a bridge that comes back on its old version never says it updated", () async {
+        final cubit = create();
+        await pumpEventQueue();
+        await cubit.restart();
+        statuses.add(offline);
+        await pumpEventQueue();
+
+        // The old binary starts again: health says 1.0.0, and its status is
+        // idle because the bridge cleared the install attempt.
+        when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+        statuses.add(_connected());
+        await pumpEventQueue();
+
+        expect(cubit.state, _shown(const HostUpdateStatus.idle()));
+      });
+
       test("a bridge that comes back still offering the update shows it again", () async {
         final cubit = create();
         await pumpEventQueue();
