@@ -315,7 +315,13 @@ void main() {
 
     for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
       testWidgets("the rows below stay put through every stage ($width wide, ${textScale}x text)", (tester) async {
-        stubState(_restarting(stage: const DesktopRestartStage.stopping(runningSessionCount: 2)));
+        stubState(
+          const DesktopRestartOfferState.restarting(
+            slow: false,
+            update: fixture,
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2),
+          ),
+        );
         await tester.pumpWidget(
           BlocProvider<DesktopRestartOfferCubit>.value(
             value: cubit,
@@ -363,7 +369,11 @@ void main() {
             update: fixture,
             stage: DesktopRestartStage.installing(),
           ),
-          const DesktopRestartOfferState.restarting(slow: true, update: fixture, stage: DesktopRestartStage.installing()),
+          const DesktopRestartOfferState.restarting(
+            slow: true,
+            update: fixture,
+            stage: DesktopRestartStage.installing(),
+          ),
           const DesktopRestartOfferState.restarting(
             slow: false,
             update: fixture,
