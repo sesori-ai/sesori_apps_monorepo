@@ -39,8 +39,18 @@ void main() {
         await tester.tap(find.text(loc.signIn));
         await _pumpUntil(tester, () => _shows(header), "Sesori's chat");
       }
-      final firstTitle = tester.widget<Text>(find.descendant(of: header, matching: find.byType(Text)).first);
-      final firstProfile = firstTitle.data?.replaceFirst("Sesori · ", "") ?? fail("The header names no profile");
+      // The header shows plain "Sesori" until the profiles load, then the
+      // profile's own title beside it.
+      final titlePrefix = loc.sesoriHomeTitle("");
+      String? headerProfile() => tester
+          .widgetList<Text>(find.descendant(of: header, matching: find.byType(Text)))
+          .map((text) => text.data)
+          .nonNulls
+          .where((title) => title.startsWith(titlePrefix) && title.length > titlePrefix.length)
+          .map((title) => title.substring(titlePrefix.length))
+          .firstOrNull;
+      await _pumpUntil(tester, () => headerProfile() != null, "the profile's name in the header");
+      final firstProfile = headerProfile() ?? fail("The header names no profile");
       await _awaitComposer(tester);
       await _step("chat");
 
@@ -53,6 +63,9 @@ void main() {
       await _step("new-profile");
 
       final use = find.byKey(const Key("sesori-first-run-use-$_harness"));
+      // The harness rows can start below the fold.
+      await tester.ensureVisible(use);
+      await _pumpFor(tester, const Duration(milliseconds: 500));
       await tester.tap(use);
       await _pumpUntil(tester, () => _shows(find.text(loc.sesoriNewProfileNameRequired)), "the name prompt");
       await _step("name-required");
