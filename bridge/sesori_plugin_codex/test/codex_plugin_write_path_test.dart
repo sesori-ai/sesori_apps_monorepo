@@ -1606,18 +1606,76 @@ void main() {
         );
         expect(snapshot, isNonNegative);
         expect(removed, greaterThan(snapshot));
+        // The removal's own row is the turn's one row: its failed completion
+        // adds no fallback row over it.
+        expect(
+          events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>(),
+          hasLength(1),
+        );
       },
       skip: Platform.isWindows ? "account homes link entries" : null,
     );
 
-    for (final (:statusFirst, :spawnQueued) in [
-      (statusFirst: false, spawnQueued: false),
-      (statusFirst: true, spawnQueued: false),
-      (statusFirst: false, spawnQueued: true),
+    test(
+      "an account server that exits on its own ends its running turn with a failed row",
+      () async {
+        final (accountPlugin, client) = await turnOnAccount();
+        client.notificationController.add(
+          const CodexServerNotification(
+            method: "item/agentMessage/delta",
+            params: {
+              "threadId": "t-account",
+              "turnId": "u-account",
+              "itemId": "i-partial",
+              "delta": "The first paragraph",
+            },
+          ),
+        );
+        await pumpEventQueue();
+        expect(accountPlugin.currentWorkState, PluginWorkState.busy);
+        final events = <BridgeSseEvent>[];
+        final subscription = accountPlugin.events.listen(events.add);
+        final idle = accountPlugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+
+        client.exit.complete(1);
+        await idle.timeout(const Duration(seconds: 2));
+        await subscription.cancel();
+
+        final rows = events
+            .whereType<BridgeSseMessageUpdated>()
+            .map((event) => event.info)
+            .whereType<PluginMessageError>();
+        switch (rows.single) {
+          case PluginMessageError(:final sessionID, :final id, :final errorMessage, :final kind):
+            expect((sessionID, id, kind), ("t-account", "u-account", PluginErrorKind.failure));
+            expect(errorMessage, CodexEventMapper.turnFailedMessage);
+        }
+        final snapshot = events.indexWhere(
+          (event) =>
+              event is BridgeSseMessagePartUpdated &&
+              switch (event.part) {
+                PluginMessagePartText(:final messageID) => messageID == "i-partial",
+                _ => false,
+              },
+        );
+        expect(snapshot, isNonNegative);
+        expect(snapshot, lessThan(events.indexWhere((event) => event is BridgeSseMessageUpdated)));
+        expect((await accountPlugin.getSessionStatuses())["t-account"], isNot(const PluginSessionStatus.busy()));
+        expect(accountPlugin.currentWorkState, PluginWorkState.idle);
+      },
+      skip: Platform.isWindows ? "account homes link entries" : null,
+    );
+
+    for (final (:statusFirst, :spawnQueued, :serverExits) in [
+      for (final serverExits in const [false, true]) ...[
+        (statusFirst: false, spawnQueued: false, serverExits: serverExits),
+        (statusFirst: true, spawnQueued: false, serverExits: serverExits),
+        (statusFirst: false, spawnQueued: true, serverExits: serverExits),
+      ],
     ]) {
       test(
-        "removing an account idles a busy sub-agent with no turn yet "
-        "(status first: $statusFirst, spawn still queued: $spawnQueued)",
+        "${serverExits ? "an account server exiting on its own" : "removing an account"} idles a busy sub-agent "
+        "with no turn yet (status first: $statusFirst, spawn still queued: $spawnQueued)",
         () async {
           final (accountPlugin, client) = await turnOnAccount();
           const childId = "019a0000-1111-2222-3333-aaaaaaaaaaab";
@@ -1652,7 +1710,13 @@ void main() {
             expect(accountPlugin.currentWorkState, PluginWorkState.busy);
           }
 
-          await accountPlugin.stopAccountProcesses(accountId: "account-a");
+          if (serverExits) {
+            final idle = accountPlugin.workState.firstWhere((state) => state == PluginWorkState.idle);
+            client.exit.complete(1);
+            await idle.timeout(const Duration(seconds: 2));
+          } else {
+            await accountPlugin.stopAccountProcesses(accountId: "account-a");
+          }
           await pumpEventQueue();
 
           final statuses = await accountPlugin.getSessionStatuses();

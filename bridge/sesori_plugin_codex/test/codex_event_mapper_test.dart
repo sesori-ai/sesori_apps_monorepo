@@ -1933,6 +1933,63 @@ void main() {
       expect(parseAsSesori(event), isA<shared.SesoriMessageUpdated>());
     });
 
+    test("a failed turn/completed with no error message gets one row with the fallback text", () {
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "turn/completed",
+          params: {
+            "threadId": "t-silent",
+            "turn": {"id": "u-silent", "status": "failed", "completedAt": 1700000010},
+          },
+        ),
+      );
+
+      final message = events.whereType<BridgeSseMessageUpdated>().single.info as PluginMessageError;
+      expect(message.id, "u-silent");
+      expect(message.sessionID, "t-silent");
+      expect(message.kind, PluginErrorKind.failure);
+      expect(message.errorName, "CodexError");
+      expect(message.errorMessage, CodexEventMapper.turnFailedMessage);
+    });
+
+    test("a rollout's terminal error stays the turn's one row over a message-less failed turn/completed", () {
+      final rolloutRow = mapper.mapRolloutTerminalError(
+        threadId: "t-limit",
+        turnId: "u-limit",
+        message: "You've hit your usage limit.",
+        timestamp: null,
+      );
+      expect((rolloutRow.info as PluginMessageError).errorMessage, "You've hit your usage limit.");
+
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "turn/completed",
+          params: {
+            "threadId": "t-limit",
+            "turn": {"id": "u-limit", "status": "failed"},
+          },
+        ),
+      );
+
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+      expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
+    test("a completed or interrupted turn/completed with no error message gets no row", () {
+      for (final status in const ["completed", "interrupted"]) {
+        final events = mapper.mapParsed(
+          notification: CodexServerNotification(
+            method: "turn/completed",
+            params: {
+              "threadId": "t-1",
+              "turn": {"id": "u-1", "status": status},
+            },
+          ),
+        );
+        expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty, reason: status);
+      }
+    });
+
     test("notifications with no bridge analog are dropped", () {
       for (final method in const [
         "thread/closed",

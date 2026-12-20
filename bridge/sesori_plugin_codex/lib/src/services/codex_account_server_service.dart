@@ -23,7 +23,7 @@ typedef CodexAccountClientFactory = CodexStdioAppServerClient Function({required
 /// Codex refreshes each account's login itself, so a server needs nothing but
 /// its account home. A server starts on first use and stops when the session
 /// service releases its last thread, when the shared connection drops, and
-/// with the plugin.
+/// with the plugin. One that exits on its own is reported on [exits].
 class CodexAccountServerService({
   required final CodexAccountClientFactory _clientFactory,
   required final CodexAccountHomeRepository _homes,
@@ -60,6 +60,7 @@ class CodexAccountServerService({
   final Map<String, Map<Object, String>> _pendingRequests = {};
   final StreamController<CodexServerNotification> _notifications = StreamController.broadcast();
   final StreamController<CodexServerRequest> _serverRequests = StreamController.broadcast();
+  final StreamController<String> _exits = StreamController.broadcast();
 
   /// Notifications of every account server. The sub-agent threads an account's
   /// turn spawns are first seen here, and stay on that account's server.
@@ -68,6 +69,10 @@ class CodexAccountServerService({
   /// Server requests of every account server, with [CodexAccountRequestId]
   /// ids for [respond] and [respondWithError].
   Stream<CodexServerRequest> get serverRequests => _serverRequests.stream;
+
+  /// The account of each server that exited on its own, after its open
+  /// questions and approvals are withdrawn. A stopped server is not reported.
+  Stream<String> get exits => _exits.stream;
 
   String? accountOf({required String threadId}) => _threadAccounts[threadId];
 
@@ -212,6 +217,7 @@ class CodexAccountServerService({
     Log.w("[codex] the app-server of account $accountId exited");
     _servers.remove(accountId)?.ignore();
     _forgetServer(accountId: accountId);
+    _exits.add(accountId);
     await client.dispose();
   }
 

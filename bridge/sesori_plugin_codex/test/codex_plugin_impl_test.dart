@@ -454,6 +454,9 @@ void main() {
       final (:plugin, :connectionCount) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
+        beforeDrop: null,
         reply: ({required connection, required method, required threadId, required socket}) {
           // The first reconnect drops again before answering its resume.
           if (connection == 2 && method == "thread/resume") {
@@ -483,12 +486,145 @@ void main() {
       expect(workStates, isNot(contains(PluginWorkState.idle)));
     });
 
+    test("a resumable socket drop mid-turn ends the turn with no failed row", () async {
+      final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
+      addTearDown(() => codexHome.delete(recursive: true));
+      final events = <BridgeSseEvent>[];
+      final (:plugin, connectionCount: _) = await _dropMidTurn(
+        threadIds: const ["t-running"],
+        codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: events.add,
+        beforeDrop: null,
+        reply: ({required connection, required method, required threadId, required socket}) =>
+            _resumeReply(method: method, threadId: threadId, turnStatus: "inProgress"),
+      );
+
+      final restored = await plugin.events
+          .where((event) => event is BridgeSseSessionStatus)
+          .cast<BridgeSseSessionStatus>()
+          .first
+          .timeout(const Duration(seconds: 2));
+      expect(restored.status, isA<PluginSessionStatusBusy>());
+      expect(
+        events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>(),
+        isEmpty,
+      );
+    });
+
+    test("a runtime exit ends the turn it cut off with one failed row", () async {
+      final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
+      addTearDown(() => codexHome.delete(recursive: true));
+      final runtimeExit = Completer<void>();
+      final events = <BridgeSseEvent>[];
+      final (:plugin, connectionCount: _) = await _dropMidTurn(
+        threadIds: const ["t-running"],
+        codexHome: codexHome.path,
+        runtimeExit: runtimeExit.future,
+        onEvent: events.add,
+        beforeDrop: null,
+        reply: ({required connection, required method, required threadId, required socket}) {
+          // The process is gone, so a reconnect finds no server.
+          if (connection > 1) {
+            unawaited(socket.close(WebSocketStatus.goingAway));
+            return null;
+          }
+          return _resumeReply(method: method, threadId: threadId, turnStatus: "inProgress");
+        },
+      );
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+
+      runtimeExit.complete();
+      await pumpEventQueue();
+
+      final row = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect((row.sessionID, row.id, row.kind), ("t-running", "turn-1", PluginErrorKind.failure));
+      expect(row.errorMessage, CodexEventMapper.turnFailedMessage);
+      expect((await plugin.getSessionStatuses())["t-running"], isNot(isA<PluginSessionStatusBusy>()));
+    });
+
+    for (final (:exitFirst, :closeDelay) in const [
+      (exitFirst: false, closeDelay: Duration.zero),
+      (exitFirst: true, closeDelay: Duration.zero),
+      // The drop lands while the completion still drains its rollout.
+      (exitFirst: false, closeDelay: Duration(milliseconds: 35)),
+      (exitFirst: true, closeDelay: Duration(milliseconds: 35)),
+    ]) {
+      for (final (:label, :turn, :rowMessage) in const [
+        (label: "completed", turn: {"id": "turn-1", "status": "completed"}, rowMessage: null),
+        (label: "interrupted", turn: {"id": "turn-1", "status": "interrupted"}, rowMessage: null),
+        (
+          label: "failed with its own error",
+          turn: {
+            "id": "turn-1",
+            "status": "failed",
+            "error": {"message": "boom"},
+          },
+          rowMessage: "boom",
+        ),
+        (
+          label: "failed with no message",
+          turn: {"id": "turn-1", "status": "failed"},
+          rowMessage: CodexEventMapper.turnFailedMessage,
+        ),
+      ]) {
+        test("a turn $label right before the drop keeps its own ending on a runtime exit "
+            "(exit first: $exitFirst, close delay: ${closeDelay.inMilliseconds} ms)", () async {
+          final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
+          addTearDown(() => codexHome.delete(recursive: true));
+          final runtimeExit = Completer<void>();
+          final events = <BridgeSseEvent>[];
+          await _dropMidTurn(
+            threadIds: const ["t-running"],
+            codexHome: codexHome.path,
+            runtimeExit: runtimeExit.future,
+            onEvent: events.add,
+            beforeDrop: (socket) async {
+              socket.add(
+                jsonEncode({
+                  "jsonrpc": "2.0",
+                  "method": "turn/completed",
+                  "params": {"threadId": "t-running", "turn": turn},
+                }),
+              );
+              if (exitFirst) runtimeExit.complete();
+              await Future<void>.delayed(closeDelay);
+            },
+            reply: ({required connection, required method, required threadId, required socket}) {
+              if (connection > 1) {
+                unawaited(socket.close(WebSocketStatus.goingAway));
+                return null;
+              }
+              return _resumeReply(method: method, threadId: threadId, turnStatus: "inProgress");
+            },
+          );
+          if (!exitFirst) runtimeExit.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+
+          final rows = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).toList();
+          if (rowMessage == null) {
+            expect(rows.whereType<PluginMessageError>(), isEmpty);
+          } else {
+            expect(rows, hasLength(1));
+            expect((rows.single as PluginMessageError).errorMessage, rowMessage);
+          }
+        });
+      }
+    }
+
     test("a drop during the reconnect's handshake leaves the session for the next request", () async {
       final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
       addTearDown(() => codexHome.delete(recursive: true));
       final (:plugin, :connectionCount) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
+        beforeDrop: null,
         reply: ({required connection, required method, required threadId, required socket}) {
           if (connection == 2) {
             unawaited(socket.close(WebSocketStatus.goingAway));
@@ -509,6 +645,9 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
+        beforeDrop: null,
         reply: ({required connection, required method, required threadId, required socket}) =>
             connection == 2 && method == "thread/resume"
             ? const {
@@ -528,6 +667,9 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const ["t-done", "t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
+        beforeDrop: null,
         reply: ({required connection, required method, required threadId, required socket}) async {
           // The running session's resume answers only once released.
           if (connection == 2 && threadId == "t-running") await runningResume.future;
@@ -577,6 +719,9 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const [threadId],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
+        beforeDrop: null,
         reply: ({required connection, required method, required threadId, required socket}) =>
             _resumeReply(method: method, threadId: threadId, turnStatus: "completed"),
       );
@@ -820,6 +965,11 @@ const Map<String, dynamic> _initOk = {
 Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
   required List<String> threadIds,
   required String codexHome,
+  required Future<void> runtimeExit,
+  required void Function(BridgeSseEvent event)? onEvent,
+
+  /// Runs on the first connection right before the drop.
+  required Future<void> Function(WebSocket socket)? beforeDrop,
   required FutureOr<Map<String, Object?>?> Function({
     required int connection,
     required String method,
@@ -858,9 +1008,13 @@ Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
     clientFactory: null,
     keepaliveInterval: const Duration(seconds: 30),
     toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
-    runtimeExit: runningCodexRuntime,
+    runtimeExit: runtimeExit,
   );
   addTearDown(plugin.dispose);
+  if (onEvent != null) {
+    final subscription = plugin.events.listen(onEvent);
+    addTearDown(subscription.cancel);
+  }
 
   await plugin.initialize();
   final socket = await firstSocket.future;
@@ -879,6 +1033,7 @@ Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
   }
   await busy.timeout(const Duration(seconds: 2));
   final idled = plugin.events.where((event) => event is BridgeSseSessionIdle).take(threadIds.length).drain<void>();
+  await beforeDrop?.call(socket);
   await socket.close(WebSocketStatus.goingAway);
   await idled.timeout(const Duration(seconds: 2));
   return (plugin: plugin, connectionCount: () => connectionCount);
