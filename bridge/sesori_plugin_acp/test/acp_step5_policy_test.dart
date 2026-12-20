@@ -266,8 +266,30 @@ void main() {
       final failed = infos.whereType<PluginMessageError>().single;
       expect(failed.sessionID, session.id);
       expect(failed.kind, PluginErrorKind.failure);
-      expect(failed.errorMessage, "Bad state: selection rejected");
+      expect(failed.errorMessage, "ACP stopped before finishing. Try again.");
       expect(infos.whereType<PluginMessageUser>(), hasLength(1));
+    });
+
+    test("a refused prompt ends the turn in one row naming the agent that declined", () async {
+      await connect();
+      final session = await create("session-1");
+
+      await send(session.id, "please refuse");
+      final prompt = await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+      respond(prompt, {"stopReason": "refusal"});
+      for (var i = 0; i < 20 && events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+        await pump();
+      }
+
+      final failed = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect(failed.sessionID, session.id);
+      expect(failed.kind, PluginErrorKind.failure);
+      expect(failed.errorMessage, "ACP declined this request.");
+      expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     });
 
     for (final cancel in const ["a user Stop", "a queue cancel"]) {

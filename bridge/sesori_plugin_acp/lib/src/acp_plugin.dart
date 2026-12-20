@@ -2303,13 +2303,13 @@ abstract class AcpPlugin({
       if (result.stopReason == AcpStopReason.cancelled && state.userStopGeneration == expectedGeneration) {
         eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
       }
-      _finishTurn(
-        sessionId: sessionId,
-        state: state,
-        turn: turn,
-        failed: false,
-        refused: result.stopReason == AcpStopReason.refusal,
-      );
+      final refused = result.stopReason == AcpStopReason.refusal;
+      if (refused && !eventMapper.showedHaltNotice(sessionId: sessionId)) {
+        _eventBuffer.add(
+          eventMapper.mapPromptError(sessionId: sessionId, message: "$agentDisplayName declined this request."),
+        );
+      }
+      _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: refused);
     } on Object catch (error, stack) {
       _dropPromptWriteEvents(sessionId: sessionId);
       // Only an agent error response ends the agent's turn; a local timeout
@@ -2412,13 +2412,15 @@ abstract class AcpPlugin({
   void _retireInputOfEndedTurn({required String sessionId}) =>
       _approvalRegistry?.withdrawForSession(sessionId: sessionId);
 
+  /// The agent's own explanation of a failed turn when it gave one; otherwise
+  /// a plain line, never a raw exception text such as "Bad state: ...".
   String _promptFailureMessage({required Object error}) {
     if (error case AcpRpcException(:final message, :final data)) {
       final Object? details = data is Map<Object?, Object?> ? data["details"] : null;
       if (details case final String details when details.trim().isNotEmpty) return details;
       if (message.trim().isNotEmpty) return message;
     }
-    return error.toString();
+    return "$agentDisplayName stopped before finishing. Try again.";
   }
 
   bool _turnWasCancelled({
