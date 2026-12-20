@@ -104,7 +104,8 @@ class const HostUpdateRow({
         _ => Stack(
           alignment: AlignmentDirectional.centerStart,
           children: [
-            for (final line in reserved) Visibility.maintain(visible: false, child: Text(line)),
+            for (final line in reserved)
+              ExcludeSemantics(child: Visibility.maintain(visible: false, child: Text(line))),
             subtitleText,
           ],
         ),
