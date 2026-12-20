@@ -248,6 +248,24 @@ void main() {
       expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     });
 
+    test("a selection failure ends the turn in one failed row under the sent prompt", () async {
+      await connect();
+      final session = await create("session-1");
+      plugin.selectionFailures = 1;
+
+      await send(session.id, "do not dispatch");
+      for (var i = 0; i < 20 && events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+        await pump();
+      }
+
+      final infos = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).toList();
+      final failed = infos.whereType<PluginMessageError>().single;
+      expect(failed.sessionID, session.id);
+      expect(failed.kind, PluginErrorKind.failure);
+      expect(failed.errorMessage, "Bad state: selection rejected");
+      expect(infos.whereType<PluginMessageUser>(), hasLength(1));
+    });
+
     test("empty-session selection failure stays bound and retries on first prompt", () async {
       await connect();
       plugin.selectionFailures = 1;

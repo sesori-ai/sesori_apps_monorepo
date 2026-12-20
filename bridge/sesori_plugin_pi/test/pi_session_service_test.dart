@@ -2306,6 +2306,7 @@ void main() {
     expect(toast.message, contains("/login"));
     expect(toast.message, isNot(contains("/private")));
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, toast.message);
     expect(errors, [
       isA<PluginAuthenticationRequiredException>()
           .having((error) => error.recovery, "recovery", PluginAuthenticationRecovery.login)
@@ -2382,6 +2383,41 @@ void main() {
 
     expect(events.whereType<BridgeSseTuiToastShow>(), isEmpty);
     expect(errors, isEmpty);
+    final failed = _failedRows(events).single;
+    expect(failed.sessionID, "session");
+    expect(failed.kind, PluginErrorKind.failure);
+    expect(failed.errorMessage, "Pi could not run this turn.");
+  });
+
+  test("a prompt whose Pi process exits mid-turn ends in one failed row", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(processes: [process]);
+    addTearDown(fixture.dispose);
+    final service = fixture.service();
+    final events = <BridgeSseEvent>[];
+    service.events.listen(events.add);
+
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "prompt-exit-mid-turn",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "prompt")],
+      userVisibleText: "prompt",
+      variant: null,
+      model: null,
+    );
+    await _answerEntries(process);
+    final prompt = await waitForCommand(process: process, type: "prompt");
+    process.emit(frame: {"type": "agent_start"});
+    process.emitResponse(id: prompt.requestId, command: "prompt");
+    process.exit(code: 9);
+    await _waitForEvent<BridgeSseSessionError>(events: events);
+    await _waitForIdle(service: service, sessionId: "session");
+
+    final failed = _failedRows(events).single;
+    expect(failed.sessionID, "session");
+    expect(failed.kind, PluginErrorKind.failure);
+    expect(failed.errorMessage, "Pi could not run this turn.");
   });
 
   test("command exit before response or dialog fails acceptance", () async {
@@ -2409,6 +2445,7 @@ void main() {
     await expectLater(accepted, throwsA(isA<PiRpcProcessExitException>()));
     await _waitForIdle(service: service, sessionId: "session");
     expect(events.whereType<BridgeSsePromptSettled>(), isEmpty);
+    expect(_failedRows(events), isEmpty);
   });
 
   test("post-acceptance process exit fails the active turn", () async {
@@ -2444,6 +2481,7 @@ void main() {
 
     await _waitForIdle(service: service, sessionId: "session");
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, "Pi could not run this turn.");
     final settlement = events.whereType<BridgeSsePromptSettled>().single;
     expect(settlement.promptID, "prompt-19");
   });
@@ -3359,6 +3397,7 @@ void main() {
     expect(service.sessionStatuses["session"], const PluginSessionStatus.idle());
     expect(service.currentWorkState, PluginWorkState.idle);
     expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    expect(_failedRows(events).single.errorMessage, "Pi could not run this turn.");
   });
 
   test("idle reap and disposal terminate residents", () async {
@@ -3784,6 +3823,9 @@ final class _BufferingStdout() implements Stdout {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
+
+Iterable<PluginMessageError> _failedRows(List<BridgeSseEvent> events) =>
+    events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>();
 
 Future<void> _answerEntries(FakePiProcess process, {bool answerInitialSelection = true}) async {
   await _answerNthEntries(process, count: 1);

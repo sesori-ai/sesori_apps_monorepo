@@ -972,7 +972,9 @@ final class PiSessionService({
     ];
     final agentInitiatedTurnFailed = affected.isEmpty && state.agentRunning;
     if (affected.isEmpty && !agentInitiatedTurnFailed) return;
-    final failure = PiRpcProcessExitException(exitCode: exit.exitCode);
+    final exitError = PiRpcProcessExitException(exitCode: exit.exitCode);
+    // Pi left a missing login on stderr: its failed rows say so.
+    final Object failure = exit.authUnavailable ? PiSessionAuthenticationException(innerError: exitError) : exitError;
     state.quotaCandidate = null;
     _clearCompaction(sessionId: exit.sessionId);
     state.agentRunning = false;
@@ -986,6 +988,15 @@ final class PiSessionService({
         BridgeSseSessionStatus(
           sessionID: exit.sessionId,
           status: const PluginSessionStatus.idle(),
+        ),
+      );
+      _emit(
+        _dispatcher.turnFailed(
+          sessionId: exit.sessionId,
+          key: "exit-${exit.generation}",
+          model: null,
+          message: _processes.turnFailureMessage(sessionId: exit.sessionId, error: failure),
+          now: _clock.now(),
         ),
       );
       _emit(BridgeSseSessionError(sessionID: exit.sessionId));
@@ -1075,11 +1086,32 @@ final class PiSessionService({
     if (turn is _PiQueuedPromptTurn) {
       _releaseQueuedPresentation(sessionId: sessionId, state: state, turn: turn);
     }
+    if (failed && failure != null && _showsFailedRow(turn)) {
+      _emit(
+        _dispatcher.turnFailed(
+          sessionId: sessionId,
+          key: turn.promptId,
+          model: turn.model,
+          message: _processes.turnFailureMessage(sessionId: sessionId, error: failure),
+          now: _clock.now(),
+        ),
+      );
+    }
     if (failed) _emit(BridgeSseSessionError(sessionID: sessionId));
     unawaited(_clearPendingWhenPersisted(sessionId: sessionId, directory: state.directory));
     _startNext(sessionId: sessionId, state: state);
     _settleStatus(sessionId: sessionId, state: state);
   }
+
+  /// Whether a failed [turn] needs its own failed row: without one the chat
+  /// shows nothing of a turn that ended with no response.
+  bool _showsFailedRow(_PiTurn turn) => switch (turn) {
+    _PiInitialTurn() || _PiQueuedPromptTurn() => true,
+    // A command not yet accepted hands the error to its caller instead.
+    _PiSlashCommandTurn(:final accepted) => accepted,
+    // Its compaction row ends with the failure note.
+    _PiCompactionTurn() => false,
+  };
 
   /// Keeps the session busy while work remains; otherwise publishes idle to the
   /// chat and the activity summary together and arms the reap.

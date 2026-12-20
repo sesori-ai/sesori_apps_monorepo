@@ -630,23 +630,18 @@ final class PiSessionProcessRepository({
   );
 
   PluginOperationException presentTurnFailure({required String sessionId, required Object error}) {
-    final resident = _residents[sessionId];
-    final authUnavailable =
-        error is PiSessionAuthenticationException ||
-        error is PiRpcMissingLoginException ||
-        (resident?.client.stderrDiagnostics.contains(PiRpcClient.noModelsDiagnosticPrefix) ?? false);
-    if (authUnavailable) {
+    if (_authUnavailable(sessionId: sessionId, error: error)) {
       return PluginAuthenticationRequiredException(
         operation: "run Pi session turn",
         actionHint: PiLoginGuidance.actionHint,
         recovery: PluginAuthenticationRecovery.login,
-        message: "Pi has no model available. Run Pi locally and use /login, then try again.",
+        message: _noModelMessage,
         cause: PiSessionAuthenticationException(innerError: error),
       );
     }
     return PluginOperationException(
       operation: "run Pi session turn",
-      message: "Pi could not run this turn.",
+      message: _turnFailedMessage,
       cause: switch (error) {
         PiRpcCommandFailureException(:final command, :final error) => PiSessionCommandDiagnostic(
           command: command,
@@ -656,6 +651,18 @@ final class PiSessionProcessRepository({
       },
     );
   }
+
+  /// The text of a failed turn's row: the wording of [presentTurnFailure].
+  String turnFailureMessage({required String sessionId, required Object error}) =>
+      _authUnavailable(sessionId: sessionId, error: error) ? _noModelMessage : _turnFailedMessage;
+
+  bool _authUnavailable({required String sessionId, required Object error}) =>
+      error is PiSessionAuthenticationException ||
+      error is PiRpcMissingLoginException ||
+      (_residents[sessionId]?.client.stderrDiagnostics.contains(PiRpcClient.noModelsDiagnosticPrefix) ?? false);
+
+  static const String _noModelMessage = "Pi has no model available. Run Pi locally and use /login, then try again.";
+  static const String _turnFailedMessage = "Pi could not run this turn.";
 
   _ResidentClient _requiredResident(PiSessionConnection connection) {
     final resident = _residents[connection.sessionId];

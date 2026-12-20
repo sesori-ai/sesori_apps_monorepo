@@ -2186,7 +2186,15 @@ abstract class AcpPlugin({
         _eventBuffer.addError(error, stack);
       }
       Log.w("[$id] could not reach the agent for a queued turn on $sessionId", error, stack);
-      _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
+      _failUndispatchedTurn(
+        sessionId: sessionId,
+        state: state,
+        turn: turn,
+        message: switch (error) {
+          PluginAuthenticationRequiredException(:final actionHint?) => actionHint,
+          _ => _promptFailureMessage(error: error),
+        },
+      );
       return;
     }
     if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
@@ -2200,12 +2208,8 @@ abstract class AcpPlugin({
     }
     if (unrestorableMessage != null) {
       // The agent would reject this prompt for a session it never loaded, so
-      // fail the turn with the explanation instead: the prompt stays visible,
-      // followed by the same inline error card as a rejected prompt.
-      eventMapper.beginTurn(sessionId: sessionId, messageId: turn.messageId);
-      _markTurnDispatched(sessionId: sessionId, state: state, turn: turn);
-      _eventBuffer.add(eventMapper.mapPromptError(sessionId: sessionId, message: unrestorableMessage));
-      _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
+      // fail the turn with the explanation instead.
+      _failUndispatchedTurn(sessionId: sessionId, state: state, turn: turn, message: unrestorableMessage);
       return;
     }
     final pendingSelection = _pendingSelections[sessionId];
@@ -2225,7 +2229,12 @@ abstract class AcpPlugin({
       // Fail closed: a prompt must not silently run on a model or mode the
       // user did not pick.
       Log.w("[$id] applyTurnSelection for $sessionId failed; dropping turn", error, stack);
-      _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
+      _failUndispatchedTurn(
+        sessionId: sessionId,
+        state: state,
+        turn: turn,
+        message: _promptFailureMessage(error: error),
+      );
       return;
     }
     if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
@@ -2317,6 +2326,21 @@ abstract class AcpPlugin({
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
       mapPromptFailure(sessionId: sessionId, error: error).forEach(_eventBuffer.add);
     }
+  }
+
+  /// Fails [turn] before its prompt reached the agent: the prompt stays
+  /// visible, followed by the same inline error card as a rejected prompt.
+  /// A session error alone would leave the chat without any sign of the turn.
+  void _failUndispatchedTurn({
+    required String sessionId,
+    required _SessionTurnState state,
+    required _AcpTurn turn,
+    required String message,
+  }) {
+    eventMapper.beginTurn(sessionId: sessionId, messageId: turn.messageId);
+    _markTurnDispatched(sessionId: sessionId, state: state, turn: turn);
+    _eventBuffer.add(eventMapper.mapPromptError(sessionId: sessionId, message: message));
+    _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
   }
 
   static const Duration _promptInactivityTimeout = Duration(minutes: 30);

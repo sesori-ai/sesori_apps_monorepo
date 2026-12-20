@@ -249,6 +249,31 @@ final class PiHistoryMapper({
     }
   }
 
+  /// The failed row for a turn that ended with no response of its own, such
+  /// as one whose Pi process failed to start or exited mid-turn. Pi's history
+  /// has no record of it, so the row is live only; [key] keeps the rows of
+  /// several failed turns apart.
+  PluginMessage mapTurnFailure({
+    required String sessionId,
+    required String key,
+    required ({String providerID, String modelID})? model,
+    required String message,
+    required int timestamp,
+  }) => PluginMessage.error(
+    id: "$_pluginId:$sessionId:turn-failed:$key",
+    sessionID: sessionId,
+    agent: _pluginId,
+    modelID: model?.modelID,
+    providerID: model?.providerID,
+    variant: null,
+    kind: PluginErrorKind.failure,
+    errorName: _responseFailedName,
+    errorMessage: message,
+    time: _time(timestamp),
+  );
+
+  static const String _responseFailedName = "Pi response failed";
+
   /// A live compaction. Pi sends no compaction time, so [startedAtMs] is the
   /// bridge's stamp of `compaction_start`, which the row's timer counts from.
   PluginMessageWithParts mapRunningCompaction({
@@ -687,7 +712,7 @@ final class PiHistoryMapper({
         providerID: provider,
         variant: variant,
         kind: PluginErrorKind.failure,
-        errorName: "Pi response failed",
+        errorName: _responseFailedName,
         errorMessage: errorMessage ?? "The Pi assistant response failed.",
         time: _time(timestamp),
       ),

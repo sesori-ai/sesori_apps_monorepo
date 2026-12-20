@@ -1184,6 +1184,50 @@ void main() {
       expect(plugin.currentWorkState, PluginWorkState.idle);
     });
 
+    test("a queued turn that cannot reach the agent ends in one failed row with the sign-in hint", () async {
+      var processStarts = 0;
+      await plugin.dispose();
+      plugin = composeTestAcpPlugin(
+        launchDirectory: cwd,
+        processFactory: (_) async {
+          processStarts++;
+          if (processStarts == 1) return fake;
+          throw const PluginAuthenticationRequiredException(
+            operation: "authenticate",
+            actionHint: "Authenticate locally.",
+            recovery: PluginAuthenticationRecovery.login,
+          );
+        },
+      );
+      plugin.events.listen(emitted.add, onError: streamErrors.add);
+      await connect();
+      final sessionId = await createSession(cwd, "s1");
+
+      await sendPrompt(sessionId, "first");
+      await waitForFrame("session/prompt");
+      await sendPrompt(sessionId, "queued");
+      await plugin.resetConnectionAfterExit();
+      for (var i = 0; i < 20 && emitted.whereType<BridgeSseSessionError>().length < 2; i++) {
+        await pump();
+      }
+
+      // The in-flight first prompt fails with the dead client; the queued one
+      // gets its own row rather than overwriting the first one's.
+      final rows = errorRows(emitted).toList();
+      expect(rows.map((row) => row.id).toSet(), hasLength(2));
+      final failed = rows.singleWhere((row) => row.errorMessage == "Authenticate locally.");
+      expect(failed.sessionID, sessionId);
+      expect(failed.kind, PluginErrorKind.failure);
+      expect(
+        emitted
+            .whereType<BridgeSseMessageUpdated>()
+            .map((event) => event.info)
+            .whereType<PluginMessageUser>()
+            .where((user) => user.promptId != null),
+        hasLength(2),
+      );
+    });
+
     test("abort drops queued-but-undispatched turns", () async {
       await connect();
       final sessionId = await createSession(cwd, "s1");
