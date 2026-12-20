@@ -241,11 +241,12 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
 
 
 class DesktopRestartOfferRestarting implements DesktopRestartOfferState {
-  const DesktopRestartOfferRestarting({required this.update, required this.stage});
+  const DesktopRestartOfferRestarting({required this.update, required this.stage, required this.slow});
   
 
  final  DesktopUpdateVersion update;
  final  DesktopRestartStage stage;
+ final  bool slow;
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
@@ -257,18 +258,18 @@ $DesktopRestartOfferRestartingCopyWith<DesktopRestartOfferRestarting> get copyWi
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferRestarting&&(identical(other.update, update) || other.update == update)&&(identical(other.stage, stage) || other.stage == stage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferRestarting&&(identical(other.update, update) || other.update == update)&&(identical(other.stage, stage) || other.stage == stage)&&(identical(other.slow, slow) || other.slow == slow));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,update,stage);
+    return Object.hash(runtimeType,update,stage,slow);
 }
 
 @override
 String toString() {
-    return 'DesktopRestartOfferState.restarting(update: $update, stage: $stage)';
+    return 'DesktopRestartOfferState.restarting(update: $update, stage: $stage, slow: $slow)';
 }
 
 
@@ -279,7 +280,7 @@ abstract mixin class $DesktopRestartOfferRestartingCopyWith<$Res> implements $De
   factory $DesktopRestartOfferRestartingCopyWith(DesktopRestartOfferRestarting value, $Res Function(DesktopRestartOfferRestarting) _then) = _$DesktopRestartOfferRestartingCopyWithImpl;
 @useResult
 $Res call({
- DesktopUpdateVersion update, DesktopRestartStage stage
+ DesktopUpdateVersion update, DesktopRestartStage stage, bool slow
 });
 
 
@@ -296,11 +297,12 @@ class _$DesktopRestartOfferRestartingCopyWithImpl<$Res>
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? stage = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? stage = null,Object? slow = null,}) {
   return _then(DesktopRestartOfferRestarting(
 update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
 as DesktopUpdateVersion,stage: null == stage ? _self.stage : stage // ignore: cast_nullable_to_non_nullable
-as DesktopRestartStage,
+as DesktopRestartStage,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

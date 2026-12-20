@@ -255,11 +255,17 @@ void main() {
 
   group("restarting", () {
     const stopping = DesktopRestartOfferState.restarting(
+      slow: false,
       update: _update,
       stage: DesktopRestartStage.stopping(runningSessionCount: 0),
     );
-    const installing = DesktopRestartOfferState.restarting(update: _update, stage: DesktopRestartStage.installing());
+    const installing = DesktopRestartOfferState.restarting(
+      slow: false,
+      update: _update,
+      stage: DesktopRestartStage.installing(),
+    );
     const reconnecting = DesktopRestartOfferState.restarting(
+      slow: false,
       update: _update,
       stage: DesktopRestartStage.reconnecting(),
     );
@@ -359,6 +365,42 @@ void main() {
       expect(cubit.state, stopping);
     });
 
+    test("a restart that takes longer than usual says so until the computer is back", () {
+      fakeAsync((async) {
+        when(
+          () => repository.requestRestart(timing: DesktopRestartTiming.now),
+        ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+        final cubit = create();
+        async.flushMicrotasks();
+        cubit.restart(timing: DesktopRestartTiming.now);
+        async.flushMicrotasks();
+        statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+        async.flushMicrotasks();
+        expect(cubit.state, installing);
+
+        async.elapse(BridgeRestartTracker.slowAfter);
+        expect(
+          cubit.state,
+          const DesktopRestartOfferState.restarting(
+            update: _update,
+            stage: DesktopRestartStage.installing(),
+            slow: true,
+          ),
+        );
+
+        // Back: the reload decides, and the row no longer says slow.
+        final load = Completer<DesktopUpdateOfferResult>();
+        when(() => repository.load()).thenAnswer((_) => load.future);
+        statuses.add(_connected());
+        async.flushMicrotasks();
+        expect(cubit.state, reconnecting);
+        load.complete(const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+        async.flushMicrotasks();
+        expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
+        async.elapse(DesktopRestartOfferCubit.updatedHold);
+      });
+    });
+
     test("a drop before the restart is accepted counts as the restart under way", () async {
       final answer = Completer<DesktopUpdateOfferResult>();
       when(() => repository.requestRestart(timing: DesktopRestartTiming.now)).thenAnswer((_) => answer.future);
@@ -388,6 +430,7 @@ void main() {
       expect(
         cubit.state,
         const DesktopRestartOfferState.restarting(
+          slow: false,
           update: _update,
           stage: DesktopRestartStage.stopping(runningSessionCount: 2),
         ),
@@ -400,6 +443,7 @@ void main() {
       expect(
         cubit.state,
         const DesktopRestartOfferState.restarting(
+          slow: false,
           update: _update,
           stage: DesktopRestartStage.stopping(runningSessionCount: 1),
         ),
@@ -460,7 +504,15 @@ void main() {
           async.flushMicrotasks();
           expect(cubit.state, installing);
           async.elapse(DesktopRestartOfferCubit.stoppingTimeout * 2);
-          expect(cubit.state, installing);
+          // Still installing; by now it also says it takes longer than usual.
+          expect(
+            cubit.state,
+            const DesktopRestartOfferState.restarting(
+              update: _update,
+              stage: DesktopRestartStage.installing(),
+              slow: true,
+            ),
+          );
           expect(restartService.restart.value, isNotNull);
         });
       });
