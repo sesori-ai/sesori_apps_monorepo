@@ -2383,6 +2383,7 @@ void main() {
     expect(toast.message, isNot(contains("/private")));
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     expect(_failedRows(events).single.errorMessage, toast.message);
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-17", text: "prompt");
     expect(errors, [
       isA<PluginAuthenticationRequiredException>()
           .having((error) => error.recovery, "recovery", PluginAuthenticationRecovery.login)
@@ -2463,6 +2464,7 @@ void main() {
     expect(failed.sessionID, "session");
     expect(failed.kind, PluginErrorKind.failure);
     expect(failed.errorMessage, "Pi could not run this turn.");
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-provider-failure", text: "prompt");
   });
 
   test("a prompt whose Pi process exits mid-turn ends in one failed row", () async {
@@ -2494,6 +2496,7 @@ void main() {
     expect(failed.sessionID, "session");
     expect(failed.kind, PluginErrorKind.failure);
     expect(failed.errorMessage, "Pi could not run this turn.");
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-exit-mid-turn", text: "prompt");
   });
 
   group("a Pi run that already showed its failure", () {
@@ -4065,6 +4068,30 @@ final class _BufferingStdout() implements Stdout {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// The failed turn's prompt stays in the chat, once, right above its row.
+void _expectPromptAboveFailedRow({
+  required List<BridgeSseEvent> events,
+  required String promptId,
+  required String text,
+}) {
+  final infos = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).toList();
+  final prompts = [
+    for (final (index, info) in infos.indexed)
+      if (info case PluginMessageUser(promptId: final id) when id == promptId) index,
+  ];
+  expect(prompts, hasLength(1));
+  final failedIndex = infos.indexWhere((info) => info is PluginMessageError);
+  expect(prompts.single, lessThan(failedIndex));
+  final userId = infos[prompts.single].id;
+  final texts = events
+      .whereType<BridgeSseMessagePartUpdated>()
+      .map((event) => event.part)
+      .whereType<PluginMessagePartText>()
+      .where((part) => part.messageID == userId)
+      .map((part) => part.text);
+  expect(texts, [text]);
 }
 
 Iterable<PluginMessageError> _failedRows(List<BridgeSseEvent> events) =>
