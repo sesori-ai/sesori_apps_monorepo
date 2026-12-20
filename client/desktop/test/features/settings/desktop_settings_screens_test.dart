@@ -569,16 +569,37 @@ void main() {
     await tester.pump(DesktopUpdateCubit.checkResultDuration);
     await tester.pumpAndSettle();
     expect(find.text("You're up to date"), findsNothing);
-    expect(find.textContaining("Installs when you quit"), findsOneWidget);
+    expect(find.text("Check now"), findsNothing);
   });
 
-  testWidgets("a Velopack install describes downloading verified updates", (tester) async {
+  testWidgets("an idle Velopack install shows Check for updates alone, at the height a status needs", (
+    tester,
+  ) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
+    when(desktopUpdateService.check).thenAnswer((_) async => false);
     await tester.pumpWidget(updateSection());
     expect(find.byType(PregoSwitch), findsOneWidget);
-    expect(find.textContaining("Installs when you quit"), findsOneWidget);
     expect(find.text("Restart to update"), findsNothing);
+    expect(find.text("Check now"), findsNothing);
+    final row = find.ancestor(of: find.text("Check for updates"), matching: find.byType(PregoGroupedRow));
+    expect(
+      find.descendant(of: row, matching: find.byWidgetPredicate((widget) => widget is Text)),
+      findsOneWidget,
+    );
+    final double idleHeight = tester.getSize(row).height;
+
+    await tester.tap(find.text("Check for updates"));
+    await tester.pumpAndSettle();
+    verify(desktopUpdateService.check).called(1);
+    expect(find.text("Couldn't check for updates. Try again later."), findsOneWidget);
+    expect(find.text("Check now"), findsOneWidget);
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(idleHeight));
+
+    await tester.pump(DesktopUpdateCubit.checkResultDuration);
+    await tester.pumpAndSettle();
+    expect(find.text("Check now"), findsNothing);
+    expect(tester.getSize(row).height, idleHeight);
   });
 
   for (final status in FileAccessStatus.values) {

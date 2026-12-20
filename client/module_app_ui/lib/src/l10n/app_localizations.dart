@@ -406,12 +406,6 @@ abstract class AppLocalizations {
   /// **'Check for updates'**
   String get desktopUpdatesCheck;
 
-  /// Windows and AppImage installs download signed updates and install them on Quit or Restart to update.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloads verified updates in the background. Installs when you quit or restart.'**
-  String get desktopUpdatesCheckDescription;
-
   /// Replaces the Check for updates description while a check runs.
   ///
   /// In en, this message translates to:

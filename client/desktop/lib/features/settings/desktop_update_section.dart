@@ -98,20 +98,22 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
     final loc = context.loc;
     final cubit = context.watch<DesktopUpdateCubit>();
     final check = cubit.state.check;
-    final String subtitle = switch (check) {
+    // Idle shows the title alone, since a tap is the check; a Linux package
+    // still says its system updater installs new versions.
+    final String? subtitle = switch (check) {
       DesktopUpdateCheckStatus.checking => loc.desktopUpdatesChecking,
       DesktopUpdateCheckStatus.upToDate => loc.desktopUpdatesUpToDate,
       DesktopUpdateCheckStatus.failed => loc.desktopUpdatesCheckFailed,
       DesktopUpdateCheckStatus.idle =>
-        cubit.installKind == DesktopInstallKind.linuxPackage
-            ? loc.desktopUpdatesCheckPackageDescription
-            : loc.desktopUpdatesCheckDescription,
+        cubit.installKind == DesktopInstallKind.linuxPackage ? loc.desktopUpdatesCheckPackageDescription : null,
     };
     final Duration duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180);
     return PregoGroupedRow(
       iconDot: null,
       icon: TablerRegular.cloud_download,
       title: Text(loc.desktopUpdatesCheck),
+      // The subtitle slot stays even when empty, so the row keeps its height
+      // and a status line grows in instead of jumping.
       subtitle: PregoAnimatedSize(
         duration: duration,
         curve: Curves.easeOut,
@@ -125,7 +127,10 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
               ?current,
             ],
           ),
-          child: Text(subtitle, key: ValueKey(check)),
+          child: switch (subtitle) {
+            final String text => Text(text, key: ValueKey(check)),
+            null => SizedBox.shrink(key: ValueKey(check)),
+          },
         ),
       ),
       trailing: AnimatedSwitcher(
@@ -137,7 +142,8 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
             child: PregoActivityIndicator(color: null),
           ),
           DesktopUpdateCheckStatus.upToDate => const Icon(TablerRegular.check, key: ValueKey("up-to-date")),
-          DesktopUpdateCheckStatus.idle || DesktopUpdateCheckStatus.failed => ExcludeFocus(
+          DesktopUpdateCheckStatus.idle => const SizedBox.shrink(key: ValueKey("idle")),
+          DesktopUpdateCheckStatus.failed => ExcludeFocus(
             key: const ValueKey("check-now"),
             child: ExcludeSemantics(
               child: PregoButtonsSolid(

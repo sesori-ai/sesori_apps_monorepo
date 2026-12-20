@@ -176,10 +176,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopUpdatesCheck => 'Check for updates';
 
   @override
-  String get desktopUpdatesCheckDescription =>
-      'Downloads verified updates in the background. Installs when you quit or restart.';
-
-  @override
   String get desktopUpdatesChecking => 'Checking for updates…';
 
   @override
