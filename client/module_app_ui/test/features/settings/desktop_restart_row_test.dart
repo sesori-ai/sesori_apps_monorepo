@@ -294,6 +294,30 @@ void main() {
       expect(row(tester).busy, isTrue);
     });
 
+    testWidgets("screen readers hear only the visible stage", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(
+          slow: false,
+          update: fixture,
+          stage: DesktopRestartStage.reconnecting(),
+        ),
+      );
+
+      expect(find.bySemanticsLabel(RegExp("Reconnecting…")), findsOneWidget);
+      for (final hidden in [
+        "Stopping",
+        "Restarting Sesori Desktop…",
+        "Installing 2.0.1 and restarting…",
+        "This is taking longer than usual",
+        "Updated to 2.0.1",
+      ]) {
+        expect(find.bySemanticsLabel(RegExp(RegExp.escape(hidden))), findsNothing, reason: hidden);
+      }
+      semantics.dispose();
+    });
+
     testWidgets("a slow restart says it is taking longer, in any stage", (tester) async {
       await pumpStage(
         tester,
