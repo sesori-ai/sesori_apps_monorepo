@@ -198,6 +198,33 @@ void main() {
       access.release.complete();
     });
 
+    test("a notification whose grant cannot be read gets no response, and the failure is logged", () async {
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: _UnreadableAccess(),
+        groups: const [],
+        drainTimeout: const Duration(minutes: 1),
+      );
+
+      final stderr = BufferingStdout();
+      final previousLevel = Log.level;
+      final SesoriMcpReply reply;
+      try {
+        Log.level = LogLevel.info;
+        reply = await IOOverrides.runZoned(
+          () => dispatcher.dispatch(
+            token: "token",
+            body: jsonEncode({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+          ),
+          stderr: () => stderr,
+        );
+      } finally {
+        Log.level = previousLevel;
+      }
+
+      expect(reply, isA<SesoriMcpAcceptedReply>());
+      expect(stderr.text, contains("Sesori MCP could not read a token's grant"));
+    });
+
     test("ends the drain at once with nothing in flight", () async {
       final group = _StalledToolGroup();
       final dispatcher = SesoriMcpRequestDispatcher(
@@ -217,6 +244,17 @@ class _GrantingAccess({required final SesoriToolGroupId _group}) implements Seso
 
   @override
   Future<SesoriToolCaller?> resolve({required String token}) async => const SesoriToolCaller(sessionId: "s1");
+
+  @override
+  void recordConnected({required String token}) {}
+}
+
+class _UnreadableAccess() implements SesoriMcpAccessService {
+  @override
+  Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) => Future.error(StateError("database closed"));
+
+  @override
+  Future<SesoriToolCaller?> resolve({required String token}) async => null;
 
   @override
   void recordConnected({required String token}) {}
