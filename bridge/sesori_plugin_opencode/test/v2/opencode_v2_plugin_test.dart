@@ -5,6 +5,7 @@ import "dart:math";
 
 import "package:opencode_plugin/src/open_code_raw_http_client.dart";
 import "package:opencode_plugin/src/v2/opencode_v2_plugin.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "package:test/test.dart";
@@ -49,6 +50,7 @@ void main() {
       sesoriMcp: null,
       onConnected: () {},
       onDisconnected: () {},
+      pathAccess: const AllPathsReadable(),
     );
   });
   tearDown(() async {

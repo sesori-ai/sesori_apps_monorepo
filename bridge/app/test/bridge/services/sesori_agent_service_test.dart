@@ -377,7 +377,11 @@ void main() {
         outsideSessions: outsideSessions,
         gitBudget: SesoriSetupService.knownFolderGitBudget,
         knownFolders: KnownProjectFolderRepository(
-          gated: const GatedFolders(homePath: "/home/user"),
+          homeAccess: HomeFolderAccessRepository(
+            platform: PlatformOs.linux,
+            filesystem: const FilesystemApi(),
+            gated: const GatedFolders(homePath: "/home/user"),
+          ),
           filesystem: const FilesystemApi(),
           git: FakeGitCliApi(),
         ),

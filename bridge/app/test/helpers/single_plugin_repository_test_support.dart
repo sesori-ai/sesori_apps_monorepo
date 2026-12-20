@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/repositories/worktree_repository.dart";
 import "package:sesori_bridge/src/services/prompt_part_delivery_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "home_access_test_support.dart";
 import "plugin_runtime_test_support.dart";
 
 AgentRepository singlePluginAgentRepository({
@@ -168,6 +169,7 @@ CatalogImportRepository singlePluginCatalogImportRepository({
       pathContext: p.context,
     ),
     filesystemApi: filesystemApi,
+    homeAccess: openHomeAccess(),
   );
 }
 

@@ -12,7 +12,6 @@ import "package:sesori_bridge/src/api/database/tables/catalog_hydrations_table.d
 import "package:sesori_bridge/src/api/database/tables/projects_table.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
-import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
@@ -20,6 +19,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show normalizeProjectDirectory, resolveUserHomeDirectory, sesoriWorktreesDirectory;
+import "package:sesori_plugin_interface/plugin_interface_testing.dart" show RecordingIOOverrides;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -27,6 +27,7 @@ import "package:test/test.dart";
 import "../helpers/fake_filesystem_api.dart";
 import "../helpers/fake_git_cli_api.dart";
 import "../helpers/fakes/fake_derived_bridge_plugin.dart";
+import "../helpers/home_access_test_support.dart";
 import "../helpers/log_capture.dart";
 import "../helpers/plugin_runtime_test_support.dart";
 import "../helpers/test_database.dart";
@@ -116,7 +117,6 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: control,
@@ -160,7 +160,6 @@ void main() {
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -216,11 +215,11 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
 
       final statuses = await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: "snapshot",
             control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: true),
@@ -266,7 +265,6 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -302,7 +300,6 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -337,7 +334,6 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -388,7 +384,6 @@ void main() {
         );
         final statuses = await repository
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(
@@ -403,7 +398,6 @@ void main() {
         Future<CatalogImportCompleted> rescan() async =>
             (await repository
                     .importCatalog(
-                      unreadableFolders: null,
                       keepsStoredModel: _keepsNoStoredModel,
                       pluginId: plugin.id,
                       control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -740,11 +734,11 @@ void main() {
             pathContext: p.context,
           ),
           filesystemApi: _DeniedFilesystemApi(deniedPath: link),
+          homeAccess: openHomeAccess(),
         );
 
         await repository
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -764,72 +758,134 @@ void main() {
         expect(logs.text, contains("_DeniedFilesystemApi.resolveDirectoryPathAsync"));
       });
 
-      for (final fullDiskAccess in [false, true]) {
+      group("without Full Disk Access", () {
+        late String home;
+        late String thesis;
+        late String alias;
+        var fullDiskAccess = false;
+
+        setUp(() {
+          fullDiskAccess = false;
+          home = p.dirname(folder);
+          thesis = p.join(home, "Documents", "thesis");
+          Directory(thesis).createSync(recursive: true);
+          // A folder outside Documents that links into it.
+          alias = p.join(home, "code", "thesis");
+          Directory(p.dirname(alias)).createSync(recursive: true);
+          Link(alias).createSync(thesis);
+        });
+
+        CatalogImportRepository importer({required BridgePluginApi plugin}) => CatalogImportRepository(
+          runtime: createTestPluginRuntime(plugins: [plugin]),
+          projectsDao: database.projectsDao,
+          sessionDao: database.sessionDao,
+          catalogHydrationsDao: database.catalogHydrationsDao,
+          sessionOptionsCacheDao: SessionOptionsCacheDao(database: database),
+          scheduledTaskDao: ScheduledTaskDao(database: database),
+          projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+            scratchRoot: "/scratch",
+            scratchRootRealPath: "/scratch",
+            pathContext: p.context,
+          ),
+          filesystemApi: const FilesystemApi(),
+          homeAccess: macHomeAccess(home: home, fullDiskAccess: () => fullDiskAccess),
+        );
+
+        /// Imports [sessions] as a fresh run of the harness would, with every
+        /// file system touch recorded; returns the paths touched in Documents.
+        Future<List<String>> import({
+          required List<PluginSession> sessions,
+          bool hydrationMarkerRequested = false,
+        }) async {
+          final plugin = _DerivedImportPlugin(launchDirectory: launchOutsideLinks, sessions: sessions);
+          final touches = RecordingIOOverrides();
+          await IOOverrides.runWithIOOverrides(
+            () => importer(plugin: plugin)
+                .importCatalog(
+                  keepsStoredModel: _keepsNoStoredModel,
+                  pluginId: plugin.id,
+                  control: CatalogImportControl(
+                    rescanRequested: !hydrationMarkerRequested,
+                    hydrationMarkerRequested: hydrationMarkerRequested,
+                  ),
+                )
+                .drain<void>(),
+            touches,
+          );
+          return touches.touchedUnder(folder: p.join(home, "Documents"));
+        }
+
+        Future<String?> projectOf({required String sessionId}) async => (await database.sessionDao.getSessionByBinding(
+          pluginId: "derived",
+          backendSessionId: sessionId,
+        ))?.projectId;
+
         test(
-          fullDiskAccess
-              ? "with Full Disk Access, a folder in Documents is resolved as any other"
-              : "without Full Disk Access, a session in Documents is cataloged as reported and nothing there is read",
+          "a session in Documents, or behind a link into it, is cataloged as reported and nothing there is touched",
           () async {
-            final home = p.dirname(folder);
-            final thesis = p.join(home, "Documents", "thesis");
-            Directory(thesis).createSync(recursive: true);
-            final filesystem = _CountingFilesystemApi();
-            final plugin = _DerivedImportPlugin(
-              launchDirectory: launchOutsideLinks,
+            final touched = await import(
               sessions: [
-                _pluginSession(id: "gated-root", directory: thesis),
-                _pluginSession(id: "open-root", directory: link),
+                _pluginSession(id: "in-documents", directory: thesis),
+                _pluginSession(id: "through-alias", directory: alias),
+                _pluginSession(id: "elsewhere", directory: link),
               ],
             );
-            final repository = CatalogImportRepository(
-              runtime: createTestPluginRuntime(plugins: [plugin]),
-              projectsDao: database.projectsDao,
-              sessionDao: database.sessionDao,
-              catalogHydrationsDao: database.catalogHydrationsDao,
-              sessionOptionsCacheDao: SessionOptionsCacheDao(database: database),
-              scheduledTaskDao: ScheduledTaskDao(database: database),
-              projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
-                scratchRoot: "/scratch",
-                scratchRootRealPath: "/scratch",
-                pathContext: p.context,
-              ),
-              filesystemApi: filesystem,
-            );
 
-            // Twice, so the second import's merge pass probes the stored rows too.
-            for (var run = 0; run < 2; run++) {
-              await repository
-                  .importCatalog(
-                    unreadableFolders: fullDiskAccess ? null : GatedFolders(homePath: home),
-                    keepsStoredModel: _keepsNoStoredModel,
-                    pluginId: plugin.id,
-                    control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
-                  )
-                  .drain<void>();
-            }
-
-            final documentsReads = filesystem.directoryResolutions.keys.where(
-              (path) => p.isWithin(p.join(home, "Documents"), path),
-            );
-            expect(documentsReads, fullDiskAccess ? isNotEmpty : isEmpty);
-            expect(
-              (await database.sessionDao.getSessionByBinding(
-                pluginId: plugin.id,
-                backendSessionId: "gated-root",
-              ))?.projectId,
-              thesis,
-            );
-            // Folders outside the gated ones still resolve their links.
-            expect(
-              (await database.sessionDao.getSessionByBinding(
-                pluginId: plugin.id,
-                backendSessionId: "open-root",
-              ))?.projectId,
-              folder,
-            );
+            expect(touched, isEmpty);
+            expect(await projectOf(sessionId: "in-documents"), thesis);
+            expect(await projectOf(sessionId: "through-alias"), alias);
+            // A link that stays outside the gated folders still resolves.
+            expect(await projectOf(sessionId: "elsewhere"), folder);
           },
         );
-      }
+
+        test("with Full Disk Access, a link into Documents resolves as any other", () async {
+          fullDiskAccess = true;
+
+          await import(
+            sessions: [_pluginSession(id: "through-alias", directory: alias)],
+          );
+
+          expect(await projectOf(sessionId: "through-alias"), thesis);
+        });
+
+        test("a hydration with no sessions leaves a stored alias untouched, row and all", () async {
+          await import(
+            sessions: [_pluginSession(id: "through-alias", directory: alias)],
+          );
+          final before = await database.projectsDao.getAllProjects();
+
+          final touched = await import(sessions: const [], hydrationMarkerRequested: true);
+
+          expect(touched, isEmpty);
+          expect(await database.projectsDao.getAllProjects(), before);
+          expect(before.map((project) => project.path), contains(alias));
+        });
+
+        test("an alias stored while access was denied merges into its folder once access is granted", () async {
+          // The automatic hydration runs denied and records its marker.
+          await import(
+            sessions: [_pluginSession(id: "old", directory: alias)],
+            hydrationMarkerRequested: true,
+          );
+          fullDiskAccess = true;
+
+          for (var rescan = 0; rescan < 2; rescan++) {
+            await import(
+              sessions: [
+                _pluginSession(id: "old", directory: alias),
+                _pluginSession(id: "new", directory: thesis),
+              ],
+            );
+          }
+
+          final projects = (await database.projectsDao.getAllProjects()).where(
+            (project) => project.path == alias || project.path == thesis,
+          );
+          expect(projects.map((project) => project.path), [thesis]);
+          expect(await projectOf(sessionId: "old"), await projectOf(sessionId: "new"));
+        });
+      });
 
       test("a folder deleted since its sessions ran imports without a warning", () async {
         final logs = captureLogOutput();
@@ -866,10 +922,10 @@ void main() {
             pathContext: p.context,
           ),
           filesystemApi: filesystemApi,
+          homeAccess: openHomeAccess(),
         );
         Future<void> import() => repository
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -911,11 +967,11 @@ void main() {
             pathContext: p.context,
           ),
           filesystemApi: const FilesystemApi(),
+          homeAccess: openHomeAccess(),
         );
 
         await repository
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -1265,7 +1321,6 @@ void main() {
           );
           Future<List<CatalogImportProgress>> hydrate() => repository
               .importCatalog(
-                unreadableFolders: null,
                 keepsStoredModel: _keepsNoStoredModel,
                 pluginId: idle.id,
                 control: CatalogImportControl(rescanRequested: false, hydrationMarkerRequested: true),
@@ -1332,12 +1387,12 @@ void main() {
               pathContext: p.context,
             ),
             filesystemApi: const FilesystemApi(),
+            homeAccess: openHomeAccess(),
           );
 
           await expectLater(
             failing
                 .importCatalog(
-                  unreadableFolders: null,
                   keepsStoredModel: _keepsNoStoredModel,
                   pluginId: idle.id,
                   control: CatalogImportControl(rescanRequested: false, hydrationMarkerRequested: true),
@@ -1427,7 +1482,6 @@ void main() {
 
             await repository
                 .importCatalog(
-                  unreadableFolders: null,
                   keepsStoredModel: _keepsNoStoredModel,
                   pluginId: idle.id,
                   control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -1596,7 +1650,6 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1621,7 +1674,6 @@ void main() {
       final derived = _DerivedImportPlugin(launchDirectory: sharedPath, sessions: const []);
       await _repository(database: database, plugin: derived)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: derived.id,
             control: CatalogImportControl(
@@ -1640,7 +1692,6 @@ void main() {
 
       await _repository(database: database, plugin: native)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: native.id,
             control: CatalogImportControl(
@@ -1686,11 +1737,11 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: calculator,
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1730,6 +1781,7 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
       final published = <SessionBackendActivity>[];
       final subscription = repository.backendActivity.listen(published.addAll);
@@ -1737,7 +1789,6 @@ void main() {
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1801,11 +1852,11 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1882,7 +1933,6 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1960,7 +2010,6 @@ void main() {
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -1997,7 +2046,6 @@ void main() {
 
       await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: "native",
             control: CatalogImportControl(
@@ -2061,6 +2109,7 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
       final activity = <List<SessionBackendActivity>>[];
       final activitySubscription = repository.backendActivity.listen(activity.add);
@@ -2068,7 +2117,6 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -2176,7 +2224,6 @@ void main() {
       final enumeratedAt = <Duration>[];
 
       await for (final status in _repository(database: database, plugin: plugin).importCatalog(
-        unreadableFolders: null,
         keepsStoredModel: _keepsNoStoredModel,
         pluginId: plugin.id,
         control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -2234,7 +2281,6 @@ void main() {
         );
         final statuses = await _repository(database: database, plugin: plugin)
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -2346,7 +2392,6 @@ void main() {
         selections = const {"agent": reported, "plain": reported, "unset": reported};
         await _repository(database: database, plugin: plugin)
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: ({required sessionId}) => sessionId == sessionIds["agent"] || sessionId == unsetId,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
@@ -2425,7 +2470,6 @@ void main() {
                   plugin: plugin,
                 )
                 .importCatalog(
-                  unreadableFolders: null,
                   keepsStoredModel: _keepsNoStoredModel,
                   pluginId: plugin.id,
                   control: control,
@@ -2520,7 +2564,6 @@ void main() {
 
       final statuses = await _repository(database: database, plugin: plugin)
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -2562,7 +2605,6 @@ void main() {
       );
       final result = repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: control,
@@ -2593,6 +2635,7 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
       final control = CatalogImportControl(
         rescanRequested: true,
@@ -2602,7 +2645,6 @@ void main() {
       final completed = Completer<void>();
       final subscription = repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: "snapshot",
             control: control,
@@ -2642,11 +2684,11 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
 
       final statuses = await repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: "snapshot",
             control: CatalogImportControl(
@@ -2674,7 +2716,6 @@ void main() {
       final cancellationStarted = Completer<void>();
       subscription = repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -2715,12 +2756,12 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
       final finished = Completer<void>();
       Object? streamError;
       repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -2772,10 +2813,10 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
       final publication = repository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
@@ -2828,12 +2869,12 @@ void main() {
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: openHomeAccess(),
       );
 
       await expectLater(
         repository
             .importCatalog(
-              unreadableFolders: null,
               keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(
@@ -3053,7 +3094,6 @@ Future<CatalogImportCompleted> _importCompletion({
 }) async {
   final statuses = await _repository(database: database, plugin: plugin)
       .importCatalog(
-        unreadableFolders: null,
         keepsStoredModel: _keepsNoStoredModel,
         pluginId: plugin.id,
         control: CatalogImportControl(

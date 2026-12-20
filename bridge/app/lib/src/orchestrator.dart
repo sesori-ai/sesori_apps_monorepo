@@ -827,6 +827,7 @@ class Orchestrator({
       scheduledTaskDao: ScheduledTaskDao(database: _database),
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       filesystemApi: const FilesystemApi(),
+      homeAccess: homeAccess,
     );
     final catalogImportService = CatalogImportService(
       orderedPluginIds: pluginComposition.orderedPluginIds,
@@ -839,7 +840,6 @@ class Orchestrator({
       },
       repository: catalogImportRepository,
       sesoriAgents: _sesoriAgents,
-      homeAccess: homeAccess,
     );
     final catalogHydrationListener = PluginCatalogHydrationListener(
       readyPluginIds: _pluginLifecycleService.readyPluginIds,
@@ -1276,7 +1276,7 @@ class Orchestrator({
       outsideSessions: outsideSessionService,
       gitBudget: SesoriSetupService.knownFolderGitBudget,
       knownFolders: KnownProjectFolderRepository(
-        gated: gatedFolders,
+        homeAccess: homeAccess,
         filesystem: const FilesystemApi(),
         git: gitCliApi,
       ),

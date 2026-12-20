@@ -2,16 +2,12 @@ import "dart:async";
 import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/tables/catalog_hydrations_table.dart";
-import "package:sesori_bridge/src/api/filesystem_api.dart";
-import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
-import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/routing/cancel_catalog_import_handler.dart";
 import "package:sesori_bridge/src/routing/get_catalog_import_statuses_handler.dart";
 import "package:sesori_bridge/src/routing/start_catalog_import_handler.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -23,11 +19,6 @@ void main() {
     return CatalogImportService(
       repository: repository,
       sesoriAgents: const FakeSesoriAgents(),
-      homeAccess: HomeFolderAccessRepository(
-        platform: PlatformOs.linux,
-        filesystem: const FilesystemApi(),
-        gated: const GatedFolders(homePath: "/home/user"),
-      ),
       orderedPluginIds: const ["selected", "other"],
       emptyHydrationPolicies: const {
         "selected": CatalogEmptyHydrationPolicy.complete,
@@ -134,7 +125,6 @@ class _HandlerCatalogImportRepository({final Completer<void>? release}) implemen
     required String pluginId,
     required CatalogImportControl control,
     required bool Function({required String sessionId}) keepsStoredModel,
-    required GatedFolders? unreadableFolders,
   }) async* {
     importCalls++;
     this.control = control;

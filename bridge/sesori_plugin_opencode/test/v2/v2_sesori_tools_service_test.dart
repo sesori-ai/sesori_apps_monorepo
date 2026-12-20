@@ -19,6 +19,7 @@ import "package:opencode_plugin/src/v2/services/opencode_v2_service.dart";
 import "package:opencode_plugin/src/v2/services/v2_mcp_authentication_service.dart";
 import "package:opencode_plugin/src/v2/services/v2_sesori_tools_service.dart";
 import "package:opencode_plugin/src/v2/sse/v2_event_mapper.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -288,6 +289,7 @@ void main() {
         modelMapper: const V2ModelMapper(pluginId: "fixture"),
         formAnswerMapper: const V2FormAnswerMapper(),
         formAnswerValidator: const V2FormAnswerValidator(),
+        pathAccess: const AllPathsReadable(),
       );
     }
 

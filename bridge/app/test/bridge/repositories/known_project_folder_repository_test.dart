@@ -3,7 +3,9 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/gated_folders.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
 import "../../helpers/fake_git_cli_api.dart";
@@ -41,7 +43,11 @@ void main() {
     Link(p.join(home, "code", "app-link")).createSync(p.join(home, "code", "app"));
     git = _Git();
     repository = KnownProjectFolderRepository(
-      gated: GatedFolders(homePath: home),
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.macos,
+        filesystem: _Filesystem(home: home),
+        gated: GatedFolders(homePath: home),
+      ),
       filesystem: _Filesystem(home: home),
       git: git,
     );

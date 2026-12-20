@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         HostJsonStore,
         HostPortService,
         HostProcessService,
+        PathAccessGuard,
         PluginConfig,
         PluginHost,
         ServerClock,
@@ -35,6 +36,7 @@ class BridgePluginHostImpl({
   @override required final HostPortService ports,
   @override required final HostJsonStore store,
   @override required final SesoriMcpAccess sesoriMcp,
+  @override required final PathAccessGuard pathAccess,
   required final Duration? Function() _resolveIdleTimeout,
   required final Stream<Duration?> _pluginIdleTimeoutChanges,
 }) implements PluginHost {

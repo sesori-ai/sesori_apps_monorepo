@@ -3,7 +3,6 @@ import "dart:async";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/catalog_import_repository.dart";
-import "../repositories/home_folder_access_repository.dart";
 import "../repositories/models/catalog_import_control.dart";
 import "../repositories/sesori_agent_repository.dart";
 
@@ -28,7 +27,6 @@ class CatalogImportPluginUnavailableException({required final String pluginId}) 
 class CatalogImportService({
   required final CatalogImportRepository _repository,
   required final SesoriAgentRepository _sesoriAgents,
-  required final HomeFolderAccessRepository _homeAccess,
   required List<String> orderedPluginIds,
   required Map<String, CatalogEmptyHydrationPolicy> emptyHydrationPolicies,
 }) {
@@ -153,8 +151,6 @@ class CatalogImportService({
         pluginId: pluginId,
         control: control,
         keepsStoredModel: _sesoriAgents.isPivotSession,
-        // Checked per import, so access granted while the bridge runs counts.
-        unreadableFolders: await _homeAccess.unreadableFolders(),
       )) {
         if (progress
             case CatalogImportCommitting(

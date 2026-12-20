@@ -1048,6 +1048,60 @@ void main() {
       expect(process.killed, isTrue);
     });
   });
+
+  group("PiPlugin without access to a project folder", () {
+    late Directory root;
+    late String project;
+    late String projectSessions;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync("pi-plugin-access-");
+      project = "${root.path}/Documents/thesis";
+      projectSessions = "$project/project-sessions";
+      Directory("$project/.pi").createSync(recursive: true);
+      File("$project/.pi/settings.json").writeAsStringSync(jsonEncode({"sessionDir": "project-sessions"}));
+      Directory(projectSessions).createSync(recursive: true);
+      File("$projectSessions/in-project.jsonl").writeAsStringSync(
+        "${jsonEncode({"type": "session", "version": 3, "id": "in-project", "timestamp": "2026-08-01T00:00:00Z", "cwd": project})}\n",
+      );
+    });
+    tearDown(() => root.deleteSync(recursive: true));
+
+    PiPlugin pluginWith({required PathAccessGuard pathAccess}) => PiPlugin(
+      binaryPath: "pi",
+      storageEnvironment: const {},
+      processEnvironment: const {},
+      processFactory: ({required spec}) async => FakePiProcess(),
+      sesoriMcp: FakeSesoriMcpAccess(enabled: false),
+      clock: const _Clock(),
+      launchDirectory: root.path,
+      startupExitTimeout: const Duration(milliseconds: 100),
+      historyRpcTimeout: const Duration(seconds: 2),
+      catalogTimeout: const Duration(seconds: 2),
+      resolveIdleTimeout: () => const Duration(minutes: 5),
+      idleTimeoutChanges: const Stream<Duration?>.empty(),
+      editorTimeout: const Duration(minutes: 1),
+      pathAccess: pathAccess,
+    );
+
+    test("listing never reads the project's .pi/settings.json", () async {
+      final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project});
+
+      expect(sessions, isEmpty);
+    });
+
+    test("listing finds sessions in the project's own session folder when it may read it", () async {
+      final plugin = pluginWith(pathAccess: const AllPathsReadable());
+      addTearDown(plugin.dispose);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: {project});
+
+      expect(sessions.map((session) => session.id), ["in-project"]);
+    });
+  });
 }
 
 final class _Harness({
@@ -1091,6 +1145,7 @@ final class _Harness({
       resolveIdleTimeout: () => const Duration(minutes: 5),
       idleTimeoutChanges: const Stream<Duration?>.empty(),
       editorTimeout: const Duration(minutes: 1),
+      pathAccess: const AllPathsReadable(),
     );
   }
 
@@ -1232,4 +1287,9 @@ final class const _Clock() extends ServerClock {
 
   @override
   Future<void> delay({required Duration duration}) => Completer<void>().future;
+}
+
+final class const _RefusingUnder({required final String _folder}) implements PathAccessGuard {
+  @override
+  Future<bool> mayRead({required String path}) async => !path.startsWith(_folder);
 }

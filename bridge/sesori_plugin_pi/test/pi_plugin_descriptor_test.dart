@@ -5,6 +5,7 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:pi_plugin/pi_plugin.dart";
 import "package:pi_plugin/src/api/pi_rpc_startup_extension.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -286,6 +287,7 @@ void main() {
               required resolveIdleTimeout,
               required idleTimeoutChanges,
               required editorTimeout,
+              required pathAccess,
             }) {
               capturedBinaryPath = binaryPath;
               capturedStorageEnvironment = storageEnvironment;
@@ -306,6 +308,7 @@ void main() {
                 resolveIdleTimeout: resolveIdleTimeout,
                 idleTimeoutChanges: idleTimeoutChanges,
                 editorTimeout: editorTimeout,
+                pathAccess: pathAccess,
               );
             },
       );
@@ -346,6 +349,7 @@ void main() {
               required catalogTimeout,
               required resolveIdleTimeout,
               required editorTimeout,
+              required pathAccess,
               required idleTimeoutChanges,
             }) {
               final plugin = _plugin(
@@ -362,6 +366,7 @@ void main() {
                 resolveIdleTimeout: resolveIdleTimeout,
                 idleTimeoutChanges: idleTimeoutChanges,
                 editorTimeout: editorTimeout,
+                pathAccess: pathAccess,
               );
               built.add(plugin);
               abort.abort();
@@ -602,6 +607,7 @@ PiPlugin _plugin({
   required Duration? Function() resolveIdleTimeout,
   required Stream<Duration?> idleTimeoutChanges,
   required Duration editorTimeout,
+  required PathAccessGuard pathAccess,
 }) => PiPlugin(
   binaryPath: binaryPath,
   storageEnvironment: storageEnvironment,
@@ -616,6 +622,7 @@ PiPlugin _plugin({
   resolveIdleTimeout: resolveIdleTimeout,
   idleTimeoutChanges: idleTimeoutChanges,
   editorTimeout: editorTimeout,
+  pathAccess: pathAccess,
 );
 
 class _Host({
@@ -641,6 +648,9 @@ class _Host({
 
   @override
   String get stateDirectory => "/state";
+
+  @override
+  PathAccessGuard get pathAccess => const AllPathsReadable();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

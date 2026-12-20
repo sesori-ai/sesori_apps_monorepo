@@ -36,6 +36,9 @@ class OpenCodeV2Service({
 
   /// Null when the OpenCode server predates client MCP.
   required final V2SesoriToolsService? _sesoriTools,
+
+  /// Whether a folder can be read without an OS privacy prompt.
+  required final PathAccessGuard _pathAccess,
 }) {
   static const compactionCommandName = "compact";
   static const _anthropicProviderId = "anthropic";
@@ -600,7 +603,10 @@ class OpenCodeV2Service({
   /// file edits (anomalyco/opencode#58904). Only paths the bridge hands in are
   /// resolved: a session's or loaded location's directory stays as OpenCode
   /// reported it, because pending input and MCP state live per location.
+  /// A folder [_pathAccess] refuses stays as given: resolving a link in it
+  /// would raise a privacy prompt for work the user may not have started.
   Future<String> _realPath({required String directory}) async {
+    if (!await _pathAccess.mayRead(path: directory)) return directory;
     try {
       return await Directory(directory).resolveSymbolicLinks();
     } on FileSystemException catch (error, stack) {

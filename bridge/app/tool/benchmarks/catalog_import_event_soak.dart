@@ -20,10 +20,12 @@ import "package:sesori_bridge/src/api/database/tables/projects_table.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/session_event_mapper.dart";
 import "package:sesori_bridge/src/repositories/models/catalog_import_control.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
@@ -45,6 +47,7 @@ import "package:sesori_bridge/src/services/session_view_service.dart";
 import "package:sesori_bridge/src/sse/bridge_event_mapper.dart";
 import "package:sesori_bridge/src/sse/sse_event_delivery.dart";
 import "package:sesori_bridge/src/sse/sse_manager.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
@@ -167,6 +170,11 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
+        homeAccess: HomeFolderAccessRepository(
+          platform: PlatformOs.linux,
+          filesystem: const FilesystemApi(),
+          gated: const GatedFolders(homePath: "/home/user"),
+        ),
       );
       sessionRepository = SessionRepository(
         runtime: runtime,
@@ -262,7 +270,6 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
       final publicationStopwatch = Stopwatch();
       importSubscription = importRepository
           .importCatalog(
-            unreadableFolders: null,
             keepsStoredModel: ({required sessionId}) => false,
             pluginId: plugin.id,
             control: CatalogImportControl(

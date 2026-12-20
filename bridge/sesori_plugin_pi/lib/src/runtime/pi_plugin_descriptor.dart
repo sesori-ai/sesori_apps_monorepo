@@ -29,6 +29,7 @@ typedef PiPluginFactory = PiPlugin Function({
   required Duration? Function() resolveIdleTimeout,
   required Stream<Duration?> idleTimeoutChanges,
   required Duration editorTimeout,
+  required PathAccessGuard pathAccess,
 });
 
 PiPlugin _buildPiPlugin({
@@ -45,6 +46,7 @@ PiPlugin _buildPiPlugin({
   required Duration? Function() resolveIdleTimeout,
   required Stream<Duration?> idleTimeoutChanges,
   required Duration editorTimeout,
+  required PathAccessGuard pathAccess,
 }) => PiPlugin(
   binaryPath: binaryPath,
   storageEnvironment: storageEnvironment,
@@ -59,6 +61,7 @@ PiPlugin _buildPiPlugin({
   resolveIdleTimeout: resolveIdleTimeout,
   idleTimeoutChanges: idleTimeoutChanges,
   editorTimeout: editorTimeout,
+  pathAccess: pathAccess,
 );
 
 /// Descriptor and lifecycle composition root for the local Pi CLI plugin.
@@ -394,6 +397,7 @@ final class const PiPluginDescriptor({
         resolveIdleTimeout: () => host.pluginIdleTimeout,
         idleTimeoutChanges: host.pluginIdleTimeoutChanges,
         editorTimeout: const Duration(minutes: 30),
+        pathAccess: host.pathAccess,
       );
     } on Object {
       await processFactory.dispose();

@@ -78,6 +78,10 @@ class PluginGenerationFactory({
   /// Whether Sesori is set up with any profile, read at each launch.
   required final bool Function() _hasSesoriProfiles,
   required final SesoriSkillBundleRepository _skillBundles,
+
+  /// What a plugin may read without an OS privacy prompt, offered through
+  /// [PluginHost.pathAccess].
+  required final PathAccessGuard _pathAccess,
 }) {
   final Map<String, String> _environment = Map<String, String>.unmodifiable(environment);
   final List<_GenerationStartRequest> _pending = <_GenerationStartRequest>[];
@@ -313,6 +317,7 @@ class PluginGenerationFactory({
         hasSesoriProfiles: _hasSesoriProfiles,
         skillBundles: _skillBundles,
       ),
+      pathAccess: _pathAccess,
       resolveIdleTimeout: () => _idleTimeoutForPlugin(
         pluginId: descriptor.id,
         residency: request.residency.value,

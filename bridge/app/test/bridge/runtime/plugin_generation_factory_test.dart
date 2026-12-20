@@ -15,6 +15,7 @@ import "package:sesori_bridge/src/server/models/bridge_startup_lock.dart";
 import "package:sesori_bridge/src/server/repositories/startup_mutex_repository.dart";
 import "package:sesori_bridge/src/server/services/bridge_instance_service.dart";
 import "package:sesori_bridge/src/updater/models/managed_runtime_paths.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart" show AllPathsReadable;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -90,6 +91,7 @@ void main() {
         sesoriMcpUrl: Uri.parse("http://127.0.0.1:1/mcp"),
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
+        pathAccess: const AllPathsReadable(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
         hasSesoriProfiles: () => false,
       );
@@ -140,6 +142,7 @@ void main() {
         sesoriMcpUrl: Uri.parse("http://127.0.0.1:1/mcp"),
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
+        pathAccess: const AllPathsReadable(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
         hasSesoriProfiles: () => false,
       );
@@ -431,6 +434,7 @@ void main() {
         sesoriMcpUrl: Uri.parse("http://127.0.0.1:1/mcp"),
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
+        pathAccess: const AllPathsReadable(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
         hasSesoriProfiles: () => false,
       );

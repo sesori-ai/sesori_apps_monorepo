@@ -60,6 +60,7 @@ typedef OpenCodeManagedApiFactory = OpenCodeManagedApi Function({
 
   /// Null when the server cannot carry Sesori's tools.
   required SesoriMcpAccess? sesoriMcp,
+  required PathAccessGuard pathAccess,
   required void Function() onConnected,
   required void Function() onDisconnected,
 });
@@ -76,6 +77,7 @@ OpenCodeManagedApi _buildProductionApi({
   required String? password,
   required String? scratchRoot,
   required SesoriMcpAccess? sesoriMcp,
+  required PathAccessGuard pathAccess,
   required void Function() onConnected,
   required void Function() onDisconnected,
 }) => switch (protocol) {
@@ -90,6 +92,7 @@ OpenCodeManagedApi _buildProductionApi({
     password: password,
     scratchRoot: scratchRoot,
     sesoriMcp: sesoriMcp,
+    pathAccess: pathAccess,
     onConnected: onConnected,
     onDisconnected: onDisconnected,
   ),
@@ -1020,6 +1023,7 @@ class const OpenCodePluginDescriptor({
           host.sesoriMcp,
         OpenCodeProtocolV2() || OpenCodeProtocolV1() => null,
       },
+      pathAccess: host.pathAccess,
       onConnected: reporter.markConnected,
       onDisconnected: reporter.markDisconnected,
     );

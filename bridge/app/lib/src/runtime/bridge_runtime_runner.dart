@@ -701,6 +701,13 @@ class const BridgeRuntimeRunner._() {
           directoryPath: sesoriSkillBundleDirectoryPath(dataDirectory: options.dataDirectory),
         ),
       );
+      final homeAccess = HomeFolderAccessRepository(
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+        filesystem: const FilesystemApi(),
+        gated: GatedFolders(
+          homePath: resolveUserHomeDirectory(environment: io.Platform.environment) ?? io.Directory.current.path,
+        ),
+      );
       final generationFactory = PluginGenerationFactory(
         managedRuntimePaths: managedRuntimePaths,
         currentBridgeIdentity: currentBridgeIdentity,
@@ -719,6 +726,7 @@ class const BridgeRuntimeRunner._() {
         enabledToolGroups: () => bridgeSettingsRepository.currentSettings.enabledToolGroups,
         hasSesoriProfiles: () => sesoriProfiles.hasProfiles,
         skillBundles: skillBundles,
+        pathAccess: homeAccess,
       );
       final activePluginRuntime = PluginRuntime(
         registrations: pluginRuntimeRegistrations,
@@ -858,13 +866,7 @@ class const BridgeRuntimeRunner._() {
       try {
         final diagnostics = BridgeDiagnostics(
           isSupervised: options.isSupervised,
-          homeAccess: HomeFolderAccessRepository(
-            platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
-            filesystem: const FilesystemApi(),
-            gated: GatedFolders(
-              homePath: resolveUserHomeDirectory(environment: io.Platform.environment) ?? io.Directory.current.path,
-            ),
-          ),
+          homeAccess: homeAccess,
         );
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();
         await diagnostics.checkGitAvailable();
