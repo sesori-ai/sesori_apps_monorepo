@@ -40,7 +40,9 @@ class DesktopUpdatedNoticeCubit({
   Future<void> _start() async {
     final version = await _updateService.takeUpdatedVersion();
     if (version == null || isClosed) return;
-    if (_launching(state: _processService.state)) {
+    // The bridge may have started and connected while the record was read.
+    _startEnded = _connectionService.currentStatus is ConnectionConnected;
+    if (!_startEnded && _launching(state: _processService.state)) {
       emit(DesktopUpdatedNoticeState.startingBridge(version: version));
     } else {
       _showUpdated(version: version);
@@ -56,7 +58,11 @@ class DesktopUpdatedNoticeCubit({
       case DesktopUpdatedNoticeStartingBridge(:final version) when !_launching(state: processState):
         _startEnded = true;
         _showUpdated(version: version);
-      case DesktopUpdatedNoticeUpdated(:final version) when !_startEnded && _launching(state: processState):
+      // A connection that came first never waits for the local start.
+      case DesktopUpdatedNoticeUpdated(:final version)
+          when !_startEnded &&
+              _connectionService.currentStatus is! ConnectionConnected &&
+              _launching(state: processState):
         _holdTimer?.cancel();
         emit(DesktopUpdatedNoticeState.startingBridge(version: version));
       case DesktopUpdatedNoticeStartingBridge() || DesktopUpdatedNoticeUpdated() || DesktopUpdatedNoticeHidden():

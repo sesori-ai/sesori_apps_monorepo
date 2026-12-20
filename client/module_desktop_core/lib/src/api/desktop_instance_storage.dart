@@ -170,9 +170,9 @@ class DesktopInstanceStorage._create({
   Future<DesktopUpdateVersion?> readRestartedFrom() async {
     try {
       final file = await _fileNamed(fileName: _restartedFromFileName);
-      // ignore: avoid_slow_async_io, one startup read must not block the UI isolate
-      if (!await file.exists()) return null;
       return DesktopUpdateVersion.fromJson(jsonDecodeMap(await file.readAsString()));
+    } on PathNotFoundException {
+      return null;
     } on Object catch (error, stackTrace) {
       logw("Failed to read the version a restart to update left from", error, stackTrace);
       return null;
@@ -187,8 +187,11 @@ class DesktopInstanceStorage._create({
 
   Future<void> clearRestartedFrom() async {
     final file = await _fileNamed(fileName: _restartedFromFileName);
-    // ignore: avoid_slow_async_io, one startup delete must not block the UI isolate
-    if (await file.exists()) await file.delete();
+    try {
+      await file.delete();
+    } on PathNotFoundException {
+      // Nothing recorded.
+    }
   }
 
   Future<File> _desiredStateFile() => _fileNamed(fileName: _desiredStateFileName);
