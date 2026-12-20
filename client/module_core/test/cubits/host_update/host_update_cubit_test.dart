@@ -212,6 +212,20 @@ void main() {
     expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
   });
 
+  test("a failed read after a reconnect never shows a stale too-old bridge", () async {
+    when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoadUnsupported());
+    final cubit = create();
+    await pumpEventQueue();
+    expect(cubit.state, const HostUpdateState.bridgeTooOld());
+
+    when(() => repository.load()).thenAnswer((_) async => unavailable());
+    statuses.add(_reconnecting());
+    statuses.add(_connected());
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.loadFailed());
+  });
+
   test("a failed read after a reconnect drops a stale checking status", () async {
     final cubit = create();
     await pumpEventQueue();

@@ -144,6 +144,7 @@ class HostUpdateCubit({
         // A status from before the failure may be stale, such as a check that
         // ended while the connection was down, so the row offers a retry.
         logw("Failed to load the bridge's update status", error);
+        _bridgeTooOld = false;
         _loadFailed = true;
         _status = null;
         _emitState();

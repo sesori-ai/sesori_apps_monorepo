@@ -210,12 +210,53 @@ void main() {
     expect(selectable(), isFalse);
   });
 
-  testWidgets("a longer status grows the row instead of jumping", (tester) async {
-    await pumpRow(tester, state: _shown(const HostUpdateStatus.checking()));
-
-    expect(
-      find.ancestor(of: find.byKey(const Key("host_update_subtitle")), matching: find.byType(AnimatedSize)),
-      findsOneWidget,
+  group("a status that changes the row's height", () {
+    const longFailure = HostUpdateStatus.failed(
+      detail: "the release archive could not be downloaded because the connection to GitHub was reset twice",
     );
+
+    // The space the row takes in its list: its size animation's when it has one.
+    double rowHeight(WidgetTester tester) {
+      final row = find.byKey(const Key("host_update_setting"));
+      final animated = find.ancestor(of: row, matching: find.byType(AnimatedSize));
+      return tester.getSize(animated.evaluate().isEmpty ? row : animated).height;
+    }
+
+    Future<void> narrow(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320 * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets("grows the row through the selection change instead of jumping", (tester) async {
+      await narrow(tester);
+      await pumpRow(tester, state: _shown(const HostUpdateStatus.checking()));
+      final start = rowHeight(tester);
+
+      await pumpRow(tester, state: _shown(longFailure));
+      await tester.pump(const Duration(milliseconds: 100));
+      final middle = rowHeight(tester);
+      await tester.pumpAndSettle();
+      final end = rowHeight(tester);
+
+      expect(end, greaterThan(start));
+      expect(middle, greaterThan(start));
+      expect(middle, lessThan(end));
+    });
+
+    testWidgets("with reduced motion, changes at once without a layout error", (tester) async {
+      await narrow(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpRow(tester, state: _shown(const HostUpdateStatus.checking()));
+
+      await pumpRow(tester, state: _shown(const HostUpdateStatus.installed(version: "2.4.0")));
+      await tester.pump();
+      final settledAtOnce = rowHeight(tester);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(rowHeight(tester), settledAtOnce);
+    });
   });
 }

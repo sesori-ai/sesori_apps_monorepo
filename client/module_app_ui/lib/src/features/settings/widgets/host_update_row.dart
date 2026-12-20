@@ -62,18 +62,13 @@ class const HostUpdateRow({
       ),
       HostUpdateShown(:final status) => _forStatus(loc: loc, status: status, chevron: chevron),
     };
-    return PregoGroupedRow(
+    final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("host_update_setting"),
       icon: TablerRegular.download,
       busy: busy,
       title: Text(loc.settingsHostUpdateTitle),
-      // A new status can take more lines, so the row grows instead of jumping.
-      subtitle: AnimatedSize(
-        duration: context.isReducedMotion ? Duration.zero : _resizeDuration,
-        alignment: AlignmentDirectional.topStart,
-        child: Text(subtitle, key: const Key("host_update_subtitle")),
-      ),
+      subtitle: Text(subtitle, key: const Key("host_update_subtitle")),
       // A failure's detail is worth copying; the tap still checks again.
       selectableText: switch (state) {
         HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
@@ -82,6 +77,11 @@ class const HostUpdateRow({
       trailing: trailing,
       onTap: () => _onTap(context: context, tap: tap),
     );
+    // A new status can take more lines, so the row grows instead of jumping.
+    // It sizes the whole row, outside the selection wrapper a failure swaps
+    // in, and reduced motion gets the plain row.
+    if (context.isReducedMotion) return row;
+    return AnimatedSize(duration: _resizeDuration, alignment: AlignmentDirectional.topStart, child: row);
   }
 
   static (String, Widget?, bool, _Tap) _forStatus({
