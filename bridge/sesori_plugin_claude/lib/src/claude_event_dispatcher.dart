@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/claude_stream_client.dart";
@@ -711,23 +713,30 @@ final class ClaudeEventDispatcher({
 
   /// The failed row for a turn that ended on [cause] with no result of its
   /// own, such as a CLI that never started: without it the chat shows nothing.
-  BridgeSseEvent turnFailed({required String sessionId, required String messageId, required Object cause}) {
+  /// None when the turn's API error already showed as its row.
+  List<BridgeSseEvent> turnFailed({required String sessionId, required String messageId, required Object cause}) {
+    if (_mappedApiErrorSessions.remove(sessionId)) return const [];
     final (errorName, errorMessage) = switch (cause) {
       ClaudeProjectCredentialException() => ("ProjectCredentialOverridesAccount", projectCredentialMessage),
       PluginAuthenticationRequiredException(:final actionHint?) => ("AuthenticationRequired", actionHint),
+      PluginWorkingDirectoryMissingException(:final message?) => ("WorkingDirectoryMissing", message),
       // The control channel's text names the bridge's plumbing, not the turn's error.
       PluginAuthenticationRequiredException() ||
+      PluginWorkingDirectoryMissingException() ||
       ClaudeControlException() ||
       ClaudeUnknownOptionException() ||
+      TimeoutException() ||
       ClaudeTurnExited() => (_turnFailedName, turnFailedMessage),
       _ => _unknownTurnFailure(cause: cause),
     };
-    return _accountFailure(
-      sessionId: sessionId,
-      messageId: messageId,
-      errorName: errorName,
-      errorMessage: errorMessage,
-    );
+    return [
+      _accountFailure(
+        sessionId: sessionId,
+        messageId: messageId,
+        errorName: errorName,
+        errorMessage: errorMessage,
+      ),
+    ];
   }
 
   (String, String) _unknownTurnFailure({required Object cause}) {

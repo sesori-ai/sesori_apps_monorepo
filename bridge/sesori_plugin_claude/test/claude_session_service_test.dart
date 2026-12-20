@@ -119,6 +119,41 @@ void main() {
       });
     }
 
+    test("an exit under a steered turn reports one failure for the turn", () async {
+      final failures = <({String sessionId, Object cause})>[];
+      final subscription = harness.service.turnFailures.listen(failures.add);
+      unawaited(harness.enqueue("first", model: "haiku"));
+      unawaited(harness.enqueue("second", model: "haiku"));
+      final process = await harness.firstProcess;
+      await _waitForUserFrames(process, 2);
+      process.emit(_replayOf(_userFrames(process)[0], uuid: "replay-first"));
+      process.emit(_replayOf(_userFrames(process)[1], uuid: "replay-second"));
+
+      process.exit(1);
+      await harness.waitForIdle();
+      await subscription.cancel();
+
+      expect(failures, hasLength(1));
+    });
+
+    test("a prompt cancelled while the CLI starts stays silent when the start then fails", () async {
+      harness.holdInitialize = Completer<void>();
+      final failures = <({String sessionId, Object cause})>[];
+      final subscription = harness.service.turnFailures.listen(failures.add);
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "control_request");
+
+      expect(harness.service.cancelQueuedPrompt(sessionId: testSessionId, promptId: "prompt-first"), isTrue);
+      process.exit(1);
+      await harness.waitForIdle();
+      await subscription.cancel();
+
+      expect(_userFrames(process), isEmpty);
+      expect(failures, isEmpty);
+      expect(harness.events.whereType<BridgeSseSessionError>(), isEmpty);
+    });
+
     test("dispatches same-effort prompts as steering input", () async {
       unawaited(harness.enqueue("first", model: "haiku"));
       unawaited(harness.enqueue("second", model: "haiku"));

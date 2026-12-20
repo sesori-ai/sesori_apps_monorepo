@@ -67,6 +67,10 @@ final class _SessionTurnState() {
   int generation = 0;
   int idleGeneration = 0;
 
+  /// The last process exit reported as a failed turn; the prompts it ended
+  /// settle one by one but share the one row.
+  ClaudeTurnExited? reportedExit;
+
   /// Non-null while abort interrupts and tears down the resident process.
   /// Sends accepted during that window wait here before establishing fresh
   /// residency.
@@ -819,9 +823,11 @@ final class ClaudeSessionService({
       _BlockingTurnMode(:final acceptance) => !acceptance.isCompleted,
       _QueuedTurnMode() => false,
     };
+    // Read before the entry is settled: a prompt the user cancelled ends silently.
+    final cancelled = _isCancelled(mode: mode, state: state);
     mode.settleError(error: error, stack: stack);
     _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
-    if (_isCurrent(sessionId: sessionId, state: state, generation: generation)) {
+    if (!cancelled && _isCurrent(sessionId: sessionId, state: state, generation: generation)) {
       Log.w("[claude] queued turn failed for $sessionId", error, stack);
       if (!callerTakesError) _turnFailures.add((sessionId: sessionId, cause: error));
       _finish(sessionId: sessionId, state: state, outcome: const ClaudeTurnFailed());
@@ -1128,7 +1134,10 @@ final class ClaudeSessionService({
     _retryStatuses.remove(sessionId);
     if (state.pending > 0) state.pending--;
     if (!identical(_turns[sessionId], state)) return;
-    if (outcome is ClaudeTurnExited) _turnFailures.add((sessionId: sessionId, cause: outcome));
+    if (outcome is ClaudeTurnExited && !identical(outcome, state.reportedExit)) {
+      state.reportedExit = outcome;
+      _turnFailures.add((sessionId: sessionId, cause: outcome));
+    }
     if (outcome is ClaudeTurnFailed || outcome is ClaudeTurnExited) _emit(BridgeSseSessionError(sessionID: sessionId));
     _settleIdle(sessionId: sessionId, state: state, wasBusy: true);
   }

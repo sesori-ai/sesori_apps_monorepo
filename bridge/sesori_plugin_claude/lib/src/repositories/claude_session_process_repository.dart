@@ -31,8 +31,9 @@ final class const ClaudeTurnFailed() extends ClaudeTurnOutcome;
 
 final class const ClaudeTurnInterrupted() extends ClaudeTurnOutcome;
 
-/// The process exited before the turn's result: nothing reported why.
-final class const ClaudeTurnExited() extends ClaudeTurnOutcome;
+/// The process exited before the turn's result: nothing reported why. Every
+/// turn the exit ends shares one instance, so the exit is reported once.
+final class ClaudeTurnExited() extends ClaudeTurnOutcome;
 
 /// A turn written to Claude's stdin.
 final class const ClaudeTurnDispatch({
@@ -919,7 +920,7 @@ final class ClaudeSessionProcessRepository({
     }
     _settlePendingTurns(
       process: process,
-      outcome: process.interrupted ? const ClaudeTurnInterrupted() : const ClaudeTurnExited(),
+      outcome: process.interrupted ? const ClaudeTurnInterrupted() : ClaudeTurnExited(),
     );
     try {
       await process.cancelMessages();

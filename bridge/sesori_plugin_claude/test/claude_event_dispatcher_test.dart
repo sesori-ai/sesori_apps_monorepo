@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:claude_plugin/claude_plugin.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -784,6 +786,54 @@ void main() {
       });
 
       expect((summary.first as BridgeSseMessageUpdated).info.id, "summary-frame");
+    });
+
+    test("an exit after an API error that already showed adds no second row; the next turn reports its own", () {
+      _startMessage(mapper, messageId: "msg-real", model: "claude-opus-5");
+      final apiError = _map(
+        mapper,
+        {
+          "type": "assistant",
+          "session_id": "session-1",
+          "uuid": "assistant-error-frame",
+          "error": "rate_limit",
+          "api_error_status": 429,
+          "timestamp": "2026-08-10T10:00:00.000Z",
+          "message": {
+            "id": "synthetic-error-message",
+            "model": "<synthetic>",
+            "content": [
+              {"type": "text", "text": "You've hit your session limit"},
+            ],
+          },
+        },
+      );
+      expect(apiError.whereType<BridgeSseMessageUpdated>().single.info, isA<PluginMessageError>());
+
+      expect(mapper.turnFailed(sessionId: "session-1", messageId: "exit-1", cause: ClaudeTurnExited()), isEmpty);
+      final next = mapper.turnFailed(sessionId: "session-1", messageId: "exit-2", cause: ClaudeTurnExited());
+      expect(
+        (next.single as BridgeSseMessageUpdated).info,
+        isA<PluginMessageError>().having(
+          (e) => e.errorMessage,
+          "errorMessage",
+          ClaudeEventDispatcher.turnFailedMessage,
+        ),
+      );
+    });
+
+    test("names known launch failures in their existing words", () {
+      String shown(Object cause) =>
+          ((mapper.turnFailed(sessionId: "session-1", messageId: "m", cause: cause).single as BridgeSseMessageUpdated)
+                      .info
+                  as PluginMessageError)
+              .errorMessage;
+
+      expect(
+        shown(const PluginWorkingDirectoryMissingException(operation: "spawn", path: "/gone", cause: null)),
+        "This session's folder no longer exists, so it cannot be continued.",
+      );
+      expect(shown(TimeoutException("initialize")), ClaudeEventDispatcher.turnFailedMessage);
     });
 
     test("renders a synthetic API failure once with the transcript message identity", () {
