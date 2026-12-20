@@ -433,6 +433,10 @@ void main() {
         await pumpRow(tester, state: const HostUpdateState.updated(version: "2.4.0"));
 
         expect(shownSubtitle(tester), "Updated to 2.4.0");
+        expect(
+          tester.widget<PregoGroupedRow>(find.byKey(const Key("host_update_setting"))).icon,
+          TablerRegular.circle_check,
+        );
       });
     });
   });
