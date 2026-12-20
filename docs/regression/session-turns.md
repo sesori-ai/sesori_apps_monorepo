@@ -724,6 +724,10 @@ defaults and queued client sends coherent.
   Pi injected it (Pi holds steering until the turn's next step, and the Stop's
   teardown discards it) goes out again at the idle the Stop ends with, exactly once,
   and counts as sent only once Pi injected it. One Pi already injected is not sent again.
+- On Pi, a Sesori prompt whose turn failed before Pi injected it (Pi rejected it, or
+  its process exited) stays unsent like Claude's above: an outbox does not count it as
+  sent, and it goes out again after the session's next turn that ends without an
+  error. While every turn keeps failing it is not sent again.
 - Pi slash commands are accepted by their correlated response or a matching
   extension dialog and remain in the request's sending state until then rather
   than exposing a cancellable bridge-queue entry. The bridge-synthesized

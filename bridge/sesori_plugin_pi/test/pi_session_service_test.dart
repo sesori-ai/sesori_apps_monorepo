@@ -3147,7 +3147,8 @@ void main() {
     // Pi holds a steered prompt until the running turn's next step; its
     // abort leaves the prompt in that queue, and the teardown after it
     // discards it unread.
-    Future<({PiSessionService service, FakePiProcess process, Future<bool>? reached})> steer() async {
+    Future<({PiSessionService service, FakePiProcess process, Future<PluginSesoriPromptReach>? reached})>
+    steer() async {
       final process = FakePiProcess();
       final fixture = _Fixture(processes: [process]);
       addTearDown(fixture.dispose);
@@ -3187,7 +3188,7 @@ void main() {
 
       await stop(service: service, process: process);
 
-      expect(await reached, isFalse);
+      expect(await reached, PluginSesoriPromptReach.dropped);
     });
 
     test("reached the agent once Pi injected it, so a Stop does not send it twice", () async {
@@ -3205,7 +3206,7 @@ void main() {
         },
       );
 
-      expect(await reached, isTrue);
+      expect(await reached, PluginSesoriPromptReach.read);
       await stop(service: service, process: process);
     });
 
@@ -3230,7 +3231,59 @@ void main() {
       await pumpEventQueue();
 
       expect(process.written.where((frame) => frame["type"] == "prompt"), isEmpty);
-      expect(await reached, isFalse);
+      expect(await reached, PluginSesoriPromptReach.dropped);
+    });
+
+    test("never reached the agent when its process exits before Pi injected it", () async {
+      final (:service, :process, :reached) = await steer();
+      final events = <BridgeSseEvent>[];
+      service.events.listen(events.add);
+
+      process.exit(code: 1);
+      await _waitForIdle(service: service, sessionId: "session");
+
+      expect(await reached, PluginSesoriPromptReach.failed);
+      // The bridge resends it only after an idle no error came before.
+      expect(events.whereType<BridgeSseSessionError>(), isNotEmpty);
+    });
+
+    test("never reaches the agent while Pi keeps rejecting it, and no turn ends cleanly meanwhile", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      final events = <BridgeSseEvent>[];
+      service.events.listen(events.add, onError: (Object _) {});
+      for (var attempt = 1; attempt <= 3; attempt++) {
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-notice-$attempt",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "notice")],
+          userVisibleText: "notice",
+          variant: null,
+          model: null,
+        );
+        final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice-$attempt");
+        if (attempt == 1) await _answerEntries(process);
+        final prompt = await _waitForNthCommand(process: process, type: "prompt", count: attempt);
+        process.emitFailure(id: prompt.requestId, command: "prompt", error: "Provider request failed");
+        await _waitForIdle(service: service, sessionId: "session");
+
+        expect(await reached, PluginSesoriPromptReach.failed);
+        // A fast rejection: asked after it, Pi says nothing, which is why the
+        // bridge takes the answer as soon as Pi accepts the prompt.
+        expect(service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice-$attempt"), isNull);
+      }
+      // Every idle comes right after its turn's error, so none counts as clean.
+      final ends = [
+        for (final event in events)
+          if (event is BridgeSseSessionError)
+            "error"
+          else if (event case BridgeSseSessionStatus(status: PluginSessionStatusIdle()))
+            "idle",
+      ];
+      expect(ends, ["error", "idle", "error", "idle", "error", "idle"]);
     });
 
     test("that the user cancelled from the queue is not sent again", () async {
@@ -3250,7 +3303,7 @@ void main() {
       final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice");
 
       expect(service.cancelQueuedPrompt(sessionId: "session", promptId: "prompt-notice"), isTrue);
-      expect(await reached, isTrue);
+      expect(await reached, PluginSesoriPromptReach.read);
     });
   });
 
