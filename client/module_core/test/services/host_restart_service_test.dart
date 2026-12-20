@@ -168,4 +168,55 @@ void main() {
 
     expect(service.restart.value, isNull);
   });
+
+  group("a read whose connection was lost before it answered", () {
+    for (final (name, late) in <(String, HostRunningVersionResult)>[
+      ("a late match", const HostRunningVersionLoaded(version: "2.0.1")),
+      (
+        "a late failure",
+        HostRunningVersionFailure(error: ApiError.nonSuccessCode(errorCode: 503, rawErrorString: "x")),
+      ),
+    ]) {
+      test("$name decides nothing; the next connection's read does", () async {
+        final (service, _) = create();
+        final first = Completer<HostRunningVersionResult>();
+        when(() => repository.loadRunningVersion()).thenAnswer((_) => first.future);
+        await service.request(version: "2.0.1");
+        statuses.add(_offline("bridge"));
+        await pumpEventQueue();
+        statuses.add(_connected("bridge"));
+        await pumpEventQueue();
+
+        // A background drop: straight from connected to lost.
+        statuses.add(ConnectionStatus.connectionLost(config: _config("bridge")));
+        await pumpEventQueue();
+        first.complete(late);
+        await pumpEventQueue();
+        expect(service.restart.value, _running(HostRestartStage.reconnecting));
+
+        runsVersion("1.0.0");
+        statuses.add(_connected("bridge"));
+        await pumpEventQueue();
+        expect(service.restart.value, isNull);
+      });
+    }
+  });
+
+  test("an acceptance that arrives after a disconnect changes nothing", () async {
+    final (service, tracker) = create();
+    final answer = Completer<HostRestartResult>();
+    when(() => repository.requestRestart()).thenAnswer((_) => answer.future);
+    final request = service.request(version: "2.0.1");
+
+    statuses.add(const ConnectionStatus.disconnected());
+    await pumpEventQueue();
+    // The same computer connects again before the old request answers.
+    statuses.add(_connected("bridge"));
+    await pumpEventQueue();
+    answer.complete(HostRestartResult.accepted);
+    await request;
+
+    expect(service.restart.value, isNull);
+    expect(tracker.restart.value, isNull);
+  });
 }
