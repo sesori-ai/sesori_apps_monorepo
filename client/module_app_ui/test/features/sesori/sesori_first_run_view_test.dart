@@ -66,7 +66,6 @@ Widget _view({
   SesoriOtherToolsPresentation otherTools = SesoriOtherToolsPresentation.sheet,
   PregoInteractionMode mode = PregoInteractionMode.touch,
   bool reduceMotion = false,
-  SesoriFileAccessAsk? fileAccess,
 }) => PregoInteractionScope(
   mode: mode,
   child: MaterialApp(
@@ -87,7 +86,6 @@ Widget _view({
         onOpenHarness: ({required pluginId}) => taps.harnessPages.add(pluginId),
         onOpenHarnessSettings: () => taps.harnessSettings++,
         onOpenSettings: () => taps.settings++,
-        fileAccess: fileAccess,
       ),
     ),
   ),
@@ -234,99 +232,6 @@ void main() {
     );
     expect(find.textContaining("nothing leaves your computer"), findsNothing);
   });
-
-  testWidgets("asks for file access under the choices, and each answer reaches its callback", (tester) async {
-    _phone(tester);
-    var opened = 0;
-    var putAway = 0;
-    await tester.pumpWidget(
-      _view(
-        harnesses: _harnesses(ready: {"claude"}),
-        taps: _Taps(),
-        fileAccess: (onOpenSettings: () => opened++, onNotNow: () => putAway++),
-      ),
-    );
-    await _settle(tester);
-
-    final ask = find.byKey(const Key("sesori-first-run-file-access"));
-    expect(find.descendant(of: ask, matching: find.textContaining("Full Disk Access")), findsOneWidget);
-    // Under the choices, above the privacy footer.
-    expect(
-      tester.getRect(ask).top,
-      greaterThan(tester.getRect(find.byKey(const Key("sesori-first-run-use-claude"))).bottom),
-    );
-    expect(
-      tester.getRect(ask).bottom,
-      lessThan(tester.getRect(find.byKey(const Key("sesori-first-run-open-settings"))).top),
-    );
-    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-file-access-open")));
-    await _expectTapTarget(tester, find.byKey(const Key("sesori-first-run-file-access-not-now")));
-
-    // The tap-target checks tap each control at its edge once.
-    expect((opened, putAway), (1, 1));
-    await tester.tap(find.byKey(const Key("sesori-first-run-file-access-open")));
-    await tester.tap(find.byKey(const Key("sesori-first-run-file-access-not-now")));
-    expect((opened, putAway), (2, 2));
-  });
-
-  testWidgets("asks nothing without an ask, or once a pick is getting ready", (tester) async {
-    _phone(tester);
-    await tester.pumpWidget(
-      _view(
-        harnesses: _harnesses(ready: {"claude"}),
-        taps: _Taps(),
-      ),
-    );
-    await _settle(tester);
-    expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
-
-    await tester.pumpWidget(
-      _view(
-        harnesses: _harnesses(ready: {"claude"}),
-        taps: _Taps(),
-        setup: const SesoriFirstRunSetup.settingUp(pluginId: "claude"),
-        fileAccess: (onOpenSettings: () {}, onNotNow: () {}),
-      ),
-    );
-    await _settle(tester);
-    expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
-  });
-
-  for (final reduceMotion in [false, true]) {
-    testWidgets(
-      reduceMotion
-          ? "drops the ask at once under reduced motion"
-          : "eases what sits below the ask up when the ask goes away",
-      (tester) async {
-        _phone(tester);
-        Widget view({required SesoriFileAccessAsk? fileAccess}) => _view(
-          harnesses: _harnesses(ready: {"claude"}),
-          taps: _Taps(),
-          reduceMotion: reduceMotion,
-          fileAccess: fileAccess,
-        );
-        final privacy = find.textContaining("Sesori doesn't collect or store");
-        await tester.pumpWidget(view(fileAccess: (onOpenSettings: () {}, onNotNow: () {})));
-        await _settle(tester);
-        final withAsk = tester.getTopLeft(privacy).dy;
-
-        await tester.pumpWidget(view(fileAccess: null));
-        await tester.pump(const Duration(milliseconds: 16));
-        final firstFrame = tester.getTopLeft(privacy).dy;
-        await _settle(tester);
-        final withoutAsk = tester.getTopLeft(privacy).dy;
-
-        expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
-        expect(withoutAsk, lessThan(withAsk));
-        if (reduceMotion) {
-          expect(firstFrame, withoutAsk);
-        } else {
-          expect(firstFrame, greaterThan(withoutAsk));
-          expect(firstFrame, lessThanOrEqualTo(withAsk));
-        }
-      },
-    );
-  }
 
   testWidgets("says your computer while the computer has no name", (tester) async {
     _phone(tester);

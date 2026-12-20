@@ -35,7 +35,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopFileAccessDescription =>
-      'Sesori runs coding agents on your behalf. macOS folder prompts can pause them while you\'re away. Full Disk Access lets Sesori and its agents access protected files without those prompts. This is optional; restart the local bridge after granting access.';
+      'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on. Restart the local bridge after turning it on.';
 
   @override
   String get desktopFileAccessOpenSettings => 'Open System Settings';
@@ -51,6 +51,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopFileAccessUnknown => 'Access could not be confirmed';
+
+  @override
+  String get desktopFileAccessSetupTitle => 'Keep agents going while you\'re away';
+
+  @override
+  String get desktopFileAccessSetupBody =>
+      'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on.';
+
+  @override
+  String get desktopFileAccessSetupStepOpen => 'Open System Settings › Privacy & Security › Full Disk Access.';
+
+  @override
+  String get desktopFileAccessSetupStepTurnOn => 'Turn on Sesori. macOS may ask for your password.';
+
+  @override
+  String get desktopFileAccessSetupStepReturn => 'Come back here. Sesori notices on its own.';
+
+  @override
+  String get desktopFileAccessSetupLater => 'You can turn it on later in Settings › Bridge.';
+
+  @override
+  String get desktopFileAccessSetupGrantedTitle => 'You\'re all set';
+
+  @override
+  String get desktopFileAccessSetupGrantedBody => 'Agents won\'t stop for folder prompts any more.';
+
+  @override
+  String get desktopFileAccessSetupContinue => 'Continue';
 
   @override
   String desktopShortcutHint(String label, String shortcut) {
@@ -5669,10 +5697,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstRunSetUpAi => 'Set up an AI';
-
-  @override
-  String get sesoriFirstRunFileAccess =>
-      'Allow Full Disk Access so Sesori can find all your projects. Without it, Sesori starts from the ones your AI tools know.';
 
   @override
   String get sesoriFirstRunPrivacy =>

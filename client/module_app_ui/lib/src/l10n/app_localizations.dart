@@ -136,10 +136,10 @@ abstract class AppLocalizations {
   /// **'Full Disk Access'**
   String get desktopFileAccessTitle;
 
-  /// Explains the optional broader permission and the agent benefit before opening macOS settings.
+  /// The docked home card's reason for Full Disk Access: agents stall at macOS prompts nobody can answer from the phone. Same framing as desktopFileAccessSetupBody.
   ///
   /// In en, this message translates to:
-  /// **'Sesori runs coding agents on your behalf. macOS folder prompts can pause them while you\'re away. Full Disk Access lets Sesori and its agents access protected files without those prompts. This is optional; restart the local bridge after granting access.'**
+  /// **'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on. Restart the local bridge after turning it on.'**
   String get desktopFileAccessDescription;
 
   /// No description provided for @desktopFileAccessOpenSettings.
@@ -171,6 +171,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Access could not be confirmed'**
   String get desktopFileAccessUnknown;
+
+  /// Title of the macOS desktop first run's Full Disk Access screen, shown before the AI picker while access is denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep agents going while you\'re away'**
+  String get desktopFileAccessSetupTitle;
+
+  /// Why the first run asks for Full Disk Access: agents, not Sesori finding projects, and the phone can't answer macOS prompts.
+  ///
+  /// In en, this message translates to:
+  /// **'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on.'**
+  String get desktopFileAccessSetupBody;
+
+  /// First of the Full Disk Access screen's three steps. Names the macOS System Settings path as macOS shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Settings › Privacy & Security › Full Disk Access.'**
+  String get desktopFileAccessSetupStepOpen;
+
+  /// Second of the Full Disk Access screen's three steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Sesori. macOS may ask for your password.'**
+  String get desktopFileAccessSetupStepTurnOn;
+
+  /// Third of the Full Disk Access screen's three steps: the app re-checks when its window is focused again.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back here. Sesori notices on its own.'**
+  String get desktopFileAccessSetupStepReturn;
+
+  /// Quiet note under Not now on the Full Disk Access screen; the status row lives in the desktop Settings' Bridge page.
+  ///
+  /// In en, this message translates to:
+  /// **'You can turn it on later in Settings › Bridge.'**
+  String get desktopFileAccessSetupLater;
+
+  /// Title once Full Disk Access turns on after the first run asked for it.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all set'**
+  String get desktopFileAccessSetupGrantedTitle;
+
+  /// Line under the granted title on the Full Disk Access screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents won\'t stop for folder prompts any more.'**
+  String get desktopFileAccessSetupGrantedBody;
+
+  /// Leaves the Full Disk Access screen's granted state for the AI picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get desktopFileAccessSetupContinue;
 
   /// Desktop control tooltip with its available platform-specific keyboard shortcut.
   ///
@@ -9633,12 +9687,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set up an AI'**
   String get sesoriFirstRunSetUpAi;
-
-  /// The desktop first run's ask for macOS Full Disk Access, above Open System Settings and Not now. Pending the user's pick of wording; keep it one or two short sentences and name Full Disk Access, the setting's name in System Settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow Full Disk Access so Sesori can find all your projects. Without it, Sesori starts from the ones your AI tools know.'**
-  String get sesoriFirstRunFileAccess;
 
   /// Privacy note under the AI list on Sesori's first run. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer.
   ///

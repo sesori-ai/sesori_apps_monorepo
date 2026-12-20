@@ -14,7 +14,7 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
   late final StreamSubscription<WindowHostState> _subscription;
   int _checkGeneration = 0;
 
-  this : super(const FileAccessState(status: FileAccessStatus.unknown, dismissed: false)) {
+  this : super(const FileAccessState(status: FileAccessStatus.unknown, dismissed: false, deniedThisRun: false)) {
     _subscription = windowHost.states.listen((event) {
       if (event == WindowHostState.focused) unawaited(refresh());
     });
@@ -31,10 +31,16 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
       status = FileAccessStatus.unknown;
     }
     if (isClosed || generation != _checkGeneration) return;
-    emit(FileAccessState(status: status, dismissed: state.dismissed));
+    emit(
+      FileAccessState(
+        status: status,
+        dismissed: state.dismissed,
+        deniedThisRun: state.deniedThisRun || status == FileAccessStatus.denied,
+      ),
+    );
   }
 
-  void dismiss() => emit(FileAccessState(status: state.status, dismissed: true));
+  void dismiss() => emit(FileAccessState(status: state.status, dismissed: true, deniedThisRun: state.deniedThisRun));
 
   Future<void> openSystemSettings() async {
     try {

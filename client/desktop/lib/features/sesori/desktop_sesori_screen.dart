@@ -25,6 +25,7 @@ import "../../core/widgets/desktop_title_line.dart";
 import "../../core/widgets/desktop_transcript_width.dart";
 import "desktop_disconnected_status.dart";
 import "desktop_file_access_card.dart";
+import "desktop_file_access_setup_view.dart";
 import "desktop_sesori_side_panel.dart";
 import "desktop_todo_openers.dart";
 
@@ -212,9 +213,11 @@ class const DesktopSesoriView({
       SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
     };
     final pendingReason = pendingReasonOf(surface: surface);
-    final fileAccessMissing = context.select((FileAccessCubit cubit) => cubit.state.showPrompt);
+    final showsFileAccessSetup = context.select((FileAccessCubit cubit) => cubit.state.showsSetup);
+    final fileAccessGranted = context.select(
+      (FileAccessCubit cubit) => cubit.state.status == FileAccessStatus.granted,
+    );
     final viewsThisComputer = context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsThisComputer);
-    final asksFileAccess = fileAccessMissing && viewsThisComputer;
     // New profile reads the page's state when tapped, not when its menu
     // opened, so a menu left open across a reconnect lets it through.
     void newProfile() {
@@ -293,6 +296,19 @@ class const DesktopSesoriView({
           ),
         ],
       ),
+      // Full Disk Access comes first, while no pick is setting up: the pick's
+      // setup decides where Sesori looks for projects. Only for this Mac's own
+      // bridge, since access granted here does nothing for another computer.
+      SesoriHomeSurfaceFirstRun(:final setup)
+          when showsFileAccessSetup && viewsThisComputer && setup is! SesoriFirstRunSettingUp =>
+        DesktopFileAccessSetupView(
+          key: const Key("desktop-file-access-setup"),
+          granted: fileAccessGranted,
+          onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettings()),
+          // Both put the screen away for this run, the docked card with it.
+          onNotNow: context.read<FileAccessCubit>().dismiss,
+          onContinue: context.read<FileAccessCubit>().dismiss,
+        ),
       SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
@@ -309,16 +325,6 @@ class const DesktopSesoriView({
             unawaited(openHarnessSettings(open: () => onOpenHarness(pluginId: pluginId))),
         onOpenHarnessSettings: () => unawaited(openHarnessSettings(open: onOpenHarnessSettings)),
         onOpenSettings: onOpenSettings,
-        // Asked here, before the pick, since setup decides where Sesori looks
-        // for projects. Not now also puts the docked card away for this run.
-        // Only for this Mac's own bridge: access granted here does nothing for
-        // another computer's first run.
-        fileAccess: asksFileAccess
-            ? (
-                onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettings()),
-                onNotNow: context.read<FileAccessCubit>().dismiss,
-              )
-            : null,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),

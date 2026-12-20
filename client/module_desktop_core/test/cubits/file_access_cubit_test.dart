@@ -51,8 +51,55 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.status, next);
       expect(cubit.state.showPrompt, isFalse);
+      // Revoking and granting again in one run keeps the run's denial.
+      expect(cubit.state.deniedThisRun, isTrue);
     });
   }
+
+  test("a grant after a denial this run shows the setup's granted state until it is put away", () async {
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.deniedThisRun, isTrue);
+    expect(cubit.state.showsSetup, isTrue);
+    status = FileAccessStatus.granted;
+    focus.add(WindowHostState.focused);
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.status, FileAccessStatus.granted);
+    expect(cubit.state.deniedThisRun, isTrue);
+    expect(cubit.state.showsSetup, isTrue);
+    cubit.dismiss();
+    expect(cubit.state.deniedThisRun, isTrue);
+    expect(cubit.state.showsSetup, isFalse);
+  });
+
+  test("access granted from the start never shows the setup", () async {
+    await cubit.close();
+    status = FileAccessStatus.granted;
+    cubit = FileAccessCubit(permission: permission, windowHost: window);
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.deniedThisRun, isFalse);
+    expect(cubit.state.showsSetup, isFalse);
+  });
+
+  for (final next in [FileAccessStatus.unknown, FileAccessStatus.unsupported]) {
+    test("$next never shows the setup nor counts as a denial", () async {
+      await cubit.close();
+      status = next;
+      cubit = FileAccessCubit(permission: permission, windowHost: window);
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.deniedThisRun, isFalse);
+      expect(cubit.state.showsSetup, isFalse);
+    });
+  }
+
+  test("a denial put away keeps the setup away after a later grant", () async {
+    await Future<void>.delayed(Duration.zero);
+    cubit.dismiss();
+    status = FileAccessStatus.granted;
+    focus.add(WindowHostState.focused);
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.deniedThisRun, isTrue);
+    expect(cubit.state.showsSetup, isFalse);
+  });
 
   test("late older probe cannot replace a newer permission result", () async {
     await Future<void>.delayed(Duration.zero);
