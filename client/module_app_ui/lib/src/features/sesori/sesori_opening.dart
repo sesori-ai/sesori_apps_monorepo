@@ -266,34 +266,45 @@ class _OpeningViewState() extends State<_OpeningView> {
     return PregoTopBarInsetBuilder(
       builder: (context, topInset, _) => SelectionContainer.disabled(
         child: PregoReadableSelectionArea(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              PregoSpacing.xl,
-              topInset + PregoSpacing.x3l,
-              PregoSpacing.xl,
-              TranscriptBottomInset.of(context) + PregoSpacing.xl,
-            ),
-            children: [
-              // The ring's glow spreads half its size beyond it, so it keeps that room.
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
-                child: Center(child: SesoriRingSlot(sessionId: widget.sessionId)),
+          // Short, the lines sit under the top bar. Once they and the controls
+          // floating over them (a one-tap card grows them) outgrow the chat,
+          // the list holds its newest end in view: the reversed list rests
+          // there, so the last line stays above the card as it shows and grows.
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ListView(
+              reverse: true,
+              shrinkWrap: true,
+              padding: EdgeInsets.fromLTRB(
+                PregoSpacing.xl,
+                topInset + PregoSpacing.x3l,
+                PregoSpacing.xl,
+                TranscriptBottomInset.of(context) + PregoSpacing.xl,
               ),
-              for (final line in lines)
-                _PacedLine(
-                  key: ValueKey(line.id),
-                  delay: switch (initialOrder.indexOf(line.id)) {
-                    -1 => Duration.zero,
-                    final order => SesoriOpening.lineInterval * order,
-                  },
-                  child: switch (line) {
-                    _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
-                    _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
-                  },
+              // Reversed, the list lays out from its bottom: Sesori's newest
+              // words first, the ring last.
+              children: [
+                // The ring's glow spreads half its size beyond it, so it keeps that room.
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+                  child: Center(child: SesoriRingSlot(sessionId: widget.sessionId)),
                 ),
-              // A turn that waits to retry says so, as the transcript does.
-              if (retryMessage != null) RetryErrorMessageCard(message: retryMessage),
-            ],
+                for (final line in lines)
+                  _PacedLine(
+                    key: ValueKey(line.id),
+                    delay: switch (initialOrder.indexOf(line.id)) {
+                      -1 => Duration.zero,
+                      final order => SesoriOpening.lineInterval * order,
+                    },
+                    child: switch (line) {
+                      _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
+                      _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
+                    },
+                  ),
+                // A turn that waits to retry says so, as the transcript does.
+                if (retryMessage != null) RetryErrorMessageCard(message: retryMessage),
+              ].reversed.toList(),
+            ),
           ),
         ),
       ),

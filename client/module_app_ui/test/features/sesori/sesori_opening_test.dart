@@ -8,6 +8,8 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_laid_out_list_view.dart"
+    show TranscriptBottomInset;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -25,6 +27,8 @@ class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements Pen
 const _transcriptText = "THE TRANSCRIPT";
 const _composerText = "THE COMPOSER";
 const _firstLine = "Claude Code and Codex are ready on Studio Mac.";
+const _foundLine =
+    "Projects: web-app has unfinished changes; garden-notes has none; two more folders have no recorded state.";
 const _secondLine = "Want a quick recap of where you left off?";
 
 void main() {
@@ -579,6 +583,47 @@ void main() {
       }
     }
 
+    // A phone with the tab bar under the chat, a small phone, and a desktop
+    // window, which shares this page.
+    for (final screen in [const Size(390, 680), const Size(320, 568), const Size(900, 640)]) {
+      testWidgets("Sesori's last line stays above the card, as it shows and as Other ideas opens "
+          "(${screen.width.toInt()}×${screen.height.toInt()})", (tester) async {
+        when(
+          () => page.state,
+        ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+        await pumpCard(
+          tester,
+          waiting: [_bigOffer],
+          screen: screen,
+          state: _state(
+            messages: [
+              _reply(id: "a1", text: _firstLine),
+              _reply(id: "a2", text: _foundLine),
+            ],
+            status: const SessionStatus.busy(since: null),
+          ),
+          composer: const SizedBox(height: 64, child: Text(_composerText)),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        final card = find.byKey(const Key("sesori-opening-card"));
+        void expectLastLineAboveCard(String when) {
+          final line = tester.getRect(find.text(_foundLine));
+          final cardTop = tester.getTopLeft(card).dy;
+          expect(line.bottom, lessThanOrEqualTo(cardTop), reason: "$when: line $line, card top $cardTop");
+          // On a small phone a tall card leaves room for the line's end only.
+          expect(line.bottom, greaterThan(0), reason: "$when: line $line in view");
+        }
+
+        expectLastLineAboveCard("card shown");
+        await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expectLastLineAboveCard("Other ideas opening");
+        await tester.pump(const Duration(seconds: 1));
+        expectLastLineAboveCard("Other ideas open");
+      });
+    }
+
     testWidgets("an updated page shows as opened, and a tap answers that version", (tester) async {
       final updated = _inboxPage(
         id: _pastSessions.page.id,
@@ -1022,9 +1067,14 @@ Widget _app({
                         Expanded(
                           child: PregoFloatingBottomControlsLayout(
                             // A chat that reloads shows its loading view instead.
-                            contentBuilder: (context, _) => showsChat
-                                ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
-                                : const SizedBox.shrink(),
+                            // As the session page does, the transcript keeps clear of
+                            // the controls floating over it.
+                            contentBuilder: (context, controlsHeight) => TranscriptBottomInset(
+                              inset: controlsHeight,
+                              child: showsChat
+                                  ? scope.transcriptBuilder(state: state, transcript: const Text(_transcriptText))
+                                  : const SizedBox.shrink(),
+                            ),
                             controls: scope.composerBuilder(state: state, composer: composer),
                           ),
                         ),
