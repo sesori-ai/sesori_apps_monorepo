@@ -51,6 +51,7 @@ class DesktopRestartOfferCubit({
   late final StreamSubscription<ConnectionStatus> _statuses;
   late final StreamSubscription<SseEvent> _events;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activity;
+  late final StreamSubscription<BridgeRestart?> _restartRecord;
   late final TargetBridgeChangeTracker _targetChange = TargetBridgeChangeTracker(
     initialStatus: _connectionService.currentStatus,
   );
@@ -81,6 +82,7 @@ class DesktopRestartOfferCubit({
     _statuses = _connectionService.status.listen(_onStatus);
     _events = _connectionService.events.listen(_onEvent);
     _activity = _sseEventTracker.sessionActivity.listen((_) => _emitState());
+    _restartRecord = _bridgeRestartTracker.restart.listen((_) => _emitState());
   }
 
   /// Asks the bridge to restart Desktop into its update at [timing].
@@ -312,6 +314,7 @@ class DesktopRestartOfferCubit({
     emit(switch (_restart) {
       _Restarting(:final update, :final stage) => DesktopRestartOfferState.restarting(
         update: update,
+        slow: _slow,
         stage: switch (stage) {
           _Stage.stopping => DesktopRestartStage.stopping(runningSessionCount: _runningSessionCount),
           _Stage.installing => const DesktopRestartStage.installing(),
@@ -334,6 +337,13 @@ class DesktopRestartOfferCubit({
       },
     });
   }
+
+  /// Whether this computer's Desktop restart takes longer than usual.
+  bool get _slow => switch (_bridgeRestartTracker.restart.value) {
+    BridgeRestart(:final bridgeId, :final app, :final slow) =>
+      slow && app == RestartingApp.sesoriDesktop && bridgeId == _connectionService.currentStatus.targetBridgeId,
+    null => false,
+  };
 
   int get _runningSessionCount => _sseEventTracker.currentSessionActivity.values
       .expand((sessions) => sessions.values)
@@ -365,6 +375,7 @@ class DesktopRestartOfferCubit({
     await _statuses.cancel();
     await _events.cancel();
     await _activity.cancel();
+    await _restartRecord.cancel();
     await super.close();
   }
 }

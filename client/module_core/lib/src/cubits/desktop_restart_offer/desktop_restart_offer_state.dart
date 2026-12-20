@@ -28,9 +28,12 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
 
   /// The bridge accepted a restart now from here, and Desktop is at [stage] of
   /// it.
+  ///
+  /// [slow] once it takes longer than usual.
   const factory restarting({
     required DesktopUpdateVersion update,
     required DesktopRestartStage stage,
+    required bool slow,
   }) = DesktopRestartOfferRestarting;
 
   /// The restart from here came back on [update]. It shows for a moment, then

@@ -49,12 +49,18 @@ class const DesktopRestartRow({
       ),
       // Each stage of the restart names itself; the row has nothing to do
       // until it is over.
-      DesktopRestartOfferRestarting(:final update, :final stage) => (
-        switch (stage) {
-          DesktopRestartStopping(:final runningSessionCount) => loc.settingsDesktopRestartStopping(runningSessionCount),
-          DesktopRestartInstalling() => loc.settingsDesktopRestartInstalling(_versionLabel(loc: loc, update: update)),
-          DesktopRestartReconnecting() => loc.settingsDesktopRestartReconnecting,
-        },
+      DesktopRestartOfferRestarting(:final update, :final stage, :final slow) => (
+        slow
+            ? loc.connectionRestartSlowTitle
+            : switch (stage) {
+                DesktopRestartStopping(:final runningSessionCount) => loc.settingsDesktopRestartStopping(
+                  runningSessionCount,
+                ),
+                DesktopRestartInstalling() => loc.settingsDesktopRestartInstalling(
+                  _versionLabel(loc: loc, update: update),
+                ),
+                DesktopRestartReconnecting() => loc.settingsDesktopRestartReconnecting,
+              },
         null,
         true,
         null,
