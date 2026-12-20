@@ -1,30 +1,41 @@
 // Stands in for Sesori Desktop's loopback control channel, so a source bridge
 // can run supervised (`--control-url`) in a live test without the desktop app.
 //
-//   dart run tool/fake_desktop_control_peer.dart --token-file <token.json> \
+// It runs only inside an L3 sandbox (`l3-sandbox.sh init` under /private/tmp):
+// HOME must be the sandbox HOME, and the data dir and token file must sit
+// inside it. It refuses anything else, so it never reads or rotates a real
+// token or lets the bridge read a real HOME's settings. From `bridge/app`:
+//
+//   SB=/private/tmp/<sandbox>   # l3-sandbox.sh init $SB; l3-sandbox.sh check $SB
+//   env -i $(l3-sandbox.sh env $SB) GH_TOKEN= PUB_CACHE=$HOME/.pub-cache \
+//     dart run tool/fake_desktop_control_peer.dart \
+//     --data-dir $SB/home/.local/share/sesori-dev-<slot> \
+//     --token-file $SB/home/.local/share/sesori-dev-<slot>/token.json \
 //     --check-result ready --ready-version 2.0.1 -- <bridge command and args>
 //
-// The peer starts the bridge itself: it appends `--control-url`, writes the
-// per-spawn secret to its stdin and forwards its output. It answers token
-// requests by refreshing the tokens in `--token-file` (the `token.json` a
-// standalone run left in the same data dir) and writes the rotated pair back.
-// That standalone run also registered the bridge's identity key, which Desktop
-// would do. It pushes `update_availability(null)` on connect, and
-// answers `check_for_updates` with `--check-result`. For `ready` it first
-// pushes `update_availability` with `--ready-version`, as Desktop does. Every
-// control message it receives, except status and token traffic, is printed as
-// `PEER <- <json>`.
+// The peer starts the bridge itself with `--data-dir` and `--control-url`
+// appended, writes the per-spawn secret to its stdin and forwards its output.
+// It answers token requests by refreshing the tokens in `--token-file` (the
+// `token.json` a standalone sandbox run left in the same data dir, for a dev
+// slot account) and writes the rotated pair back. That standalone run also
+// registered the bridge's identity key, which Desktop would do. It pushes
+// `update_availability(null)` on connect, and answers `check_for_updates` with
+// `--check-result`. For `ready` it first pushes `update_availability` with
+// `--ready-version`, as Desktop does. Every control message it receives,
+// except status and token traffic, is printed as `PEER <- <json>`.
 import "dart:async";
 import "dart:convert";
 import "dart:io";
 import "dart:math";
 
 import "package:args/args.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_shared/sesori_shared.dart";
 
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
-    ..addOption("token-file", mandatory: true, help: "token.json holding the accessToken to hand out")
+    ..addOption("data-dir", mandatory: true, help: "The bridge's data dir, inside the sandbox HOME")
+    ..addOption("token-file", mandatory: true, help: "token.json in --data-dir holding the tokens to refresh")
     ..addOption(
       "check-result",
       mandatory: true,
@@ -44,7 +55,26 @@ Future<void> main(List<String> arguments) async {
     stderr.writeln("Pass the bridge command after `--`.\n${parser.usage}");
     exit(64);
   }
-  final tokenFile = File(options.option("token-file") ?? "");
+  final sandboxHome = _sandboxHome();
+  if (sandboxHome == null) {
+    stderr.writeln(
+      r"HOME must be an l3-sandbox.sh HOME under /private/tmp. Run this under `env -i $(l3-sandbox.sh env …)`.",
+    );
+    exit(77);
+  }
+  final dataDirOption = options.option("data-dir") ?? "";
+  final tokenOption = options.option("token-file") ?? "";
+  if (!Directory(dataDirOption).existsSync() || !File(tokenOption).existsSync()) {
+    stderr.writeln("--data-dir and --token-file must exist; log the slot account in first.");
+    exit(66);
+  }
+  final dataDir = _resolve(dataDirOption);
+  final tokenPath = _resolve(tokenOption);
+  if (!p.isWithin(sandboxHome, dataDir) || !p.isWithin(dataDir, tokenPath)) {
+    stderr.writeln("--data-dir must be inside the sandbox HOME ($sandboxHome), and --token-file inside --data-dir.");
+    exit(77);
+  }
+  final tokenFile = File(tokenPath);
   // One refresh at a time: the server rotates the refresh token.
   Future<String?> lastRefresh = Future.value(null);
   final checkResult = DesktopUpdateCheckResult.values.byName(options.option("check-result") ?? "");
@@ -101,6 +131,8 @@ Future<void> main(List<String> arguments) async {
 
   final bridge = await Process.start(bridgeCommand.first, [
     ...bridgeCommand.skip(1),
+    "--data-dir",
+    dataDir,
     "--control-url",
     "ws://127.0.0.1:${server.port}",
   ]);
@@ -142,3 +174,21 @@ Future<String?> _refreshTokens({required File tokenFile}) async {
     client.close();
   }
 }
+
+/// The resolved HOME when it is an `l3-sandbox.sh` HOME (`<dir>/home` under
+/// /private/tmp, next to the sandbox's `gh-token-path` marker), else null.
+String? _sandboxHome() {
+  final home = Platform.environment["HOME"];
+  if (home == null || home.isEmpty || !Directory(home).existsSync()) return null;
+  final resolved = _resolve(home);
+  final sandbox = p.dirname(resolved);
+  final isSandbox =
+      p.isWithin("/private/tmp", resolved) &&
+      p.basename(resolved) == "home" &&
+      File(p.join(sandbox, "gh-token-path")).existsSync();
+  return isSandbox ? resolved : null;
+}
+
+/// [path] with symlinks and `..` resolved, so `/tmp` and `..` can't step
+/// outside the sandbox. Throws when [path] doesn't exist.
+String _resolve(String path) => File(path).resolveSymbolicLinksSync();

@@ -40,10 +40,11 @@ void main() {
 
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      // Every home variant (chat, "Update Sesori on this computer" for a
-      // bridge older than 2.0, or first-run harness setup) has Settings.
-      final settings = find.text(loc.settingsTitle);
-      bool home() => _shows(settings);
+      // Chat and the "Update Sesori on this computer" home (a bridge older
+      // than 2.0) have the gear; first-run harness setup has a Settings label.
+      final gear = find.byType(SettingsGearButton);
+      final settingsLabel = find.text(loc.settingsTitle);
+      bool home() => _shows(gear) || _shows(settingsLabel);
       await _pumpUntil(tester, () => _shows(signIn) || home(), "the login or home screen");
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
@@ -55,10 +56,14 @@ void main() {
         await _pumpUntil(tester, home, "home");
       }
 
+      await _step(_shows(gear) ? "home with the gear" : "home with a Settings label");
       appRouter.go("/settings");
       final row = find.byKey(const Key("host_update_setting"));
       final desktopRow = find.byKey(const Key("desktop_restart_setting"));
       await _pumpUntil(tester, () => _shows(row) || _shows(desktopRow), "the update row");
+      // A reused simulator can be signed in to another account; never act on
+      // its computer. The account row shows the signed-in email.
+      if (!_shows(find.text(_email))) fail("The simulator is signed in to another account. Sign it out first.");
       // Centered, so the glass app bar never covers the row a tap aims at.
       await Scrollable.ensureVisible((row.evaluate().isEmpty ? desktopRow : row).evaluate().first, alignment: 0.5);
       await _waitForSubtitle(tester, (s) => s != loc.settingsHostUpdateChecking, "a settled row");
@@ -102,7 +107,9 @@ void main() {
           await _step("desktop restart row");
         case "desktop_failed":
           await tester.tap(row);
-          await _waitForSubtitle(tester, (s) => s.startsWith("Couldn't update"), "the failure");
+          // The peer's own failed answer, not a lost control channel.
+          final peerFailed = loc.settingsHostUpdateFailed("Sesori Desktop couldn't check for updates");
+          await _waitForSubtitle(tester, (s) => s == peerFailed, "the peer's failed answer");
           await _step("desktop failed (${_subtitle()})");
         case "offline":
           final toast = find.text(loc.settingsHostUpdateOffline);
@@ -166,13 +173,8 @@ Future<void> _pumpUntil(
   while (!condition()) {
     if (DateTime.now().isAfter(deadline)) {
       _restoreTestErrorHandler();
-      final texts = find
-          .byType(Text)
-          .evaluate()
-          .map((element) => element.widget)
-          .whereType<Text>()
-          .map((text) => text.data);
-      await _step("timed out waiting for $what; on screen: ${texts.nonNulls.join(" | ")}");
+      // Never prints screen contents: they can hold another account's data.
+      await _step("timed out waiting for $what");
       fail("timed out waiting for $what");
     }
     await Future<void>.delayed(const Duration(milliseconds: 250));
