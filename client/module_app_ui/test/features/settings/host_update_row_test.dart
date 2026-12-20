@@ -348,6 +348,30 @@ void main() {
         expect(shownSubtitle(tester), "This is taking longer than usual");
       });
 
+      testWidgets("screen readers hear only the visible stage", (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(
+            version: "2.4.0",
+            stage: HostRestartStage.reconnecting,
+            slow: false,
+          ),
+          offline: true,
+        );
+
+        expect(find.bySemanticsLabel(RegExp("Reconnecting…")), findsOneWidget);
+        for (final hidden in [
+          "Restarting Sesori Bridge…",
+          "Starting Sesori Bridge 2.4.0…",
+          "This is taking longer than usual",
+          "Updated to 2.4.0",
+        ]) {
+          expect(find.bySemanticsLabel(RegExp(RegExp.escape(hidden))), findsNothing, reason: hidden);
+        }
+        semantics.dispose();
+      });
+
       for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
         testWidgets("the rows below stay put through every stage ($width wide, ${textScale}x text)", (tester) async {
           Future<double> below(HostUpdateState state) async {
