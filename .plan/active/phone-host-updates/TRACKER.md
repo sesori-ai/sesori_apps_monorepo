@@ -2,7 +2,7 @@
 
 | Step | Status | PR |
 | --- | --- | --- |
-| 1 Raise the plan | Plan written; waiting on open questions Q1–Q6 | |
+| 1 Raise the plan | PR open; Q1–Q4 pending, Q5–Q6 decided | |
 | 2 Bridge | Not started | |
 | 3 Desktop | Not started | |
 | 4 Phone | Not started | |

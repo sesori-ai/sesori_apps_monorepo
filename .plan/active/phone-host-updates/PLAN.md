@@ -37,8 +37,10 @@ Engineering decisions made here (user-facing choices are open questions, listed 
    (`BridgeUpdateRowTrailing`).
 6. **Known values are matched explicitly.** Every switch over install kind, status, blocker and Desktop check result
    lists every value. Phone ↔ bridge wire enums get an `unknown` entry through `@JsonKey(unknownEnumValue: ...)` (never
-   `@Default(X.unknown)`), and the union gets `fallbackUnion: "unknown"`. The phone logs an unknown value with `loge`
-   and shows the manual steps row. The loopback control enums get no `unknown`, because Desktop and its helper ship in
+   `@Default(X.unknown)`), and the union gets `fallbackUnion: "unknown"`. The phone reports an unknown status or
+   blocker to Sentry with `loge`, once per value per app session (a small in-memory set in the cubit), and the row
+   shows a generic "Couldn't read the update status" whose tap opens the manual steps sheet. An unknown value never
+   reads as "bridge too old"; only the `404` does. The loopback control enums get no `unknown`, because Desktop and its helper ship in
    lockstep (`control_message.dart:104,135`). No null assertions, named parameters throughout, and no magic strings.
 
 ## Scope
@@ -92,7 +94,7 @@ computers at once, restart support for command-line bridges, and an "Update now"
     (`shared/.../health_response.dart:33`).
   - The "Internal builds" row (release track) is the only update-related host setting on the phone. The bridge reports
     it only when `updatesItself` is true (`release_track_settings_service.dart:18`).
-  - Desktop's "Automatic updates" toggle is not reachable from the phone (see question Q5).
+  - Desktop's "Automatic updates" toggle is not reachable from the phone (decided: a later phase, see Decisions).
 - **Existing plans.** No plan covers checking or installing from the phone. `desktop-remote-restart` covers only
   restarting into an already-ready Desktop update. `desktop-auto-update` covers Desktop's own engine. The "Post-v2: app
   update flow shows real stages with progress" work item exists only as a work item, not a plan; it is Phase 2 below.
@@ -233,7 +235,8 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   | `systemManaged` | "Updates come through the system's software updates" | check (notices an installed package) |
   | `cannotUpdate(r)` | per-reason sentence | open the manual steps sheet |
   | `failed(detail)` | "Couldn't update" plus selectable detail | check again |
-  | `BridgeTooOld` / `unknown` | "Update the bridge to check from here" | open the manual steps sheet |
+  | `BridgeTooOld` (`404`) | "Update the bridge to check from here" | open the manual steps sheet |
+  | `unknown` status or blocker | "Couldn't read the update status" (reported once per value via `loge`) | open the manual steps sheet |
   | any, while offline | row dimmed as today | toast "That computer is offline" |
 
   A failed `POST` shows the shared error toast and keeps the prior state.
@@ -260,7 +263,7 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
   - CLI restart or re-exec;
   - version selection or `--force`;
   - analytics (no product question yet);
-  - a Settings-gear dot for CLI `installed` (Q6);
+  - a Settings-gear dot for CLI `installed` (decided: no dot);
   - a merged restart and update wire model.
 
 ## Accepted limitations (evidence level: none observed; ordinary flows considered)
@@ -306,7 +309,7 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
   connect and on change.
 - Step 4:
   - Cubit: hiding for a local bridge, `404` giving `BridgeTooOld`, kept while offline, reset on a target change, SSE
-    following, a failed POST giving a toast with the state kept, and an unknown status logged with `loge`.
+    following, a failed POST giving a toast with the state kept, and an unknown status or blocker logged with `loge` once per value and shown as "Couldn't read the update status".
   - Widget tests for every row state and every tap, including the offline and busy toasts.
   - Restart row precedence.
 
@@ -349,8 +352,8 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
 - **Real stages with progress (post first public v2 release, the existing work item).** Show checking, downloading
   with a percentage, verifying, installing and ready on both phone and Desktop. The CLI updater already emits
   `DownloadProgress`, and Velopack and Sparkle report progress, so the phone can stop guessing at a long spinner.
-- **Auto-update policies from the phone.** Desktop's "Automatic updates" toggle, and possibly "install and restart when
-  idle" for Desktop, follow the host-settings-from-phone rule (unless Q5 pulls the toggle into phase 1).
+- **Auto-update policies from the phone.** Desktop's "Automatic updates" toggle (decided 2026-12-20: later phase), and
+  possibly "install and restart when idle" for Desktop, follow the host-settings-from-phone rule.
 - **Several computers at once.** The Computers page shows each computer's update state, with one "update all" action,
   so multi-computer users don't switch computers to update each one.
 - **Restart for command-line bridges where safe.** For example, a bridge running under launchd/systemd with
@@ -359,7 +362,7 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
 - **"Update now" on the outdated-bridge home surface.** Once most bridges serve `/host-update`, the home screen's
   "bridge must be updated" surface can offer the action directly instead of only manual steps.
 
-## Open questions (for the user, via the orchestrator)
+## Open questions (Q1–Q4 pending with the user; Q5–Q6 decided)
 
 - Q1. Where the control lives:
   - (a) the first row of the computer's Bridge settings section, in the restart row's slot (recommended);
@@ -375,12 +378,14 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
 - Q4. Row copy (title "Updates", subtitles as in the table above):
   - (a) approve as drafted (recommended);
   - (b) shorter labels, such as "Check", "Checking…", "Up to date", "Installed, restart to finish".
-- Q5. Desktop's "Automatic updates" toggle on the phone:
-  - (a) later phase (recommended);
-  - (b) include in phase 1.
-- Q6. Settings-gear dot for a command-line "installed" state:
-  - (a) no dot (recommended);
-  - (b) the same muted dot as a ready Desktop update.
+
+Decided by Sesori on 2026-12-20 (no longer open):
+
+- Q5. Desktop's "Automatic updates" toggle on the phone goes to a later phase.
+- Q6. An installed command-line update gets no Settings-gear dot.
+
+Q1–Q4 are pending on the user's question page; implement the recommended options until answered, and fold the answers
+in when they arrive.
 
 ## Plan review
 
