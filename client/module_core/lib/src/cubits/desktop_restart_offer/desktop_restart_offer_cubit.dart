@@ -237,6 +237,10 @@ class DesktopRestartOfferCubit({
           // restarts into (the bridge echoes that one): Desktop never went.
           _offer = offer;
           _abandonRestart();
+        case _Restarting(stage: _Stage.stopping):
+          // The echo: kept, so a restart Desktop never starts offers it.
+          _offer = offer;
+          return;
         case _Restarting():
           // Until Desktop has gone and come back, its offer says nothing new.
           return;
