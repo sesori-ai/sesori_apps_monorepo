@@ -79,4 +79,8 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
 
   @override
   void writeLine({required String message}) => messages.add(message);
+
+  @override
+  Future<String?> readLineUnlessCancelled({required String message, required Future<void> cancel}) async =>
+      readLine(message: message);
 }

@@ -885,6 +885,7 @@ class const BridgeRuntimeRunner._() {
           environment: io.Platform.environment,
           prompt: terminalPromptRepository,
           systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
+          abortSignal: startAbortController.signal,
         ).remind(accessOpen: filesystemAccessOk, interactiveLogin: interactiveLogin);
       }
 

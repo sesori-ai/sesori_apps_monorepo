@@ -300,7 +300,8 @@ class _FakeTerminalPromptRepository() implements TerminalPromptRepository {
   bool get isInteractive => throw UnimplementedError('not used here');
 
   @override
-  Future<bool> askOpenSystemSettings({required String explanation}) async => throw UnimplementedError('not used here');
+  Future<bool> askOpenSystemSettings({required String explanation, required Future<void> cancel}) async =>
+      throw UnimplementedError('not used here');
 
   @override
   void showLine({required String message}) => throw UnimplementedError('not used here');

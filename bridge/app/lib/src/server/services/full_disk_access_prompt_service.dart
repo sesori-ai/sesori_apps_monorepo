@@ -1,5 +1,5 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs, isSshSession;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, StartAbortSignal;
 
 import "../repositories/system_settings_repository.dart";
 import "../repositories/terminal_prompt_repository.dart";
@@ -68,6 +68,7 @@ class FullDiskAccessPromptService({
   required final Map<String, String> _environment,
   required final TerminalPromptRepository _prompt,
   required final SystemSettingsRepository _systemSettings,
+  required final StartAbortSignal _abortSignal,
 }) {
   Future<void> remind({required bool accessOpen, required bool interactiveLogin}) async {
     switch (_platform) {
@@ -77,7 +78,8 @@ class FullDiskAccessPromptService({
       case PlatformOs.windows:
         return;
     }
-    if (accessOpen) return;
+    // Startup is being stopped (Ctrl+C or SIGTERM): no reminder, no question.
+    if (accessOpen || _abortSignal.isAborted) return;
 
     final isInteractive = _prompt.isInteractive;
     final host = FullDiskAccessHost.detect(environment: _environment, isInteractive: isInteractive);
@@ -96,7 +98,8 @@ class FullDiskAccessPromptService({
       case FullDiskAccessHost.bridgeBinary:
         break;
     }
-    if (!await _prompt.askOpenSystemSettings(explanation: host.explanation)) return;
+    final open = await _prompt.askOpenSystemSettings(explanation: host.explanation, cancel: _abortSignal.whenAborted);
+    if (!open || _abortSignal.isAborted) return;
     try {
       await _systemSettings.openFullDiskAccess();
     } on Object catch (error, stackTrace) {

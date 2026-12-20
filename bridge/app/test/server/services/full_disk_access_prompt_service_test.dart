@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 
 import "package:sesori_bridge/src/foundation/process_runner.dart";
@@ -7,6 +8,7 @@ import "package:sesori_bridge/src/server/repositories/system_settings_repository
 import "package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart";
 import "package:sesori_bridge/src/server/services/full_disk_access_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show StartAbortController;
 import "package:test/test.dart";
 
 const _terminalBlock =
@@ -39,6 +41,7 @@ const _settingsUrl = "x-apple.systempreferences:com.apple.preference.security?Pr
 void main() {
   late _FakeTerminalPromptApi terminal;
   late _FakeProcessRunner processRunner;
+  late StartAbortController abort;
 
   FullDiskAccessPromptService service({
     PlatformOs platform = PlatformOs.macos,
@@ -48,11 +51,13 @@ void main() {
     environment: environment,
     prompt: TerminalPromptRepository(api: terminal),
     systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
+    abortSignal: abort.signal,
   );
 
   setUp(() {
     terminal = _FakeTerminalPromptApi();
     processRunner = _FakeProcessRunner();
+    abort = StartAbortController();
   });
 
   group("after an interactive login", () {
@@ -127,6 +132,41 @@ void main() {
     });
   });
 
+  group("shutdown", () {
+    test("an abort before the ask skips it and prints nothing", () async {
+      terminal.answer = "y";
+      abort.abort();
+
+      await service().remind(accessOpen: false, interactiveLogin: true);
+
+      expect(terminal.readCount, 0);
+      expect(terminal.lines, isEmpty);
+      expect(processRunner.calls, isEmpty);
+    });
+
+    test("SIGINT or shutdown while waiting ends the ask without opening anything", () async {
+      terminal.waitsForCancel = true;
+
+      final remind = service().remind(accessOpen: false, interactiveLogin: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(terminal.readCount, 1);
+
+      abort.abort();
+      await remind.timeout(const Duration(seconds: 1));
+
+      expect(processRunner.calls, isEmpty);
+    });
+
+    test("a y typed as shutdown starts does not open System Settings", () async {
+      terminal.answer = "y";
+      terminal.onRead = abort.abort;
+
+      await service().remind(accessOpen: false, interactiveLogin: true);
+
+      expect(processRunner.calls, isEmpty);
+    });
+  });
+
   group("without an interactive login (stored tokens)", () {
     test("a restart in a terminal prints one line and never waits", () async {
       await service().remind(accessOpen: false, interactiveLogin: false);
@@ -190,10 +230,22 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
   @override
   bool get isInteractive => isInteractiveValue;
 
+  bool waitsForCancel = false;
+  void Function()? onRead;
+
   @override
-  String? readLine({required String message, bool disableEcho = false}) {
+  String? readLine({required String message, bool disableEcho = false}) =>
+      throw StateError("the Full Disk Access ask must not block on readLineSync");
+
+  @override
+  Future<String?> readLineUnlessCancelled({required String message, required Future<void> cancel}) async {
     readCount += 1;
     prompts.add(message);
+    onRead?.call();
+    if (waitsForCancel) {
+      await cancel;
+      return null;
+    }
     return answer;
   }
 

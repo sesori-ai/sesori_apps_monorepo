@@ -26,17 +26,16 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
   bool get isInteractive => _api.isInteractive;
 
   /// Prints [explanation], then asks whether to open System Settings. Only an
-  /// explicit yes opens it: Enter, any other answer, EOF and a missing terminal
-  /// all skip.
-  Future<bool> askOpenSystemSettings({required String explanation}) async {
-    final decision = await _askYesNo(message: '$explanation\nOpen System Settings now? [y/N]');
-    switch (decision) {
-      case TerminalPromptDecision.replace:
-        return true;
-      case TerminalPromptDecision.decline:
-      case TerminalPromptDecision.nonInteractive:
-        return false;
-    }
+  /// explicit yes opens it: Enter, any other answer, EOF, a missing terminal
+  /// and [cancel] completing first (shutdown) all skip. The wait never blocks
+  /// the isolate, so Ctrl+C still stops the bridge.
+  Future<bool> askOpenSystemSettings({required String explanation, required Future<void> cancel}) async {
+    if (!_api.isInteractive) return false;
+    final answer = await _api.readLineUnlessCancelled(
+      message: '$explanation\nOpen System Settings now? [y/N]',
+      cancel: cancel,
+    );
+    return _isYes(answer: answer);
   }
 
   void showLine({required String message}) => _api.writeLine(message: message);
@@ -47,11 +46,12 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
     }
 
     final rawAnswer = _api.readLine(message: message);
-    final answer = rawAnswer?.trim().toLowerCase();
-    if (answer == 'y' || answer == 'yes') {
-      return TerminalPromptDecision.replace;
-    }
-    return TerminalPromptDecision.decline;
+    return _isYes(answer: rawAnswer) ? TerminalPromptDecision.replace : TerminalPromptDecision.decline;
+  }
+
+  bool _isYes({required String? answer}) {
+    final normalized = answer?.trim().toLowerCase();
+    return normalized == 'y' || normalized == 'yes';
   }
 
   ({String email, String password}) promptForEmailCredentials() {
