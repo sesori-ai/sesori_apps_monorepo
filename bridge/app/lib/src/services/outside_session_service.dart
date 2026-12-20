@@ -145,6 +145,15 @@ class OutsideSessionService({
     return OutsideSessionList(sessions: sessions, importStillRunning: importStillRunning);
   }
 
+  /// The folders of the newest outside sessions already in the catalog, each
+  /// once, at most [limit], from the database alone. No rescan and no plugin
+  /// call: an import or a plugin's project lookup reads project folders, which
+  /// without Full Disk Access raises the prompts this list avoids. Only
+  /// the folders: a session's title can hold its first prompt, which the user
+  /// has not agreed to share before the first run's past-sessions question.
+  Future<List<String>> recentFolders({required int limit}) =>
+      _sessions.getRecentRootDirectories(excludedSessionIds: _agents.pivotSessionIds, limit: limit);
+
   /// The stored session [sessionId] when it is one [list] can list: in the
   /// catalog, a root, not archived and not an orchestrator's or an agent's.
   Future<StoredSession> requireOutsideSession({required String sessionId}) async {

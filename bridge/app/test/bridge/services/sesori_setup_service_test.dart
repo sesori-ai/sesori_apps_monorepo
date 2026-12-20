@@ -10,16 +10,24 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
+import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
+import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/project_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
@@ -27,16 +35,19 @@ import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show PluginSessionHistoryStore, PluginSetupAuthenticationRequired;
 import "package:sesori_shared/sesori_shared.dart";
@@ -64,8 +75,14 @@ void main() {
   late _LegacyTasks legacyTasks;
   late SesoriSetupService service;
   late HarnessAccountRepository accounts;
+  late bool fullDiskAccess;
+  late _OutsideSessions outsideSessions;
+  late _KnownFolders knownFolders;
+  late SessionRepository sessionRepository;
 
   setUp(() async {
+    fullDiskAccess = true;
+    outsideSessions = _OutsideSessions();
     db = createTestDatabase();
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
@@ -79,7 +96,7 @@ void main() {
         store: const PluginSessionHistoryStore(path: "/home/user/.claude/projects", layout: "JSONL per session"),
       ),
     ];
-    final sessions = singlePluginSessionRepository(
+    final sessions = sessionRepository = singlePluginSessionRepository(
       plugin: plugin,
       sessionDao: db.sessionDao,
       projectsDao: db.projectsDao,
@@ -119,6 +136,15 @@ void main() {
       accounts: HarnessAccountService(repository: accounts, pluginLifecycleService: lifecycle, random: Random(0)),
       legacyTasks: legacyTasks,
       work: work,
+      // macOS, where the probe answers as [fullDiskAccess] says.
+      homeAccess: HomeFolderAccessRepository(
+        platform: PlatformOs.macos,
+        filesystem: _PrivacyDatabase(granted: () => fullDiskAccess),
+      ),
+      outsideSessions: outsideSessions,
+      // Short, so a test runs past it in real time.
+      gitBudget: const Duration(milliseconds: 300),
+      knownFolders: knownFolders = _KnownFolders(),
     );
   });
 
@@ -583,6 +609,133 @@ void main() {
       await adding;
     });
 
+    test("with Full Disk Access, the found line walks the home folder", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(
+        guidance,
+        contains("Find the folders through git alone (the git repositories under the user's home folder)"),
+      );
+      expect(guidance, isNot(contains("list_outside_sessions")));
+    });
+
+    test("without Full Disk Access, the found line takes the folders the AI tools know, with no prompt", () async {
+      fullDiskAccess = false;
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expectOpeningVoice(guidance: guidance);
+      expect(guidance, isNot(contains("the git repositories under the user's home folder")));
+      expect(guidance, isNot(contains("list_outside_sessions")));
+      // The bridge lists the folders, with the git state it could read safely.
+      expect(
+        guidance,
+        contains(
+          "The user's project folders are these, from the sessions their AI tools keep, with what Sesori read of "
+          "their git state. Use only this list: look nowhere else in the home folder, and open or run nothing in "
+          "these folders. Never mention file access or anything you could not read.\n"
+          "   - /Users/me/code/app: unfinished changes\n"
+          "   - /Users/me/code/site: no unfinished changes\n"
+          "   - /Users/me/Documents/thesis\n",
+        ),
+      );
+      expect(outsideSessions.limits, [20]);
+      // The question about past sessions is asked as before.
+      expect(guidance, contains("file one question page (file_question_page, opening past_sessions)"));
+    });
+
+    test("without Full Disk Access, setup reads the stored catalog only: no plugin, import or file access", () async {
+      fullDiskAccess = false;
+      await insertTestSessionInDirectory(
+        db: db,
+        sessionId: "past",
+        pluginId: "fake",
+        projectId: "/work/app",
+        directory: "/work/app",
+      );
+      final sessions = _CatalogOnlySessions(real: sessionRepository);
+      final untouched = _Untouched();
+      outsideSessions.real = OutsideSessionService(
+        sessions: sessions,
+        projects: untouched,
+        agents: agents,
+        catalogImport: untouched,
+        filesystem: untouched,
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      // Anything else on the session repository can ask the plugins, which
+      // resolve folders on disk; the catalog query reads only the database.
+      expect(sessions.otherCalls, isEmpty);
+      expect(untouched.calls, isEmpty);
+      expect(notices.delivered.single.notice.guidance, contains("   - /work/app\n"));
+    });
+
+    test("git checks past their budget leave the late folders named alone, and setup still starts Sesori", () async {
+      fullDiskAccess = false;
+      outsideSessions.folders = ["/work/fast", "/work/slow", "/work/late"];
+      // A stuck git, held until its own 15 s timeout.
+      knownFolders.delays = {"/work/fast": Duration.zero};
+      knownFolders.defaultDelay = const Duration(seconds: 15);
+      final started = DateTime.now();
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("   - /work/fast: unfinished changes\n"));
+      // The budget ran out on the slow folder's check, before the last one's.
+      expect(guidance, contains("   - /work/slow\n"));
+      expect(guidance, contains("   - /work/late\n"));
+    });
+
+    test("a folder whose git times out or fails is named alone, and setup still starts Sesori", () async {
+      fullDiskAccess = false;
+      final root = Directory.systemTemp.createTempSync("sesori_setup_folders_").resolveSymbolicLinksSync();
+      addTearDown(() => Directory(root).deleteSync(recursive: true));
+      final [slow, broken, fine] = [
+        for (final name in ["slow", "broken", "fine"])
+          Directory(p.join(root, "code", name))..createSync(recursive: true),
+      ].map((folder) => folder.path).toList();
+      for (final folder in [slow, broken, fine]) {
+        Directory(p.join(folder, ".git")).createSync();
+      }
+      outsideSessions.folders = [slow, broken, fine];
+      knownFolders.real = KnownProjectFolderRepository(
+        homePath: p.join(root, "home"),
+        filesystem: const FilesystemApi(),
+        git: GitCliApi(
+          processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),
+          streamingProcessRunner: const StreamingProcessRunner(),
+          gitPathExists: ({required gitPath}) => false,
+        ),
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect((await service.state()).profiles.single.orchestrator, isNotNull);
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("   - $slow\n   - $broken\n   - $fine: unfinished changes\n"));
+    });
+
+    test("without Full Disk Access and no known folder, the found line names none", () async {
+      fullDiskAccess = false;
+      outsideSessions.folders = [];
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("No project folder is known on this computer: look for none"));
+      expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
+    });
+
+    test("with Full Disk Access, the bridge lists no folders itself", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+
+      expect(outsideSessions.limits, isEmpty);
+    });
+
     test("with no session history on this computer, the first run skips the question and makes its offer", () async {
       runtime.historyStores = [];
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
@@ -1011,4 +1164,107 @@ class _LegacyTasks({required final _Notices _notices}) implements LegacyTaskAdop
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The privacy database, readable only while [granted] says so.
+class _PrivacyDatabase({required final bool Function() _granted}) extends FilesystemApi {
+  @override
+  Future<void> openAndClose({required String path}) async {
+    expect(path, HomeFolderAccessRepository.privacyDatabasePath);
+    if (!_granted()) throw const FileSystemException("Cannot open", "TCC.db", OSError("Operation not permitted", 1));
+  }
+}
+
+/// Outside sessions' folders as `recentFolders` gives them: paths only.
+class _OutsideSessions() implements OutsideSessionService {
+  List<String> folders = ["/Users/me/code/app", "/Users/me/code/site", "/Users/me/Documents/thesis"];
+  final limits = <int>[];
+
+  /// When set, the folders come from this real service instead.
+  OutsideSessionService? real;
+
+  @override
+  Future<List<String>> recentFolders({required int limit}) async {
+    limits.add(limit);
+    return await real?.recentFolders(limit: limit) ?? folders;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A session repository that answers only the stored folder query and
+/// records any other call, since those can reach the plugins.
+class _CatalogOnlySessions({required final SessionRepository _real}) implements SessionRepository {
+  final otherCalls = <Symbol>[];
+
+  @override
+  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) =>
+      _real.getRecentRootDirectories(excludedSessionIds: excludedSessionIds, limit: limit);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    otherCalls.add(invocation.memberName);
+    return super.noSuchMethod(invocation);
+  }
+}
+
+/// Projects, catalog imports and the file system, none of which the first
+/// run's folder list may touch: every call is recorded.
+class _Untouched() implements ProjectRepository, CatalogImportService, FilesystemRepository {
+  final calls = <Symbol>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls.add(invocation.memberName);
+    return super.noSuchMethod(invocation);
+  }
+}
+
+/// Git state as the bridge reads it: none under Documents. A test can hand
+/// the folders to a real repository instead.
+class _KnownFolders() implements KnownProjectFolderRepository {
+  KnownProjectFolderRepository? real;
+
+  /// How long each folder's check takes; [defaultDelay] for any other, and
+  /// then every folder has unfinished changes.
+  Map<String, Duration> delays = const {};
+  Duration? defaultDelay;
+
+  @override
+  Future<KnownProjectFolder> describe({required String path}) async {
+    if (delays[path] ?? defaultDelay case final delay?) {
+      await Future<void>.delayed(delay);
+      return (path: path, uncommittedChanges: true);
+    }
+    return await real?.describe(path: path) ??
+        (
+          path: path,
+          uncommittedChanges: switch (path) {
+            "/Users/me/code/app" => true,
+            "/Users/me/code/site" => false,
+            _ => null,
+          },
+        );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// `git status` per folder: a null exit code times out, as a slow repository
+/// does after 15 s; exit 0 reports a change.
+class _GitStatus({required final Map<String, int?> byFolder}) extends ProcessRunner {
+  @override
+  Future<ProcessResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final exitCode = byFolder[workingDirectory];
+    if (exitCode == null) throw TimeoutException("git timed out after $timeout", timeout);
+    return ProcessResult(0, exitCode, exitCode == 0 ? " M a.dart\n" : "", exitCode == 0 ? "" : "fatal: broken");
+  }
 }

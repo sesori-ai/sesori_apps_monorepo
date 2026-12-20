@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
@@ -146,6 +147,75 @@ void main() {
     );
 
     expect(runner.runCount, 0);
+  });
+
+  group("hasUncommittedChanges", () {
+    GitCliApi api({required ProcessRunner runner}) => GitCliApi(
+      processRunner: runner,
+      streamingProcessRunner: const StreamingProcessRunner(),
+      gitPathExists: ({required String gitPath}) => true,
+    );
+
+    test("reads porcelain status without optional locks", () async {
+      final runner = _RecordingProcessRunner(stdout: " M a.dart\n");
+
+      expect(
+        await api(runner: runner).hasUncommittedChanges(projectPath: "/src/app/client", repositoryRoot: "/src/app"),
+        isTrue,
+      );
+      expect(runner.workingDirectory, "/src/app/client");
+      expect(runner.arguments, ["status", "--porcelain", "--", "."]);
+      // Git looks for its repository no higher than the checked root.
+      expect(runner.environment, const {"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_CEILING_DIRECTORIES": "/src"});
+      expect(
+        await api(runner: _RecordingProcessRunner()).hasUncommittedChanges(projectPath: "/p", repositoryRoot: "/p"),
+        isFalse,
+      );
+    });
+
+    test("is no work tree only when git says it is not a repository", () async {
+      final runner = _RecordingProcessRunner(exitCode: 128, stderr: "fatal: not a git repository");
+
+      expect(
+        await api(runner: runner).hasUncommittedChanges(projectPath: "/project", repositoryRoot: "/project"),
+        isNull,
+      );
+    });
+
+    test("throws any other failure with its exit code and trimmed stderr, never its output", () async {
+      final runner = _RecordingProcessRunner(
+        exitCode: 128,
+        stdout: "secret file contents",
+        stderr: "fatal: index file corrupt\n${"x" * 2000}",
+      );
+
+      await expectLater(
+        api(runner: runner).hasUncommittedChanges(projectPath: "/src/app", repositoryRoot: "/src/app"),
+        throwsA(
+          isA<ProcessException>()
+              .having((error) => error.errorCode, "errorCode", 128)
+              .having((error) => error.arguments, "arguments", ["status", "--porcelain", "--", "."])
+              .having((error) => error.message, "message", startsWith("exited with 128: fatal: index file corrupt"))
+              .having((error) => error.message.length, "message length", lessThanOrEqualTo(520))
+              .having((error) => error.toString(), "text", isNot(contains("secret file contents"))),
+        ),
+      );
+    });
+
+    test("lets a timeout or a git that cannot start reach the caller", () async {
+      for (final error in <Object>[
+        TimeoutException("git timed out after 0:00:15", const Duration(seconds: 15)),
+        const ProcessException("git", ["status"], "No such file or directory", 2),
+      ]) {
+        await expectLater(
+          api(runner: _ThrowingProcessRunner(error: error)).hasUncommittedChanges(
+            projectPath: "/project",
+            repositoryRoot: "/project",
+          ),
+          throwsA(same(error)),
+        );
+      }
+    });
   });
 
   group("worktrees in a real repository", () {
@@ -312,4 +382,18 @@ class _FakeStreamingProcess({
 
   @override
   bool kill() => true;
+}
+
+class _ThrowingProcessRunner({required final Object error}) extends ProcessRunner {
+  @override
+  Future<ProcessResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    Duration timeout = const Duration(seconds: 15),
+  }) async => throw error;
+
+  @override
+  String toString() => "throws $error";
 }

@@ -6,11 +6,12 @@ import "package:theme_prego/module_prego.dart";
 
 /// Optional local-computer guidance; never blocks the home pane or remote work.
 /// Docked under Sesori's page while a computer is connected, and at the top of
-/// the lost-bridge pane otherwise.
-class const DesktopFileAccessCard({super.key}) extends StatelessWidget {
+/// the lost-bridge pane otherwise. [shown] false keeps it away where the page
+/// asks itself.
+class const DesktopFileAccessCard({super.key, required final bool shown}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    if (!context.select((FileAccessCubit cubit) => cubit.state.showPrompt)) return const SizedBox.shrink();
+    if (!shown || !context.select((FileAccessCubit cubit) => cubit.state.showPrompt)) return const SizedBox.shrink();
     final cubit = context.read<FileAccessCubit>();
     final loc = context.loc;
     return Padding(

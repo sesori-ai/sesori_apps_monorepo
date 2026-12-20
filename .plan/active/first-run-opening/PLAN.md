@@ -281,6 +281,37 @@ Titles use `<emoji> [first-run-opening] <description> [step x/9]`.
    inbox tool, the table and the migration, with their tests. Bridge only. It
    merges after step 5, so a marked page never reaches an app that can't show
    it as a card.
+6c. 🌿 **Ask for file access early; fall back to the projects the AI tools
+   know.** The user's answer on step 6's question page: keep the home scan,
+   but ask for file access early, and without it use the projects the AI
+   tools know instead of a partial or failing scan. On macOS a walk of
+   Desktop, Documents, Downloads or iCloud Drive raises one privacy prompt per
+   folder for the responsible app (Sesori.app when the desktop app runs the
+   bridge, the terminal when it runs standalone), and the prompt holds the
+   process until answered; only Full Disk Access lifts every gate, and it can
+   be checked without a prompt by opening the system TCC database. Linux and
+   Windows have no gate.
+   - Bridge: `HomeFolderAccessRepository` over `FilesystemApi` is that
+     silent check (always open off macOS). `SesoriSetupService` checks it when
+     it starts a profile's orchestrator: open keeps the home scan as built;
+     gated has the bridge list the folders itself (`OutsideSessionService.recentFolders`,
+     paths only, never titles, which can hold a past prompt), with git state
+     only where `KnownProjectFolderRepository` resolves a folder, links
+     followed, outside the gated folders and off removable or network
+     volumes, and never in a repository that holds one (a home folder kept
+     in git); `git status -- .` checks only that folder, and a git failure
+     names it alone; Sesori looks nowhere else and never mentions access. `BridgeDiagnostics` uses the same
+     check instead of listing Desktop, Documents and Downloads at startup,
+     which raised those prompts with no context.
+   - Desktop: on macOS, while Full Disk Access is missing and not put away,
+     the picker (`SesoriFirstRunView.fileAccess`) shows one line under the
+     choices with Open System Settings and Not now, through the existing
+     `FileAccessCubit`, only when the first run is confirmed to be this Mac's
+     own bridge; the docked Full Disk Access card stays away on the first run. The phone has no ask, since access is given on the computer.
+   - The line's wording waits on the user's pick on a review page; the PR
+     ships the recommended one, swappable in `sesoriFirstRunFileAccess`.
+   No wire change. Tests: the probe, the guidance per case, the picker's ask
+   and the desktop wiring.
 7. 🌿 **The picker paced like the opening, and the no-AI layout.** The picker
    (`SesoriFirstRunView`) reveals the same way: ring, then "Hi, I'm Sesori.",
    then the computer line, then the choices, through `PregoStagger`. The ring

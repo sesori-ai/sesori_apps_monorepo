@@ -18,6 +18,11 @@ enum SesoriOtherToolsPresentation() {
   menu,
 }
 
+/// The first run's ask for file access, which the desktop app makes on macOS
+/// while Sesori lacks Full Disk Access: [onOpenSettings] opens the system's
+/// page for it, [onNotNow] puts the ask away.
+typedef SesoriFileAccessAsk = ({VoidCallback onOpenSettings, VoidCallback onNotNow});
+
 /// Sesori's first run on a computer: Sesori greets the user under its
 /// presence ring and asks which AI tool it runs on, by what the computer has.
 ///
@@ -33,6 +38,10 @@ enum SesoriOtherToolsPresentation() {
 /// tool's settings page ([onOpenHarness]); the best pick names two tools, so
 /// its Set up opens the harness list ([onOpenHarnessSettings]).
 /// [onOpenSettings] leads to Settings, to switch computers or sign out.
+///
+/// With [fileAccess], the choices are followed by the ask for file access,
+/// until a pick starts setting up: the pick's setup decides whether Sesori
+/// looks for projects in the whole home folder or in what the AI tools know.
 class const SesoriFirstRunView({
   super.key,
   required final List<SesoriEligibleHarness> harnesses,
@@ -47,6 +56,7 @@ class const SesoriFirstRunView({
   required final void Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onOpenHarnessSettings,
   required final VoidCallback onOpenSettings,
+  required final SesoriFileAccessAsk? fileAccess,
 }) extends StatelessWidget {
   /// The widest the first run grows, so a desktop window keeps it a column.
   static const maxWidth = 600.0;
@@ -211,6 +221,16 @@ class const SesoriFirstRunView({
                                 ),
                               ),
                       ),
+                      // The ask folds away like the failure line, so the note and controls below ease up.
+                      PregoAnimatedSize(
+                        duration: PregoMotion.quick,
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: switch (fileAccess) {
+                          final ask? when settingUp == null => _FileAccessAsk(ask: ask),
+                          _ => const SizedBox(width: double.infinity),
+                        },
+                      ),
                       const SizedBox(height: PregoSpacing.x3l),
                       Text(
                         loc.sesoriFirstRunPrivacy,
@@ -237,6 +257,56 @@ class const SesoriFirstRunView({
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One quiet line under the choices, asking for the access that lets Sesori
+/// look for projects everywhere, then the way to give it and the way out.
+class const _FileAccessAsk({required final SesoriFileAccessAsk ask}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return Padding(
+      key: const Key("sesori-first-run-file-access"),
+      padding: const EdgeInsets.only(top: PregoSpacing.x2l),
+      child: Column(
+        children: [
+          Text(
+            loc.sesoriFirstRunFileAccess,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+          ),
+          const SizedBox(height: PregoSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: PregoSpacing.sm,
+            children: [
+              _TapTarget(
+                onTap: ask.onOpenSettings,
+                child: PregoButtonsSolid(
+                  key: const Key("sesori-first-run-file-access-open"),
+                  label: loc.desktopFileAccessOpenSettings,
+                  hierarchy: PregoButtonsSolidHierarchy.secondary,
+                  size: PregoButtonsSolidSize.sm,
+                  onPressed: ask.onOpenSettings,
+                ),
+              ),
+              _TapTarget(
+                onTap: ask.onNotNow,
+                child: PregoButtonsSolid(
+                  key: const Key("sesori-first-run-file-access-not-now"),
+                  label: loc.desktopFileAccessNotNow,
+                  hierarchy: PregoButtonsSolidHierarchy.link,
+                  size: PregoButtonsSolidSize.sm,
+                  onPressed: ask.onNotNow,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

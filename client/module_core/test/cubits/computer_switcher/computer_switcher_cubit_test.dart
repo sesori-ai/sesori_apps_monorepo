@@ -180,6 +180,16 @@ void main() {
     expect(phone.isThisComputer(bridgeId: "local"), isFalse);
   });
 
+  test("views this computer only when both ids are known and match", () {
+    ComputerSwitcherState state({required String? targetId, required String? localId}) =>
+        ComputerSwitcherState(computers: const [], targetId: targetId, localId: localId, waitingCounts: const {});
+
+    expect(state(targetId: "local", localId: "local").viewsThisComputer, isTrue);
+    expect(state(targetId: "other", localId: "local").viewsThisComputer, isFalse);
+    expect(state(targetId: null, localId: "local").viewsThisComputer, isFalse);
+    expect(state(targetId: "local", localId: null).viewsThisComputer, isFalse);
+  });
+
   test("only an offline computer other than this one can be removed", () {
     final computers = [
       testBridgeSummary(id: "local", status: BridgeRegistrationStatus.inactive),

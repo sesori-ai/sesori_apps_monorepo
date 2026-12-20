@@ -212,6 +212,9 @@ class const DesktopSesoriView({
       SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
     };
     final pendingReason = pendingReasonOf(surface: surface);
+    final fileAccessMissing = context.select((FileAccessCubit cubit) => cubit.state.showPrompt);
+    final viewsThisComputer = context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsThisComputer);
+    final asksFileAccess = fileAccessMissing && viewsThisComputer;
     // New profile reads the page's state when tapped, not when its menu
     // opened, so a menu left open across a reconnect lets it through.
     void newProfile() {
@@ -306,6 +309,16 @@ class const DesktopSesoriView({
             unawaited(openHarnessSettings(open: () => onOpenHarness(pluginId: pluginId))),
         onOpenHarnessSettings: () => unawaited(openHarnessSettings(open: onOpenHarnessSettings)),
         onOpenSettings: onOpenSettings,
+        // Asked here, before the pick, since setup decides where Sesori looks
+        // for projects. Not now also puts the docked card away for this run.
+        // Only for this Mac's own bridge: access granted here does nothing for
+        // another computer's first run.
+        fileAccess: asksFileAccess
+            ? (
+                onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettings()),
+                onNotNow: context.read<FileAccessCubit>().dismiss,
+              )
+            : null,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),
@@ -414,7 +427,8 @@ class const DesktopSesoriView({
                 // Docked under the page rather than over it, so they never
                 // cover the composer.
                 DesktopBridgeRecoveryCard(shown: chatWithoutComputer),
-                const DesktopFileAccessCard(),
+                // The first run asks in its own words.
+                DesktopFileAccessCard(shown: surface is! SesoriHomeSurfaceFirstRun),
               ],
             ),
           );

@@ -169,6 +169,13 @@ class SessionRepository({
 
   final Map<String, Set<String>> _tombstonedBackendSessionIds = <String, Set<String>>{};
 
+  /// The folders of the most recently active root sessions in the catalog,
+  /// in visible projects only,
+  /// each once, at most [limit], leaving out [excludedSessionIds]. Reads the
+  /// database only: no plugin is asked and no folder is touched.
+  Future<List<String>> getRecentRootDirectories({required Set<String> excludedSessionIds, required int limit}) =>
+      _sessionDao.getRecentRootDirectories(excludedSessionIds: excludedSessionIds, limit: limit);
+
   /// [accountId], or null (the computer's own login) when the account was
   /// removed while the harness was creating the session. Called inside the
   /// commit transaction, so the check and the write see the same accounts.
