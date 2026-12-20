@@ -406,6 +406,66 @@ void main() {
       );
     });
 
+    group("a restart Desktop never starts", () {
+      DesktopRestartOfferCubit started(FakeAsync async) {
+        when(
+          () => repository.requestRestart(timing: DesktopRestartTiming.now),
+        ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+        final cubit = create();
+        async.flushMicrotasks();
+        unawaited(cubit.restart(timing: DesktopRestartTiming.now));
+        async.flushMicrotasks();
+        expect(cubit.state, stopping);
+        return cubit;
+      }
+
+      test("gives up stopping after a while and offers the update again", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout - const Duration(seconds: 1));
+          expect(cubit.state, stopping);
+          async.elapse(const Duration(seconds: 1));
+          expect(cubit.state, readyState);
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a fresh offer while stopping brings the offer back at once", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+          const newer = DesktopUpdateVersion(version: "1.12.0", internalBuildNumber: null);
+
+          // The bridge's echo of the update it restarts into changes nothing.
+          events.add(SseEvent(data: const SesoriSseEvent.desktopUpdateChanged(offer: _ready)));
+          async.flushMicrotasks();
+          expect(cubit.state, stopping);
+
+          events.add(
+            SseEvent(
+              data: const SesoriSseEvent.desktopUpdateChanged(offer: DesktopUpdateOffer.ready(update: newer)),
+            ),
+          );
+          async.flushMicrotasks();
+          expect(cubit.state, const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false));
+          expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a disconnect before the timeout still walks the stages", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+
+          statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+          async.flushMicrotasks();
+          expect(cubit.state, installing);
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout * 2);
+          expect(cubit.state, installing);
+          expect(restartService.restart.value, isNotNull);
+        });
+      });
+    });
+
     test("updated stays a moment, then the row goes", () {
       fakeAsync((async) {
         when(
