@@ -131,7 +131,15 @@ class DesktopRestartOfferCubit({
       DesktopUpdateOfferNone() => null,
     };
     if (bridgeId == null || update == null) return;
-    _restart = _Restarting(update: update, stage: _Stage.stopping);
+    // A read sent before the restart can't decide it.
+    _loads++;
+    // The drop can arrive before the bridge's answer to the request.
+    final stage = switch (_connectionService.currentStatus) {
+      ConnectionConnected() || ConnectionDisconnected() => _Stage.stopping,
+      ConnectionBridgeOffline() => _Stage.installing,
+      ConnectionReconnecting() || ConnectionLost() => _Stage.reconnecting,
+    };
+    _restart = _Restarting(update: update, stage: stage);
     _bridgeRestartTracker.markStarted(bridgeId: bridgeId, app: RestartingApp.sesoriDesktop);
   }
 
@@ -181,9 +189,20 @@ class DesktopRestartOfferCubit({
   }
 
   void _onEvent(SseEvent event) {
-    if (isClosed || !_offersRestart || _restart is _Restarting) return;
+    if (isClosed || !_offersRestart) return;
     if (event.data case SesoriDesktopUpdateChanged(:final offer)) {
-      _offer = offer;
+      switch (_restart) {
+        case _Restarting(stage: _Stage.reconnecting) when _wasConnected:
+          // The bridge is back and spoke first: its offer decides the restart.
+          _loads++;
+          _offer = offer;
+          _settleRestart();
+        case _Restarting():
+          // Until Desktop has gone and come back, its offer says nothing new.
+          return;
+        case _Updated() || null:
+          _offer = offer;
+      }
       _emitState();
     }
   }
@@ -198,12 +217,24 @@ class DesktopRestartOfferCubit({
       case DesktopUpdateOfferUnsupported() || DesktopUpdateNotReady():
         _offer = const DesktopUpdateOffer.none();
       case DesktopUpdateOfferFailure(:final error):
-        // What is shown stays until the next reconnect or offer event.
         logw("Failed to load the Desktop update offer", error);
+        // What is shown stays until the next reconnect or offer event. A
+        // restart can't say whether it updated, so it stops and its row hides.
+        if (_restart is _Restarting) {
+          _restart = null;
+          _offer = const DesktopUpdateOffer.none();
+          _emitState();
+        }
         return;
     }
+    _settleRestart();
+    _emitState();
+  }
+
+  /// Ends a restart once the reconnected bridge's offer is known: still
+  /// offering the same update means Desktop came back without it.
+  void _settleRestart() {
     if (_restart case _Restarting(:final update)) {
-      // Still offering the same update, Desktop came back without it.
       _restart = _offers(update: update) ? null : _Updated(update: update);
       if (_restart is _Updated) {
         _updatedTimer = Timer(updatedHold, () {
@@ -212,7 +243,6 @@ class DesktopRestartOfferCubit({
         });
       }
     }
-    _emitState();
   }
 
   bool _offers({required DesktopUpdateVersion update}) => switch (_offer) {
