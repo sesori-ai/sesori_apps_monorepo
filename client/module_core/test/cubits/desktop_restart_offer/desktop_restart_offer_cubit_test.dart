@@ -476,17 +476,32 @@ void main() {
       expect(reportedEvents().single.parameters, {"timing": "when_idle"});
     });
 
-    test("a scheduled restart walks installing, reconnecting and updated once Desktop goes", () async {
+    // When the idle clock fires, the bridge announces the restart it sent,
+    // then offers the update as ready again.
+    SseEvent restartStarted() => SseEvent(data: const SesoriSseEvent.desktopUpdateRestartStarted(update: _update));
+    SseEvent readyAgain() => SseEvent(data: const SesoriSseEvent.desktopUpdateChanged(offer: _ready));
+
+    Future<DesktopRestartOfferCubit> scheduled() async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
       final cubit = create();
       await pumpEventQueue();
       expect(cubit.state, scheduledState);
+      return cubit;
+    }
+
+    test("a scheduled restart whose ready comes before the drop walks the stages", () async {
+      final cubit = await scheduled();
+
+      events.add(restartStarted());
+      events.add(readyAgain());
+      await pumpEventQueue();
+      expect(cubit.state, stopping);
+      expect(restartService.restart.value?.bridgeId, "bridge");
+      expect(restartService.restart.value?.app, RestartingApp.sesoriDesktop);
 
       statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
       await pumpEventQueue();
       expect(cubit.state, installing);
-      expect(restartService.restart.value?.bridgeId, "bridge");
-      expect(restartService.restart.value?.app, RestartingApp.sesoriDesktop);
 
       statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
       await pumpEventQueue();
@@ -500,14 +515,35 @@ void main() {
       expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
     });
 
-    test("a ready update that goes offline is not taken for a restart", () async {
-      final cubit = create();
+    test("a scheduled restart whose drop comes before the ready walks the stages", () async {
+      final cubit = await scheduled();
+
+      events.add(restartStarted());
       await pumpEventQueue();
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      events.add(readyAgain());
+      await pumpEventQueue();
+
+      expect(cubit.state, installing);
+      expect(restartService.restart.value?.bridgeId, "bridge");
+    });
+
+    test("a drop before the scheduled restart fires is not taken for it", () async {
+      final cubit = await scheduled();
 
       statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
       await pumpEventQueue();
-      expect(cubit.state, readyState);
+      expect(cubit.state, scheduledState);
       expect(restartService.restart.value, isNull);
+
+      // A fresh bridge offers nothing until Desktop reports its update.
+      when(
+        () => repository.load(),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+      statuses.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, const DesktopRestartOfferState.hidden());
     });
 
     test("cancelling a scheduled restart returns to ready without reporting", () async {
