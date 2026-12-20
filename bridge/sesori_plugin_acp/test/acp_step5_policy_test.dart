@@ -292,6 +292,62 @@ void main() {
       expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     });
 
+    final endings = <String, void Function(Map<String, dynamic> prompt)>{
+      "an unknown stop reason": (prompt) => respond(prompt, {"stopReason": "future_reason"}),
+      "an error without a message": (prompt) => fake.emit({
+        "jsonrpc": "2.0",
+        "id": prompt["id"],
+        "error": {"code": -32603},
+      }),
+      "a process exit": (_) => fake.exit(23),
+    };
+    for (final MapEntry(key: ending, value: end) in endings.entries) {
+      test("$ending ends the turn in one row with the plain fallback line", () async {
+        await connect();
+        final session = await create("session-1");
+
+        await send(session.id, "do the work");
+        final prompt = await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+        end(prompt);
+        for (var i = 0; i < 20 && events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+          await pump();
+        }
+
+        final failed = events
+            .whereType<BridgeSseMessageUpdated>()
+            .map((event) => event.info)
+            .whereType<PluginMessageError>()
+            .single;
+        expect(failed.sessionID, session.id);
+        expect(failed.kind, PluginErrorKind.failure);
+        expect(failed.errorMessage, "ACP stopped before finishing. Try again.");
+        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+      });
+    }
+
+    test("an agent error message still shows in the failed row", () async {
+      await connect();
+      final session = await create("session-1");
+
+      await send(session.id, "do the work");
+      final prompt = await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": prompt["id"],
+        "error": {"code": -32603, "message": "Model quota exhausted"},
+      });
+      for (var i = 0; i < 20 && events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+        await pump();
+      }
+
+      final failed = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect(failed.errorMessage, "Model quota exhausted");
+    });
+
     for (final cancel in const ["a user Stop", "a queue cancel"]) {
       test("a selection rejected after $cancel shows nothing and sends nothing", () async {
         await connect();
