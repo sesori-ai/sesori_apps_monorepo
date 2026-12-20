@@ -173,6 +173,8 @@ class _FakeResult({
 
 class _FakeProcessRunner({required final Map<String, _FakeResult> results}) implements ProcessRunner {
   @override
+  void killRunning() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

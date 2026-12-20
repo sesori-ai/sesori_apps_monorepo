@@ -20,6 +20,7 @@ void main() {
             _GatedHandler(path: "/second", started: secondStarted, gate: secondGate),
           ],
         ),
+        drainTimeout: const Duration(minutes: 1),
       );
 
       final first = dispatcher.dispatch(
@@ -48,8 +49,8 @@ void main() {
             .having((response) => response.status, "status", 503),
       );
 
-      final firstDrain = dispatcher.drain(timeout: const Duration(minutes: 1));
-      final secondDrain = dispatcher.drain(timeout: const Duration(minutes: 1));
+      final firstDrain = dispatcher.drain();
+      final secondDrain = dispatcher.drain();
       expect(identical(firstDrain, secondDrain), isTrue);
       var drained = false;
       unawaited(firstDrain.whenComplete(() => drained = true));
@@ -78,6 +79,7 @@ void main() {
             _FailingHandler(),
           ],
         ),
+        drainTimeout: const Duration(minutes: 1),
       );
 
       final dispatch = dispatcher.dispatch(
@@ -85,7 +87,7 @@ void main() {
       );
       expect(dispatch, isA<RoutedRequestAccepted>());
 
-      final drain = dispatcher.drain(timeout: const Duration(minutes: 1));
+      final drain = dispatcher.drain();
       final response = await (dispatch as RoutedRequestAccepted).pendingRequest.completion;
 
       expect(response.status, 500);
@@ -101,6 +103,7 @@ void main() {
             _GatedHandler(path: "/stuck", started: Completer<void>(), gate: gate),
           ],
         ),
+        drainTimeout: const Duration(milliseconds: 50),
       );
 
       final dispatch = dispatcher.dispatch(
@@ -108,7 +111,7 @@ void main() {
       );
       expect(dispatch, isA<RoutedRequestAccepted>());
 
-      await dispatcher.drain(timeout: const Duration(milliseconds: 50));
+      await dispatcher.drain();
 
       final response = await (dispatch as RoutedRequestAccepted).pendingRequest.completion;
       expect(response.id, "stuck");

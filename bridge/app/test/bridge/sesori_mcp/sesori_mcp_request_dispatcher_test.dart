@@ -11,7 +11,11 @@ void main() {
   group("SesoriMcpRequestDispatcher", () {
     test("answers a tool call still running when the drain times out and ends the drain", () async {
       final group = _StalledToolGroup();
-      final dispatcher = SesoriMcpRequestDispatcher(access: _GrantingAccess(group: group.id), groups: [group]);
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: _GrantingAccess(group: group.id),
+        groups: [group],
+        drainTimeout: const Duration(milliseconds: 50),
+      );
 
       final reply = dispatcher.dispatch(
         token: "token",
@@ -24,7 +28,7 @@ void main() {
       );
       await group.started.future;
 
-      await dispatcher.drain(timeout: const Duration(milliseconds: 50));
+      await dispatcher.drain();
 
       final answered = await reply;
       expect(answered, isA<SesoriMcpJsonReply>());
@@ -42,9 +46,13 @@ void main() {
 
     test("ends the drain at once with nothing in flight", () async {
       final group = _StalledToolGroup();
-      final dispatcher = SesoriMcpRequestDispatcher(access: _GrantingAccess(group: group.id), groups: [group]);
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: _GrantingAccess(group: group.id),
+        groups: [group],
+        drainTimeout: const Duration(minutes: 1),
+      );
 
-      await dispatcher.drain(timeout: const Duration(minutes: 1));
+      await dispatcher.drain();
     });
   });
 }

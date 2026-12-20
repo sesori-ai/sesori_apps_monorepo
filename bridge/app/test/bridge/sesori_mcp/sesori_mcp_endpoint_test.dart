@@ -268,6 +268,7 @@ void main() {
         LearningToolGroup(learning: _UnusedLearningService()),
         SecretToolGroup(runs: _UnusedSecretRunService()),
       ],
+      drainTimeout: const Duration(minutes: 1),
     );
     // As the Orchestrator wires it.
     final subscription = server.requests.listen((request) async {
@@ -598,7 +599,11 @@ void main() {
       final tasks = ScheduledTaskToolGroup(agent: agent, formatter: const ScheduledTaskToolResultFormatter());
 
       expect(
-        () => SesoriMcpRequestDispatcher(access: access, groups: [tasks, tasks]),
+        () => SesoriMcpRequestDispatcher(
+          access: access,
+          groups: [tasks, tasks],
+          drainTimeout: const Duration(minutes: 1),
+        ),
         throwsA(isA<AssertionError>()),
       );
     });
@@ -700,10 +705,15 @@ void main() {
     });
 
     test("a grant that cannot be read is an internal error, not a hung request", () async {
-      final reply = await SesoriMcpRequestDispatcher(access: _UnreadableAccess(), groups: const []).dispatch(
-        token: "any",
-        body: jsonEncode({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
-      );
+      final reply =
+          await SesoriMcpRequestDispatcher(
+            access: _UnreadableAccess(),
+            groups: const [],
+            drainTimeout: const Duration(minutes: 1),
+          ).dispatch(
+            token: "any",
+            body: jsonEncode({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+          );
 
       expect(
         reply,

@@ -10,6 +10,8 @@ class const Invocation({
 
 class FakeProcessRunner() implements ProcessRunner {
   @override
+  void killRunning() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

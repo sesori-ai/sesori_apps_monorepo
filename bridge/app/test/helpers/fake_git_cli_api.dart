@@ -25,6 +25,8 @@ class FakeGitCliApi({final String? _remoteUrl}) extends GitCliApi {
 /// Fails every command with exit code 1 without spawning a process.
 class _FailingProcessRunner() implements ProcessRunner {
   @override
+  void killRunning() {}
+  @override
   Future<ProcessResult> run({
     required String executable,
     required List<String> arguments,

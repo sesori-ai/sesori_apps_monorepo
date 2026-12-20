@@ -7,6 +7,9 @@ import "dart:io";
 /// via [Process.start] and kills them on timeout. Tests create a class that
 /// `implements ProcessRunner` and override [run].
 class ProcessRunner() {
+  /// The children of [run] still running.
+  final Set<Process> _running = {};
+
   Future<ProcessResult> run({
     required String executable,
     required List<String> arguments,
@@ -20,19 +23,33 @@ class ProcessRunner() {
       workingDirectory: workingDirectory,
       environment: environment,
     );
-    final (exitCode, stdout, stderr) =
-        await (
-          process.exitCode,
-          process.stdout.transform(const SystemEncoding().decoder).join(),
-          process.stderr.transform(const SystemEncoding().decoder).join(),
-        ).wait.timeout(
-          timeout,
-          onTimeout: () {
-            process.kill();
-            throw TimeoutException("$executable timed out after $timeout", timeout);
-          },
-        );
-    return ProcessResult(process.pid, exitCode, stdout, stderr);
+    _running.add(process);
+    try {
+      final (exitCode, stdout, stderr) =
+          await (
+            process.exitCode,
+            process.stdout.transform(const SystemEncoding().decoder).join(),
+            process.stderr.transform(const SystemEncoding().decoder).join(),
+          ).wait.timeout(
+            timeout,
+            onTimeout: () {
+              process.kill();
+              throw TimeoutException("$executable timed out after $timeout", timeout);
+            },
+          );
+      return ProcessResult(process.pid, exitCode, stdout, stderr);
+    } finally {
+      _running.remove(process);
+    }
+  }
+
+  /// Kills every child of [run] still running, so none outlives the bridge:
+  /// a child keeps running after this process exits. Each such [run] then
+  /// ends with the killed child's exit code.
+  void killRunning() {
+    for (final process in _running) {
+      process.kill();
+    }
   }
 
   /// Spawns [executable] and returns its pid without waiting for it to exit.

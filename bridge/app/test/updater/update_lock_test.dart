@@ -8,6 +8,8 @@ import 'package:test/test.dart';
 
 class _RecordingProcessRunner({required final int exitCode, final String stdout = ''}) implements ProcessRunner {
   @override
+  void killRunning() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

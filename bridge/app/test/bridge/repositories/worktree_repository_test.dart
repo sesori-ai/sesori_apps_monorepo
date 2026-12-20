@@ -338,6 +338,8 @@ void main() {
 
 class _FakeProcessRunner() implements ProcessRunner {
   @override
+  void killRunning() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

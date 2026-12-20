@@ -23,6 +23,7 @@ import "models/sesori_mcp_rpc_request.dart";
 class SesoriMcpRequestDispatcher({
   required final SesoriMcpAccessService _access,
   required final List<SesoriToolGroup> _groups,
+  required final Duration _drainTimeout,
 }) {
   this : assert(_uniqueToolNames(groups: _groups), "Two Sesori tool groups offer a tool of the same name.");
 
@@ -48,6 +49,13 @@ class SesoriMcpRequestDispatcher({
 
   final PendingOperations _inFlight = PendingOperations();
 
+  /// The tools running now, one entry per call, for the shutdown log.
+  final List<String> _toolsInFlight = [];
+
+  /// Answers every tool call still running once the shutdown drain stops
+  /// waiting for it.
+  final Completer<SesoriToolResult> _shutdown = Completer<SesoriToolResult>();
+
   /// The group that answers each tool, by tool name.
   late final Map<String, SesoriToolGroup> _owners = {
     for (final group in _groups)
@@ -70,9 +78,25 @@ class SesoriMcpRequestDispatcher({
     return reply;
   }
 
-  /// Waits for the answers in flight, so shutdown does not close the
-  /// database under a tool's read.
-  Future<void> drain() => _inFlight.drain();
+  /// Waits up to the drain timeout for the answers in flight, so shutdown does not
+  /// close the database under a tool's read. A tool call still running then
+  /// is answered at once as failed because the bridge is shutting down, so a
+  /// stuck call (a `gh` that hangs) cannot hold up shutdown.
+  Future<void> drain() async {
+    if (_inFlight.isEmpty) return;
+    Log.i("[shutdown] waiting for ${_inFlight.length} Sesori MCP request(s)${_toolsLabel()}");
+    try {
+      await _inFlight.drain().timeout(_drainTimeout);
+    } on TimeoutException {
+      Log.i(
+        "[shutdown] answered ${_inFlight.length} Sesori MCP request(s) still running after "
+        "${_drainTimeout.inMilliseconds}ms${_toolsLabel()}",
+      );
+      _shutdown.complete(const SesoriToolFailure(text: "The bridge is shutting down. Try again once it is back."));
+    }
+  }
+
+  String _toolsLabel() => _toolsInFlight.isEmpty ? "" : ", tool call(s): ${_toolsInFlight.join(", ")}";
 
   Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
     final Set<SesoriToolGroupId>? granted;
@@ -269,7 +293,13 @@ class SesoriMcpRequestDispatcher({
           isError: true,
         );
       }
-      result = await group.call(tool: tool, caller: caller, arguments: arguments);
+      _toolsInFlight.add(tool);
+      try {
+        // Future.any drops the call's own result or error once shutdown answered.
+        result = await Future.any([group.call(tool: tool, caller: caller, arguments: arguments), _shutdown.future]);
+      } finally {
+        _toolsInFlight.remove(tool);
+      }
     } on InvalidToolArguments catch (error) {
       return _toolResult(text: "Invalid arguments for $tool: ${error.reason}", isError: true);
     } on Object catch (error, stackTrace) {
