@@ -572,6 +572,42 @@ void main() {
     expect(find.text("Check now"), findsNothing);
   });
 
+  for (final scale in [1.0, 1.3]) {
+    testWidgets(
+      "at ${(scale * 100).toInt()}% text, Check for updates keeps one height through idle, checking and failed",
+      (
+        tester,
+      ) async {
+        updateStates.add(const DesktopUpdateIdle());
+        when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
+        final Completer<bool> check = Completer<bool>();
+        when(desktopUpdateService.check).thenAnswer((_) => check.future);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: PregoInteractionScope(mode: PregoInteractionMode.pointer, child: updateSection()),
+          ),
+        );
+        final row = find.ancestor(of: find.text("Check for updates"), matching: find.byType(PregoGroupedRow));
+        final double idleHeight = tester.getSize(row).height;
+
+        await tester.tap(find.text("Check for updates"));
+        await tester.pumpAndSettle();
+        expect(find.text("Checking for updates…"), findsOneWidget);
+        expect(tester.getSize(row).height, idleHeight);
+
+        check.complete(false);
+        await tester.pumpAndSettle();
+        expect(find.text("Check now"), findsOneWidget);
+        expect(tester.getSize(row).height, idleHeight);
+
+        await tester.pump(DesktopUpdateCubit.checkResultDuration);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(row).height, idleHeight);
+      },
+    );
+  }
+
   testWidgets("an idle Velopack install shows Check for updates alone, at the height a status needs", (
     tester,
   ) async {

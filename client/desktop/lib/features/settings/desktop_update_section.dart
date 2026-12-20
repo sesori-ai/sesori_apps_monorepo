@@ -1,10 +1,12 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/widgets/desktop_restart_locked_reason.dart";
@@ -92,6 +94,27 @@ class const _AutomaticUpdateRows({required final DesktopUpdateReady? ready}) ext
   }
 }
 
+/// Fits the title, one status line and the failed state's Check now hit area
+/// at the current text size. Check for updates keeps this height in every
+/// state, centering its title alone when idle, and Restart to update shares it,
+/// so neither a check nor an arriving update moves the row.
+double? _updateRowMinHeight({required BuildContext context}) {
+  final textTheme = context.prego.textTheme;
+  final scaler = MediaQuery.textScalerOf(context);
+  return switch ((textTheme.textMd.regular, textTheme.textXs.regular)) {
+    (
+      TextStyle(fontSize: final titleSize?, height: final titleHeight?),
+      TextStyle(fontSize: final subtitleSize?, height: final subtitleHeight?),
+    ) =>
+      2 * PregoSpacing.md +
+          math.max(
+            scaler.scale(titleSize) * titleHeight + scaler.scale(subtitleSize) * subtitleHeight,
+            PregoTappable.minHitSize,
+          ),
+    _ => null,
+  };
+}
+
 class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -112,8 +135,9 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
       iconDot: null,
       icon: TablerRegular.cloud_download,
       title: Text(loc.desktopUpdatesCheck),
-      // The subtitle slot stays even when empty, so the row keeps its height
-      // and a status line grows in instead of jumping.
+      minHeight: _updateRowMinHeight(context: context),
+      // The subtitle slot stays even when empty, so a status line grows in
+      // under the title instead of swapping the row's layout.
       subtitle: PregoAnimatedSize(
         duration: duration,
         curve: Curves.easeOut,
@@ -190,6 +214,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
         iconDot: null,
         icon: TablerRegular.rotate_clockwise,
         title: Text(loc.desktopUpdatesRestart),
+        minHeight: _updateRowMinHeight(context: context),
         subtitle: Text(loc.desktopUpdatesRestartDescription(version)),
         onTap: lockedReason == null
             ? () => unawaited(context.read<BridgeControlCubit>().restartToUpdate())
