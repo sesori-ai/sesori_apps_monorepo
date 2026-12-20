@@ -604,6 +604,7 @@ class Orchestrator({
       platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
       runner: const StreamingProcessRunner(),
       clock: clock,
+      waitTimeout: ShellCommandApi.waitOnTimer,
       tools: _processRunner,
       environment: Platform.environment,
     );
