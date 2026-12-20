@@ -6597,6 +6597,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get omnioVoiceConnectFailed => 'Couldn\'t connect to Omnio.';
 
   @override
+  String get omnioVoiceStopUnconfirmed => 'Conversation ended. Omnio didn\'t confirm the stop.';
+
+  @override
   String get omnioVoiceConnectionLost => 'The connection to Omnio dropped.';
 
   @override

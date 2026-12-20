@@ -214,6 +214,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i903.MasterKeyStore>(
       () => registerModule.masterKeyStore(scope: gh<_i903.PersistenceScope>()),
     );
+    gh.lazySingleton<_i948.OmnioTransport>(
+      () => _i225.FlutterWebRtcOmnioTransport(httpClient: gh<_i519.Client>()),
+    );
     gh.lazySingleton<_i948.InstalledAppBuildSource>(
       () => _i186.PackageInfoInstalledAppBuildSource(
         packageInfoClient: gh<_i1024.PackageInfoClient>(),
@@ -351,12 +354,6 @@ extension GetItInjectableX on _i174.GetIt {
         remoteConfig: gh<_i627.FirebaseRemoteConfig>(),
       ),
       registerFor: {_firebaseEnabled},
-    );
-    gh.lazySingleton<_i948.OmnioTransport>(
-      () => _i225.FlutterWebRtcOmnioTransport(
-        httpClient: gh<_i519.Client>(),
-        voiceCapture: gh<_i948.VoiceCapture>(),
-      ),
     );
     gh.lazySingleton<_i948.FounderCallConfigSource>(
       () => _i680.FirebaseFounderCallConfigSource(

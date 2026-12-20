@@ -144,6 +144,7 @@ import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/ser
 import 'package:sesori_dart_core/src/platform/lifecycle_source.dart' as _i904;
 import 'package:sesori_dart_core/src/platform/local_notification_client.dart'
     as _i1037;
+import 'package:sesori_dart_core/src/platform/omnio_transport.dart' as _i469;
 import 'package:sesori_dart_core/src/platform/push_messaging_source.dart'
     as _i330;
 import 'package:sesori_dart_core/src/platform/route_dispatcher.dart' as _i951;
@@ -903,18 +904,21 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i7.SessionRepository(api: gh<_i603.SessionApi>()),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i184.OmnioRepository>(
-      () => _i184.OmnioRepository(
-        api: gh<_i99.OmnioApi>(),
-        sessionApi: gh<_i603.SessionApi>(),
-        persister: gh<_i903.PersisterRepository>(),
-      ),
-    );
     gh.lazySingleton<_i773.HostUpdateRepository>(
       () => _i773.HostUpdateRepository(api: gh<_i848.HostUpdateApi>()),
     );
     gh.lazySingleton<_i108.SesoriRepository>(
       () => _i108.SesoriRepository(api: gh<_i581.SesoriApi>()),
+    );
+    gh.lazySingleton<_i184.OmnioRepository>(
+      () => _i184.OmnioRepository(
+        api: gh<_i99.OmnioApi>(),
+        sessionApi: gh<_i603.SessionApi>(),
+        persister: gh<_i903.PersisterRepository>(),
+        transport: gh<_i469.OmnioTransport>(),
+        voiceCapture: gh<_i359.VoiceCapture>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
     );
     gh.lazySingleton<_i699.RegisteredBridgesService>(
       () => _i699.RegisteredBridgesService(

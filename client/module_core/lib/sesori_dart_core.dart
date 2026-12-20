@@ -86,6 +86,7 @@ export "src/capabilities/voice/omnio_api.dart";
 export "src/capabilities/voice/omnio_primer.dart";
 export "src/capabilities/voice/omnio_protocol.dart";
 export "src/capabilities/voice/omnio_repository.dart";
+export "src/capabilities/voice/omnio_session.dart";
 export "src/capabilities/voice/voice_api.dart";
 export "src/consumers/analytics/sesori_chat_funnel_listener.dart";
 export "src/consumers/analytics/session_activity_analytics_listener.dart";

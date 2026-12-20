@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:convert";
 
 import "package:bloc/bloc.dart";
 import "package:meta/meta.dart";
@@ -7,8 +6,8 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/voice/omnio_protocol.dart";
 import "../../capabilities/voice/omnio_repository.dart";
+import "../../capabilities/voice/omnio_session.dart";
 import "../../logging/logging.dart";
-import "../../platform/omnio_transport.dart";
 import "omnio_voice_state.dart";
 
 /// What every tool call gets until the tools are built.
@@ -23,8 +22,6 @@ const Duration _defaultStopTimeout = Duration(seconds: 3);
 /// interaction, joins it over WebRTC and shows what Omnio says.
 class OmnioVoiceCubit({
   required final OmnioRepository _repository,
-  required final OmnioTransport _transport,
-  required final FailureReporter _failureReporter,
   required final String _sessionId,
   @visibleForTesting final Duration _stopTimeout = _defaultStopTimeout,
 }) extends Cubit<OmnioVoiceState> {
@@ -34,8 +31,8 @@ class OmnioVoiceCubit({
   Duration? _interactionCreated;
   Duration? _ready;
 
-  OmnioConnection? _connection;
-  StreamSubscription<String>? _messages;
+  OmnioSession? _session;
+  StreamSubscription<OmnioServerMessage>? _messages;
   Timer? _stopTimer;
 
   /// The fatal error Omnio reported, which explains a connection that closes
@@ -95,25 +92,21 @@ class OmnioVoiceCubit({
     _interactionCreated = _clock.elapsed;
     if (isClosed) return;
 
-    final OmnioConnection connection;
+    final OmnioSession session;
     try {
-      connection = await _transport.connect(
-        webrtcUrl: Uri.parse(interaction.webrtcUrl),
-        iceServers: interaction.iceServers,
-        tempApiKey: interaction.tempApiKey,
-      );
+      session = await _repository.connect(interaction: interaction);
     } on Object catch (error, stackTrace) {
       loge("Omnio voice: connecting to interaction ${interaction.interactionId} failed", error, stackTrace);
       _finish(endReason: const OmnioVoiceConnectFailed());
       return;
     }
     if (isClosed) {
-      unawaited(connection.close());
+      unawaited(session.close());
       return;
     }
-    _connection = connection;
-    _messages = connection.messages.listen(
-      (text) => _onMessage(text: text),
+    _session = session;
+    _messages = session.messages.listen(
+      (message) => _onMessage(message: message),
       onError: (Object error, StackTrace stackTrace) {
         logw("Omnio voice: the data channel failed", error, stackTrace);
       },
@@ -124,20 +117,13 @@ class OmnioVoiceCubit({
   /// Asks Omnio to end the interaction. The session ends on Omnio's
   /// `interaction_ended`, or after a short wait without it.
   void stop() {
-    final connection = _connection;
-    if (state is! OmnioVoiceLive || connection == null || _stopTimer != null) return;
-    _send(connection: connection, message: const OmnioClientMessage.stop());
-    _stopTimer = Timer(_stopTimeout, () => _finish(endReason: const OmnioVoiceConnectionLost()));
+    final session = _session;
+    if (state is! OmnioVoiceLive || session == null || _stopTimer != null) return;
+    session.send(message: const OmnioClientMessage.stop());
+    _stopTimer = Timer(_stopTimeout, () => _finish(endReason: const OmnioVoiceStopUnconfirmed()));
   }
 
-  void _onMessage({required String text}) {
-    final OmnioServerMessage message;
-    try {
-      message = OmnioServerMessage.parse(text: text);
-    } on FormatException catch (error, stackTrace) {
-      _report(error: error, stackTrace: stackTrace, identifier: "omnio_message_malformed", detail: null);
-      return;
-    }
+  void _onMessage({required OmnioServerMessage message}) {
     switch (message) {
       case OmnioInteractionReady(:final interactionId):
         _ready = _clock.elapsed;
@@ -169,23 +155,12 @@ class OmnioVoiceCubit({
         _showCaption(caption: text.isEmpty ? null : text);
       case OmnioToolCall(:final callId, :final name):
         logi("Omnio voice: answering tool call $name as not available");
-        final connection = _connection;
-        if (connection != null) {
-          _send(
-            connection: connection,
-            message: OmnioClientMessage.toolError(callId: callId, error: _toolNotAvailable),
-          );
-        }
+        _session?.send(
+          message: OmnioClientMessage.toolError(callId: callId, error: _toolNotAvailable),
+        );
       case OmnioIceRestart(:final reason):
         // Phase 1 does not restart ICE; the interaction ends if the path breaks.
         logw("Omnio voice: Omnio asked for an ICE restart ($reason)");
-      case OmnioUnknownMessage(:final $type):
-        _report(
-          error: FormatException("Unknown Omnio message type: ${$type}"),
-          stackTrace: StackTrace.current,
-          identifier: "omnio_message_unknown",
-          detail: $type,
-        );
       // Text of an output the caption no longer shows, a cancel whose heard
       // text follows, and what only a later step or a transcript view uses.
       case OmnioAgentOutputText() ||
@@ -201,7 +176,9 @@ class OmnioVoiceCubit({
           OmnioToolStart() ||
           OmnioToolPending() ||
           OmnioToolCancel() ||
-          OmnioToolOutcome():
+          OmnioToolOutcome() ||
+          // The session reports and drops these.
+          OmnioUnknownMessage():
         break;
     }
   }
@@ -215,14 +192,6 @@ class OmnioVoiceCubit({
     _finish(
       endReason: error == null ? const OmnioVoiceConnectionLost() : OmnioVoiceServerError(errorType: error.errorType),
     );
-  }
-
-  void _send({required OmnioConnection connection, required OmnioClientMessage message}) {
-    try {
-      connection.send(message: jsonEncode(message.toJson()));
-    } on Object catch (error, stackTrace) {
-      logw("Omnio voice: sending ${message.runtimeType} failed", error, stackTrace);
-    }
   }
 
   /// Ends the session once: closes the connection, logs the metrics and shows
@@ -246,42 +215,19 @@ class OmnioVoiceCubit({
 
   Future<void> _release() async {
     _stopTimer?.cancel();
-    final connection = _connection;
-    _connection = null;
+    _stopTimer = null;
+    final session = _session;
+    _session = null;
     await _messages?.cancel();
     _messages = null;
-    await connection?.close();
-  }
-
-  void _report({
-    required Object error,
-    required StackTrace stackTrace,
-    required String identifier,
-    required String? detail,
-  }) {
-    loge("Omnio voice: unusable Omnio message", error, stackTrace);
-    unawaited(
-      _failureReporter
-          .recordFailure(
-            error: error,
-            stackTrace: stackTrace,
-            uniqueIdentifier: identifier,
-            fatal: false,
-            reason: "Unusable Omnio message",
-            information: [?detail],
-          )
-          .catchError((Object error, StackTrace stackTrace) {
-            logw("Failed to record an unusable Omnio message", error, stackTrace);
-          }),
-    );
+    await session?.close();
   }
 
   /// Closing mid-conversation, as when the sheet closes, ends the interaction
   /// too.
   @override
   Future<void> close() async {
-    final connection = _connection;
-    if (connection != null) _send(connection: connection, message: const OmnioClientMessage.stop());
+    _session?.send(message: const OmnioClientMessage.stop());
     await _release();
     await super.close();
   }

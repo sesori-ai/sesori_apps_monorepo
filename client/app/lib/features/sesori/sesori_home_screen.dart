@@ -819,8 +819,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                       context: context,
                       createCubit: () => OmnioVoiceCubit(
                         repository: getIt<OmnioRepository>(),
-                        transport: getIt<OmnioTransport>(),
-                        failureReporter: getIt<FailureReporter>(),
                         sessionId: orchestrator.sessionId,
                       ),
                     ),

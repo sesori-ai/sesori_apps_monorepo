@@ -8,21 +8,28 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../api/session_api.dart";
 import "../../foundation/persistence/persistence_keys.dart";
 import "../../logging/logging.dart";
+import "../../platform/omnio_transport.dart";
+import "../../platform/voice_capture.dart";
 import "omnio_api.dart";
 import "omnio_primer.dart";
+import "omnio_session.dart";
 
 /// How many transcript messages the primer is chosen from. Tool-only turns
 /// carry no text, so this reads more than the primer keeps.
 const int _primerSourceMessages = 20;
 
 /// The Omnio voice test's data: whether the account may use it, the local
-/// developer switch, the chat primer and the interaction the auth server
-/// creates.
+/// developer switch, the chat primer, the interaction the auth server creates
+/// and the connection to it. Only the phone resolves it: the desktop app
+/// registers no [OmnioTransport].
 @lazySingleton
 class OmnioRepository({
   required final OmnioApi _api,
   required final SessionApi _sessionApi,
   required final PersisterRepository _persister,
+  required final OmnioTransport _transport,
+  required final VoiceCapture _voiceCapture,
+  required final FailureReporter _failureReporter,
 }) {
   final StreamController<bool> _switchChanges = StreamController<bool>.broadcast();
 
@@ -76,5 +83,16 @@ class OmnioRepository({
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
+  }
+
+  /// Joins [interaction]. Its temporary key admits one connection, so a
+  /// retry needs a new interaction. Throws when the connection fails.
+  Future<OmnioSession> connect({required OmnioInteractionResponse interaction}) async {
+    final connection = await _transport.connect(
+      webrtcUrl: Uri.parse(interaction.webrtcUrl),
+      iceServers: interaction.iceServers,
+      tempApiKey: interaction.tempApiKey,
+    );
+    return OmnioSession(connection: connection, failureReporter: _failureReporter, voiceCapture: _voiceCapture);
   }
 }

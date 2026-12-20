@@ -31,10 +31,7 @@ final AppleAudioConfiguration _voiceChatAudio = AppleAudioConfiguration(
 /// speech on the remote audio track, which the platform plays on its own, and
 /// WebRTC cancels its echo from the microphone.
 @LazySingleton(as: OmnioTransport)
-class FlutterWebRtcOmnioTransport({
-  required final http.Client _httpClient,
-  required final VoiceCapture _voiceCapture,
-}) implements OmnioTransport {
+class FlutterWebRtcOmnioTransport({required final http.Client _httpClient}) implements OmnioTransport {
   @override
   Future<OmnioConnection> connect({
     required Uri webrtcUrl,
@@ -54,7 +51,7 @@ class FlutterWebRtcOmnioTransport({
       // Soniox accepts only relay candidates of its own TURN servers.
       "iceTransportPolicy": "relay",
     });
-    final connection = _WebRtcOmnioConnection(peer: peer, onClosed: _restoreAudio);
+    final connection = _WebRtcOmnioConnection(peer: peer);
     try {
       final microphone = await navigator.mediaDevices.getUserMedia({"audio": true, "video": false});
       connection.microphone = microphone;
@@ -95,21 +92,9 @@ class FlutterWebRtcOmnioTransport({
     };
     return complete.future.timeout(_iceGatheringTimeout);
   }
-
-  /// Hands the audio session back to dictation's recorder setup.
-  Future<void> _restoreAudio() async {
-    try {
-      await _voiceCapture.prewarm();
-    } on Object catch (error, stackTrace) {
-      logw("Omnio voice: restoring the dictation audio session failed", error, stackTrace);
-    }
-  }
 }
 
-class _WebRtcOmnioConnection({
-  required final RTCPeerConnection _peer,
-  required final Future<void> Function() _onClosed,
-}) implements OmnioConnection {
+class _WebRtcOmnioConnection({required final RTCPeerConnection _peer}) implements OmnioConnection {
   final StreamController<String> _messages = StreamController<String>();
   MediaStream? microphone;
   RTCDataChannel? _channel;
@@ -170,6 +155,5 @@ class _WebRtcOmnioConnection({
       logw("Omnio voice: closing the peer connection failed", error, stackTrace);
     }
     await _messages.close();
-    await _onClosed();
   }
 }

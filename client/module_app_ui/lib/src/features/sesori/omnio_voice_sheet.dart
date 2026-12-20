@@ -116,6 +116,7 @@ class const _Ended({
       OmnioVoiceServerError(:final errorType) => loc.omnioVoiceEndedError(errorType),
       OmnioVoiceCreateFailed() => loc.omnioVoiceCreateFailed,
       OmnioVoiceConnectFailed() => loc.omnioVoiceConnectFailed,
+      OmnioVoiceStopUnconfirmed() => loc.omnioVoiceStopUnconfirmed,
       OmnioVoiceConnectionLost() => loc.omnioVoiceConnectionLost,
     };
     String timing(Duration? duration) =>

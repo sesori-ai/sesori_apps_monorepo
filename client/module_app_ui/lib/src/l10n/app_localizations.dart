@@ -11116,6 +11116,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t connect to Omnio.'**
   String get omnioVoiceConnectFailed;
 
+  /// Omnio voice sheet when the user stopped but Omnio never confirmed, so the app closed the connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation ended. Omnio didn\'t confirm the stop.'**
+  String get omnioVoiceStopUnconfirmed;
+
   /// Omnio voice sheet when the connection closed without Omnio saying why.
   ///
   /// In en, this message translates to:

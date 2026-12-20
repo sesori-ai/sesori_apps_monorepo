@@ -49,5 +49,8 @@ final class const OmnioVoiceCreateFailed() extends OmnioVoiceEndReason;
 /// The peer connection could not be set up.
 final class const OmnioVoiceConnectFailed() extends OmnioVoiceEndReason;
 
+/// Omnio did not confirm a stop in time, so the app closed the connection.
+final class const OmnioVoiceStopUnconfirmed() extends OmnioVoiceEndReason;
+
 /// The connection closed without Omnio saying why.
 final class const OmnioVoiceConnectionLost() extends OmnioVoiceEndReason;

@@ -26,22 +26,7 @@ class _FakeOmnioConnection() implements OmnioConnection {
   void receive(String text) => incoming.add(text);
 }
 
-class _FakeOmnioTransport({required final _FakeOmnioConnection _connection}) implements OmnioTransport {
-  Object? failure;
-  ({Uri webrtcUrl, List<OmnioIceServer> iceServers, String tempApiKey})? connected;
-
-  @override
-  Future<OmnioConnection> connect({
-    required Uri webrtcUrl,
-    required List<OmnioIceServer> iceServers,
-    required String tempApiKey,
-  }) async {
-    final failure = this.failure;
-    if (failure != null) throw failure;
-    connected = (webrtcUrl: webrtcUrl, iceServers: iceServers, tempApiKey: tempApiKey);
-    return _connection;
-  }
-}
+class _MockVoiceCapture() extends Mock implements VoiceCapture;
 
 final _interaction = OmnioInteractionResponse(
   interactionId: "i-1",
@@ -61,16 +46,30 @@ const _primer = [
 void main() {
   late _MockOmnioRepository repository;
   late _FakeOmnioConnection connection;
-  late _FakeOmnioTransport transport;
   late MockFailureReporter failureReporter;
+  late _MockVoiceCapture voiceCapture;
+  late List<OmnioInteractionResponse> connected;
+  Object? connectFailure;
 
-  setUpAll(() => registerFallbackValue(StackTrace.empty));
+  setUpAll(() {
+    registerFallbackValue(StackTrace.empty);
+    registerFallbackValue(_interaction);
+  });
 
   setUp(() {
     repository = _MockOmnioRepository();
     connection = _FakeOmnioConnection();
-    transport = _FakeOmnioTransport(connection: connection);
     failureReporter = MockFailureReporter();
+    voiceCapture = _MockVoiceCapture();
+    when(voiceCapture.prewarm).thenAnswer((_) async {});
+    connected = [];
+    connectFailure = null;
+    when(() => repository.connect(interaction: any(named: "interaction"))).thenAnswer((invocation) async {
+      final failure = connectFailure;
+      if (failure != null) throw failure;
+      connected.add(invocation.namedArguments[#interaction] as OmnioInteractionResponse);
+      return OmnioSession(connection: connection, failureReporter: failureReporter, voiceCapture: voiceCapture);
+    });
     when(() => repository.readPrimer(sessionId: "orchestrator")).thenAnswer((_) async => _primer);
     when(() => repository.createInteraction(primer: any(named: "primer"))).thenAnswer((_) async => _interaction);
     when(
@@ -88,8 +87,6 @@ void main() {
   OmnioVoiceCubit build({Duration stopTimeout = const Duration(seconds: 3)}) {
     final cubit = OmnioVoiceCubit(
       repository: repository,
-      transport: transport,
-      failureReporter: failureReporter,
       sessionId: "orchestrator",
       stopTimeout: stopTimeout,
     );
@@ -119,9 +116,7 @@ void main() {
     await start;
 
     verify(() => repository.createInteraction(primer: _primer)).called(1);
-    expect(transport.connected?.webrtcUrl, Uri.parse(_interaction.webrtcUrl));
-    expect(transport.connected?.iceServers, _interaction.iceServers);
-    expect(transport.connected?.tempApiKey, "temp-key");
+    expect(connected, [_interaction]);
     expect(cubit.state, isA<OmnioVoiceConnecting>());
 
     connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
@@ -261,7 +256,7 @@ void main() {
 
     expect(
       cubit.state,
-      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceConnectionLost>()),
+      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceStopUnconfirmed>()),
     );
     expect(connection.closed, isTrue);
   });
@@ -313,11 +308,11 @@ void main() {
           .having((state) => state.endReason, "endReason", isA<OmnioVoiceCreateFailed>())
           .having((state) => state.metrics.interactionCreated, "interactionCreated", isNull),
     );
-    expect(transport.connected, isNull);
+    expect(connected, isEmpty);
   });
 
   test("a failed peer connection ends the session", () async {
-    transport.failure = StateError("ICE gathering failed");
+    connectFailure = StateError("ICE gathering failed");
     final cubit = build();
 
     await cubit.start();
@@ -329,22 +324,48 @@ void main() {
   });
 
   test("a retry creates a new interaction rather than reusing the single-use key", () async {
-    transport.failure = StateError("Omnio refused the WebRTC offer with 503");
+    connectFailure = StateError("Omnio refused the WebRTC offer with 503");
     final cubit = build();
     await cubit.start();
     expect(cubit.state, isA<OmnioVoiceEnded>());
 
-    transport.failure = null;
+    connectFailure = null;
     when(
       () => repository.createInteraction(primer: any(named: "primer")),
     ).thenAnswer((_) async => _interaction.copyWith(interactionId: "i-2", tempApiKey: "fresh-key"));
     await cubit.retry();
 
     verify(() => repository.createInteraction(primer: _primer)).called(2);
-    expect(transport.connected?.tempApiKey, "fresh-key");
+    expect(connected.single.tempApiKey, "fresh-key");
     connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
     await pumpEventQueue();
     expect(cubit.state, isA<OmnioVoiceLive>());
+  });
+
+  test("stop works again after talking again", () async {
+    final cubit = await startLive();
+    cubit.stop();
+    connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+    await pumpEventQueue();
+    expect(cubit.state, isA<OmnioVoiceEnded>());
+
+    connection = _FakeOmnioConnection();
+    await cubit.retry();
+    connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
+    await pumpEventQueue();
+    cubit.stop();
+
+    expect(connection.sent, [
+      {"type": "stop"},
+    ]);
+  });
+
+  test("closing the session hands the audio back to dictation", () async {
+    final cubit = await startLive();
+
+    await cubit.close();
+
+    verify(voiceCapture.prewarm).called(1);
   });
 
   test("closing mid-conversation stops the interaction and closes the connection", () async {

@@ -11,6 +11,10 @@ class _MockSessionApi() extends Mock implements SessionApi;
 
 class _MockPersisterRepository() extends Mock implements PersisterRepository;
 
+class _MockOmnioTransport() extends Mock implements OmnioTransport;
+
+class _MockVoiceCapture() extends Mock implements VoiceCapture;
+
 void main() {
   late _MockOmnioApi api;
   late _MockSessionApi sessionApi;
@@ -36,7 +40,14 @@ void main() {
     ) async {
       stored = invocation.namedArguments[#value] as bool;
     });
-    repository = OmnioRepository(api: api, sessionApi: sessionApi, persister: persister);
+    repository = OmnioRepository(
+      api: api,
+      sessionApi: sessionApi,
+      persister: persister,
+      transport: _MockOmnioTransport(),
+      voiceCapture: _MockVoiceCapture(),
+      failureReporter: MockFailureReporter(),
+    );
   });
 
   test("access follows the server, and a failed check counts as not allowed", () async {
