@@ -96,7 +96,7 @@ class const HostUpdateRow({
     final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("host_update_setting"),
-      icon: TablerRegular.download,
+      icon: state is HostUpdateUpdated ? TablerRegular.circle_check : TablerRegular.download,
       busy: busy,
       title: Text(loc.settingsHostUpdateTitle),
       subtitle: switch (reserved) {
