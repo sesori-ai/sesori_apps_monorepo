@@ -2383,6 +2383,7 @@ void main() {
     expect(toast.message, isNot(contains("/private")));
     expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     expect(_failedRows(events).single.errorMessage, toast.message);
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-17", text: "prompt");
     expect(errors, [
       isA<PluginAuthenticationRequiredException>()
           .having((error) => error.recovery, "recovery", PluginAuthenticationRecovery.login)
@@ -2463,6 +2464,7 @@ void main() {
     expect(failed.sessionID, "session");
     expect(failed.kind, PluginErrorKind.failure);
     expect(failed.errorMessage, "Pi could not run this turn.");
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-provider-failure", text: "prompt");
   });
 
   test("a prompt whose Pi process exits mid-turn ends in one failed row", () async {
@@ -2494,6 +2496,7 @@ void main() {
     expect(failed.sessionID, "session");
     expect(failed.kind, PluginErrorKind.failure);
     expect(failed.errorMessage, "Pi could not run this turn.");
+    _expectPromptAboveFailedRow(events: events, promptId: "prompt-exit-mid-turn", text: "prompt");
   });
 
   group("a Pi run that already showed its failure", () {
@@ -2661,6 +2664,70 @@ void main() {
         );
       });
     }
+  });
+
+  test("a rejected follow-up keeps its own id when an identical one is still unechoed", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(processes: [process]);
+    addTearDown(fixture.dispose);
+    final service = fixture.service();
+    final events = <BridgeSseEvent>[];
+    service.events.listen(events.add);
+    Map<String, Object?> userEnd({required String text, required int timestamp}) => {
+      "type": "message_end",
+      "message": {
+        "role": "user",
+        "content": [
+          {"type": "text", "text": text},
+        ],
+        "timestamp": timestamp,
+      },
+    };
+
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "prompt-start",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "start")],
+      userVisibleText: "start",
+      variant: null,
+      model: null,
+    );
+    await _answerEntries(process);
+    final start = await waitForCommand(process: process, type: "prompt");
+    process.emit(frame: {"type": "agent_start"});
+    process.emit(frame: userEnd(text: "start", timestamp: 1));
+    process.emitResponse(id: start.requestId, command: "prompt");
+    for (final promptId in const ["prompt-again-1", "prompt-again-2"]) {
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: promptId,
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "again")],
+        userVisibleText: "again",
+        variant: null,
+        model: null,
+      );
+    }
+    final first = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+    process.emitResponse(id: first.requestId, command: "prompt");
+    final second = await _waitForNthCommand(process: process, type: "prompt", count: 3);
+    process.emitFailure(id: second.requestId, command: "prompt", error: "rejected");
+    await _waitForEvent<BridgeSseSessionError>(events: events);
+    process.emit(frame: userEnd(text: "again", timestamp: 2));
+    process.emit(frame: {"type": "agent_settled"});
+    await _waitForIdle(service: service, sessionId: "session");
+
+    final infos = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).toList();
+    final againRows = [
+      for (final info in infos)
+        if (info case PluginMessageUser(:final id) when _userText(events: events, messageId: id) == "again") info,
+    ];
+    expect(againRows.map((info) => info.promptId), unorderedEquals(["prompt-again-1", "prompt-again-2"]));
+    final rejected = infos.indexWhere(
+      (info) => info is PluginMessageUser && info.promptId == "prompt-again-2",
+    );
+    expect(rejected, lessThan(infos.indexWhere((info) => info is PluginMessageError)));
   });
 
   test("command exit before response or dialog fails acceptance", () async {
@@ -4065,6 +4132,38 @@ final class _BufferingStdout() implements Stdout {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+String? _userText({required List<BridgeSseEvent> events, required String messageId}) => events
+    .whereType<BridgeSseMessagePartUpdated>()
+    .map((event) => event.part)
+    .whereType<PluginMessagePartText>()
+    .where((part) => part.messageID == messageId)
+    .map((part) => part.text)
+    .lastOrNull;
+
+/// The failed turn's prompt stays in the chat, once, right above its row.
+void _expectPromptAboveFailedRow({
+  required List<BridgeSseEvent> events,
+  required String promptId,
+  required String text,
+}) {
+  final infos = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).toList();
+  final prompts = [
+    for (final (index, info) in infos.indexed)
+      if (info case PluginMessageUser(promptId: final id) when id == promptId) index,
+  ];
+  expect(prompts, hasLength(1));
+  final failedIndex = infos.indexWhere((info) => info is PluginMessageError);
+  expect(prompts.single, lessThan(failedIndex));
+  final userId = infos[prompts.single].id;
+  final texts = events
+      .whereType<BridgeSseMessagePartUpdated>()
+      .map((event) => event.part)
+      .whereType<PluginMessagePartText>()
+      .where((part) => part.messageID == userId)
+      .map((part) => part.text);
+  expect(texts, [text]);
 }
 
 Iterable<PluginMessageError> _failedRows(List<BridgeSseEvent> events) =>

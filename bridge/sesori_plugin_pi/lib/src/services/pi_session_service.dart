@@ -1103,7 +1103,8 @@ final class PiSessionService({
       );
     }
     if (failed && turn is _PiCompactionTurn) _clearCompaction(sessionId: sessionId);
-    _settleTurnPresentation(sessionId: sessionId, turn: turn, failed: failed);
+    final showsFailedRow = failed && failure != null && _showsFailedRow(turn);
+    _settleTurnPresentation(sessionId: sessionId, turn: turn, failed: failed, keepPrompt: showsFailedRow);
     if (identical(state.active, turn)) state.active = null;
     state
       ..inFlight.remove(turn)
@@ -1113,7 +1114,7 @@ final class PiSessionService({
     }
     // The turns of one agent run share its one failed row.
     final sharesRunOutcome = endsRun && turn.agentStarted;
-    if (failed && failure != null && _showsFailedRow(turn) && !(sharesRunOutcome && state.runFailureShown)) {
+    if (failure != null && showsFailedRow && !(sharesRunOutcome && state.runFailureShown)) {
       if (sharesRunOutcome) state.runFailureShown = true;
       _emit(
         _dispatcher.turnFailed(
@@ -1180,6 +1181,10 @@ final class PiSessionService({
     required String sessionId,
     required _PiTurn turn,
     required bool failed,
+
+    /// Whether the prompt stays in the chat, above the failed row of a turn
+    /// that ended without a response, even if Pi never received it.
+    required bool keepPrompt,
   }) {
     if (turn.userMessageEmitted) return;
     if (turn case _PiSlashCommandTurn(accepted: true) when failed || !turn.agentStarted) {
@@ -1187,7 +1192,7 @@ final class PiSessionService({
       _emit(BridgeSsePromptSettled(sessionID: sessionId, promptID: turn.promptId));
       return;
     }
-    if (!failed && turn.promptDispatched) {
+    if ((!failed && turn.promptDispatched) || keepPrompt) {
       _emitMissingUserMessage(sessionId: sessionId, turn: turn);
     } else {
       _dispatcher.cancelPrompt(sessionId: sessionId, promptId: turn.promptId);
@@ -1196,18 +1201,17 @@ final class PiSessionService({
 
   void _emitMissingUserMessage({required String sessionId, required _PiTurn turn}) {
     final now = _clock.now();
-    final message = PiAgentMessageDto.user(
-      content: [
-        if (turn.payload.message.isNotEmpty) PiContentDto.text(text: turn.payload.message),
-        ...turn.payload.images.map(PiContentDto.fromJson),
-      ],
-      timestamp: now.millisecondsSinceEpoch,
-    );
-    // Synthesized locally, so there is no Pi frame to keep as raw.
-    final mappedEvents = _dispatcher.map(
+    final mappedEvents = _dispatcher.mapUnechoedPrompt(
       sessionId: sessionId,
-      event: PiMessageEndEvent(message: message, raw: const {}),
-      now: now,
+      promptId: turn.promptId,
+      userVisibleText: turn.userVisibleText,
+      message: PiUserMessageDto(
+        content: [
+          if (turn.payload.message.isNotEmpty) PiContentDto.text(text: turn.payload.message),
+          ...turn.payload.images.map(PiContentDto.fromJson),
+        ],
+        timestamp: now.millisecondsSinceEpoch,
+      ),
     );
     mappedEvents.forEach(_emit);
     turn.userMessageEmitted = mappedEvents
@@ -1271,7 +1275,7 @@ final class PiSessionService({
       ..inFlight.clear()
       ..queue.clear();
     for (final turn in cancelled) {
-      _settleTurnPresentation(sessionId: sessionId, turn: turn, failed: true);
+      _settleTurnPresentation(sessionId: sessionId, turn: turn, failed: true, keepPrompt: false);
       if (turn is _PiCommandTurn && !turn.acceptance.isCompleted) {
         turn.acceptance.completeError(PiTurnCancelledException(sessionId: sessionId), StackTrace.current);
       }
