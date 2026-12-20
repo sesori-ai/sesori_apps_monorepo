@@ -80,13 +80,35 @@ class const HostUpdateRow({
       ),
       HostUpdateUpdated(:final version) => (loc.settingsHostRestartUpdated(version), null, false, null),
     };
+    // Through a restart the row holds the height of its tallest line, so a
+    // line that wraps at large text never moves the rows below.
+    final reserved = switch (state) {
+      HostUpdateRestarting(:final version) || HostUpdateUpdated(:final version) => [
+        loc.settingsHostRestartStopping,
+        loc.settingsHostRestartStarting(version),
+        loc.settingsHostRestartReconnecting,
+        loc.connectionRestartSlowTitle,
+        loc.settingsHostRestartUpdated(version),
+      ],
+      HostUpdateHidden() || HostUpdateBridgeTooOld() || HostUpdateLoadFailed() || HostUpdateShown() => const <String>[],
+    };
+    final subtitleText = Text(subtitle, key: const Key("host_update_subtitle"));
     final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("host_update_setting"),
       icon: TablerRegular.download,
       busy: busy,
       title: Text(loc.settingsHostUpdateTitle),
-      subtitle: Text(subtitle, key: const Key("host_update_subtitle")),
+      subtitle: switch (reserved) {
+        [] => subtitleText,
+        _ => Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            for (final line in reserved) Visibility.maintain(visible: false, child: Text(line)),
+            subtitleText,
+          ],
+        ),
+      },
       // A failure's detail is worth copying; the tap still checks again.
       selectableText: switch (state) {
         HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
