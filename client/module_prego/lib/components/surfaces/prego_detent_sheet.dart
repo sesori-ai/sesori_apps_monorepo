@@ -290,7 +290,8 @@ class _PregoDetentSheetState() extends State<_PregoDetentSheet> with SingleTicke
       return;
     }
     final settling = _Settling(detent: detent);
-    _motion = settling;
+    // Rebuilt now, so a screen reader is offered the opposite action at once.
+    setState(() => _motion = settling);
     final target = _SheetGeometry.of(context).heightOf(detent);
     _height.animateWith(SpringSimulation(_spring, _height.value, target, velocity)).then((_) {
       // A drag or a retarget that took over the spring owns the height now.
@@ -305,8 +306,6 @@ class _PregoDetentSheetState() extends State<_PregoDetentSheet> with SingleTicke
     _height.stop();
     _height.value = _heightIn(_SheetGeometry.of(context));
     _settleTo(detent: detent, velocity: 0);
-    // Offer the opposite action right away, not only once the spring rests.
-    setState(() {});
   }
 
   /// The scrim's opacity at [height] when fully presented: none when closed,
