@@ -152,14 +152,82 @@ client's update steps shown wherever a feature needs a newer bridge.
     state.
   - The phone reports `desktop_restart_requested` with its timing once the bridge
     accepts the request.
+- A client can check for, and install, the connected computer's update. Every bridge
+  answers `GET /host-update` with its status and `POST /host-update/check`, which starts
+  a check or joins the one running, with a bodiless 202. The status reaches clients
+  only through that `GET` (on connect) and the `hostUpdate.changed` event, never from
+  the POST, and the bridge emits `checking` as a check starts. No version, URL, path,
+  track or `--force` crosses from the client.
+  - The Bridge settings section's first row slot shows the **Updates** row whenever the
+    Desktop restart row is hidden. The row is absent for the Desktop surface's own local
+    bridge, which keeps Desktop's own rows. It keeps its state, dimmed, while reconnecting
+    or offline, and resets when the client changes computer or disconnects. It changes
+    height with an animation, except under reduced motion. Every state has a tap:
+
+    | State | Subtitle | Tap |
+    |---|---|---|
+    | idle | "Check for updates" | starts a check |
+    | checking, or the POST in flight | "Checking and installing…" with a spinner | toast "Already checking for updates" |
+    | up to date | "Up to date" | checks again |
+    | installed | "Sesori Bridge {version} installed · Restart the bridge on that computer to finish" | opens the restart-only sheet |
+    | installed, restartable (Linux systemd) | "Sesori Bridge {version} installed · Restart to update" | opens the restart confirmation |
+    | system managed (Desktop DEB/RPM) | "Updates come through the system's software updates" | checks again |
+    | needs action on the computer (Desktop on a Mac that needs a password) | "Installing this update needs a password on that Mac. Choose Check for updates in Sesori there." | checks again |
+    | can't update (development build, not installed by the installer, npm package) | one sentence per reason | opens the manual update sheet |
+    | failed | "Couldn't update: {detail}", with the detail selectable | checks again |
+    | the status `GET` failed | "Couldn't load the update status. Tap to try again." | reloads the status |
+    | bridge too old (`GET /host-update` answers 404) | "Update the bridge to check from here" | opens the manual update sheet |
+    | an unknown status or reason | "Couldn't read the update status", reported once per kind | opens the manual update sheet |
+    | any state while offline | dimmed | toast "That computer is offline" |
+
+    A POST that fails shows "Couldn't reach that computer. Try again." and keeps the
+    state. A newer status always replaces a stale `GET` answer.
+  - The restart-only sheet ("Restart Sesori Bridge") names the installed version and
+    the computer, says sessions running there stop on restart, and shows the terminal
+    step (Ctrl+C, then a copyable `sesori-bridge`) and the service step, with **Done**.
+    It never offers `sesori-bridge update`, which would apply the same release again.
+  - On a command-line bridge, a check is the background cycle run on request. It
+    resolves releases fresh instead of from the 10-minute cache, shares a cycle already
+    running (a cached cycle finishes first, then a fresh one runs unless it installed
+    something), and ignores the `SESORI_NO_UPDATE` and CI suppressors, but never the
+    managed-install gate. A pending install, from the background cycle, a client check
+    or a terminal `sesori-bridge update` (read from the attempt record, or held in memory
+    when that record couldn't be written), answers `installed` without running anything,
+    so nothing re-applies over it. A background install reaches clients as `installed`
+    too. Outcomes map one to one: no newer release is up to date; lock contention,
+    a transient failure, shutdown mid-cycle and a real failure are each `failed` with
+    their reason. An outcome lasts until the next check or a bridge restart.
+  - Startup reconciliation runs on the managed, unsupervised install even under
+    `SESORI_NO_UPDATE` or CI, since a client check can install there. The periodic
+    cycle keeps its own gate.
+  - Under Sesori Desktop the check runs Desktop's own check (see
+    `desktop-bridge-supervision.md`). A ready update then shows the Desktop restart row
+    instead of the Updates row.
+  - Linux systemd restart: a command-line bridge whose environment has `INVOCATION_ID` or
+    `NOTIFY_SOCKET` reads its unit from the unified cgroup line, which must end in that
+    `.service`, and runs one `systemctl [--user] show`. It reports `installed` as
+    restartable only when all of these hold: `MainPID` is the bridge itself,
+    `RemainAfterExit=no`, exit status 0 is not in `RestartPreventExitStatus`, and
+    `Restart=` is `always` or `on-success`. Every other known value answers no; an
+    unknown `Restart=` or `RemainAfterExit=` value is logged as an error and answers no;
+    a scope, a sub-cgroup, a missing unit or a failing `systemctl` (logged with its
+    exit code and stderr) answers no. A supervised bridge never qualifies.
+    - The restartable row's sheet says systemd starts the bridge again on the new
+      version, with **Restart now** and **Cancel**. **Restart now** sends
+      `POST /host-update/restart`, which answers 202 and exits the bridge with code 0
+      a second later, so the 202 leaves first. A bridge that can't restart answers 409
+      (or an older one 404) and the client shows "This bridge can't restart from here
+      any more. Restart it on that computer."; any other failure shows "Couldn't
+      restart the bridge. Try again."
+    - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. Distribution work is expensive and is not a per-run heartbeat. |
-| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. Desktop remote restart: automated bridge coverage of the idle clock (start at request, reset on activity, fresh start at zero, cancel), a version change or clearing while pending, the fired timer returning to ready, and 409/503 mapping; automated client coverage of the hiding rules, the row kept while reconnecting, row and sheet states with the live running count, the gear dot, the error toast and the analytics event. |
-| L3 Release | Release gates, artifacts, managed startup and automatic macOS signing. Packaged/external. Desktop remote restart: client end to end on the release-target iOS simulator against a source bridge supervised by a fake Desktop control peer: the ready row and gear dot, the sheet's running count, scheduling then cancelling, and Restart now reaching Desktop as `restart_to_update`. |
+| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. Desktop remote restart: automated bridge coverage of the idle clock (start at request, reset on activity, fresh start at zero, cancel), a version change or clearing while pending, the fired timer returning to ready, and 409/503 mapping; automated client coverage of the hiding rules, the row kept while reconnecting, row and sheet states with the live running count, the gear dot, the error toast and the analytics event. Host updates: automated bridge coverage of every cycle outcome's status, the pending install answered without running, joining a running check, fresh resolution, the CI/opt-out override, the reconciliation gate, the Desktop result mapping and its timeout, and the systemd decision for every `Restart=` value, `RemainAfterExit`, `MainPID`, `RestartPreventExitStatus`, a failing `systemctl` and doubtful cgroups, plus the restart route's 202/409; automated client coverage of every row state and tap, the stale-`GET` ordering, the load-failure retry, the restart-only and restartable sheets and their toasts, and reduced-motion sizing. |
+| L3 Release | Release gates, artifacts, managed startup and automatic macOS signing. Packaged/external. Desktop remote restart: client end to end on the release-target iOS simulator against a source bridge supervised by a fake Desktop control peer: the ready row and gear dot, the sheet's running count, scheduling then cancelling, and Restart now reaching Desktop as `restart_to_update`. Host updates: on the release-target iOS simulator against a sandboxed source bridge, a check from the row reaching up to date or installed, the restart-only sheet, the busy and offline toasts, and an older bridge's manual sheet. |
 | L4 Extended | Interrupted or failed apply reconciled at a later start, including lock-contended and deletion-failed residue retained observably for another retry; rollback; refused checksum mismatch; unavailable release service staying quiet; track switch; periodic cycle applying in place and reporting pending activation; and an alternate bridge host. Packaged or external for the install; headless bridge for policy. |
 | L5 Full | Both installers and the npm bootstrap on every supported platform and architecture, the npm fallback to the tagged release asset, an end-to-end upgrade from a prior release on both tracks, the update command including force, and the documented uninstall contract. Packaged or external. |
 
@@ -186,6 +254,12 @@ after apply. Use a throwaway machine when mutating an install root.
 
 ## Failure Signals
 
+- The Updates row shows no state change after a check, says up to date after a failed or
+  cancelled check, re-applies over a pending install, or ignores a tap.
+- A client check runs on a non-managed or supervised command-line bridge, or a cached answer
+  hides a release published minutes earlier.
+- The restart is offered for a systemd unit that would not start the bridge again, or the
+  bridge exits before its 202 leaves.
 - Store builds starting on every merge, a commit retried automatically after an unsuccessful job
   started a step, more than 3 automatic attempts for a commit whose jobs never started a step, an unrelated batch consuming uploads, or a relevant change
   hidden behind an unrelated tip commit being missed.
