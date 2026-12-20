@@ -26,6 +26,12 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Microphone access is needed for voice-to-text transcription</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>An agent you started is working with files in your Desktop folder. Turn on Full Disk Access in System Settings so agents don't stop here.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>An agent you started is working with files in your Documents folder. Turn on Full Disk Access in System Settings so agents don't stop here.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>An agent you started is working with files in your Downloads folder. Turn on Full Disk Access in System Settings so agents don't stop here.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

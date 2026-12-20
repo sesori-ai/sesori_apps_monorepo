@@ -231,7 +231,6 @@ class const SesoriHomeView({
           ),
           onOpenSettings: onOpenSettings,
           // Access is given on the computer itself; the desktop app asks there.
-          fileAccess: null,
         ),
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChatShell(

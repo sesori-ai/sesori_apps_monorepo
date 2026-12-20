@@ -180,7 +180,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
+      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false, deniedThisRun: false),
     );
     bridgeControl = _MockBridgeControlCubit();
     whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
@@ -459,12 +459,25 @@ void main() {
       initialState: const ComputerSwitcherState(computers: [], targetId: "mac", localId: "mac", waitingCounts: {}),
     );
 
+    /// The first run's Full Disk Access screen, and the picker it stands in front of.
+    final setupScreen = find.byKey(const Key("desktop-file-access-setup"));
+    final grantedScreen = find.byKey(const Key("desktop-file-access-setup-granted"));
+    final picker = find.byType(SesoriFirstRunView);
+
+    /// Full Disk Access as [status], as reported this run.
+    void accessIs({
+      required FileAccessStatus status,
+      required bool dismissed,
+      required bool deniedThisRun,
+      Stream<FileAccessState> changes = const Stream<FileAccessState>.empty(),
+    }) => whenListen(
+      fileAccess,
+      changes,
+      initialState: FileAccessState(status: status, dismissed: dismissed, deniedThisRun: deniedThisRun),
+    );
+
     testWidgets("asks nothing on another computer's first run, and asks again back on this Mac", (tester) async {
-      whenListen(
-        fileAccess,
-        const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
-      );
+      accessIs(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true);
       final switches = StreamController<ComputerSwitcherState>();
       addTearDown(switches.close);
       whenListen(
@@ -477,34 +490,31 @@ void main() {
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
       );
 
-      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+      expect(setupScreen, findsNothing);
+      expect(picker, findsOneWidget);
       expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
 
       switches.add(const ComputerSwitcherState(computers: [], targetId: "mac", localId: "mac", waitingCounts: {}));
       await pumpFrames(tester);
-      expect(find.byKey(const Key("sesori-first-run-file-access")), findsOneWidget);
+      expect(setupScreen, findsOneWidget);
+      expect(picker, findsNothing);
     });
 
     testWidgets("asks nothing while it is not known whether the computer is this Mac", (tester) async {
-      whenListen(
-        fileAccess,
-        const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
-      );
+      accessIs(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true);
       await showFirstRun(
         tester,
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
       );
 
-      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+      expect(setupScreen, findsNothing);
+      expect(picker, findsOneWidget);
     });
 
-    testWidgets("asks for Full Disk Access in the first run's own words, not in the docked card", (tester) async {
-      whenListen(
-        fileAccess,
-        const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
-      );
+    testWidgets("asks for Full Disk Access on its own screen before the picker, not in the docked card", (
+      tester,
+    ) async {
+      accessIs(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true);
       when(fileAccess.openSystemSettings).thenAnswer((_) async {});
       viewThisComputer();
       await showFirstRun(
@@ -512,29 +522,106 @@ void main() {
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
       );
 
-      expect(find.byKey(const Key("sesori-first-run-file-access")), findsOneWidget);
+      expect(setupScreen, findsOneWidget);
+      expect(picker, findsNothing);
       expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
 
-      await tester.tap(find.byKey(const Key("sesori-first-run-file-access-open")));
+      await tester.tap(find.byKey(const Key("desktop-file-access-setup-open")));
       verify(fileAccess.openSystemSettings).called(1);
-      await tester.tap(find.byKey(const Key("sesori-first-run-file-access-not-now")));
+      await tester.tap(find.byKey(const Key("desktop-file-access-setup-not-now")));
       verify(fileAccess.dismiss).called(1);
     });
 
-    testWidgets("asks nothing in the first run once access is granted", (tester) async {
-      whenListen(
-        fileAccess,
-        const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(status: FileAccessStatus.granted, dismissed: false),
-      );
+    testWidgets("Not now leads to the picker and keeps the docked card away", (tester) async {
+      accessIs(status: FileAccessStatus.denied, dismissed: true, deniedThisRun: true);
       viewThisComputer();
       await showFirstRun(
         tester,
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
       );
 
-      expect(find.byKey(const Key("sesori-first-run-file-access")), findsNothing);
+      expect(setupScreen, findsNothing);
+      expect(picker, findsOneWidget);
+      expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
     });
+
+    testWidgets("a grant shows the granted state, and Continue leads to the picker", (tester) async {
+      final changes = StreamController<FileAccessState>();
+      addTearDown(changes.close);
+      accessIs(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true, changes: changes.stream);
+      viewThisComputer();
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+      expect(grantedScreen, findsNothing);
+
+      changes.add(const FileAccessState(status: FileAccessStatus.granted, dismissed: false, deniedThisRun: true));
+      await pumpFrames(tester);
+      expect(grantedScreen, findsOneWidget);
+      expect(picker, findsNothing);
+
+      await tester.tap(find.byKey(const Key("desktop-file-access-setup-continue")));
+      verify(fileAccess.dismiss).called(1);
+      changes.add(const FileAccessState(status: FileAccessStatus.granted, dismissed: true, deniedThisRun: true));
+      await pumpFrames(tester);
+      expect(setupScreen, findsNothing);
+      expect(picker, findsOneWidget);
+    });
+
+    testWidgets("a denial that arrives after the picker shows takes the picker's place", (tester) async {
+      final changes = StreamController<FileAccessState>();
+      addTearDown(changes.close);
+      accessIs(status: FileAccessStatus.unknown, dismissed: false, deniedThisRun: false, changes: changes.stream);
+      viewThisComputer();
+      await showFirstRun(
+        tester,
+        harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+      );
+      expect(picker, findsOneWidget);
+
+      changes.add(const FileAccessState(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true));
+      await pumpFrames(tester);
+      expect(setupScreen, findsOneWidget);
+    });
+
+    testWidgets("a pick that is setting up keeps Getting ready when a denial arrives", (tester) async {
+      accessIs(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true);
+      viewThisComputer();
+      whenListen(
+        home,
+        homeStates.stream,
+        initialState: SesoriHomeState.firstRun(
+          eligibleHarnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+          setup: const SesoriFirstRunSetup.settingUp(pluginId: "claude"),
+        ),
+      );
+      when(home.refresh).thenAnswer((_) async {});
+      when(() => home.isClosed).thenReturn(false);
+      await pumpPage(tester, extraProviders: recoveryProviders(), settle: false);
+      await pumpFrames(tester);
+
+      expect(setupScreen, findsNothing);
+      expect(picker, findsOneWidget);
+    });
+
+    for (final (reason, status, deniedThisRun) in [
+      ("access was granted from the start", FileAccessStatus.granted, false),
+      ("access can't be read", FileAccessStatus.unknown, false),
+      ("the platform has no such gate", FileAccessStatus.unsupported, false),
+    ]) {
+      testWidgets("goes straight to the picker when $reason", (tester) async {
+        accessIs(status: status, dismissed: false, deniedThisRun: deniedThisRun);
+        viewThisComputer();
+        await showFirstRun(
+          tester,
+          harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
+        );
+
+        expect(setupScreen, findsNothing);
+        expect(picker, findsOneWidget);
+      });
+    }
 
     testWidgets("OpenCode's Set up opens OpenCode's own page", (tester) async {
       await showFirstRun(
@@ -1001,7 +1088,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true),
     );
     await pumpPage(tester);
 
@@ -1013,8 +1100,14 @@ void main() {
   });
 
   for (final (name, state) in [
-    ("access is granted", const FileAccessState(status: FileAccessStatus.granted, dismissed: false)),
-    ("the user said not now", const FileAccessState(status: FileAccessStatus.denied, dismissed: true)),
+    (
+      "access is granted",
+      const FileAccessState(status: FileAccessStatus.granted, dismissed: false, deniedThisRun: false),
+    ),
+    (
+      "the user said not now",
+      const FileAccessState(status: FileAccessStatus.denied, dismissed: true, deniedThisRun: true),
+    ),
   ]) {
     testWidgets("leaves the connected chat the whole page once $name", (tester) async {
       whenListen(fileAccess, const Stream<FileAccessState>.empty(), initialState: state);
