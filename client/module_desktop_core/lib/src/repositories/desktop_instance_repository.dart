@@ -1,4 +1,5 @@
 import "package:injectable/injectable.dart";
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateVersion;
 
 import "../api/desktop_instance_api.dart";
 import "../api/desktop_instance_storage.dart";
@@ -46,6 +47,13 @@ class DesktopInstanceRepository._create({
 
   Future<void> writeAttentionPreference({required DesktopAttentionPreference preference}) =>
       _storage.writeAttentionPreference(preference: preference);
+
+  Future<DesktopUpdateVersion?> readRestartedFrom() => _storage.readRestartedFrom();
+
+  Future<void> writeRestartedFrom({required DesktopUpdateVersion version}) =>
+      _storage.writeRestartedFrom(version: version);
+
+  Future<void> clearRestartedFrom() => _storage.clearRestartedFrom();
 
   Future<DesktopAutomaticUpdates> readAutomaticUpdates() => _storage.readAutomaticUpdates();
 

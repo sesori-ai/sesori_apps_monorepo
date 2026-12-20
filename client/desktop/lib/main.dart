@@ -23,7 +23,6 @@ Future<void> main(List<String> arguments) async {
   // The update engine's app startup must run before DI and the first frame.
   runDesktopUpdateStartupHooks(bundleSource: IoInstalledDesktopBundleSource());
   final bool hiddenLaunch = isDesktopHiddenLaunch(arguments: arguments);
-  final bool afterUpdate = isDesktopAfterUpdateLaunch(arguments: arguments);
   WidgetsFlutterBinding.ensureInitialized();
   configureDesktopDependencies(
     router: desktopRouter,
@@ -32,7 +31,7 @@ Future<void> main(List<String> arguments) async {
   final DesktopStartupOrchestrator startupOrchestrator = getIt();
   logi("Desktop startup: claiming primary process");
   if (!await startupOrchestrator.preparePrimaryLaunch(
-    afterUpdate: afterUpdate,
+    afterUpdate: isDesktopAfterUpdateLaunch(arguments: arguments),
   )) {
     return;
   }
@@ -117,7 +116,6 @@ Future<void> main(List<String> arguments) async {
   runApp(
     SesoriDesktopApp(
       hiddenLaunch: hiddenLaunch,
-      afterUpdate: afterUpdate,
       initialAppearance: initialAppearance,
       initialChatInputMode: initialChatInputMode,
       initialTextSize: initialTextSize,

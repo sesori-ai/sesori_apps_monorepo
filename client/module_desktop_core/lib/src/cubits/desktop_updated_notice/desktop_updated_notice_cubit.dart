@@ -10,16 +10,16 @@ import "../../services/bridge_process_state.dart";
 import "../../services/desktop_update_service.dart";
 import "desktop_updated_notice_state.dart";
 
-/// Layer-4 owner of what a window relaunched [afterUpdate] says about it:
-/// that it is updated, while this computer's bridge starts and for
-/// [updatedHold] after.
+/// Layer-4 owner of what a window relaunched by a restart to update says
+/// about it: that it is updated, while this computer's bridge starts and for
+/// [updatedHold] after. [DesktopUpdateService.takeUpdatedVersion] tells such a
+/// launch on every update engine.
 ///
 /// The window opens before the bridge is started, so it says updated at
 /// once, and waits once the start begins. The wait ends when the app connects
 /// or the start ends any other way; a later restart of the bridge doesn't
 /// bring it back.
 class DesktopUpdatedNoticeCubit({
-  required bool afterUpdate,
   required final DesktopUpdateService _updateService,
   required final BridgeProcessService _processService,
   required final ConnectionService _connectionService,
@@ -34,8 +34,12 @@ class DesktopUpdatedNoticeCubit({
   bool _startEnded = false;
 
   this : super(const DesktopUpdatedNoticeState.hidden()) {
-    final version = afterUpdate ? _updateService.runningVersion : null;
-    if (version == null) return;
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    final version = await _updateService.takeUpdatedVersion();
+    if (version == null || isClosed) return;
     if (_launching(state: _processService.state)) {
       emit(DesktopUpdatedNoticeState.startingBridge(version: version));
     } else {

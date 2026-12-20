@@ -24,9 +24,6 @@ import "core/widgets/desktop_window_drag_area.dart";
 /// recompose every desktop destination.
 class const SesoriDesktopApp({
   required final bool hiddenLaunch,
-
-  /// Whether this launch is the relaunch into an installed update.
-  required final bool afterUpdate,
   required final AppearanceMode initialAppearance,
   required final ChatInputMode initialChatInputMode,
   required final DesktopTextSize initialTextSize,
@@ -71,7 +68,7 @@ class const SesoriDesktopApp({
         // A mouse drives this shell: shared widgets draw their pointer presentation.
         child: PregoInteractionScope(
           mode: PregoInteractionMode.pointer,
-          child: _DesktopAppShell(hiddenLaunch: hiddenLaunch, afterUpdate: afterUpdate),
+          child: _DesktopAppShell(hiddenLaunch: hiddenLaunch),
         ),
       ),
     );
@@ -80,8 +77,7 @@ class const SesoriDesktopApp({
 
 /// Owns eager desktop supervision and relay-client effects beneath the
 /// preference providers and above all routed destinations.
-class const _DesktopAppShell({required final bool hiddenLaunch, required final bool afterUpdate})
-    extends StatelessWidget {
+class const _DesktopAppShell({required final bool hiddenLaunch}) extends StatelessWidget {
   static const String _appTitle = "Sesori";
 
   @override
@@ -171,7 +167,6 @@ class const _DesktopAppShell({required final bool hiddenLaunch, required final b
         BlocProvider<DesktopUpdatedNoticeCubit>(
           lazy: false,
           create: (_) => DesktopUpdatedNoticeCubit(
-            afterUpdate: afterUpdate,
             updateService: getIt(),
             processService: getIt(),
             connectionService: getIt(),
