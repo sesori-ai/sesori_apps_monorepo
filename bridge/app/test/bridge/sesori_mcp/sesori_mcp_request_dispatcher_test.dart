@@ -1,9 +1,12 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:sesori_bridge/src/foundation/sesori_mcp_server.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "package:sesori_bridge/src/services/sesori_mcp_access_service.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
@@ -44,6 +47,46 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
+    test("tracks only the tool calls still running, not those that finished", () async {
+      final group = _StalledToolGroup();
+      final dispatcher = SesoriMcpRequestDispatcher(
+        access: _GrantingAccess(group: group.id),
+        groups: [group],
+        drainTimeout: const Duration(milliseconds: 50),
+      );
+      String call({required String tool}) => jsonEncode({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": <String, Object?>{}},
+      });
+
+      await dispatcher.dispatch(
+        token: "token",
+        body: call(tool: _StalledToolGroup.quickToolName),
+      );
+      unawaited(
+        dispatcher.dispatch(
+          token: "token",
+          body: call(tool: _StalledToolGroup.toolName),
+        ),
+      );
+      await group.started.future;
+
+      final stderr = BufferingStdout();
+      final previousLevel = Log.level;
+      try {
+        Log.level = LogLevel.info;
+        await IOOverrides.runZoned(dispatcher.drain, stderr: () => stderr);
+      } finally {
+        Log.level = previousLevel;
+      }
+
+      expect(stderr.text, contains("answered 1 Sesori MCP request(s) still running"));
+      expect(stderr.text, contains("tool call(s): ${_StalledToolGroup.toolName}\n"));
+      expect(stderr.text, isNot(contains(_StalledToolGroup.quickToolName)));
+    });
+
     test("ends the drain at once with nothing in flight", () async {
       final group = _StalledToolGroup();
       final dispatcher = SesoriMcpRequestDispatcher(
@@ -70,6 +113,7 @@ class _GrantingAccess({required final SesoriToolGroupId _group}) implements Seso
 
 class _StalledToolGroup() implements SesoriToolGroup {
   static const String toolName = "stalled_tool";
+  static const String quickToolName = "quick_tool";
 
   final Completer<void> started = Completer<void>();
   final Completer<SesoriToolResult> release = Completer<SesoriToolResult>();
@@ -94,6 +138,12 @@ class _StalledToolGroup() implements SesoriToolGroup {
       readOnly: true,
       inputSchema: {"type": "object"},
     ),
+    SesoriToolDefinition(
+      name: quickToolName,
+      description: "Answers at once.",
+      readOnly: true,
+      inputSchema: {"type": "object"},
+    ),
   ];
 
   @override
@@ -108,6 +158,7 @@ class _StalledToolGroup() implements SesoriToolGroup {
     required SesoriToolCaller caller,
     required Map<String, Object?> arguments,
   }) {
+    if (tool == quickToolName) return Future.value(const SesoriToolSuccess(text: "done"));
     started.complete();
     return release.future;
   }

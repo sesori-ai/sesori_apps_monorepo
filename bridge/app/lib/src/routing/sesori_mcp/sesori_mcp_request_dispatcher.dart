@@ -49,12 +49,10 @@ class SesoriMcpRequestDispatcher({
 
   final PendingOperations _inFlight = PendingOperations();
 
-  /// The tools running now, one entry per call, for the shutdown log.
-  final List<String> _toolsInFlight = [];
-
-  /// Answers every tool call still running once the shutdown drain stops
-  /// waiting for it.
-  final Completer<SesoriToolResult> _shutdown = Completer<SesoriToolResult>();
+  /// Each tool call still running, by the completer it races, with its tool
+  /// name for the shutdown log. A call leaves once it settles, so nothing a
+  /// finished call returned stays reachable from here.
+  final Map<Completer<SesoriToolResult>, String> _pendingCalls = {};
   Future<void>? _drainFuture;
 
   /// The group that answers each tool, by tool name.
@@ -95,11 +93,15 @@ class SesoriMcpRequestDispatcher({
         "[shutdown] answered ${_inFlight.length} Sesori MCP request(s) still running after "
         "${_drainTimeout.inMilliseconds}ms${_toolsLabel()}",
       );
-      _shutdown.complete(const SesoriToolFailure(text: "The bridge is shutting down. Try again once it is back."));
+      final pending = Map.of(_pendingCalls);
+      _pendingCalls.clear();
+      for (final answer in pending.keys) {
+        answer.complete(const SesoriToolFailure(text: "The bridge is shutting down. Try again once it is back."));
+      }
     }
   }
 
-  String _toolsLabel() => _toolsInFlight.isEmpty ? "" : ", tool call(s): ${_toolsInFlight.join(", ")}";
+  String _toolsLabel() => _pendingCalls.isEmpty ? "" : ", tool call(s): ${_pendingCalls.values.join(", ")}";
 
   Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
     final Set<SesoriToolGroupId>? granted;
@@ -296,29 +298,32 @@ class SesoriMcpRequestDispatcher({
           isError: true,
         );
       }
-      _toolsInFlight.add(tool);
-      try {
-        final call = group.call(tool: tool, caller: caller, arguments: arguments);
-        // Future.any drops the call's own error once shutdown answered it, so
-        // a call that fails afterwards is logged here instead.
-        unawaited(
-          call.then<void>(
-            (_) {},
-            onError: (Object error, StackTrace stackTrace) {
-              if (_shutdown.isCompleted) {
-                Log.w(
-                  "Sesori MCP tool $tool failed after shutdown answered it: ${error.runtimeType}",
-                  null,
-                  stackTrace,
-                );
-              }
-            },
-          ),
-        );
-        result = await Future.any([call, _shutdown.future]);
-      } finally {
-        _toolsInFlight.remove(tool);
-      }
+      final answer = Completer<SesoriToolResult>();
+      _pendingCalls[answer] = tool;
+      unawaited(
+        // Future.sync turns a synchronous throw into the future's error, so
+        // the call always leaves the pending map.
+        Future.sync(() => group.call(tool: tool, caller: caller, arguments: arguments)).then(
+          (value) {
+            _pendingCalls.remove(answer);
+            if (!answer.isCompleted) answer.complete(value);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _pendingCalls.remove(answer);
+            if (!answer.isCompleted) {
+              answer.completeError(error, stackTrace);
+            } else {
+              // The tool name and the error's type only, as below.
+              Log.w(
+                "Sesori MCP tool $tool failed after shutdown answered it: ${error.runtimeType}",
+                null,
+                stackTrace,
+              );
+            }
+          },
+        ),
+      );
+      result = await answer.future;
     } on InvalidToolArguments catch (error) {
       return _toolResult(text: "Invalid arguments for $tool: ${error.reason}", isError: true);
     } on Object catch (error, stackTrace) {
