@@ -200,9 +200,12 @@ and keep native close/quit behavior safe.
   launch of this computer's bridge until the app reaches it or the supervisor
   leaves starting and running (details in `desktop-cockpit-shell.md`).
 - On macOS, Sesori's home offers optional Full Disk Access guidance for local coding agents above its status while
-  this computer's bridge is not connected or still starting: folder prompts may pause unattended work; broader
-  protected-file access is
-  optional. Open System Settings never grants access or restarts a helper.
+  this computer's bridge is not connected or still starting. The card, titled "Full Disk Access", reads "When an
+  agent opens a protected folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent
+  waits. Full Disk Access lets it carry on. Restart the local bridge after turning it on.", with Open System Settings
+  and Not now. It never shows on the first run, which has its own screen
+  ([sesori-home-and-first-run.md](sesori-home-and-first-run.md)). Open System Settings never grants access or
+  restarts a helper.
   Not now hides the card for this app run; Settings → Bridge → This computer
   retains the status/action. Focus return rechecks without polling. The probe
   opens/closes a protected file read-only without reading its contents; expected

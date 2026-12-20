@@ -92,15 +92,25 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - Under the choices, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
   computer". A Settings link sits under it.
-- On the macOS desktop, while Sesori has no Full Disk Access, the ask was not put away this run, and the first run
-  is confirmed to be this Mac's own bridge (the computer switcher's target and local ids match; another computer, or
-  one not known yet, gets no ask, since access granted here can't help it), one quiet line under the choices asks
-  for it, with Open System Settings and Not now; it goes once a pick starts getting ready, or access is given or put
-  away, folding up so the note and controls below ease up instead of jumping (at once under reduced motion). The
-  line's wording is pending the user's pick (`sesoriFirstRunFileAccess`). Not now also hides the docked file-access
-  card for the run, and that card never shows on the first run. The phone asks nothing: access is given on the
-  computer. Whatever the answer, setup works: the bridge checks Full Disk Access without a prompt when it starts the
-  orchestrator and picks where Sesori looks for projects ([sesori-mcp.md](sesori-mcp.md)).
+- On the macOS desktop, the first run opens on its own Full Disk Access screen **before the picker** while Sesori
+  has no Full Disk Access, Not now wasn't pressed this run, no pick is getting ready, and the first run is confirmed
+  to be this Mac's own bridge (the computer switcher's target and local ids match; another computer, or one not known
+  yet, goes straight to the picker, since access granted here can't help it). It uses the first run's column and
+  staggered reveal: an icon tile, "Keep agents going while you're away", the body "When an agent opens a protected
+  folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent waits. Full Disk Access
+  lets it carry on.", a card of three steps ("Open System Settings › Privacy & Security › Full Disk Access.", "Turn
+  on Sesori. macOS may ask for your password.", "Come back here. Sesori notices on its own."), the primary Open
+  System Settings, the link Not now, and the note "You can turn it on later in Settings › Bridge."
+  - Not now goes to the picker for the rest of the run, and also hides the docked file-access card for the run.
+  - Access turned on this run (detected when the window regains focus) turns the icon into a tick with "You're all
+    set", "Agents won't stop for folder prompts any more." and Continue, which goes to the picker.
+  - A probe result of unknown or unsupported, and every platform other than macOS, go straight to the picker; a
+    denied result arriving while the picker is up and no pick has started brings the screen in. Once a pick is getting
+    ready the screen never replaces "Getting ‹tool› ready".
+  - The picker no longer carries a Full Disk Access line, and the docked card never shows on the first run.
+  - The phone asks nothing: access is given on the computer. Whatever the answer, setup works: the bridge checks Full
+    Disk Access without a prompt when it starts the orchestrator and picks where Sesori looks for projects
+    ([sesori-mcp.md](sesori-mcp.md)).
 - Every control on the first run has a hit area of at least 44 pt, and on desktop the click cursor covers all of it.
 - Use sets Sesori up on that harness with a first profile named "Main" (`POST /sesori/setup`, waiting up to 180 s).
   Meanwhile the ring waits (a comet travels round it; a still frame under reduced motion), and the choices fade out
