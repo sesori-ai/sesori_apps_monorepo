@@ -1,4 +1,4 @@
-# Full Disk Access setup screen (macOS desktop), phase 1
+# Full Disk Access in setup (macOS desktop and command-line bridge), phase 1
 
 ## Goal
 
@@ -14,11 +14,29 @@ stays until this ships, and this plan replaces it.
 
 ## Status
 
-Planning only. Two choices wait on the user: **(a) required** or
-**(b) recommended with Skip for now**, and the wording. Phase 1 below is
-written for (b), the recommendation. The section "If the user picks (a)"
-lists what changes. Mocks are on the branch `proposal/full-disk-access-setup`,
-which is never merged.
+Planned. Mocks are on the branch `proposal/full-disk-access-setup`, which is
+never merged. Still waiting on a later page: the user's pick of the terminal
+wording (step 3) and the `Info.plist` purpose-string wording (step 2). The
+steps ship the recommended drafts, which can be swapped in the strings.
+
+## Decisions (2026-12-20)
+
+- **D1. Option (b): skippable.** The screen is strongly recommended and has a
+  **Not now** skip. It never blocks, which keeps desktop-ux D9's "never
+  block". Option (a), required, was declined.
+- **D2. Wording: draft 2** ("Keep agents going while you're away"), including
+  its skip label **Not now**, its note "You can turn it on later in Settings ›
+  Bridge." and its granted state. The skip label is "Not now" everywhere.
+- **D3. Remove the step-6c line.** The first-run picker's one-line ask
+  (`sesoriFirstRunFileAccess`) goes away in step 2.
+- **D4. Unknown skips the screen.** An `unknown` probe result goes straight to
+  the picker.
+- **D5. Info.plist folder purpose strings are added** in step 2 (decided by
+  Sesori). Their wording goes on a later page.
+- **D6. The phone gets the Settings › Bridge row plus a one-time home banner.**
+  Both are phase 2.
+- **D7. The command-line setup asks too** on macOS, skippable, as its own small
+  phase-1 step (step 3). It touches only the bridge, not the installer.
 
 ## Prior decisions this builds on
 
@@ -111,14 +129,18 @@ step can't help there. Linux ships as DEB, RPM and AppImage with no
 Flatpak or Snap confinement, so it has no gate either. The screen is macOS only:
 `FileAccessStatus.unsupported` already marks the other platforms.
 
-## Phase 1: the dedicated screen, option (b)
+## Phase 1: the desktop screen and the command-line ask
 
-One PR for the feature. Plan steps:
+Plan steps:
 
 1. 🌱 **Plan.** This file. No code.
-2. ⚙️ **[full-disk-access-setup] Full Disk Access gets its own first-run screen on macOS [step 2/4]**
-3. 🌱 **[full-disk-access-setup] Regression docs for the Full Disk Access screen [step 3/4]**
-4. 🌱 **[full-disk-access-setup] Verify and retire [step 4/4]**
+2. ⚙️ **[full-disk-access-setup] Full Disk Access gets its own first-run screen on macOS [step 2/5]**
+3. 🌿 **[full-disk-access-setup] The command-line bridge asks for Full Disk Access on macOS [step 3/5]**
+4. 🌱 **[full-disk-access-setup] Regression docs for Full Disk Access in setup [step 4/5]**
+5. 🌱 **[full-disk-access-setup] Verify and retire [step 5/5]**
+
+Steps 2 and 3 touch different files (client and bridge), so they can run in
+parallel.
 
 ### Step 2 in detail
 
@@ -148,7 +170,8 @@ the screen takes over, which is acceptable and covered by a test.
 **Screen content** (see the mocks): an icon tile, a title, a body, a card with
 three steps (Open System Settings › Privacy & Security › Full Disk Access; turn
 on Sesori; come back here), then the primary **Open System Settings**, the
-link **Skip for now**, and a quiet note under it. In the granted state the icon
+link **Not now**, and the quiet note "You can turn it on later in Settings ›
+Bridge." In the granted state the icon
 turns into a success tick, with a title, one line, and **Continue**. It uses the
 first-run column (`SesoriFirstRunView.maxWidth`, top-aligned, the same padding)
 and the `PregoStagger` reveal, so it reads as the same wizard.
@@ -163,10 +186,10 @@ and the `PregoStagger` reveal, so it reads as the same wizard.
   unchanged.
 - `file_access_cubit.dart`: `refresh()` and `dismiss()` carry `deniedThisRun`
   into every state they emit (the `required` parameter enforces it).
-  `refresh()` sets it on `denied`. Skip and Continue both call the existing
+  `refresh()` sets it on `denied`. Not now and Continue both call the existing
   `dismiss()`. No new methods.
 - New `client/desktop/lib/features/sesori/desktop_file_access_setup_view.dart`:
-  a stateless view taking `granted`, `onOpenSettings`, `onSkip` and
+  a stateless view taking `granted`, `onOpenSettings`, `onNotNow` and
   `onContinue` (named, required). Desktop only, because only the desktop asks.
 - `desktop_sesori_screen.dart`: the first-run branch picks the setup view or
   the picker. It drops the `fileAccess:` argument.
@@ -181,14 +204,20 @@ and the `PregoStagger` reveal, so it reads as the same wizard.
   and `desktopFileAccessNotNow`.
 - Tests: `file_access_cubit_test.dart` (`deniedThisRun` across denied, then
   granted, then dismiss; unknown never sets it),
-  `desktop_sesori_screen_test.dart` (denied first run shows the screen; Skip
+  `desktop_sesori_screen_test.dart` (denied first run shows the screen; Not now
   shows the picker and keeps the card away this run; denied then granted shows
-  the granted state and Continue leads to the picker; Skip followed by a grant
+  the granted state and Continue leads to the picker; Not now followed by a grant
   keeps the picker, with no granted state; a pick that is setting up keeps
   "Getting ready" even when `denied` arrives; `unknown` followed by `denied`
   before a pick shows the screen; unknown, unsupported and another computer's
   first run go straight to the picker), and
   `sesori_first_run_view_test.dart` (remove the ask cases).
+
+- `client/desktop/macos/Runner/Info.plist`: add `NSDesktopFolderUsageDescription`,
+  `NSDocumentsFolderUsageDescription` and `NSDownloadsFolderUsageDescription`
+  (D5). These are the texts macOS shows in the prompts that agents still hit
+  after Not now. The wording waits on the user's pick (see "Info.plist purpose
+  strings" below), and the PR ships the recommended draft.
 
 **Not changed:** the probe, the deep link, the settings row, the bridge, the
 wire. There is no new persisted state.
@@ -211,7 +240,7 @@ wire. There is no new persisted state.
   shell holds no cross-cubit logic. The granted line then says so. The phone's health flag stays stale
   until a bridge restart either way, which only matters for phase 2.
 
-**Analytics:** none new. A Skip or grant funnel needs a decision from the
+**Analytics:** none new. A Not now or grant funnel needs a decision from the
 analytics plan, so it is out of scope.
 
 **Complexity budget:** one new in-memory field (`deniedThisRun`) is justified,
@@ -232,17 +261,86 @@ the l10n regeneration.
 - Risk: the first-run flow on macOS. A wrong condition could hide the picker
   (that is what the unknown→picker and other-computer cases guard against).
 - Expected result: on a Mac without FDA, the first run opens on the FDA screen;
-  Skip goes to the picker; a grant shows "Full Disk Access is on" and then the
+  Not now goes to the picker; a grant shows "You're all set" and then the
   picker. No database or wire change.
 
-### Step 3: regression docs
+### Step 3 in detail: the command-line bridge
+
+**Today.** `sesori-bridge` run in a terminal (standalone; `isSupervised` is
+false, `bridge_cli_options.dart:32`) works like this:
+
+- On a first run, or when the stored tokens are invalid,
+  `BridgeRuntimeAuthService.ensureAuthenticated()` asks for a login method
+  on stdin (`bridge_runtime_auth.dart:24-45`, called at
+  `bridge_runtime_runner.dart:610`).
+- Startup diagnostics then call the same silent probe,
+  `HomeFolderAccessRepository.isOpen()`, opening
+  `/Library/Application Support/com.apple.TCC/TCC.db`
+  (`bridge_runtime_runner.dart:860-875`, `bridge_diagnostics.dart`).
+- Without access, it only writes `Log.w("... the application or terminal
+  running the bridge may need Full Disk Access ...")`. There is no ask, nothing
+  opens, and the wording isn't the agent framing.
+- So **detection already exists** on the command line. Only the message and the
+  offer to open System Settings are new.
+- There is no Sesori-made service or launchd install: `install.sh` only
+  installs `~/.local/share/sesori/bin/sesori-bridge` and a symlink in
+  `~/.local/bin`. A service is something a user wraps around it themselves.
+
+**Who needs the grant.** macOS grants FDA to the *responsible* process, so the
+answer depends on how the bridge runs:
+
+| How it runs | Gets the grant | Detected by |
+|---|---|---|
+| In a terminal app (Terminal, iTerm2, Ghostty, the VS Code terminal…) | That terminal app. It must be quit and reopened, then the bridge restarted | stdin and stdout are TTYs, and no `SSH_CONNECTION` |
+| Over SSH | `sshd-keygen-wrapper` (`/usr/libexec/sshd-keygen-wrapper`, the Remote Login service) | `SSH_CONNECTION` is set |
+| As a user's own launchd agent, `nohup`, or anything without a TTY | The binary itself, `~/.local/share/sesori/bin/sesori-bridge`. It is signed with the Developer ID, so the grant survives updates | stdin is not a TTY |
+
+The probe answers correctly in every case, because it runs inside the process
+whose grant matters. Only the instructions differ.
+
+**What it does:**
+
+- **macOS, standalone, `isOpen()` false, interactive (TTY), right after an
+  interactive login in this run** (the user is at the keyboard and has just
+  answered the login prompt): print the explanation block for the case, then
+  `Open System Settings now? [y/N]`.
+  - `y` runs `open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"`
+    through the existing `open` process call (as `login_oauth_service.dart:28`
+    does).
+  - Enter, anything else, or EOF skips.
+  - This is the only wait, and it happens only where a login prompt has just
+    waited anyway.
+- **Every other macOS standalone start without access** (a restart with
+  stored tokens, SSH without a fresh login, no TTY or a service) prints one
+  short line, then carries on. No prompt, never a wait.
+- **Supervised (desktop) bridges and Linux/Windows:** unchanged. The desktop
+  screen owns the desktop case, and `isOpen()` is always true off macOS.
+
+**Files:**
+
+- `bridge/app/lib/src/persistence/bridge_diagnostics.dart`: the case-aware
+  text, and returning which case applies.
+- A small `FullDiskAccessPromptService` in `bridge/app/lib/src/services/`,
+  using the existing `TerminalPromptApi` (`isInteractive`, `readLine`) and a
+  System Settings opener in `api/`.
+- `bridge_runtime_runner.dart`: calls it after diagnostics, passing whether this
+  run logged in interactively.
+- Tests for each case: interactive after login with y, with Enter and with EOF;
+  a restart; SSH; no TTY; supervised. Each checks the text and that `open` is
+  called only on y.
+
+The installer is not touched. Size: about 150 to 250 lines, half of them
+tests. Complexity 🌿: one service, no state, no wire change.
+
+### Step 4: regression docs
 
 Update `docs/regression/sesori-home-and-first-run.md:95-104` (the ask becomes a
 screen before the picker) and `docs/regression/desktop-bridge-supervision.md:202-204`
-(the card's new copy). `projects-and-sessions.md:68` and `sesori-mcp.md:159`
-are unchanged.
+(the card's new copy). For step 3, add the command-line ask and the reminder
+line to `docs/regression/account-and-onboarding.md`, next to the command-line
+login. `projects-and-sessions.md:68` and `sesori-mcp.md:159` are unchanged.
 
-### Step 4: verification matrix
+### Step 5: verification matrix
 
 Device checks run only on a headless iOS simulator, and this phase has no phone
 change, so it has no simulator cell. A macOS desktop screen can't be shown on
@@ -254,12 +352,15 @@ change the real TCC settings. So:
 |---|---|---|---|
 | U1 | L1 | agent | `file_access_cubit_test` cases above |
 | W1 | L2 | agent | `desktop_sesori_screen_test` cases above |
-| W2 | L2 | agent | Light and dark renders of the screen (ask, Skip, granted) at 1100×780, attached to the PR. These are review images, not CI goldens: the repo has no golden baselines, and macOS and Linux runners render text differently |
+| W2 | L2 | agent | Light and dark renders of the screen (ask, Not now, granted) at 1100×780, attached to the PR. These are review images, not CI goldens: the repo has no golden baselines, and macOS and Linux runners render text differently |
 | B1 | build | agent | `flutter build macos --release` in the worktree compiles. It is not launched |
 | P1 | packaged | user, after merge | Install the signed internal build on a Mac without FDA for Sesori. The first run opens on the screen, and Open System Settings lands on Privacy & Security › Full Disk Access |
 | P2 | packaged | user | Turn Sesori on, then come back: the screen shows "Full Disk Access is on" without a relaunch, or else macOS offers Quit & Reopen and the reopened app shows the picker |
 | P3 | packaged | user | After P2 with no relaunch, pick a tool and ask the agent from the phone to list `~/Documents`: no prompt appears on the Mac. If one does, apply the bridge-restart fallback in a follow-up and re-run |
-| P4 | packaged | user | Skip: the picker shows, the docked card returns after the next launch, and the settings row says "Not granted" |
+| P4 | packaged | user | Not now: the picker shows, the docked card returns after the next launch, and the settings row says "Not granted" |
+| C1 | L2 | agent | Step 3's bridge unit tests for each case |
+| C2 | L3 | agent | A sandboxed command-line bridge (`env -i`, isolated HOME, the l3-sandbox) run under `sandbox-exec`, which refuses the TCC.db read the way first-run-opening's matrix did, with a fake `open` on PATH. In a TTY after login, `y` calls the fake `open`. With no TTY, it prints one line and doesn't wait |
+| C3 | packaged | user | Real Terminal on a Mac without FDA for it: the prompt opens the right pane. After granting and reopening Terminal, the line is gone |
 
 P1 to P4 run on the user's Mac after merge, under the rule "merge, then ask the
 user to try". They aren't a reduction: an agent can't change TCC, so no
@@ -271,7 +372,9 @@ Phase 1 removes `SesoriFileAccessAsk`, `_FileAccessAsk`,
 `sesoriFirstRunFileAccess` and their tests, which the screen makes obsolete.
 `HealthResponse.filesystemAccessDegraded` stays: phase 2 uses it.
 
-## If the user picks (a), required
+## Declined: (a), required
+
+Kept for the record. The user picked (b) on 2026-12-20.
 
 - The screen has no Skip. It shows **Check again** (`FileAccessCubit.refresh()`),
   a managed-Mac note, and the Settings link (to switch computers or sign out),
@@ -300,7 +403,7 @@ Phase 1 removes `SesoriFileAccessAsk`, `_FileAccessAsk`,
 (Skip, the reminder, and the later phone row), while (a) loses managed-Mac and
 cautious users for good and reverses a settled decision.
 
-## Wording drafts (pick one)
+## Wording (draft 2 chosen; drafts 1 and 3 kept for the record)
 
 Baseline, as shipped:
 
@@ -319,7 +422,7 @@ Full Disk Access." / "Turn on Sesori. macOS may ask for your password." /
 "Come back here. Sesori notices on its own.") and the primary button "Open
 System Settings", which is System Settings' own name.
 
-**Draft 1, recommended:** says what agents do and why the phone can't help.
+**Draft 1:** says what agents do and why the phone can't help.
 
 - Title: "Let your agents work in any folder"
 - Body: "Agents open folders like Desktop, Documents and Downloads as they work.
@@ -331,7 +434,7 @@ System Settings", which is System Settings' own name.
 - Granted: "Full Disk Access is on" / "Your agents can work in any folder, even
   when you're on your phone." / "Continue"
 
-**Draft 2:** leads with being away.
+**Draft 2, chosen (D2):** leads with being away.
 
 - Title: "Keep agents going while you're away"
 - Body: "When an agent opens a protected folder, macOS asks on this Mac. If
@@ -368,6 +471,41 @@ They are composed from the real Prego components with the real desktop and
 phone themes and fonts. The setup view doesn't exist yet, so it is a faithful
 composition, not production code.
 
+## Info.plist purpose strings (wording pending; step 2 ships the recommended set)
+
+These are shown inside macOS's own prompt, under "“Sesori” would like to access
+files in your Desktop folder."
+
+- **Set A (recommended):** "An agent you started is working with files in your
+  Desktop folder. Turn on Full Disk Access in System Settings so agents don't
+  stop here." The same text names Documents and Downloads in the other two.
+  It explains why, and points at the lasting fix.
+- **Set B:** "Sesori's agents need your Desktop folder for a task you asked
+  for." The same for Documents and Downloads. Shorter, with no fix.
+- **Set C:** "Lets the agents Sesori runs open files in your Desktop folder."
+  The same for Documents and Downloads. Neutral, like a permission label.
+
+## Terminal strings (wording pending; step 3 ships the recommended set)
+
+The `[y/N]` line, and the one-line reminder on starts without the ask.
+
+- **Set A (recommended):** draft 2's framing, naming who gets the grant.
+  ```
+  Full Disk Access is off for <subject>.
+  When an agent opens a folder like Desktop or Documents, macOS asks on this Mac.
+  If you're on your phone, nobody can answer, and the agent waits.
+  Turn it on in System Settings › Privacy & Security › Full Disk Access, then <restart>.
+  Open System Settings now? [y/N]
+  ```
+  Reminder line: `Full Disk Access is off for <subject>: agents may wait at macOS prompts. See System Settings › Privacy & Security › Full Disk Access.`
+  - Terminal: `<subject>` = "your terminal app", `<restart>` = "quit and reopen the terminal and start sesori-bridge again"
+  - SSH: `<subject>` = "Remote Login (sshd-keygen-wrapper)", `<restart>` = "start sesori-bridge again"
+  - No TTY: `<subject>` = "sesori-bridge (~/.local/share/sesori/bin/sesori-bridge)", `<restart>` = "restart it"
+- **Set B:** shorter, in the coordinator's form, with no `[y/N]` (Enter skips, `o` opens):
+  `Grant Full Disk Access to <subject> in System Settings › Privacy & Security, so agents don't wait at macOS prompts. Press o to open it, or Enter to skip.`
+- **Set C:** print only, with no question at all on any start. It is the
+  simplest, but the user has to find the pane themselves.
+
 ## Later phases (rough)
 
 - **Phone row: "Full Disk Access is off" on ‹computer›** in Settings › Bridge,
@@ -377,6 +515,11 @@ composition, not production code.
   is already on the wire (`HealthResponse.filesystemAccessDegraded`), which is
   never set off macOS, so no platform check is needed. Mocked on the proposal
   branch.
+- **One-time home banner on the phone** (D6): above the home chat on the
+  phone, shown once per computer while that computer reports
+  `filesystemAccessDegraded`. A tap opens the same steps sheet as the Settings
+  row. It is gone for good once tapped or dismissed, or once access is granted.
+  The Settings row stays for as long as access is off.
 - **Make the health flag live:** read `isOpen()` per health request instead of
   the startup snapshot, so the phone row clears without a bridge restart and
   revocation shows up on the next reconnect. This is a small bridge-only change.
@@ -384,20 +527,16 @@ composition, not production code.
   bridge sends one notice into the session ("macOS blocked ~/Documents: Full
   Disk Access is off on ‹computer›"). This needs a review of where agent errors
   surface.
-- A standalone CLI bridge on macOS: the same row, with steps naming the
-  terminal app instead of Sesori.
+- For a command-line bridge on macOS, the phone row's steps name that case's
+  subject (the terminal app, Remote Login, or the binary) instead of Sesori.
 
 ## Open questions for the user
 
-1. (a) required or (b) recommended with Skip for now. We recommend (b).
-2. Wording: draft 1, 2 or 3. We recommend draft 1.
-3. Add macOS folder purpose strings (`NSDesktopFolderUsageDescription` and its
-   siblings) to `Info.plist`, so the prompts agents still hit after a Skip say
-   why ("An agent you asked for a task wants to open your Desktop folder.")
-   instead of macOS's generic text. It is 3 plist keys in the step-2 PR, or
-   left out. We recommend adding them.
-4. Phone row placement in phase 2: Settings › Bridge (recommended), or
-   also a one-time banner on the phone's home.
+Answered 2026-12-20: (b), draft 2, Info.plist strings added, phone row plus a
+one-time banner, and the command-line ask. Still pending, on a later page:
+
+1. The Info.plist purpose-string set (A, B or C). We recommend A.
+2. The terminal string set (A, B or C). We recommend A.
 
 ## Material risks and accepted gaps
 
