@@ -7,6 +7,7 @@ import "client/relay_http_client.dart";
 
 /// The routes through which a bridge checks for and installs its own update,
 /// or asks Sesori Desktop to. Bridges that predate them answer a bare 404.
+/// Its health read confirms which version a restarted bridge runs.
 @lazySingleton
 class HostUpdateApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<HostUpdateStatus>> getStatus() => _client.get("/host-update", fromJson: HostUpdateStatus.fromJson);

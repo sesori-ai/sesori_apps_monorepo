@@ -10,9 +10,10 @@ import "models/bridge_restart.dart";
 /// Tracks the restart into an update that this app asked a computer for, so
 /// the connection banner can tell the drop it brings from a disconnect.
 ///
-/// The cubit that sent the request marks it started once the bridge accepted
-/// it. The record ends on its own when that computer connects again after the
-/// drop, when the app disconnects, or when it switches to another computer.
+/// Whatever sent the request ([HostRestartService], or the Desktop restart
+/// offer) marks it started once the bridge accepted it. The record ends on its
+/// own when that computer connects again after the drop, when the app
+/// disconnects, or when it switches to another computer.
 /// It turns [BridgeRestart.slow] after [slowAfter].
 @lazySingleton
 class BridgeRestartTracker(final ConnectionService _connectionService) {

@@ -65,7 +65,7 @@ class HostRestartService({
     final result = await _repository.requestRestart();
     switch (result) {
       case HostRestartResult.accepted:
-        if (bridgeId == null || target != _targets) break;
+        if (bridgeId == null || target != _targets || _restart.isClosed) break;
         _start(bridgeId: bridgeId, version: version);
       case HostRestartResult.unavailable || HostRestartResult.failed:
         break;
@@ -113,8 +113,10 @@ class HostRestartService({
   /// Moves a running restart to [stage]; false when none runs.
   bool _advance({required HostRestartStage stage}) {
     if (_restart.value case HostRestartRunning(:final bridgeId, :final version)) {
-      // The bridge went: the restart is under way.
+      // The bridge went: the restart is under way, and a read from before
+      // this change no longer speaks for it.
       _timer?.cancel();
+      _reads++;
       _restart.add(HostRestart.running(bridgeId: bridgeId, version: version, stage: stage));
       return true;
     }
