@@ -169,7 +169,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   linked worktree's `commondir` included, and when that repository holds none of those folders (a home folder kept
   in git is skipped). Git then runs `git status --porcelain -- .` in the folder with `GIT_CEILING_DIRECTORIES` at that
   repository's parent, so it never looks past what was checked; any other folder, or one whose `git status` fails or
-  times out (the failure is logged), is named alone, and setup goes on. Sesori never mentions access or what it could not read. The bridge's
+  times out (the failure is logged), is named alone, and setup goes on. All these git checks share one 20 s budget, well
+  under the client's 180 s wait; folders left when it runs out are named alone. Sesori never mentions access or what it could not read. The bridge's
   startup diagnostics use the same check instead of listing those folders. Then Sesori files one question page
   (`opening` `past_sessions`) with one single-choice question, "Learn from my past sessions" or "Start fresh", the
   suggested one first, with no intro, option descriptions or Recommended mark, and the page itself takes the answer.
