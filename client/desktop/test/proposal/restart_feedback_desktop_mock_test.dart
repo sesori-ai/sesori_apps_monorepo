@@ -89,7 +89,7 @@ class const _Window({required final DesktopFrame frame}) extends StatelessWidget
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(width: 240, child: const _Sidebar()),
+                    const SizedBox(width: 240, child: _Sidebar()),
                     Expanded(
                       child: Container(
                         margin: const EdgeInsets.fromLTRB(0, 0, PregoSpacing.md, PregoSpacing.md),
