@@ -321,6 +321,30 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets("a screen reader's action follows the sheet as soon as a drag or fling lets go", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester);
+      final sheet = find.semantics.byLabel("Bottom Sheet");
+      List<String> actions() => [
+        for (final id in sheet.evaluate().single.getSemanticsData().customSemanticsActionIds ?? const <int>[])
+          CustomSemanticsAction.getAction(id)?.label ?? "",
+      ];
+      expect(actions(), ["Expand"]);
+
+      await tester.timedDrag(find.byType(PregoSheetGrabber), const Offset(0, -250), const Duration(seconds: 2));
+      await tester.pump();
+      expect(_sheetTop(tester), greaterThan(_fullTop), reason: "the spring is still on its way");
+      expect(actions(), ["Collapse"]);
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(PregoSheetGrabber), const Offset(0, 60), 1500);
+      await tester.pump();
+      expect(_sheetTop(tester), lessThan(_halfTop), reason: "the spring is still on its way");
+      expect(actions(), ["Expand"]);
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+
     testWidgets("a screen reader gets no height action while the keyboard leaves one height", (tester) async {
       final semantics = tester.ensureSemantics();
       await _open(tester);
