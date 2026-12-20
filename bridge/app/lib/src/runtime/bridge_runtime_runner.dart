@@ -1052,7 +1052,7 @@ class const BridgeRuntimeRunner._() {
       );
       // Background: check + download + stage + apply-in-place on a 4h cadence.
       // The swap takes effect on the next launch.
-      shutdownCoordinator.add(disposable: updateLifecycle.dispose);
+      registerUpdaterShutdown(coordinator: shutdownCoordinator, dispose: updateLifecycle.dispose);
       updateLifecycle.start();
 
       final Future<AppClientOnboardingDecision>? onboardingPreparation;
@@ -1540,3 +1540,12 @@ class const BridgeRuntimeRunner._() {
     return BridgeRegistrationService.fallbackName;
   }
 }
+
+/// Disposes the updater in the signal phase, as shutdown begins: a cycle still
+/// downloading then stops before it swaps, and a swap already running finishes
+/// beside the other signal actions, inside the existing backstop.
+@visibleForTesting
+void registerUpdaterShutdown({
+  required BridgeShutdownCoordinator coordinator,
+  required Future<void> Function() dispose,
+}) => coordinator.addPhase(phase: BridgeShutdownPhase.signal, action: dispose);

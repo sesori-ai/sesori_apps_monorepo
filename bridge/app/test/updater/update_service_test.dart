@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:sesori_bridge/src/runtime/bridge_runtime_runner.dart';
+import 'package:sesori_bridge/src/runtime/bridge_shutdown_coordinator.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_message_formatter.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_output_formatter.dart';
 import 'package:sesori_bridge/src/updater/foundation/github_rate_limit_exception.dart';
@@ -17,6 +19,7 @@ import 'package:sesori_bridge/src/updater/services/update_apply_service.dart';
 import 'package:sesori_bridge/src/updater/services/update_install_service.dart';
 import 'package:sesori_bridge/src/updater/services/update_service.dart';
 import 'package:sesori_plugin_interface/plugin_interface_testing.dart';
+import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show StartAbortSignal;
 import 'package:test/test.dart';
 
 import '../helpers/log_capture.dart';
@@ -57,9 +60,13 @@ class _FakeInstallService() implements UpdateInstallService {
   UpdateInstallResult result = const UpdateInstallStaged(stagingPath: '/tmp/staging');
   int stageCount = 0;
 
+  /// When set, staging stays in flight until this completes.
+  Completer<void>? hold;
+
   @override
   Future<UpdateInstallResult> stageUpdate({required ReleaseInfo release, required String installRoot}) async {
     stageCount++;
+    if (hold case final hold?) await hold.future;
     return result;
   }
 }
@@ -68,12 +75,16 @@ class _FakeApplyService() implements UpdateApplyService {
   final List<String> appliedVersions = <String>[];
   UpdateApplyOutcome Function(ReleaseInfo release)? onApply;
 
+  /// When set, an apply stays in flight until this completes.
+  Completer<void>? hold;
+
   @override
   bool supportsInSessionChaining = true;
 
   @override
   Future<UpdateApplyOutcome> apply({required ReleaseInfo release, required String stagingPath}) async {
     appliedVersions.add(release.version);
+    if (hold case final hold?) await hold.future;
     return onApply?.call(release) ?? UpdateApplied(version: release.version, durablyRecorded: true);
   }
 }
@@ -323,6 +334,120 @@ void main() {
       expect(release.checkCount, 1);
       // The disposed cycle bailed before any destructive work.
       expect(install.stageCount, 0);
+      expect(apply.appliedVersions, isEmpty);
+    });
+  });
+
+  group('dispose', () {
+    // ponytail: these drive the cycle through runNow; the background cycle runs the same apply.
+    test('waits for an apply in flight to finish', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService();
+
+      fakeAsync((async) {
+        apply.hold = Completer<void>();
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+        expect(apply.appliedVersions, equals(['2.0.0']));
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.elapse(const Duration(seconds: 5));
+        expect(disposed, isFalse);
+
+        apply.hold?.complete();
+        async.flushMicrotasks();
+        expect(disposed, isTrue);
+        expect(infoMessages.join('\n'), contains('2.0.0'));
+      });
+    });
+
+    test('returns at once when no apply is in flight', () {
+      final service = buildService();
+
+      fakeAsync((async) {
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.flushMicrotasks();
+        expect(disposed, isTrue);
+      });
+    });
+
+    test('stops waiting for a stuck apply after applyShutdownWait', () {
+      release.onCheck = () async => _release(version: '2.0.0');
+      final service = buildService();
+
+      fakeAsync((async) {
+        apply.hold = Completer<void>();
+        // runNow drives the same cycle without the poll schedule, whose
+        // cancel never completes under fakeAsync.
+        unawaited(service.runNow());
+        async.flushMicrotasks();
+
+        var disposed = false;
+        unawaited(service.dispose().then((_) => disposed = true));
+        async.elapse(UpdateService.applyShutdownWait - const Duration(milliseconds: 1));
+        expect(disposed, isFalse);
+
+        async.elapse(const Duration(milliseconds: 1));
+        expect(disposed, isTrue);
+        expect(logOutput.text, contains('still installing'));
+      });
+    });
+  });
+
+  test('a swap reached late in shutdown is never cut off by the backstop', () {
+    // Every budgeted phase runs 9 of its 10s and the drain 5s, so the shared
+    // phase starts at 41s. Staging finishes at 40.9s; a swap then would still
+    // be running at the 50s backstop.
+    release.onCheck = () async => _release(version: '2.0.0');
+    final service = buildService();
+
+    fakeAsync((async) {
+      install.hold = Completer<void>();
+      final exits = <int>[];
+      final coordinator = BridgeShutdownCoordinator(
+        startAbortSignal: StartAbortSignal.never,
+        backstopExitCode: () => 1,
+        emergencyDisposal: () async {},
+        exitProcess: exits.add,
+      );
+      Future<void> slow(Duration duration) => Future<void>.delayed(duration);
+      const budget = Duration(seconds: 10);
+      coordinator.addPhase(
+        phase: BridgeShutdownPhase.signal,
+        action: () => slow(const Duration(seconds: 9)),
+        budget: budget,
+      );
+      coordinator.addPhase(phase: BridgeShutdownPhase.drain, action: () => slow(const Duration(seconds: 5)));
+      for (final phase in [
+        BridgeShutdownPhase.pluginDispose,
+        BridgeShutdownPhase.lifecycle,
+        BridgeShutdownPhase.runtimeDispose,
+      ]) {
+        coordinator.addPhase(phase: phase, action: () => slow(const Duration(seconds: 9)), budget: budget);
+      }
+      registerUpdaterShutdown(coordinator: coordinator, dispose: service.dispose);
+
+      unawaited(service.runNow());
+      async.flushMicrotasks();
+      var finished = false;
+      unawaited(coordinator.shutdown().then((_) => finished = true));
+      async.elapse(const Duration(milliseconds: 40900));
+      apply.hold = Completer<void>();
+      Timer(const Duration(milliseconds: 9300), () => apply.hold?.complete());
+      install.hold?.complete();
+      async.elapse(const Duration(seconds: 20));
+
+      expect(exits, isEmpty);
+      expect(finished, isTrue);
       expect(apply.appliedVersions, isEmpty);
     });
   });
