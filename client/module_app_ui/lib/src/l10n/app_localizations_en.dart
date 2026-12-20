@@ -6549,4 +6549,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriAgentAccountFailed => 'Reconnect and try again.';
+
+  @override
+  String get sesoriVoice => 'Talk by voice';
+
+  @override
+  String get settingsSectionDeveloper => 'Developer';
+
+  @override
+  String get settingsVoiceOmnioTitle => 'Omnio voice test';
+
+  @override
+  String get settingsVoiceOmnioSubtitle => 'Talk to Sesori by voice through Soniox Omnio';
+
+  @override
+  String get omnioVoiceTitle => 'Voice';
+
+  @override
+  String get omnioVoiceConnecting => 'Connecting…';
+
+  @override
+  String get omnioVoiceListening => 'Listening. Go ahead and talk.';
+
+  @override
+  String get omnioVoiceStop => 'Stop';
+
+  @override
+  String get omnioVoiceTryAgain => 'Talk again';
+
+  @override
+  String get omnioVoiceEndedStopped => 'Conversation ended.';
+
+  @override
+  String omnioVoiceEndedByOmnio(String reason) {
+    return 'Omnio ended the conversation: $reason.';
+  }
+
+  @override
+  String omnioVoiceEndedError(String errorType) {
+    return 'Omnio reported an error: $errorType.';
+  }
+
+  @override
+  String get omnioVoiceCreateFailed => 'Couldn\'t start the conversation.';
+
+  @override
+  String get omnioVoiceConnectFailed => 'Couldn\'t connect to Omnio.';
+
+  @override
+  String get omnioVoiceConnectionLost => 'The connection to Omnio dropped.';
+
+  @override
+  String get omnioVoiceMetricPrimer => 'Chat read';
+
+  @override
+  String get omnioVoiceMetricCreated => 'Conversation created';
+
+  @override
+  String get omnioVoiceMetricReady => 'Omnio ready';
+
+  @override
+  String omnioVoiceMetricMs(int milliseconds) {
+    return '$milliseconds ms';
+  }
+
+  @override
+  String get omnioVoiceMetricNotReached => 'Not reached';
 }

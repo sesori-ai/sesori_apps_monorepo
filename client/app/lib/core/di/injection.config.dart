@@ -89,6 +89,8 @@ import 'package:sesori_mobile/core/platform/flutter_system_settings_opener.dart'
 import 'package:sesori_mobile/core/platform/flutter_url_launcher.dart' as _i10;
 import 'package:sesori_mobile/core/platform/flutter_web_auth_client.dart'
     as _i489;
+import 'package:sesori_mobile/core/platform/flutter_webrtc_omnio_transport.dart'
+    as _i225;
 import 'package:sesori_mobile/core/platform/gal_client.dart' as _i227;
 import 'package:sesori_mobile/core/platform/io_app_log_sink.dart' as _i130;
 import 'package:sesori_mobile/core/platform/mobile_active_bridge_locality.dart'
@@ -349,6 +351,12 @@ extension GetItInjectableX on _i174.GetIt {
         remoteConfig: gh<_i627.FirebaseRemoteConfig>(),
       ),
       registerFor: {_firebaseEnabled},
+    );
+    gh.lazySingleton<_i948.OmnioTransport>(
+      () => _i225.FlutterWebRtcOmnioTransport(
+        httpClient: gh<_i519.Client>(),
+        voiceCapture: gh<_i948.VoiceCapture>(),
+      ),
     );
     gh.lazySingleton<_i948.FounderCallConfigSource>(
       () => _i680.FirebaseFounderCallConfigSource(

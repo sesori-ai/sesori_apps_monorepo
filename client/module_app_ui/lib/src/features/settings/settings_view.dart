@@ -53,6 +53,10 @@ class const SettingsView({
   /// bottom gap, so a section that shows nothing leaves none.
   required final Widget sesoriSettings,
 
+  /// Developer-only settings, after Appearance. It brings its own bottom gap,
+  /// so a section that shows nothing leaves none.
+  required final Widget developerSettings,
+
   /// Opens the CEO's booking page; null hides the Support row.
   required final VoidCallback? onBookCall,
 
@@ -182,6 +186,7 @@ class const SettingsView({
                   child: const AppearancePicker(),
                 ),
                 const SizedBox(height: PregoSpacing.xl),
+                developerSettings,
                 SettingsAppInfo(
                   onBookCall: onBookCall,
                   onReportIssue: onReportIssue,

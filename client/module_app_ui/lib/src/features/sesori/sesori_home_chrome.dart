@@ -44,6 +44,9 @@ class const SesoriHomeHeader({
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
 
+  /// Opens a voice conversation about the chat; null hides its button.
+  required final VoidCallback? onVoice,
+
   /// A full-width line under the title and buttons, such as the weekly
   /// allowance left. The header grows by its height.
   required final Widget? subtitle,
@@ -67,6 +70,13 @@ class const SesoriHomeHeader({
                 Expanded(
                   child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
                 ),
+                if (onVoice case final onVoice?)
+                  PregoButtonsIconGlass(
+                    key: const Key("sesori-header-voice"),
+                    icon: TablerRegular.microphone,
+                    semanticLabel: loc.sesoriVoice,
+                    onPressed: onVoice,
+                  ),
                 PregoButtonsIconGlass(
                   key: const Key("sesori-header-agents"),
                   icon: TablerRegular.users,

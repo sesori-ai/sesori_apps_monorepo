@@ -1,0 +1,153 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+
+/// Opens the developer-only Omnio voice conversation about the Sesori chat.
+/// The conversation starts as the sheet opens and ends as it closes.
+Future<void> showOmnioVoiceSheet({
+  required BuildContext context,
+  required OmnioVoiceCubit Function() createCubit,
+}) => showPregoModal<void>(
+  context: context,
+  title: context.loc.omnioVoiceTitle,
+  bodySize: PregoBottomSheetBodySize.full,
+  builder: (_) => BlocProvider(
+    create: (_) {
+      final cubit = createCubit();
+      unawaited(cubit.start());
+      return cubit;
+    },
+    child: const OmnioVoiceSheetBody(),
+  ),
+);
+
+/// What Omnio says, with the stop button while it talks and the timings once
+/// the conversation is over.
+class const OmnioVoiceSheetBody({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final state = context.watch<OmnioVoiceCubit>().state;
+    final captionStyle = prego.textTheme.textXl.medium.copyWith(color: prego.colors.textPrimary);
+    final statusStyle = prego.textTheme.textMd.regular.copyWith(color: prego.colors.textTertiary);
+    final Widget content = switch (state) {
+      OmnioVoiceIdle() || OmnioVoiceConnecting() => Column(
+        key: const ValueKey("connecting"),
+        mainAxisSize: MainAxisSize.min,
+        spacing: PregoSpacing.lg,
+        children: [
+          const PregoActivityIndicator(color: null),
+          Text(loc.omnioVoiceConnecting, style: statusStyle),
+        ],
+      ),
+      OmnioVoiceLive(:final caption) => Text(
+        caption ?? loc.omnioVoiceListening,
+        key: const ValueKey("live"),
+        textAlign: TextAlign.center,
+        style: caption == null ? statusStyle : captionStyle,
+      ),
+      OmnioVoiceEnded(:final metrics, :final endReason) => _Ended(
+        key: const ValueKey("ended"),
+        metrics: metrics,
+        endReason: endReason,
+      ),
+    };
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(PregoSpacing.xl),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: AnimatedSwitcher(
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    child: content,
+                  ),
+                ),
+              ),
+            ),
+            switch (state) {
+              OmnioVoiceLive() => PregoButtonsSolid(
+                key: const Key("omnio-voice-stop"),
+                label: loc.omnioVoiceStop,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.xl,
+                fullWidth: true,
+                onPressed: context.read<OmnioVoiceCubit>().stop,
+              ),
+              OmnioVoiceEnded() => PregoButtonsSolid(
+                key: const Key("omnio-voice-again"),
+                label: loc.omnioVoiceTryAgain,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.xl,
+                fullWidth: true,
+                onPressed: () => unawaited(context.read<OmnioVoiceCubit>().retry()),
+              ),
+              OmnioVoiceIdle() || OmnioVoiceConnecting() => const SizedBox.shrink(),
+            },
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class const _Ended({
+  super.key,
+  required final OmnioVoiceMetrics metrics,
+  required final OmnioVoiceEndReason endReason,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final message = switch (endReason) {
+      OmnioVoiceInteractionEnded(reason: OmnioEndReason.clientStop) => loc.omnioVoiceEndedStopped,
+      OmnioVoiceInteractionEnded(:final reason) => loc.omnioVoiceEndedByOmnio(reason.name),
+      OmnioVoiceServerError(:final errorType) => loc.omnioVoiceEndedError(errorType),
+      OmnioVoiceCreateFailed() => loc.omnioVoiceCreateFailed,
+      OmnioVoiceConnectFailed() => loc.omnioVoiceConnectFailed,
+      OmnioVoiceConnectionLost() => loc.omnioVoiceConnectionLost,
+    };
+    String timing(Duration? duration) =>
+        duration == null ? loc.omnioVoiceMetricNotReached : loc.omnioVoiceMetricMs(duration.inMilliseconds);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: PregoSpacing.xl,
+      children: [
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
+        ),
+        PregoGroupedRows(
+          children: [
+            for (final (label, duration) in [
+              (loc.omnioVoiceMetricPrimer, metrics.primerFetch),
+              (loc.omnioVoiceMetricCreated, metrics.interactionCreated),
+              (loc.omnioVoiceMetricReady, metrics.ready),
+            ])
+              PregoGroupedRow(
+                iconDot: null,
+                title: Text(label),
+                trailing: Text(
+                  timing(duration),
+                  style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textTertiary),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

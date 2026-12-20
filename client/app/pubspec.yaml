@@ -73,6 +73,7 @@ dependencies:
   file_selector: ^1.1.0
   flutter_keyboard_visibility: ^7.0.1
   flutter_web_auth_2: 6.1.0
+  flutter_webrtc: ^1.8.0
   app_settings: ^9.1.0
 
 dev_dependencies:

@@ -4053,5 +4053,60 @@
   "sesoriAgentAccountRefused": "The computer refused the switch for now. Try again in a moment.",
   "@sesoriAgentAccountRefused": {"description": "Why an account switch failed: the computer refused for a reason this app does not know."},
   "sesoriAgentAccountFailed": "Reconnect and try again.",
-  "@sesoriAgentAccountFailed": {"description": "Why an account switch failed: the computer could not be asked."}
+  "@sesoriAgentAccountFailed": {"description": "Why an account switch failed: the computer could not be asked."},
+  "sesoriVoice": "Talk by voice",
+  "@sesoriVoice": {"description": "Label of the Sesori home header button that opens the developer-only Omnio voice conversation."},
+  "settingsSectionDeveloper": "Developer",
+  "@settingsSectionDeveloper": {"description": "Settings section with developer-only test switches, shown only to allowlisted accounts."},
+  "settingsVoiceOmnioTitle": "Omnio voice test",
+  "@settingsVoiceOmnioTitle": {"description": "Developer settings switch that shows the voice button on the Sesori home."},
+  "settingsVoiceOmnioSubtitle": "Talk to Sesori by voice through Soniox Omnio",
+  "@settingsVoiceOmnioSubtitle": {"description": "Explains the developer Omnio voice test switch."},
+  "omnioVoiceTitle": "Voice",
+  "@omnioVoiceTitle": {"description": "Title of the developer-only Omnio voice conversation sheet."},
+  "omnioVoiceConnecting": "Connecting…",
+  "@omnioVoiceConnecting": {"description": "Omnio voice sheet while it reads the chat and connects."},
+  "omnioVoiceListening": "Listening. Go ahead and talk.",
+  "@omnioVoiceListening": {"description": "Omnio voice sheet once connected, before Omnio says anything."},
+  "omnioVoiceStop": "Stop",
+  "@omnioVoiceStop": {"description": "Button that ends the Omnio voice conversation."},
+  "omnioVoiceTryAgain": "Talk again",
+  "@omnioVoiceTryAgain": {"description": "Button that starts a new Omnio voice conversation after one ended."},
+  "omnioVoiceEndedStopped": "Conversation ended.",
+  "@omnioVoiceEndedStopped": {"description": "Omnio voice sheet after the user stopped the conversation."},
+  "omnioVoiceEndedByOmnio": "Omnio ended the conversation: {reason}.",
+  "@omnioVoiceEndedByOmnio": {
+    "description": "Omnio voice sheet after Omnio ended the conversation; reason is Omnio's end reason name, for developers.",
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "omnioVoiceEndedError": "Omnio reported an error: {errorType}.",
+  "@omnioVoiceEndedError": {
+    "description": "Omnio voice sheet after Omnio sent a fatal error; errorType is Omnio's error type, for developers.",
+    "placeholders": {
+      "errorType": {"type": "String"}
+    }
+  },
+  "omnioVoiceCreateFailed": "Couldn't start the conversation.",
+  "@omnioVoiceCreateFailed": {"description": "Omnio voice sheet when the server could not create the conversation."},
+  "omnioVoiceConnectFailed": "Couldn't connect to Omnio.",
+  "@omnioVoiceConnectFailed": {"description": "Omnio voice sheet when the WebRTC connection could not be set up."},
+  "omnioVoiceConnectionLost": "The connection to Omnio dropped.",
+  "@omnioVoiceConnectionLost": {"description": "Omnio voice sheet when the connection closed without Omnio saying why."},
+  "omnioVoiceMetricPrimer": "Chat read",
+  "@omnioVoiceMetricPrimer": {"description": "Omnio voice timings row: reading the recent chat from the computer."},
+  "omnioVoiceMetricCreated": "Conversation created",
+  "@omnioVoiceMetricCreated": {"description": "Omnio voice timings row: until the server created the conversation."},
+  "omnioVoiceMetricReady": "Omnio ready",
+  "@omnioVoiceMetricReady": {"description": "Omnio voice timings row: until Omnio was ready to talk."},
+  "omnioVoiceMetricMs": "{milliseconds} ms",
+  "@omnioVoiceMetricMs": {
+    "description": "A timing in milliseconds on the Omnio voice sheet.",
+    "placeholders": {
+      "milliseconds": {"type": "int"}
+    }
+  },
+  "omnioVoiceMetricNotReached": "Not reached",
+  "@omnioVoiceMetricNotReached": {"description": "Omnio voice timings row for a step the conversation never reached."}
 }
