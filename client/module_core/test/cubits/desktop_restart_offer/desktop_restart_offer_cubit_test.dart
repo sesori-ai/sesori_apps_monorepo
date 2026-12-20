@@ -504,7 +504,15 @@ void main() {
           async.flushMicrotasks();
           expect(cubit.state, installing);
           async.elapse(DesktopRestartOfferCubit.stoppingTimeout * 2);
-          expect(cubit.state, installing);
+          // Still installing; by now it also says it takes longer than usual.
+          expect(
+            cubit.state,
+            const DesktopRestartOfferState.restarting(
+              update: _update,
+              stage: DesktopRestartStage.installing(),
+              slow: true,
+            ),
+          );
           expect(restartService.restart.value, isNotNull);
         });
       });
