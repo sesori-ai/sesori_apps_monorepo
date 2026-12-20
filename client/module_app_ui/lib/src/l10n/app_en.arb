@@ -799,6 +799,18 @@
   "@settingsHostRestartSheetTerminal": {"description": "Restart sheet step: restart the bridge from its terminal."},
   "settingsHostRestartSheetDone": "Done",
   "@settingsHostRestartSheetDone": {"description": "Button that closes the restart sheet."},
+  "settingsHostUpdateInstalledRestartable": "Sesori Bridge {version} installed · Restart to update",
+  "@settingsHostUpdateInstalledRestartable": {"description": "Subtitle of the updates row once a command-line bridge run by a systemd service that restarts it installed an update; a tap offers the restart.", "placeholders": {"version": {"type": "String"}}},
+  "settingsHostRestartSheetRestartableIntro": "Sesori Bridge {version} is installed on {computerName}. Restarting stops the sessions running there, and systemd starts the bridge again on the new version.",
+  "@settingsHostRestartSheetRestartableIntro": {"description": "Intro of the restart sheet when the app can restart a command-line bridge that systemd brings back.", "placeholders": {"version": {"type": "String"}, "computerName": {"type": "String"}}},
+  "settingsHostRestartNow": "Restart now",
+  "@settingsHostRestartNow": {"description": "Button that restarts a command-line bridge into its installed update."},
+  "settingsHostRestartCancel": "Cancel",
+  "@settingsHostRestartCancel": {"description": "Button that closes the restart sheet without restarting."},
+  "settingsHostRestartFailed": "Couldn't restart the bridge. Try again.",
+  "@settingsHostRestartFailed": {"description": "Toast when asking a command-line bridge to restart failed."},
+  "settingsHostRestartUnavailable": "This bridge can't restart from here any more. Restart it on that computer.",
+  "@settingsHostRestartUnavailable": {"description": "Toast when the bridge refused a restart, for example because its service no longer restarts it."},
   "settingsDesktopRestartUpdateGone": "This update is no longer ready to install.",
   "@settingsDesktopRestartUpdateGone": {
     "description": "Toast when Sesori Desktop no longer has the update a restart was asked for."

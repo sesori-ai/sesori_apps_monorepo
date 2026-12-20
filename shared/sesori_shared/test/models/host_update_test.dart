@@ -9,6 +9,7 @@ void main() {
         HostUpdateStatus.checking(),
         HostUpdateStatus.upToDate(),
         HostUpdateStatus.installed(version: "1.12.0"),
+        HostUpdateStatus.installed(version: "1.12.0", restartable: true),
         HostUpdateStatus.systemManaged(),
         HostUpdateStatus.needsActionOnComputer(),
         HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.developmentBuild),
@@ -29,6 +30,13 @@ void main() {
         "status": "cannot_update",
         "reason": "npm_package_payload",
       });
+    });
+
+    test("an install from a bridge that doesn't say whether it restarts isn't restartable", () {
+      expect(
+        HostUpdateStatus.fromJson({"status": "installed", "version": "1.12.0"}),
+        const HostUpdateStatus.installed(version: "1.12.0"),
+      );
     });
 
     test("a status this client doesn't know reads as unknown", () {

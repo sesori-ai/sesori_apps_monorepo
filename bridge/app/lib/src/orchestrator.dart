@@ -1718,6 +1718,7 @@ class Orchestrator({
         ],
         GetHostUpdateHandler(service: _hostUpdateService),
         CheckHostUpdateHandler(service: _hostUpdateService),
+        RestartHostUpdateHandler(service: _hostUpdateService),
       ],
     );
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);

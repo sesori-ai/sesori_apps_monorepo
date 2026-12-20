@@ -28,3 +28,16 @@ class CheckHostUpdateHandler({required final HostUpdateService _service}) extend
     return RelayResponse(id: request.id, status: 202, headers: {}, body: null);
   }
 }
+
+/// Handles `POST /host-update/restart`: restarts a command-line bridge that
+/// systemd brings back into its installed update. Answers 202 before the
+/// bridge exits, and 409 where it can't restart.
+class RestartHostUpdateHandler({required final HostUpdateService _service}) extends RequestHandlerBase {
+  this : super(method: HttpMethod.post, path: "/host-update/restart");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async => RelayResponse(id: request.id, status: await _service.restart() ? 202 : 409, headers: {}, body: null);
+}

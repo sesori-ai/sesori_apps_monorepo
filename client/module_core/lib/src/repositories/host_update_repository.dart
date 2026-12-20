@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
 import "../api/host_update_api.dart";
+import "../logging/logging.dart";
 import "models/host_update_result.dart";
 
 @lazySingleton
@@ -18,4 +19,16 @@ class HostUpdateRepository({required final HostUpdateApi _api}) {
     ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HostUpdateCheckUnsupported(),
     ErrorResponse(:final error) => HostUpdateCheckFailure(error: error),
   };
+
+  Future<HostRestartResult> requestRestart() async => switch (await _api.requestRestart()) {
+    // The bridge accepts a restart with a bodiless 202.
+    SuccessResponse() || ErrorResponse(error: EmptyResponseError()) => HostRestartResult.accepted,
+    ErrorResponse(error: NonSuccessCodeError(errorCode: 404 || 409)) => HostRestartResult.unavailable,
+    ErrorResponse(:final error) => _failed(error: error),
+  };
+
+  static HostRestartResult _failed({required ApiError error}) {
+    logw("Failed to ask the bridge to restart into its update", error);
+    return HostRestartResult.failed;
+  }
 }

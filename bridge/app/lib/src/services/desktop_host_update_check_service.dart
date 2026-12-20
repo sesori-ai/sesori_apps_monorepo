@@ -70,6 +70,10 @@ class DesktopHostUpdateCheckService({required final ControlChannelClient _client
     pending.complete(result);
   }
 
+  /// Desktop restarts into its update through `DesktopUpdateRestartService`.
+  @override
+  Future<bool> restart() async => false;
+
   @override
   Stream<void> get hostChanged => const Stream<void>.empty();
 

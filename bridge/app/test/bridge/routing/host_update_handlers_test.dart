@@ -46,4 +46,16 @@ void main() {
     expect(checkService.checkCount, 1);
     expect(emitted, [const HostUpdateStatus.checking(), const HostUpdateStatus.upToDate()]);
   });
+
+  test("POST restart answers 202 where the bridge restarts, and 409 where it can't", () async {
+    final handler = RestartHostUpdateHandler(service: service);
+    final request = makeRequest("POST", "/host-update/restart");
+    expect(handler.canHandle(request), isTrue);
+
+    expect((await handler.routeForTest(request)).status, 409);
+    checkService.restartAccepted = true;
+    final accepted = await handler.routeForTest(request);
+    expect(accepted.status, 202);
+    expect(accepted.body, isNull);
+  });
 }

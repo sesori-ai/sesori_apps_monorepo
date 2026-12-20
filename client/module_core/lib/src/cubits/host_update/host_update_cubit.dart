@@ -88,6 +88,10 @@ class HostUpdateCubit({
     }
   }
 
+  /// Asks a systemd-run bridge to restart into its installed update. The
+  /// connection drops as it exits and comes back on the new version.
+  Future<HostRestartResult> restart() => _repository.requestRestart();
+
   void _onStatus(ConnectionStatus status) {
     if (isClosed) return;
     final targetChanged = _targetChange.changed(status: status);

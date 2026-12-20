@@ -127,11 +127,13 @@ import "../services/permission_approval_retry_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
 import "../sse/sse_manager.dart";
+import "../updater/api/systemd_unit_api.dart";
 import "../updater/formatters/update_message_formatter.dart";
 import "../updater/formatters/update_output_formatter.dart";
 import "../updater/foundation/release_track.dart";
 import "../updater/foundation/update_policy.dart";
 import "../updater/models/managed_runtime_paths.dart";
+import "../updater/repositories/systemd_restart_repository.dart";
 import "../updater/services/managed_runtime_path_service.dart";
 import "../updater/services/update_lifecycle_service.dart";
 import "../updater/services/update_reconciliation_service.dart";
@@ -586,10 +588,24 @@ class const BridgeRuntimeRunner._() {
           Log.w("Update reconciliation failed (non-fatal)", error, stackTrace);
         }
       }
+      final bool restartsOnCleanExit =
+          !options.isSupervised &&
+          managedBlocker == null &&
+          await SystemdRestartRepository(
+            api: SystemdUnitApi(processRunner: processRunner),
+            environment: environment,
+            isLinux: io.Platform.isLinux,
+          ).restartsOnCleanExit();
       final hostUpdateService = HostUpdateService(
         checkService: switch (desktopHostUpdateCheckService) {
           final DesktopHostUpdateCheckService desktop => desktop,
-          null => CliHostUpdateCheckAdapter(lifecycle: updateLifecycle, blocker: managedBlocker),
+          null => CliHostUpdateCheckAdapter(
+            lifecycle: updateLifecycle,
+            blocker: managedBlocker,
+            restartsOnCleanExit: restartsOnCleanExit,
+            // Cancelling the session ends the run with exit code 0.
+            requestCleanExit: () async => await runtime?.session.cancel(),
+          ),
         },
       );
       shutdownCoordinator.add(disposable: hostUpdateService.dispose);

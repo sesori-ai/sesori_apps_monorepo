@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/services/cli_host_update_check_adapter.dart";
 import "package:sesori_bridge/src/updater/foundation/update_policy.dart";
 import "package:sesori_bridge/src/updater/models/update_cycle_outcome.dart";
@@ -31,11 +32,20 @@ class _FakeLifecycle() implements UpdateLifecycleService {
 
 void main() {
   late _FakeLifecycle lifecycle;
+  var cleanExits = 0;
 
-  setUp(() => lifecycle = _FakeLifecycle());
+  setUp(() {
+    lifecycle = _FakeLifecycle();
+    cleanExits = 0;
+  });
 
-  CliHostUpdateCheckAdapter checkServiceWith({ManagedInstallBlocker? blocker}) =>
-      CliHostUpdateCheckAdapter(lifecycle: lifecycle, blocker: blocker);
+  CliHostUpdateCheckAdapter checkServiceWith({ManagedInstallBlocker? blocker, bool restartsOnCleanExit = false}) =>
+      CliHostUpdateCheckAdapter(
+        lifecycle: lifecycle,
+        blocker: blocker,
+        restartsOnCleanExit: restartsOnCleanExit,
+        requestCleanExit: () async => cleanExits++,
+      );
 
   group("restingStatus", () {
     test("names each blocker", () async {
@@ -85,5 +95,42 @@ void main() {
     await pumpEventQueue();
 
     expect(changes, 1);
+  });
+
+  group("restart", () {
+    test("an install under a systemd unit that restarts is restartable and exits cleanly", () {
+      fakeAsync((async) {
+        lifecycle.pending = "1.2.0";
+        final adapter = checkServiceWith(restartsOnCleanExit: true);
+        HostUpdateStatus? resting;
+        bool? accepted;
+        adapter.restingStatus().then((status) => resting = status);
+        adapter.restart().then((value) => accepted = value);
+        async.flushMicrotasks();
+
+        expect(resting, const HostUpdateStatus.installed(version: "1.2.0", restartable: true));
+        expect(accepted, isTrue);
+        // The 202 leaves before the exit.
+        expect(cleanExits, 0);
+        async.elapse(const Duration(seconds: 1));
+        expect(cleanExits, 1);
+      });
+    });
+
+    test("never restarts without such a unit or without an install", () {
+      fakeAsync((async) {
+        lifecycle.pending = "1.2.0";
+        bool? withoutUnit;
+        checkServiceWith().restart().then((value) => withoutUnit = value);
+        lifecycle.pending = null;
+        bool? withoutInstall;
+        checkServiceWith(restartsOnCleanExit: true).restart().then((value) => withoutInstall = value);
+        async.elapse(const Duration(seconds: 2));
+
+        expect(withoutUnit, isFalse);
+        expect(withoutInstall, isFalse);
+        expect(cleanExits, 0);
+      });
+    });
   });
 }

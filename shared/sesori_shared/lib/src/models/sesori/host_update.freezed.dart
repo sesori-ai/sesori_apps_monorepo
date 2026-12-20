@@ -211,10 +211,11 @@ String toString() {
 @JsonSerializable()
 
 class HostUpdateInstalled implements HostUpdateStatus {
-  const HostUpdateInstalled({required this.version,  String? $type}): $type = $type ?? 'installed';
+  const HostUpdateInstalled({required this.version, this.restartable = false,  String? $type}): $type = $type ?? 'installed';
   factory HostUpdateInstalled.fromJson(Map<String, dynamic> json) => _$HostUpdateInstalledFromJson(json);
 
  final  String version;
+@JsonKey() final  bool restartable;
 
 @JsonKey(name: 'status')
 final String $type;
@@ -233,18 +234,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateInstalled&&(identical(other.version, version) || other.version == version));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateInstalled&&(identical(other.version, version) || other.version == version)&&(identical(other.restartable, restartable) || other.restartable == restartable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,version);
+    return Object.hash(runtimeType,version,restartable);
 }
 
 @override
 String toString() {
-    return 'HostUpdateStatus.installed(version: $version)';
+    return 'HostUpdateStatus.installed(version: $version, restartable: $restartable)';
 }
 
 
@@ -255,7 +256,7 @@ abstract mixin class $HostUpdateInstalledCopyWith<$Res> implements $HostUpdateSt
   factory $HostUpdateInstalledCopyWith(HostUpdateInstalled value, $Res Function(HostUpdateInstalled) _then) = _$HostUpdateInstalledCopyWithImpl;
 @useResult
 $Res call({
- String version
+ String version, bool restartable
 });
 
 
@@ -272,10 +273,11 @@ class _$HostUpdateInstalledCopyWithImpl<$Res>
 
 /// Create a copy of HostUpdateStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? version = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? version = null,Object? restartable = null,}) {
   return _then(HostUpdateInstalled(
 version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
-as String,
+as String,restartable: null == restartable ? _self.restartable : restartable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

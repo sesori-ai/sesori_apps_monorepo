@@ -783,6 +783,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsHostRestartSheetDone => 'Done';
 
   @override
+  String settingsHostUpdateInstalledRestartable(String version) {
+    return 'Sesori Bridge $version installed · Restart to update';
+  }
+
+  @override
+  String settingsHostRestartSheetRestartableIntro(String version, String computerName) {
+    return 'Sesori Bridge $version is installed on $computerName. Restarting stops the sessions running there, and systemd starts the bridge again on the new version.';
+  }
+
+  @override
+  String get settingsHostRestartNow => 'Restart now';
+
+  @override
+  String get settingsHostRestartCancel => 'Cancel';
+
+  @override
+  String get settingsHostRestartFailed => 'Couldn\'t restart the bridge. Try again.';
+
+  @override
+  String get settingsHostRestartUnavailable =>
+      'This bridge can\'t restart from here any more. Restart it on that computer.';
+
+  @override
   String get settingsDesktopRestartUpdateGone => 'This update is no longer ready to install.';
 
   @override

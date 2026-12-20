@@ -4,6 +4,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
@@ -20,7 +21,9 @@ final class const _Check() extends _Tap;
 /// A check is already running: say so.
 final class const _AlreadyChecking() extends _Tap;
 
-final class const _OpenRestartSheet({required final String version}) extends _Tap;
+/// [restartable] when systemd brings the bridge back, so the sheet offers
+/// the restart; otherwise it explains how to restart by hand.
+final class const _OpenRestartSheet({required final String version, required final bool restartable}) extends _Tap;
 
 final class const _OpenManualSteps() extends _Tap;
 
@@ -92,11 +95,11 @@ class const HostUpdateRow({
     HostUpdateIdle() => (loc.settingsHostUpdateIdle, null, false, const _Check()),
     HostUpdateChecking() => (loc.settingsHostUpdateChecking, null, true, const _AlreadyChecking()),
     HostUpdateUpToDate() => (loc.settingsHostUpdateUpToDate, null, false, const _Check()),
-    HostUpdateInstalled(:final version) => (
-      loc.settingsHostUpdateInstalled(version),
+    HostUpdateInstalled(:final version, :final restartable) => (
+      restartable ? loc.settingsHostUpdateInstalledRestartable(version) : loc.settingsHostUpdateInstalled(version),
       chevron,
       false,
-      _OpenRestartSheet(version: version),
+      _OpenRestartSheet(version: version, restartable: restartable),
     ),
     HostUpdateSystemManaged() => (loc.settingsHostUpdateSystemManaged, null, false, const _Check()),
     HostUpdateNeedsActionOnComputer() => (loc.settingsHostUpdateNeedsActionOnComputer, null, false, const _Check()),
@@ -132,12 +135,38 @@ class const HostUpdateRow({
         unawaited(_check(context: context));
       case _AlreadyChecking():
         presenter.show(title: loc.settingsHostUpdateBusy, variant: PregoPopupAlertsNotificationsVariant.info);
-      case _OpenRestartSheet(:final version):
+      case _OpenRestartSheet(:final version, restartable: false):
         unawaited(showBridgeRestartSheet(context: context, version: version));
+      case _OpenRestartSheet(:final version, restartable: true):
+        unawaited(_offerRestart(context: context, version: version));
       case _OpenManualSteps():
         unawaited(showBridgeUpdateSheet(context: context));
       case _Reload():
         unawaited(context.read<HostUpdateCubit>().reload());
+    }
+  }
+
+  /// Asks to restart a bridge that systemd brings back, and answers with a
+  /// toast when the request didn't go through.
+  static Future<void> _offerRestart({required BuildContext context, required String version}) async {
+    final loc = context.loc;
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final cubit = context.read<HostUpdateCubit>();
+    final computerName = context.read<ComputerSwitcherCubit>().state.currentName;
+    final confirmed = await showPregoModal<bool>(
+      context: context,
+      title: loc.settingsHostRestartSheetTitle,
+      width: PregoModalWidth.request,
+      builder: (_) => _RestartableSheetBody(version: version, computerName: computerName),
+    );
+    if (confirmed != true) return;
+    switch (await cubit.restart()) {
+      case HostRestartResult.accepted:
+        return;
+      case HostRestartResult.unavailable:
+        presenter.show(title: loc.settingsHostRestartUnavailable, variant: PregoPopupAlertsNotificationsVariant.info);
+      case HostRestartResult.failed:
+        presenter.show(title: loc.settingsHostRestartFailed, variant: PregoPopupAlertsNotificationsVariant.error);
     }
   }
 
@@ -150,5 +179,49 @@ class const HostUpdateRow({
       case HostUpdateCheckOutcome.failed:
         presenter.show(title: failedMessage, variant: PregoPopupAlertsNotificationsVariant.error);
     }
+  }
+}
+
+/// The restart confirm sheet for a bridge that systemd brings back.
+class const _RestartableSheetBody({required final String version, required final String? computerName})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: PregoSpacing.md,
+        children: [
+          Text(
+            loc.settingsHostRestartSheetRestartableIntro(
+              version,
+              computerName ?? loc.settingsHostRestartSheetThatComputer,
+            ),
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          PregoButtonsSolid(
+            key: const Key("host_restart_now"),
+            label: loc.settingsHostRestartNow,
+            hierarchy: PregoButtonsSolidHierarchy.primary,
+            size: PregoButtonsSolidSize.xl,
+            fullWidth: true,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+          PregoButtonsSolid(
+            key: const Key("host_restart_cancel"),
+            label: loc.settingsHostRestartCancel,
+            hierarchy: PregoButtonsSolidHierarchy.tertiary,
+            size: PregoButtonsSolidSize.xl,
+            fullWidth: true,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
   }
 }
