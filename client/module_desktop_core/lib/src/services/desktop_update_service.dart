@@ -196,14 +196,7 @@ class DesktopUpdateService._create({
   /// then runs the install kind's restart-to-update step before the helper
   /// stops.
   Future<void> prepareRestartToUpdate() async {
-    if (runningVersion case final version?) {
-      try {
-        await _instanceRepository.writeRestartedFrom(version: version);
-      } on Object catch (error, stackTrace) {
-        // The update matters more than saying so after it.
-        logw("Failed to record the version a restart to update leaves from", error, stackTrace);
-      }
-    }
+    await _recordLeavingVersion();
     switch (_updateRepository.installKind) {
       case DesktopInstallKind.linuxPackage:
         await _updateRepository.relaunchInstalledPackage();
@@ -213,9 +206,22 @@ class DesktopUpdateService._create({
     }
   }
 
-  /// The version this launch updated to, when a restart to update recorded
-  /// another one before it; null on an ordinary launch or after a restart
-  /// that came back on the same version. Answers once: the record goes.
+  /// Records the running version for [takeUpdatedVersion]. Failing to record
+  /// is only logged: the update matters more than saying so after it.
+  Future<void> _recordLeavingVersion() async {
+    final version = runningVersion;
+    if (version == null) return;
+    try {
+      await _instanceRepository.writeRestartedFrom(version: version);
+    } on Object catch (error, stackTrace) {
+      logw("Failed to record the version an update leaves from", error, stackTrace);
+    }
+  }
+
+  /// The version this launch updated to, when a restart to update, or a quit
+  /// that installed a downloaded update, recorded another one before it; null
+  /// on an ordinary launch or after an exit that came back on the same
+  /// version. Answers once: the record goes.
   Future<DesktopUpdateVersion?> takeUpdatedVersion() async {
     final restartedFrom = await _instanceRepository.readRestartedFrom();
     if (restartedFrom == null) return null;
@@ -232,6 +238,9 @@ class DesktopUpdateService._create({
   /// updater, which installs the downloaded package silently once this process
   /// exits and, with [restart], opens the new version. Sparkle installs on
   /// normal termination by itself; with [restart] it installs now and relaunches.
+  /// A quit that hands the update over records the version it leaves from, so
+  /// the next launch says it updated; a restart recorded it already in
+  /// [prepareRestartToUpdate].
   Future<void> applyDownloadedUpdate({required bool restart}) async {
     if (_states.value is! DesktopUpdateReady) {
       return;
@@ -239,9 +248,14 @@ class DesktopUpdateService._create({
     switch (installKind) {
       case DesktopInstallKind.velopack:
         await _updateRepository.applyDownloadedUpdate(restart: restart);
+        if (!restart) {
+          await _recordLeavingVersion();
+        }
       case DesktopInstallKind.macosSparkle when restart:
         await _updateRepository.installSparkleUpdateAndRelaunch();
-      case DesktopInstallKind.macosSparkle || DesktopInstallKind.linuxPackage || DesktopInstallKind.development:
+      case DesktopInstallKind.macosSparkle:
+        await _recordLeavingVersion();
+      case DesktopInstallKind.linuxPackage || DesktopInstallKind.development:
         return;
     }
   }

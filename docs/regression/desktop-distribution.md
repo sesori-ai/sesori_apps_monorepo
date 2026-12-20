@@ -70,7 +70,10 @@ ends, then "Updated to Sesori <version>" for 5 seconds. A bridge left off shows 
 A connection problem keeps the pill for itself. Restart to update records the version it leaves
 from; the next launch says it was updated only when it runs another version, on every engine
 (Sparkle, Velopack, DEB/RPM), and clears the record. An ordinary launch, or a restart whose
-update failed and reopened the same version, says nothing.
+update failed and reopened the same version, says nothing. A plain Quit with an update ready
+records it too on Sparkle and Velopack, which install it on exit, so the next launch says
+"Updated to Sesori <version>" the same way; a quit with nothing ready, or one whose updater fails
+to start, records nothing.
 Failure signals: the button never appears once Settings offers the restart, a page title slides
 under it, a locked tap on either does nothing visible, a tap restarts without the update, the
 relaunched window never says it was updated or keeps saying the bridge is starting, or an

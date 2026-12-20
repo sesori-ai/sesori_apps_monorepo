@@ -165,8 +165,8 @@ class DesktopInstanceStorage._create({
     await file.writeAsString(jsonEncode(layout.toJson()), flush: true);
   }
 
-  /// The version a restart to update left from, or null when none is
-  /// recorded or it can't be read.
+  /// The version a restart to update, or a quit that installed an update, left
+  /// from; null when none is recorded or it can't be read.
   Future<DesktopUpdateVersion?> readRestartedFrom() async {
     try {
       final file = await _fileNamed(fileName: _restartedFromFileName);
