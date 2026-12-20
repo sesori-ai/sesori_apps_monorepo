@@ -13,6 +13,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
         HostIdentityProvider,
         PlatformOs,
         PlatformTarget,
+        SemanticVersion,
         bridgeVersion,
         resolveUserHomeDirectory,
         sesoriAttachmentsDirectory;
@@ -111,7 +112,7 @@ import "../server/repositories/terminal_prompt_repository.dart";
 import "../server/services/bridge_instance_service.dart";
 import "../services/app_client_onboarding_service.dart";
 import "../services/bridge_startup_retry_service.dart";
-import "../services/cli_host_update_check_service.dart";
+import "../services/cli_host_update_check_adapter.dart";
 import "../services/connection_notification_policy_service.dart";
 import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
@@ -585,7 +586,7 @@ class const BridgeRuntimeRunner._() {
       final hostUpdateService = HostUpdateService(
         checkService: switch (desktopHostUpdateCheckService) {
           final DesktopHostUpdateCheckService desktop => desktop,
-          null => CliHostUpdateCheckService(lifecycle: updateLifecycle, blocker: managedBlocker),
+          null => CliHostUpdateCheckAdapter(lifecycle: updateLifecycle, blocker: managedBlocker),
         },
       );
       shutdownCoordinator.add(disposable: hostUpdateService.dispose);
@@ -1350,7 +1351,7 @@ class const BridgeRuntimeRunner._() {
       updateService: updateService,
       reconciliationService: reconciliationService,
       attemptRepository: updater.attemptRepository,
-      currentVersion: bridgeVersion,
+      currentVersion: SemanticVersion.tryParse(value: bridgeVersion),
     );
   }
 

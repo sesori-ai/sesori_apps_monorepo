@@ -1,7 +1,6 @@
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show SemanticVersion;
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show Log;
 
-import '../models/update_attempt.dart';
 import '../models/update_cycle_outcome.dart';
 import '../repositories/update_attempt_repository.dart';
 import 'update_reconciliation_service.dart';
@@ -20,8 +19,9 @@ class UpdateLifecycleService({
   required final UpdateReconciliationService _reconciliationService,
   required final UpdateAttemptRepository _attemptRepository,
 
-  /// The version this process runs.
-  required final String _currentVersion,
+  /// The version this process runs, or null when it doesn't parse; then no
+  /// pending install is reported.
+  required final SemanticVersion? _currentVersion,
 }) {
   /// Reconciles a prior in-place update (fast, local, network-free). Run once,
   /// early on startup, before the session begins.
@@ -46,27 +46,17 @@ class UpdateLifecycleService({
     if (_updateService.installedVersion case final version?) {
       return version;
     }
-    final UpdateAttempt? attempt;
+    final SemanticVersion? pending;
     try {
-      attempt = await _attemptRepository.readAttempt();
+      pending = await _attemptRepository.readPendingActivationVersion();
     } on Object catch (error, stackTrace) {
       Log.w('Failed to read the update attempt record', error, stackTrace);
       return null;
     }
-    if (attempt == null) {
+    if (pending == null || _currentVersion == null || pending.compareTo(_currentVersion) <= 0) {
       return null;
     }
-    switch (attempt.status) {
-      case UpdateAttemptStatus.appliedPendingActivation:
-        final SemanticVersion? pending = SemanticVersion.tryParse(value: attempt.toVersion);
-        final SemanticVersion? current = SemanticVersion.tryParse(value: _currentVersion);
-        if (pending == null || current == null || pending.compareTo(current) <= 0) {
-          return null;
-        }
-        return attempt.toVersion;
-      case UpdateAttemptStatus.inFlight || UpdateAttemptStatus.failed:
-        return null;
-    }
+    return pending.toString();
   }
 
   /// Tears down the update subsystem, releasing resources held by the owned

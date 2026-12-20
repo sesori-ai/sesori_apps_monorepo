@@ -156,7 +156,7 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
 - Mutable parts: one `Future<void>? _running`, the last outcome, and a `PublishSubject` of status changes. A second
   `check()` while one runs returns without starting another.
 - A backend interface with two implementations, chosen once in `BridgeRuntimeRunner` from `options.isSupervised`:
-  - `CliHostUpdateCheckService`, over the runner's existing `UpdateService` and the attempt repository from the same
+  - `CliHostUpdateCheckAdapter`, over the runner's existing `UpdateService` and the attempt repository from the same
     `composeUpdater` result.
     - Blockers come from the manual gate, pulled out of `ManualUpdateService._gate()` as a pure function in
       `update_policy.dart`, so both callers share it. `NpmDirect` maps to `cannotUpdate(npmPackagePayload)`, and
@@ -237,8 +237,8 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   - a finished check gives `upToDate`, and an unfinished one gives `failed`;
   - `development` gives `developmentBuild` without running a check.
 
-  The dispatcher replies over the control channel, after re-sending
-  `update_availability` for a `ready` result.
+  The dispatcher replies through `ControlCommandRepository.reportCheckFinished(...)`, after re-sending
+  `update_availability` for a `ready` result through `reportUpdateAvailability`.
 - Desktop's own Settings rows and Sparkle UI don't change.
 - **Remote checks avoid the interactive path (review item 9, settled from source).**
   - The phone's check reaches `SparkleUpdater.check`, which calls `updater.checkForUpdatesInBackground()`

@@ -8,7 +8,7 @@ import "host_update_service.dart";
 /// The command-line bridge's [HostUpdateCheckService]: a check runs the bridge's
 /// own update cycle on demand, and an install starts on the next bridge start.
 /// Nothing supervises this bridge, so it never restarts itself.
-class CliHostUpdateCheckService({
+class CliHostUpdateCheckAdapter({
   required final UpdateLifecycleService _lifecycle,
 
   /// Why this binary can't update itself, or null for the managed install.

@@ -11,6 +11,7 @@ import 'package:sesori_bridge/src/updater/repositories/update_attempt_repository
 import 'package:sesori_bridge/src/updater/repositories/update_installation_repository.dart';
 import 'package:sesori_bridge/src/updater/repositories/update_log_repository.dart';
 import 'package:sesori_bridge/src/updater/services/update_apply_service.dart';
+import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show SemanticVersion;
 import 'package:sesori_plugin_interface/plugin_interface_testing.dart';
 import 'package:test/test.dart';
 
@@ -49,6 +50,9 @@ class _FakeInstallationRepository() implements UpdateInstallationRepository {
 }
 
 class _FakeAttemptRepository() implements UpdateAttemptRepository {
+  @override
+  Future<SemanticVersion?> readPendingActivationVersion() => throw UnimplementedError();
+
   final List<UpdateAttempt> saved = <UpdateAttempt>[];
   bool cleared = false;
 

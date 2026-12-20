@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:sesori_bridge/src/services/cli_host_update_check_service.dart";
+import "package:sesori_bridge/src/services/cli_host_update_check_adapter.dart";
 import "package:sesori_bridge/src/updater/foundation/update_policy.dart";
 import "package:sesori_bridge/src/updater/models/update_cycle_outcome.dart";
 import "package:sesori_bridge/src/updater/services/update_lifecycle_service.dart";
@@ -34,8 +34,8 @@ void main() {
 
   setUp(() => lifecycle = _FakeLifecycle());
 
-  CliHostUpdateCheckService checkServiceWith({ManagedInstallBlocker? blocker}) =>
-      CliHostUpdateCheckService(lifecycle: lifecycle, blocker: blocker);
+  CliHostUpdateCheckAdapter checkServiceWith({ManagedInstallBlocker? blocker}) =>
+      CliHostUpdateCheckAdapter(lifecycle: lifecycle, blocker: blocker);
 
   group("restingStatus", () {
     test("names each blocker", () async {

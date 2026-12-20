@@ -328,6 +328,7 @@ extension GetItInjectableX on _i174.GetIt {
         statusTracker: gh<_i227.BridgeStatusTracker>(),
         promptTracker: gh<_i686.BridgePromptTracker>(),
         updateService: gh<_i407.DesktopUpdateService>(),
+        controlCommands: gh<_i171.ControlCommandRepository>(),
         identityKeyService: gh<_i969.HostedBridgeIdentityKeyService>(),
       ),
       dispose: (i) => i.dispose(),

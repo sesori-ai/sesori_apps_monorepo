@@ -1,9 +1,11 @@
+import 'package:sesori_bridge/src/updater/api/update_attempt_api.dart';
 import 'package:sesori_bridge/src/updater/models/update_attempt.dart';
 import 'package:sesori_bridge/src/updater/models/update_cycle_outcome.dart';
 import 'package:sesori_bridge/src/updater/repositories/update_attempt_repository.dart';
 import 'package:sesori_bridge/src/updater/services/update_lifecycle_service.dart';
 import 'package:sesori_bridge/src/updater/services/update_reconciliation_service.dart';
 import 'package:sesori_bridge/src/updater/services/update_service.dart';
+import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show SemanticVersion;
 import 'package:test/test.dart';
 
 void main() {
@@ -13,8 +15,8 @@ void main() {
     final lifecycle = UpdateLifecycleService(
       updateService: updateService,
       reconciliationService: reconciliationService,
-      attemptRepository: _FakeAttemptRepository(),
-      currentVersion: '1.0.0',
+      attemptRepository: UpdateAttemptRepository(api: _FakeAttemptApi()),
+      currentVersion: SemanticVersion.tryParse(value: '1.0.0'),
     );
 
     await lifecycle.reconcile();
@@ -41,8 +43,10 @@ void main() {
         UpdateLifecycleService(
           updateService: _RecordingUpdateService()..installedVersion = installedVersion,
           reconciliationService: _RecordingReconciliationService(),
-          attemptRepository: _FakeAttemptRepository(attempt: attempt, readError: readError),
-          currentVersion: '1.0.0',
+          attemptRepository: UpdateAttemptRepository(
+            api: _FakeAttemptApi(attempt: attempt, readError: readError),
+          ),
+          currentVersion: SemanticVersion.tryParse(value: '1.0.0'),
         );
 
     test('prefers the version this process swapped in, even without a record', () async {
@@ -74,18 +78,17 @@ void main() {
     final lifecycle = UpdateLifecycleService(
       updateService: updateService,
       reconciliationService: _RecordingReconciliationService(),
-      attemptRepository: _FakeAttemptRepository(),
-      currentVersion: '1.0.0',
+      attemptRepository: UpdateAttemptRepository(api: _FakeAttemptApi()),
+      currentVersion: SemanticVersion.tryParse(value: '1.0.0'),
     );
 
     expect(await lifecycle.runNow(), const UpdateCycleNoNewerRelease());
   });
 }
 
-class _FakeAttemptRepository({final UpdateAttempt? attempt, final Object? readError})
-    implements UpdateAttemptRepository {
+class _FakeAttemptApi({final UpdateAttempt? attempt, final Object? readError}) implements UpdateAttemptApi {
   @override
-  Future<UpdateAttempt?> readAttempt() async {
+  Future<UpdateAttempt?> read() async {
     if (readError case final error?) throw error;
     return attempt;
   }

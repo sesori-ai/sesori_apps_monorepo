@@ -13,10 +13,11 @@ void main() {
   UpdateAttempt attempt({
     UpdateAttemptStatus status = UpdateAttemptStatus.inFlight,
     String? reason,
+    String toVersion = '2.0.0',
   }) {
     return UpdateAttempt(
       fromVersion: '1.0.0',
-      toVersion: '2.0.0',
+      toVersion: toVersion,
       startedAt: DateTime.utc(2026, 6, 17, 12),
       status: status,
       reason: reason,
@@ -32,6 +33,26 @@ void main() {
     if (tempDir.existsSync()) {
       await tempDir.delete(recursive: true);
     }
+  });
+
+  group('readPendingActivationVersion', () {
+    test('parses an applied swap waiting for a restart', () async {
+      await repository.saveAttempt(attempt: attempt(status: UpdateAttemptStatus.appliedPendingActivation));
+
+      expect((await repository.readPendingActivationVersion()).toString(), '2.0.0');
+    });
+
+    test('is null without a record, for any other status, or for an unparsable version', () async {
+      expect(await repository.readPendingActivationVersion(), isNull);
+      for (final status in [UpdateAttemptStatus.inFlight, UpdateAttemptStatus.failed]) {
+        await repository.saveAttempt(attempt: attempt(status: status));
+        expect(await repository.readPendingActivationVersion(), isNull);
+      }
+      await repository.saveAttempt(
+        attempt: attempt(status: UpdateAttemptStatus.appliedPendingActivation, toVersion: 'not-a-version'),
+      );
+      expect(await repository.readPendingActivationVersion(), isNull);
+    });
   });
 
   test('read returns null when no record exists', () async {

@@ -61,6 +61,7 @@ void main() {
       statusTracker: statusTracker,
       promptTracker: promptTracker,
       updateService: updateService,
+      controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
       identityKeyService: identityKeyService,
     );
     await dispatcher.start();

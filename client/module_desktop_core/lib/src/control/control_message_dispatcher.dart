@@ -6,7 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
-import "../foundation/models/desktop_update_state.dart";
+import "../repositories/control_command_repository.dart";
 import "../services/desktop_update_service.dart";
 import "../services/hosted_bridge_identity_key_service.dart";
 import "../trackers/bridge_prompt_tracker.dart";
@@ -28,6 +28,7 @@ class ControlMessageDispatcher({
   required final BridgeStatusTracker _statusTracker,
   required final BridgePromptTracker _promptTracker,
   required final DesktopUpdateService _updateService,
+  required final ControlCommandRepository _controlCommands,
   required final HostedBridgeIdentityKeyService _identityKeyService,
 }) {
   StreamSubscription<ControlChannelEvent>? _eventSubscription;
@@ -119,17 +120,23 @@ class ControlMessageDispatcher({
       logd("Dropping an update check answer for a connection that no longer exists");
       return;
     }
-    switch (_updateService.currentState) {
-      case DesktopUpdateReady(:final version, :final internalBuildNumber) when result == DesktopUpdateCheckResult.ready:
-        _send(
-          message: ControlMessage.updateAvailability(
-            ready: DesktopUpdateVersion(version: version, internalBuildNumber: internalBuildNumber),
-          ),
-        );
-      case DesktopUpdateReady() || DesktopUpdateIdle() || DesktopUpdateManagedBySystem() || DesktopUpdateUnavailable():
-        break;
+    try {
+      switch (result) {
+        case DesktopUpdateCheckResult.ready:
+          _controlCommands.reportUpdateAvailability(state: _updateService.currentState);
+        case DesktopUpdateCheckResult.upToDate ||
+            DesktopUpdateCheckResult.systemManaged ||
+            DesktopUpdateCheckResult.developmentBuild ||
+            DesktopUpdateCheckResult.needsAuthorization ||
+            DesktopUpdateCheckResult.failed:
+          break;
+      }
+      _controlCommands.reportCheckFinished(result: result);
+    } on Object catch (error, stackTrace) {
+      // Best-effort: the helper may have dropped meanwhile; its own answer
+      // timeout ends the client's wait.
+      logw("Failed to answer the helper's update check", error, stackTrace);
     }
-    _send(message: ControlMessage.updateCheckFinished(result: result));
   }
 
   Future<void> _respondToken({required ControlTokenRequest request}) async {

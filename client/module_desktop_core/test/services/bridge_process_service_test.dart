@@ -729,6 +729,7 @@ void main() {
       statusTracker: statusTracker,
       promptTracker: promptTracker,
       updateService: _MockDesktopUpdateService(),
+      controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
       identityKeyService: _MockHostedBridgeIdentityKeyService(),
     );
     final BridgeProcessService service = BridgeProcessService.forTesting(
