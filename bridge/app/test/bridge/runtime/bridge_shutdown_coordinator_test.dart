@@ -480,5 +480,35 @@ void main() {
         expect(exitCalls, isEmpty);
       });
     });
+
+    test("logs each phase's start and end with its duration at info level", () async {
+      final stderr = BufferingStdout();
+      final previousLevel = Log.level;
+      try {
+        Log.level = LogLevel.info;
+        await IOOverrides.runZoned(
+          () async {
+            final coordinator = BridgeShutdownCoordinator(
+              startAbortSignal: StartAbortSignal.never,
+              backstopExitCode: () => 0,
+              emergencyDisposal: () async {},
+              exitProcess: (_) {},
+            );
+            coordinator
+              ..addPhase(phase: BridgeShutdownPhase.signal, action: () {})
+              ..addPhase(phase: BridgeShutdownPhase.drain, action: () {});
+            await coordinator.shutdown();
+          },
+          stderr: () => stderr,
+        );
+
+        expect(stderr.text, contains("[shutdown] signal phase started"));
+        expect(stderr.text, matches(RegExp(r"\[shutdown\] signal phase finished in \d+ms")));
+        expect(stderr.text, contains("[shutdown] drain phase started"));
+        expect(stderr.text, matches(RegExp(r"\[shutdown\] drain phase finished in \d+ms")));
+      } finally {
+        Log.level = previousLevel;
+      }
+    });
   });
 }

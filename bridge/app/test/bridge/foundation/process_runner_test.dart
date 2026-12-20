@@ -139,4 +139,36 @@ Future<void> main(List<String> arguments) async {
     expect(connectedChildMessages.current, "cleaned");
     await connectedChildSocket.close();
   });
+
+  test("killRunning kills a command still running, so it does not outlive the bridge", () async {
+    final directory = await Directory.systemTemp.createTemp("process_runner_kill_test_");
+    addTearDown(() => directory.delete(recursive: true));
+    final started = File("${directory.path}/started");
+    final script = File("${directory.path}/stall.dart");
+    await script.writeAsString('''
+import "dart:io";
+
+Future<void> main(List<String> arguments) async {
+  File(arguments[0]).writeAsStringSync("started");
+  await Future<void>.delayed(const Duration(minutes: 5));
+}
+''');
+    final runner = ProcessRunner();
+
+    final run = runner.run(
+      executable: Platform.resolvedExecutable,
+      arguments: [script.path, started.path],
+      workingDirectory: null,
+      environment: null,
+      timeout: const Duration(minutes: 5),
+    );
+    while (!started.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    runner.killRunning();
+
+    final result = await run.timeout(const Duration(seconds: 20));
+    expect(result.exitCode, isNot(0));
+  });
 }
