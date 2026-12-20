@@ -3271,6 +3271,9 @@ void main() {
         await _waitForIdle(service: service, sessionId: "session");
 
         expect(await reached, PluginSesoriPromptReach.failed);
+        // A fast rejection: asked after it, Pi says nothing, which is why the
+        // bridge takes the answer as soon as Pi accepts the prompt.
+        expect(service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-notice-$attempt"), isNull);
       }
       // Every idle comes right after its turn's error, so none counts as clean.
       final ends = [
