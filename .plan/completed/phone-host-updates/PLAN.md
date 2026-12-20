@@ -429,6 +429,9 @@ and bridges are shut down after each cell.
 | Desktop: check finds an update, restart row takes over | iOS simulator, source bridge with `--control-url` and a fake Desktop control peer. The `desktop-remote-restart` peer was never committed, and only `bridge/app/test/helpers/fake_control_channel_client.dart` exists, so step 6 writes one and commits it as `bridge/app/tool/fake_desktop_control_peer.dart` for later runs | The peer records `check_for_updates`, answers `update_check_finished(ready)` and pushes `update_availability`. The row switches to "Sesori Desktop X is ready · Restart to update". A second run answers `failed` and the row shows the error |
 | Offline and busy taps | iOS simulator | With the bridge stopped, a tap shows the offline toast. A tap while checking shows the busy toast |
 | Older bridge | iOS simulator, origin/main bridge in the sandbox | The row says the bridge must be updated first, and a tap opens the manual sheet |
+| Linux systemd restart (step 4b, added in step 6) | Linux container with real systemd, managed bridge as a system service, HTTP API driven in the container | `Restart=always` and `Restart=on-success` report `restartable`, and `POST /host-update/restart` brings the bridge back under systemd on the new version. `RemainAfterExit=yes`, `RestartPreventExitStatus=0`, `Restart=no` and a bridge started by a shell (MainPID mismatch) report not restartable and answer 409 |
+
+Results for every cell are in [TRACKER.md](TRACKER.md#verification-results) (step 6, 2026-12-20).
 
 A real packaged Desktop applying an update stays covered by `desktop-distribution.md`. This feature reuses that
 check-and-exit path unchanged, so retirement needs no packaged cell.
