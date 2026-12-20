@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 
 class _FakeProcessRunner({final int chmodExitCode = 0}) implements ProcessRunner {
   @override
-  void killRunning() {}
+  void close() {}
   final List<List<String>> calls = <List<String>>[];
 
   @override

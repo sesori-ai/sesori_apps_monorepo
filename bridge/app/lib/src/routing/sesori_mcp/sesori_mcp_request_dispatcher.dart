@@ -49,10 +49,15 @@ class SesoriMcpRequestDispatcher({
 
   final PendingOperations _inFlight = PendingOperations();
 
-  /// Each tool call still running, by the completer it races, with its tool
-  /// name for the shutdown log. A call leaves once it settles, so nothing a
-  /// finished call returned stays reachable from here.
-  final Map<Completer<SesoriToolResult>, String> _pendingCalls = {};
+  /// Each request not answered yet, by the completer its caller waits on,
+  /// with its body for the shutdown answer. A request is in here from the
+  /// moment it arrives until it is answered, so the drain's sweep sees every
+  /// one, even one still waiting on a lookup.
+  final Map<Completer<SesoriMcpReply>, String> _pendingReplies = {};
+
+  /// Set once the drain ends: from then on no tool starts, because shutdown
+  /// is disposing the groups.
+  bool _closed = false;
   Future<void>? _drainFuture;
 
   /// The group that answers each tool, by tool name.
@@ -70,38 +75,80 @@ class SesoriMcpRequestDispatcher({
     return names.length == names.toSet().length;
   }
 
+  static const String _shuttingDown = "The bridge is shutting down. Try again once it is back.";
+
   /// Answers one request. Every failure becomes a reply, so this never throws.
   Future<SesoriMcpReply> dispatch({required String token, required String body}) {
-    final reply = _dispatch(token: token, body: body);
-    unawaited(_inFlight.track(operation: reply));
-    return reply;
+    final answer = Completer<SesoriMcpReply>();
+    _pendingReplies[answer] = body;
+    unawaited(
+      _dispatch(token: token, body: body).then((reply) {
+        _pendingReplies.remove(answer);
+        if (!answer.isCompleted) answer.complete(reply);
+      }),
+    );
+    unawaited(_inFlight.track(operation: answer.future));
+    return answer.future;
   }
 
   /// Waits up to the drain timeout for the answers in flight, so shutdown does not
-  /// close the database under a tool's read. A tool call still running then
+  /// close the database under a tool's read. A request still unanswered then
   /// is answered at once as failed because the bridge is shutting down, so a
-  /// stuck call (a `gh` that hangs) cannot hold up shutdown.
+  /// stuck call (a `gh` that hangs) cannot hold up shutdown. No tool starts
+  /// once the drain ends.
   Future<void> drain() => _drainFuture ??= _drain();
 
   Future<void> _drain() async {
-    if (_inFlight.isEmpty) return;
-    Log.i("[shutdown] waiting for ${_inFlight.length} Sesori MCP request(s)${_toolsLabel()}");
     try {
+      if (_inFlight.isEmpty) return;
+      Log.i("[shutdown] waiting for ${_inFlight.length} Sesori MCP request(s)${_toolsLabel()}");
       await _inFlight.drain().timeout(_drainTimeout);
     } on TimeoutException {
       Log.i(
-        "[shutdown] answered ${_inFlight.length} Sesori MCP request(s) still running after "
+        "[shutdown] answered ${_pendingReplies.length} Sesori MCP request(s) still running after "
         "${_drainTimeout.inMilliseconds}ms${_toolsLabel()}",
       );
-      final pending = Map.of(_pendingCalls);
-      _pendingCalls.clear();
-      for (final answer in pending.keys) {
-        answer.complete(const SesoriToolFailure(text: "The bridge is shutting down. Try again once it is back."));
+      final pending = Map.of(_pendingReplies);
+      _pendingReplies.clear();
+      for (final MapEntry(key: answer, value: body) in pending.entries) {
+        answer.complete(_shutdownReply(body: body));
       }
+    } finally {
+      _closed = true;
     }
   }
 
-  String _toolsLabel() => _pendingCalls.isEmpty ? "" : ", tool call(s): ${_pendingCalls.values.join(", ")}";
+  String _toolsLabel() {
+    final tools = [for (final body in _pendingReplies.values) ?_peek(body: body).tool];
+    return tools.isEmpty ? "" : ", tool call(s): ${tools.join(", ")}";
+  }
+
+  /// A tool call fails as a tool result, so the agent reads why; any other
+  /// request as a JSON-RPC error.
+  SesoriMcpReply _shutdownReply({required String body}) {
+    final (:id, :tool) = _peek(body: body);
+    return tool == null
+        ? _error(id: id, code: _internalError, message: _shuttingDown)
+        : _result(
+            id: id,
+            result: _toolResult(text: _shuttingDown, isError: true),
+          );
+  }
+
+  /// The id and called tool of a request body, as far as it has them.
+  ({Object? id, String? tool}) _peek({required String body}) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return (id: null, tool: null);
+    }
+    return switch (decoded) {
+      {"id": final Object? id, "method": "tools/call", "params": {"name": final String tool}} => (id: id, tool: tool),
+      {"id": final Object? id} => (id: id, tool: null),
+      _ => (id: null, tool: null),
+    };
+  }
 
   Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
     final Set<SesoriToolGroupId>? granted;
@@ -298,32 +345,10 @@ class SesoriMcpRequestDispatcher({
           isError: true,
         );
       }
-      final answer = Completer<SesoriToolResult>();
-      _pendingCalls[answer] = tool;
-      unawaited(
-        // Future.sync turns a synchronous throw into the future's error, so
-        // the call always leaves the pending map.
-        Future.sync(() => group.call(tool: tool, caller: caller, arguments: arguments)).then(
-          (value) {
-            _pendingCalls.remove(answer);
-            if (!answer.isCompleted) answer.complete(value);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            _pendingCalls.remove(answer);
-            if (!answer.isCompleted) {
-              answer.completeError(error, stackTrace);
-            } else {
-              // The tool name and the error's type only, as below.
-              Log.w(
-                "Sesori MCP tool $tool failed after shutdown answered it: ${error.runtimeType}",
-                null,
-                stackTrace,
-              );
-            }
-          },
-        ),
-      );
-      result = await answer.future;
+      // Both lookups are behind us, and shutdown may have disposed the
+      // groups meanwhile.
+      if (_closed) return _toolResult(text: _shuttingDown, isError: true);
+      result = await group.call(tool: tool, caller: caller, arguments: arguments);
     } on InvalidToolArguments catch (error) {
       return _toolResult(text: "Invalid arguments for $tool: ${error.reason}", isError: true);
     } on Object catch (error, stackTrace) {

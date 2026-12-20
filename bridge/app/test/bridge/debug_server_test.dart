@@ -70,6 +70,7 @@ Future<_DebugServerHarness> _createDebugServerHarness({
     archivedSessionStorage: testChatHistory.archivedStorage,
     httpClient: httpClient,
     processRunner: ProcessRunner(),
+    prMonitorProcessRunner: ProcessRunner(),
     accessTokenProvider: FakeAccessTokenProvider(),
     tokenRefresher: FakeTokenRefresher(),
     bridgeRegistrationService: createFakeBridgeRegistrationService(),

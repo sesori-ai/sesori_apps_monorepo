@@ -445,6 +445,10 @@ class Orchestrator({
   required final ArchivedSessionStorage _archivedSessionStorage,
   required final http.Client _httpClient,
   required final ProcessRunner _processRunner,
+
+  /// Runs only the PR monitor's `gh` commands, so shutdown can kill one that
+  /// hangs without touching a git write or another command on [_processRunner].
+  required final ProcessRunner _prMonitorProcessRunner,
   required final AccessTokenProvider _accessTokenProvider,
   required final TokenRefresher _tokenRefresher,
   required final BridgeRegistrationService _bridgeRegistrationService,
@@ -1125,7 +1129,7 @@ class Orchestrator({
       approvals: toolGroupApprovalService,
       agents: _sesoriAgents,
     );
-    final commandExecutor = ProcessRunnerCommandExecutor(processRunner: _processRunner);
+    final commandExecutor = ProcessRunnerCommandExecutor(processRunner: _prMonitorProcessRunner);
     final ghCliApi = GhCliApi(commandExecutor: commandExecutor, network: const NetworkReachabilityApi());
     const pullRequestActivity = PullRequestActivityCalculator();
     const pullRequestReadiness = PullRequestReadinessCalculator(activity: pullRequestActivity);
@@ -1753,7 +1757,7 @@ class Orchestrator({
       chatHistoryActivityListener: chatHistoryActivityListener,
       sesoriMcpRequests: _sesoriMcpRequests,
       sesoriMcpRequestDispatcher: sesoriMcpRequestDispatcher,
-      processRunner: _processRunner,
+      prMonitorProcessRunner: _prMonitorProcessRunner,
       toolGroups: toolGroups,
       inboxActionDecisionListener: InboxActionDecisionListener(
         decisions: inboxService.actionDecisions,
@@ -1959,7 +1963,7 @@ class OrchestratorSession._({
   required final ChatHistoryActivityListener _chatHistoryActivityListener,
   required Stream<SesoriMcpInboundRequest> sesoriMcpRequests,
   required final SesoriMcpRequestDispatcher _sesoriMcpRequestDispatcher,
-  required final ProcessRunner _processRunner,
+  required final ProcessRunner _prMonitorProcessRunner,
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
@@ -2596,12 +2600,15 @@ class OrchestratorSession._({
       attempt(_sesoriMcpRequestDispatcher.drain),
     ]);
     Log.i("[shutdown] request drain finished in ${drainSw.elapsedMilliseconds}ms");
+    // Before the groups are disposed, because the PR monitor's dispose joins
+    // its poll, which may be waiting on a `gh` that hangs. Its commands (`gh`
+    // and the reply token command) only talk to GitHub, so killing one leaves
+    // no local file half written; git and other commands run elsewhere and
+    // finish.
+    _prMonitorProcessRunner.close();
     // After the drain, so no tool call is still running in a group unless
     // the drain gave up on it, and before the database closes.
     await attempt(_disposeToolGroups);
-    // A command a drained or dropped call started, such as a `gh` that
-    // hangs, would otherwise keep running after the bridge exits.
-    _processRunner.killRunning();
     await Future.wait([
       attempt(_mcpService.dispose),
       attempt(_projectGlossaryPopulationService.dispose),

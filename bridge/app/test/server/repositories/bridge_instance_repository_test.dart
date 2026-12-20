@@ -134,7 +134,7 @@ ProcessIdentity _fact({
 
 class _LookupProcessRunner() implements ProcessRunner {
   @override
-  void killRunning() {}
+  void close() {}
   List<int> processIds = <int>[];
   final List<String> executableNames = <String>[];
 

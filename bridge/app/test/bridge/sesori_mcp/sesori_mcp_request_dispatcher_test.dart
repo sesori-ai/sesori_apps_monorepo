@@ -87,6 +87,44 @@ void main() {
       expect(stderr.text, isNot(contains(_StalledToolGroup.quickToolName)));
     });
 
+    for (final stalled in _Lookup.values) {
+      test("answers a call whose ${stalled.name} lookup outlasts the drain, and never starts its tool", () async {
+        final group = _StalledToolGroup();
+        final access = _DelayedAccess(group: group.id, stalled: stalled);
+        final dispatcher = SesoriMcpRequestDispatcher(
+          access: access,
+          groups: [group],
+          drainTimeout: const Duration(milliseconds: 50),
+        );
+
+        final reply = dispatcher.dispatch(
+          token: "token",
+          body: jsonEncode({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": _StalledToolGroup.quickToolName, "arguments": <String, Object?>{}},
+          }),
+        );
+        await access.waiting.future;
+
+        await dispatcher.drain();
+
+        // Answered by the time the drain ends, lookup still pending.
+        expect(access.release.isCompleted, isFalse);
+        final decoded = jsonDecode((await reply as SesoriMcpJsonReply).body) as Map<String, dynamic>;
+        expect(decoded["id"], 3);
+        final result = decoded["result"] as Map<String, dynamic>;
+        expect(result["isError"], isTrue);
+        expect(jsonEncode(result["content"]), contains("shutting down"));
+
+        // The groups are disposed now; the lookup ends only afterwards.
+        access.release.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(group.calls, 0);
+      });
+    }
+
     test("ends the drain at once with nothing in flight", () async {
       final group = _StalledToolGroup();
       final dispatcher = SesoriMcpRequestDispatcher(
@@ -111,12 +149,46 @@ class _GrantingAccess({required final SesoriToolGroupId _group}) implements Seso
   void recordConnected({required String token}) {}
 }
 
+enum _Lookup() {
+  groupsFor,
+  resolve,
+}
+
+/// Access whose [stalled] lookup waits until [release] completes.
+class _DelayedAccess({required final SesoriToolGroupId _group, required final _Lookup _stalled})
+    implements SesoriMcpAccessService {
+  final Completer<void> waiting = Completer<void>();
+  final Completer<void> release = Completer<void>();
+
+  Future<void> _maybeStall(_Lookup lookup) async {
+    if (lookup != _stalled) return;
+    waiting.complete();
+    await release.future;
+  }
+
+  @override
+  Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) async {
+    await _maybeStall(_Lookup.groupsFor);
+    return {_group};
+  }
+
+  @override
+  Future<SesoriToolCaller?> resolve({required String token}) async {
+    await _maybeStall(_Lookup.resolve);
+    return const SesoriToolCaller(sessionId: "s1");
+  }
+
+  @override
+  void recordConnected({required String token}) {}
+}
+
 class _StalledToolGroup() implements SesoriToolGroup {
   static const String toolName = "stalled_tool";
   static const String quickToolName = "quick_tool";
 
   final Completer<void> started = Completer<void>();
   final Completer<SesoriToolResult> release = Completer<SesoriToolResult>();
+  int calls = 0;
 
   @override
   SesoriToolGroupId get id => const SesoriToolGroupId("stalled");
@@ -158,6 +230,7 @@ class _StalledToolGroup() implements SesoriToolGroup {
     required SesoriToolCaller caller,
     required Map<String, Object?> arguments,
   }) {
+    calls++;
     if (tool == quickToolName) return Future.value(const SesoriToolSuccess(text: "done"));
     started.complete();
     return release.future;

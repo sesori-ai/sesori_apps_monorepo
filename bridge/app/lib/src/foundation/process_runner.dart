@@ -9,6 +9,7 @@ import "dart:io";
 class ProcessRunner() {
   /// The children of [run] still running.
   final Set<Process> _running = {};
+  bool _closed = false;
 
   Future<ProcessResult> run({
     required String executable,
@@ -17,12 +18,15 @@ class ProcessRunner() {
     required Map<String, String>? environment,
     Duration timeout = const Duration(seconds: 15),
   }) async {
+    if (_closed) throw ProcessException(executable, arguments, "The bridge is shutting down");
     final process = await Process.start(
       executable,
       arguments,
       workingDirectory: workingDirectory,
       environment: environment,
     );
+    // Closed while the child was starting: it ends like one that was running.
+    if (_closed) process.kill();
     _running.add(process);
     try {
       final (exitCode, stdout, stderr) =
@@ -43,10 +47,12 @@ class ProcessRunner() {
     }
   }
 
-  /// Kills every child of [run] still running, so none outlives the bridge:
-  /// a child keeps running after this process exits. Each such [run] then
-  /// ends with the killed child's exit code.
-  void killRunning() {
+  /// Kills every child of [run] still running or starting, so none outlives
+  /// the bridge: a child keeps running after this process exits. Each such
+  /// [run] then ends with the killed child's exit code, and every later [run]
+  /// throws a [ProcessException].
+  void close() {
+    _closed = true;
     for (final process in _running) {
       process.kill();
     }

@@ -385,6 +385,7 @@ class _ReauthHarness._({
       archivedSessionStorage: testChatHistory.archivedStorage,
       httpClient: httpClient,
       processRunner: ProcessRunner(),
+      prMonitorProcessRunner: ProcessRunner(),
       accessTokenProvider: authority,
       tokenRefresher: authority,
       bridgeRegistrationService: registrationService,
