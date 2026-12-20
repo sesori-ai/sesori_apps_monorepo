@@ -3333,6 +3333,26 @@ void main() {
     expect(imports.rescans, 0);
   });
 
+  test("the first run's known folders leave out Sesori's scratch folders before the limit counts", () async {
+    // A session of an earlier Sesori run in its scratch folder, its
+    // orchestrator gone (a reset or another profile's), so no pivot session.
+    await insertTestSessionInDirectory(
+      db: db,
+      sessionId: "past-orchestrator",
+      pluginId: "fake",
+      projectId: "/scratch",
+      directory: "/scratch/2026-12-20-FZLzrW",
+    );
+    await db.sessionDao.setTitle(
+      sessionId: "past-orchestrator",
+      title: "Sesori",
+      updatedAt: 99,
+      projectionUpdatedAt: 99,
+    );
+
+    expect(await outsideSessions.recentFolders(limit: 1), ["/repo"]);
+  });
+
   test("list_outside_sessions narrows by harness and folder", () async {
     await insertTestSessionInDirectory(
       db: db,

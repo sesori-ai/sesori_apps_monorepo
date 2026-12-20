@@ -50,20 +50,29 @@ void main() {
       await session(id: "orchestrator", directory: "/orchestrators/main", at: 60);
       await session(id: "older", directory: "/work/older", at: 5);
 
-      expect(
-        await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 10),
-        ["/work/app", "/work/site", "/work/older"],
+      Future<List<String>> recent({required int limit}) => dao.getRecentRootDirectories(
+        excludedSessionIds: const {"orchestrator"},
+        excludedProjectId: "/scratch",
+        limit: limit,
       );
+
+      expect(await recent(limit: 10), ["/work/app", "/work/site", "/work/older"]);
       // Folders of hidden projects (temporary and dot-directories, hidden as
-      // the project list hides them) are left out before the limit counts.
+      // the project list hides them) and of the excluded project are left out
+      // before the limit counts.
       await session(id: "tmp", directory: "/tmp/scratch", at: 70);
       await projectsDao.hideProject(projectId: "/tmp/scratch");
       await session(id: "dot", directory: "/work/.cache", at: 80);
       await projectsDao.hideProject(projectId: "/work/.cache");
-      expect(await dao.getRecentRootDirectories(excludedSessionIds: const {"orchestrator"}, limit: 2), [
-        "/work/app",
-        "/work/site",
-      ]);
+      await insertTestSessionInDirectory(
+        db: db,
+        sessionId: "scratch",
+        pluginId: "p",
+        projectId: "/scratch",
+        directory: "/scratch/2026-12-20-FZLzrW",
+      );
+      await dao.setTitle(sessionId: "scratch", title: "scratch", updatedAt: 90, projectionUpdatedAt: 90);
+      expect(await recent(limit: 2), ["/work/app", "/work/site"]);
     });
 
     test("insert dedicated session then retrieve by sessionId returns matching row", () async {
