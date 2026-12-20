@@ -171,4 +171,36 @@ Future<void> main(List<String> arguments) async {
     final result = await run.timeout(const Duration(seconds: 20));
     expect(result.exitCode, isNot(0));
   });
+
+  test("killRunning leaves another runner's commands running", () async {
+    final directory = await Directory.systemTemp.createTemp("process_runner_scope_test_");
+    addTearDown(() => directory.delete(recursive: true));
+    final started = File("${directory.path}/started");
+    final script = File("${directory.path}/finish.dart");
+    await script.writeAsString('''
+import "dart:io";
+
+Future<void> main(List<String> arguments) async {
+  File(arguments[0]).writeAsStringSync("started");
+  await Future<void>.delayed(const Duration(seconds: 1));
+}
+''');
+    final runtimeRunner = ProcessRunner();
+    final sessionRunner = ProcessRunner();
+
+    final run = runtimeRunner.run(
+      executable: Platform.resolvedExecutable,
+      arguments: [script.path, started.path],
+      workingDirectory: null,
+      environment: null,
+      timeout: const Duration(minutes: 1),
+    );
+    while (!started.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    sessionRunner.killRunning();
+
+    expect((await run).exitCode, 0);
+  });
 }

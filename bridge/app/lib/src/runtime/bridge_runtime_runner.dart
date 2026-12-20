@@ -961,6 +961,10 @@ class const BridgeRuntimeRunner._() {
         directoryPath: archiveDirectoryPath(dataDirectory: options.dataDirectory),
       )..ensureDirectory();
       final failureReporter = LogFailureReporter();
+      // The session's own runner: its teardown kills the commands its tools
+      // left running (a stalled `gh`), and must not kill the runtime's own,
+      // such as the updater's, which run on [processRunner].
+      final sessionProcessRunner = ProcessRunner();
       final composition = Orchestrator(
         connectionNotificationPolicies: connectionNotificationPolicyService.policies,
         config: BridgeConfig(
@@ -982,7 +986,7 @@ class const BridgeRuntimeRunner._() {
         attachmentSpillStorage: attachmentSpillStorage,
         archivedSessionStorage: archivedSessionStorage,
         httpClient: httpClient,
-        processRunner: processRunner,
+        processRunner: sessionProcessRunner,
         accessTokenProvider: accessTokenProvider,
         tokenRefresher: tokenRefresher,
         bridgeRegistrationService: bridgeRegistrationService,

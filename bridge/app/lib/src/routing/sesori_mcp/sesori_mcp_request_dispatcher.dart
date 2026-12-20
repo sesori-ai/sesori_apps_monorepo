@@ -55,6 +55,7 @@ class SesoriMcpRequestDispatcher({
   /// Answers every tool call still running once the shutdown drain stops
   /// waiting for it.
   final Completer<SesoriToolResult> _shutdown = Completer<SesoriToolResult>();
+  Future<void>? _drainFuture;
 
   /// The group that answers each tool, by tool name.
   late final Map<String, SesoriToolGroup> _owners = {
@@ -82,7 +83,9 @@ class SesoriMcpRequestDispatcher({
   /// close the database under a tool's read. A tool call still running then
   /// is answered at once as failed because the bridge is shutting down, so a
   /// stuck call (a `gh` that hangs) cannot hold up shutdown.
-  Future<void> drain() async {
+  Future<void> drain() => _drainFuture ??= _drain();
+
+  Future<void> _drain() async {
     if (_inFlight.isEmpty) return;
     Log.i("[shutdown] waiting for ${_inFlight.length} Sesori MCP request(s)${_toolsLabel()}");
     try {
@@ -295,8 +298,24 @@ class SesoriMcpRequestDispatcher({
       }
       _toolsInFlight.add(tool);
       try {
-        // Future.any drops the call's own result or error once shutdown answered.
-        result = await Future.any([group.call(tool: tool, caller: caller, arguments: arguments), _shutdown.future]);
+        final call = group.call(tool: tool, caller: caller, arguments: arguments);
+        // Future.any drops the call's own error once shutdown answered it, so
+        // a call that fails afterwards is logged here instead.
+        unawaited(
+          call.then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) {
+              if (_shutdown.isCompleted) {
+                Log.w(
+                  "Sesori MCP tool $tool failed after shutdown answered it: ${error.runtimeType}",
+                  null,
+                  stackTrace,
+                );
+              }
+            },
+          ),
+        );
+        result = await Future.any([call, _shutdown.future]);
       } finally {
         _toolsInFlight.remove(tool);
       }
