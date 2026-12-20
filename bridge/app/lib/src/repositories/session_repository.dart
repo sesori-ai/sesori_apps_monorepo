@@ -23,6 +23,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptOrigin,
         PluginQuotaReportingSupport,
         PluginRefusalException,
+        PluginSesoriPromptReach,
         PluginSession,
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
@@ -886,7 +887,7 @@ class SessionRepository({
   /// [BridgePluginApi.sesoriPromptReachesAgent] for the Sesori prompt
   /// [promptId] that [sendPrompt] just sent into [sessionId]. In a record, so
   /// the plugin's answer is not awaited here.
-  Future<({Future<bool>? reachesAgent})> sesoriPromptReachesAgent({
+  Future<({Future<PluginSesoriPromptReach>? reachesAgent})> sesoriPromptReachesAgent({
     required String sessionId,
     required String promptId,
   }) => _useSessionPlugin(

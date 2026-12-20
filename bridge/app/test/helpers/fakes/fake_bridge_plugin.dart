@@ -68,7 +68,8 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
       List.unmodifiable(queuedPrompts);
 
   @override
-  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => null;
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      null;
 
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async {

@@ -493,7 +493,7 @@ final class ClaudePlugin({
       _sessions.queuedPrompts(sessionId: sessionId);
 
   @override
-  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
       _sessions.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
 
   @override

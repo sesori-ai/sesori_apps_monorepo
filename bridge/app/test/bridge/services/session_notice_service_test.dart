@@ -18,7 +18,12 @@ import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSsePermissionReplied, PluginBusyPromptHandling, PluginPromptDeferredException;
+    show
+        BridgeSsePermissionReplied,
+        BridgeSseSessionError,
+        PluginBusyPromptHandling,
+        PluginPromptDeferredException,
+        PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -72,7 +77,7 @@ void main() {
   group("a notice the harness takes into the running turn", () {
     test("that a Stop dropped unread goes out again at the idle, exactly once, recorded only then", () async {
       sessions.quietness = SessionQuietness.working;
-      final reaches = Completer<bool>();
+      final reaches = Completer<PluginSesoriPromptReach>();
       sessions.reaches.add(reaches.future);
       var recorded = 0;
       var done = false;
@@ -91,7 +96,7 @@ void main() {
       expect(prompts.sent, hasLength(1));
       expect(recorded, 0, reason: "the harness may still drop it");
 
-      reaches.complete(false);
+      reaches.complete(PluginSesoriPromptReach.dropped);
       await pumpEventQueue();
       expect(prompts.sent, hasLength(1), reason: "it waits for the idle the Stop ends with");
       expect(recorded, 0);
@@ -110,7 +115,7 @@ void main() {
 
     test("that the agent read is recorded once and never sent again", () async {
       sessions.quietness = SessionQuietness.working;
-      final reaches = Completer<bool>();
+      final reaches = Completer<PluginSesoriPromptReach>();
       sessions.reaches.add(reaches.future);
       var recorded = 0;
       final delivery = service.deliver(
@@ -122,7 +127,7 @@ void main() {
       await pumpEventQueue();
       expect(recorded, 0);
 
-      reaches.complete(true);
+      reaches.complete(PluginSesoriPromptReach.read);
       expect(await delivery, SessionNoticeOutcome.sent);
       expect(recorded, 1);
       events.idle(sessionId: "s1");
@@ -132,7 +137,7 @@ void main() {
 
     test("holds later notices behind it, so a resend keeps the order they came in", () async {
       sessions.quietness = SessionQuietness.working;
-      final reaches = Completer<bool>();
+      final reaches = Completer<PluginSesoriPromptReach>();
       sessions.reaches.add(reaches.future);
       Future<SessionNoticeOutcome> deliver(String summary) => service.deliver(
         sessionId: "s1",
@@ -146,9 +151,103 @@ void main() {
       await pumpEventQueue();
       expect(prompts.sent, hasLength(1), reason: "the first one may still be dropped");
 
-      reaches.complete(false);
+      reaches.complete(PluginSesoriPromptReach.dropped);
       await pumpEventQueue();
       sessions.quietness = SessionQuietness.quiet;
+      events.idle(sessionId: "s1");
+      expect(await first, SessionNoticeOutcome.sent);
+      expect(await second, SessionNoticeOutcome.sent);
+      expect(
+        [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary],
+        ["first", "first", "second"],
+      );
+    });
+  });
+
+  // Claude reports a notice it never wrote to the CLI, or that the CLI had not
+  // read when its process exited, as failed.
+  group("a notice its harness failed before the agent read it", () {
+    test("stays unrecorded and goes out again after the next turn that ends well", () async {
+      final reaches = Completer<PluginSesoriPromptReach>();
+      sessions.reaches.add(reaches.future);
+      var recorded = 0;
+      final delivery = service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => _notice,
+        onSent: () async => recorded++,
+      );
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1));
+
+      reaches.complete(PluginSesoriPromptReach.failed);
+      await pumpEventQueue();
+      // The failed turn ends with an error, then its idle.
+      events
+        ..error(sessionId: "s1")
+        ..idle(sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1), reason: "the failed turn's own idle is no sign the harness works");
+      expect(recorded, 0);
+
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.sent, hasLength(2));
+      expect(recorded, 1);
+    });
+
+    test("is not sent again while every turn keeps failing", () async {
+      final reaches = Completer<PluginSesoriPromptReach>();
+      sessions.reaches.add(reaches.future);
+      var recorded = 0;
+      var done = false;
+      unawaited(
+        service
+            .deliver(
+              sessionId: "s1",
+              timing: SessionNoticeTiming.derived,
+              build: () => _notice,
+              onSent: () async => recorded++,
+            )
+            .then((_) => done = true),
+      );
+      await pumpEventQueue();
+      reaches.complete(PluginSesoriPromptReach.failed);
+      await pumpEventQueue();
+
+      for (var turn = 0; turn < 3; turn++) {
+        events
+          ..error(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        await pumpEventQueue();
+      }
+      expect(prompts.sent, hasLength(1));
+      expect(recorded, 0);
+      expect(done, isFalse);
+
+      await events.close();
+      await pumpEventQueue();
+      expect(done, isTrue);
+      expect(recorded, 0, reason: "the outbox sends it again after the restart");
+    });
+
+    test("holds later notices behind it until it went out", () async {
+      final reaches = Completer<PluginSesoriPromptReach>();
+      sessions.reaches.add(reaches.future);
+      Future<SessionNoticeOutcome> deliver(String summary) => service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => SessionNotice(summary: summary, guidance: "", reference: null, detail: null),
+        onSent: null,
+      );
+      final first = deliver("first");
+      await pumpEventQueue();
+      reaches.complete(PluginSesoriPromptReach.failed);
+      await pumpEventQueue();
+      final second = deliver("second");
+      await pumpEventQueue();
+      expect(prompts.sent, hasLength(1));
+
       events.idle(sessionId: "s1");
       expect(await first, SessionNoticeOutcome.sent);
       expect(await second, SessionNoticeOutcome.sent);
@@ -832,10 +931,10 @@ final class _Sessions() implements SessionRepository {
 
   /// What the harness answers for each next send about whether its agent read
   /// it; a send past the list always reaches the agent.
-  final List<Future<bool>> reaches = [];
+  final List<Future<PluginSesoriPromptReach>> reaches = [];
 
   @override
-  Future<({Future<bool>? reachesAgent})> sesoriPromptReachesAgent({
+  Future<({Future<PluginSesoriPromptReach>? reachesAgent})> sesoriPromptReachesAgent({
     required String sessionId,
     required String promptId,
   }) async => (reachesAgent: reaches.isEmpty ? null : reaches.removeAt(0));
@@ -919,6 +1018,14 @@ final class _Events() implements SessionEventDispatcher {
     pluginId: "claude",
     generation: 1,
     event: NormalizedStatusEvent(sessionId: sessionId, status: const SessionStatus.idle()),
+    allowDuringStop: false,
+    terminalHandoffConsumed: null,
+  ));
+
+  void error({required String sessionId}) => _controller.add((
+    pluginId: "claude",
+    generation: 1,
+    event: NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: sessionId)),
     allowDuringStop: false,
     terminalHandoffConsumed: null,
   ));

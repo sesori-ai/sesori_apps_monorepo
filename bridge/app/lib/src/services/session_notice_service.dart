@@ -6,9 +6,11 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSsePermissionReplied,
         BridgeSseQuestionRejected,
         BridgeSseQuestionReplied,
+        BridgeSseSessionError,
         Log,
         PluginBusyPromptHandling,
-        PluginPromptDeferredException;
+        PluginPromptDeferredException,
+        PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
@@ -104,6 +106,9 @@ class SessionNoticeService({
     // between a check and the wait is not missed.
     var idle = Completer<void>();
     var answered = Completer<void>();
+    // An idle whose turn ended without an error: the harness works again.
+    var cleanIdle = Completer<void>();
+    var turnFailed = false;
     final place = _Place(
       wake: () {
         if (!idle.isCompleted) idle.complete();
@@ -116,18 +121,25 @@ class SessionNoticeService({
       }
       subscription = _events.events.listen(
         (sourced) {
-          if (idleSessionIdOf(event: sourced.event) == sessionId && !idle.isCompleted) idle.complete();
+          if (_isError(event: sourced.event, sessionId: sessionId)) turnFailed = true;
+          if (idleSessionIdOf(event: sourced.event) == sessionId) {
+            if (!idle.isCompleted) idle.complete();
+            if (!turnFailed && !cleanIdle.isCompleted) cleanIdle.complete();
+            turnFailed = false;
+          }
           if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
         },
         // The dispatcher's own consumers report source errors; the wait simply
         // has nothing to observe for a failed event.
         onError: (Object _) {},
         onDone: () {
-          if (idle.isCompleted) return;
-          // Nothing may be waiting for it yet, as while a notice is built: an
-          // unheard error would end the bridge.
-          idle.future.ignore();
-          idle.completeError(StateError("the bridge is shutting down"));
+          // Nothing may be waiting for them yet, as while a notice is built:
+          // an unheard error would end the bridge.
+          for (final wait in [idle, cleanIdle]) {
+            if (wait.isCompleted) continue;
+            wait.future.ignore();
+            wait.completeError(StateError("the bridge is shutting down"));
+          }
         },
       );
       // A deleted or archived session never goes idle again: the next
@@ -135,6 +147,7 @@ class SessionNoticeService({
       removals = _mutations.mutations.listen((mutation) {
         if (!mutation.removes(sessionId: sessionId)) return;
         if (!idle.isCompleted) idle.complete();
+        if (!cleanIdle.isCompleted) cleanIdle.complete();
         if (!answered.isCompleted) answered.complete();
       });
       final afterTurn = switch (timing) {
@@ -183,16 +196,28 @@ class SessionNoticeService({
           // overtakes it while its harness may still drop it.
           case _Unconfirmed(:final reachesAgent):
             idle = Completer<void>();
-            if (await reachesAgent) {
-              await _operations.dispatch(
-                sessionId: sessionId,
-                operation: SessionOperation.deliverNotice,
-                body: () => _recordSent(sessionId: sessionId, onSent: onSent),
-              );
-              return SessionNoticeOutcome.sent;
+            cleanIdle = Completer<void>();
+            switch (await reachesAgent) {
+              case PluginSesoriPromptReach.read:
+                await _operations.dispatch(
+                  sessionId: sessionId,
+                  operation: SessionOperation.deliverNotice,
+                  body: () => _recordSent(sessionId: sessionId, onSent: onSent),
+                );
+                return SessionNoticeOutcome.sent;
+              case PluginSesoriPromptReach.dropped:
+                Log.i(
+                  "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
+                );
+                await idle.future;
+              // Not at the failed turn's own idle: a harness that stays broken
+              // would fail it again at once, and again at that idle.
+              case PluginSesoriPromptReach.failed:
+                Log.i(
+                  "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
+                );
+                await cleanIdle.future;
             }
-            Log.i("A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle");
-            await idle.future;
           case _Waiting(atMost: null):
             await idle.future;
           case _Waiting(:final atMost?):
@@ -203,6 +228,7 @@ class SessionNoticeService({
             await Future.any([idle.future, answered.future]);
         }
         idle = Completer<void>();
+        cleanIdle = Completer<void>();
         answered = Completer<void>();
       }
     } on Object catch (error, stackTrace) {
@@ -324,7 +350,7 @@ class SessionNoticeService({
     // A harness that holds the notice for the running turn can still drop
     // it unread when a Stop cancels what that turn holds; it is recorded only
     // once read, and sent again at the idle otherwise.
-    final Future<bool>? reachesAgent;
+    final Future<PluginSesoriPromptReach>? reachesAgent;
     try {
       (:reachesAgent) = await _sessions.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
     } on Object catch (error, stackTrace) {
@@ -377,6 +403,12 @@ class SessionNoticeService({
     if (session == null || session.time?.archived != null) return null;
     return await _agents.isRetiredSession(sessionId: sessionId) ? null : session;
   }
+
+  /// Whether [event] reports that [sessionId]'s turn failed.
+  static bool _isError({required NormalizedBridgeEvent event, required String sessionId}) => switch (event) {
+    NormalizedOtherEvent(event: BridgeSseSessionError(:final sessionID)) => sessionID == sessionId,
+    _ => false,
+  };
 
   /// Whether [event] answers a permission or question in [sessionId], or in
   /// a sub-agent shown inside it.
@@ -441,7 +473,7 @@ final class const _NothingToSend() extends _Attempt;
 
 /// Sent, but the harness says whether the agent read it only once
 /// [reachesAgent] completes.
-final class const _Unconfirmed({required final Future<bool> reachesAgent}) extends _Attempt;
+final class const _Unconfirmed({required final Future<PluginSesoriPromptReach> reachesAgent}) extends _Attempt;
 
 final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 
