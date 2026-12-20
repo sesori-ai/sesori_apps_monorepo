@@ -114,6 +114,15 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   @FreezedUnionValue("desktopUpdate.changed")
   const factory desktopUpdateChanged({required DesktopUpdateOffer offer}) = SesoriDesktopUpdateChanged;
 
+  /// A client's "restart when idle" fired: the supervised bridge asked Desktop
+  /// to restart into [update]. It comes before the offer reads ready again,
+  /// so clients tell the drop that follows from a disconnect.
+  // COMPATIBILITY 2026-12-20 (v2.0.0): Clients before this event skip the
+  // unknown event type and show the drop as a disconnect. Older bridges never
+  // send it. Nothing to remove.
+  @FreezedUnionValue("desktopUpdate.restartStarted")
+  const factory desktopUpdateRestartStarted({required DesktopUpdateVersion update}) = SesoriDesktopUpdateRestartStarted;
+
   /// Where a client-started update check of this computer stands changed.
   @FreezedUnionValue("hostUpdate.changed")
   const factory hostUpdateChanged({required HostUpdateStatus status}) = SesoriHostUpdateChanged;

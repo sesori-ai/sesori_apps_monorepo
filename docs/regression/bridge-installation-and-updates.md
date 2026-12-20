@@ -153,10 +153,11 @@ client's update steps shown wherever a feature needs a newer bridge.
       continuous 15 minutes. A running session, or one with a background command still
       running, resets the clock, and the clock starts
       at the request when nothing runs.
-      Once it fires, every client that shows the pending restart walks the same stages
-      from "Installing <version> and restarting…" and shows the same banner, whichever
-      client scheduled it. A computer that drops while a restart is pending, and comes back
-      still offering it, shows it as pending again.
+      Once the clock fires and the restart reaches Desktop, the bridge sends
+      `desktopUpdate.restartStarted` before the offer reads ready again. Every client then
+      walks the same stages as **Restart now** and shows the same banner, whichever client
+      scheduled it. A drop before that event, or a send that fails, is an ordinary
+      disconnect and never reads as a restart or as "Updated".
   - While a restart is pending, the row says "Restarts after 15 quiet minutes" and
     offers **Cancel**. Its sheet offers **Restart now** and **Cancel scheduled
     restart**. Every client of that bridge sees the same pending state through

@@ -81,6 +81,7 @@ class ProjectActivityService({
           SesoriInboxCounts() ||
           SesoriProfilesChanged() ||
           SesoriDesktopUpdateChanged() ||
+          SesoriDesktopUpdateRestartStarted() ||
           SesoriHostUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriWeeklyAllowanceChanged() ||

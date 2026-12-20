@@ -2121,6 +2121,9 @@ class OrchestratorSession._({
     _desktopUpdateRestartService?.changes
         .listen((offer) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateChanged(offer: offer)))
         .addTo(_subscriptions);
+    _desktopUpdateRestartService?.idleRestarts
+        .listen((update) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateRestartStarted(update: update)))
+        .addTo(_subscriptions);
     // The PR monitor cannot reach the session mutations, so its sessions'
     // marks follow from here, as wake-ups' do from their service.
     pullRequestWatchesChanged
@@ -3350,6 +3353,7 @@ class OrchestratorSession._({
       SesoriInboxCounts() ||
       SesoriProfilesChanged() ||
       SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
       SesoriHostUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriWeeklyAllowanceChanged() ||
@@ -3662,6 +3666,7 @@ class OrchestratorSession._({
           SesoriInboxCounts() ||
           SesoriProfilesChanged() ||
           SesoriDesktopUpdateChanged() ||
+          SesoriDesktopUpdateRestartStarted() ||
           SesoriHostUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriWeeklyAllowanceChanged() ||

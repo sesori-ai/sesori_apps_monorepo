@@ -81,7 +81,14 @@ class DesktopRestartOfferCubit({
   Future<DesktopRestartRequestOutcome> restart({required DesktopRestartTiming timing}) => _request(
     send: () => _repository.requestRestart(timing: timing),
     onAccepted: () {
-      if (timing == DesktopRestartTiming.now) _startRestart();
+      if (timing == DesktopRestartTiming.now) {
+        switch (_offer) {
+          case DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update):
+            _startRestart(update: update);
+          case DesktopUpdateOfferNone():
+            break;
+        }
+      }
       _logRequested(timing: timing);
     },
   );
@@ -124,13 +131,10 @@ class DesktopRestartOfferCubit({
     DesktopUpdateOfferUnsupported() || DesktopUpdateOfferFailure() => DesktopRestartRequestOutcome.failed,
   };
 
-  void _startRestart() {
+  /// Starts walking the stages of a restart into [update].
+  void _startRestart({required DesktopUpdateVersion update}) {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final update = switch (_offer) {
-      DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update) => update,
-      DesktopUpdateOfferNone() => null,
-    };
-    if (bridgeId == null || update == null) return;
+    if (bridgeId == null) return;
     // A read sent before the restart can't decide it.
     _loads++;
     // The drop can arrive before the bridge's answer to the request.
@@ -179,9 +183,6 @@ class DesktopRestartOfferCubit({
       // A reset on a switch leaves no restart to advance.
       case ConnectionBridgeOffline():
         if (targetChanged) _reset();
-        // A scheduled restart starts on its own once the computer is idle;
-        // Desktop going is the first the app sees of it.
-        if (_restart == null && _offer is DesktopUpdateOfferRestartWhenIdle) _startRestart();
         _advance(stage: _Stage.installing);
       case ConnectionReconnecting():
         if (targetChanged) _reset();
@@ -193,6 +194,12 @@ class DesktopRestartOfferCubit({
 
   void _onEvent(SseEvent event) {
     if (isClosed || !_offersRestart) return;
+    // A scheduled restart fired: it walks the same stages as one from here.
+    if (event.data case SesoriDesktopUpdateRestartStarted(:final update) when _restart == null) {
+      _startRestart(update: update);
+      _emitState();
+      return;
+    }
     if (event.data case SesoriDesktopUpdateChanged(:final offer)) {
       switch (_restart) {
         case _Restarting(stage: _Stage.reconnecting) when _wasConnected:

@@ -30,6 +30,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
 
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
+  final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
   Timer? _idleTimer;
   int _runningSessionCount = 0;
 
@@ -38,6 +39,11 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   /// Every offer change after subscribing. The current offer is not replayed:
   /// clients read it from `GET /desktop-update` when they connect.
   Stream<DesktopUpdateOffer> get changes => _offer.stream.skip(1);
+
+  /// Each update a "when idle" request restarted Desktop into, once the
+  /// restart was sent; the Orchestrator maps it to
+  /// `desktopUpdate.restartStarted`. Comes before the offer reads ready again.
+  Stream<DesktopUpdateVersion> get idleRestarts => _idleRestarts.stream;
 
   /// Desktop's ready update, or null when it has none. A pending request keeps
   /// waiting with the new version.
@@ -103,6 +109,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   Future<void> dispose() async {
     _cancelIdleTimer();
+    await _idleRestarts.close();
     await _offer.close();
   }
 
@@ -124,6 +131,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     if (offer is! DesktopUpdateOfferRestartWhenIdle) return;
     try {
       _sendRestart();
+      _idleRestarts.add(offer.update);
     } on Object catch (error, stackTrace) {
       Log.w("[desktop-update] failed to ask Desktop to restart after the idle window", error, stackTrace);
     }
