@@ -14,6 +14,7 @@ import "api/models/codex_pending_input.dart";
 import "api/models/codex_rollout_dto.dart";
 import "api/models/codex_sub_agent_item_dto.dart";
 import "api/models/codex_sub_agent_item_event_dto.dart";
+import "api/models/codex_turn_dto.dart";
 import "api/parsers/codex_command_execution_parser.dart";
 import "api/parsers/codex_file_change_parser.dart";
 import "api/parsers/codex_image_bearing_item_parser.dart";
@@ -127,15 +128,7 @@ class CodexPlugin._({
       if (turnId != null) {
         _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);
         _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
-        _enqueueNotification(
-          CodexServerNotification(
-            method: "turn/completed",
-            params: {
-              "threadId": threadId,
-              "turn": {"id": turnId, "status": "failed"},
-            },
-          ),
-        );
+        _enqueueNotification(_failedTurnCompleted(threadId: threadId, turnId: turnId));
       }
       // The server is gone, so each thread is closed. This also retires a busy
       // sub-agent that has no turn id yet, releasing its parent's idle.
@@ -143,6 +136,29 @@ class CodexPlugin._({
     }
     await _notificationWork;
   }
+
+  /// Ends the running turns of an account server that exited on its own,
+  /// after what it sent before it exited. Each ends failed, with the generic
+  /// row, since nothing said why; the threads stay on the account, whose next
+  /// request starts a fresh server.
+  Future<void> _endTurnsOfExitedAccountServer({required String accountId}) async {
+    await _notificationWork;
+    for (final threadId in _accountServers.threadsOn(accountId: accountId)) {
+      final turnId = _activeTurnByThread[threadId];
+      if (turnId != null) _enqueueNotification(_failedTurnCompleted(threadId: threadId, turnId: turnId));
+    }
+    await _notificationWork;
+  }
+
+  /// The `turn/completed` a server that is gone can no longer send.
+  CodexServerNotification _failedTurnCompleted({required String threadId, required String turnId}) =>
+      CodexServerNotification(
+        method: "turn/completed",
+        params: {
+          "threadId": threadId,
+          "turn": {"id": turnId, "status": CodexTurnStatus.failed.name},
+        },
+      );
 
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
@@ -170,6 +186,7 @@ class CodexPlugin._({
   StreamSubscription<CodexServerRequest>? _serverRequestSubscription;
   StreamSubscription<CodexServerNotification>? _accountNotificationSubscription;
   StreamSubscription<CodexServerRequest>? _accountServerRequestSubscription;
+  StreamSubscription<String>? _accountExitSubscription;
   Future<void> _notificationWork = Future<void>.value();
   StreamSubscription<CodexRolloutAppend>? _rolloutSubscription;
   ApprovalRegistry? _approvalRegistry;
@@ -222,6 +239,11 @@ class CodexPlugin._({
   /// learns whether their turn is still running; until then the work state is
   /// unknown rather than idle.
   final Set<String> _sessionsIdledByDisconnect = {};
+
+  /// The running turn of each session a transport drop idled, until its
+  /// resume answers. When the runtime exited instead, no resume can finish the
+  /// turn, so it ends failed.
+  final Map<String, String> _turnsCutByDisconnect = {};
 
   /// Side questions in flight, by thread: each samples the loaded thread, so
   /// an idle release must wait for them.
@@ -288,7 +310,12 @@ class CodexPlugin._({
     _rolloutSubscription = _rolloutTailer.appends.listen(
       _handleRolloutAppend,
     );
-    unawaited(_runtimeExit.then((_) => _runtimeExited = true));
+    unawaited(
+      _runtimeExit.then((_) {
+        _runtimeExited = true;
+        _endTurnsCutByRuntimeExit();
+      }),
+    );
   }
 
   String get serverUrl => _serverUrl;
@@ -512,6 +539,9 @@ class CodexPlugin._({
     _approvalRegistry = null;
     unawaited(registry?.dispose());
     _sessionStatuses.clear();
+    for (final sessionId in activeSessionIds) {
+      if (_activeTurnByThread[sessionId] case final turnId?) _turnsCutByDisconnect[sessionId] = turnId;
+    }
     _activeTurnByThread.clear();
     _sessionsIdledByDisconnect.addAll(activeSessionIds);
     for (final sessionId in activeSessionIds) {
@@ -531,9 +561,20 @@ class CodexPlugin._({
     // A turn the server keeps running must not show idle until the next user
     // action. A drop during a handshake, or with no session to resume, waits
     // for the next request.
-    if (wasEstablished && _sessionsIdledByDisconnect.isNotEmpty && !_runtimeExited) {
+    if (_runtimeExited) {
+      _endTurnsCutByRuntimeExit();
+    } else if (wasEstablished && _sessionsIdledByDisconnect.isNotEmpty) {
       unawaited(_ensureConnected());
     }
+  }
+
+  /// Ends each turn a drop cut off once the runtime exited, whichever of the
+  /// two the plugin learns of first: the server is gone, so the turn failed.
+  void _endTurnsCutByRuntimeExit() {
+    for (final MapEntry(key: threadId, value: turnId) in _turnsCutByDisconnect.entries) {
+      _eventMapper.endFailedTurn(threadId: threadId, turnId: turnId).forEach(_eventBuffer.add);
+    }
+    _turnsCutByDisconnect.clear();
   }
 
   /// Wires the codex notification stream into the bridge event buffer,
@@ -544,6 +585,9 @@ class CodexPlugin._({
     // The account servers' stream outlives connections; one subscription
     // serves them all.
     _accountNotificationSubscription ??= _accountServers.notifications.listen(_enqueueNotification);
+    _accountExitSubscription ??= _accountServers.exits.listen(
+      (accountId) => unawaited(_endTurnsOfExitedAccountServer(accountId: accountId)),
+    );
   }
 
   void _enqueueNotification(CodexServerNotification notification) {
@@ -1908,6 +1952,7 @@ class CodexPlugin._({
       final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
       final status = _applyResumedThread(threadId: sessionId, resumed: resumed, evidenceRevision: evidenceRevision);
       _sessionsIdledByDisconnect.remove(sessionId);
+      _turnsCutByDisconnect.remove(sessionId);
       // Busy, or null when a prompt resumed the thread first or a turn event
       // arrived meanwhile: live events carry the session from here.
       if (status is! PluginSessionStatusIdle) return;
@@ -1927,7 +1972,10 @@ class CodexPlugin._({
       Log.w("[codex] failed to restore session $sessionId after reconnecting", error, stackTrace);
       // The connection survived, so the failure is the thread's own and a
       // retry would fail again: leave it idle, as a reload would.
-      if (identical(_client, client)) _sessionsIdledByDisconnect.remove(sessionId);
+      if (identical(_client, client)) {
+        _sessionsIdledByDisconnect.remove(sessionId);
+        _turnsCutByDisconnect.remove(sessionId);
+      }
     }
   }
 
@@ -2269,6 +2317,8 @@ class CodexPlugin._({
     _serverRequestSubscription = null;
     await capture(() => _accountNotificationSubscription?.cancel() ?? Future<void>.value());
     _accountNotificationSubscription = null;
+    await capture(() => _accountExitSubscription?.cancel() ?? Future<void>.value());
+    _accountExitSubscription = null;
     await capture(() => _accountServerRequestSubscription?.cancel() ?? Future<void>.value());
     _accountServerRequestSubscription = null;
     await capture(_accountServers.stopAll);

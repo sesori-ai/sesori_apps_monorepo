@@ -454,6 +454,8 @@ void main() {
       final (:plugin, :connectionCount) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
         reply: ({required connection, required method, required threadId, required socket}) {
           // The first reconnect drops again before answering its resume.
           if (connection == 2 && method == "thread/resume") {
@@ -483,12 +485,73 @@ void main() {
       expect(workStates, isNot(contains(PluginWorkState.idle)));
     });
 
+    test("a resumable socket drop mid-turn ends the turn with no failed row", () async {
+      final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
+      addTearDown(() => codexHome.delete(recursive: true));
+      final events = <BridgeSseEvent>[];
+      final (:plugin, connectionCount: _) = await _dropMidTurn(
+        threadIds: const ["t-running"],
+        codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: events.add,
+        reply: ({required connection, required method, required threadId, required socket}) =>
+            _resumeReply(method: method, threadId: threadId, turnStatus: "inProgress"),
+      );
+
+      final restored = await plugin.events
+          .where((event) => event is BridgeSseSessionStatus)
+          .cast<BridgeSseSessionStatus>()
+          .first
+          .timeout(const Duration(seconds: 2));
+      expect(restored.status, isA<PluginSessionStatusBusy>());
+      expect(
+        events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>(),
+        isEmpty,
+      );
+    });
+
+    test("a runtime exit ends the turn it cut off with one failed row", () async {
+      final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
+      addTearDown(() => codexHome.delete(recursive: true));
+      final runtimeExit = Completer<void>();
+      final events = <BridgeSseEvent>[];
+      final (:plugin, connectionCount: _) = await _dropMidTurn(
+        threadIds: const ["t-running"],
+        codexHome: codexHome.path,
+        runtimeExit: runtimeExit.future,
+        onEvent: events.add,
+        reply: ({required connection, required method, required threadId, required socket}) {
+          // The process is gone, so a reconnect finds no server.
+          if (connection > 1) {
+            unawaited(socket.close(WebSocketStatus.goingAway));
+            return null;
+          }
+          return _resumeReply(method: method, threadId: threadId, turnStatus: "inProgress");
+        },
+      );
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+
+      runtimeExit.complete();
+      await pumpEventQueue();
+
+      final row = events
+          .whereType<BridgeSseMessageUpdated>()
+          .map((event) => event.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect((row.sessionID, row.id, row.kind), ("t-running", "turn-1", PluginErrorKind.failure));
+      expect(row.errorMessage, CodexEventMapper.turnFailedMessage);
+      expect((await plugin.getSessionStatuses())["t-running"], isNot(isA<PluginSessionStatusBusy>()));
+    });
+
     test("a drop during the reconnect's handshake leaves the session for the next request", () async {
       final codexHome = Directory.systemTemp.createTempSync("codex-home-reconnect-");
       addTearDown(() => codexHome.delete(recursive: true));
       final (:plugin, :connectionCount) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
         reply: ({required connection, required method, required threadId, required socket}) {
           if (connection == 2) {
             unawaited(socket.close(WebSocketStatus.goingAway));
@@ -509,6 +572,8 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const ["t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
         reply: ({required connection, required method, required threadId, required socket}) =>
             connection == 2 && method == "thread/resume"
             ? const {
@@ -528,6 +593,8 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const ["t-done", "t-running"],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
         reply: ({required connection, required method, required threadId, required socket}) async {
           // The running session's resume answers only once released.
           if (connection == 2 && threadId == "t-running") await runningResume.future;
@@ -577,6 +644,8 @@ void main() {
       final (:plugin, connectionCount: _) = await _dropMidTurn(
         threadIds: const [threadId],
         codexHome: codexHome.path,
+        runtimeExit: runningCodexRuntime,
+        onEvent: null,
         reply: ({required connection, required method, required threadId, required socket}) =>
             _resumeReply(method: method, threadId: threadId, turnStatus: "completed"),
       );
@@ -820,6 +889,8 @@ const Map<String, dynamic> _initOk = {
 Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
   required List<String> threadIds,
   required String codexHome,
+  required Future<void> runtimeExit,
+  required void Function(BridgeSseEvent event)? onEvent,
   required FutureOr<Map<String, Object?>?> Function({
     required int connection,
     required String method,
@@ -858,9 +929,13 @@ Future<({CodexPlugin plugin, int Function() connectionCount})> _dropMidTurn({
     clientFactory: null,
     keepaliveInterval: const Duration(seconds: 30),
     toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
-    runtimeExit: runningCodexRuntime,
+    runtimeExit: runtimeExit,
   );
   addTearDown(plugin.dispose);
+  if (onEvent != null) {
+    final subscription = plugin.events.listen(onEvent);
+    addTearDown(subscription.cancel);
+  }
 
   await plugin.initialize();
   final socket = await firstSocket.future;

@@ -1606,6 +1606,62 @@ void main() {
         );
         expect(snapshot, isNonNegative);
         expect(removed, greaterThan(snapshot));
+        // The removal's own row is the turn's one row: its failed completion
+        // adds no fallback row over it.
+        expect(
+          events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageError>(),
+          hasLength(1),
+        );
+      },
+      skip: Platform.isWindows ? "account homes link entries" : null,
+    );
+
+    test(
+      "an account server that exits on its own ends its running turn with a failed row",
+      () async {
+        final (accountPlugin, client) = await turnOnAccount();
+        client.notificationController.add(
+          const CodexServerNotification(
+            method: "item/agentMessage/delta",
+            params: {
+              "threadId": "t-account",
+              "turnId": "u-account",
+              "itemId": "i-partial",
+              "delta": "The first paragraph",
+            },
+          ),
+        );
+        await pumpEventQueue();
+        expect(accountPlugin.currentWorkState, PluginWorkState.busy);
+        final events = <BridgeSseEvent>[];
+        final subscription = accountPlugin.events.listen(events.add);
+        final idle = accountPlugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+
+        client.exit.complete(1);
+        await idle.timeout(const Duration(seconds: 2));
+        await subscription.cancel();
+
+        final rows = events
+            .whereType<BridgeSseMessageUpdated>()
+            .map((event) => event.info)
+            .whereType<PluginMessageError>();
+        switch (rows.single) {
+          case PluginMessageError(:final sessionID, :final id, :final errorMessage, :final kind):
+            expect((sessionID, id, kind), ("t-account", "u-account", PluginErrorKind.failure));
+            expect(errorMessage, CodexEventMapper.turnFailedMessage);
+        }
+        final snapshot = events.indexWhere(
+          (event) =>
+              event is BridgeSseMessagePartUpdated &&
+              switch (event.part) {
+                PluginMessagePartText(:final messageID) => messageID == "i-partial",
+                _ => false,
+              },
+        );
+        expect(snapshot, isNonNegative);
+        expect(snapshot, lessThan(events.indexWhere((event) => event is BridgeSseMessageUpdated)));
+        expect((await accountPlugin.getSessionStatuses())["t-account"], isNot(const PluginSessionStatus.busy()));
+        expect(accountPlugin.currentWorkState, PluginWorkState.idle);
       },
       skip: Platform.isWindows ? "account homes link entries" : null,
     );

@@ -7,6 +7,7 @@ import "api/models/codex_file_change_dto.dart";
 import "api/models/codex_image_bearing_item_dto.dart";
 import "api/models/codex_rate_limits_dto.dart";
 import "api/models/codex_rollout_dto.dart";
+import "api/models/codex_turn_dto.dart";
 import "api/parsers/codex_image_bearing_item_parser.dart";
 import "codex_app_server_client.dart";
 import "codex_config_reader.dart";
@@ -90,6 +91,10 @@ class CodexEventMapper({
   /// outlives a transport drop: the app-server keeps the turn running and the
   /// plugin reconnects to it, so the text the user saw before the drop stays.
   final Map<({String threadId, String itemId}), StringBuffer> _streamedReplies = {};
+
+  /// The turn of each thread that already shows its own failed row, until its
+  /// `turn/completed` arrives.
+  final Map<String, String> _turnsWithFailedRow = {};
 
   /// Records the model codex resolved for [threadId] so subsequent
   /// live-streamed assistant messages are stamped with the model actually in
@@ -255,14 +260,27 @@ class CodexEventMapper({
         final threadId = _optionalString(map: params, key: "threadId");
         if (threadId == null) return const [];
         final turn = _asMap(value: params["turn"]);
+        final turnId = _optionalString(map: turn, key: "id");
+        // A turn whose own failed row is already shown keeps it.
+        final shownTurnId = _turnsWithFailedRow.remove(threadId);
+        final rowShown = shownTurnId != null && shownTurnId == turnId;
+        final failureEvents = switch (_turnErrorMessage(threadId: threadId, turn: turn)) {
+          _ when rowShown => const <BridgeSseEvent>[],
+          final errorMessage? => [BridgeSseMessageUpdated(info: errorMessage)],
+          null when turnId != null && turnId.trim().isNotEmpty && _isFailedTurn(turn: turn) => _failedTurnEvents(
+            threadId: threadId,
+            turnId: turnId,
+            time: _turnMessageTime(turn: turn),
+          ),
+          null => const <BridgeSseEvent>[],
+        };
         _forgetStreamedReplies(threadId: threadId);
         return [
           _sessionActivityUpdated(
             threadId: threadId,
             timestampSeconds: turn?["completedAt"],
           ),
-          if (_turnErrorMessage(threadId: threadId, turn: turn) case final errorMessage?)
-            BridgeSseMessageUpdated(info: errorMessage),
+          ...failureEvents,
           BridgeSseSessionIdle(sessionID: threadId),
         ];
 
@@ -412,24 +430,77 @@ class CodexEventMapper({
   ];
 
   /// The failed row for a turn cut short because its added account was
-  /// removed, worded like the Claude plugin's.
-  BridgeSseMessageUpdated accountRemoved({required String threadId, required String turnId}) => BridgeSseMessageUpdated(
-    info: PluginMessage.error(
-      id: turnId,
-      sessionID: threadId,
-      agent: "codex",
-      modelID: _threadModel[threadId] ?? config.model,
-      providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
-      variant: _threadEffort[threadId],
-      kind: PluginErrorKind.failure,
-      errorName: "AccountRemoved",
-      errorMessage: accountRemovedMessage,
-      time: null,
-    ),
-  );
+  /// removed, worded like the Claude plugin's. It stays the turn's one row:
+  /// the turn's failed `turn/completed` adds no generic row over it.
+  BridgeSseMessageUpdated accountRemoved({required String threadId, required String turnId}) {
+    _turnsWithFailedRow[threadId] = turnId;
+    return BridgeSseMessageUpdated(
+      info: PluginMessage.error(
+        id: turnId,
+        sessionID: threadId,
+        agent: "codex",
+        modelID: _threadModel[threadId] ?? config.model,
+        providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
+        variant: _threadEffort[threadId],
+        kind: PluginErrorKind.failure,
+        errorName: "AccountRemoved",
+        errorMessage: accountRemovedMessage,
+        time: null,
+      ),
+    );
+  }
 
   static const String accountRemovedMessage =
       "This turn was stopped because its Codex account was removed from Sesori.";
+
+  /// The row of a turn that failed without saying why, or whose app-server
+  /// exited under it.
+  static const String turnFailedMessage = "Codex could not complete the request.";
+
+  /// Ends a turn cut off with no `turn/completed`, as when its app-server
+  /// exited: a final snapshot of each reply it was streaming, then its failed
+  /// row.
+  List<BridgeSseEvent> endFailedTurn({required String threadId, required String turnId}) {
+    final events = _failedTurnEvents(threadId: threadId, turnId: turnId, time: null);
+    _forgetStreamedReplies(threadId: threadId);
+    return events;
+  }
+
+  List<BridgeSseEvent> _failedTurnEvents({
+    required String threadId,
+    required String turnId,
+    required PluginMessageTime? time,
+  }) => [
+    ...snapshotStreamedReplies(threadId: threadId),
+    BridgeSseMessageUpdated(
+      info: PluginMessage.error(
+        id: turnId,
+        sessionID: threadId,
+        agent: "codex",
+        modelID: _threadModel[threadId] ?? config.model,
+        providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
+        variant: _threadEffort[threadId],
+        kind: PluginErrorKind.failure,
+        errorName: "CodexError",
+        errorMessage: turnFailedMessage,
+        time: time,
+      ),
+    ),
+  ];
+
+  bool _isFailedTurn({required Map<String, dynamic>? turn}) {
+    final raw = _optionalString(map: turn, key: "status");
+    if (raw == null) return false;
+    switch (CodexTurnStatus.values.asNameMap()[raw] ?? CodexTurnStatus.unknown) {
+      case CodexTurnStatus.failed:
+        return true;
+      case CodexTurnStatus.completed || CodexTurnStatus.interrupted || CodexTurnStatus.inProgress:
+        return false;
+      case CodexTurnStatus.unknown:
+        Log.e("[codex] turn/completed has an unknown turn status: $raw");
+        return false;
+    }
+  }
 
   BridgeSseMessageUpdated mapRolloutTerminalError({
     required String threadId,
