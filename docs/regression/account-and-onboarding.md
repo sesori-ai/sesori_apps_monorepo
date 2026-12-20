@@ -94,14 +94,15 @@ participates.
     folder prompts you can't answer from your phone.", "Turn it on in ‹settings path›, then ‹restart›." and asks
     "Open System Settings now? [y/N]". Only y or yes opens Privacy & Security › Full Disk Access; Enter, any other
     answer and EOF go on. The settings path is "System Settings › Privacy & Security › Full Disk Access", and the
-    restart is "reopen the terminal and start sesori-bridge again" (terminal) or "restart it" (no terminal).
-  - Over SSH it prints the same three lines with the path "System Settings › General › Sharing › Remote Login ›
-    Allow full disk access for remote users" and "start sesori-bridge again", but asks nothing and opens nothing:
-    the pane would open on a screen the user can't see.
+    restart is "reopen the terminal and start sesori-bridge again".
+  - Over SSH, after a fresh interactive login with a TTY, it prints the same three lines with the path "System
+    Settings › General › Sharing › Remote Login › Allow full disk access for remote users" and "start sesori-bridge
+    again", but asks nothing and opens nothing: the pane would open on a screen the user can't see.
   - Ctrl+C or SIGTERM at the question stops the bridge at once, without Enter; a y typed as shutdown starts opens
     nothing, and a start already being stopped skips the question.
   - Every other start without access prints one line and never waits: "Full Disk Access is off for ‹subject›:
-    agents may wait at macOS prompts. Turn it on in ‹settings path›."
+    agents may wait at macOS prompts. Turn it on in ‹settings path›." That covers stored or refreshed tokens, SSH
+    without a TTY, and a bridge with no terminal.
   - Granted access, the desktop's supervised bridge (its own screen asks), Linux and Windows print nothing.
 - Production mobile imports released native auth/OAuth state before restoration,
   preserving encodings and cleaning only successfully copied items after all
@@ -245,7 +246,7 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   setup, or runs storage migration twice.
 - A recoverable interruption surfacing as terminal, or a real failure as silent.
 - The command-line bridge's Full Disk Access question waiting on a start without a fresh interactive login, without
-  a terminal or over SSH, ignoring Ctrl+C, opening System Settings on anything but y, or naming the wrong app or path
+  a terminal or over SSH, ignoring Ctrl+C, opening System Settings without an explicit y or yes, or naming the wrong app or path
   for how the bridge runs.
 - A trapped browser sign-in: a wait without Cancel, a card still waiting after
   its link expired, a failed browser launch ending the attempt or leaving no link

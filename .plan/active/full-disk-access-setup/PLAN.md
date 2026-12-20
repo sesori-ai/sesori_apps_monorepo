@@ -16,9 +16,8 @@ stays until this ships, and this plan replaces it.
 
 Steps 1 to 3 shipped; step 4 (regression docs) is in review. Mocks are on the
 branch `proposal/full-disk-access-setup`, which is never merged. The terminal
-wording is settled (the final short set in step 3). Still waiting on a later
-page: the `Info.plist` purpose-string wording (step 2), which ships the
-recommended draft and can be swapped in the strings.
+wording is settled (the final short set in step 3), and so is the `Info.plist`
+purpose-string wording: the user picked set A, which #3501 shipped.
 
 ## Decisions (2026-12-20)
 
@@ -33,7 +32,7 @@ recommended draft and can be swapped in the strings.
 - **D4. Unknown skips the screen.** An `unknown` probe result goes straight to
   the picker.
 - **D5. Info.plist folder purpose strings are added** in step 2 (decided by
-  Sesori). Their wording goes on a later page.
+  Sesori). The user picked wording set A, which #3501 shipped.
 - **D6. The phone gets the Settings › Bridge row plus a one-time home banner.**
   Both are phase 2.
 - **D7. The command-line setup asks too** on macOS, skippable, as its own small
