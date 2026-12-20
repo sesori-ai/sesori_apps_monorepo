@@ -100,6 +100,38 @@ void main() {
     });
   });
 
+  test("a bridge that starts and connects while the record is read says updated at once", () {
+    fakeAsync((async) {
+      final cubit = create(afterUpdate: true);
+      processStates.add(const BridgeProcessRunning(pid: 7));
+      statuses.add(_connected);
+      async.flushMicrotasks();
+
+      expect(cubit.state, _updated);
+      async.elapse(DesktopUpdatedNoticeCubit.updatedHold);
+      expect(cubit.state, _hidden);
+      cubit.close();
+      async.flushMicrotasks();
+    });
+  });
+
+  test("a connection that comes before the local start never waits for it", () {
+    fakeAsync((async) {
+      final cubit = create(afterUpdate: true);
+      async.flushMicrotasks();
+      statuses.add(_connected);
+      async.flushMicrotasks();
+
+      processStates.add(const BridgeProcessStarting());
+      async.flushMicrotasks();
+      expect(cubit.state, _updated);
+      async.elapse(DesktopUpdatedNoticeCubit.updatedHold);
+      expect(cubit.state, _hidden);
+      cubit.close();
+      async.flushMicrotasks();
+    });
+  });
+
   test("a bridge already starting when the window opens shows the wait at once", () async {
     processStates.add(const BridgeProcessStarting());
     final cubit = create(afterUpdate: true);
