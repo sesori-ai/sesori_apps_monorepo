@@ -376,7 +376,8 @@ class OpenCodeV2Plugin._({
 
   /// Every prompt it accepts reaches the agent.
   @override
-  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => null;
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      null;
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
   @override

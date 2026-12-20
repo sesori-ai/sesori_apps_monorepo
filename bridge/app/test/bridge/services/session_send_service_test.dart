@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/foundation/session_archived_read_only_exceptio
 import "package:sesori_bridge/src/repositories/mappers/session_transcript_markdown_builder.dart";
 import "package:sesori_bridge/src/repositories/models/history_window.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
+import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/permission_repository.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
@@ -1225,7 +1226,7 @@ final class _Prompts() implements SessionPromptService {
   void Function(String promptId)? onSummaryAccepted;
 
   @override
-  Future<void> sendPromptAlreadyReserved({
+  Future<PromptAcceptance> sendPromptAlreadyReserved({
     required String sessionId,
     required String promptId,
     required List<PromptPart> parts,
@@ -1253,13 +1254,14 @@ final class _Prompts() implements SessionPromptService {
       ),
     );
     onSummaryAccepted?.call(promptId);
+    return const PromptAcceptance(reachesAgent: null);
   }
 
   @override
-  Future<void> sendWithDefaults({
+  Future<T> sendWithDefaults<T>({
     required String sessionId,
     required SessionPromptDefaults? defaults,
-    required Future<void> Function(PromptSettings settings) send,
+    required Future<T> Function(PromptSettings settings) send,
   }) => send(SessionPromptService.settingsFrom(defaults: defaults));
 
   @override

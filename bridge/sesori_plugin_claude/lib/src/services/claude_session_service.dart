@@ -49,10 +49,10 @@ final class _QueuedPrompt({
   bool dispatched = false;
 
   /// Whether the agent reads the prompt; see [ClaudeSessionService.sesoriPromptReachesAgent].
-  final Completer<bool> reachesAgent = Completer<bool>();
+  final Completer<PluginSesoriPromptReach> reachesAgent = Completer<PluginSesoriPromptReach>();
 
-  void settleReach({required bool reached}) {
-    if (!reachesAgent.isCompleted) reachesAgent.complete(reached);
+  void settleReach({required PluginSesoriPromptReach reach}) {
+    if (!reachesAgent.isCompleted) reachesAgent.complete(reach);
   }
 }
 
@@ -323,17 +323,20 @@ final class ClaudeSessionService({
     final index = state.queue.indexWhere((entry) => entry.id == promptId && !entry.dispatched);
     if (index == -1) return false;
     // The user cancelled it: nothing sends it again.
-    state.queue.removeAt(index).settleReach(reached: true);
+    state.queue.removeAt(index).settleReach(reach: PluginSesoriPromptReach.read);
     _emitQueueUpdate(sessionId: sessionId, state: state);
     return true;
   }
 
-  /// For the Sesori prompt [promptId] accepted by [enqueueTurn]: false once
-  /// a Stop dropped it before the CLI read it, either still in this queue or
-  /// cancelled by the interrupt (`cancel_queued`) while the CLI held it for a
-  /// running turn; true once the CLI read it or it ended any other way. Null
-  /// when that is already settled or the prompt is not Sesori's.
-  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+  /// For the Sesori prompt [promptId] accepted by [enqueueTurn]:
+  /// [PluginSesoriPromptReach.dropped] once a Stop dropped it before the CLI
+  /// read it, either still in this queue or cancelled by the interrupt
+  /// (`cancel_queued`) while the CLI held it for a running turn;
+  /// [PluginSesoriPromptReach.failed] once its process failed to start or
+  /// resume, or exited before the CLI read it; [PluginSesoriPromptReach.read]
+  /// once the CLI read it or it ended any other way. Null when that is already
+  /// settled or the prompt is not Sesori's.
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
       _turns[sessionId]?.unsettledSesoriPrompts[promptId]?.reachesAgent.future;
 
   /// Removes [promptId]'s queued entry once its user message became visible.
@@ -720,11 +723,15 @@ final class ClaudeSessionService({
           entry.dispatched = true;
           final echoedAtOnce = isSynthetic && mode.replayPromptId != null;
           unawaited(
-            dispatch.reachesAgent.then((reached) {
-              entry.settleReach(reached: reached);
+            dispatch.reachesAgent.then((reach) {
+              entry.settleReach(reach: reach);
               // Its row came from the bridge's own echo; the agent never read
               // it, and the bridge sends it again as a new row.
-              if (!reached && echoedAtOnce) {
+              final resent = switch (reach) {
+                PluginSesoriPromptReach.read => false,
+                PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed => true,
+              };
+              if (resent && echoedAtOnce) {
                 _emit(BridgeSseMessageRemoved(sessionID: sessionId, messageID: dispatch.messageId));
               }
             }),
@@ -1015,7 +1022,7 @@ final class ClaudeSessionService({
         // Never written to the CLI, even when the process was still starting:
         // its dispatch then fails, which would otherwise count it as read.
         for (final entry in state.queue) {
-          if (!entry.dispatched) entry.settleReach(reached: false);
+          if (!entry.dispatched) entry.settleReach(reach: PluginSesoriPromptReach.dropped);
         }
         state.queue.clear();
         _emitQueueUpdate(sessionId: sessionId, state: state);
@@ -1558,10 +1565,13 @@ final class const _QueuedTurnMode({required final _QueuedPrompt entry}) extends 
 
   /// Dropped unsent, as by a Stop: the CLI never read it.
   @override
-  void settleUnaccepted() => entry.settleReach(reached: false);
+  void settleUnaccepted() => entry.settleReach(reach: PluginSesoriPromptReach.dropped);
 
+  /// Its process failed to start or resume, or its write failed: the CLI
+  /// never read it.
   @override
-  void settleError({required Object error, required StackTrace stack}) => entry.settleReach(reached: true);
+  void settleError({required Object error, required StackTrace stack}) =>
+      entry.settleReach(reach: PluginSesoriPromptReach.failed);
 }
 
 /// The blocking initial turn: acceptance completes only at dispatch.

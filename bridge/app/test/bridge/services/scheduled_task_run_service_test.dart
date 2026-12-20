@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/stored_session_mapper.dart";
+import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_task_record.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/models/session_compaction_result.dart";
@@ -1355,7 +1356,7 @@ class _FakePrompts() implements SessionPromptService {
   }
 
   @override
-  Future<void> sendPromptAlreadyReserved({
+  Future<PromptAcceptance> sendPromptAlreadyReserved({
     required String sessionId,
     required String promptId,
     required List<PromptPart> parts,
@@ -1381,6 +1382,7 @@ class _FakePrompts() implements SessionPromptService {
       commandSource: commandSource,
       runContext: runContext,
     ));
+    return const PromptAcceptance(reachesAgent: null);
   }
 
   @override

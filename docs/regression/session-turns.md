@@ -713,6 +713,13 @@ defaults and queued client sends coherent.
   it as sent only once the agent read it. Later notices to that session wait
   behind it meanwhile and keep their order. A prompt the CLI reports still queued
   is not sent again, and a user's own prompt a Stop drops stays dropped.
+- On Claude Code, a Sesori prompt the CLI never read because its process failed to
+  start or resume, or exited while the prompt waited behind the running turn, stays
+  unsent: its row goes away, an outbox does not count it as sent, and it goes out
+  again once a turn the agent replied in ends without an error (or after a bridge
+  restart for an outbox), once per such turn however many idles it reports. While
+  every turn keeps failing it is not sent again. This holds when the CLI fails at
+  once, before the bridge finished recording the send.
 - On Pi, a Sesori prompt steered into the running turn that a Stop catches before
   Pi injected it (Pi holds steering until the turn's next step, and the Stop's
   teardown discards it) goes out again at the idle the Stop ends with, exactly once,

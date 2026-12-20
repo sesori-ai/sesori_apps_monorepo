@@ -14,6 +14,7 @@ import "models/plugin_prompt_origin.dart";
 import "models/plugin_prompt_part.dart";
 import "models/plugin_provider.dart";
 import "models/plugin_queued_prompt.dart";
+import "models/plugin_sesori_prompt_reach.dart";
 import "models/plugin_session.dart";
 import "models/plugin_session_options.dart";
 import "models/plugin_session_readiness.dart";
@@ -267,12 +268,15 @@ sealed class BridgePluginApi() {
   /// [sendPrompt] just accepted on [sessionId], reaches the agent. Null, the
   /// default, when every accepted prompt does.
   ///
-  /// Otherwise it completes with false once a Stop dropped the prompt before
-  /// the agent read it, so the bridge sends it again at the idle the Stop
-  /// ends with, and with true once the agent read it or it ended any other
-  /// way. A plugin that keeps the prompt in a queue the user can cancel
-  /// completes with true for that cancel.
-  Future<bool>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) => null;
+  /// Otherwise it completes with [PluginSesoriPromptReach.dropped] once a
+  /// Stop dropped the prompt before the agent read it, with
+  /// [PluginSesoriPromptReach.failed] once the harness failed before the agent
+  /// read it, and with [PluginSesoriPromptReach.read] once the agent read it or
+  /// it ended any other way. A plugin that keeps the prompt in a queue the
+  /// user can cancel completes with [PluginSesoriPromptReach.read] for that
+  /// cancel.
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      null;
 
   /// Cancels the queued prompt [promptId] on [sessionId] before dispatch.
   ///

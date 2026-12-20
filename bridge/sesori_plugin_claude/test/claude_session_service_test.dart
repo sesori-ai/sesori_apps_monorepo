@@ -330,7 +330,7 @@ void main() {
       await abort;
       await harness.waitForIdle();
 
-      expect(await reached, isFalse);
+      expect(await reached, PluginSesoriPromptReach.dropped);
       await pump();
       final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
       expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");
@@ -349,7 +349,7 @@ void main() {
         await harness.waitForIdle();
 
         expect(_userFrames(process), isEmpty);
-        expect(await reached, isFalse);
+        expect(await reached, PluginSesoriPromptReach.dropped);
       });
     }
 
@@ -374,7 +374,7 @@ void main() {
       await abort;
       await harness.waitForIdle();
 
-      expect(await reached, isTrue);
+      expect(await reached, PluginSesoriPromptReach.read);
       expect(harness.events.whereType<BridgeSseMessageRemoved>(), isEmpty);
     });
 
@@ -400,7 +400,7 @@ void main() {
         "isReplay": true,
       });
 
-      expect(await reached, isTrue);
+      expect(await reached, PluginSesoriPromptReach.read);
       process.emit(_result());
       await harness.waitForIdle();
     });
@@ -411,7 +411,7 @@ void main() {
       final process = await harness.firstProcess;
       await waitForFrame(process, "user");
 
-      expect(await reached, isTrue);
+      expect(await reached, PluginSesoriPromptReach.read);
       expect(harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"), isNull);
       process.emit(_result());
       await harness.waitForIdle();
@@ -434,7 +434,69 @@ void main() {
       await harness.waitForIdle();
 
       expect(_userFrames(process), hasLength(1));
-      expect(await reached, isFalse);
+      expect(await reached, PluginSesoriPromptReach.dropped);
+    });
+
+    for (final (label, createNew) in [("start", true), ("resume", false)]) {
+      test("a Sesori prompt whose process failed to $label never reached the CLI", () async {
+        harness.failInitializes = 1;
+        unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true, createNew: createNew));
+        final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+        expect(reached, isNotNull);
+        final process = await harness.firstProcess;
+        await harness.waitForIdle();
+
+        expect(_userFrames(process), isEmpty);
+        expect(await reached, PluginSesoriPromptReach.failed);
+        expect(
+          harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"),
+          isNull,
+          reason: "asked once it failed, it says nothing, so the bridge takes it at acceptance",
+        );
+
+        // The next send starts a working process; the bridge's resend is read.
+        unawaited(harness.enqueue("notice", promptId: "notice-2", isSynthetic: true, createNew: createNew));
+        final resent = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-2");
+        final next = await harness.processAt(1);
+        await waitForFrame(next, "user");
+        expect(await resent, PluginSesoriPromptReach.read);
+        next.emit(_result());
+        await harness.waitForIdle();
+      });
+    }
+
+    test("a Sesori prompt behind the running turn never reached the CLI when the process exits", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      await _waitForUserFrames(process, 2);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+
+      process.exit(1);
+      await harness.waitForIdle();
+
+      expect(await reached, PluginSesoriPromptReach.failed);
+      expect(
+        harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"),
+        isNull,
+        reason: "asked once it failed, it says nothing, so the bridge takes it at acceptance",
+      );
+      await pump();
+      final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
+      expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");
+    });
+
+    test("a Sesori prompt that started a turn stays read when the process exits mid-turn", () async {
+      unawaited(harness.enqueue("notice", promptId: "notice-1", isSynthetic: true));
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1");
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      process.exit(1);
+      await harness.waitForIdle();
+
+      expect(await reached, PluginSesoriPromptReach.read);
     });
 
     test("a turn that ends while a stop waits for it goes idle once", () async {
@@ -2126,6 +2188,9 @@ final class _ServiceHarness({
   /// When set, every process answers `initialize` only once it completes.
   Completer<void>? holdInitialize;
 
+  /// How many next processes refuse `initialize`, as a CLI that cannot start.
+  int failInitializes = 0;
+
   Future<ClaudeProcessHandle> _spawn(ClaudeLaunchSpec spec) async {
     final process = FakeClaudeProcess(stdinCloseCompletes: stdinCloseCompletes);
     specs.add(spec);
@@ -2141,6 +2206,11 @@ final class _ServiceHarness({
       }
       if (spec.arguments.any((argument) => argument.startsWith("--resume-session-at"))) await holdRewind?.future;
       await holdInitialize?.future;
+      if (failInitializes > 0) {
+        failInitializes--;
+        process.emitControlError(requestId: request.field<String>("request_id"), error: "initialize failed");
+        return;
+      }
       process.emitControlResponse(requestId: request.field<String>("request_id"), payload: sampleHandshake);
       if (failInterrupt) {
         final interrupt = await _waitForControlSubtype(process, "interrupt");

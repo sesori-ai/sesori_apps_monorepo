@@ -27,6 +27,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptPart,
         PluginPromptPartFileData,
         PluginPromptPartText,
+        PluginSesoriPromptReach,
         PluginSessionSelection,
         PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
@@ -198,6 +199,31 @@ void main() {
         expect(stored?.agent, "Plan");
         expect(stored?.model, harnessModel);
       });
+    });
+
+    // A harness that fails fast (a CLI that cannot start or resume, or exits
+    // before it read the prompt) settles its answer and forgets it while the
+    // bridge still records the send; asked after that, it says nothing.
+    test("a Sesori prompt's answer on reaching its agent is taken at acceptance, before a fast failure", () async {
+      plugin.sesoriReachAfterAcceptance = PluginSesoriPromptReach.failed;
+
+      final accepted = await service.sendPromptAlreadyReserved(
+        sessionId: "s1",
+        promptId: "notice-1",
+        parts: const [PromptPart.text(text: "A notice.")],
+        variant: null,
+        fastMode: false,
+        agent: null,
+        model: null,
+        command: null,
+        commandSource: null,
+        mark: const PromptStampNotice(detail: null),
+        runContext: null,
+      );
+      await pumpEventQueue();
+
+      expect(plugin.sesoriPromptReachesAgent(sessionId: "backend-s1", promptId: "notice-1"), isNull);
+      expect(await accepted.reachesAgent, PluginSesoriPromptReach.failed);
     });
 
     group("selectModel", () {
