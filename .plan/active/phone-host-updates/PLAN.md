@@ -38,7 +38,8 @@ Engineering decisions made here (user-facing choices are open questions, listed 
 6. **Known values are matched explicitly.** Every switch over install kind, status, blocker and Desktop check result
    lists every value. Phone ↔ bridge wire enums get an `unknown` entry through `@JsonKey(unknownEnumValue: ...)` (never
    `@Default(X.unknown)`), and the union gets `fallbackUnion: "unknown"`. The phone reports an unknown status or
-   blocker to Sentry with `loge`, once per value per app session (a small in-memory set in the cubit), and the row
+   blocker to Sentry with `loge`, once per kind (status or blocker) per app session, since the fallback drops the raw
+   value (review item 6: two booleans in the cubit), and the row
    shows a generic "Couldn't read the update status" whose tap opens the manual steps sheet. An unknown value never
    reads as "bridge too old"; only the `404` does. The loopback control enums get no `unknown`, because Desktop and its helper ship in
    lockstep (`control_message.dart:104,135`). No null assertions, named parameters throughout, and no magic strings.
@@ -126,8 +127,11 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
 ```
 
 - `GET /host-update` returns `HostUpdateStatus`.
-- `POST /host-update/check` (no body) starts a check, or joins a running one, and returns the status (`checking`).
-  It never blocks on the check: a Velopack or Sparkle download can take minutes, longer than a relay request.
+- `POST /host-update/check` (no body) starts a check, or joins a running one, and answers `202` with no body (review
+  item 2, decided by Sesori). It never blocks on the check: a Velopack or Sparkle download can take minutes, longer
+  than a relay request. A cached or pending answer can finish in milliseconds, so its `hostUpdate.changed` may reach
+  the phone before the POST response. The phone therefore takes status only from `hostUpdate.changed` and the `GET` on
+  connect, never from the POST, and the bridge emits `checking` when a check starts.
 - SSE `hostUpdate.changed({required HostUpdateStatus status})` is added to every exhaustive SSE switch. Older phones
   skip unknown events.
 - A Desktop update becoming ready still arrives as the existing `desktopUpdate.changed` offer.
@@ -137,16 +141,18 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
 
 - helper → GUI `check_for_updates()`.
 - GUI → helper `update_check_finished({required DesktopUpdateCheckResult result})`, with
-  `enum DesktopUpdateCheckResult { ready, upToDate, systemManaged, failed }`.
-- The existing `update_availability` gains `required DesktopUpdateKind kind`, with
-  `enum DesktopUpdateKind { selfUpdating, systemManaged, developmentBuild }`. This lets the bridge answer `GET` before
-  any check. It maps explicitly from `DesktopInstallKind`: `macosSparkle` and `velopack` are `selfUpdating`,
-  `linuxPackage` is `systemManaged`, and `development` is `developmentBuild`.
+  `enum DesktopUpdateCheckResult { ready, upToDate, systemManaged, developmentBuild, failed }`.
+- `update_availability` doesn't change (review item 7). The install kind reaches the bridge only through the first
+  check's result, so a Linux-package or development Desktop shows "Check for updates" until its first tap. That's
+  accepted.
+- For a `ready` result, Desktop sends `update_availability(ready)` before `update_check_finished(ready)`. The restart
+  row then appears before the update row leaves `checking`, so the phone never flashes "Check for updates" (review
+  item 8).
 
 ### Bridge: `HostUpdateService` (`bridge/app/lib/src/services/host_update_service.dart`)
 
-- Mutable parts: a `BehaviorSubject<HostUpdateStatus>` and one `Future<void>? _running`. A second `check()` while one
-  runs returns without starting another.
+- Mutable parts: one `Future<void>? _running`, the last outcome, and a `PublishSubject` of status changes. A second
+  `check()` while one runs returns without starting another.
 - A backend interface with two implementations, chosen once in `BridgeRuntimeRunner` from `options.isSupervised`:
   - `CliHostUpdateBackend`, over the runner's existing `UpdateService` and the attempt repository from the same
     `composeUpdater` result.
@@ -160,17 +166,28 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
       over a pending install, which would collide with the locked `.sesori-bridge.old` on Windows. Startup
       reconciliation clears the record once the new version runs, so `installed` ends with the restart.
     - A check runs the new `UpdateService.runNow()`. `_runCycle` is changed to return a sealed `UpdateCycleOutcome`
-      (`noNewerRelease`, `applied(version)`, `lockBusy`, `failed(reason)`) instead of `void`. The background caller
+      (`noNewerRelease`, `applied(version)`, `lockBusy`, `transientFailure(reason)`, `cancelled`, `failed(reason)`)
+      instead of `void`. Every silent exit becomes explicit (review item 3): a rate limit, a transient network error
+      and a stage `networkError` are `transientFailure`, and disposal mid-cycle is `cancelled`. The background caller
       keeps its quiet logging. `runNow()` shares one in-flight future with the periodic cycle, skips only the
-      `SESORI_NO_UPDATE`/CI suppressors, and reuses `_handleApplied`. It also reports a transient network error or a
-      rate limit as `failed`, where the background cycle stays quiet. Outcomes map explicitly:
+      `SESORI_NO_UPDATE`/CI suppressors, and reuses `_handleApplied`. Outcomes map explicitly, and never to `upToDate`
+      except for `noNewerRelease`:
 
       | `UpdateCycleOutcome` | Status |
       | --- | --- |
       | `applied(version)` | `installed(version)` |
       | `noNewerRelease` | `upToDate` |
       | `lockBusy` | `failed` ("another update is already running on this computer", e.g. `sesori-bridge update` in a terminal) |
+      | `transientFailure(reason)` | `failed(reason)` |
+      | `cancelled` | `failed` ("the bridge is shutting down") |
       | `failed(reason)` | `failed(reason)` |
+    - **Background installs reach the phone (review item 1).** `UpdateService` publishes every cycle's outcome,
+      background runs included, on an `outcomes` stream. The CLI backend maps `applied(v)` to `installed(v)`, and
+      `HostUpdateService` emits `hostUpdate.changed`. A terminal `sesori-bridge update` is another process; the
+      attempt-record read on `GET` and before each check covers it.
+    - **Reconciliation gate (review item 5).** Startup `reconcile()` is gated on the manual-update gate (managed install
+      and not supervised) instead of the background gate, so installs made under `SESORI_NO_UPDATE` or CI, which a
+      phone check can now do, are reconciled on the next start. The periodic cycle keeps the background gate.
 
       Decline offering `--force` or a track switch from the phone; rare internal-track case.
     - **Pending install held in memory (PR review, #3497).** A swap can succeed while its
@@ -185,18 +202,17 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
       write and the shared staging and apply path. If a cached background cycle is in flight, `runNow()` waits for
       it and then runs its own fresh cycle unless that one installed something.
   - `DesktopHostUpdateBackend`.
-    - Initial status follows the last `update_availability.kind`: `selfUpdating` gives `idle`, `systemManaged` gives
-      `systemManaged`, and `developmentBuild` gives `cannotUpdate(developmentBuild)`. Before the first report it is
-      `idle`.
+    - Its resting status is `idle`. The install kind arrives only with the first check's result.
     - A check sends `check_for_updates` and waits for `update_check_finished`, bounded by a 15-minute timeout so a
       lost answer can't hang the row.
     - Results map explicitly: `ready` gives `idle` (the restart offer row takes over), `upToDate` gives `upToDate`,
-      `systemManaged` gives `systemManaged`, and `failed` gives `failed("Sesori Desktop couldn't check for updates")`.
+      `systemManaged` gives `systemManaged`, `developmentBuild` gives `cannotUpdate(developmentBuild)`, and `failed`
+      gives `failed("Sesori Desktop couldn't check for updates")`.
     - A `ControlChannelNotConnectedException` gives `failed("couldn't reach Sesori Desktop")`. A supervised bridge
       exits when the channel stays down (`control_channel_loss_listener.dart`), so the timeout only covers a lost
       reply.
-    - The bridge's `BridgeControlMessageDispatcher` hands `update_check_finished` and the `kind` to this backend. The
-      existing `DesktopUpdateRestartService` keeps the `ready` field.
+    - The bridge's `BridgeControlMessageDispatcher` hands `update_check_finished` to this backend. The existing
+      `DesktopUpdateRestartService` keeps `update_availability`.
 - `Orchestrator` registers `GetHostUpdateHandler` and `PostHostUpdateCheckHandler` for every bridge, and maps status
   changes to `hostUpdate.changed` through `_enqueueWireEvent`, the same way as `desktopUpdate.changed`.
 - Exhaustive switch sites that step 2 must extend:
@@ -216,14 +232,29 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   - `Ready` gives `ready`;
   - a finished check on `linuxPackage` gives `systemManaged`;
   - a finished check gives `upToDate`, and an unfinished one gives `failed`;
-  - `development` gives `failed`, though that is unreachable, because the bridge reports `cannotUpdate` first.
+  - `development` gives `developmentBuild` without running a check.
 
-  The dispatcher replies through `ControlCommandRepository.reportCheckFinished(...)`.
-- `ControlCommandRepository.reportUpdateAvailability` adds `kind`, mapped from `installKind` with an exhaustive switch.
-  It uses the install kind rather than the state, because a Linux package install shows `Ready` while an update waits
-  and still needs `systemManaged`.
-- Desktop's own Settings rows and Sparkle UI don't change. A remote check runs Sparkle's background check, which shows
-  no window.
+  The dispatcher replies through `ControlCommandRepository.reportCheckFinished(...)`, after re-sending
+  `update_availability` for a `ready` result.
+- Desktop's own Settings rows and Sparkle UI don't change.
+- **No UI on the computer (review item 9, settled from source).**
+  - The phone's check reaches `SparkleUpdater.check`, which calls `updater.checkForUpdatesInBackground()`
+    (`client/desktop/macos/Runner/SparkleUpdater.swift:103-117`). It never calls the user-driven `checkForUpdates()`.
+    `checkNow` returns its outcome over the channel without the menu path's `showResult` alert.
+  - In Sparkle 2.11.0 (`SPUUpdater.m` `_checkForUpdatesInBackground`), a background check uses the silent
+    `SPUAutomaticUpdateDriver` whenever `automaticallyDownloadsUpdates` is true. Otherwise it uses the UI-showing
+    `SPUScheduledUpdateDriver`.
+  - That flag (`SPUUpdaterSettings.m` `currentAutomaticallyDownloadsUpdates`) is
+    `allowsAutomaticUpdates && SUAutomaticallyUpdate`. `allowsAutomaticUpdates` follows Info.plist's explicit
+    `SUAllowsAutomaticUpdates = true` and doesn't depend on `automaticallyChecksForUpdates`. `SUAutomaticallyUpdate` is
+    `true` in Info.plist, and the app never changes it. Desktop's "Automatic updates" toggle only sets
+    `automaticallyChecksForUpdates` (`SparkleUpdater.swift:55`).
+  - So with that toggle off, the phone's check still downloads silently. The delegate's `willInstallUpdateOnQuit`
+    returns true, so no "update ready" window appears either.
+  - Sparkle still shows UI for an informational-only item, a major upgrade, a failed signature check, or a resumable
+    update left from an earlier session. Our appcast (`.github/scripts/publish_desktop_update_feed.py`) emits none of
+    the first three. The last two are the same as Sparkle's own unattended scheduled checks today, so they're
+    accepted. The desktop path is not blocked.
 
 ### Phone and shared client
 
@@ -234,6 +265,8 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
     state while reconnecting or offline, and resets on a target change or disconnect.
   - It is provided at both app roots, next to `DesktopRestartOfferCubit`.
   - State is sealed: `Hidden`, `BridgeTooOld`, and `Shown({required HostUpdateStatus status, required bool requesting})`.
+    `requesting` only covers the POST in flight and never changes `status`, which comes only from SSE and the `GET`
+    (review item 2).
 - module_app_ui `HostUpdateRow`, in the restart row's slot. It shows `DesktopRestartRow` while the offer is not hidden,
   and otherwise the update row. Every status maps to a subtitle and a tap, and no tap is ignored:
 
@@ -242,15 +275,26 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   | `idle` | "Check for updates" | start check |
   | `checking` / `requesting` | "Checking and installing…" with spinner | toast "Already checking for updates" |
   | `upToDate` | "Up to date" | check again |
-  | `installed(v)` | "Sesori Bridge v installed · Restart the bridge on that computer to finish" | open the manual restart steps |
+  | `installed(v)` | "Sesori Bridge v installed · Restart the bridge on that computer to finish" | open the new restart-only sheet |
   | `systemManaged` | "Updates come through the system's software updates" | check (notices an installed package) |
   | `cannotUpdate(r)` | per-reason sentence | open the manual steps sheet |
   | `failed(detail)` | "Couldn't update" plus selectable detail | check again |
   | `BridgeTooOld` (`404`) | "Update the bridge to check from here" | open the manual steps sheet |
-  | `unknown` status or blocker | "Couldn't read the update status" (reported once per value via `loge`) | open the manual steps sheet |
+  | `unknown` status or blocker | "Couldn't read the update status" (reported once per kind per session via `loge`) | open the manual steps sheet |
   | any, while offline | row dimmed as today | toast "That computer is offline" |
 
   A failed `POST` shows the shared error toast and keeps the prior state.
+- **Restart-only sheet (review item 4).** The `installed` tap opens a new small sheet. It doesn't reuse
+  `showBridgeUpdateSheet`, whose `sesori-bridge update` step would apply again (`ManualUpdateService.runUpdate` never
+  reads the pending record). Draft copy, on the user's page with "approve as drafted" recommended:
+  - Title: "Restart Sesori Bridge".
+  - Intro: "Sesori Bridge {version} is installed on {computerName}. It starts the next time the bridge restarts.
+    Sessions running on that computer stop when it restarts."
+  - Terminal step (reuses `bridgeUpdateStepRestart`): "In the bridge's terminal, press Ctrl+C, then run:", with a
+    copyable `sesori-bridge`.
+  - Service step (reuses `bridgeUpdateRestartService`): "Running it as a service (launchd, systemd)? Restart the
+    service instead."
+  - Button: "Done".
 - Copy lives in `app_en.arb` and goes through gen-l10n. On desktop surfaces, row text is selectable where the row is
   not itself the tap target, following the desktop-text rule.
 
@@ -266,7 +310,6 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
   - the bridge service's status subject and its running future;
   - `UpdateService`'s in-flight cycle (with whether it resolved fresh) and its in-memory installed version;
   - the Desktop backend's pending-check completer and timeout;
-  - the last Desktop `kind`;
   - the phone cubit's state and its connection and SSE subscriptions.
 - Deliberately not added:
   - persisted outcomes (except the existing attempt record);
@@ -296,7 +339,7 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
 | --- | --- | --- |
 | 1 | 🌱 `[phone-host-updates] Plan checking for and installing computer updates from the phone [step 1/6]` | This plan |
 | 2 | 🚧 `[phone-host-updates] Let the bridge check for and install updates on request [step 2/6]` | Shared models, SSE variant and control messages with generated code; `HostUpdateService`, both backends, the extracted gate, `UpdateCycleOutcome` and `UpdateService.runNow()`, routes, dispatcher, runner and orchestrator wiring, every exhaustive SSE/control switch; tests |
-| 3 | 🌿 `[phone-host-updates] Answer a remote update check in Sesori Desktop [step 3/6]` | Dispatcher case, `checkForRemote`, `kind` in availability; tests with a fake update engine |
+| 3 | 🌿 `[phone-host-updates] Answer a remote update check in Sesori Desktop [step 3/6]` | Dispatcher case, `checkForRemote`, availability before a `ready` answer; tests with a fake update engine |
 | 4 | ⚙️ `[phone-host-updates] Check for and install computer updates from the phone [step 4/6]` | API, repository, cubit, `HostUpdateRow`, l10n, unit and widget tests, fixture screenshots |
 | 5 | 🌱 `[phone-host-updates] Reconcile the regression docs [step 5/6]` | `bridge-installation-and-updates.md`, `desktop-bridge-supervision.md`, `desktop-distribution.md` |
 | 6 | 🌱 `[phone-host-updates] Verify and retire the plan [step 6/6]` | Run the matrix below, record it, move the plan to `.plan/completed/` |
@@ -319,13 +362,21 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
     installed version.
   - A warm cache saying "up to date", with a newer release published, then `runNow()`: it resolves fresh and installs
     the newer release. `ReleaseRepository.fetchNewerRelease()` ignores a warm cache.
-  - Desktop backend with `fake_async`: every result, the 15-minute timeout, and the channel not being connected.
+  - A background-applied cycle moves the host status to `installed` and emits `hostUpdate.changed`.
+  - `transientFailure` and `cancelled` map to `failed`, never `upToDate`; rate limit, transient network, stage
+    `networkError` and disposal each produce them.
+  - Reconciliation runs under `SESORI_NO_UPDATE` and CI on the managed install, and still never for a supervised run.
+  - `POST /host-update/check` answers `202` with no body, and `checking` is emitted on SSE when a check starts.
+  - Desktop backend with `fake_async`: every result including `developmentBuild`, the 15-minute timeout, and the
+    channel not being connected.
   - Handler and orchestrator tests, and model round-trips including the `unknown` fallbacks.
-- Step 3: dispatcher and service tests over every `DesktopInstallKind`, the check result mapping, and `kind` reported on
-  connect and on change.
+- Step 3: dispatcher and service tests over every `DesktopInstallKind` and the check result mapping. For a `ready`
+  result, `update_availability(ready)` is sent before `update_check_finished(ready)`.
 - Step 4:
   - Cubit: hiding for a local bridge, `404` giving `BridgeTooOld`, kept while offline, reset on a target change, SSE
-    following, a failed POST giving a toast with the state kept, and an unknown status or blocker logged with `loge` once per value and shown as "Couldn't read the update status".
+    following, a failed POST giving a toast with the state kept, and an unknown status or blocker logged with `loge` once per kind per session and shown as "Couldn't read the update status".
+  - An SSE status that arrives before the POST response: the row ends in that newer state, not `checking`.
+  - The restart-only sheet: its copy, the copy button, and no update command.
   - Widget tests for every row state and every tap, including the offline and busy toasts.
   - Restart row precedence.
 
@@ -340,11 +391,11 @@ and bridges are shut down after each cell.
 | Cell | Boundary | Proof |
 | --- | --- | --- |
 | Service, backends, mappings, timeout, gate | Automated (bridge) | Step 2 tests |
-| Desktop check answer and kind | Automated (Desktop) | Step 3 tests |
+| Desktop check answer, availability before a `ready` answer | Automated (Desktop) | Step 3 tests |
 | Row states, taps, toasts, precedence | Automated (client) | Step 4 tests |
-| CLI: check installs a newer release, row shows installed | iOS simulator, sandboxed CLI bridge | A branch bridge built with a lowered `bridgeVersion`, uncommitted, in the test worktree only. It is placed at the sandbox HOME's managed path with a managed manifest. Check → "Checking…" → installed, and the sandbox install root holds the latest stable release and an `appliedPendingActivation` record |
+| CLI: check installs a newer release, row shows installed | iOS simulator, sandboxed CLI bridge | A branch bridge built with a lowered `bridgeVersion` (uncommitted, test worktree only) via `make build`. The full managed layout goes into the sandbox HOME: binary plus `lib/` under `.local/share/sesori`, and a managed manifest. It runs against live GitHub without a token (60 requests an hour, so keep runs few). Check → "Checking…" → installed. The sandbox install root then holds the latest stable release and an `appliedPendingActivation` record; the restart-only sheet opens from the row |
 | CLI: up to date, then cannot update | iOS simulator, sandboxed CLI bridge | The same setup at the latest version shows up to date. A plain source run (not managed) shows cannot update, and the tap opens the manual sheet |
-| Desktop: check finds an update, restart row takes over | iOS simulator, source bridge with `--control-url` and the fake Desktop control peer from `desktop-remote-restart` | The peer records `check_for_updates`, answers `update_check_finished(ready)` and pushes `update_availability`. The row switches to "Sesori Desktop X is ready · Restart to update". A second run answers `failed` and the row shows the error |
+| Desktop: check finds an update, restart row takes over | iOS simulator, source bridge with `--control-url` and a fake Desktop control peer. The `desktop-remote-restart` peer was never committed, and only `bridge/app/test/helpers/fake_control_channel_client.dart` exists, so step 6 writes one and commits it as `bridge/app/tool/fake_desktop_control_peer.dart` for later runs | The peer records `check_for_updates`, answers `update_check_finished(ready)` and pushes `update_availability`. The row switches to "Sesori Desktop X is ready · Restart to update". A second run answers `failed` and the row shows the error |
 | Offline and busy taps | iOS simulator | With the bridge stopped, a tap shows the offline toast. A tap while checking shows the busy toast |
 | Older bridge | iOS simulator, origin/main bridge in the sandbox | The row says the bridge must be updated first, and a tap opens the manual sheet |
 
@@ -355,7 +406,10 @@ check-and-exit path unchanged, so retirement needs no packaged cell.
 
 - `docs/regression/bridge-installation-and-updates.md`: the update row, its states and taps, CLI install from the phone,
   user-initiated semantics, the older-bridge fallback, and L2/L3 rows.
-- `docs/regression/desktop-bridge-supervision.md`: `check_for_updates`, `update_check_finished`, and `kind`.
+- `docs/regression/desktop-bridge-supervision.md`: `check_for_updates`, `update_check_finished`, and availability sent
+  before a `ready` answer.
+- `docs/regression/bridge-installation-and-updates.md` also: reconciliation now runs under `SESORI_NO_UPDATE`/CI on
+  the managed install.
 - `docs/regression/desktop-distribution.md`: one line saying a remote check uses the same single `check()`.
 
 ## Cleanup assessment
@@ -412,8 +466,20 @@ An architecture review sub-agent (opus) reviewed the first draft on 2026-12-20, 
   `UpdateService.runNow()` plus a pending-install read before every check.
 - The `unknown` values were dropped from the lockstep control enums.
 - The exhaustive switch sites are now listed.
-- The `kind` mapping stays on the install kind, for Linux `Ready`.
+- The `kind` mapping was later dropped entirely (independent review item 7).
 - `developmentBuild` is marked Desktop-only.
 - Its finding that a track change applies only after a restart is kept as the existing documented behavior.
 
-The revised version was not reviewed again; routine edits don't require it.
+The PR Reviewer and an independent review of #3497 at 0d58b0b01a found more. All of it is folded in above:
+
+- a second apply after a failed record write, and a false "Up to date" from the release cache (fac6152102);
+- background installs not reaching the phone;
+- a row that could stick on "Checking…" (POST now answers `202`; status only from SSE and `GET`);
+- explicit outcomes for silent exits;
+- a restart-only sheet;
+- the reconciliation gate;
+- unknown values reported once per kind;
+- dropping `kind`;
+- availability sent before a `ready` answer;
+- the Sparkle no-UI analysis;
+- verification setup notes.
