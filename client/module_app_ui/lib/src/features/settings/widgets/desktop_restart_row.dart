@@ -98,7 +98,8 @@ class const DesktopRestartRow({
         final subtitle? => Stack(
           alignment: AlignmentDirectional.centerStart,
           children: [
-            for (final line in reserved) Visibility.maintain(visible: false, child: Text(line)),
+            for (final line in reserved)
+              ExcludeSemantics(child: Visibility.maintain(visible: false, child: Text(line))),
             AnimatedSwitcher(
               duration: duration,
               layoutBuilder: _startAlignedLayout,
