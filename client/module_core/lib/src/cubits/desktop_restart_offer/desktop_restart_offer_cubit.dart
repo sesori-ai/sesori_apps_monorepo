@@ -179,6 +179,9 @@ class DesktopRestartOfferCubit({
       // A reset on a switch leaves no restart to advance.
       case ConnectionBridgeOffline():
         if (targetChanged) _reset();
+        // A scheduled restart starts on its own once the computer is idle;
+        // Desktop going is the first the app sees of it.
+        if (_restart == null && _offer is DesktopUpdateOfferRestartWhenIdle) _startRestart();
         _advance(stage: _Stage.installing);
       case ConnectionReconnecting():
         if (targetChanged) _reset();

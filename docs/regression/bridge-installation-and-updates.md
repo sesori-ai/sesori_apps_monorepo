@@ -148,11 +148,15 @@ client's update steps shown wherever a feature needs a newer bridge.
       change these settings." mid-restart. It clears once the computer is back. After 60 seconds
       without the new version it turns into a warning, "This is taking longer than usual",
       with "If Sesori Desktop doesn't come back, open it on <computer>." Other disconnects,
-      and restarts another client asked for, still show "Bridge disconnected".
+      and a Restart now another client asked for, still show "Bridge disconnected".
     - **Restart when idle** waits until no session has run on that computer for a
       continuous 15 minutes. A running session, or one with a background command still
       running, resets the clock, and the clock starts
       at the request when nothing runs.
+      Once it fires, every client that shows the pending restart walks the same stages
+      from "Installing <version> and restarting…" and shows the same banner, whichever
+      client scheduled it. A computer that drops while a restart is pending, and comes back
+      still offering it, shows it as pending again.
   - While a restart is pending, the row says "Restarts after 15 quiet minutes" and
     offers **Cancel**. Its sheet offers **Restart now** and **Cancel scheduled
     restart**. Every client of that bridge sees the same pending state through
