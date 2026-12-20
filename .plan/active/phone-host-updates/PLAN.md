@@ -173,6 +173,17 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
       | `failed(reason)` | `failed(reason)` |
 
       Decline offering `--force` or a track switch from the phone; rare internal-track case.
+    - **Pending install held in memory (PR review, #3497).** A swap can succeed while its
+      `appliedPendingActivation` write fails: `_recordPendingActivation` then clears the record and returns
+      `durablyRecorded: false`, and `_handleApplied` only stops polling. So `UpdateService` keeps the last installed
+      version in memory until the process exits. While it is set, `runNow()` runs nothing and reports
+      `applied(version)`, so the row says `installed`; the backend's pending-install read checks it before the attempt
+      record. This also stops a second swap against the locked backup on Windows.
+    - **Fresh resolution for a user check (PR review, #3497).** The background cycle's
+      `checkForNewerRelease()` may answer from the 10-minute release cache. `runNow()` instead resolves releases
+      fresh through a new `ReleaseRepository.fetchNewerRelease()`, which skips the cache read but keeps the cache
+      write and the shared staging and apply path. If a cached background cycle is in flight, `runNow()` waits for
+      it and then runs its own fresh cycle unless that one installed something.
   - `DesktopHostUpdateBackend`.
     - Initial status follows the last `update_availability.kind`: `selfUpdating` gives `idle`, `systemManaged` gives
       `systemManaged`, and `developmentBuild` gives `cannotUpdate(developmentBuild)`. Before the first report it is
@@ -253,6 +264,7 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
 
 - New mutable parts:
   - the bridge service's status subject and its running future;
+  - `UpdateService`'s in-flight cycle (with whether it resolved fresh) and its in-memory installed version;
   - the Desktop backend's pending-check completer and timeout;
   - the last Desktop `kind`;
   - the phone cubit's state and its connection and SSE subscriptions.
@@ -303,6 +315,10 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
     gate reasons.
   - `UpdateService.runNow()`: it joins a running periodic cycle, overrides `SESORI_NO_UPDATE`/CI but not the managed
     gate, reports transient errors as `failed`, and reuses `_handleApplied`. The background cycle stays quiet.
+  - A swap whose record write fails (`durablyRecorded: false`), then `runNow()`: no second apply, and it reports the
+    installed version.
+  - A warm cache saying "up to date", with a newer release published, then `runNow()`: it resolves fresh and installs
+    the newer release. `ReleaseRepository.fetchNewerRelease()` ignores a warm cache.
   - Desktop backend with `fake_async`: every result, the 15-minute timeout, and the channel not being connected.
   - Handler and orchestrator tests, and model round-trips including the `unknown` fallbacks.
 - Step 3: dispatcher and service tests over every `DesktopInstallKind`, the check result mapping, and `kind` reported on
