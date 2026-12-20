@@ -255,6 +255,8 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
               hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
+              // An answer reads in full at any text size: it wraps, and the button grows.
+              labelWraps: true,
               // Until the page opens, and while the suggested answer sends.
               isLoading: busy && (_picked ?? suggested.id) == suggested.id,
               onPressed: () => _pick(shown: shown, option: suggested),

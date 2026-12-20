@@ -561,8 +561,10 @@ void main() {
             );
             final primary = find.byKey(const Key("sesori-opening-card-suggested"));
             final composer = find.text(_composerText);
-            // The card opens at its answers.
-            expect(primary.hitTestable(), findsOneWidget);
+            // The card opens at its answers. At 2x text with the keyboard up the
+            // wrapped suggested answer can be taller than the card's room, so its
+            // lower part is what shows, and taps.
+            expect(primary.hitTestable(at: const Alignment(0, 0.8)), findsOneWidget);
             if (expanded) {
               await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
               await tester.pump();
@@ -678,6 +680,39 @@ void main() {
           expectLastLineInView("Other ideas open");
         });
       }
+    }
+
+    // Every answer reads in full at 2x text: a long label wraps and its button
+    // grows, rather than ending in an ellipsis.
+    for (final screen in [const Size(320, 568), const Size(390, 680)]) {
+      testWidgets("at 2x text every answer's label shows in full (${screen.width.toInt()}×${screen.height.toInt()})", (
+        tester,
+      ) async {
+        when(
+          () => page.state,
+        ).thenReturn(PageEditing(page: _longAnswers.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+        await pumpCard(
+          tester,
+          waiting: [_longAnswers],
+          screen: screen,
+          textScale: 2,
+          composer: const SizedBox(height: 64, child: Text(_composerText)),
+        );
+        await tester.tap(find.byKey(const Key("sesori-opening-card-other-ideas")));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        final cardRect = tester.getRect(find.byKey(const Key("sesori-opening-card")));
+        for (final label in _longAnswerLabels) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: find.text(label), matching: find.byType(RichText), matchRoot: true).first,
+          );
+          final rect = paragraph.localToGlobal(Offset.zero) & paragraph.size;
+          expect(paragraph.didExceedMaxLines, isFalse, reason: "$label is cut off");
+          expect(paragraph.text.toPlainText(), label);
+          expect(rect.left, greaterThanOrEqualTo(cardRect.left), reason: "$label overflows the card");
+          expect(rect.right, lessThanOrEqualTo(cardRect.right), reason: "$label overflows the card");
+        }
+      });
     }
 
     testWidgets("an updated page shows as opened, and a tap answers that version", (tester) async {
@@ -1252,6 +1287,22 @@ final _offer = _inboxPage(
 );
 
 /// An offer with three other ideas and a long question, for tight layouts.
+const _longAnswerLabels = [
+  "Learn from my past sessions",
+  "Start fresh and skip the past sessions",
+  "Ask me again after the first helper",
+];
+
+/// A past-sessions question whose answers are too long for one line at 2x.
+final _longAnswers = _inboxPage(
+  id: "page-long",
+  sessionId: testConstSession.id,
+  title: "Past sessions",
+  intro: null,
+  question: _single(id: "q-long", title: "Learn from your past sessions?", body: null, labels: _longAnswerLabels),
+  opening: SesoriOpeningPage.pastSessions,
+);
+
 final _bigOffer = _inboxPage(
   id: "page-big",
   sessionId: testConstSession.id,
