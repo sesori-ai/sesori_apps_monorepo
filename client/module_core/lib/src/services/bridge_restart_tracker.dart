@@ -37,7 +37,8 @@ class BridgeRestartTracker(final ConnectionService _connectionService) {
   /// [bridgeId]'s computer accepted a restart of [app] into its update.
   void markStarted({required String bridgeId, required RestartingApp app}) {
     _slowTimer?.cancel();
-    _dropped = false;
+    // The drop can arrive before the bridge's answer to the request.
+    _dropped = _connectionService.currentStatus is! ConnectionConnected;
     _restart.add(BridgeRestart(bridgeId: bridgeId, app: app, slow: false));
     _slowTimer = Timer(slowAfter, () {
       if (_restart.value case final restart?) _restart.add(restart.copyWith(slow: true));

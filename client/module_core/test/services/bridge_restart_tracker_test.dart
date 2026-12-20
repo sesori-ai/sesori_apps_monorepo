@@ -25,6 +25,7 @@ void main() {
     final connection = MockConnectionService();
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected("studio"));
     when(() => connection.status).thenAnswer((_) => statuses);
+    when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     tracker = BridgeRestartTracker(connection);
   }
 
@@ -50,6 +51,7 @@ void main() {
       async.flushMicrotasks();
       expect(tracker.restart.value, isNull);
       tracker.dispose();
+      statuses.close();
     });
   });
 
@@ -77,6 +79,23 @@ void main() {
       async.elapse(BridgeRestartTracker.slowAfter);
       expect(tracker.restart.value, isNull);
       tracker.dispose();
+      statuses.close();
+    });
+  });
+
+  test("a drop that arrives before the request's answer still ends on the next connect", () {
+    fakeAsync((async) {
+      setUpTracker();
+      statuses.add(_offline("studio"));
+      async.flushMicrotasks();
+      tracker.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+      expect(tracker.restart.value, isNotNull);
+
+      statuses.add(_connected("studio"));
+      async.flushMicrotasks();
+      expect(tracker.restart.value, isNull);
+      tracker.dispose();
+      statuses.close();
     });
   });
 
@@ -94,6 +113,7 @@ void main() {
       async.flushMicrotasks();
       expect(tracker.restart.value, isNull);
       tracker.dispose();
+      statuses.close();
     });
   });
 }
