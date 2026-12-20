@@ -8,6 +8,7 @@ import "package:pi_plugin/src/repositories/pi_session_process_repository.dart";
 import "package:pi_plugin/src/services/pi_extension_ui_service.dart";
 import "package:pi_plugin/src/trackers/pi_extension_ui_tracker.dart";
 import "package:pi_plugin/src/trackers/pi_message_identity_tracker.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -31,7 +32,10 @@ void main() {
     processes = _ProcessFixture(storage: storage);
     await processes.start(sessionId: "child", directory: "/repo/worktree");
     service = PiExtensionUiService(
-      catalogRepository: PiSessionCatalogRepository(storageApi: storage),
+      catalogRepository: PiSessionCatalogRepository(
+        storageApi: storage,
+        pathAccess: const AllPathsReadable(),
+      ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
       editorTimeout: PiExtensionUiService.defaultEditorTimeout,
@@ -280,6 +284,7 @@ void main() {
           initialSessions: [_metadata(id: "child", cwd: "/repo", updated: 1)],
           listGate: gate,
         ),
+        pathAccess: const AllPathsReadable(),
       ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
@@ -310,6 +315,7 @@ void main() {
           initialSessions: [_metadata(id: "child", cwd: "/repo", updated: 1)],
           listGate: gate,
         ),
+        pathAccess: const AllPathsReadable(),
       ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
@@ -365,6 +371,7 @@ void main() {
           initialSessions: const [],
           listError: StateError("catalog unavailable"),
         ),
+        pathAccess: const AllPathsReadable(),
       ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
@@ -399,6 +406,7 @@ void main() {
           initialSessions: [_metadata(id: "child", cwd: "/repo", updated: 1)],
           listGate: gate,
         ),
+        pathAccess: const AllPathsReadable(),
       ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
@@ -431,6 +439,7 @@ void main() {
         storageApi: FakePiExtensionSessionStorageApi(
           initialSessions: [_metadata(id: "child", cwd: "/repo", updated: 1)],
         ),
+        pathAccess: const AllPathsReadable(),
       ),
       processRepository: processes.repository,
       tracker: PiExtensionUiTracker(),
@@ -512,6 +521,7 @@ final class _ProcessFixture({required final FakePiExtensionSessionStorageApi sto
       sessionId: sessionId,
       resolved: await PiSessionCatalogRepository(
         storageApi: storage,
+        pathAccess: const AllPathsReadable(),
       ).resolveSession(sessionId: sessionId, knownDirectories: {directory}),
       knownDirectories: {directory},
       model: null,

@@ -89,6 +89,24 @@ void main() {
       expect(guard.isBehindGate(path: p.join(home, "code", "thesis")), isTrue);
       expect(guard.isBehindGate(path: p.join(home, "code", "app-link")), isFalse);
     });
+
+    test("when HOME is a link, gates its real folders too, reading nothing there", () async {
+      final homeLink = p.join(p.dirname(home), "home-link");
+      Link(homeLink).createSync(home);
+      final guard = HomeFolderAccessRepository(
+        platform: PlatformOs.macos,
+        filesystem: _Api(
+          error: const FileSystemException("Cannot open", "TCC.db", OSError("refused", 1)),
+          refusedUnder: p.join(home, "Documents"),
+        ),
+        gated: GatedFolders(homePath: homeLink),
+      );
+
+      expect(await guard.mayRead(path: p.join(homeLink, "Documents", "thesis")), isFalse);
+      expect(await guard.mayRead(path: p.join(home, "Documents", "thesis")), isFalse);
+      expect(await guard.mayRead(path: p.join(home, "code", "thesis")), isFalse);
+      expect(await guard.mayRead(path: p.join(home, "code", "app")), isTrue);
+    });
   });
 }
 

@@ -4,6 +4,7 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:pi_plugin/pi_plugin.dart";
 import "package:pi_plugin/src/api/models/pi_session_history_dto.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:test/test.dart";
 
@@ -945,7 +946,10 @@ void main() {
         cwd: project,
       );
 
-      await PiSessionCatalogRepository(storageApi: api).deleteSession(sessionId: "secure-id", directory: null);
+      await PiSessionCatalogRepository(
+        storageApi: api,
+        pathAccess: const AllPathsReadable(),
+      ).deleteSession(sessionId: "secure-id", directory: null);
 
       expect(await api.readPendingNewSession(sessionId: "secure-id", knownDirectories: {project}), isNull);
     });
@@ -1054,7 +1058,11 @@ void main() {
 /// A full scan with no cache, linked the way the catalog links it.
 extension on PiSessionStorageApi {
   Future<List<PiResolvedSession>> _resolveAll({required Set<String> knownDirectories}) async {
-    final scan = await scanSessionFiles(knownDirectories: knownDirectories, known: const {});
+    final scan = await scanSessionFiles(
+      knownDirectories: knownDirectories,
+      known: const {},
+      pathAccess: const AllPathsReadable(),
+    );
     return linkSessionFiles(
       files: [
         for (final file in scan.parsed.values) ?file.session,

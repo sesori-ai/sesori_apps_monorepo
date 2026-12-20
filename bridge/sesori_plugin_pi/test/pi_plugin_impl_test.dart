@@ -1055,7 +1055,7 @@ void main() {
     late String projectSessions;
 
     setUp(() {
-      root = Directory.systemTemp.createTempSync("pi-plugin-access-");
+      root = Directory(Directory.systemTemp.createTempSync("pi-plugin-access-").resolveSymbolicLinksSync());
       project = "${root.path}/Documents/thesis";
       projectSessions = "$project/project-sessions";
       Directory("$project/.pi").createSync(recursive: true);
@@ -1100,6 +1100,84 @@ void main() {
       final sessions = await plugin.listAllSessions(knownDirectories: {project});
 
       expect(sessions.map((session) => session.id), ["in-project"]);
+    });
+
+    test("a session opened in the project earlier does not lead a later listing into it", () async {
+      final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+      addTearDown(plugin.dispose);
+      plugin.primeSessionDirectory(sessionId: "primed-id", directory: project);
+
+      final sessions = await plugin.listAllSessions(knownDirectories: const {});
+
+      expect(sessions.map((session) => session.id), isNot(contains("in-project")));
+    });
+
+    group("from a readable project", () {
+      late String linkedSettings;
+      late String foreignSessionDir;
+      late String externalParent;
+
+      String session({required String folder, required String id, required String cwd, String? parentSession}) {
+        Directory(folder).createSync(recursive: true);
+        final path = "$folder/$id.jsonl";
+        File(path).writeAsStringSync(
+          "${jsonEncode({"type": "session", "version": 3, "id": id, "timestamp": "2026-08-01T00:00:00Z", "cwd": cwd, "parentSession": parentSession})}\n",
+        );
+        return path;
+      }
+
+      void settings({required String project, required String sessionDir}) {
+        Directory("$project/.pi").createSync(recursive: true);
+        File("$project/.pi/settings.json").writeAsStringSync(jsonEncode({"sessionDir": sessionDir}));
+      }
+
+      setUp(() {
+        // Its settings file links to one in Documents, which names a readable session folder.
+        linkedSettings = "${root.path}/linked";
+        File("${root.path}/Documents/settings.json").writeAsStringSync(
+          jsonEncode({"sessionDir": "${root.path}/linked-sessions"}),
+        );
+        Directory("$linkedSettings/.pi").createSync(recursive: true);
+        Link("$linkedSettings/.pi/settings.json").createSync("${root.path}/Documents/settings.json");
+        session(folder: "${root.path}/linked-sessions", id: "via-link", cwd: linkedSettings);
+        // Its settings name a session folder in Documents.
+        foreignSessionDir = "${root.path}/foreign";
+        settings(project: foreignSessionDir, sessionDir: projectSessions);
+        // A session of it names a parent session file in Documents.
+        externalParent = "${root.path}/child";
+        settings(project: externalParent, sessionDir: "${root.path}/child-sessions");
+        session(
+          folder: "${root.path}/child-sessions",
+          id: "child",
+          cwd: externalParent,
+          parentSession: "$projectSessions/in-project.jsonl",
+        );
+      });
+
+      test("listing reads no settings file, session folder or parent session in Documents", () async {
+        final plugin = pluginWith(pathAccess: _RefusingUnder(folder: "${root.path}/Documents"));
+        addTearDown(plugin.dispose);
+
+        final sessions = await plugin.listAllSessions(
+          knownDirectories: {linkedSettings, foreignSessionDir, externalParent},
+        );
+
+        expect(sessions.map((session) => (session.id, session.parentID)), [("child", null)]);
+      });
+
+      test("listing follows all three when it may read them", () async {
+        final plugin = pluginWith(pathAccess: const AllPathsReadable());
+        addTearDown(plugin.dispose);
+
+        final sessions = await plugin.listAllSessions(
+          knownDirectories: {linkedSettings, foreignSessionDir, externalParent},
+        );
+
+        expect(
+          sessions.map((session) => (session.id, session.parentID)),
+          unorderedEquals([("via-link", null), ("in-project", null), ("child", "in-project")]),
+        );
+      });
     });
   });
 }
@@ -1289,7 +1367,12 @@ final class const _Clock() extends ServerClock {
   Future<void> delay({required Duration duration}) => Completer<void>().future;
 }
 
+/// Refuses [_folder] and anything in it, and any path whose links lead into it.
 final class const _RefusingUnder({required final String _folder}) implements PathAccessGuard {
   @override
-  Future<bool> mayRead({required String path}) async => !path.startsWith(_folder);
+  Future<bool> mayRead({required String path}) async {
+    final exists = FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.notFound;
+    final real = exists ? File(path).resolveSymbolicLinksSync() : path;
+    return !path.startsWith(_folder) && !real.startsWith(_folder);
+  }
 }

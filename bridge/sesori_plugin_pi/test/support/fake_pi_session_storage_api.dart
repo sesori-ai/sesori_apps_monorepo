@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:pi_plugin/pi_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 class FakePiSessionStorageApi({
   final List<PiSessionMetadata> initialSessions = const [],
@@ -33,6 +34,7 @@ class FakePiSessionStorageApi({
   Future<PiSessionFileScan> scanSessionFiles({
     required Set<String> knownDirectories,
     required Map<String, PiKnownSessionFile> known,
+    required PathAccessGuard pathAccess,
   }) async {
     scanCalls++;
     listedKnownDirectories.add(Set.unmodifiable(knownDirectories));

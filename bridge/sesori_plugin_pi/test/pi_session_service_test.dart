@@ -3899,7 +3899,10 @@ final class _Fixture({
   late final PiHistoryMapper historyMapper = PiHistoryMapper(pluginId: "pi");
   final List<PiSessionService> _services = [];
   final List<PiExtensionUiService> extensions = [];
-  late final PiSessionCatalogRepository catalogRepository = PiSessionCatalogRepository(storageApi: storage);
+  late final PiSessionCatalogRepository catalogRepository = PiSessionCatalogRepository(
+    storageApi: storage,
+    pathAccess: const AllPathsReadable(),
+  );
   late final PiSessionProcessRepository repository = PiSessionProcessRepository(
     storageApi: storage,
     historyStorageApi: _HistoryStorage(storageApi: storage),

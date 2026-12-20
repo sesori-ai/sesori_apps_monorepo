@@ -1,16 +1,13 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show
-        Log,
-        PluginSession,
-        PluginSessionActivityAvailable,
-        PluginSessionActivityResult,
-        PluginSessionActivityUnavailable,
-        PluginSessionTime;
+    show Log, PathAccessGuard, PluginSession, PluginSessionTime;
 
 import "../api/pi_session_storage_api.dart";
 
-final class PiSessionCatalogRepository({required final PiSessionStorageApi _storageApi}) {
+final class PiSessionCatalogRepository({
+  required final PiSessionStorageApi _storageApi,
+  required final PathAccessGuard _pathAccess,
+}) {
   final Map<String, ({String directory, String? parentId})> _primedSessions = {};
   final Set<String> _knownDirectories = {};
 
@@ -97,16 +94,6 @@ final class PiSessionCatalogRepository({required final PiSessionStorageApi _stor
       ),
     );
     _link();
-  }
-
-  /// [sessionId]'s activity time, read from its file in [directory]'s session
-  /// directory with no scan, so a dormant plugin can answer. It is the file's
-  /// modification time, the same value a scan lists the session with.
-  PluginSessionActivityResult readSessionActivity({required String sessionId, required String directory}) {
-    final modified = _storageApi.readSessionModified(sessionId: sessionId, directory: directory);
-    return modified == null
-        ? const PluginSessionActivityUnavailable()
-        : PluginSessionActivityAvailable(updatedAt: modified.millisecondsSinceEpoch);
   }
 
   /// A persisted or primed session from the last scan, or from one rescan on
@@ -212,6 +199,7 @@ final class PiSessionCatalogRepository({required final PiSessionStorageApi _stor
     final scan = await _storageApi.scanSessionFiles(
       knownDirectories: {..._knownDirectories, ..._primedSessions.values.map((session) => session.directory)},
       known: known,
+      pathAccess: _pathAccess,
     );
     _files.removeWhere((path, _) => !scan.present.contains(path));
     for (final MapEntry(key: path, value: file) in scan.parsed.entries) {

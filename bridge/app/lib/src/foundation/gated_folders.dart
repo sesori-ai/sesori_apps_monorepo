@@ -9,8 +9,24 @@ import "package:path/path.dart" as p;
 /// Paths compare without case, as the default macOS volume ignores it, and
 /// through macOS's firmlinked view of the data volume, which holds the same
 /// folders.
-class const GatedFolders({required final String _homePath}) {
+class GatedFolders {
+  const new({required String homePath}) : _homePath = homePath, _realHomePath = homePath;
+
+  const new _({required String homePath, required String realHomePath})
+    : _homePath = homePath,
+      _realHomePath = realHomePath;
+
   static const _dataVolume = "/System/Volumes/Data";
+
+  final String _homePath;
+  final String _realHomePath;
+
+  String get homePath => _homePath;
+
+  /// These folders, also gated under [realHomePath], where a home folder
+  /// reached through a link really is.
+  GatedFolders withRealHome({required String realHomePath}) =>
+      GatedFolders._(homePath: _homePath, realHomePath: realHomePath);
 
   /// Whether [path] lies in a gated folder, or is one.
   bool contains({required String path}) {
@@ -26,9 +42,9 @@ class const GatedFolders({required final String _homePath}) {
   }
 
   List<String> get _roots {
-    final home = _homePath.toLowerCase();
     return [
-      for (final folder in const ["Desktop", "Documents", "Downloads", "Library"]) p.join(home, folder.toLowerCase()),
+      for (final home in {_homePath.toLowerCase(), _realHomePath.toLowerCase()})
+        for (final folder in const ["desktop", "documents", "downloads", "library"]) p.join(home, folder),
       "/volumes",
       "/network",
       "/net",

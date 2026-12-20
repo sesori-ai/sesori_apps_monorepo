@@ -73,6 +73,24 @@ void main() {
 
     expect(repository.directories, [thesis]);
   });
+
+  test(
+    "a session the user creates resolves its folder through links even where background reads are refused",
+    () async {
+      await service(
+        pathAccess: _Refusing(folder: documents, alias: alias),
+      ).createSession(
+        directory: alias,
+        parentSessionId: null,
+        parts: const [],
+        agent: null,
+        model: null,
+        variant: null,
+      );
+
+      expect(repository.created, [thesis]);
+    },
+  );
 }
 
 /// Refuses [folder] and anything in it, and [alias], which links into it.
@@ -85,6 +103,25 @@ class _Refusing({required final String folder, required final String alias}) imp
 /// Records the folder each project and session lookup is sent for.
 class _Repository() implements OpenCodeV2Repository {
   final directories = <String>[];
+  final created = <String>[];
+
+  @override
+  Future<PluginSession> createSession({
+    required String directory,
+    required String? title,
+    required String? agent,
+    required PluginAgentModel? model,
+  }) async {
+    created.add(directory);
+    return PluginSession(
+      id: "ses_1",
+      projectID: directory,
+      directory: directory,
+      parentID: null,
+      title: null,
+      time: null,
+    );
+  }
 
   @override
   Future<List<PluginSession>> getSessions({required String directory}) async {

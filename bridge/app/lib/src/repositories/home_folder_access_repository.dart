@@ -19,8 +19,15 @@ import "../foundation/gated_folders.dart";
 class HomeFolderAccessRepository({
   required final PlatformOs _platform,
   required final FilesystemApi _filesystem,
-  required final GatedFolders gated,
+  required final GatedFolders _gated,
 }) implements PathAccessGuard {
+  /// The gated folders, under the home folder as given and where it really is
+  /// when it is a link, worked out once without reading a gated folder.
+  late final GatedFolders gated = switch (_walk(path: _gated.homePath, gates: _gated)) {
+    final realHome? when realHome != _gated.homePath => _gated.withRealHome(realHomePath: realHome),
+    _ => _gated,
+  };
+
   /// More links than this in one path is a loop.
   static const _maxLinkHops = 40;
 
@@ -67,7 +74,9 @@ class HomeFolderAccessRepository({
   /// gated without Full Disk Access; null when it is, or is uncertain. Every
   /// part is checked before it is read, so the walk itself never touches a
   /// gated folder.
-  String? safeLocalPath({required String path}) {
+  String? safeLocalPath({required String path}) => _walk(path: path, gates: gated);
+
+  String? _walk({required String path, required GatedFolders gates}) {
     if (!p.isAbsolute(path)) return null;
     var current = p.normalize(path);
     for (var hop = 0; hop < _maxLinkHops; hop++) {
@@ -76,7 +85,7 @@ class HomeFolderAccessRepository({
       String? next;
       for (final (index, part) in parts.indexed.skip(1)) {
         final candidate = p.join(resolved, part);
-        if (gated.contains(path: candidate)) return null;
+        if (gates.contains(path: candidate)) return null;
         final target = _filesystem.linkTarget(path: candidate);
         if (target != null) {
           next = p.normalize(

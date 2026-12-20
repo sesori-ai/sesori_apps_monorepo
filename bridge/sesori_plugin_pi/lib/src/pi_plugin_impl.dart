@@ -31,7 +31,6 @@ final class PiPlugin._({
   required final BufferedUntilFirstListener<BridgeSseEvent> _eventBuffer,
   required final ServerClock _clock,
   required final String _launchDirectory,
-  required final PathAccessGuard _pathAccess,
 }) extends BridgeDerivedProjectsPluginApi implements PersistedSessionCleanupApi {
   this {
     _subscriptions.add(_sessionService.events.listen(_eventBuffer.add, onError: _eventBuffer.addError));
@@ -55,7 +54,7 @@ final class PiPlugin._({
     required PathAccessGuard pathAccess,
   }) {
     final storage = PiSessionStorageApi(environment: storageEnvironment);
-    final catalogRepository = PiSessionCatalogRepository(storageApi: storage);
+    final catalogRepository = PiSessionCatalogRepository(storageApi: storage, pathAccess: pathAccess);
     final identities = PiMessageIdentityTracker(pluginId: pluginId);
     final history = PiHistoryMapper(pluginId: pluginId);
     final processRepository = PiSessionProcessRepository(
@@ -116,7 +115,6 @@ final class PiPlugin._({
       eventBuffer: BufferedUntilFirstListener<BridgeSseEvent>(),
       clock: clock,
       launchDirectory: normalizeProjectDirectory(directory: launchDirectory),
-      pathAccess: pathAccess,
     );
   }
 
@@ -149,16 +147,8 @@ final class PiPlugin._({
       _catalogRepository.getSessions(projectId: projectId);
 
   @override
-  Future<List<PluginSession>> listAllSessions({required Set<String> knownDirectories}) async {
-    // A project may set its own session folder in `.pi/settings.json`. Reading
-    // that file in a folder macOS guards would raise a privacy prompt the user
-    // did not ask for, so the listing skips those folders' own settings.
-    final readable = {
-      for (final directory in knownDirectories)
-        if (await _pathAccess.mayRead(path: directory)) directory,
-    };
-    return await _catalogRepository.listAllSessions(knownDirectories: readable);
-  }
+  Future<List<PluginSession>> listAllSessions({required Set<String> knownDirectories}) =>
+      _catalogRepository.listAllSessions(knownDirectories: knownDirectories);
 
   @override
   Future<List<PluginCommand>> getCommands({required String? projectId}) =>

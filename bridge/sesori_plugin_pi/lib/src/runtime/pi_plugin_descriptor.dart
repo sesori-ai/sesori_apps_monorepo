@@ -11,7 +11,6 @@ import "../api/pi_rpc_client.dart";
 import "../api/pi_session_storage_api.dart";
 import "../pi_identity.dart";
 import "../pi_plugin_impl.dart";
-import "../repositories/pi_session_catalog_repository.dart";
 import "pi_bridge_plugin.dart";
 import "pi_runtime_manifest.dart";
 
@@ -316,9 +315,15 @@ final class const PiPluginDescriptor({
     required Map<String, String> environment,
     required String sessionId,
     required String directory,
-  }) async => PiSessionCatalogRepository(
-    storageApi: PiSessionStorageApi(environment: environment),
-  ).readSessionActivity(sessionId: sessionId, directory: directory);
+  }) async {
+    // Read from the session's file with no scan, so a dormant plugin can answer.
+    final modified = PiSessionStorageApi(
+      environment: environment,
+    ).readSessionModified(sessionId: sessionId, directory: directory);
+    return modified == null
+        ? const PluginSessionActivityUnavailable()
+        : PluginSessionActivityAvailable(updatedAt: modified.millisecondsSinceEpoch);
+  }
 
   @override
   Future<PluginSessionHistoryStore?> sessionHistoryStore({
