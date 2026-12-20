@@ -13,6 +13,7 @@ void main() {
     // A local time, so the test shows it is written in UTC.
     exportedAt: DateTime.fromMillisecondsSinceEpoch(created + 2 * 3600 * 1000),
     messages: messages,
+    toolDetail: TranscriptToolDetail.full,
   );
 
   /// The rendered body of one assistant message holding [parts].
@@ -123,6 +124,7 @@ _No messages._
           parts: [],
         ),
       ],
+      toolDetail: TranscriptToolDetail.full,
     );
 
     expect(markdown, isNot(contains("Created:")));

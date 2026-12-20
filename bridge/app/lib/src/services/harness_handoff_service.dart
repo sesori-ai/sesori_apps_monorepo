@@ -65,6 +65,7 @@ class HarnessHandoffService({
           harnessName: previousHarnessName,
           exportedAt: _clock.now(),
           messages: messages,
+          toolDetail: TranscriptToolDetail.full,
         ),
       );
       transcriptPath = await _transcripts.save(

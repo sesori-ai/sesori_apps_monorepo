@@ -83,7 +83,10 @@ class VoiceSummaryService({
         session: session,
         harnessName: session.pluginId,
         exportedAt: _clock.now(),
-        messages: [for (final message in messages) _withoutToolOutput(message: message)],
+        messages: messages,
+        // One line per tool call is enough for a summary, and leaves more of
+        // the conversation within the transcript cap.
+        toolDetail: TranscriptToolDetail.callOnly,
       ),
     );
   }
@@ -99,28 +102,6 @@ class VoiceSummaryService({
     );
     return page.messages;
   }
-
-  /// [message] with every tool call reduced to its one line: no output or
-  /// error, even from a running tool, which the history keeps in full. That
-  /// is enough for a summary and leaves more of the conversation within the
-  /// transcript cap.
-  static MessageWithParts _withoutToolOutput({required MessageWithParts message}) => message.copyWith(
-    parts: [
-      for (final part in message.parts)
-        switch (part) {
-          MessagePartTool(state: ToolStateFull(:final status, :final title, :final shellCommand, :final attachments)) =>
-            part.copyWith(
-              state: ToolState.summary(
-                status: status,
-                title: title,
-                shellCommand: shellCommand,
-                attachments: attachments,
-              ),
-            ),
-          _ => part,
-        },
-    ],
-  );
 }
 
 typedef _NewestMessage = ({String id, int? completedAt});

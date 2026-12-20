@@ -628,7 +628,13 @@ class SessionSendService({
   }) async {
     final harnessName = _harnessName(pluginId: source.pluginId);
     final bytes = utf8.encode(
-      _markdown.build(session: source, harnessName: harnessName, exportedAt: _clock.now(), messages: transcript),
+      _markdown.build(
+        session: source,
+        harnessName: harnessName,
+        exportedAt: _clock.now(),
+        messages: transcript,
+        toolDetail: TranscriptToolDetail.full,
+      ),
     );
     final String transcriptPath;
     try {

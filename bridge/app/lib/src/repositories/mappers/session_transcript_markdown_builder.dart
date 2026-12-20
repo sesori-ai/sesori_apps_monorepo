@@ -10,6 +10,16 @@ import "package:sesori_shared/sesori_shared.dart";
 /// compactions. Reasoning, step markers, snapshots, patches, agent switches
 /// and retries are left out; some harnesses encrypt reasoning, and the rest
 /// carry nothing a reader needs.
+/// How much of each tool call a transcript shows.
+enum TranscriptToolDetail() {
+  /// The call's line, then its error, capped output and attachments.
+  full,
+
+  /// The call's line alone: no output, error or attachments, even from a
+  /// running tool.
+  callOnly,
+}
+
 class const SessionTranscriptMarkdownBuilder() {
   /// Tool output and errors longer than this many characters are cut, with a
   /// note saying how many characters were left out.
@@ -19,12 +29,14 @@ class const SessionTranscriptMarkdownBuilder() {
   static final _lineBreak = RegExp(r"\s*\n\s*");
 
   /// The Markdown for [messages] of [session], which runs on the harness named
-  /// [harnessName], as exported at [exportedAt]. Times are written in UTC.
+  /// [harnessName], as exported at [exportedAt], with [toolDetail] of each
+  /// tool call. Times are written in UTC.
   String build({
     required Session session,
     required String harnessName,
     required DateTime exportedAt,
     required List<MessageWithParts> messages,
+    required TranscriptToolDetail toolDetail,
   }) {
     final title = session.title?.trim();
     final created = session.time?.created;
@@ -42,7 +54,7 @@ class const SessionTranscriptMarkdownBuilder() {
         _heading(number: index + 1, message: message.info),
         if (message.info case MessageError(:final errorName, :final errorMessage))
           "**$errorName**\n\n${_cappedBlock(text: errorMessage)}",
-        for (final part in message.parts) ?_part(part: part),
+        for (final part in message.parts) ?_part(part: part, toolDetail: toolDetail),
       ],
     ];
     return "${blocks.join("\n\n")}\n";
@@ -84,9 +96,9 @@ class const SessionTranscriptMarkdownBuilder() {
   ];
 
   /// The block for [part], or null when the part is left out.
-  static String? _part({required MessagePart part}) => switch (part) {
+  static String? _part({required MessagePart part, required TranscriptToolDetail toolDetail}) => switch (part) {
     MessagePartText(:final text) => text.trim().isEmpty ? null : text,
-    MessagePartTool(:final tool, :final state) => _tool(tool: tool, state: state),
+    MessagePartTool(:final tool, :final state) => _tool(tool: tool, state: state, toolDetail: toolDetail),
     MessagePartFile(:final attachment) => _attachment(attachment: attachment),
     MessagePartSubtask(:final description, :final agent) =>
       "[Sub-agent: ${_nonBlank(text: description) ?? _nonBlank(text: agent) ?? "task"}]",
@@ -102,7 +114,7 @@ class const SessionTranscriptMarkdownBuilder() {
     MessagePartRetry() => null,
   };
 
-  static String _tool({required String tool, required ToolState state}) {
+  static String _tool({required String tool, required ToolState state, required TranscriptToolDetail toolDetail}) {
     final (status, title, shellCommand, output, error, attachments) = switch (state) {
       ToolStateFull(
         :final status,
@@ -123,11 +135,18 @@ class const SessionTranscriptMarkdownBuilder() {
       ),
     };
     final summary = _nonBlank(text: shellCommand) ?? _nonBlank(text: title);
+    final callLine = [
+      "**Tool** ${_inlineCode(text: tool.isEmpty ? "tool" : tool)} (${status.name})",
+      if (summary != null) ": ${_inlineCode(text: summary)}",
+    ].join();
+    switch (toolDetail) {
+      case TranscriptToolDetail.callOnly:
+        return callLine;
+      case TranscriptToolDetail.full:
+        break;
+    }
     return [
-      [
-        "**Tool** ${_inlineCode(text: tool.isEmpty ? "tool" : tool)} (${status.name})",
-        if (summary != null) ": ${_inlineCode(text: summary)}",
-      ].join(),
+      callLine,
       if (error != null && error.trim().isNotEmpty) "Error:\n${_cappedBlock(text: error)}",
       if (output != null && output.trim().isNotEmpty) _cappedBlock(text: output),
       for (final attachment in attachments) ?_attachment(attachment: attachment),
