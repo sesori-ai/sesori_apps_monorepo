@@ -13,6 +13,8 @@ import "package:sesori_bridge/src/services/voice_summary_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/test_chat_history.dart";
+
 void main() {
   late _History history;
   late _Api api;
@@ -182,6 +184,71 @@ void main() {
     expect(transcript, isNot(anyOf(contains("PARTIAL-OUTPUT"), contains("FULL-OUTPUT"), contains("TOOL-ERROR"))));
   });
 
+  test("through the real history, each tool call is one line, without output, errors or attachments", () async {
+    final realHistory = createTestChatHistory().service;
+    final realService = VoiceSummaryService(
+      history: _StoredOnlyHistory(history: realHistory),
+      sessions: _Sessions(),
+      summaries: VoiceSummaryRepository(api: api),
+      markdown: const SessionTranscriptMarkdownBuilder(),
+      clock: Clock.fixed(DateTime.utc(2026, 12, 20)),
+    );
+    await realHistory.captureMessage(
+      sessionId: "s1",
+      message: const Message.assistant(
+        id: "a1",
+        sessionID: "s1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        time: null,
+        notice: null,
+      ),
+    );
+    for (final part in [
+      _attachedTool(id: "t1", tool: "bash", status: ToolStatus.running, output: "PARTIAL-OUTPUT", error: null),
+      _attachedTool(id: "t2", tool: "read", status: ToolStatus.completed, output: "FULL-OUTPUT", error: null),
+      _attachedTool(id: "t3", tool: "edit", status: ToolStatus.error, output: null, error: "TOOL-ERROR"),
+      const MessagePart.tool(
+        id: "t4",
+        sessionID: "s1",
+        messageID: "a1",
+        tool: "grep",
+        state: ToolState.summary(
+          status: ToolStatus.completed,
+          title: "grep title",
+          shellCommand: null,
+          attachments: [_toolAttachment],
+        ),
+        sesoriTool: null,
+        sesoriDetail: null,
+      ),
+      const MessagePart.text(id: "a1-text", sessionID: "s1", messageID: "a1", text: "All done."),
+    ]) {
+      await realHistory.capturePart(sessionId: "s1", part: part);
+    }
+
+    await realService.summarize(sessionId: "s1");
+
+    final transcript = api.requests.single.transcript;
+    expect(
+      transcript,
+      allOf(contains("bash"), contains("read"), contains("edit"), contains("grep"), contains("All done.")),
+    );
+    expect(
+      transcript,
+      isNot(
+        anyOf(
+          contains("PARTIAL-OUTPUT"),
+          contains("FULL-OUTPUT"),
+          contains("TOOL-ERROR"),
+          contains("fixture.png"),
+          contains("image/png"),
+        ),
+      ),
+    );
+  });
+
   test("returns null for a session without messages, without asking the server", () async {
     history.messages["s1"] = [];
 
@@ -252,6 +319,59 @@ MessagePart _tool({
   sesoriTool: null,
   sesoriDetail: null,
 );
+
+const _toolAttachment = MessageAttachment.remoteUrl(
+  mime: "image/png",
+  url: "https://example.test/fixture.png",
+  filename: "fixture.png",
+);
+
+MessagePart _attachedTool({
+  required String id,
+  required String tool,
+  required ToolStatus status,
+  required String? output,
+  required String? error,
+}) => MessagePart.tool(
+  id: id,
+  sessionID: "s1",
+  messageID: "a1",
+  tool: tool,
+  state: ToolState(
+    status: status,
+    title: "$tool title",
+    shellCommand: null,
+    output: output,
+    error: error,
+    attachments: const [_toolAttachment],
+  ),
+  sesoriTool: null,
+  sesoriDetail: null,
+);
+
+/// The real history service and its projection, read from its store alone:
+/// these tests have no harness to bring it up to date from.
+final class _StoredOnlyHistory({required final ChatHistoryService _history}) implements ChatHistoryService {
+  @override
+  Future<SessionMessagesPage> getSessionMessages({
+    required String sessionId,
+    required HistoryWindow window,
+    required MessageAttachmentDelivery attachmentDelivery,
+    required ToolOutputDelivery toolOutputDelivery,
+    required bool storedOnly,
+    required bool backgroundRefresh,
+  }) => _history.getSessionMessages(
+    sessionId: sessionId,
+    window: window,
+    attachmentDelivery: attachmentDelivery,
+    toolOutputDelivery: toolOutputDelivery,
+    storedOnly: true,
+    backgroundRefresh: backgroundRefresh,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 final class _History() implements ChatHistoryService {
   final Map<String, List<MessageWithParts>> messages = {};
