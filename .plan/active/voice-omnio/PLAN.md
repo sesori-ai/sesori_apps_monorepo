@@ -14,15 +14,17 @@ Nothing ships to regular users; everything sits behind a dev switch and a server
 
 ## Status
 
-Step 1 (this plan) is in review. The plan and its decisions are approved. The only open question is Q1 (Soniox region
-and production deploy); it waits on the user's review page.
+The plan and its decisions are approved, and Q1 is answered (2026-12-20): production runs in the US region and the
+step-2 routes may ship to production, allowlist only. Step 2 is being built in sesori_auth_server in parallel with
+step 3.
 
 ## Open questions
 
-- **Q1. Soniox region and production deploy.** Omnio exists only in Soniox's US region. Is the production
-  `SONIOX_REGION` project in the US? If it is, step 2 reuses the existing key. If it isn't, a US-project key is
-  needed, which means a new config entry. Either way, is it OK to merge and deploy the step-2 auth server routes to
-  production (allowlisted, off for everyone else)? Steps 4a/4b can test against a local auth server until then.
+None.
+
+- **Q1 (answered 2026-12-20). Soniox region and production deploy.** Production `SONIOX_REGION` is `us`, so step 2
+  reuses the existing key and needs no new config entry. The user approved merging and deploying the step-2 auth
+  server routes to production, allowlist only.
 
 ## API facts this plan relies on (docs.soniox.com, checked 2026-12-20)
 
@@ -305,6 +307,11 @@ These go in a small monorepo PR, or ride with step 3 (the bridge models) and ste
 - A failure is not cached.
 - It honours abort and `beginShutdown`.
 
+As built, this is split by bridge layer: `VoiceSummaryService` (layer 3) reads the history, formats it and keeps the
+cache, because a repository may not depend on `ChatHistoryService`; `VoiceSummaryRepository` (layer 2) calls the auth
+server, clips the transcript to its newest 60,000 characters and aborts on `beginShutdown`. Tool calls are one line
+each (no output) in the transcript, which leaves more of the conversation within the cap.
+
 **`VoiceSummaryHandler`** (`POST /voice/summary`)
 
 - Registered in `orchestrator.dart`.
@@ -410,7 +417,7 @@ Run the matrix below, record the results in TRACKER.md, and move the plan to `.p
 
 ### Order and dependencies
 
-- Step 2 needs Q1 answered before its production deploy.
+- Step 2's production deploy is approved (Q1).
 - Steps 2, 3 and 4a can be built in parallel.
 - Step 4b needs step 3 merged.
 - The live test (step 5) needs step 2 deployed with the test account allowlisted in the SOPS env, or a local auth
