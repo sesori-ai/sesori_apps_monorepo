@@ -169,6 +169,7 @@ import "repositories/todo_repository.dart";
 import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/trackers/wake_up_in_flight_tracker.dart";
+import "repositories/voice_summary_repository.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -307,6 +308,7 @@ import "routing/submit_page_handler.dart";
 import "routing/unshare_skill_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
 import "routing/update_session_archive_status_handler.dart";
+import "routing/voice_summary_handler.dart";
 import "runtime/plugin_runtime.dart";
 import "server/host/bridge_pull_request_linked_work_repository_impl.dart";
 import "server/host/bridge_sesori_tool_host_impl.dart";
@@ -401,6 +403,7 @@ import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/user_notification_service.dart";
+import "services/voice_summary_service.dart";
 import "services/wake_up_adoption_service.dart";
 import "services/wake_up_command_description_builder.dart";
 import "services/work_list_service.dart";
@@ -876,6 +879,13 @@ class Orchestrator({
       sessionOptions: sessionOptionsService,
       sesoriAgents: _sesoriAgents,
       sesoriMessages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+    );
+    final voiceSummaryService = VoiceSummaryService(
+      history: chatHistoryService,
+      sessions: sessionRepository,
+      summaries: VoiceSummaryRepository(api: sesoriServerApi),
+      markdown: const SessionTranscriptMarkdownBuilder(),
+      clock: clock,
     );
     final sessionPromptService = SessionPromptService(
       continuations: sessionContinuations,
@@ -1608,6 +1618,7 @@ class Orchestrator({
         GetSessionAttachmentHandler(chatHistoryService: chatHistoryService),
         GetSessionMessagesHandler(chatHistoryService: chatHistoryService, sessionPromptService: sessionPromptService),
         GetSessionMessagesThroughHandler(chatHistoryService: chatHistoryService),
+        VoiceSummaryHandler(voiceSummaryService: voiceSummaryService),
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
@@ -1847,6 +1858,7 @@ class Orchestrator({
       sessionRepository: sessionRepository,
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
       projectGlossaryPopulationService: projectGlossaryPopulationService,
+      voiceSummaryService: voiceSummaryService,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
       projectActivityService: projectActivityService,
@@ -2036,6 +2048,7 @@ class OrchestratorSession._({
   required final SessionRepository _sessionRepository,
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
   required final ProjectGlossaryPopulationService _projectGlossaryPopulationService,
+  required final VoiceSummaryService _voiceSummaryService,
   required final SessionUnseenService _sessionUnseenService,
   required final SessionViewTracker _sessionViewTracker,
   required final ProjectActivityService _projectActivityService,
@@ -2554,6 +2567,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _projectGlossaryPopulationService.beginShutdown();
+    _voiceSummaryService.beginShutdown();
     // First, so a tool call or group waiting on the user's Allow ends now
     // instead of holding up the drains below.
     _toolGroupApprovalService.dispose();
@@ -2829,6 +2843,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _projectGlossaryPopulationService.beginShutdown();
+    _voiceSummaryService.beginShutdown();
     _permissionApprovalRetryService.stop();
     if (_cancelRequestedAt == null) {
       _cancelRequestedAt = clock.now();

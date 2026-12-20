@@ -3,7 +3,13 @@ import "dart:convert";
 
 import "package:http/http.dart" as http;
 import "package:sesori_shared/sesori_shared.dart"
-    show GenerateSessionMetadataRequest, ProjectGlossaryKey, ProjectGlossaryWordsRequest, jsonDecodeMap;
+    show
+        GenerateSessionMetadataRequest,
+        GenerateVoiceSummaryRequest,
+        GenerateVoiceSummaryResponse,
+        ProjectGlossaryKey,
+        ProjectGlossaryWordsRequest,
+        jsonDecodeMap;
 
 import "../auth/token_refresher.dart";
 import "../foundation/abortable_request.dart";
@@ -121,13 +127,13 @@ class SesoriServerApi({
     final uri = Uri.parse("$_authBackendUrl/voice/glossary").replace(
       queryParameters: {"projectKey": projectKey.value},
     );
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthenticatedRequest(
       method: "GET",
       uri: uri,
       body: null,
       abortSignal: abortSignal,
     );
-    return _parseProjectGlossaryResponse<ProjectGlossaryWordsResponse>(
+    return _parseJsonResponse<ProjectGlossaryWordsResponse>(
       method: "GET",
       uri: uri,
       response: response,
@@ -140,13 +146,13 @@ class SesoriServerApi({
     required AbortSignal abortSignal,
   }) async {
     final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthenticatedRequest(
       method: "POST",
       uri: uri,
       body: jsonEncode(request.toJson()),
       abortSignal: abortSignal,
     );
-    return _parseProjectGlossaryResponse<ProjectGlossaryAddedWordsResponse>(
+    return _parseJsonResponse<ProjectGlossaryAddedWordsResponse>(
       method: "POST",
       uri: uri,
       response: response,
@@ -159,17 +165,36 @@ class SesoriServerApi({
     required AbortSignal abortSignal,
   }) async {
     final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthenticatedRequest(
       method: "DELETE",
       uri: uri,
       body: jsonEncode(request.toJson()),
       abortSignal: abortSignal,
     );
-    return _parseProjectGlossaryResponse<ProjectGlossaryRemovedWordsResponse>(
+    return _parseJsonResponse<ProjectGlossaryRemovedWordsResponse>(
       method: "DELETE",
       uri: uri,
       response: response,
       fromJson: ProjectGlossaryRemovedWordsResponse.fromJson,
+    );
+  }
+
+  Future<GenerateVoiceSummaryResponse> generateVoiceSummary({
+    required GenerateVoiceSummaryRequest request,
+    required AbortSignal abortSignal,
+  }) async {
+    final uri = Uri.parse("$_authBackendUrl/sessions/voice-summary");
+    final response = await _sendAuthenticatedRequest(
+      method: "POST",
+      uri: uri,
+      body: jsonEncode(request.toJson()),
+      abortSignal: abortSignal,
+    );
+    return _parseJsonResponse<GenerateVoiceSummaryResponse>(
+      method: "POST",
+      uri: uri,
+      response: response,
+      fromJson: GenerateVoiceSummaryResponse.fromJson,
     );
   }
 
@@ -233,13 +258,13 @@ class SesoriServerApi({
     if (abortSignal.isAborted) throw http.RequestAbortedException(uri);
   }
 
-  Future<http.Response> _sendProjectGlossaryRequest({
+  Future<http.Response> _sendAuthenticatedRequest({
     required String method,
     required Uri uri,
     required String? body,
     required AbortSignal abortSignal,
   }) async {
-    final response = await _sendProjectGlossaryAttempt(
+    final response = await _sendAuthenticatedAttempt(
       method: method,
       uri: uri,
       body: body,
@@ -248,7 +273,7 @@ class SesoriServerApi({
     );
     if (response.statusCode != 401) return response;
 
-    return await _sendProjectGlossaryAttempt(
+    return await _sendAuthenticatedAttempt(
       method: method,
       uri: uri,
       body: body,
@@ -257,7 +282,7 @@ class SesoriServerApi({
     );
   }
 
-  Future<http.Response> _sendProjectGlossaryAttempt({
+  Future<http.Response> _sendAuthenticatedAttempt({
     required String method,
     required Uri uri,
     required String? body,
@@ -283,7 +308,7 @@ class SesoriServerApi({
     );
   }
 
-  T _parseProjectGlossaryResponse<T>({
+  T _parseJsonResponse<T>({
     required String method,
     required Uri uri,
     required http.Response response,
