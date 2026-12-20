@@ -412,7 +412,8 @@ void main() {
           async.elapse(BridgeRestartTracker.slowAfter);
           expect(cubit.state, restarting(HostRestartStage.starting, slow: true));
 
-          when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
           statuses.add(_connected());
           async.flushMicrotasks();
           expect(cubit.state, const HostUpdateState.updated(version: "2.0.1"));

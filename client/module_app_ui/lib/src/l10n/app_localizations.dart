@@ -1540,6 +1540,30 @@ abstract class AppLocalizations {
   /// **'This bridge can\'t restart from here any more. Restart it on that computer.'**
   String get settingsHostRestartUnavailable;
 
+  /// Subtitle of the bridge updates row after a command-line bridge accepted a restart, while it stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting Sesori Bridge…'**
+  String get settingsHostRestartStopping;
+
+  /// Subtitle of the bridge updates row while the restarting command-line bridge is offline and its service starts it on the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting Sesori Bridge {version}…'**
+  String settingsHostRestartStarting(String version);
+
+  /// Subtitle of the bridge updates row once the restarted bridge is coming back, until its status loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get settingsHostRestartReconnecting;
+
+  /// Subtitle of the bridge updates row for a moment after the restarted bridge came back on the update.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to {version}'**
+  String settingsHostRestartUpdated(String version);
+
   /// Toast when Sesori Desktop no longer has the update a restart was asked for.
   ///
   /// In en, this message translates to:

@@ -19,4 +19,24 @@ sealed class HostUpdateState with _$HostUpdateState {
   /// report it. [requesting] while a check request from here is on its way;
   /// it never changes [status].
   const factory shown({required HostUpdateStatus status, required bool requesting}) = HostUpdateShown;
+
+  /// A restart from here into [version], at [stage]; [slow] once it takes
+  /// longer than usual.
+  const factory restarting({required String version, required HostRestartStage stage, required bool slow}) =
+      HostUpdateRestarting;
+
+  /// The bridge came back on [version]; shown for a moment.
+  const factory updated({required String version}) = HostUpdateUpdated;
+}
+
+/// Where a restart from the updates row is.
+enum HostRestartStage() {
+  /// The bridge accepted the restart and is stopping.
+  stopping,
+
+  /// The bridge is offline while systemd starts it again.
+  starting,
+
+  /// The relay is reconnecting, or the bridge is back until its status loads.
+  reconnecting,
 }

@@ -853,6 +853,20 @@
   "@settingsHostRestartFailed": {"description": "Toast when asking a command-line bridge to restart failed."},
   "settingsHostRestartUnavailable": "This bridge can't restart from here any more. Restart it on that computer.",
   "@settingsHostRestartUnavailable": {"description": "Toast when the bridge refused a restart, for example because its service no longer restarts it."},
+  "settingsHostRestartStopping": "Restarting Sesori Bridge…",
+  "@settingsHostRestartStopping": {"description": "Subtitle of the bridge updates row after a command-line bridge accepted a restart, while it stops."},
+  "settingsHostRestartStarting": "Starting Sesori Bridge {version}…",
+  "@settingsHostRestartStarting": {
+    "description": "Subtitle of the bridge updates row while the restarting command-line bridge is offline and its service starts it on the new version.",
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "settingsHostRestartReconnecting": "Reconnecting…",
+  "@settingsHostRestartReconnecting": {"description": "Subtitle of the bridge updates row once the restarted bridge is coming back, until its status loads."},
+  "settingsHostRestartUpdated": "Updated to {version}",
+  "@settingsHostRestartUpdated": {
+    "description": "Subtitle of the bridge updates row for a moment after the restarted bridge came back on the update.",
+    "placeholders": {"version": {"type": "String"}}
+  },
   "settingsDesktopRestartUpdateGone": "This update is no longer ready to install.",
   "@settingsDesktopRestartUpdateGone": {
     "description": "Toast when Sesori Desktop no longer has the update a restart was asked for."
