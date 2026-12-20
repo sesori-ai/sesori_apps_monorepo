@@ -55,17 +55,17 @@ void main() {
   late MockConnectionService connection;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
-  late BridgeRestartService restartService;
+  late BridgeRestartTracker restartService;
 
   setUp(() {
     repository = _MockHostUpdateRepository();
     connection = MockConnectionService();
     events = StreamController<SseEvent>.broadcast();
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected());
-    restartService = BridgeRestartService();
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
+    restartService = BridgeRestartTracker(connection);
     when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
     when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
     addTearDown(events.close);
@@ -78,7 +78,7 @@ void main() {
       connectionService: connection,
       repository: repository,
       activeBridgeLocality: _Locality(localId: localId),
-      bridgeRestartService: restartService,
+      bridgeRestartTracker: restartService,
     );
     addTearDown(cubit.close);
     return cubit;

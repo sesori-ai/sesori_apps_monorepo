@@ -8,7 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
-import "../../services/bridge_restart_service.dart";
+import "../../services/bridge_restart_tracker.dart";
 import "../../services/models/bridge_restart.dart";
 import "../../services/registered_bridges_service.dart";
 import "connection_overlay_state.dart";
@@ -25,11 +25,11 @@ import "connection_overlay_state.dart";
 /// banner whenever an input changes.
 ///
 /// A bridge-offline park during a restart this app asked that computer for
-/// ([BridgeRestartService]) reads as the computer restarting instead.
+/// ([BridgeRestartTracker]) reads as the computer restarting instead.
 class ConnectionOverlayCubit(
   final ConnectionService _connectionService,
   final RegisteredBridgesService _registeredBridgesService, {
-  required final BridgeRestartService _bridgeRestartService,
+  required final BridgeRestartTracker _bridgeRestartTracker,
   @visibleForTesting final Duration _reconnectingGrace = defaultReconnectingGrace,
 }) extends Cubit<ConnectionOverlayState> {
   late final StreamSubscription<void> _subscription;
@@ -56,21 +56,22 @@ class ConnectionOverlayCubit(
         _derive(
           status: _connectionService.currentStatus,
           isRegistered: _registeredBridgesService.isRegistered.value,
-          restart: _bridgeRestartService.restart.value,
-          bridges: _registeredBridgesService.bridges,
+          restart: _bridgeRestartTracker.restart.value,
+          bridges: _registeredBridgesService.bridges.value,
         ),
       ) {
-    _subscription = Rx.combineLatest3(
+    _subscription = Rx.combineLatest4(
       _connectionService.status,
       _registeredBridgesService.isRegistered,
-      _bridgeRestartService.restart,
-      (status, isRegistered, restart) => (
+      _bridgeRestartTracker.restart,
+      _registeredBridgesService.bridges,
+      (status, isRegistered, restart, bridges) => (
         status: status,
         derived: _derive(
           status: status,
           isRegistered: isRegistered,
           restart: restart,
-          bridges: _registeredBridgesService.bridges,
+          bridges: bridges,
         ),
       ),
     ).listen(_onDerived);
@@ -98,19 +99,19 @@ class ConnectionOverlayCubit(
     }
     _reconnectingGraceTimer?.cancel();
     _reconnectingGraceTimer = null;
-    // Guard equality ourselves: the first combineLatest2 emission replays
+    // Guard equality ourselves: the first combineLatest4 emission replays
     // the same inputs the seeded state was derived from, and bloc does not
     // dedupe a cubit's very first emit — so without this it would surface
     // as a redundant (hidden -> hidden) rebuild on startup.
     if (derived != state) emit(derived);
   }
 
-  /// [bridges] is read only during a restart, to name its computer.
+  /// [bridges] names the computer of a restart.
   static ConnectionOverlayState _derive({
     required ConnectionStatus status,
     required bool isRegistered,
     required BridgeRestart? restart,
-    required ValueStream<List<BridgeSummary>> bridges,
+    required List<BridgeSummary> bridges,
   }) {
     return switch (status) {
       ConnectionLost(:final reason) => ConnectionOverlayState.connectionLost(reason: reason),
@@ -131,10 +132,10 @@ class ConnectionOverlayCubit(
   static ConnectionOverlayState? _restarting({
     required ConnectionStatus status,
     required BridgeRestart? restart,
-    required ValueStream<List<BridgeSummary>> bridges,
+    required List<BridgeSummary> bridges,
   }) {
     if (restart == null || restart.bridgeId != status.targetBridgeId) return null;
-    final computer = bridges.value.where((bridge) => bridge.id == restart.bridgeId).firstOrNull;
+    final computer = bridges.where((bridge) => bridge.id == restart.bridgeId).firstOrNull;
     if (computer == null) return null;
     return ConnectionOverlayState.bridgeRestarting(computerName: computer.name, app: restart.app, slow: restart.slow);
   }

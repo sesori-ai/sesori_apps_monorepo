@@ -381,7 +381,7 @@ export "src/routing/notification_session_route.dart";
 export "src/services/agent_question_page_source.dart";
 export "src/services/analytics_crawl_gate_service.dart";
 export "src/services/attribution_service.dart";
-export "src/services/bridge_restart_service.dart";
+export "src/services/bridge_restart_tracker.dart";
 export "src/services/bridge_settings_service.dart";
 export "src/services/catalog_rescan_service.dart";
 export "src/services/composer_attachment_dispatcher.dart";

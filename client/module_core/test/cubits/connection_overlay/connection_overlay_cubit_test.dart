@@ -8,7 +8,7 @@ import "package:sesori_dart_core/src/capabilities/server_connection/models/conne
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overlay_cubit.dart";
 import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overlay_state.dart";
-import "package:sesori_dart_core/src/services/bridge_restart_service.dart";
+import "package:sesori_dart_core/src/services/bridge_restart_tracker.dart";
 import "package:sesori_dart_core/src/services/models/bridge_restart.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -20,7 +20,7 @@ void main() {
     late MockRegisteredBridgesService mockRegisteredBridgesService;
     late BehaviorSubject<ConnectionStatus> statusStream;
     late BehaviorSubject<bool> registeredStream;
-    late BridgeRestartService restartService;
+    late BridgeRestartTracker restartService;
 
     const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
     const health = HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false);
@@ -34,11 +34,11 @@ void main() {
       mockRegisteredBridgesService = MockRegisteredBridgesService();
       statusStream = BehaviorSubject<ConnectionStatus>.seeded(const ConnectionStatus.disconnected());
       registeredStream = BehaviorSubject<bool>.seeded(false);
-      restartService = BridgeRestartService();
 
       when(() => mockConnectionService.status).thenAnswer((_) => statusStream.stream);
       when(() => mockConnectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
       when(() => mockRegisteredBridgesService.isRegistered).thenAnswer((_) => registeredStream.stream);
+      restartService = BridgeRestartTracker(mockConnectionService);
     });
 
     tearDown(() async {
@@ -52,7 +52,7 @@ void main() {
     }) => ConnectionOverlayCubit(
       mockConnectionService,
       mockRegisteredBridgesService,
-      bridgeRestartService: restartService,
+      bridgeRestartTracker: restartService,
       reconnectingGrace: reconnectingGrace,
     );
 
@@ -341,7 +341,11 @@ void main() {
     blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
       "closing the cubit cancels its stream subscriptions",
       build: buildCubit,
-      act: (cubit) => cubit.close(),
+      act: (cubit) async {
+        await cubit.close();
+        // The restart tracker follows the status on its own.
+        await restartService.dispose();
+      },
       verify: (_) {
         expect(statusStream.hasListener, isFalse);
         expect(registeredStream.hasListener, isFalse);
@@ -378,7 +382,7 @@ void main() {
             ),
           );
 
-          async.elapse(BridgeRestartService.slowAfter);
+          async.elapse(BridgeRestartTracker.slowAfter);
           expect(
             cubit.state,
             const ConnectionOverlayState.bridgeRestarting(
@@ -389,8 +393,8 @@ void main() {
           );
 
           statusStream.add(studioConnected);
-          restartService.markEnded(bridgeId: "studio");
           async.flushMicrotasks();
+          expect(restartService.restart.value, isNull);
           expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
           unawaited(cubit.close());
           async.flushMicrotasks();

@@ -13,7 +13,7 @@ import "../../logging/logging.dart";
 import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/desktop_update_offer_result.dart";
-import "../../services/bridge_restart_service.dart";
+import "../../services/bridge_restart_tracker.dart";
 import "../../services/models/bridge_restart.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/product_analytics_service.dart";
@@ -30,15 +30,15 @@ import "desktop_restart_offer_state.dart";
 ///
 /// A restart now from here walks [DesktopRestartStage]s as the connection
 /// shows them, and ends in [DesktopRestartOfferState.updated] once the bridge
-/// no longer offers that update. [BridgeRestartService] holds it meanwhile, so
-/// the connection banner reads the drop as a restart.
+/// no longer offers that update. It marks the restart started in
+/// [BridgeRestartTracker], so the connection banner reads the drop as a restart.
 class DesktopRestartOfferCubit({
   required final ConnectionService _connectionService,
   required final DesktopUpdateOfferRepository _repository,
   required final SseEventTracker _sseEventTracker,
   required final ActiveBridgeLocality _activeBridgeLocality,
   required final ProductAnalyticsService _productAnalyticsService,
-  required final BridgeRestartService _bridgeRestartService,
+  required final BridgeRestartTracker _bridgeRestartTracker,
 }) extends Cubit<DesktopRestartOfferState> {
   /// How long "Updated to …" stays before the row goes.
   static const Duration updatedHold = Duration(seconds: 10);
@@ -131,14 +131,14 @@ class DesktopRestartOfferCubit({
       DesktopUpdateOfferNone() => null,
     };
     if (bridgeId == null || update == null) return;
-    _restart = _Restarting(bridgeId: bridgeId, update: update, stage: _Stage.stopping);
-    _bridgeRestartService.markStarted(bridgeId: bridgeId, app: RestartingApp.sesoriDesktop);
+    _restart = _Restarting(update: update, stage: _Stage.stopping);
+    _bridgeRestartTracker.markStarted(bridgeId: bridgeId, app: RestartingApp.sesoriDesktop);
   }
 
   /// Moves a restart from here to [stage]; nothing when none runs.
   void _advance({required _Stage stage}) {
-    if (_restart case _Restarting(:final bridgeId, :final update)) {
-      _restart = _Restarting(bridgeId: bridgeId, update: update, stage: stage);
+    if (_restart case _Restarting(:final update)) {
+      _restart = _Restarting(update: update, stage: stage);
       _emitState();
     }
   }
@@ -202,8 +202,7 @@ class DesktopRestartOfferCubit({
         logw("Failed to load the Desktop update offer", error);
         return;
     }
-    if (_restart case _Restarting(:final bridgeId, :final update)) {
-      _bridgeRestartService.markEnded(bridgeId: bridgeId);
+    if (_restart case _Restarting(:final update)) {
       // Still offering the same update, Desktop came back without it.
       _restart = _offers(update: update) ? null : _Updated(update: update);
       if (_restart is _Updated) {
@@ -228,7 +227,6 @@ class DesktopRestartOfferCubit({
     _offer = const DesktopUpdateOffer.none();
     _offersRestart = false;
     _busy = false;
-    if (_restart case _Restarting(:final bridgeId)) _bridgeRestartService.markEnded(bridgeId: bridgeId);
     _restart = null;
     _updatedTimer?.cancel();
     _emitState();
@@ -298,9 +296,8 @@ class DesktopRestartOfferCubit({
 /// A restart now from here.
 sealed class const _Restart();
 
-/// [bridgeId] accepted a restart into [update], which the app sees at [stage].
+/// Desktop accepted a restart into [update], which the app sees at [stage].
 final class const _Restarting({
-  required final String bridgeId,
   required final DesktopUpdateVersion update,
   required final _Stage stage,
 }) extends _Restart;

@@ -47,7 +47,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
-  late BridgeRestartService restartService;
+  late BridgeRestartTracker restartService;
 
   setUp(() {
     repository = _MockDesktopUpdateOfferRepository();
@@ -56,10 +56,10 @@ void main() {
     analytics = stubbedProductAnalyticsService();
     events = StreamController<SseEvent>.broadcast();
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected());
-    restartService = BridgeRestartService();
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
+    restartService = BridgeRestartTracker(connection);
     when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
     addTearDown(events.close);
     addTearDown(statuses.close);
@@ -74,7 +74,7 @@ void main() {
       sseEventTracker: tracker,
       activeBridgeLocality: _Locality(localId: localId),
       productAnalyticsService: analytics,
-      bridgeRestartService: restartService,
+      bridgeRestartTracker: restartService,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -304,12 +304,11 @@ void main() {
       statuses.add(_connected());
       await pumpEventQueue();
       expect(cubit.state, reconnecting);
-      expect(restartService.restart.value, isNotNull);
+      expect(restartService.restart.value, isNull, reason: "the computer is back, so the banner reads as usual");
 
       load.complete(const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
       await pumpEventQueue();
       expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
-      expect(restartService.restart.value, isNull);
     });
 
     test("stopping counts the agents still running, live", () async {

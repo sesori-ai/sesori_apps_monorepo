@@ -11,7 +11,7 @@ import "../../foundation/platform/active_bridge_locality.dart";
 import "../../logging/logging.dart";
 import "../../repositories/host_update_repository.dart";
 import "../../repositories/models/host_update_result.dart";
-import "../../services/bridge_restart_service.dart";
+import "../../services/bridge_restart_tracker.dart";
 import "../../services/models/bridge_restart.dart";
 import "host_update_state.dart";
 
@@ -30,13 +30,13 @@ enum HostUpdateCheckOutcome() {
 /// status stays while the connection drops and comes back for the same
 /// computer, and goes on a switch to another computer or a disconnect.
 ///
-/// A restart from here is held in [BridgeRestartService] until the bridge
-/// connects again, so the connection banner reads the drop as a restart.
+/// A restart from here is marked started in [BridgeRestartTracker], so the
+/// connection banner reads the drop as a restart.
 class HostUpdateCubit({
   required final ConnectionService _connectionService,
   required final HostUpdateRepository _repository,
   required final ActiveBridgeLocality _activeBridgeLocality,
-  required final BridgeRestartService _bridgeRestartService,
+  required final BridgeRestartTracker _bridgeRestartTracker,
 }) extends Cubit<HostUpdateState> {
   late final StreamSubscription<ConnectionStatus> _statuses;
   late final StreamSubscription<SseEvent> _events;
@@ -51,9 +51,6 @@ class HostUpdateCubit({
   bool _follows = false;
   bool _wasConnected = false;
   bool _requesting = false;
-
-  /// The bridge restarting at this app's request, until it connects again.
-  String? _restartingBridgeId;
 
   /// An unknown status or blocker is reported once per kind per app session.
   bool _reportedUnknownStatus = false;
@@ -105,17 +102,11 @@ class HostUpdateCubit({
     switch (result) {
       case HostRestartResult.accepted:
         if (bridgeId == null) break;
-        _restartingBridgeId = bridgeId;
-        _bridgeRestartService.markStarted(bridgeId: bridgeId, app: RestartingApp.bridge);
+        _bridgeRestartTracker.markStarted(bridgeId: bridgeId, app: RestartingApp.bridge);
       case HostRestartResult.unavailable || HostRestartResult.failed:
         break;
     }
     return result;
-  }
-
-  void _endRestart() {
-    if (_restartingBridgeId case final bridgeId?) _bridgeRestartService.markEnded(bridgeId: bridgeId);
-    _restartingBridgeId = null;
   }
 
   void _onStatus(ConnectionStatus status) {
@@ -136,7 +127,6 @@ class HostUpdateCubit({
           return;
         }
         if (targetChanged) _reset();
-        if (!wasConnected) _endRestart();
         // A reconnect loads again: the bridge may have restarted meanwhile.
         if (!_follows || !wasConnected) {
           _follows = true;
@@ -218,7 +208,6 @@ class HostUpdateCubit({
     _loadFailed = false;
     _follows = false;
     _requesting = false;
-    _endRestart();
     _emitState();
   }
 

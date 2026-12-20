@@ -258,12 +258,12 @@ import 'package:sesori_dart_core/src/services/attribution_service.dart'
     as _i492;
 import 'package:sesori_dart_core/src/services/bridge_key_directory_service.dart'
     as _i82;
-import 'package:sesori_dart_core/src/services/bridge_restart_service.dart'
-    as _i1030;
+import 'package:sesori_dart_core/src/services/bridge_restart_tracker.dart'
+    as _i572;
 import 'package:sesori_dart_core/src/services/bridge_settings_service.dart'
     as _i1033;
 import 'package:sesori_dart_core/src/services/catalog_rescan_service.dart'
-    as _i572;
+    as _i573;
 import 'package:sesori_dart_core/src/services/composer_attachment_dispatcher.dart'
     as _i705;
 import 'package:sesori_dart_core/src/services/composer_image_downscale_builder.dart'
@@ -373,10 +373,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i556.PageDraftRepository>(
       () => _i556.PageDraftRepository(),
-    );
-    gh.lazySingleton<_i1030.BridgeRestartService>(
-      () => _i1030.BridgeRestartService(),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i293.ComposerImageDownscaleBuilder>(
       () => const _i293.ComposerImageDownscaleBuilder(),
@@ -742,6 +738,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i857.RelayHttpApiClient>(
       () => _i857.RelayHttpApiClient(gh<_i369.ConnectionService>()),
     );
+    gh.lazySingleton<_i572.BridgeRestartTracker>(
+      () => _i572.BridgeRestartTracker(gh<_i369.ConnectionService>()),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
@@ -1100,8 +1100,8 @@ extension GetItInjectableX on _i174.GetIt {
         routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
     );
-    gh.lazySingleton<_i572.CatalogRescanService>(
-      () => _i572.CatalogRescanService(
+    gh.lazySingleton<_i573.CatalogRescanService>(
+      () => _i573.CatalogRescanService(
         pluginRepository: gh<_i337.PluginRepository>(),
         managementService: gh<_i110.PluginManagementService>(),
         connectionService: gh<_i369.ConnectionService>(),
@@ -1179,7 +1179,7 @@ extension GetItInjectableX on _i174.GetIt {
         projectListService: gh<_i704.ProjectListService>(),
         registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        catalogRescanService: gh<_i572.CatalogRescanService>(),
+        catalogRescanService: gh<_i573.CatalogRescanService>(),
       ),
     );
     gh.lazySingleton<_i73.MessageThumbnailCacheService>(
