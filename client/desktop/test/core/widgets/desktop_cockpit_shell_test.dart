@@ -786,9 +786,15 @@ void main() {
       expect(find.text(answer), findsNothing);
 
       await tester.tap(restartButton);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text(answer), findsOneWidget);
+      // On screen, not just in the tree: the tooltip has faded in.
+      final fade = tester.widget<FadeTransition>(
+        find.ancestor(of: find.text(answer), matching: find.byType(FadeTransition)).first,
+      );
+      expect(fade.opacity.value, 1);
       verifyNever(bridgeControlCubit.restartToUpdate);
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
