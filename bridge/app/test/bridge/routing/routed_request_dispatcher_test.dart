@@ -20,6 +20,7 @@ void main() {
             _GatedHandler(path: "/second", started: secondStarted, gate: secondGate),
           ],
         ),
+        drainTimeout: const Duration(minutes: 1),
       );
 
       final first = dispatcher.dispatch(
@@ -78,6 +79,7 @@ void main() {
             _FailingHandler(),
           ],
         ),
+        drainTimeout: const Duration(minutes: 1),
       );
 
       final dispatch = dispatcher.dispatch(
@@ -91,6 +93,35 @@ void main() {
       expect(response.status, 500);
       expect(response.body, contains("route failed"));
       await drain;
+    });
+
+    test("answers a route still running when the drain times out with 503 and ends the drain", () async {
+      final gate = Completer<void>();
+      final dispatcher = RoutedRequestDispatcher(
+        router: RequestRouter(
+          handlers: [
+            _GatedHandler(path: "/stuck", started: Completer<void>(), gate: gate),
+          ],
+        ),
+        drainTimeout: const Duration(milliseconds: 50),
+      );
+
+      final dispatch = dispatcher.dispatch(
+        request: _request(id: "stuck", path: "/stuck"),
+      );
+      expect(dispatch, isA<RoutedRequestAccepted>());
+
+      await dispatcher.drain();
+
+      final response = await (dispatch as RoutedRequestAccepted).pendingRequest.completion;
+      expect(response.id, "stuck");
+      expect(response.status, 503);
+      expect(response.body, "bridge is shutting down");
+
+      // The route finishing later changes nothing and raises nothing.
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect((await dispatch.pendingRequest.completion).status, 503);
     });
   });
 }

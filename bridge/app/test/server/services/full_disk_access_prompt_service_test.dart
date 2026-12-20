@@ -254,6 +254,8 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
 }
 
 class _FakeProcessRunner() implements ProcessRunner {
+  @override
+  void close() {}
   final List<List<String>> calls = <List<String>>[];
   int exitCode = 0;
 

@@ -139,4 +139,102 @@ Future<void> main(List<String> arguments) async {
     expect(connectedChildMessages.current, "cleaned");
     await connectedChildSocket.close();
   });
+
+  test("close kills a command still running, so it does not outlive the bridge", () async {
+    final directory = await Directory.systemTemp.createTemp("process_runner_kill_test_");
+    addTearDown(() => directory.delete(recursive: true));
+    final started = File("${directory.path}/started");
+    final script = File("${directory.path}/stall.dart");
+    await script.writeAsString('''
+import "dart:io";
+
+Future<void> main(List<String> arguments) async {
+  File(arguments[0]).writeAsStringSync("started");
+  await Future<void>.delayed(const Duration(minutes: 5));
+}
+''');
+    final runner = ProcessRunner();
+
+    final run = runner.run(
+      executable: Platform.resolvedExecutable,
+      arguments: [script.path, started.path],
+      workingDirectory: null,
+      environment: null,
+      timeout: const Duration(minutes: 5),
+    );
+    while (!started.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    runner.close();
+
+    final result = await run.timeout(const Duration(seconds: 20));
+    expect(result.exitCode, isNot(0));
+  });
+
+  test("close kills a command whose start was still under way and refuses later ones", () async {
+    final directory = await Directory.systemTemp.createTemp("process_runner_close_test_");
+    addTearDown(() => directory.delete(recursive: true));
+    final script = File("${directory.path}/stall.dart");
+    await script.writeAsString('''
+Future<void> main() async {
+  await Future<void>.delayed(const Duration(minutes: 5));
+}
+''');
+    final runner = ProcessRunner();
+
+    // Not awaited: close comes while Process.start is still pending.
+    final run = runner.run(
+      executable: Platform.resolvedExecutable,
+      arguments: [script.path],
+      workingDirectory: null,
+      environment: null,
+      timeout: const Duration(minutes: 5),
+    );
+    runner.close();
+
+    final result = await run.timeout(const Duration(seconds: 20));
+    expect(result.exitCode, isNot(0));
+    await expectLater(
+      runner.run(
+        executable: Platform.resolvedExecutable,
+        arguments: [script.path],
+        workingDirectory: null,
+        environment: null,
+      ),
+      throwsA(isA<ProcessException>()),
+    );
+  });
+
+  test("close leaves another runner's commands running", () async {
+    final directory = await Directory.systemTemp.createTemp("process_runner_scope_test_");
+    addTearDown(() => directory.delete(recursive: true));
+    final started = File("${directory.path}/started");
+    final script = File("${directory.path}/finish.dart");
+    await script.writeAsString('''
+import "dart:io";
+
+Future<void> main(List<String> arguments) async {
+  File(arguments[0]).writeAsStringSync("started");
+  await Future<void>.delayed(const Duration(seconds: 1));
+}
+''');
+    final gitRunner = ProcessRunner();
+    final prMonitorRunner = ProcessRunner();
+
+    final run = gitRunner.run(
+      executable: Platform.resolvedExecutable,
+      arguments: [script.path, started.path],
+      workingDirectory: null,
+      environment: null,
+      timeout: const Duration(minutes: 1),
+    );
+    while (!started.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    prMonitorRunner.close();
+
+    expect((await run).exitCode, 0);
+  });
 }

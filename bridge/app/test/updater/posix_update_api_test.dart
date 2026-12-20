@@ -7,6 +7,8 @@ import 'package:sesori_bridge/src/updater/api/posix_update_api.dart';
 import 'package:test/test.dart';
 
 class _FakeProcessRunner({final int chmodExitCode = 0}) implements ProcessRunner {
+  @override
+  void close() {}
   final List<List<String>> calls = <List<String>>[];
 
   @override

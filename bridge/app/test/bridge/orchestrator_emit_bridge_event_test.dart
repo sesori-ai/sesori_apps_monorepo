@@ -2359,6 +2359,7 @@ class const _OrchestratorHarness({
       archivedSessionStorage: testChatHistory.archivedStorage,
       httpClient: httpClient,
       processRunner: NoopProcessRunner(),
+      prMonitorProcessRunner: NoopProcessRunner(),
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(token: "token"),
       bridgeRegistrationService: createFakeBridgeRegistrationService(),

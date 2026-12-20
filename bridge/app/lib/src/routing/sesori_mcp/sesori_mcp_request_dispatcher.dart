@@ -23,6 +23,7 @@ import "models/sesori_mcp_rpc_request.dart";
 class SesoriMcpRequestDispatcher({
   required final SesoriMcpAccessService _access,
   required final List<SesoriToolGroup> _groups,
+  required final Duration _drainTimeout,
 }) {
   this : assert(_uniqueToolNames(groups: _groups), "Two Sesori tool groups offer a tool of the same name.");
 
@@ -48,6 +49,17 @@ class SesoriMcpRequestDispatcher({
 
   final PendingOperations _inFlight = PendingOperations();
 
+  /// Each request not answered yet, by the completer its caller waits on,
+  /// with how it parsed, for the shutdown answer. A request is in here from
+  /// the moment it arrives until it is answered, so the drain's sweep sees
+  /// every one, even one still waiting on a lookup.
+  final Map<Completer<SesoriMcpReply>, _ParsedRequest> _pendingReplies = {};
+
+  /// Set once the drain ends: from then on no tool starts, because shutdown
+  /// is disposing the groups.
+  bool _closed = false;
+  Future<void>? _drainFuture;
+
   /// The group that answers each tool, by tool name.
   late final Map<String, SesoriToolGroup> _owners = {
     for (final group in _groups)
@@ -63,18 +75,119 @@ class SesoriMcpRequestDispatcher({
     return names.length == names.toSet().length;
   }
 
+  static const String _shuttingDown = "The bridge is shutting down. Try again once it is back.";
+
+  /// Logged instead of a tool name no group registers, which the caller made up.
+  static const String _unknownTool = "unknown tool";
+
   /// Answers one request. Every failure becomes a reply, so this never throws.
   Future<SesoriMcpReply> dispatch({required String token, required String body}) {
-    final reply = _dispatch(token: token, body: body);
-    unawaited(_inFlight.track(operation: reply));
-    return reply;
+    // Parsed on arrival, so the sweep answers it by the same reading.
+    final parsed = _parse(body: body);
+    final answer = Completer<SesoriMcpReply>();
+    _pendingReplies[answer] = parsed;
+    unawaited(
+      _dispatch(token: token, parsed: parsed).then((reply) {
+        _pendingReplies.remove(answer);
+        if (!answer.isCompleted) answer.complete(reply);
+      }),
+    );
+    unawaited(_inFlight.track(operation: answer.future));
+    return answer.future;
   }
 
-  /// Waits for the answers in flight, so shutdown does not close the
-  /// database under a tool's read.
-  Future<void> drain() => _inFlight.drain();
+  /// Waits up to the drain timeout for the answers in flight, so shutdown does not
+  /// close the database under a tool's read. A request still unanswered then
+  /// is answered at once as failed because the bridge is shutting down, so a
+  /// stuck call (a `gh` that hangs) cannot hold up shutdown. No tool starts
+  /// once the drain ends.
+  Future<void> drain() => _drainFuture ??= _drain();
 
-  Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
+  Future<void> _drain() async {
+    try {
+      if (_inFlight.isEmpty) return;
+      Log.i("[shutdown] waiting for ${_inFlight.length} Sesori MCP request(s)${_toolsLabel()}");
+      await _inFlight.drain().timeout(_drainTimeout);
+    } on TimeoutException {
+      Log.i(
+        "[shutdown] answered ${_pendingReplies.length} Sesori MCP request(s) still running after "
+        "${_drainTimeout.inMilliseconds}ms${_toolsLabel()}",
+      );
+      final pending = Map.of(_pendingReplies);
+      _pendingReplies.clear();
+      for (final MapEntry(key: answer, value: parsed) in pending.entries) {
+        answer.complete(_shutdownReply(parsed: parsed));
+      }
+    } finally {
+      _closed = true;
+    }
+  }
+
+  String _toolsLabel() {
+    final tools = [for (final parsed in _pendingReplies.values) ?_toolLabel(parsed: parsed)];
+    return tools.isEmpty ? "" : ", tool call(s): ${tools.join(", ")}";
+  }
+
+  /// The called tool's name for the log: only a name the bridge registers,
+  /// never one the caller made up.
+  String? _toolLabel({required _ParsedRequest parsed}) {
+    switch (parsed) {
+      case _Request(:final request) when request.method == "tools/call":
+        final String name;
+        try {
+          name = SesoriMcpToolCall.fromJson(request.params ?? const {}).name;
+        } on Object {
+          return _unknownTool;
+        }
+        return _owners.containsKey(name) || name == getGuideTool ? name : _unknownTool;
+      case _Request():
+      case _Notification():
+      case _Unparsable():
+        return null;
+    }
+  }
+
+  /// A notification gets no response, as ever. A tool call fails as a tool
+  /// result, so the agent reads why; any other request as a JSON-RPC error.
+  SesoriMcpReply _shutdownReply({required _ParsedRequest parsed}) {
+    return switch (parsed) {
+      _Unparsable(:final reply) => reply,
+      _Notification() => const SesoriMcpAcceptedReply(),
+      _Request(:final request) when request.method == "tools/call" => _result(
+        id: request.id,
+        result: _toolResult(text: _shuttingDown, isError: true),
+      ),
+      _Request(:final request) => _error(id: request.id, code: _internalError, message: _shuttingDown),
+    };
+  }
+
+  _ParsedRequest _parse({required String body}) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return _Unparsable(
+        reply: _error(id: null, code: _parseError, message: "The body is not JSON."),
+      );
+    }
+    if (decoded is! Map<String, dynamic>) {
+      return _Unparsable(
+        reply: _error(id: null, code: _invalidRequest, message: "Expected one JSON-RPC message."),
+      );
+    }
+    final SesoriMcpRpcRequest request;
+    try {
+      request = SesoriMcpRpcRequest.fromJson(decoded);
+    } on Object {
+      return _Unparsable(
+        reply: _error(id: decoded["id"], code: _invalidRequest, message: "Not a JSON-RPC request."),
+      );
+    }
+    if (!decoded.containsKey("id")) return const _Notification();
+    return _Request(request: request);
+  }
+
+  Future<SesoriMcpReply> _dispatch({required String token, required _ParsedRequest parsed}) async {
     final Set<SesoriToolGroupId>? granted;
     try {
       granted = await _access.groupsFor(token: token);
@@ -89,22 +202,15 @@ class SesoriMcpRequestDispatcher({
     ];
     final guides = {for (final group in groups) group.id: ?group.guide};
 
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      return _error(id: null, code: _parseError, message: "The body is not JSON.");
-    }
-    if (decoded is! Map<String, dynamic>) {
-      return _error(id: null, code: _invalidRequest, message: "Expected one JSON-RPC message.");
-    }
     final SesoriMcpRpcRequest request;
-    try {
-      request = SesoriMcpRpcRequest.fromJson(decoded);
-    } on Object {
-      return _error(id: decoded["id"], code: _invalidRequest, message: "Not a JSON-RPC request.");
+    switch (parsed) {
+      case _Unparsable(:final reply):
+        return reply;
+      case _Notification():
+        return const SesoriMcpAcceptedReply();
+      case _Request(request: final parsedRequest):
+        request = parsedRequest;
     }
-    if (!decoded.containsKey("id")) return const SesoriMcpAcceptedReply();
 
     final id = request.id;
     switch (request.method) {
@@ -269,6 +375,9 @@ class SesoriMcpRequestDispatcher({
           isError: true,
         );
       }
+      // Both lookups are behind us, and shutdown may have disposed the
+      // groups meanwhile.
+      if (_closed) return _toolResult(text: _shuttingDown, isError: true);
       result = await group.call(tool: tool, caller: caller, arguments: arguments);
     } on InvalidToolArguments catch (error) {
       return _toolResult(text: "Invalid arguments for $tool: ${error.reason}", isError: true);
@@ -304,3 +413,15 @@ class SesoriMcpRequestDispatcher({
     );
   }
 }
+
+/// How a request body parsed, on arrival.
+sealed class const _ParsedRequest();
+
+/// Not a JSON-RPC request: answered with [reply] once the grant is read.
+final class const _Unparsable({required final SesoriMcpReply reply}) extends _ParsedRequest;
+
+/// A request without an id, which gets no response.
+final class const _Notification() extends _ParsedRequest;
+
+/// A request with an id.
+final class const _Request({required final SesoriMcpRpcRequest request}) extends _ParsedRequest;

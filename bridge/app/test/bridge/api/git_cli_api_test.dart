@@ -307,6 +307,8 @@ class _RecordingProcessRunner({
   final String stderr = "",
   final int exitCode = 0,
 }) implements ProcessRunner {
+  @override
+  void close() {}
   List<String>? arguments;
   String? workingDirectory;
   Map<String, String>? environment;

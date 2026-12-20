@@ -13,6 +13,8 @@ typedef ProcessResponder = FutureOr<ProcessResult> Function(
 
 class NoopProcessRunner() implements ProcessRunner {
   @override
+  void close() {}
+  @override
   Future<ProcessResult> run({
     required String executable,
     required List<String> arguments,
@@ -47,6 +49,8 @@ final class RecordingProcessRunner({
   String stdout = "",
   String stderr = "",
 }) implements ProcessRunner {
+  @override
+  void close() {}
   final ProcessResponder _responder =
       responder ??
       ((_, _, {environment, workingDirectory, timeout = const Duration(seconds: 15)}) {

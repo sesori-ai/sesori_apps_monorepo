@@ -643,6 +643,8 @@ class const _Invocation({
 
 class _FakeProcessRunner() implements ProcessRunner {
   @override
+  void close() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

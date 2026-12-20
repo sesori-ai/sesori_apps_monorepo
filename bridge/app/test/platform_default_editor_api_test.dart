@@ -9,6 +9,8 @@ class _FakeProcessRunner({
   required final Future<int> Function({required String executable, required List<String> arguments}) _handler,
 }) implements ProcessRunner {
   @override
+  void close() {}
+  @override
   Future<int> startDetached({
     required String executable,
     required List<String> arguments,

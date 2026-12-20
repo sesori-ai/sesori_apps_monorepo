@@ -983,6 +983,8 @@ class const BridgeRuntimeRunner._() {
         archivedSessionStorage: archivedSessionStorage,
         httpClient: httpClient,
         processRunner: processRunner,
+        // Its own, because the session's teardown kills what still runs on it.
+        prMonitorProcessRunner: ProcessRunner(),
         accessTokenProvider: accessTokenProvider,
         tokenRefresher: tokenRefresher,
         bridgeRegistrationService: bridgeRegistrationService,

@@ -445,6 +445,10 @@ class Orchestrator({
   required final ArchivedSessionStorage _archivedSessionStorage,
   required final http.Client _httpClient,
   required final ProcessRunner _processRunner,
+
+  /// Runs only the PR monitor's `gh` commands, so shutdown can kill one that
+  /// hangs without touching a git write or another command on [_processRunner].
+  required final ProcessRunner _prMonitorProcessRunner,
   required final AccessTokenProvider _accessTokenProvider,
   required final TokenRefresher _tokenRefresher,
   required final BridgeRegistrationService _bridgeRegistrationService,
@@ -471,6 +475,14 @@ class Orchestrator({
   required final SesoriAgentRepository _sesoriAgents,
   required final PersistentSecretRepository _persistentSecrets,
 }) {
+  /// How long shutdown waits for the routed requests and Sesori MCP calls in
+  /// flight before answering them as failed. A healthy request ends in well
+  /// under a second, and the signal phase has already given agent work up to
+  /// 10 s to stop, so 5 s is ample for a slow write. Without it, one stuck
+  /// call (a hung harness, a `gh` that stalls) held shutdown to the 50 s
+  /// backstop, and a restart to update waited it out.
+  static const Duration _requestDrainTimeout = Duration(seconds: 5);
+
   /// The secret store scope of the existing [dataDirectory]: the same for
   /// every path to it, symlinks included, and different for each directory.
   @visibleForTesting
@@ -1117,7 +1129,7 @@ class Orchestrator({
       approvals: toolGroupApprovalService,
       agents: _sesoriAgents,
     );
-    final commandExecutor = ProcessRunnerCommandExecutor(processRunner: _processRunner);
+    final commandExecutor = ProcessRunnerCommandExecutor(processRunner: _prMonitorProcessRunner);
     final ghCliApi = GhCliApi(commandExecutor: commandExecutor, network: const NetworkReachabilityApi());
     const pullRequestActivity = PullRequestActivityCalculator();
     const pullRequestReadiness = PullRequestReadinessCalculator(activity: pullRequestActivity);
@@ -1538,6 +1550,7 @@ class Orchestrator({
         settings: _bridgeSettingsRepository,
       ),
       groups: toolGroups,
+      drainTimeout: _requestDrainTimeout,
     );
     final normalizedPluginEvents = sessionEventDispatcher.events;
     final agentQuestionGuardListener = AgentQuestionGuardListener(
@@ -1721,7 +1734,7 @@ class Orchestrator({
         RestartHostUpdateHandler(service: _hostUpdateService),
       ],
     );
-    final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
+    final routedRequestDispatcher = RoutedRequestDispatcher(router: router, drainTimeout: _requestDrainTimeout);
 
     final session = OrchestratorSession._(
       harnessAccountsListener: HarnessAccountsListener(
@@ -1744,6 +1757,7 @@ class Orchestrator({
       chatHistoryActivityListener: chatHistoryActivityListener,
       sesoriMcpRequests: _sesoriMcpRequests,
       sesoriMcpRequestDispatcher: sesoriMcpRequestDispatcher,
+      prMonitorProcessRunner: _prMonitorProcessRunner,
       toolGroups: toolGroups,
       inboxActionDecisionListener: InboxActionDecisionListener(
         decisions: inboxService.actionDecisions,
@@ -1949,6 +1963,7 @@ class OrchestratorSession._({
   required final ChatHistoryActivityListener _chatHistoryActivityListener,
   required Stream<SesoriMcpInboundRequest> sesoriMcpRequests,
   required final SesoriMcpRequestDispatcher _sesoriMcpRequestDispatcher,
+  required final ProcessRunner _prMonitorProcessRunner,
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
@@ -2576,13 +2591,23 @@ class OrchestratorSession._({
       attempt(_agentQuestionGuardListener.dispose),
     ]);
     Log.v("[shutdown] event producers cancelled (+${teardownSw.elapsedMilliseconds}ms)");
+    final drainSw = Stopwatch()..start();
+    // Each dispatcher answers what is still running once its timeout passes,
+    // and the relay completions end with those answers.
     await Future.wait([
       attempt(_routedRequestDispatcher.drain),
       attempt(_inFlightRelayCompletions.drain),
       attempt(_sesoriMcpRequestDispatcher.drain),
     ]);
-    // After the drain, so no tool call is still running in a group, and
-    // before the database closes.
+    Log.i("[shutdown] request drain finished in ${drainSw.elapsedMilliseconds}ms");
+    // Before the groups are disposed, because the PR monitor's dispose joins
+    // its poll, which may be waiting on a `gh` that hangs. Its commands (`gh`
+    // and the reply token command) only talk to GitHub, so killing one leaves
+    // no local file half written; git and other commands run elsewhere and
+    // finish.
+    _prMonitorProcessRunner.close();
+    // After the drain, so no tool call is still running in a group unless
+    // the drain gave up on it, and before the database closes.
     await attempt(_disposeToolGroups);
     await Future.wait([
       attempt(_mcpService.dispose),

@@ -68,6 +68,9 @@ class BridgeShutdownCoordinator({
     try {
       for (final phase in BridgeShutdownPhase.values) {
         activePhase = phase;
+        // At info level, so a slow restart's log names the phase that waited.
+        Log.i("[shutdown] ${phase.name} phase started");
+        final phaseSw = Stopwatch()..start();
         final actions = _actions[phase] ?? const <_ShutdownAction>[];
         final futures = <Future<void>>[];
         for (final action in actions) {
@@ -89,6 +92,7 @@ class BridgeShutdownCoordinator({
             }
           }
         }
+        Log.i("[shutdown] ${phase.name} phase finished in ${phaseSw.elapsedMilliseconds}ms");
       }
       activePhase = null;
     } finally {

@@ -922,6 +922,7 @@ class _RegistrationHarness._({
       archivedSessionStorage: testChatHistory.archivedStorage,
       httpClient: httpClient,
       processRunner: ProcessRunner(),
+      prMonitorProcessRunner: ProcessRunner(),
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(),
       bridgeRegistrationService: registrationService,
