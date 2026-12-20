@@ -119,6 +119,8 @@ sealed class HostUpdateStatus {
   const factory systemManaged() = HostUpdateSystemManaged;   // Desktop DEB/RPM: system software updates deliver it
   @FreezedUnionValue("cannot_update")
   const factory cannotUpdate({required HostUpdateBlocker reason}) = HostUpdateCannotUpdate;
+  @FreezedUnionValue("needs_action_on_computer")
+  const factory needsActionOnComputer() = HostUpdateNeedsActionOnComputer; // installing needs a password on the Mac
   const factory failed({required String detail}) = HostUpdateFailed; // detail: the bridge's existing human-readable reason
   const factory unknown() = HostUpdateUnknown;               // a newer bridge's status
 }
@@ -141,7 +143,7 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
 
 - helper → GUI `check_for_updates()`.
 - GUI → helper `update_check_finished({required DesktopUpdateCheckResult result})`, with
-  `enum DesktopUpdateCheckResult { ready, upToDate, systemManaged, developmentBuild, failed }`.
+  `enum DesktopUpdateCheckResult { ready, upToDate, systemManaged, developmentBuild, needsAuthorization, failed }`.
 - `update_availability` doesn't change (review item 7). The install kind reaches the bridge only through the first
   check's result, so a Linux-package or development Desktop shows "Check for updates" until its first tap. That's
   accepted.
@@ -206,7 +208,8 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
     - A check sends `check_for_updates` and waits for `update_check_finished`, bounded by a 15-minute timeout so a
       lost answer can't hang the row.
     - Results map explicitly: `ready` gives `idle` (the restart offer row takes over), `upToDate` gives `upToDate`,
-      `systemManaged` gives `systemManaged`, `developmentBuild` gives `cannotUpdate(developmentBuild)`, and `failed`
+      `systemManaged` gives `systemManaged`, `developmentBuild` gives `cannotUpdate(developmentBuild)`,
+      `needsAuthorization` gives `needsActionOnComputer`, and `failed`
       gives `failed("Sesori Desktop couldn't check for updates")`.
     - A `ControlChannelNotConnectedException` gives `failed("couldn't reach Sesori Desktop")`. A supervised bridge
       exits when the channel stays down (`control_channel_loss_listener.dart`), so the timeout only covers a lost
@@ -254,7 +257,28 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   - Sparkle still shows UI for an informational-only item, a major upgrade, a failed signature check, or a resumable
     update left from an earlier session. Our appcast (`.github/scripts/publish_desktop_update_feed.py`) emits none of
     the first three. The last two are the same as Sparkle's own unattended scheduled checks today, so they're
-    accepted. The desktop path is not blocked.
+    accepted.
+  - **Authorization-required installs (PR review r4992446652).** On an account that can't write the app bundle or
+    its parent (a standard user with `/Applications/Sesori.app` owned by an admin), Sparkle's launcher answers
+    `AuthorizeLater` (`InstallerLauncher/SUInstallerLauncher.m:468-472`, only when `inSystemDomain`, not root, and
+    the driver allows no interaction). The automatic driver then keeps the download and immediately resumes through
+    the UI driver, even with scheduling off, which shows an alert on the Mac. That transition never reaches
+    `willInstallUpdateOnQuit` or the check completion, so the phone would wait out the full timeout.
+    - Remote checks are therefore non-interactive only. Before calling Sparkle, `SparkleUpdater`'s new remote check
+      (`checkNow` with `interactive: false`, which only `checkForRemote` uses) runs the same predicate Sparkle uses,
+      `SPUSystemNeedsAuthorizationAccessForBundlePath` (`SUInstallerLauncher.m:339-374`):
+      - the bundle and its parent must be writable;
+      - the current user must be able to set a file's owner and group to match the bundle's, approximated as owning
+        the bundle and being a member of its group, since only root can chown to another user.
+    - If authorization would be needed, Desktop answers `needsAuthorization` at once, without checking or
+      downloading. The phone row says the update has to be installed on that computer, and nothing shows on the Mac.
+    - This is reliable because it is Sparkle's own predicate, evaluated before any driver runs. The delegate hook
+      `updater:mayPerformUpdateCheck:error:` was considered and rejected, because it runs before the download, when
+      the launcher's answer isn't known yet.
+    - The phone's wait always ends: the precheck answers at once, and if Sparkle still reaches `AuthorizeLater` (a
+      predicate mismatch), the bridge's 15-minute answer timeout ends the wait as `failed`.
+    - Settings' "Check for updates" and the app menu keep the interactive path, since someone is at the Mac.
+  - The desktop path is not blocked.
 
 ### Phone and shared client
 
@@ -277,6 +301,7 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   | `upToDate` | "Up to date" | check again |
   | `installed(v)` | "Sesori Bridge v installed · Restart the bridge on that computer to finish" | open the new restart-only sheet |
   | `systemManaged` | "Updates come through the system's software updates" | check (notices an installed package) |
+  | `needsActionOnComputer` | "Installing this update needs a password on that Mac. Choose Check for updates in Sesori there." | check again |
   | `cannotUpdate(r)` | per-reason sentence | open the manual steps sheet |
   | `failed(detail)` | "Couldn't update" plus selectable detail | check again |
   | `BridgeTooOld` (`404`) | "Update the bridge to check from here" | open the manual steps sheet |
@@ -367,10 +392,13 @@ manifest (CLI) and EdDSA/Ed25519 feeds (Desktop).
     `networkError` and disposal each produce them.
   - Reconciliation runs under `SESORI_NO_UPDATE` and CI on the managed install, and still never for a supervised run.
   - `POST /host-update/check` answers `202` with no body, and `checking` is emitted on SSE when a check starts.
-  - Desktop backend with `fake_async`: every result including `developmentBuild`, the 15-minute timeout, and the
-    channel not being connected.
+  - Desktop backend with `fake_async`: every result including `developmentBuild` and `needsAuthorization` (answered
+    promptly, mapped to `needsActionOnComputer`), the 15-minute timeout, and the channel not being connected.
   - Handler and orchestrator tests, and model round-trips including the `unknown` fallbacks.
-- Step 3: dispatcher and service tests over every `DesktopInstallKind` and the check result mapping. For a `ready`
+- Step 3: dispatcher and service tests over every `DesktopInstallKind` and the check result mapping. An
+  authorization-required Sparkle install, with Automatic updates off, answers `needsAuthorization` promptly through
+  the fake engine and never calls the interactive check. Swift has no unit tests here, so the predicate is a small
+  pure function reviewed against Sparkle's source. For a `ready`
   result, `update_availability(ready)` is sent before `update_check_finished(ready)`.
 - Step 4:
   - Cubit: hiding for a local bridge, `404` giving `BridgeTooOld`, kept while offline, reset on a target change, SSE
