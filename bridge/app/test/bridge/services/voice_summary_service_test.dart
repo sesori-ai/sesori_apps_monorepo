@@ -77,7 +77,7 @@ void main() {
 
   test("overlapping requests share one server call and get the same summary", () async {
     final gate = Completer<void>();
-    api.gate = gate;
+    api.gates[1] = gate;
 
     final first = service.summarize(sessionId: "s1");
     final second = service.summarize(sessionId: "s1");
@@ -92,7 +92,7 @@ void main() {
   test("a request after a failed shared call tries again", () async {
     final gate = Completer<void>();
     api
-      ..gate = gate
+      ..gates[1] = gate
       ..failure = SesoriServerApiException(
         method: "POST",
         statusCode: 503,
@@ -106,14 +106,80 @@ void main() {
     await expectLater(first, throwsA(isA<SesoriServerApiException>()));
     await expectLater(second, throwsA(isA<SesoriServerApiException>()));
     expect(api.requests, hasLength(1));
-    api
-      ..gate = null
-      ..failure = null;
+    api.failure = null;
 
     final summary = await service.summarize(sessionId: "s1");
 
     expect(summary, (summary: "Summary 2", generationMs: 900, fromCache: false));
     expect(api.requests, hasLength(2));
+  });
+
+  test("an older summary that finishes last does not replace the current one", () async {
+    final gateA = Completer<void>();
+    final gateB = Completer<void>();
+    api.gates
+      ..[1] = gateA
+      ..[2] = gateB;
+
+    final summaryA = service.summarize(sessionId: "s1");
+    await api.started.future;
+    history.messages["s1"] = [...?history.messages["s1"], _message(id: "u2", text: "Now the logout bug", user: true)];
+    final summaryB = service.summarize(sessionId: "s1");
+    await pumpEventQueue();
+    gateB.complete();
+    expect(await summaryB, (summary: "Summary 2", generationMs: 900, fromCache: false));
+    gateA.complete();
+    expect(await summaryA, (summary: "Summary 1", generationMs: 900, fromCache: false));
+
+    final again = await service.summarize(sessionId: "s1");
+
+    expect(again?.fromCache, isTrue);
+    expect(api.requests, hasLength(2));
+  });
+
+  test("a reply that finishes after its summary makes the next request write a new one", () async {
+    history.messages["s1"] = [
+      _message(id: "u1", text: "Fix the login bug", user: true),
+      _assistant(id: "a1", text: "Looking", completed: null),
+    ];
+    await service.summarize(sessionId: "s1");
+    history.messages["s1"] = [
+      _message(id: "u1", text: "Fix the login bug", user: true),
+      _assistant(id: "a1", text: "Fixed in auth.dart", completed: 5),
+    ];
+
+    final summary = await service.summarize(sessionId: "s1");
+
+    expect(summary?.fromCache, isFalse);
+    expect(api.requests.last.transcript, contains("Fixed in auth.dart"));
+    expect((await service.summarize(sessionId: "s1"))?.fromCache, isTrue);
+  });
+
+  test("sends each tool call as one line, without output or errors", () async {
+    history.messages["s1"] = [
+      MessageWithParts(
+        info: const Message.assistant(
+          id: "a1",
+          sessionID: "s1",
+          agent: null,
+          modelID: null,
+          providerID: null,
+          time: null,
+          notice: null,
+        ),
+        parts: [
+          _tool(id: "t1", tool: "bash", status: ToolStatus.running, output: "PARTIAL-OUTPUT", error: null),
+          _tool(id: "t2", tool: "read", status: ToolStatus.completed, output: "FULL-OUTPUT", error: null),
+          _tool(id: "t3", tool: "edit", status: ToolStatus.error, output: null, error: "TOOL-ERROR"),
+        ],
+      ),
+    ];
+
+    await service.summarize(sessionId: "s1");
+
+    final transcript = api.requests.single.transcript;
+    expect(transcript, allOf(contains("bash"), contains("read"), contains("edit")));
+    expect(transcript, isNot(anyOf(contains("PARTIAL-OUTPUT"), contains("FULL-OUTPUT"), contains("TOOL-ERROR"))));
   });
 
   test("returns null for a session without messages, without asking the server", () async {
@@ -156,6 +222,35 @@ MessageWithParts _message({required String id, required String text, required bo
           notice: null,
         ),
   parts: [MessagePart.text(id: "$id-text", sessionID: "s1", messageID: id, text: text)],
+);
+
+MessageWithParts _assistant({required String id, required String text, required int? completed}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "s1",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    time: MessageTime(created: 1, completed: completed),
+    notice: null,
+  ),
+  parts: [MessagePart.text(id: "$id-text", sessionID: "s1", messageID: id, text: text)],
+);
+
+MessagePart _tool({
+  required String id,
+  required String tool,
+  required ToolStatus status,
+  required String? output,
+  required String? error,
+}) => MessagePart.tool(
+  id: id,
+  sessionID: "s1",
+  messageID: "a1",
+  tool: tool,
+  state: ToolState(status: status, title: "$tool title", shellCommand: null, output: output, error: error),
+  sesoriTool: null,
+  sesoriDetail: null,
 );
 
 final class _History() implements ChatHistoryService {
@@ -222,8 +317,9 @@ final class _Api() implements SesoriServerApi {
   final Completer<void> started = Completer<void>();
   Object? failure;
 
-  /// When set, a request waits for it before it answers or fails.
-  Completer<void>? gate;
+  /// The gate each request waits for before it answers or fails, by its
+  /// 1-based call number.
+  final Map<int, Completer<void>> gates = {};
 
   /// Whether a request waits until it is aborted.
   bool waitForAbort = false;
@@ -236,7 +332,8 @@ final class _Api() implements SesoriServerApi {
     requests.add(request);
     abortSignals.add(abortSignal);
     if (!started.isCompleted) started.complete();
-    final gate = this.gate;
+    final call = requests.length;
+    final gate = gates[call];
     if (gate != null) await gate.future;
     final failure = this.failure;
     if (failure != null) throw failure;
@@ -246,7 +343,7 @@ final class _Api() implements SesoriServerApi {
       await aborted.future;
       throw http.RequestAbortedException(Uri.parse("https://auth.example.test/sessions/voice-summary"));
     }
-    return GenerateVoiceSummaryResponse(summary: "Summary ${requests.length}", generationMs: 900);
+    return GenerateVoiceSummaryResponse(summary: "Summary $call", generationMs: 900);
   }
 
   @override

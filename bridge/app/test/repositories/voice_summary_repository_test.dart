@@ -12,7 +12,7 @@ void main() {
 
       final summary = await VoiceSummaryRepository(api: api).generateSummary(transcript: transcript);
 
-      expect(summary, (summary: "A chat.", generationMs: 850));
+      expect(summary, const GenerateVoiceSummaryResponse(summary: "A chat.", generationMs: 850));
       expect(api.requests.single.transcript, transcript);
     });
 
