@@ -34,7 +34,6 @@ void main() {
     when(() => connectionService.status).thenAnswer((_) => statuses.stream);
     when(() => connectionService.currentStatus).thenAnswer((_) => statuses.value);
     updateService = _MockDesktopUpdateService();
-    when(() => updateService.runningVersion).thenReturn(_version);
   });
 
   tearDown(() async {
@@ -42,12 +41,16 @@ void main() {
     await statuses.close();
   });
 
-  DesktopUpdatedNoticeCubit create({required bool afterUpdate}) => DesktopUpdatedNoticeCubit(
-    afterUpdate: afterUpdate,
-    updateService: updateService,
-    processService: processService,
-    connectionService: connectionService,
-  );
+  /// [afterUpdate]: whether this launch follows a restart into an update,
+  /// which the update service learns from what the restart recorded.
+  DesktopUpdatedNoticeCubit create({required bool afterUpdate}) {
+    when(() => updateService.takeUpdatedVersion()).thenAnswer((_) async => afterUpdate ? _version : null);
+    return DesktopUpdatedNoticeCubit(
+      updateService: updateService,
+      processService: processService,
+      connectionService: connectionService,
+    );
+  }
 
   test("a launch that isn't after an update says nothing", () {
     fakeAsync((async) {
@@ -66,6 +69,7 @@ void main() {
   test("after an update it waits for the bridge, says updated a moment, then goes", () {
     fakeAsync((async) {
       final cubit = create(afterUpdate: true);
+      async.flushMicrotasks();
       // The bridge has not been started yet when the window opens.
       expect(cubit.state, _updated);
 
@@ -96,10 +100,11 @@ void main() {
     });
   });
 
-  test("a bridge already starting when the window opens shows the wait at once", () {
+  test("a bridge already starting when the window opens shows the wait at once", () async {
     processStates.add(const BridgeProcessStarting());
     final cubit = create(afterUpdate: true);
     addTearDown(cubit.close);
+    await Future<void>.delayed(Duration.zero);
 
     expect(cubit.state, _starting);
   });
@@ -107,6 +112,7 @@ void main() {
   test("a bridge left off only says updated, then goes", () {
     fakeAsync((async) {
       final cubit = create(afterUpdate: true);
+      async.flushMicrotasks();
       async.elapse(DesktopUpdatedNoticeCubit.updatedHold);
 
       expect(cubit.state, _hidden);
@@ -118,6 +124,7 @@ void main() {
   test("a bridge that fails to start ends the wait", () {
     fakeAsync((async) {
       final cubit = create(afterUpdate: true);
+      async.flushMicrotasks();
       processStates.add(const BridgeProcessStarting());
       async.flushMicrotasks();
 
@@ -129,14 +136,6 @@ void main() {
       cubit.close();
       async.flushMicrotasks();
     });
-  });
-
-  test("a source build has no version to name", () {
-    when(() => updateService.runningVersion).thenReturn(null);
-    final cubit = create(afterUpdate: true);
-    addTearDown(cubit.close);
-
-    expect(cubit.state, _hidden);
   });
 }
 
