@@ -23,6 +23,9 @@ class _PolicyPlugin({
       );
 
   int selectionFailures = 0;
+
+  /// While set, each selection waits for it before failing or applying.
+  Completer<void>? selectionHold;
   void Function()? onPromptWriting;
 
   @override
@@ -51,6 +54,7 @@ class _PolicyPlugin({
     required PluginSessionVariant? variant,
     required String? agent,
   }) async {
+    if (selectionHold case final hold?) await hold.future;
     if (selectionFailures > 0) {
       selectionFailures--;
       throw StateError("selection rejected");
@@ -265,6 +269,40 @@ void main() {
       expect(failed.errorMessage, "Bad state: selection rejected");
       expect(infos.whereType<PluginMessageUser>(), hasLength(1));
     });
+
+    for (final cancel in const ["a user Stop", "a queue cancel"]) {
+      test("a selection rejected after $cancel shows nothing and sends nothing", () async {
+        await connect();
+        final session = await create("session-1");
+        final hold = Completer<void>();
+        plugin
+          ..selectionFailures = 1
+          ..selectionHold = hold;
+
+        await send(session.id, "cancelled before dispatch");
+        await pump();
+        // A Stop waits for the turn to settle, so the selection answers meanwhile.
+        final Future<PluginAbortResult>? stopping;
+        if (cancel == "a user Stop") {
+          stopping = stop(session: session);
+          await pump();
+        } else {
+          stopping = null;
+          expect(await plugin.cancelQueuedPrompt(sessionId: session.id, promptId: "prompt-1"), isTrue);
+        }
+        hold.complete();
+        await stopping;
+        for (var i = 0; i < 20 && plugin.currentWorkState != PluginWorkState.idle; i++) {
+          await pump();
+        }
+
+        final infos = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info);
+        expect(frames(AcpMethods.sessionPrompt), isEmpty);
+        expect(infos.whereType<PluginMessageUser>(), isEmpty);
+        expect(infos.whereType<PluginMessageError>().where((row) => row.kind == PluginErrorKind.failure), isEmpty);
+        expect(events.whereType<BridgeSseSessionError>(), isEmpty);
+      });
+    }
 
     test("empty-session selection failure stays bound and retries on first prompt", () async {
       await connect();

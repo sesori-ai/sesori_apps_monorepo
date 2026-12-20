@@ -1269,6 +1269,38 @@ void main() {
       );
     });
 
+    for (final ending in const ["a rejected prompt", "a transport exit"]) {
+      test("a user stop whose prompt then ends in $ending shows the stopped row, no failure", () async {
+        await connect();
+        final sessionId = await createSession(cwd, "s1");
+        await sendPrompt(sessionId, "long task");
+        final prompt = await waitForFrame("session/prompt");
+        await pump();
+
+        await plugin.abortSession(
+          sessionId: sessionId,
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        if (ending == "a rejected prompt") {
+          fake.emit({
+            "jsonrpc": "2.0",
+            "id": prompt["id"],
+            "error": {"code": -32603, "message": "Internal error"},
+          });
+        } else {
+          await plugin.resetConnectionAfterExit();
+        }
+        for (var i = 0; i < 20 && idleCount() == 0; i++) {
+          await pump();
+        }
+
+        expect(errorRows(emitted).map((row) => row.kind), [PluginErrorKind.stopped]);
+        expect(emitted.whereType<BridgeSseSessionError>(), isEmpty);
+      });
+    }
+
     test("a user stop ends the cancelled turn with one stopped row under what it streamed", () async {
       await connect();
       final sessionId = await createSession(cwd, "s1");

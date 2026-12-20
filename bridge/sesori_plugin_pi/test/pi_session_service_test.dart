@@ -2420,6 +2420,173 @@ void main() {
     expect(failed.errorMessage, "Pi could not run this turn.");
   });
 
+  group("a Pi run that already showed its failure", () {
+    const providerError = <String, Object?>{
+      "role": "assistant",
+      "provider": "openai",
+      "stopReason": "error",
+      "content": <Object?>[],
+      "timestamp": 5,
+      "errorMessage": "Provider overloaded",
+    };
+
+    for (final after in const ["message_end", "agent_end", "auto_retry_start"]) {
+      test("keeps it as the run's one row when Pi exits after $after", () async {
+        final process = FakePiProcess();
+        final fixture = _Fixture(processes: [process]);
+        addTearDown(fixture.dispose);
+        final service = fixture.service();
+        final events = <BridgeSseEvent>[];
+        service.events.listen(events.add);
+
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-provider-error",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "prompt")],
+          userVisibleText: "prompt",
+          variant: null,
+          model: null,
+        );
+        await _answerEntries(process);
+        final prompt = await waitForCommand(process: process, type: "prompt");
+        process.emitResponse(id: prompt.requestId, command: "prompt");
+        process.emit(frame: {"type": "agent_start"});
+        process.emit(frame: {"type": "message_end", "message": providerError});
+        if (after != "message_end") process.emit(frame: {"type": "agent_end", "willRetry": true});
+        if (after == "auto_retry_start") {
+          process.emit(frame: {"type": "auto_retry_start", "attempt": 1, "delayMs": 10});
+        }
+        await pump();
+        process.exit(code: 9);
+        await _waitForEvent<BridgeSseSessionError>(events: events);
+        await _waitForIdle(service: service, sessionId: "session");
+
+        expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded"]);
+      });
+    }
+
+    test("keeps it as the one row when an extension-initiated run exits", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process])..idleTimeout = null;
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      final events = <BridgeSseEvent>[];
+      service.events.listen(events.add);
+
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-before-extension-run",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "start")],
+        userVisibleText: "start",
+        variant: null,
+        model: null,
+      );
+      await _answerEntries(process);
+      final prompt = await waitForCommand(process: process, type: "prompt");
+      process.emit(frame: {"type": "agent_start"});
+      process.emitResponse(id: prompt.requestId, command: "prompt");
+      process.emit(frame: {"type": "agent_settled"});
+      await _waitForIdle(service: service, sessionId: "session");
+      events.clear();
+
+      process.emit(frame: {"type": "agent_start"});
+      process.emit(frame: {"type": "message_end", "message": providerError});
+      await _waitForEvent<BridgeSseMessageUpdated>(events: events);
+      process.exit(code: 9);
+      await _waitForEvent<BridgeSseSessionError>(events: events);
+
+      expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded"]);
+    });
+  });
+
+  group("one Pi run with two echoed prompts", () {
+    for (final providerErrorFirst in const [false, true]) {
+      test("ends in one failed row when Pi exits (provider error first: $providerErrorFirst)", () async {
+        final process = FakePiProcess();
+        final fixture = _Fixture(processes: [process]);
+        addTearDown(fixture.dispose);
+        final service = fixture.service();
+        final events = <BridgeSseEvent>[];
+        service.events.listen(events.add);
+
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-run-1",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "first")],
+          userVisibleText: "first",
+          variant: null,
+          model: null,
+        );
+        await _answerEntries(process);
+        final first = await waitForCommand(process: process, type: "prompt");
+        process.emit(frame: {"type": "agent_start"});
+        process.emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "user",
+              "content": [
+                {"type": "text", "text": "first"},
+              ],
+              "timestamp": 1,
+            },
+          },
+        );
+        process.emitResponse(id: first.requestId, command: "prompt");
+        await service.sendPrompt(
+          sessionId: "session",
+          promptId: "prompt-run-2",
+          directory: "/project",
+          parts: [const PluginPromptPart.text(text: "second")],
+          userVisibleText: "second",
+          variant: null,
+          model: null,
+        );
+        final second = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+        process.emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "user",
+              "content": [
+                {"type": "text", "text": "second"},
+              ],
+              "timestamp": 2,
+            },
+          },
+        );
+        process.emitResponse(id: second.requestId, command: "prompt");
+        if (providerErrorFirst) {
+          process.emit(
+            frame: {
+              "type": "message_end",
+              "message": {
+                "role": "assistant",
+                "provider": "openai",
+                "stopReason": "error",
+                "content": <Object?>[],
+                "timestamp": 3,
+                "errorMessage": "Provider overloaded",
+              },
+            },
+          );
+        }
+        await pump();
+        process.exit(code: 9);
+        await _waitForEventCount<BridgeSseSessionError>(events: events, count: 2);
+        await _waitForIdle(service: service, sessionId: "session");
+
+        expect(
+          _failedRows(events).map((row) => row.errorMessage),
+          [if (providerErrorFirst) "Provider overloaded" else "Pi could not run this turn."],
+        );
+      });
+    }
+  });
+
   test("command exit before response or dialog fails acceptance", () async {
     final process = FakePiProcess();
     final fixture = _Fixture(processes: [process]);

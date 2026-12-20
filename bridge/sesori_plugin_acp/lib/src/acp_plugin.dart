@@ -2226,6 +2226,12 @@ abstract class AcpPlugin({
       );
       _pendingSelections.remove(sessionId);
     } on Object catch (error, stack) {
+      // A turn stopped or cancelled meanwhile was never sent: it ends silently.
+      if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
+        Log.d("[$id] queued turn on $sessionId cancelled during selection: $error");
+        _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
+        return;
+      }
       // Fail closed: a prompt must not silently run on a model or mode the
       // user did not pick.
       Log.w("[$id] applyTurnSelection for $sessionId failed; dropping turn", error, stack);
@@ -2306,13 +2312,23 @@ abstract class AcpPlugin({
       );
     } on Object catch (error, stack) {
       _dropPromptWriteEvents(sessionId: sessionId);
+      // Only an agent error response ends the agent's turn; a local timeout
+      // leaves the agent possibly still waiting on the user.
+      if (error is AcpRpcException) _retireInputOfEndedTurn(sessionId: sessionId);
+      // A stopped turn the agent then failed or lost instead of answering
+      // `cancelled` ends as the stop, not as a failure.
+      if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
+        Log.d("[$id] stopped session/prompt for $sessionId ended without a cancelled response: $error");
+        if (state.userStopGeneration == expectedGeneration) {
+          eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
+        }
+        _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
+        return;
+      }
       // The phone's send already returned success, so a dispatch or later
       // backend failure must remain observable rather than silently dropping
       // the accepted prompt.
       Log.w("[$id] accepted session/prompt for $sessionId failed", error, stack);
-      // Only an agent error response ends the agent's turn; a local timeout
-      // leaves the agent possibly still waiting on the user.
-      if (error is AcpRpcException) _retireInputOfEndedTurn(sessionId: sessionId);
       // An agent can explain the failure in the turn itself before failing the
       // prompt (Hermes does); that halt notice is the turn's one notice.
       if (!eventMapper.showedHaltNotice(sessionId: sessionId)) {
