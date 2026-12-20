@@ -214,6 +214,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopUpdatesRestartLockedQuitting => 'Sesori is already quitting.';
 
   @override
+  String get desktopUpdatesRestartLockedRestarting => 'Already restarting. Sesori reopens on its own.';
+
+  @override
+  String desktopUpdatesRestartStopping(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Stopping $count agents…',
+      one: 'Stopping 1 agent…',
+      zero: 'Restarting…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String desktopUpdatesRestartStoppingDescription(int count, String version) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'They continue after the restart. Then Sesori installs $version and reopens.',
+      one: 'It continues after the restart. Then Sesori installs $version and reopens.',
+      zero: 'Sesori closes and reopens with version $version.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String desktopUpdatedStartingBridge(String version) {
+    return 'Updated to Sesori $version · Starting the bridge…';
+  }
+
+  @override
+  String desktopUpdated(String version) {
+    return 'Updated to Sesori $version';
+  }
+
+  @override
   String get desktopSettingsConnectedBridge => 'Connected bridge';
 
   @override
@@ -615,6 +652,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bridgeDisconnectedTitle => 'Bridge disconnected';
 
   @override
+  String connectionRestartingTitle(String computerName) {
+    return '$computerName is restarting to update';
+  }
+
+  @override
+  String get connectionRestartSlowTitle => 'This is taking longer than usual';
+
+  @override
+  String connectionRestartSlowDesktop(String computerName) {
+    return 'If Sesori Desktop doesn\'t come back, open it on $computerName.';
+  }
+
+  @override
+  String connectionRestartSlowBridge(String computerName) {
+    return 'If the bridge doesn\'t come back, check it on $computerName.';
+  }
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -649,7 +704,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartScheduled => 'Restarts after 15 quiet minutes';
 
   @override
-  String get settingsDesktopRestartRestarting => 'Restarting Sesori Desktop…';
+  String settingsDesktopRestartStopping(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Stopping $count agents…',
+      one: 'Stopping 1 agent…',
+      zero: 'Restarting Sesori Desktop…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsDesktopRestartInstalling(String version) {
+    return 'Installing $version and restarting…';
+  }
+
+  @override
+  String get settingsDesktopRestartReconnecting => 'Reconnecting…';
+
+  @override
+  String settingsDesktopRestartUpdated(String version) {
+    return 'Updated to $version';
+  }
 
   @override
   String get settingsDesktopRestartCancel => 'Cancel';

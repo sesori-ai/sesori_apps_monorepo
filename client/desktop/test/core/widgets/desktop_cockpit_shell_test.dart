@@ -34,6 +34,7 @@ void main() {
   late _MockComputerSwitcherCubit computerSwitcher;
   late _MockAuthGateCubit authGate;
   late _MockLocalBridgeStartupCubit startup;
+  late _MockDesktopUpdatedNoticeCubit updatedNotice;
   late SessionLaunchRepository launches;
   late _MockWindowHost windowHost;
   late DesktopPageCommands pageCommands;
@@ -58,6 +59,12 @@ void main() {
     whenListen(authGate, const Stream<AuthGateState>.empty(), initialState: const AuthGateState.signedIn(user: null));
     startup = _MockLocalBridgeStartupCubit();
     whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
+    updatedNotice = _MockDesktopUpdatedNoticeCubit();
+    whenListen(
+      updatedNotice,
+      const Stream<DesktopUpdatedNoticeState>.empty(),
+      initialState: const DesktopUpdatedNoticeState.hidden(),
+    );
     overlay = _MockConnectionOverlayCubit();
     contentTaps = 0;
     whenListen(
@@ -127,6 +134,7 @@ void main() {
         BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
         BlocProvider<AuthGateCubit>.value(value: authGate),
         BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
+        BlocProvider<DesktopUpdatedNoticeCubit>.value(value: updatedNotice),
       ],
       child: MaterialApp(
         theme: buildPregoThemeData(brightness: Brightness.light),
@@ -746,6 +754,106 @@ void main() {
       expect(find.text(reason), findsOneWidget);
       verifyNever(bridgeControlCubit.restartToUpdate);
       await tester.pumpAndSettle(const Duration(seconds: 2));
+    });
+
+    BridgeControlState restarting({required int agents}) => _state(
+      processState: const BridgeProcessRunning(pid: 42),
+      activity: BridgeControlActivity.restartingToUpdate,
+      updateState: const DesktopUpdateReady(version: "2.0.1", internalBuildNumber: null),
+      activeSessionCount: agents,
+    );
+
+    for (final (agents, label) in [(2, "Stopping 2 agents…"), (1, "Stopping 1 agent…"), (0, "Restarting…")]) {
+      testWidgets("after the click it spins and reads $label, and the page keeps clear of it", (tester) async {
+        await tester.pumpWidget(
+          app(
+            state: restarting(agents: agents),
+            child: shell(child: toolbarPage),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.descendant(of: restartButton, matching: find.text(label)), findsOneWidget);
+        expect(find.descendant(of: restartButton, matching: find.byType(PregoActivityIndicator)), findsOneWidget);
+        expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(restartButton).right));
+      });
+    }
+
+    testWidgets("a second click says it is already restarting", (tester) async {
+      await tester.pumpWidget(app(state: restarting(agents: 2)));
+      await tester.pump();
+      const answer = "Already restarting. Sesori reopens on its own.";
+      expect(find.text(answer), findsNothing);
+
+      await tester.tap(restartButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(answer), findsOneWidget);
+      // On screen, not just in the tree: the tooltip has faded in.
+      final fade = tester.widget<FadeTransition>(
+        find.ancestor(of: find.text(answer), matching: find.byType(FadeTransition)).first,
+      );
+      expect(fade.opacity.value, 1);
+      verifyNever(bridgeControlCubit.restartToUpdate);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    });
+
+    testWidgets("with reduced motion its spinner stands still", (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: app(state: restarting(agents: 2)),
+        ),
+      );
+      await tester.pump();
+
+      final spinners = tester.widgetList<PregoSteppedActivityIndicator>(
+        find.descendant(of: restartButton, matching: find.byType(PregoSteppedActivityIndicator)),
+      );
+      expect(spinners, isNotEmpty);
+      expect(spinners.every((spinner) => !spinner.animating), isTrue);
+    });
+  });
+
+  group("after an update", () {
+    Future<void> pumpNotice(WidgetTester tester, DesktopUpdatedNoticeState state) async {
+      whenListen(updatedNotice, const Stream<DesktopUpdatedNoticeState>.empty(), initialState: state);
+      await tester.pumpWidget(app(state: _state(processState: const BridgeProcessStarting())));
+      await tester.pump();
+    }
+
+    const version = DesktopUpdateVersion(version: "2.0.1", internalBuildNumber: null);
+
+    testWidgets("the pill says so while the bridge starts", (tester) async {
+      await pumpNotice(tester, const DesktopUpdatedNoticeState.startingBridge(version: version));
+
+      expect(find.text("Updated to Sesori 2.0.1 · Starting the bridge…"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key("desktop-connection-pill")),
+          matching: find.byType(PregoActivityIndicator),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("then names the version alone", (tester) async {
+      await pumpNotice(tester, const DesktopUpdatedNoticeState.updated(version: version));
+
+      expect(find.text("Updated to Sesori 2.0.1"), findsOneWidget);
+    });
+
+    testWidgets("a connection problem still takes the pill", (tester) async {
+      whenListen(
+        overlay,
+        const Stream<ConnectionOverlayState>.empty(),
+        initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
+      );
+      await pumpNotice(tester, const DesktopUpdatedNoticeState.startingBridge(version: version));
+
+      expect(find.text("Reconnect"), findsOneWidget);
+      expect(find.text("Updated to Sesori 2.0.1 · Starting the bridge…"), findsNothing);
     });
   });
 
@@ -1384,6 +1492,7 @@ BridgeControlState _state({
   ControlRelayConnectionState relay = ControlRelayConnectionState.disconnected,
   BridgeControlActivity activity = BridgeControlActivity.idle,
   DesktopUpdateState updateState = const DesktopUpdateManagedBySystem(),
+  int activeSessionCount = 0,
 }) => BridgeControlState(
   trayAvailability: SystemTrayAvailability.available,
   activity: activity,
@@ -1399,7 +1508,7 @@ BridgeControlState _state({
     bridgeId: null,
     relay: relay,
     unhealthyPlugins: [],
-    activeSessionCount: 0,
+    activeSessionCount: activeSessionCount,
   ),
   updateState: updateState,
 );
@@ -1432,6 +1541,10 @@ void _noOp() {}
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
+
+class _MockDesktopUpdatedNoticeCubit()
+    extends MockCubit<DesktopUpdatedNoticeState>
+    implements DesktopUpdatedNoticeCubit;
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
   @override

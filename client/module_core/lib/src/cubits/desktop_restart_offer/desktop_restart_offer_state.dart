@@ -26,9 +26,30 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
     required bool busy,
   }) = DesktopRestartOfferScheduled;
 
-  /// The bridge accepted a restart now. It holds until the connection
-  /// changes, which a restart brings.
-  const factory restarting({required DesktopUpdateVersion update}) = DesktopRestartOfferRestarting;
+  /// The bridge accepted a restart now from here, and Desktop is at [stage] of
+  /// it.
+  const factory restarting({
+    required DesktopUpdateVersion update,
+    required DesktopRestartStage stage,
+  }) = DesktopRestartOfferRestarting;
+
+  /// The restart from here came back on [update]. It shows for a moment, then
+  /// the row goes.
+  const factory updated({required DesktopUpdateVersion update}) = DesktopRestartOfferUpdated;
+}
+
+/// Where a restart from here is, as this app can see it.
+@Freezed()
+sealed class DesktopRestartStage with _$DesktopRestartStage {
+  /// The bridge is still connected while Desktop stops its
+  /// [runningSessionCount] running agents.
+  const factory stopping({required int runningSessionCount}) = DesktopRestartStopping;
+
+  /// The bridge went offline: Desktop installs the update and relaunches.
+  const factory installing() = DesktopRestartInstalling;
+
+  /// The bridge is back, but its new version hasn't reported yet.
+  const factory reconnecting() = DesktopRestartReconnecting;
 }
 
 /// What a restart or cancel request from the UI came to.

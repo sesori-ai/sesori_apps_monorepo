@@ -19,6 +19,11 @@ const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42)
 DesktopRestartOfferState _ready({required int running, required bool busy}) =>
     DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy);
 
+DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
+    DesktopRestartOfferState.restarting(update: _update, stage: stage);
+
+const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0);
+
 DesktopRestartOfferState _scheduled({required bool busy}) =>
     DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: busy);
 
@@ -116,8 +121,8 @@ void main() {
   testWidgets("restarting while the sheet animates out leaves Settings open", (tester) async {
     stubState(_ready(running: 0, busy: false));
     when(() => cubit.restart(timing: DesktopRestartTiming.now)).thenAnswer((_) async {
-      when(() => cubit.state).thenReturn(const DesktopRestartOfferState.restarting(update: _update));
-      states.add(const DesktopRestartOfferState.restarting(update: _update));
+      when(() => cubit.state).thenReturn(_restarting(stage: _stopping));
+      states.add(_restarting(stage: _stopping));
       return DesktopRestartRequestOutcome.accepted;
     });
     await pumpRow(tester, offline: false);
@@ -182,7 +187,7 @@ void main() {
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
 
-    await emit(tester, const DesktopRestartOfferState.restarting(update: _update));
+    await emit(tester, _restarting(stage: _stopping));
 
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
     expect(find.text("Restarting Sesori Desktop…"), findsOneWidget);
@@ -212,5 +217,88 @@ void main() {
     expect(dotScale(tester), 0);
     expect(find.bySemanticsLabel("Settings"), findsOneWidget);
     semantics.dispose();
+  });
+
+  group("a restart from here names each stage", () {
+    const fixture = DesktopUpdateVersion(version: "2.0.1", internalBuildNumber: null);
+
+    Future<void> pumpStage(WidgetTester tester, DesktopRestartOfferState state, {bool reduceMotion = false}) async {
+      stubState(state);
+      await tester.pumpWidget(
+        BlocProvider<DesktopRestartOfferCubit>.value(
+          value: cubit,
+          child: MaterialApp(
+            theme: buildPregoThemeData(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: Scaffold(body: DesktopRestartRow(offer: state, offline: false)),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    for (final (count, label) in [
+      (2, "Stopping 2 agents…"),
+      (1, "Stopping 1 agent…"),
+      (0, "Restarting Sesori Desktop…"),
+    ]) {
+      testWidgets("stopping $count reads $label", (tester) async {
+        await pumpStage(
+          tester,
+          DesktopRestartOfferState.restarting(
+            update: fixture,
+            stage: DesktopRestartStage.stopping(runningSessionCount: count),
+          ),
+        );
+
+        expect(find.text(label), findsOneWidget);
+        expect(row(tester).busy, isTrue);
+      });
+    }
+
+    testWidgets("installing names the version", (tester) async {
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.installing()),
+      );
+
+      expect(find.text("Installing 2.0.1 and restarting…"), findsOneWidget);
+      expect(row(tester).busy, isTrue);
+    });
+
+    testWidgets("reconnecting says so", (tester) async {
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.reconnecting()),
+      );
+
+      expect(find.text("Reconnecting…"), findsOneWidget);
+      expect(row(tester).busy, isTrue);
+    });
+
+    testWidgets("updated settles with a check mark", (tester) async {
+      await pumpStage(tester, const DesktopRestartOfferState.updated(update: fixture));
+
+      expect(find.text("Updated to 2.0.1"), findsOneWidget);
+      expect(row(tester).busy, isFalse);
+      expect(row(tester).icon, TablerRegular.circle_check);
+    });
+
+    testWidgets("with reduced motion the busy row's spinner stands still", (tester) async {
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(update: fixture, stage: DesktopRestartStage.installing()),
+        reduceMotion: true,
+      );
+
+      final spinners = tester.widgetList<PregoSteppedActivityIndicator>(find.byType(PregoSteppedActivityIndicator));
+      expect(spinners, isNotEmpty);
+      expect(spinners.every((spinner) => !spinner.animating), isTrue);
+    });
   });
 }

@@ -95,6 +95,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           create: (_) => ConnectionOverlayCubit(
             getIt<ConnectionService>(),
             getIt<RegisteredBridgesService>(),
+            bridgeRestartTracker: getIt<BridgeRestartTracker>(),
           ),
         ),
         // App-wide so every "how to update" action opens the steps for the
@@ -110,6 +111,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             sseEventTracker: getIt<SseEventTracker>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+            bridgeRestartTracker: getIt<BridgeRestartTracker>(),
           ),
         ),
         BlocProvider<HostUpdateCubit>(
@@ -117,6 +119,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             connectionService: getIt<ConnectionService>(),
             repository: getIt<HostUpdateRepository>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            bridgeRestartTracker: getIt<BridgeRestartTracker>(),
           ),
         ),
         BlocProvider<SseToastCubit>(
@@ -159,6 +162,15 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             );
             return cubit;
           },
+        ),
+        // Created with the app, so it sees the bridge's first start.
+        BlocProvider<DesktopUpdatedNoticeCubit>(
+          lazy: false,
+          create: (_) => DesktopUpdatedNoticeCubit(
+            updateService: getIt(),
+            processService: getIt(),
+            connectionService: getIt(),
+          ),
         ),
         // Created with the app, so the launch it opens with counts as loading.
         BlocProvider<LocalBridgeStartupCubit>(

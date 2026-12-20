@@ -99,7 +99,11 @@ class const BridgeSettingsSection({
     ];
     // Offline, one line above the group says why every row, Harnesses
     // included, is dimmed and disabled, in place of the rows each saying it.
-    final description = offline ? context.loc.settingsBridgeOffline : this.description;
+    // A restart banner already says why, so the line stays out then.
+    final restarting = context.select(
+      (ConnectionOverlayCubit cubit) => cubit.state is ConnectionOverlayBridgeRestarting,
+    );
+    final description = offline && !restarting ? context.loc.settingsBridgeOffline : this.description;
     return SettingsSection(
       title: title,
       child: Column(

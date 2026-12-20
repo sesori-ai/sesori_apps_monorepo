@@ -3,7 +3,7 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult;
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult, DesktopUpdateVersion;
 
 import "../foundation/desktop_automatic_updates.dart";
 import "../foundation/models/desktop_install_kind.dart";
@@ -40,6 +40,9 @@ class DesktopUpdateService._create({
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
 
   DesktopInstallKind get installKind => _updateRepository.installKind;
+
+  /// The version this process runs; null for a source build.
+  DesktopUpdateVersion? get runningVersion => _updateRepository.runningVersion();
 
   ValueStream<DesktopUpdateState> get states => _states.stream;
 
@@ -189,14 +192,41 @@ class DesktopUpdateService._create({
     _checkTimer = Timer.periodic(checkInterval, (_) => unawaited(check()));
   }
 
-  /// Runs the install kind's restart-to-update step before the helper stops.
-  Future<void> prepareRestartToUpdate() => switch (_updateRepository.installKind) {
-    DesktopInstallKind.linuxPackage => _updateRepository.relaunchInstalledPackage(),
-    // Velopack and Sparkle apply after the helper stops, in applyDownloadedUpdate.
-    DesktopInstallKind.macosSparkle ||
-    DesktopInstallKind.velopack ||
-    DesktopInstallKind.development => Future<void>.value(),
-  };
+  /// Records the version this restart leaves from, for [takeUpdatedVersion],
+  /// then runs the install kind's restart-to-update step before the helper
+  /// stops.
+  Future<void> prepareRestartToUpdate() async {
+    if (runningVersion case final version?) {
+      try {
+        await _instanceRepository.writeRestartedFrom(version: version);
+      } on Object catch (error, stackTrace) {
+        // The update matters more than saying so after it.
+        logw("Failed to record the version a restart to update leaves from", error, stackTrace);
+      }
+    }
+    switch (_updateRepository.installKind) {
+      case DesktopInstallKind.linuxPackage:
+        await _updateRepository.relaunchInstalledPackage();
+      // Velopack and Sparkle apply after the helper stops, in applyDownloadedUpdate.
+      case DesktopInstallKind.macosSparkle || DesktopInstallKind.velopack || DesktopInstallKind.development:
+        return;
+    }
+  }
+
+  /// The version this launch updated to, when a restart to update recorded
+  /// another one before it; null on an ordinary launch or after a restart
+  /// that came back on the same version. Answers once: the record goes.
+  Future<DesktopUpdateVersion?> takeUpdatedVersion() async {
+    final restartedFrom = await _instanceRepository.readRestartedFrom();
+    if (restartedFrom == null) return null;
+    try {
+      await _instanceRepository.clearRestartedFrom();
+    } on Object catch (error, stackTrace) {
+      logw("Failed to clear the version a restart to update left from", error, stackTrace);
+    }
+    final running = runningVersion;
+    return running != restartedFrom ? running : null;
+  }
 
   /// Runs after the helper stopped. A Ready Velopack install starts the
   /// updater, which installs the downloaded package silently once this process

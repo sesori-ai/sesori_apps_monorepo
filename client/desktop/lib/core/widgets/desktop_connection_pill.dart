@@ -3,9 +3,14 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
+/// How the pill looks: its line, the glyph before it, and their colour.
+typedef _PillLook = ({String title, Widget leading, Color foreground});
+
 /// Desktop presentation of the shared connection state; owns no reconnect timer.
+/// With the connection fine, it says the window relaunched into an update.
 class const DesktopConnectionPill({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -15,8 +20,17 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
       (LocalBridgeStartupCubit cubit) => cubit.state == LocalBridgeStartupState.starting,
     );
     final state = overlay.state;
+    final loc = context.loc;
     final title = switch (state) {
       ConnectionOverlayHidden() => null,
+      ConnectionOverlayBridgeRestarting(:final computerName, slow: false) => loc.connectionRestartingTitle(
+        computerName,
+      ),
+      // One line, so the slow notice says what to do.
+      ConnectionOverlayBridgeRestarting(:final computerName, :final app, slow: true) => switch (app) {
+        RestartingApp.sesoriDesktop => loc.connectionRestartSlowDesktop(computerName),
+        RestartingApp.bridge => loc.connectionRestartSlowBridge(computerName),
+      },
       // Off is quiet regardless of origin, including the cold-start/default value.
       ConnectionOverlayBridgeOffline() when wanted == BridgeProcessDesiredState.off => null,
       // This computer's bridge is still coming up: a load, not a disconnection.
@@ -37,6 +51,46 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
     });
     final failed = state is ConnectionOverlayConnectionLost;
     final foreground = failed ? colors.textErrorPrimary : colors.textWarningPrimary;
+    final notice = context.watch<DesktopUpdatedNoticeCubit>().state;
+    final _PillLook? look = switch (title) {
+      _ when stopped && state is ConnectionOverlayBridgeOffline => null,
+      final title? => (
+        title: title,
+        leading: switch (state) {
+          ConnectionOverlayBridgeRestarting(slow: false) => const _PillSpinner(),
+          ConnectionOverlayBridgeOffline() => Icon(
+            TablerRegular.broadcast_off,
+            size: PregoIconSize.md,
+            color: foreground,
+          ),
+          ConnectionOverlayBridgeRestarting() ||
+          ConnectionOverlayReconnecting() ||
+          ConnectionOverlayConnectionLost() ||
+          ConnectionOverlayHidden() => Icon(TablerRegular.cloud_off, size: PregoIconSize.md, color: foreground),
+        },
+        foreground: switch (state) {
+          ConnectionOverlayBridgeRestarting(slow: false) => colors.textSecondary,
+          ConnectionOverlayBridgeRestarting() ||
+          ConnectionOverlayBridgeOffline() ||
+          ConnectionOverlayReconnecting() ||
+          ConnectionOverlayConnectionLost() ||
+          ConnectionOverlayHidden() => foreground,
+        },
+      ),
+      null => switch (notice) {
+        DesktopUpdatedNoticeHidden() => null,
+        DesktopUpdatedNoticeStartingBridge(:final version) => (
+          title: loc.desktopUpdatedStartingBridge(_versionLabel(loc: loc, version: version)),
+          leading: const _PillSpinner(),
+          foreground: colors.textSecondary,
+        ),
+        DesktopUpdatedNoticeUpdated(:final version) => (
+          title: loc.desktopUpdated(_versionLabel(loc: loc, version: version)),
+          leading: Icon(TablerRegular.circle_check, size: PregoIconSize.md, color: colors.textSuccessPrimary),
+          foreground: colors.textSecondary,
+        ),
+      },
+    };
     return AnimatedSwitcher(
       duration: prefersReducedMotion(context) ? Duration.zero : pregoPointerEnterDuration,
       reverseDuration: prefersReducedMotion(context) ? Duration.zero : pregoPointerExitDuration,
@@ -64,53 +118,62 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
           ?current,
         ],
       ),
-      child: title == null || (stopped && state is ConnectionOverlayBridgeOffline)
-          ? const SizedBox.shrink()
-          : Semantics(
-              key: ValueKey(state.runtimeType),
-              container: true,
-              liveRegion: true,
-              // A layer floating over the page, so it reads on top of whatever
-              // it crosses, such as a side panel's header buttons. It fades
-              // and moves with the pill.
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  shadows: colors.brightness == .dark ? _liftDark : _liftLight,
-                ),
-                child: Material(
-                  key: const Key("desktop-connection-pill"),
-                  color: colors.bgSecondary,
-                  shape: StadiumBorder(side: BorderSide(color: colors.borderSecondary)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.sm),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          state is ConnectionOverlayBridgeOffline
-                              ? TablerRegular.broadcast_off
-                              : TablerRegular.cloud_off,
-                          size: PregoIconSize.md,
-                          color: foreground,
-                        ),
-                        const SizedBox(width: PregoSpacing.sm),
-                        Flexible(
-                          child: Text(title, style: context.prego.textTheme.textSm.medium.copyWith(color: foreground)),
-                        ),
-                        if (failed) ...[
-                          const SizedBox(width: PregoSpacing.sm),
-                          TextButton(onPressed: overlay.reconnect, child: Text(context.loc.connectionLostReconnect)),
-                        ],
-                      ],
+      child: switch (look) {
+        null => const SizedBox.shrink(),
+        (:final title, :final leading, :final foreground) => Semantics(
+          key: ValueKey(title),
+          container: true,
+          liveRegion: true,
+          // A layer floating over the page, so it reads on top of whatever
+          // it crosses, such as a side panel's header buttons. It fades
+          // and moves with the pill.
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(),
+              shadows: colors.brightness == .dark ? _liftDark : _liftLight,
+            ),
+            child: Material(
+              key: const Key("desktop-connection-pill"),
+              color: colors.bgSecondary,
+              shape: StadiumBorder(side: BorderSide(color: colors.borderSecondary)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.sm),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    leading,
+                    const SizedBox(width: PregoSpacing.sm),
+                    Flexible(
+                      child: Text(title, style: context.prego.textTheme.textSm.medium.copyWith(color: foreground)),
                     ),
-                  ),
+                    if (failed) ...[
+                      const SizedBox(width: PregoSpacing.sm),
+                      TextButton(onPressed: overlay.reconnect, child: Text(context.loc.connectionLostReconnect)),
+                    ],
+                  ],
                 ),
               ),
             ),
+          ),
+        ),
+      },
     );
   }
 }
+
+/// The pill's spinner, at its icon's size.
+class const _PillSpinner() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox.square(dimension: PregoIconSize.md, child: PregoActivityIndicator(color: null));
+}
+
+/// [version] as Settings names it, with the build number on internal builds.
+String _versionLabel({required AppLocalizations loc, required DesktopUpdateVersion version}) =>
+    switch (version.internalBuildNumber) {
+      final int build => loc.desktopUpdatesInternalBuildVersion(version.version, build),
+      null => version.version,
+    };
 
 /// Sized down from the side-chat panel's lift. The theme's own shadows are
 /// clear in dark mode, so dark lifts on black.

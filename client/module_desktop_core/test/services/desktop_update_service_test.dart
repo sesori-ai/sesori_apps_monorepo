@@ -5,12 +5,13 @@ import "dart:typed_data";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult;
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult, DesktopUpdateVersion;
 import "package:test/test.dart";
 
 void main() {
   setUpAll(() {
     registerFallbackValue(DesktopAutomaticUpdates.enabled);
+    registerFallbackValue(const DesktopUpdateVersion(version: "fallback", internalBuildNumber: null));
     registerFallbackValue(_linuxBuild);
     registerFallbackValue(_feed);
     registerFallbackValue(_release);
@@ -41,6 +42,9 @@ void main() {
       () => instanceRepository.writeAutomaticUpdates(preference: any(named: "preference")),
     ).thenAnswer((_) async {});
     when(() => relaunchApi.relaunchInstalledPackage()).thenAnswer((_) async {});
+    when(() => instanceRepository.writeRestartedFrom(version: any(named: "version"))).thenAnswer((_) async {});
+    when(() => instanceRepository.readRestartedFrom()).thenAnswer((_) async => null);
+    when(() => instanceRepository.clearRestartedFrom()).thenAnswer((_) async {});
     feedApi = _MockDesktopUpdateFeedApi();
     feedValidator = _MockDesktopUpdateFeedValidator();
     velopackApi = _MockVelopackUpdateApi();
@@ -573,6 +577,24 @@ void main() {
       verify(() => relaunchApi.relaunchInstalledPackage()).called(1);
     });
 
+    test("every install kind records the version it restarts from", () async {
+      for (final os in [DesktopBundleOs.linux, DesktopBundleOs.macos, DesktopBundleOs.windows]) {
+        bundleSource = _FakeInstalledDesktopBundleSource(
+          compiledIdentity: _linuxBuild.copyWith(os: os),
+          isAppImage: false,
+          channel: DesktopReleaseChannel.stable,
+        );
+        final updates = service();
+        addTearDown(updates.dispose);
+        await updates.prepareRestartToUpdate();
+      }
+      verify(
+        () => instanceRepository.writeRestartedFrom(
+          version: const DesktopUpdateVersion(version: "1.8.4", internalBuildNumber: null),
+        ),
+      ).called(3);
+    });
+
     test("other install kinds do nothing before the helper stops", () async {
       bundleSource = _FakeInstalledDesktopBundleSource(
         compiledIdentity: _linuxBuild.copyWith(os: DesktopBundleOs.macos),
@@ -583,6 +605,41 @@ void main() {
       addTearDown(updates.dispose);
       await updates.prepareRestartToUpdate();
       verifyNever(() => relaunchApi.relaunchInstalledPackage());
+    });
+  });
+
+  group("takeUpdatedVersion", () {
+    test("a launch on another version than the restart left from names it, once", () async {
+      when(
+        () => instanceRepository.readRestartedFrom(),
+      ).thenAnswer((_) async => const DesktopUpdateVersion(version: "1.8.3", internalBuildNumber: null));
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      expect(
+        await updates.takeUpdatedVersion(),
+        const DesktopUpdateVersion(version: "1.8.4", internalBuildNumber: null),
+      );
+      verify(() => instanceRepository.clearRestartedFrom()).called(1);
+    });
+
+    test("a failed update relaunches on the same version and says nothing", () async {
+      when(
+        () => instanceRepository.readRestartedFrom(),
+      ).thenAnswer((_) async => const DesktopUpdateVersion(version: "1.8.4", internalBuildNumber: null));
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      expect(await updates.takeUpdatedVersion(), isNull);
+      verify(() => instanceRepository.clearRestartedFrom()).called(1);
+    });
+
+    test("an ordinary launch says nothing", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      expect(await updates.takeUpdatedVersion(), isNull);
+      verifyNever(() => instanceRepository.clearRestartedFrom());
     });
   });
 }

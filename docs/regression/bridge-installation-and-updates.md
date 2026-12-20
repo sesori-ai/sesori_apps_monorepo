@@ -135,8 +135,20 @@ client's update steps shown wherever a feature needs a newer bridge.
     reconnecting or offline, and clears when the client changes computer or disconnects.
   - Tapping the row opens a sheet that shows how many sessions are running now, with
     **Restart now**, **Restart when idle** and **Cancel**.
-    - **Restart now** asks Desktop to restart at once. The row shows "Restarting Sesori
-      Desktop…" until the connection changes.
+    - **Restart now** asks Desktop to restart at once. The row's subtitle then names each
+      stage: "Stopping 2 agents…" while the bridge is still connected (live count;
+      "Restarting Sesori Desktop…" with none running), "Installing <version> and
+      restarting…" while it is offline, "Reconnecting…" once it is back until the offer
+      reloads, then "Updated to <version>" with a check mark for 10 seconds before the row
+      goes. A Desktop that comes back still offering the same update shows it as ready
+      again.
+    - While that restart keeps the bridge offline, and while the app reconnects to it, the
+      connection banner says "<computer> is restarting to update" (loading) instead of
+      "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
+      change these settings." mid-restart. It clears once the computer is back. After 60 seconds
+      without the new version it turns into a warning, "This is taking longer than usual",
+      with "If Sesori Desktop doesn't come back, open it on <computer>." Other disconnects,
+      and restarts another client asked for, still show "Bridge disconnected".
     - **Restart when idle** waits until no session has run on that computer for a
       continuous 15 minutes. A running session, or one with a background command still
       running, resets the clock, and the clock starts
@@ -220,6 +232,10 @@ client's update steps shown wherever a feature needs a newer bridge.
       any more. Restart it on that computer."; any other failure shows "Couldn't
       restart the bridge. Try again."
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
+- A restart a client asked a systemd-run command-line bridge for (**Restart now** in its
+  updates sheet) gets the same banner while the bridge is offline, and after 60 seconds the
+  warning "If the bridge doesn't come back, check it on <computer>." The banner clears once
+  the bridge connects again. Its row shows no stages.
 
 ## Regression Levels
 

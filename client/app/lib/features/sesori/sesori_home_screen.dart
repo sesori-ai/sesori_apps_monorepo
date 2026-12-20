@@ -130,7 +130,8 @@ class const SesoriHomeView({
         ConnectionOverlayHidden(:final connected) => connected,
         ConnectionOverlayReconnecting() ||
         ConnectionOverlayConnectionLost() ||
-        ConnectionOverlayBridgeOffline() => false,
+        ConnectionOverlayBridgeOffline() ||
+        ConnectionOverlayBridgeRestarting() => false,
       },
     );
     // The connect screen stays a moment once the computer connects, to say so.

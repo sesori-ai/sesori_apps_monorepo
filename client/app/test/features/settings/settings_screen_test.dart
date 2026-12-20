@@ -70,13 +70,14 @@ Widget _app({
   ChatInputModeCubit? chatInputMode,
   DesktopRestartOfferState desktopRestart = const DesktopRestartOfferState.hidden(),
   HostUpdateState hostUpdate = const HostUpdateState.hidden(),
+  ConnectionOverlayState overlay = const ConnectionOverlayState.hidden(connected: true),
 }) {
   final router = GoRouter(
     routes: [
       GoRoute(
         path: "/",
         builder: (context, state) => BlocProvider<ConnectionOverlayCubit>.value(
-          value: StubConnectionOverlayCubit(),
+          value: StubConnectionOverlayCubit(initialState: overlay),
           child: const SettingsScreen(),
         ),
       ),
@@ -877,6 +878,29 @@ void main() {
 
     expect(loads, 3);
     expect(tester.widget<PregoSwitch>(find.byKey(const Key("yolo_switch"))).value, isTrue);
+  });
+
+  testWidgets("a restart banner replaces the offline line above the dimmed rows", (tester) async {
+    _useTallSurface(tester);
+    connectionStatuses.add(const ConnectionStatus.disconnected());
+
+    await tester.pumpWidget(
+      _app(
+        appearance: appearance,
+        overlay: const ConnectionOverlayState.bridgeRestarting(
+          computerName: "Studio Mac",
+          app: RestartingApp.sesoriDesktop,
+          slow: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Connect to a bridge to change these settings."), findsNothing);
+    expect(
+      tester.widget<Opacity>(find.ancestor(of: find.text("YOLO mode"), matching: find.byType(Opacity)).first).opacity,
+      lessThan(1),
+    );
   });
 
   testWidgets("shows a stable offline setting before a bridge connects", (tester) async {

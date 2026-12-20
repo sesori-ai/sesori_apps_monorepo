@@ -20,7 +20,7 @@ class const SettingsGearButton({
   Widget build(BuildContext context) {
     final updateReady = switch (context.watch<DesktopRestartOfferCubit>().state) {
       DesktopRestartOfferReady() || DesktopRestartOfferScheduled() => true,
-      DesktopRestartOfferRestarting() || DesktopRestartOfferHidden() => false,
+      DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => false,
     };
     final loc = context.loc;
     return Stack(

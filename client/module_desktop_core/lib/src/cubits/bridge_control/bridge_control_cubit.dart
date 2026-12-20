@@ -236,7 +236,7 @@ class BridgeControlCubit._create({
           BridgeControlActivity.signingOut ||
           BridgeControlActivity.configuringLaunchAtLogin:
         _quitAfterActivity = true;
-      case BridgeControlActivity.quitting:
+      case BridgeControlActivity.quitting || BridgeControlActivity.restartingToUpdate:
         return;
     }
   }
@@ -428,7 +428,10 @@ class BridgeControlCubit._create({
     if (_controlsLocked) {
       return;
     }
-    _activity = BridgeControlActivity.quitting;
+    _activity = switch (intent) {
+      DesktopExitIntent.quit => BridgeControlActivity.quitting,
+      DesktopExitIntent.restartToUpdate => BridgeControlActivity.restartingToUpdate,
+    };
     _rebuildMenu();
     _instanceService.cancelPendingBridgeRestore();
     // Stopping the helper must not rewrite the user's persisted On/Off

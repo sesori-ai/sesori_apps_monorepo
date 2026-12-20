@@ -11,6 +11,8 @@ import "../../foundation/platform/active_bridge_locality.dart";
 import "../../logging/logging.dart";
 import "../../repositories/host_update_repository.dart";
 import "../../repositories/models/host_update_result.dart";
+import "../../services/bridge_restart_tracker.dart";
+import "../../services/models/bridge_restart.dart";
 import "host_update_state.dart";
 
 /// What a check request from the UI came to.
@@ -27,10 +29,14 @@ enum HostUpdateCheckOutcome() {
 /// `hostUpdate.changed` events, so a check request never moves it. The last
 /// status stays while the connection drops and comes back for the same
 /// computer, and goes on a switch to another computer or a disconnect.
+///
+/// A restart from here is marked started in [BridgeRestartTracker], so the
+/// connection banner reads the drop as a restart.
 class HostUpdateCubit({
   required final ConnectionService _connectionService,
   required final HostUpdateRepository _repository,
   required final ActiveBridgeLocality _activeBridgeLocality,
+  required final BridgeRestartTracker _bridgeRestartTracker,
 }) extends Cubit<HostUpdateState> {
   late final StreamSubscription<ConnectionStatus> _statuses;
   late final StreamSubscription<SseEvent> _events;
@@ -90,7 +96,18 @@ class HostUpdateCubit({
 
   /// Asks a systemd-run bridge to restart into its installed update. The
   /// connection drops as it exits and comes back on the new version.
-  Future<HostRestartResult> restart() => _repository.requestRestart();
+  Future<HostRestartResult> restart() async {
+    final bridgeId = _connectionService.currentStatus.targetBridgeId;
+    final result = await _repository.requestRestart();
+    switch (result) {
+      case HostRestartResult.accepted:
+        if (bridgeId == null) break;
+        _bridgeRestartTracker.markStarted(bridgeId: bridgeId, app: RestartingApp.bridge);
+      case HostRestartResult.unavailable || HostRestartResult.failed:
+        break;
+    }
+    return result;
+  }
 
   void _onStatus(ConnectionStatus status) {
     if (isClosed) return;

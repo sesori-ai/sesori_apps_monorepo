@@ -2,6 +2,7 @@ import "dart:io";
 
 import "package:path/path.dart" as path;
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateVersion;
 import "package:test/test.dart";
 
 void main() {
@@ -101,6 +102,17 @@ void main() {
     file.writeAsStringSync("not-a-preference");
 
     expect(await storage.readAttentionPreference(), DesktopAttentionPreference.enabled);
+  });
+
+  test("the version a restart to update left from persists until cleared", () async {
+    const version = DesktopUpdateVersion(version: "2.0.0", internalBuildNumber: 7);
+    expect(await storage.readRestartedFrom(), isNull);
+
+    await storage.writeRestartedFrom(version: version);
+    expect(await storage.readRestartedFrom(), version);
+
+    await storage.clearRestartedFrom();
+    expect(await storage.readRestartedFrom(), isNull);
   });
 
   test("automatic updates default to enabled and persist when turned off", () async {

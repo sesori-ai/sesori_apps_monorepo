@@ -13,6 +13,9 @@ enum BridgeControlActivity({required final bool locksCommands}) {
   signingOut(locksCommands: true),
   configuringLaunchAtLogin(locksCommands: true),
   quitting(locksCommands: true),
+
+  /// Quitting so the installed update starts in its place.
+  restartingToUpdate(locksCommands: true),
 }
 
 /// Current tray, launch-at-login, and window presentation state for bridge

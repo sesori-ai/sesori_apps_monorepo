@@ -95,7 +95,11 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
       DesktopUpdateIdle() || DesktopUpdateManagedBySystem() || DesktopUpdateUnavailable() => null,
     };
     if (ready != null) _shownReady = ready;
-    final restartWidth = _RestartToUpdateButton.width(context: context);
+    final restartLabel = _RestartToUpdateButton.label(
+      context: context,
+      restart: context.select((BridgeControlCubit cubit) => _restartActivity(state: cubit.state)),
+    );
+    final restartWidth = _RestartToUpdateButton.width(context: context, label: restartLabel);
     // A new name (one arriving, a rename, a switch) slides; a width the window's
     // cap or the text scale changes follows at once, so a live resize never
     // trails the window's edge.
@@ -115,18 +119,25 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
         tween: Tween(end: ready == null ? 0 : 1),
         duration: context.isReducedMotion ? Duration.zero : DesktopTitleLineScope.resize,
         curve: Curves.easeOut,
-        builder: (context, shown, _) => _TitleLineExtent(
-          computer: computer,
-          nameWidth: nameWidth,
-          restart: switch (_shownReady) {
-            final DesktopUpdateReady ready when shown > 0 => (
-              ready: ready,
-              width: restartWidth,
-              extent: (restartWidth + DesktopTitleLineInset._gap) * shown,
-            ),
-            _ => null,
-          },
-          child: widget.child,
+        // A new label after the click resizes the button and the clearance
+        // together, as a new name does.
+        builder: (context, shown, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: restartWidth),
+          duration: context.isReducedMotion ? Duration.zero : DesktopTitleLineScope.resize,
+          curve: Curves.easeOut,
+          builder: (context, restartWidth, _) => _TitleLineExtent(
+            computer: computer,
+            nameWidth: nameWidth,
+            restart: switch (_shownReady) {
+              final DesktopUpdateReady ready when shown > 0 => (
+                ready: ready,
+                width: restartWidth,
+                extent: (restartWidth + DesktopTitleLineInset._gap) * shown,
+              ),
+              _ => null,
+            },
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -413,25 +424,50 @@ class const _ComputerButton({
 /// still gets it. It exits as Settings' row does, through [BridgeControlCubit],
 /// which keeps mid-turn agents' continuations and paused agents paused. While
 /// another action locks the controls, a tap shows why instead of restarting.
+/// What the restart button shows: offered, or after the click while Sesori
+/// stops [agents] running agents.
+typedef _RestartActivity = ({bool restarting, int agents});
+
+_RestartActivity _restartActivity({required BridgeControlState state}) => (
+  restarting: switch (state.activity) {
+    BridgeControlActivity.restartingToUpdate => true,
+    BridgeControlActivity.idle ||
+    BridgeControlActivity.toggling ||
+    BridgeControlActivity.signingOut ||
+    BridgeControlActivity.configuringLaunchAtLogin ||
+    BridgeControlActivity.quitting => false,
+  },
+  agents: state.controlStatus.activeSessionCount,
+);
+
 class const _RestartToUpdateButton({required final DesktopUpdateReady ready}) extends StatefulWidget {
   static const double _iconSize = 16;
 
-  static TextStyle _labelStyle({required BuildContext context, required bool locked}) {
+  static TextStyle _labelStyle({required BuildContext context, required bool locked, required bool restarting}) {
     final colors = context.prego.colors;
     return context.prego.textTheme.textSm.medium.copyWith(
-      color: locked ? colors.textDisabled : colors.textBrandSecondary,
+      color: restarting
+          ? colors.textTertiary
+          : locked
+          ? colors.textDisabled
+          : colors.textBrandSecondary,
     );
   }
 
-  /// How wide the button is drawn, measured before layout for the pages'
-  /// clearance, as [_ComputerButton.nameWidth] is.
-  static double width({required BuildContext context}) {
+  /// "Restart to update", or after the click what Sesori is doing.
+  static String label({required BuildContext context, required _RestartActivity restart}) => restart.restarting
+      ? context.loc.desktopUpdatesRestartStopping(restart.agents)
+      : context.loc.desktopUpdatesRestart;
+
+  /// How wide the button is drawn with [label], measured before layout for
+  /// the pages' clearance, as [_ComputerButton.nameWidth] is.
+  static double width({required BuildContext context, required String label}) {
     final painter = TextPainter(
       text: TextSpan(
-        text: context.loc.desktopUpdatesRestart,
+        text: label,
         style: resolveTextStyle(
           context: context,
-          style: _labelStyle(context: context, locked: false),
+          style: _labelStyle(context: context, locked: false, restarting: false),
         ),
       ),
       textDirection: Directionality.of(context),
@@ -458,14 +494,20 @@ class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final activity = context.select((BridgeControlCubit cubit) => cubit.state.activity);
+    final restart = context.select((BridgeControlCubit cubit) => _restartActivity(state: cubit.state));
     final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
+    final label = _RestartToUpdateButton.label(context: context, restart: restart);
     final ready = widget.ready;
     final String version = switch (ready.internalBuildNumber) {
       final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
       null => ready.version,
     };
     final message = lockedReason ?? loc.desktopUpdatesRestartDescription(version);
-    final style = _RestartToUpdateButton._labelStyle(context: context, locked: lockedReason != null);
+    final style = _RestartToUpdateButton._labelStyle(
+      context: context,
+      locked: lockedReason != null,
+      restarting: restart.restarting,
+    );
     void onTap() => lockedReason == null
         ? unawaited(context.read<BridgeControlCubit>().restartToUpdate())
         : _tooltip.currentState?.ensureTooltipVisible();
@@ -476,7 +518,7 @@ class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
         excludeFromSemantics: true,
         child: Semantics(
           button: true,
-          label: loc.desktopUpdatesRestart,
+          label: label,
           hint: message,
           onTap: onTap,
           excludeSemantics: true,
@@ -494,10 +536,16 @@ class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: _ComputerButton._nameGap,
                 children: [
-                  Icon(TablerLight.rotate_clockwise, size: _RestartToUpdateButton._iconSize, color: style.color),
+                  if (restart.restarting)
+                    const SizedBox.square(
+                      dimension: _RestartToUpdateButton._iconSize,
+                      child: PregoActivityIndicator(color: null),
+                    )
+                  else
+                    Icon(TablerLight.rotate_clockwise, size: _RestartToUpdateButton._iconSize, color: style.color),
                   Flexible(
                     child: Text(
-                      loc.desktopUpdatesRestart,
+                      label,
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.ellipsis,

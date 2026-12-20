@@ -4,7 +4,7 @@ import "dart:io";
 import "package:injectable/injectable.dart";
 import "package:path/path.dart" as path;
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateVersion, jsonDecodeMap;
 
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/desktop_attention_preference.dart";
@@ -28,6 +28,7 @@ class DesktopInstanceStorage._create({
   static const String _attentionPreferenceFileName = "attention-notifications";
   static const String _automaticUpdatesFileName = "automatic-updates";
   static const String _textSizeFileName = "text-size";
+  static const String _restartedFromFileName = "restarted-from";
 
   Future<BridgeProcessDesiredState?> readBridgeDesiredState() async {
     final File file = await _desiredStateFile();
@@ -162,6 +163,35 @@ class DesktopInstanceStorage._create({
     final file = await _fileNamed(fileName: "side-panel-layout");
     await file.parent.create(recursive: true);
     await file.writeAsString(jsonEncode(layout.toJson()), flush: true);
+  }
+
+  /// The version a restart to update left from, or null when none is
+  /// recorded or it can't be read.
+  Future<DesktopUpdateVersion?> readRestartedFrom() async {
+    try {
+      final file = await _fileNamed(fileName: _restartedFromFileName);
+      return DesktopUpdateVersion.fromJson(jsonDecodeMap(await file.readAsString()));
+    } on PathNotFoundException {
+      return null;
+    } on Object catch (error, stackTrace) {
+      logw("Failed to read the version a restart to update left from", error, stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> writeRestartedFrom({required DesktopUpdateVersion version}) async {
+    final file = await _fileNamed(fileName: _restartedFromFileName);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode(version.toJson()), flush: true);
+  }
+
+  Future<void> clearRestartedFrom() async {
+    final file = await _fileNamed(fileName: _restartedFromFileName);
+    try {
+      await file.delete();
+    } on PathNotFoundException {
+      // Nothing recorded.
+    }
   }
 
   Future<File> _desiredStateFile() => _fileNamed(fileName: _desiredStateFileName);

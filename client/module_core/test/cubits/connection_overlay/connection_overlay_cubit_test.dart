@@ -8,6 +8,8 @@ import "package:sesori_dart_core/src/capabilities/server_connection/models/conne
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overlay_cubit.dart";
 import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overlay_state.dart";
+import "package:sesori_dart_core/src/services/bridge_restart_tracker.dart";
+import "package:sesori_dart_core/src/services/models/bridge_restart.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -18,6 +20,7 @@ void main() {
     late MockRegisteredBridgesService mockRegisteredBridgesService;
     late BehaviorSubject<ConnectionStatus> statusStream;
     late BehaviorSubject<bool> registeredStream;
+    late BridgeRestartTracker restartService;
 
     const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
     const health = HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false);
@@ -35,11 +38,13 @@ void main() {
       when(() => mockConnectionService.status).thenAnswer((_) => statusStream.stream);
       when(() => mockConnectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
       when(() => mockRegisteredBridgesService.isRegistered).thenAnswer((_) => registeredStream.stream);
+      restartService = BridgeRestartTracker(mockConnectionService);
     });
 
     tearDown(() async {
       await statusStream.close();
       await registeredStream.close();
+      await restartService.dispose();
     });
 
     ConnectionOverlayCubit buildCubit({
@@ -47,6 +52,7 @@ void main() {
     }) => ConnectionOverlayCubit(
       mockConnectionService,
       mockRegisteredBridgesService,
+      bridgeRestartTracker: restartService,
       reconnectingGrace: reconnectingGrace,
     );
 
@@ -335,11 +341,115 @@ void main() {
     blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
       "closing the cubit cancels its stream subscriptions",
       build: buildCubit,
-      act: (cubit) => cubit.close(),
+      act: (cubit) async {
+        await cubit.close();
+        // The restart tracker follows the status on its own.
+        await restartService.dispose();
+      },
       verify: (_) {
         expect(statusStream.hasListener, isFalse);
         expect(registeredStream.hasListener, isFalse);
       },
     );
+
+    group("a restart this app asked for", () {
+      const studioConfig = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "t", bridgeId: "studio");
+      const studioOffline = ConnectionStatus.bridgeOffline(config: studioConfig);
+      const studioConnected = ConnectionStatus.connected(config: studioConfig, health: health);
+      const studioReconnecting = ConnectionStatus.reconnecting(config: studioConfig);
+
+      setUp(() {
+        registeredStream.add(true);
+        mockRegisteredBridgesService.emitBridges(
+          bridges: [testBridgeSummary(id: "studio", name: "Studio Mac")],
+        );
+      });
+
+      test("reads as the computer restarting, then as slow, instead of a disconnect", () {
+        fakeAsync((async) {
+          final cubit = buildCubit();
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          restartService.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          async.flushMicrotasks();
+
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: false,
+            ),
+          );
+
+          async.elapse(BridgeRestartTracker.slowAfter);
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: true,
+            ),
+          );
+
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          expect(restartService.restart.value, isNull);
+          expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test("stays up through the reconnect until the computer is back", () {
+        fakeAsync((async) {
+          final cubit = buildCubit();
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          restartService.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          async.flushMicrotasks();
+
+          statusStream.add(studioReconnecting);
+          async.elapse(ConnectionOverlayCubit.defaultReconnectingGrace * 2);
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: false,
+            ),
+          );
+
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
+        "a restart of another computer leaves the disconnect as it is",
+        build: buildCubit,
+        act: (_) async {
+          restartService.markStarted(bridgeId: "laptop", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          await Future<void>.delayed(Duration.zero);
+        },
+        expect: () => const [ConnectionOverlayState.bridgeOffline()],
+      );
+
+      blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
+        "a disconnect with no restart under way still says so",
+        build: buildCubit,
+        act: (_) async {
+          statusStream.add(studioOffline);
+          await Future<void>.delayed(Duration.zero);
+        },
+        expect: () => const [ConnectionOverlayState.bridgeOffline()],
+      );
+    });
   });
 }

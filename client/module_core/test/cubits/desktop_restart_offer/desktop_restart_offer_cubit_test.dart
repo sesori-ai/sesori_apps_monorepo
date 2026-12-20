@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -46,6 +47,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
+  late BridgeRestartTracker restartService;
 
   setUp(() {
     repository = _MockDesktopUpdateOfferRepository();
@@ -57,9 +59,11 @@ void main() {
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
+    restartService = BridgeRestartTracker(connection);
     when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
     addTearDown(events.close);
     addTearDown(statuses.close);
+    addTearDown(restartService.dispose);
     addTearDown(tracker.onDispose);
   });
 
@@ -70,6 +74,7 @@ void main() {
       sseEventTracker: tracker,
       activeBridgeLocality: _Locality(localId: localId),
       productAnalyticsService: analytics,
+      bridgeRestartTracker: restartService,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -249,7 +254,17 @@ void main() {
   });
 
   group("restarting", () {
-    test("now holds a restarting state until the connection changes, and reports the timing", () async {
+    const stopping = DesktopRestartOfferState.restarting(
+      update: _update,
+      stage: DesktopRestartStage.stopping(runningSessionCount: 0),
+    );
+    const installing = DesktopRestartOfferState.restarting(update: _update, stage: DesktopRestartStage.installing());
+    const reconnecting = DesktopRestartOfferState.restarting(
+      update: _update,
+      stage: DesktopRestartStage.reconnecting(),
+    );
+
+    test("now walks stopping, installing, reconnecting and updated, and reports the timing", () async {
       when(
         () => repository.requestRestart(timing: DesktopRestartTiming.now),
       ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
@@ -260,7 +275,9 @@ void main() {
       expect(cubit.state, const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: true));
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);
-      expect(cubit.state, const DesktopRestartOfferState.restarting(update: _update));
+      expect(cubit.state, stopping);
+      expect(restartService.restart.value?.bridgeId, "bridge");
+      expect(restartService.restart.value?.app, RestartingApp.sesoriDesktop);
       final reported = reportedEvents();
       expect(reported, [
         const ProductAnalyticsEvent.desktopRestartRequested(timing: AnalyticsDesktopRestartTiming.now),
@@ -270,18 +287,180 @@ void main() {
       // The bridge still offers the update until Desktop has gone.
       events.add(SseEvent(data: const SesoriSseEvent.desktopUpdateChanged(offer: _ready)));
       await pumpEventQueue();
-      expect(cubit.state, const DesktopRestartOfferState.restarting(update: _update));
+      expect(cubit.state, stopping);
 
       statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
       await pumpEventQueue();
-      expect(cubit.state, const DesktopRestartOfferState.restarting(update: _update));
+      expect(cubit.state, installing);
 
-      when(
-        () => repository.load(),
-      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+      // The relay says the bridge is back; the app reconnects to it.
+      statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      expect(cubit.state, reconnecting);
+
+      // Connected, but the new version hasn't answered yet.
+      final load = Completer<DesktopUpdateOfferResult>();
+      when(() => repository.load()).thenAnswer((_) => load.future);
       statuses.add(_connected());
       await pumpEventQueue();
+      expect(cubit.state, reconnecting);
+      expect(restartService.restart.value, isNull, reason: "the computer is back, so the banner reads as usual");
+
+      load.complete(const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+      await pumpEventQueue();
+      expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
+    });
+
+    test("a failed read after the reconnect never pins the stage, and the next offer event wins", () async {
+      when(
+        () => repository.requestRestart(timing: DesktopRestartTiming.now),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      final cubit = create();
+      await pumpEventQueue();
+      await cubit.restart(timing: DesktopRestartTiming.now);
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+
+      when(() => repository.load()).thenAnswer((_) async => DesktopUpdateOfferFailure(error: ApiError.generic()));
+      statuses.add(_connected());
+      await pumpEventQueue();
+      // Not claimed as updated, and not left busy.
       expect(cubit.state, const DesktopRestartOfferState.hidden());
+
+      const newer = DesktopUpdateVersion(version: "1.12.0", internalBuildNumber: null);
+      events.add(
+        SseEvent(
+          data: const SesoriSseEvent.desktopUpdateChanged(offer: DesktopUpdateOffer.ready(update: newer)),
+        ),
+      );
+      await pumpEventQueue();
+      expect(cubit.state, const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false));
+    });
+
+    test("a read sent before the restart can't undo its stage", () async {
+      when(
+        () => repository.requestRestart(timing: DesktopRestartTiming.now),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      final cubit = create();
+      await pumpEventQueue();
+
+      // A same-computer reconnect sends a read that answers late.
+      final late = Completer<DesktopUpdateOfferResult>();
+      when(() => repository.load()).thenAnswer((_) => late.future);
+      statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
+      statuses.add(_connected());
+      await pumpEventQueue();
+
+      await cubit.restart(timing: DesktopRestartTiming.now);
+      expect(cubit.state, stopping);
+
+      late.complete(const DesktopUpdateOfferLoaded(offer: _ready));
+      await pumpEventQueue();
+      expect(cubit.state, stopping);
+    });
+
+    test("a drop before the restart is accepted counts as the restart under way", () async {
+      final answer = Completer<DesktopUpdateOfferResult>();
+      when(() => repository.requestRestart(timing: DesktopRestartTiming.now)).thenAnswer((_) => answer.future);
+      final cubit = create();
+      await pumpEventQueue();
+
+      final pending = cubit.restart(timing: DesktopRestartTiming.now);
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+      answer.complete(const DesktopUpdateOfferLoaded(offer: _ready));
+      await pending;
+
+      expect(cubit.state, installing);
+    });
+
+    test("stopping counts the agents still running, live", () async {
+      when(
+        () => repository.requestRestart(timing: DesktopRestartTiming.now),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      tracker.emitSessionActivity({
+        "project-1": {"a": _activity(running: true), "b": _activity(running: true)},
+      });
+      final cubit = create();
+      await pumpEventQueue();
+
+      await cubit.restart(timing: DesktopRestartTiming.now);
+      expect(
+        cubit.state,
+        const DesktopRestartOfferState.restarting(
+          update: _update,
+          stage: DesktopRestartStage.stopping(runningSessionCount: 2),
+        ),
+      );
+
+      tracker.emitSessionActivity({
+        "project-1": {"a": _activity(running: true), "b": _activity(running: false)},
+      });
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        const DesktopRestartOfferState.restarting(
+          update: _update,
+          stage: DesktopRestartStage.stopping(runningSessionCount: 1),
+        ),
+      );
+    });
+
+    test("updated stays a moment, then the row goes", () {
+      fakeAsync((async) {
+        when(
+          () => repository.requestRestart(timing: DesktopRestartTiming.now),
+        ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+        final cubit = create();
+        async.flushMicrotasks();
+        unawaited(cubit.restart(timing: DesktopRestartTiming.now));
+        async.flushMicrotasks();
+        statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+        async.flushMicrotasks();
+        when(
+          () => repository.load(),
+        ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+        statuses.add(_connected());
+        async.flushMicrotasks();
+        expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
+
+        async.elapse(DesktopRestartOfferCubit.updatedHold - const Duration(milliseconds: 1));
+        expect(cubit.state, const DesktopRestartOfferState.updated(update: _update));
+        async.elapse(const Duration(milliseconds: 1));
+        expect(cubit.state, const DesktopRestartOfferState.hidden());
+      });
+    });
+
+    test("a Desktop that comes back still offering the same update offers it again", () async {
+      when(
+        () => repository.requestRestart(timing: DesktopRestartTiming.now),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      final cubit = create();
+      await pumpEventQueue();
+      await cubit.restart(timing: DesktopRestartTiming.now);
+      statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+      await pumpEventQueue();
+
+      statuses.add(_connected());
+      await pumpEventQueue();
+
+      expect(cubit.state, readyState);
+      expect(restartService.restart.value, isNull);
+    });
+
+    test("a switch to another computer ends the restart", () async {
+      when(
+        () => repository.requestRestart(timing: DesktopRestartTiming.now),
+      ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      final cubit = create();
+      await pumpEventQueue();
+      await cubit.restart(timing: DesktopRestartTiming.now);
+
+      statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "other")));
+      await pumpEventQueue();
+
+      expect(cubit.state, const DesktopRestartOfferState.hidden());
+      expect(restartService.restart.value, isNull);
     });
 
     test("when idle schedules it and reports the timing", () async {

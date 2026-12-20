@@ -992,6 +992,31 @@ void main() {
       expect(applicationTerminator.terminations, 1);
     });
 
+    test("Restart to update names its own activity while the helper stops, unlike Quit", () async {
+      processService.emit(
+        state: const BridgeProcessRunning(pid: 42),
+        desiredState: BridgeProcessDesiredState.on,
+      );
+      final Completer<void> stopGate = Completer<void>();
+      processService.stopGate = stopGate;
+      bundleSource.installed = _installedUpdate;
+      await updateService.check();
+      await cubit.initialize();
+
+      final restarting = cubit.restartToUpdate();
+      await pumpEventQueue(times: 2);
+      expect(cubit.state.activity, BridgeControlActivity.restartingToUpdate);
+      expect(cubit.state.activity.locksCommands, isTrue);
+
+      // A second request while it runs starts nothing new.
+      await cubit.restartToUpdate();
+      expect(relaunchApi.relaunches, 1);
+
+      stopGate.complete();
+      await restarting;
+      expect(applicationTerminator.terminations, 1);
+    });
+
     test("a remote restart restarts to update, except while controls are locked", () async {
       processService.emit(
         state: const BridgeProcessRunning(pid: 42),
