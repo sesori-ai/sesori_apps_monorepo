@@ -29,8 +29,11 @@ and keep native close/quit behavior safe.
   macOS would need a password (the app bundle or its parent isn't writable by this
   user, or the user can't match its owner and group), Desktop answers
   `needsAuthorization` at once without downloading; a probe error answers the same.
-  The helper bounds the wait at 15 minutes and maps a lost channel or timeout to a
-  failed check.
+  If the helper can't send `check_for_updates` (channel not connected), the check
+  fails at once. After a successful send, the wait survives a brief reconnect, so
+  an answer Desktop sends on the new connection still finishes the check. With no
+  answer, the check fails after 15 minutes. A channel that stays down triggers the
+  helper's 5-second parent-loss shutdown instead.
 - If desktop cannot obtain a fresh token while its account remains authenticated,
   it asks the helper to retry later and desktop shows waiting for authentication. Only a missing/signed-out session takes the
   existing login-required path; an offline token refresh must not be treated as
