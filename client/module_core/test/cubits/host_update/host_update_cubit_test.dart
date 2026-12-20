@@ -55,12 +55,14 @@ void main() {
   late MockConnectionService connection;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
+  late BridgeRestartService restartService;
 
   setUp(() {
     repository = _MockHostUpdateRepository();
     connection = MockConnectionService();
     events = StreamController<SseEvent>.broadcast();
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected());
+    restartService = BridgeRestartService();
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
@@ -68,6 +70,7 @@ void main() {
     when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
     addTearDown(events.close);
     addTearDown(statuses.close);
+    addTearDown(restartService.dispose);
   });
 
   HostUpdateCubit create({String? localId}) {
@@ -75,6 +78,7 @@ void main() {
       connectionService: connection,
       repository: repository,
       activeBridgeLocality: _Locality(localId: localId),
+      bridgeRestartService: restartService,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -298,6 +302,52 @@ void main() {
       await pumpEventQueue();
 
       expect(errors(), isEmpty);
+    });
+  });
+
+  group("restart", () {
+    test("an accepted restart is under way until the bridge is back", () async {
+      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      final cubit = create();
+      await pumpEventQueue();
+
+      expect(await cubit.restart(), HostRestartResult.accepted);
+      expect(
+        restartService.restart.value,
+        const BridgeRestart(bridgeId: "bridge", app: RestartingApp.bridge, slow: false),
+      );
+
+      statuses.add(ConnectionStatus.bridgeOffline(
+          config: const ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "bridge"),
+        ));
+      await pumpEventQueue();
+      expect(restartService.restart.value, isNotNull);
+
+      statuses.add(_connected());
+      await pumpEventQueue();
+      expect(restartService.restart.value, isNull);
+    });
+
+    test("a refused restart starts nothing", () async {
+      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.unavailable);
+      final cubit = create();
+      await pumpEventQueue();
+
+      await cubit.restart();
+
+      expect(restartService.restart.value, isNull);
+    });
+
+    test("a switch to another computer ends it", () async {
+      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      final cubit = create();
+      await pumpEventQueue();
+      await cubit.restart();
+
+      statuses.add(_reconnecting(bridgeId: "other"));
+      await pumpEventQueue();
+
+      expect(restartService.restart.value, isNull);
     });
   });
 }

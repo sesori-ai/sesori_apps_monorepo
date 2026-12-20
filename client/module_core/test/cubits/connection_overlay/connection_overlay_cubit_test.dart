@@ -18,6 +18,7 @@ void main() {
     late MockRegisteredBridgesService mockRegisteredBridgesService;
     late BehaviorSubject<ConnectionStatus> statusStream;
     late BehaviorSubject<bool> registeredStream;
+    late BridgeRestartService restartService;
 
     const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
     const health = HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false);
@@ -31,6 +32,7 @@ void main() {
       mockRegisteredBridgesService = MockRegisteredBridgesService();
       statusStream = BehaviorSubject<ConnectionStatus>.seeded(const ConnectionStatus.disconnected());
       registeredStream = BehaviorSubject<bool>.seeded(false);
+      restartService = BridgeRestartService();
 
       when(() => mockConnectionService.status).thenAnswer((_) => statusStream.stream);
       when(() => mockConnectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
@@ -40,6 +42,7 @@ void main() {
     tearDown(() async {
       await statusStream.close();
       await registeredStream.close();
+      await restartService.dispose();
     });
 
     ConnectionOverlayCubit buildCubit({
@@ -47,6 +50,7 @@ void main() {
     }) => ConnectionOverlayCubit(
       mockConnectionService,
       mockRegisteredBridgesService,
+      bridgeRestartService: restartService,
       reconnectingGrace: reconnectingGrace,
     );
 
@@ -341,5 +345,76 @@ void main() {
         expect(registeredStream.hasListener, isFalse);
       },
     );
+
+    group("a restart this app asked for", () {
+      const studioConfig = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "t", bridgeId: "studio");
+      const studioOffline = ConnectionStatus.bridgeOffline(config: studioConfig);
+      const studioConnected = ConnectionStatus.connected(config: studioConfig, health: health);
+
+      setUp(() {
+        registeredStream.add(true);
+        mockRegisteredBridgesService.emitBridges(
+          bridges: [testBridgeSummary(id: "studio", name: "Studio Mac")],
+        );
+      });
+
+      test("reads as the computer restarting, then as slow, instead of a disconnect", () {
+        fakeAsync((async) {
+          final cubit = buildCubit();
+          statusStream.add(studioConnected);
+          async.flushMicrotasks();
+          restartService.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          async.flushMicrotasks();
+
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: false,
+            ),
+          );
+
+          async.elapse(BridgeRestartService.slowAfter);
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              slow: true,
+            ),
+          );
+
+          statusStream.add(studioConnected);
+          restartService.markEnded(bridgeId: "studio");
+          async.flushMicrotasks();
+          expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
+        "a restart of another computer leaves the disconnect as it is",
+        build: buildCubit,
+        act: (_) async {
+          restartService.markStarted(bridgeId: "laptop", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          await Future<void>.delayed(Duration.zero);
+        },
+        expect: () => const [ConnectionOverlayState.bridgeOffline()],
+      );
+
+      blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
+        "a disconnect with no restart under way still says so",
+        build: buildCubit,
+        act: (_) async {
+          statusStream.add(studioOffline);
+          await Future<void>.delayed(Duration.zero);
+        },
+        expect: () => const [ConnectionOverlayState.bridgeOffline()],
+      );
+    });
   });
 }

@@ -100,6 +100,60 @@ void main() {
     expect(find.text("Reconnect"), findsNothing);
   });
 
+  Future<void> pumpState({required WidgetTester tester, required ConnectionOverlayState state}) async {
+    final _MockConnectionOverlayCubit cubit = _MockConnectionOverlayCubit();
+    addTearDown(cubit.close);
+    whenListen(cubit, const Stream<ConnectionOverlayState>.empty(), initialState: state);
+    await pumpBanner(tester: tester, cubit: cubit);
+  }
+
+  PregoInlineAlertsNotifications alert(WidgetTester tester) =>
+      tester.widget<PregoInlineAlertsNotifications>(find.byType(PregoInlineAlertsNotifications));
+
+  testWidgets("a restart from here reads as loading, not as a disconnect", (WidgetTester tester) async {
+    await pumpState(
+      tester: tester,
+      state: const ConnectionOverlayState.bridgeRestarting(
+        computerName: "Studio Mac",
+        app: RestartingApp.sesoriDesktop,
+        slow: false,
+      ),
+    );
+
+    expect(find.text("Studio Mac is restarting to update"), findsOneWidget);
+    expect(find.text("Bridge disconnected"), findsNothing);
+    expect(alert(tester).type, PregoInlineAlertsNotificationsType.loading);
+  });
+
+  testWidgets("a slow Desktop restart warns and says where to open it", (WidgetTester tester) async {
+    await pumpState(
+      tester: tester,
+      state: const ConnectionOverlayState.bridgeRestarting(
+        computerName: "Studio Mac",
+        app: RestartingApp.sesoriDesktop,
+        slow: true,
+      ),
+    );
+
+    expect(find.text("This is taking longer than usual"), findsOneWidget);
+    expect(find.text("If Sesori Desktop doesn't come back, open it on Studio Mac."), findsOneWidget);
+    expect(alert(tester).type, PregoInlineAlertsNotificationsType.warning);
+  });
+
+  testWidgets("a slow bridge restart names the bridge", (WidgetTester tester) async {
+    await pumpState(
+      tester: tester,
+      state: const ConnectionOverlayState.bridgeRestarting(
+        computerName: "Studio Mac",
+        app: RestartingApp.bridge,
+        slow: true,
+      ),
+    );
+
+    expect(find.text("This is taking longer than usual"), findsOneWidget);
+    expect(find.text("If the bridge doesn't come back, check it on Studio Mac."), findsOneWidget);
+  });
+
   testWidgets("does not render for hidden states", (WidgetTester tester) async {
     for (final ConnectionOverlayState state in <ConnectionOverlayState>[
       const ConnectionOverlayState.hidden(connected: true),
