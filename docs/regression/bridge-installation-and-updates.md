@@ -141,7 +141,9 @@ client's update steps shown wherever a feature needs a newer bridge.
       restarting…" while it is offline, "Reconnecting…" once it is back until the offer
       reloads, then "Updated to <version>" with a check mark for 10 seconds before the row
       goes. A Desktop that comes back still offering the same update shows it as ready
-      again.
+      again. If the computer never goes (Desktop dropped the restart, for example on a
+      locked Mac), the row gives up stopping after 60 seconds, or at once when the offer
+      changes to anything but the update it restarts into, and offers the update again.
     - While that restart keeps the bridge offline, and while the app reconnects to it, the
       connection banner says "<computer> is restarting to update" (loading) instead of
       "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
