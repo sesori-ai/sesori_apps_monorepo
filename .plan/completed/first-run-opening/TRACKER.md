@@ -15,7 +15,7 @@
 | 8/9 Regression docs | Done | #3480 | first-run-halo retired in #3448. `sesori-home-and-first-run.md` gets the opening (pacing, speaking, composer last, docking, one-tap cards) and the paced picker with its file-access ask (wording pending the user's pick); `sesori-questions-and-todos.md` the opening marker and card; `sesori-mcp.md` the round-4 guidance and the 6c fallback; `desktop-cockpit-shell.md` the first-run ask replacing the docked card. `design-catalog.md` already had Presence → Speaking from step 2. |
 | 9/9 Verify and retire | Done | #3486 | L3 on a headless iOS simulator against a sandboxed bridge; every cell passes after three fixes found here: #3484 (the one-tap card hid the found line; review round 1 kept one text-scaled line above a tall card at large text), #3485 (the suggested answer's label was cut off at 2× text) and #3483 (Sesori's own scratch folders were listed as found projects on a second first run). Results below. |
 
-step 9 reopened: failed first turn, fix #3487
+Step 9 was reopened for the failed first turn (fix #3487) and closed again with the matrix gaps below.
 
 ## Step 9 results (2026-12-20)
 
@@ -40,4 +40,46 @@ Setup: headless iOS simulator `sesori-dev-1` (slot 1; iPhone-Duo, outer display)
 Notes:
 - The proxy model sometimes ends its first turn after the found line without filing the pages, or runs a long past-session scan before the offer; a retry or the next run filed both. Model behaviour, not the app.
 - At large text with a tall card, the centred ring scrolls up under the header while the card shows; it docks on the first tap as before.
+
+## Step 9 matrix gaps (2026-12-20)
+
+A retrospective review (r4991019259 on #3486) found that the step 9 table covers the opening matrix but not every level `PLAN.md` names: the full L3 of `sesori-home-and-first-run.md` and the L2 of `design-catalog.md`. This section records the runs that close those gaps, links earlier results, and marks what could not run as Partial. Same setup as above, on main after #3487 and #3488. Media: `pr-media` at b43a9a0dd2, folder `first-run-opening-gaps/`.
+
+**sesori-home-and-first-run.md, L3 Release**
+
+| Cell | Result | Evidence |
+| --- | --- | --- |
+| Claude Code as the harness: picker, hand-off, the opening, past-sessions and offer cards answered, dock, return (light) | Pass | Claude Code pinned to the 9router model through its settings; `claude-light-*` |
+| Codex as the harness: same walk (light) | Pass | Codex pinned to the 9router model through its config; `codex-light-*`. The model printed the found line twice once; model behaviour, not the app |
+| OpenCode as the harness | Pass | The step 9 table above |
+| Failed pick: Claude Code answers the setup checks but can't start, then a pick | Pass after #3487 | Failed first: the chat stayed empty (only a session error was sent). Since #3487 the chat shows "Claude Code could not complete the request." and the opening gives way to the transcript. `failed-rerun-later.png`, `failed-rerun-handoff.mp4` |
+| Codex that can't start | By design | The Codex runtime starts with the bridge, so a broken Codex shows as not ready in the picker instead of failing a pick |
+| Bridge disconnects at the moment of tapping Use | By design | The picker stays on "Getting OpenCode ready…" under the "Bridge disconnected" banner, which answers the tap; `stopmid-light-picker.png` |
+| Launch with the bridge stopped: offline status in the chat, Try again while still off, then after starting it | Pass | Try again shows its busy state and the status stays ("Last seen just now"); once the bridge is up the app reconnects on its own and lands on the picker. `offline-offline.png`, `offline-retry-still-off.png`, `offline-retry.mp4`. Every other walk launched with the bridge running |
+| Profiles (`sesori_profiles_sim_test`): add a profile (name required, keyboard, harness rows), switch both ways, counts, badges and the ▾ dot | Pass | Each profile's own first run filed its page, and the sheet showed a 1 badge on every profile but the open one, with the ▾ dot in the header. `profiles4-*`. The test itself needed two local fixes to run: the OpenCode row is below the fold (scroll before the tap), and the header now holds two texts. Reported, not part of this PR |
+| No computer ever paired | Pass (earlier) | `.plan/completed/first-run-halo/TRACKER.md`, "Coverage per regression level" |
+| Every other production plugin (Antigravity, Cursor, GitHub Copilot, Grok Build, Muse Code, Oh My Pi, Pi) | Partial | Not installed or signed in inside the sandbox, and none can be pinned to the local proxy model the way the three run here can. The picker lists them as Not installed. Their harness flows are covered by `.plan/completed/harness-picker/TRACKER.md` |
+| A 1.x bridge's update page and its How to update sheet | Partial | Needs a 1.x bridge build; none was built for this run |
+| A failed load and Try again | Partial | Needs a load failure injected into the client; no such hook in the simulator walk |
+| Badges updating live while another device files and answers items | Partial | Needs a second signed-in client on the same account; one simulator slot was used |
+
+**design-catalog.md, L2 Routine: 20 of 20 Pass**
+
+Run on origin/main 31d792ed23: the release web build (`flutter build web --release`, served locally, Playwright's headless Chromium) and the detent sheet on the headless iOS simulator `sesori-dev-2`.
+
+- Web, 7 cells, light and dark, desktop, iPhone 13 and Galaxy S20 viewports, free resize: the playground's valid combinations, the invalid ones explained ("Warning and success tones are only defined for the primary hierarchy.", "Primary alt only supports the regular tone."), enabled clicks, hover, press and keyboard focus, disabled and loading (`aria-disabled`), sizes (filled heights xs 30, sm 36, md 40, lg 44, xl 56; icon-only xs 30×30 with a 44 tap target; full width), the all-states matrix (17 cards each, 4 disabled), no console errors.
+- iOS detent sheet, 13 cells (the Side chat use case): opens at half with the page behind live, drag follows the finger from the first step, spring to half or full, reduced motion, inner-scroll hand-off both ways, scrim depth (0.08/0.14 light, 0.30/0.55 dark), keyboard, every dismissal, screen reader (labelled sheet, route, Expand/Collapse, Close, Dismiss).
+- One Partial found: after a drag or fling, the screen-reader action named the old height for about a second. Fixed in #3488.
+
+**Fixes found while closing the gaps**
+
+- #3487: a turn that fails before any message (or exits without a result) shows its failure row instead of an empty chat.
+- #3488: the detent sheet's screen-reader action follows the sheet as soon as a drag ends.
+
+**Follow-ups (not blockers for this plan)**
+
+- #3489: every harness ends a failed turn with a visible failure row.
+- #3490: Pi keeps the user's prompt above a failed turn.
+- #3491: Claude keeps a Sesori notice pending when it never reached the CLI.
+- The Codex follow-up from the same review.
 
