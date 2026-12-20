@@ -19,30 +19,42 @@ import "../foundation/streaming_process_runner.dart";
 sealed class ShellCommandApi._({
   required final StreamingProcessRunner _runner,
   required final Clock _clock,
+  required final Future<void> Function({required Duration timeout}) _waitTimeout,
   required final String _shell,
   required final List<String> _shellArguments,
 }) {
   /// [environment] is the bridge's; POSIX reads the login shell from `SHELL`.
   /// [tools] runs the platform's process tools for a kill. [clock] tells a
-  /// sleep of the computer from a run's ticks.
+  /// sleep of the computer from a run's ticks. [waitTimeout] waits out a
+  /// run's timeout: [waitOnTimer], or one a test controls.
   factory forPlatform({
     required PlatformOs platform,
     required StreamingProcessRunner runner,
     required Clock clock,
+    required Future<void> Function({required Duration timeout}) waitTimeout,
     required ProcessRunner tools,
     required Map<String, String> environment,
   }) => switch (platform) {
     PlatformOs.macos || PlatformOs.linux => _PosixShellCommandApi(
       runner: runner,
       clock: clock,
+      waitTimeout: waitTimeout,
       tools: tools,
       shell: switch (environment["SHELL"]) {
         final shell? when shell.trim().isNotEmpty => shell,
         _ => "/bin/sh",
       },
     ),
-    PlatformOs.windows => _WindowsShellCommandApi(runner: runner, clock: clock, tools: tools),
+    PlatformOs.windows => _WindowsShellCommandApi(
+      runner: runner,
+      clock: clock,
+      waitTimeout: waitTimeout,
+      tools: tools,
+    ),
   };
+
+  /// Waits out [timeout] on a timer.
+  static Future<void> waitOnTimer({required Duration timeout}) => Future<void>.delayed(timeout);
 
   /// How often a run checks whether the computer slept.
   static const Duration sleepCheckInterval = Duration(seconds: 1);
@@ -94,9 +106,8 @@ sealed class ShellCommandApi._({
         ending = await Future.any<ShellCommandEnding>([
           process.exitCode.then((exitCode) => ShellCommandExited(exitCode: exitCode)),
           // After a sleep the deadline can be due before the next check.
-          Future<ShellCommandEnding>.delayed(
-            timeout,
-            () => sleptSinceLastCheck() ? const ShellCommandInterruptedBySleep() : const ShellCommandTimedOut(),
+          _waitTimeout(timeout: timeout).then(
+            (_) => sleptSinceLastCheck() ? const ShellCommandInterruptedBySleep() : const ShellCommandTimedOut(),
           ),
           stop.then((_) => const ShellCommandStopped()),
           slept.future,
@@ -117,6 +128,7 @@ sealed class ShellCommandApi._({
 final class _WindowsShellCommandApi({
   required super.runner,
   required super.clock,
+  required super.waitTimeout,
   required final ProcessRunner _tools,
 }) extends ShellCommandApi {
   this : super._(shell: "cmd.exe", shellArguments: const ["/d", "/s", "/c"]);
@@ -141,6 +153,7 @@ final class _WindowsShellCommandApi({
 final class _PosixShellCommandApi({
   required super.runner,
   required super.clock,
+  required super.waitTimeout,
   required super.shell,
   required final ProcessRunner _tools,
 }) extends ShellCommandApi {

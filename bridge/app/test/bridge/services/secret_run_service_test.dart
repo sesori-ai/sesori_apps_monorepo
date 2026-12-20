@@ -835,6 +835,7 @@ void main() {
           platform: PlatformOs.linux,
           runner: const StreamingProcessRunner(),
           clock: const Clock(),
+          waitTimeout: ShellCommandApi.waitOnTimer,
           tools: ProcessRunner(),
           environment: const {"SHELL": "/bin/sh"},
         ),

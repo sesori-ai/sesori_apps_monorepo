@@ -38,6 +38,7 @@ void main() {
         platform: PlatformOs.linux,
         runner: const StreamingProcessRunner(),
         clock: const Clock(),
+        waitTimeout: ShellCommandApi.waitOnTimer,
         tools: ProcessRunner(),
         environment: const {"SHELL": "/bin/sh"},
       ),
@@ -155,14 +156,39 @@ void main() {
   });
 
   test("a command past its timeout is killed", () async {
-    final started = DateTime.now();
-    final result = await run(command: "echo started; exec sleep 30", timeout: const Duration(milliseconds: 500));
+    // The command writes its pid, which `exec` hands to the sleep, once it
+    // printed its line; its timeout passes only then, however slow the machine.
+    final ready = p.join(root.path, "ready");
+    commands = ScheduledCommandRepository(
+      shell: ShellCommandApi.forPlatform(
+        platform: PlatformOs.linux,
+        runner: const StreamingProcessRunner(),
+        clock: const Clock(),
+        waitTimeout: ({required timeout}) async {
+          while (!File(ready).existsSync()) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        },
+        tools: ProcessRunner(),
+        environment: const {"SHELL": "/bin/sh"},
+      ),
+      files: const FilesystemApi(),
+      network: network,
+    );
 
-    expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 10)));
+    final result = await run(
+      command: "echo started; echo \$\$ > '$ready.tmp' && mv '$ready.tmp' '$ready'; exec sleep 30",
+      timeout: const Duration(minutes: 1),
+    );
+
     expect(
       result,
-      isA<ScheduledCommandTimedOut>().having((timedOut) => timedOut.stdout.text, "stdout", "started\n"),
+      isA<ScheduledCommandTimedOut>()
+          .having((timedOut) => timedOut.timeout, "timeout", const Duration(minutes: 1))
+          .having((timedOut) => timedOut.stdout.text, "stdout", "started\n"),
     );
+    final pid = File(ready).readAsStringSync().trim();
+    expect(Process.runSync("kill", ["-0", pid]).exitCode, isNot(0), reason: "the sleep was killed");
   });
 
   test("a command that fails while the computer is offline reads as offline, not failed", () async {
@@ -190,6 +216,7 @@ void main() {
         platform: PlatformOs.linux,
         runner: const StreamingProcessRunner(),
         clock: Clock(() => DateTime(2026).add(Duration(minutes: checks++))),
+        waitTimeout: ShellCommandApi.waitOnTimer,
         tools: ProcessRunner(),
         environment: const {"SHELL": "/bin/sh"},
       ),
@@ -223,6 +250,7 @@ void main() {
         platform: PlatformOs.linux,
         runner: const StreamingProcessRunner(),
         clock: Clock(() => DateTime(2026).add(Duration(minutes: readings++))),
+        waitTimeout: ShellCommandApi.waitOnTimer,
         tools: ProcessRunner(),
         environment: const {"SHELL": "/bin/sh"},
       ),
