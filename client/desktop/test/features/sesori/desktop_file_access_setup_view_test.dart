@@ -10,22 +10,23 @@ class _Taps() {
   int continued = 0;
 }
 
-Widget _view({required bool granted, required _Taps taps}) => PregoInteractionScope(
-  mode: PregoInteractionMode.pointer,
-  child: MaterialApp(
-    theme: buildPregoDesktopThemeData(brightness: Brightness.light),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(
-      body: DesktopFileAccessSetupView(
-        granted: granted,
-        onOpenSettings: () => taps.opened++,
-        onNotNow: () => taps.notNow++,
-        onContinue: () => taps.continued++,
+Widget _view({required bool granted, required _Taps taps, Brightness brightness = Brightness.light}) =>
+    PregoInteractionScope(
+      mode: PregoInteractionMode.pointer,
+      child: MaterialApp(
+        theme: buildPregoDesktopThemeData(brightness: brightness),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DesktopFileAccessSetupView(
+            granted: granted,
+            onOpenSettings: () => taps.opened++,
+            onNotNow: () => taps.notNow++,
+            onContinue: () => taps.continued++,
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
   testWidgets("asks for Full Disk Access with the steps, Open System Settings and Not now", (tester) async {
@@ -60,4 +61,21 @@ void main() {
     await tester.tap(find.byKey(const Key("desktop-file-access-setup-continue")));
     expect((taps.opened, taps.notNow, taps.continued), (0, 0, 1));
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets("uses readable tokens for the later note and the granted tick (${brightness.name})", (tester) async {
+      await tester.pumpWidget(_view(granted: false, taps: _Taps(), brightness: brightness));
+      await tester.pumpAndSettle();
+      final colors = tester.element(find.byType(DesktopFileAccessSetupView)).prego.colors;
+      final note = tester.widget<Text>(find.text("You can turn it on later in Settings › Bridge."));
+      expect(note.style?.color, colors.textTertiary);
+
+      await tester.pumpWidget(_view(granted: true, taps: _Taps(), brightness: brightness));
+      await tester.pumpAndSettle();
+      final tick = find.byIcon(TablerRegular.circle_check);
+      expect(tester.widget<Icon>(tick).color, colors.fgSuccessPrimary);
+      final tile = tester.widget<DecoratedBox>(find.ancestor(of: tick, matching: find.byType(DecoratedBox)).first);
+      expect(tile.decoration, isA<BoxDecoration>().having((box) => box.color, "color", colors.bgSuccessPrimary));
+    });
+  }
 }

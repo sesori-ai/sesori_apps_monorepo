@@ -49,7 +49,8 @@ class const DesktopFileAccessSetupView({
                   child: Center(
                     child: DecoratedBox(
                       decoration: granted
-                          ? cardDecoration.copyWith(color: prego.colors.bgSuccessSecondary)
+                          // The success pair whose tick reads in both themes.
+                          ? cardDecoration.copyWith(color: prego.colors.bgSuccessPrimary)
                           : cardDecoration,
                       child: SizedBox.square(
                         dimension: _badgeSize,
@@ -164,7 +165,8 @@ class const DesktopFileAccessSetupView({
                             Text(
                               loc.desktopFileAccessSetupLater,
                               textAlign: TextAlign.center,
-                              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textQuaternary),
+                              // The colour of Settings' own notes, readable in both themes.
+                              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
                             ),
                           ],
                   ),
