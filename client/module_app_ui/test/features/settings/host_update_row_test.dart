@@ -61,6 +61,10 @@ void main() {
     );
   }
 
+  // The visible subtitle; while restarting, invisible copies of the other
+  // lines hold the row's height.
+  String? shownSubtitle(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key("host_update_subtitle"))).data;
+
   Future<void> tapRow(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key("host_update_setting")));
     await tester.pumpAndSettle();
@@ -327,7 +331,7 @@ void main() {
             offline: stage != HostRestartStage.stopping,
           );
 
-          expect(find.text(subtitle), findsOneWidget);
+          expect(shownSubtitle(tester), subtitle);
           await tapRow(tester);
           expect(find.text("Restart Sesori Bridge"), findsNothing);
           expect(find.text("That computer is offline"), findsNothing);
@@ -341,7 +345,7 @@ void main() {
           offline: true,
         );
 
-        expect(find.text("This is taking longer than usual"), findsOneWidget);
+        expect(shownSubtitle(tester), "This is taking longer than usual");
       });
 
       for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
@@ -404,7 +408,7 @@ void main() {
       testWidgets("says the bridge is updated once it is back on the new version", (tester) async {
         await pumpRow(tester, state: const HostUpdateState.updated(version: "2.4.0"));
 
-        expect(find.text("Updated to 2.4.0"), findsOneWidget);
+        expect(shownSubtitle(tester), "Updated to 2.4.0");
       });
     });
   });
