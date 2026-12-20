@@ -66,6 +66,10 @@ void main() {
     ),
   );
 
+  // The visible subtitle; invisible copies of the other stages hold the row's
+  // height while it restarts.
+  Finder shown(String text) => find.byKey(ValueKey(text));
+
   PregoGroupedRow row(WidgetTester tester) =>
       tester.widget<PregoGroupedRow>(find.byKey(const Key("desktop_restart_setting")));
 
@@ -190,7 +194,7 @@ void main() {
     await emit(tester, _restarting(stage: _stopping));
 
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
-    expect(find.text("Restarting Sesori Desktop…"), findsOneWidget);
+    expect(shown("Restarting Sesori Desktop…"), findsOneWidget);
     expect(row(tester).busy, isTrue);
     expect(row(tester).onTap, isNull);
   });
@@ -257,7 +261,7 @@ void main() {
           ),
         );
 
-        expect(find.text(label), findsOneWidget);
+        expect(shown(label), findsOneWidget);
         expect(row(tester).busy, isTrue);
       });
     }
@@ -272,7 +276,7 @@ void main() {
         ),
       );
 
-      expect(find.text("Installing 2.0.1 and restarting…"), findsOneWidget);
+      expect(shown("Installing 2.0.1 and restarting…"), findsOneWidget);
       expect(row(tester).busy, isTrue);
     });
 
@@ -286,7 +290,7 @@ void main() {
         ),
       );
 
-      expect(find.text("Reconnecting…"), findsOneWidget);
+      expect(shown("Reconnecting…"), findsOneWidget);
       expect(row(tester).busy, isTrue);
     });
 
@@ -296,18 +300,82 @@ void main() {
         const DesktopRestartOfferState.restarting(slow: true, update: fixture, stage: DesktopRestartStage.installing()),
       );
 
-      expect(find.text("This is taking longer than usual"), findsOneWidget);
-      expect(find.text("Installing 2.0.1 and restarting…"), findsNothing);
+      expect(shown("This is taking longer than usual"), findsOneWidget);
+      expect(shown("Installing 2.0.1 and restarting…"), findsNothing);
       expect(row(tester).busy, isTrue);
     });
 
     testWidgets("updated settles with a check mark", (tester) async {
       await pumpStage(tester, const DesktopRestartOfferState.updated(update: fixture));
 
-      expect(find.text("Updated to 2.0.1"), findsOneWidget);
+      expect(shown("Updated to 2.0.1"), findsOneWidget);
       expect(row(tester).busy, isFalse);
       expect(row(tester).icon, TablerRegular.circle_check);
     });
+
+    for (final (width, textScale, reduceMotion) in [(393.0, 1.8, false), (360.0, 1.6, true)]) {
+      testWidgets("the rows below stay put through every stage ($width wide, ${textScale}x text)", (tester) async {
+        stubState(_restarting(stage: const DesktopRestartStage.stopping(runningSessionCount: 2)));
+        await tester.pumpWidget(
+          BlocProvider<DesktopRestartOfferCubit>.value(
+            value: cubit,
+            child: MaterialApp(
+              theme: buildPregoThemeData(brightness: Brightness.light),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),
+                child: child ?? const SizedBox.shrink(),
+              ),
+              home: Scaffold(
+                body: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: SizedBox(
+                    width: width,
+                    child: BlocBuilder<DesktopRestartOfferCubit, DesktopRestartOfferState>(
+                      builder: (_, state) => Column(
+                        children: [
+                          DesktopRestartRow(offer: state, offline: false),
+                          const SizedBox(key: Key("below"), height: 1),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        double below() => tester.getTopLeft(find.byKey(const Key("below"))).dy;
+        final start = below();
+
+        for (final state in [
+          const DesktopRestartOfferState.restarting(
+            slow: true,
+            update: fixture,
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2),
+          ),
+          const DesktopRestartOfferState.restarting(
+            slow: false,
+            update: fixture,
+            stage: DesktopRestartStage.installing(),
+          ),
+          const DesktopRestartOfferState.restarting(slow: true, update: fixture, stage: DesktopRestartStage.installing()),
+          const DesktopRestartOfferState.restarting(
+            slow: false,
+            update: fixture,
+            stage: DesktopRestartStage.reconnecting(),
+          ),
+          const DesktopRestartOfferState.updated(update: fixture),
+        ]) {
+          await emit(tester, state);
+          expect(below(), start, reason: "$state");
+        }
+      });
+    }
 
     testWidgets("with reduced motion the busy row's spinner stands still", (tester) async {
       await pumpStage(
