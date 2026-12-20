@@ -1,0 +1,154 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../../extensions/build_context_x.dart";
+import "../../../l10n/app_localizations.dart";
+import "../../../widgets/bridge_update_sheet.dart";
+
+const Duration _resizeDuration = Duration(milliseconds: 200);
+
+/// What a tap on the updates row does.
+sealed class const _Tap();
+
+final class const _Check() extends _Tap;
+
+/// A check is already running: say so.
+final class const _AlreadyChecking() extends _Tap;
+
+final class const _OpenRestartSheet({required final String version}) extends _Tap;
+
+final class const _OpenManualSteps() extends _Tap;
+
+/// Reads the bridge's status again after a failed read.
+final class const _Reload() extends _Tap;
+
+/// The Bridge settings row that checks the connected computer's Sesori for an
+/// update and installs it.
+///
+/// It shows [state], the cubit's state when the row was last listed, so a row
+/// leaving the list keeps its last look while it collapses. Every tap answers:
+/// it checks, opens a sheet, or says why it can't.
+class const HostUpdateRow({
+  super.key,
+  required final HostUpdateState state,
+
+  /// No bridge is connected: the row dims with its group, and a tap says why.
+  required final bool offline,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    const chevron = Icon(TablerRegular.chevron_right);
+    final (String subtitle, Widget? trailing, bool busy, _Tap tap) = switch (state) {
+      // Never listed; kept for an exhaustive match.
+      HostUpdateHidden() => (loc.settingsHostUpdateIdle, null, false, const _Check()),
+      HostUpdateBridgeTooOld() => (
+        loc.settingsHostUpdateBridgeTooOld,
+        const BridgeUpdateRowTrailing(),
+        false,
+        const _OpenManualSteps(),
+      ),
+      HostUpdateLoadFailed() => (loc.settingsHostUpdateLoadFailed, null, false, const _Reload()),
+      HostUpdateShown(requesting: true) || HostUpdateShown(status: HostUpdateChecking()) => (
+        loc.settingsHostUpdateChecking,
+        null,
+        true,
+        const _AlreadyChecking(),
+      ),
+      HostUpdateShown(:final status) => _forStatus(loc: loc, status: status, chevron: chevron),
+    };
+    final row = PregoGroupedRow(
+      iconDot: null,
+      key: const Key("host_update_setting"),
+      icon: TablerRegular.download,
+      busy: busy,
+      title: Text(loc.settingsHostUpdateTitle),
+      subtitle: Text(subtitle, key: const Key("host_update_subtitle")),
+      // A failure's detail is worth copying; the tap still checks again.
+      selectableText: switch (state) {
+        HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
+        _ => false,
+      },
+      trailing: trailing,
+      onTap: () => _onTap(context: context, tap: tap),
+    );
+    // A new status can take more lines, so the row grows instead of jumping.
+    // It sizes the whole row, outside the selection wrapper a failure swaps
+    // in, and reduced motion gets the plain row.
+    if (context.isReducedMotion) return row;
+    return AnimatedSize(duration: _resizeDuration, alignment: AlignmentDirectional.topStart, child: row);
+  }
+
+  static (String, Widget?, bool, _Tap) _forStatus({
+    required AppLocalizations loc,
+    required HostUpdateStatus status,
+    required Widget chevron,
+  }) => switch (status) {
+    HostUpdateIdle() => (loc.settingsHostUpdateIdle, null, false, const _Check()),
+    HostUpdateChecking() => (loc.settingsHostUpdateChecking, null, true, const _AlreadyChecking()),
+    HostUpdateUpToDate() => (loc.settingsHostUpdateUpToDate, null, false, const _Check()),
+    HostUpdateInstalled(:final version) => (
+      loc.settingsHostUpdateInstalled(version),
+      chevron,
+      false,
+      _OpenRestartSheet(version: version),
+    ),
+    HostUpdateSystemManaged() => (loc.settingsHostUpdateSystemManaged, null, false, const _Check()),
+    HostUpdateNeedsActionOnComputer() => (loc.settingsHostUpdateNeedsActionOnComputer, null, false, const _Check()),
+    HostUpdateCannotUpdate(:final reason) => (
+      switch (reason) {
+        HostUpdateBlocker.developmentBuild => loc.settingsHostUpdateDevelopmentBuild,
+        HostUpdateBlocker.notManagedInstall => loc.settingsHostUpdateNotManagedInstall,
+        HostUpdateBlocker.npmPackagePayload => loc.settingsHostUpdateNpmPackage,
+        HostUpdateBlocker.unknown => loc.settingsHostUpdateUnknown,
+      },
+      const BridgeUpdateRowTrailing(),
+      false,
+      const _OpenManualSteps(),
+    ),
+    HostUpdateFailed(:final detail) => (loc.settingsHostUpdateFailed(detail), null, false, const _Check()),
+    HostUpdateUnknown() => (
+      loc.settingsHostUpdateUnknown,
+      const BridgeUpdateRowTrailing(),
+      false,
+      const _OpenManualSteps(),
+    ),
+  };
+
+  void _onTap({required BuildContext context, required _Tap tap}) {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    if (offline) {
+      presenter.show(title: loc.settingsHostUpdateOffline, variant: PregoPopupAlertsNotificationsVariant.info);
+      return;
+    }
+    switch (tap) {
+      case _Check():
+        unawaited(_check(context: context));
+      case _AlreadyChecking():
+        presenter.show(title: loc.settingsHostUpdateBusy, variant: PregoPopupAlertsNotificationsVariant.info);
+      case _OpenRestartSheet(:final version):
+        unawaited(showBridgeRestartSheet(context: context, version: version));
+      case _OpenManualSteps():
+        unawaited(showBridgeUpdateSheet(context: context));
+      case _Reload():
+        unawaited(context.read<HostUpdateCubit>().reload());
+    }
+  }
+
+  static Future<void> _check({required BuildContext context}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final failedMessage = context.loc.settingsHostUpdateCheckFailed;
+    switch (await context.read<HostUpdateCubit>().check()) {
+      case HostUpdateCheckOutcome.started:
+        return;
+      case HostUpdateCheckOutcome.failed:
+        presenter.show(title: failedMessage, variant: PregoPopupAlertsNotificationsVariant.error);
+    }
+  }
+}

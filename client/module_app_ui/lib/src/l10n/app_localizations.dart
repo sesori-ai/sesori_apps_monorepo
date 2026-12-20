@@ -1306,6 +1306,138 @@ abstract class AppLocalizations {
   /// **'Couldn\'t cancel the scheduled restart. Try again.'**
   String get settingsDesktopRestartCancelFailed;
 
+  /// Bridge settings row that checks the connected computer's Sesori for an update and installs it.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get settingsHostUpdateTitle;
+
+  /// Subtitle of the updates row before any check: a tap checks for an update and installs it.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get settingsHostUpdateIdle;
+
+  /// Subtitle of the updates row while the computer checks for an update and installs one it finds.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking and installing…'**
+  String get settingsHostUpdateChecking;
+
+  /// Subtitle of the updates row when the computer's last check found nothing newer.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get settingsHostUpdateUpToDate;
+
+  /// Subtitle of the updates row once a command-line bridge installed an update that applies when the bridge restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Bridge {version} installed · Restart the bridge on that computer to finish'**
+  String settingsHostUpdateInstalled(String version);
+
+  /// Subtitle of the updates row when the computer's Sesori Desktop is a Linux package the system updates.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates come through the system\'s software updates'**
+  String get settingsHostUpdateSystemManaged;
+
+  /// Subtitle of the updates row when installing Sesori Desktop's update needs an administrator password on the Mac.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing this update needs a password on that Mac. Choose Check for updates in Sesori there.'**
+  String get settingsHostUpdateNeedsActionOnComputer;
+
+  /// Subtitle of the updates row when the computer runs a development build of Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a development build, so it doesn\'t update itself'**
+  String get settingsHostUpdateDevelopmentBuild;
+
+  /// Subtitle of the updates row when the bridge runs from a copy the installer doesn't manage.
+  ///
+  /// In en, this message translates to:
+  /// **'This bridge wasn\'t set up by the installer, so it can\'t update itself'**
+  String get settingsHostUpdateNotManagedInstall;
+
+  /// Subtitle of the updates row when the bridge runs its npm package directly instead of the installed copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This bridge runs straight from its npm package, so it can\'t update itself'**
+  String get settingsHostUpdateNpmPackage;
+
+  /// Subtitle of the updates row when the computer's last check or install failed; detail is the computer's reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update: {detail}'**
+  String settingsHostUpdateFailed(String detail);
+
+  /// Subtitle of the updates row when reading the computer's update status failed; a tap reads it again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the update status. Tap to try again.'**
+  String get settingsHostUpdateLoadFailed;
+
+  /// Subtitle of the updates row when the bridge predates checking for updates from the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the bridge to check from here'**
+  String get settingsHostUpdateBridgeTooOld;
+
+  /// Subtitle of the updates row when the computer reports an update status this app version doesn't know.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the update status'**
+  String get settingsHostUpdateUnknown;
+
+  /// Toast when the updates row is tapped while a check is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Already checking for updates'**
+  String get settingsHostUpdateBusy;
+
+  /// Toast when the updates row is tapped while no bridge is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'That computer is offline'**
+  String get settingsHostUpdateOffline;
+
+  /// Toast when asking the computer to check for updates failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach that computer. Try again.'**
+  String get settingsHostUpdateCheckFailed;
+
+  /// Title of the sheet that explains how to restart a command-line bridge into its installed update.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Sesori Bridge'**
+  String get settingsHostRestartSheetTitle;
+
+  /// Intro of the restart sheet for a command-line bridge with an installed update.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Bridge {version} is installed on {computerName}. It starts the next time the bridge restarts. Sessions running on that computer stop when it restarts.'**
+  String settingsHostRestartSheetIntro(String version, String computerName);
+
+  /// Names the computer in the restart sheet's intro when its name isn't known.
+  ///
+  /// In en, this message translates to:
+  /// **'that computer'**
+  String get settingsHostRestartSheetThatComputer;
+
+  /// Restart sheet step: restart the bridge from its terminal.
+  ///
+  /// In en, this message translates to:
+  /// **'In the bridge\'s terminal, press Ctrl+C, then run:'**
+  String get settingsHostRestartSheetTerminal;
+
+  /// Button that closes the restart sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get settingsHostRestartSheetDone;
+
   /// Toast when Sesori Desktop no longer has the update a restart was asked for.
   ///
   /// In en, this message translates to:

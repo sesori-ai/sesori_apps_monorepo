@@ -65,7 +65,12 @@ const _connectionConfig = ServerConnectionConfig(relayUrl: "relay.example.com", 
 const _health = HealthResponse(healthy: true, version: "test", filesystemAccessDegraded: false);
 const _connected = ConnectionStatus.connected(config: _connectionConfig, health: _health);
 
-Widget _app({required AppearanceCubit appearance, ChatInputModeCubit? chatInputMode}) {
+Widget _app({
+  required AppearanceCubit appearance,
+  ChatInputModeCubit? chatInputMode,
+  DesktopRestartOfferState desktopRestart = const DesktopRestartOfferState.hidden(),
+  HostUpdateState hostUpdate = const HostUpdateState.hidden(),
+}) {
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -107,9 +112,8 @@ Widget _app({required AppearanceCubit appearance, ChatInputModeCubit? chatInputM
   return MultiBlocProvider(
     providers: [
       BlocProvider<AppearanceCubit>.value(value: appearance),
-      BlocProvider<DesktopRestartOfferCubit>(
-        create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
-      ),
+      BlocProvider<DesktopRestartOfferCubit>(create: (_) => testDesktopRestartOfferCubit(state: desktopRestart)),
+      BlocProvider<HostUpdateCubit>(create: (_) => testHostUpdateCubit(state: hostUpdate)),
       if (chatInputMode != null)
         BlocProvider<ChatInputModeCubit>.value(value: chatInputMode)
       else
@@ -322,6 +326,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("harnesses-route"), findsOneWidget);
+  });
+
+  testWidgets("the updates row leads the Bridge settings", (tester) async {
+    _useTallSurface(tester);
+    await tester.pumpWidget(
+      _app(
+        appearance: appearance,
+        hostUpdate: const HostUpdateState.shown(status: HostUpdateStatus.upToDate(), requesting: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("host_update_setting")), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text("Updates")).dy,
+      lessThan(tester.getTopLeft(find.text("Harnesses")).dy),
+    );
+  });
+
+  testWidgets("Desktop's restart offer takes the updates row's slot", (tester) async {
+    _useTallSurface(tester);
+    await tester.pumpWidget(
+      _app(
+        appearance: appearance,
+        hostUpdate: const HostUpdateState.shown(status: HostUpdateStatus.upToDate(), requesting: false),
+        desktopRestart: const DesktopRestartOfferState.ready(
+          update: DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: null),
+          runningSessionCount: 0,
+          busy: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("desktop_restart_setting")), findsOneWidget);
+    expect(find.byKey(const Key("host_update_setting")), findsNothing);
   });
 
   testWidgets("Preferences groups Notifications and Default input between Bridge and Appearance", (tester) async {

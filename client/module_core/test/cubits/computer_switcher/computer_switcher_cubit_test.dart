@@ -110,6 +110,18 @@ void main() {
     );
   });
 
+  test("names the current computer, or nothing while the list doesn't hold it", () {
+    ComputerSwitcherState state({required String? targetId}) => ComputerSwitcherState(
+      computers: [testBridgeSummary(id: "a", name: "Studio Mac")],
+      targetId: targetId,
+      localId: null,
+      waitingCounts: const {},
+    );
+
+    expect(state(targetId: "a").currentName, "Studio Mac");
+    expect(state(targetId: "missing").currentName, isNull);
+  });
+
   test("without a target it views this computer, never another one", () async {
     registeredBridges.emitBridges(
       bridges: [

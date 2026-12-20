@@ -1,0 +1,21 @@
+import "package:injectable/injectable.dart";
+import "package:sesori_auth/sesori_auth.dart";
+
+import "../api/host_update_api.dart";
+import "models/host_update_result.dart";
+
+@lazySingleton
+class HostUpdateRepository({required final HostUpdateApi _api}) {
+  Future<HostUpdateLoadResult> load() async => switch (await _api.getStatus()) {
+    SuccessResponse(:final data) => HostUpdateLoaded(status: data),
+    ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HostUpdateLoadUnsupported(),
+    ErrorResponse(:final error) => HostUpdateLoadFailure(error: error),
+  };
+
+  Future<HostUpdateCheckResult> startCheck() async => switch (await _api.startCheck()) {
+    // The bridge accepts a check with a bodiless 202.
+    SuccessResponse() || ErrorResponse(error: EmptyResponseError()) => const HostUpdateCheckStarted(),
+    ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HostUpdateCheckUnsupported(),
+    ErrorResponse(:final error) => HostUpdateCheckFailure(error: error),
+  };
+}

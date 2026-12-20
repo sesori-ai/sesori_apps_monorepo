@@ -117,6 +117,9 @@ void main() {
           BlocProvider<DesktopRestartOfferCubit>(
             create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
           ),
+          BlocProvider<HostUpdateCubit>(
+            create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
+          ),
         ],
         child: MaterialApp(
           theme: ThemeData(extensions: [PregoDesignSystem.light]),

@@ -2,6 +2,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart" show BridgeKind;
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
@@ -27,6 +28,19 @@ Future<void> showBridgeUpdateSheet({required BuildContext context}) {
     title: title,
     width: PregoModalWidth.request,
     builder: (_) => steps,
+  );
+}
+
+/// Opens the steps that restart a command-line bridge into the update
+/// [version] it has already installed. It never offers the update command,
+/// which would install again.
+Future<void> showBridgeRestartSheet({required BuildContext context, required String version}) {
+  final computerName = context.read<ComputerSwitcherCubit>().state.currentName;
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.settingsHostRestartSheetTitle,
+    width: PregoModalWidth.request,
+    builder: (_) => _BridgeRestartSteps(version: version, computerName: computerName),
   );
 }
 
@@ -83,6 +97,45 @@ class const _BridgeUpdateSteps() extends StatelessWidget {
           _LabeledCommand(label: loc.bridgeUpdateMethodBun, command: BridgeInstall.bunCommand),
           const SizedBox(height: PregoSpacing.lg),
           Text(loc.bridgeUpdateReinstallRestart, style: body),
+        ],
+      ),
+    );
+  }
+}
+
+class const _BridgeRestartSteps({required final String version, required final String? computerName})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final body = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final heading = prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            loc.settingsHostRestartSheetIntro(version, computerName ?? loc.settingsHostRestartSheetThatComputer),
+            style: body,
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          Text(loc.settingsHostRestartSheetTerminal, style: heading),
+          const SizedBox(height: PregoSpacing.md),
+          _CommandBox(command: BridgeInstall.runCommand, copyTooltip: loc.bridgeUpdateCopyCommand),
+          const SizedBox(height: PregoSpacing.md),
+          Text(loc.bridgeUpdateRestartService, style: body),
+          const SizedBox(height: PregoSpacing.x2l),
+          PregoButtonsSolid(
+            key: const Key("bridge_restart_done"),
+            label: loc.settingsHostRestartSheetDone,
+            hierarchy: PregoButtonsSolidHierarchy.primary,
+            size: PregoButtonsSolidSize.xl,
+            fullWidth: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ],
       ),
     );

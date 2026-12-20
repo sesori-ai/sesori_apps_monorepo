@@ -265,6 +265,9 @@ class AdaptiveSessionRouterTestHarness() {
         BlocProvider<DesktopRestartOfferCubit>(
           create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
         ),
+        BlocProvider<HostUpdateCubit>(
+          create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
+        ),
         BlocProvider<ChatInputModeCubit>(create: (_) => StubChatInputModeCubit()),
       ],
       child: MaterialApp.router(

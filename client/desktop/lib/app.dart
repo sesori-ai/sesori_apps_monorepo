@@ -112,6 +112,13 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             productAnalyticsService: getIt<ProductAnalyticsService>(),
           ),
         ),
+        BlocProvider<HostUpdateCubit>(
+          create: (_) => HostUpdateCubit(
+            connectionService: getIt<ConnectionService>(),
+            repository: getIt<HostUpdateRepository>(),
+            activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+          ),
+        ),
         BlocProvider<SseToastCubit>(
           lazy: false,
           create: (_) => SseToastCubit(
