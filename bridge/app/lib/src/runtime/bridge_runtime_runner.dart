@@ -47,6 +47,7 @@ import "../api/filesystem_api.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
+import "../api/system_settings_api.dart";
 import "../api/wake_lock_client.dart";
 import "../auth/access_token_provider.dart";
 import "../auth/auth_api.dart";
@@ -116,6 +117,7 @@ import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
 import "../services/desktop_update_restart_service.dart";
+import "../services/full_disk_access_prompt_service.dart";
 import "../services/permission_approval_retry_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
@@ -578,6 +580,7 @@ class const BridgeRuntimeRunner._() {
       // TokenService, which refreshes against the auth server with the locally
       // stored refresh token (no GUI exists to ask).
       final String authAccessToken;
+      var interactiveLogin = false;
       final AccessTokenProvider accessTokenProvider;
       final TokenRefresher tokenRefresher;
       final supervisedTokenService = controlChannelTokenService;
@@ -607,8 +610,9 @@ class const BridgeRuntimeRunner._() {
         accessTokenProvider = supervisedTokenService;
         tokenRefresher = supervisedTokenService;
       } else {
-        final authTokens = await runtimeAuthService.ensureAuthenticated(options: options);
-        authAccessToken = authTokens.accessToken;
+        final auth = await runtimeAuthService.ensureAuthenticated(options: options);
+        interactiveLogin = auth.interactiveLogin;
+        authAccessToken = auth.tokens.accessToken;
         final tokenService = TokenService(
           initialToken: authAccessToken,
           loadTokens: () => loadTokens(dataDirectory: options.dataDirectory),
@@ -872,6 +876,15 @@ class const BridgeRuntimeRunner._() {
         await diagnostics.checkGitAvailable();
       } on Object catch (error, stackTrace) {
         Log.w("Startup diagnostics failed; continuing without a degraded-access warning", error, stackTrace);
+      }
+      if (!options.isSupervised) {
+        // The desktop app asks for its own bridge; a command-line bridge asks here.
+        await FullDiskAccessPromptService(
+          platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+          environment: io.Platform.environment,
+          prompt: terminalPromptRepository,
+          systemSettings: SystemSettingsApi(processRunner: processRunner),
+        ).remind(accessOpen: filesystemAccessOk, interactiveLogin: interactiveLogin);
       }
 
       // A signal received during diagnostics had no session to cancel yet.

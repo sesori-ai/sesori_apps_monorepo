@@ -76,4 +76,7 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
     messages.add(message);
     return answer;
   }
+
+  @override
+  void writeLine({required String message}) => messages.add(message);
 }

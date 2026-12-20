@@ -6,6 +6,8 @@ class TerminalPromptApi({
 }) {
   bool get isInteractive => _stdin.hasTerminal && _stdout.hasTerminal;
 
+  void writeLine({required String message}) => _stdout.writeln(message);
+
   String? readLine({
     required String message,
     bool disableEcho = false, // disable it for passwords

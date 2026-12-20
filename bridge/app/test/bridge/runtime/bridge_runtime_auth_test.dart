@@ -67,9 +67,10 @@ void main() {
                   clears++;
                 },
               );
-              service
-                  .ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test'))
-                  .then((tokens) => result = tokens);
+              service.ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test')).then((auth) {
+                expect(auth.interactiveLogin, isFalse);
+                result = auth.tokens;
+              });
               time.flushMicrotasks();
               expect(retry.states.value, ControlStartupState.waitingForServer);
               expect(saved, isNull);
@@ -145,7 +146,10 @@ void main() {
         clearTokens: () async {},
       );
 
-      final result = await service.ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test'));
+      final auth = await service.ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test'));
+      final result = auth.tokens;
+
+      expect(auth.interactiveLogin, isTrue);
 
       expect(result.accessToken, equals('oauth-access-token'));
       expect(loadCount, 1);
@@ -190,9 +194,12 @@ void main() {
         clearTokens: () async {},
       );
 
-      final result = await service.ensureAuthenticated(
+      final auth = await service.ensureAuthenticated(
         options: _options(authBackendUrl: 'https://auth.example.test'),
       );
+      final result = auth.tokens;
+
+      expect(auth.interactiveLogin, isFalse);
 
       expect(result.accessToken, 'new-access-token');
       expect(result.refreshToken, 'new-refresh-token');
@@ -254,7 +261,10 @@ void main() {
         clearTokens: () async {},
       );
 
-      final result = await service.ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test'));
+      final auth = await service.ensureAuthenticated(options: _options(authBackendUrl: 'https://auth.example.test'));
+      final result = auth.tokens;
+
+      expect(auth.interactiveLogin, isTrue);
 
       expect(result.accessToken, equals('oauth-access-token'));
       expect(savedTokens, isNotNull);

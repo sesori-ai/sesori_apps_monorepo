@@ -23,6 +23,24 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
     );
   }
 
+  bool get isInteractive => _api.isInteractive;
+
+  /// Prints [explanation], then asks whether to open System Settings. Only an
+  /// explicit yes opens it: Enter, any other answer, EOF and a missing terminal
+  /// all skip.
+  Future<bool> askOpenSystemSettings({required String explanation}) async {
+    final decision = await _askYesNo(message: '$explanation\nOpen System Settings now? [y/N]');
+    switch (decision) {
+      case TerminalPromptDecision.replace:
+        return true;
+      case TerminalPromptDecision.decline:
+      case TerminalPromptDecision.nonInteractive:
+        return false;
+    }
+  }
+
+  void showLine({required String message}) => _api.writeLine(message: message);
+
   Future<TerminalPromptDecision> _askYesNo({required String message}) async {
     if (!_api.isInteractive) {
       return TerminalPromptDecision.nonInteractive;

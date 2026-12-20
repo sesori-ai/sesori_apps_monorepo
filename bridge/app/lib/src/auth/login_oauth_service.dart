@@ -7,6 +7,7 @@ import "package:meta/meta.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/ssh_session.dart";
 import "auth_api.dart";
 import "token.dart";
 
@@ -73,7 +74,7 @@ BrowserOpenability detectBrowserOpenability() {
     isWindows: Platform.isWindows,
     hasDisplay: (env["DISPLAY"] ?? "").isNotEmpty || (env["WAYLAND_DISPLAY"] ?? "").isNotEmpty,
     isWsl: isLinux && _isWindowsSubsystemForLinux(env),
-    isSsh: _isSshSession(env),
+    isSsh: isSshSession(environment: env),
   );
 }
 
@@ -113,11 +114,6 @@ BrowserOpenability resolveBrowserOpenability({
   }
   return BrowserOpenability.no;
 }
-
-bool _isSshSession(Map<String, String> env) =>
-    (env["SSH_CONNECTION"] ?? "").isNotEmpty ||
-    (env["SSH_CLIENT"] ?? "").isNotEmpty ||
-    (env["SSH_TTY"] ?? "").isNotEmpty;
 
 bool _isWindowsSubsystemForLinux(Map<String, String> env) {
   if ((env["WSL_DISTRO_NAME"] ?? "").isNotEmpty || (env["WSL_INTEROP"] ?? "").isNotEmpty) {

@@ -497,6 +497,15 @@ class _FakeTerminalPromptRepository() implements TerminalPromptRepository {
   }
 
   @override
+  bool get isInteractive => throw UnimplementedError('not used here');
+
+  @override
+  Future<bool> askOpenSystemSettings({required String explanation}) async => throw UnimplementedError('not used here');
+
+  @override
+  void showLine({required String message}) => throw UnimplementedError('not used here');
+
+  @override
   ({String email, String password}) promptForEmailCredentials() {
     final newCount = emailPromptCount++;
     return (

@@ -46,7 +46,10 @@ class const BridgeRuntimeAuthService({
     }
   }
 
-  Future<TokenData> ensureAuthenticated({required BridgeCliOptions options}) async {
+  /// Returns valid tokens, and whether they came from an interactive login in
+  /// this call (provider picked on stdin or reused, then the browser or email
+  /// login the user completed) rather than from stored or refreshed tokens.
+  Future<({TokenData tokens, bool interactiveLogin})> ensureAuthenticated({required BridgeCliOptions options}) async {
     TokenData? storedTokens;
     try {
       storedTokens = await _loadTokens();
@@ -66,15 +69,16 @@ class const BridgeRuntimeAuthService({
     final tokens = storedTokens;
     if (tokens != null) {
       final validated = await _startupRetryService.run(operation: () => _validateStoredTokens(tokens: tokens));
-      if (validated != null) return validated;
+      if (validated != null) return (tokens: validated, interactiveLogin: false);
     }
 
     final provider = storedTokens?.lastProvider ?? await promptForProvider();
 
-    return await _loginAndPersist(
+    final loggedInTokens = await _loginAndPersist(
       authBackendUrl: options.authBackendUrl,
       provider: provider,
     );
+    return (tokens: loggedInTokens, interactiveLogin: true);
   }
 
   Future<TokenData?> _validateStoredTokens({required TokenData tokens}) async {
