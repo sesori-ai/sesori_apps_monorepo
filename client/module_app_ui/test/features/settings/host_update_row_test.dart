@@ -40,7 +40,12 @@ void main() {
     when(() => cubit.check()).thenAnswer((_) async => HostUpdateCheckOutcome.started);
   });
 
-  Future<void> pumpRow(WidgetTester tester, {required HostUpdateState state, bool offline = false}) async {
+  Future<void> pumpRow(
+    WidgetTester tester, {
+    required HostUpdateState state,
+    bool offline = false,
+    ValueSetter<String?>? onSelected,
+  }) async {
     when(() => cubit.state).thenReturn(state);
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -54,7 +59,13 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: HostUpdateRow(state: state, offline: offline),
+            body: switch (onSelected) {
+              final onSelected? => SelectionArea(
+                onSelectionChanged: (content) => onSelected(content?.plainText),
+                child: HostUpdateRow(state: state, offline: offline),
+              ),
+              null => HostUpdateRow(state: state, offline: offline),
+            },
           ),
         ),
       ),
@@ -346,6 +357,33 @@ void main() {
         );
 
         expect(shownSubtitle(tester), "This is taking longer than usual");
+      });
+
+      testWidgets("selecting the row copies only the visible stage", (tester) async {
+        String? selected;
+        await pumpRow(
+          tester,
+          state: const HostUpdateState.restarting(
+            version: "2.4.0",
+            stage: HostRestartStage.reconnecting,
+            slow: false,
+          ),
+          offline: true,
+          onSelected: (text) => selected = text,
+        );
+
+        tester.state<SelectableRegionState>(find.byType(SelectableRegion)).selectAll(SelectionChangedCause.keyboard);
+        await tester.pump();
+
+        expect(selected, contains("Reconnecting…"));
+        for (final hidden in [
+          "Restarting Sesori Bridge…",
+          "Starting Sesori Bridge 2.4.0…",
+          "This is taking longer than usual",
+          "Updated to 2.4.0",
+        ]) {
+          expect(selected, isNot(contains(hidden)), reason: hidden);
+        }
       });
 
       testWidgets("screen readers hear only the visible stage", (tester) async {

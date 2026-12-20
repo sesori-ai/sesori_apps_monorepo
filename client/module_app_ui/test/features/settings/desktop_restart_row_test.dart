@@ -226,7 +226,12 @@ void main() {
   group("a restart from here names each stage", () {
     const fixture = DesktopUpdateVersion(version: "2.0.1", internalBuildNumber: null);
 
-    Future<void> pumpStage(WidgetTester tester, DesktopRestartOfferState state, {bool reduceMotion = false}) async {
+    Future<void> pumpStage(
+      WidgetTester tester,
+      DesktopRestartOfferState state, {
+      bool reduceMotion = false,
+      ValueSetter<String?>? onSelected,
+    }) async {
       stubState(state);
       await tester.pumpWidget(
         BlocProvider<DesktopRestartOfferCubit>.value(
@@ -239,7 +244,15 @@ void main() {
               data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
               child: child ?? const SizedBox.shrink(),
             ),
-            home: Scaffold(body: DesktopRestartRow(offer: state, offline: false)),
+            home: Scaffold(
+              body: switch (onSelected) {
+                final onSelected? => SelectionArea(
+                  onSelectionChanged: (content) => onSelected(content?.plainText),
+                  child: DesktopRestartRow(offer: state, offline: false),
+                ),
+                null => DesktopRestartRow(offer: state, offline: false),
+              },
+            ),
           ),
         ),
       );
@@ -292,6 +305,33 @@ void main() {
 
       expect(shown("Reconnecting…"), findsOneWidget);
       expect(row(tester).busy, isTrue);
+    });
+
+    testWidgets("selecting the row copies only the visible stage", (tester) async {
+      String? selected;
+      await pumpStage(
+        tester,
+        const DesktopRestartOfferState.restarting(
+          slow: false,
+          update: fixture,
+          stage: DesktopRestartStage.reconnecting(),
+        ),
+        onSelected: (text) => selected = text,
+      );
+
+      tester.state<SelectableRegionState>(find.byType(SelectableRegion)).selectAll(SelectionChangedCause.keyboard);
+      await tester.pump();
+
+      expect(selected, contains("Reconnecting…"));
+      for (final hidden in [
+        "Stopping",
+        "Restarting Sesori Desktop…",
+        "Installing 2.0.1 and restarting…",
+        "This is taking longer than usual",
+        "Updated to 2.0.1",
+      ]) {
+        expect(selected, isNot(contains(hidden)), reason: hidden);
+      }
     });
 
     testWidgets("screen readers hear only the visible stage", (tester) async {
