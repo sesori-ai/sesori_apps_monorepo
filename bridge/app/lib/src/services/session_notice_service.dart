@@ -15,6 +15,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "../repositories/models/normalized_bridge_event.dart";
+import "../repositories/models/prompt_acceptance.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_quietness.dart";
@@ -106,9 +107,12 @@ class SessionNoticeService({
     // between a check and the wait is not missed.
     var idle = Completer<void>();
     var answered = Completer<void>();
-    // An idle whose turn ended without an error: the harness works again.
+    // An idle ending a turn the agent replied in with no error after: the
+    // harness works again.
     var cleanIdle = Completer<void>();
-    var turnFailed = false;
+    // Whether the agent replied since the last error or idle. An idle uses
+    // it up, so a harness that reports one turn's end twice counts it once.
+    var replied = false;
     final place = _Place(
       wake: () {
         if (!idle.isCompleted) idle.complete();
@@ -121,11 +125,12 @@ class SessionNoticeService({
       }
       subscription = _events.events.listen(
         (sourced) {
-          if (_isError(event: sourced.event, sessionId: sessionId)) turnFailed = true;
+          if (_isAgentReply(event: sourced.event, sessionId: sessionId)) replied = true;
+          if (_isError(event: sourced.event, sessionId: sessionId)) replied = false;
           if (idleSessionIdOf(event: sourced.event) == sessionId) {
             if (!idle.isCompleted) idle.complete();
-            if (!turnFailed && !cleanIdle.isCompleted) cleanIdle.complete();
-            turnFailed = false;
+            if (replied && !cleanIdle.isCompleted) cleanIdle.complete();
+            replied = false;
           }
           if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
         },
@@ -210,8 +215,8 @@ class SessionNoticeService({
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
                 );
                 await idle.future;
-              // Not at the failed turn's own idle: a harness that stays broken
-              // would fail it again at once, and again at that idle.
+              // Only once a turn the agent replied in ends without an error:
+              // a harness that stays broken would fail it again at every idle.
               case PluginSesoriPromptReach.failed:
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
@@ -316,6 +321,8 @@ class SessionNoticeService({
       return const _Waiting(atMost: null);
     }
     final promptId = SessionPromptService.generatePromptId();
+    // Null when a Stop overtook the send.
+    final PromptAcceptance? accepted;
     try {
       final send = _prompts.sendWithDefaults(
         sessionId: sessionId,
@@ -334,11 +341,7 @@ class SessionNoticeService({
           runContext: null,
         ),
       );
-      if (!await Future.any([send.then((_) => true), stopped.future])) {
-        Log.i("A Stop of session $sessionId overtook a notice's send; it tries again at the idle");
-        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
-        return const _Waiting(atMost: null);
-      }
+      accepted = await Future.any([send, stopped.future.then((_) => null)]);
     } on PluginPromptDeferredException {
       // The harness could neither send it now nor take it into the running
       // turn, and kept nothing: it waits here for the idle, unrecorded, and
@@ -347,18 +350,15 @@ class SessionNoticeService({
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }
-    // A harness that holds the notice for the running turn can still drop
-    // it unread when a Stop cancels what that turn holds; it is recorded only
-    // once read, and sent again at the idle otherwise.
-    final Future<PluginSesoriPromptReach>? reachesAgent;
-    try {
-      (:reachesAgent) = await _sessions.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not ask whether session $sessionId's harness keeps a notice; counted as read", error, stackTrace);
-      await _recordSent(sessionId: sessionId, onSent: onSent);
-      return const _Sent();
+    if (accepted == null) {
+      Log.i("A Stop of session $sessionId overtook a notice's send; it tries again at the idle");
+      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+      return const _Waiting(atMost: null);
     }
-    if (reachesAgent != null) {
+    // A harness that holds the notice for the running turn can still drop
+    // it unread when a Stop cancels what that turn holds, or fail before its
+    // agent read it; it is recorded only once read, and sent again otherwise.
+    if (accepted.reachesAgent case final reachesAgent?) {
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return _Unconfirmed(reachesAgent: reachesAgent);
     }
@@ -403,6 +403,17 @@ class SessionNoticeService({
     if (session == null || session.time?.archived != null) return null;
     return await _agents.isRetiredSession(sessionId: sessionId) ? null : session;
   }
+
+  /// Whether [event] carries a reply of [sessionId]'s own agent.
+  static bool _isAgentReply({required NormalizedBridgeEvent event, required String sessionId}) => switch (event) {
+    NormalizedMessageEvent(message: MessageAssistant(:final sessionID, :final sender)) =>
+      sessionID == sessionId &&
+          switch (sender) {
+            MessageSender.agent => true,
+            MessageSender.system || MessageSender.sesori || MessageSender.unknown => false,
+          },
+    _ => false,
+  };
 
   /// Whether [event] reports that [sessionId]'s turn failed.
   static bool _isError({required NormalizedBridgeEvent event, required String sessionId}) => switch (event) {

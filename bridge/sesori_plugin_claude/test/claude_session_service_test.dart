@@ -448,6 +448,11 @@ void main() {
 
         expect(_userFrames(process), isEmpty);
         expect(await reached, PluginSesoriPromptReach.failed);
+        expect(
+          harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"),
+          isNull,
+          reason: "asked once it failed, it says nothing, so the bridge takes it at acceptance",
+        );
 
         // The next send starts a working process; the bridge's resend is read.
         unawaited(harness.enqueue("notice", promptId: "notice-2", isSynthetic: true, createNew: createNew));
@@ -472,6 +477,11 @@ void main() {
       await harness.waitForIdle();
 
       expect(await reached, PluginSesoriPromptReach.failed);
+      expect(
+        harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "notice-1"),
+        isNull,
+        reason: "asked once it failed, it says nothing, so the bridge takes it at acceptance",
+      );
       await pump();
       final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
       expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");

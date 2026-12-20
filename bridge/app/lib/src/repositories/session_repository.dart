@@ -23,7 +23,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptOrigin,
         PluginQuotaReportingSupport,
         PluginRefusalException,
-        PluginSesoriPromptReach,
         PluginSession,
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
@@ -94,6 +93,7 @@ import "mappers/session_catalog_mapper.dart";
 import "mappers/stored_session_mapper.dart";
 import "models/deliverable_prompt_part.dart";
 import "models/project_not_found_exception.dart";
+import "models/prompt_acceptance.dart";
 import "models/session_abort_result.dart";
 import "models/session_compaction_result.dart";
 import "models/session_operation.dart";
@@ -846,7 +846,7 @@ class SessionRepository({
   /// Sends [parts] as the prompt [promptId]. A [mark] is remembered under
   /// [promptId], so the user message that fulfils it is stamped by
   /// [stampLiveMessage].
-  Future<void> sendPrompt({
+  Future<PromptAcceptance> sendPrompt({
     required String sessionId,
     required String promptId,
     required List<DeliverablePromptPart> parts,
@@ -858,14 +858,14 @@ class SessionRepository({
     required BridgePromptMark? mark,
   }) async {
     try {
-      await _useSessionPlugin(
+      return await _useSessionPlugin(
         sessionId: sessionId,
         operation: SessionOperation.sendPrompt,
-        body: (plugin, binding) {
+        body: (plugin, binding) async {
           // Recorded before the plugin call: its echo can arrive before the
           // call returns. A definitely refused send forgets it again.
           if (mark != null) _stamps.record(sessionId: sessionId, promptId: promptId, stamp: mark);
-          return plugin.sendPrompt(
+          await plugin.sendPrompt(
             accountId: binding.accountId,
             sessionId: binding.backendSessionId,
             promptId: promptId,
@@ -876,6 +876,17 @@ class SessionRepository({
             agent: agent,
             model: _toPluginModel(model),
           );
+          // Asked at once: a harness that fails fast settles its answer, and
+          // forgets it, while the bridge still records the send.
+          return PromptAcceptance(
+            reachesAgent: switch (origin) {
+              PluginPromptOrigin.sesori => plugin.sesoriPromptReachesAgent(
+                sessionId: binding.backendSessionId,
+                promptId: promptId,
+              ),
+              PluginPromptOrigin.user => null,
+            },
+          );
         },
       );
     } on PluginOperationException catch (error) {
@@ -883,20 +894,6 @@ class SessionRepository({
       rethrow;
     }
   }
-
-  /// [BridgePluginApi.sesoriPromptReachesAgent] for the Sesori prompt
-  /// [promptId] that [sendPrompt] just sent into [sessionId]. In a record, so
-  /// the plugin's answer is not awaited here.
-  Future<({Future<PluginSesoriPromptReach>? reachesAgent})> sesoriPromptReachesAgent({
-    required String sessionId,
-    required String promptId,
-  }) => _useSessionPlugin(
-    sessionId: sessionId,
-    operation: SessionOperation.sesoriPromptReachesAgent,
-    body: (plugin, binding) async => (
-      reachesAgent: plugin.sesoriPromptReachesAgent(sessionId: binding.backendSessionId, promptId: promptId),
-    ),
-  );
 
   /// Removes [beforeMessageId] and every later message from [sessionId]'s
   /// conversation through the plugin's native rewind, then sends [parts] as

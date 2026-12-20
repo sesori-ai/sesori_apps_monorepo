@@ -25,7 +25,6 @@ enum SessionOperation() {
   declineForm,
   getQueuedPrompts,
   cancelQueuedPrompt,
-  sesoriPromptReachesAgent,
   replyToQuestion,
   rejectQuestion,
   getPendingPermissions,

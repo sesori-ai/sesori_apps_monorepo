@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
+import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
@@ -401,14 +402,14 @@ final class _Prompts() implements SessionPromptService {
   int attempts = 0;
 
   @override
-  Future<void> sendWithDefaults({
+  Future<T> sendWithDefaults<T>({
     required String sessionId,
     required SessionPromptDefaults? defaults,
-    required Future<void> Function(PromptSettings settings) send,
+    required Future<T> Function(PromptSettings settings) send,
   }) => send(SessionPromptService.settingsFrom(defaults: defaults));
 
   @override
-  Future<void> sendPromptAlreadyReserved({
+  Future<PromptAcceptance> sendPromptAlreadyReserved({
     required String sessionId,
     required String promptId,
     required List<PromptPart> parts,
@@ -435,6 +436,7 @@ final class _Prompts() implements SessionPromptService {
       ].join(),
       mark: mark,
     ));
+    return const PromptAcceptance(reachesAgent: null);
   }
 
   @override

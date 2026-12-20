@@ -67,9 +67,15 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async =>
       List.unmodifiable(queuedPrompts);
 
+  /// When set, a Sesori prompt's answer on whether its agent reads it
+  /// settles to this right after the send is accepted, while the bridge still
+  /// records it, and is then forgotten, as by a harness that fails fast.
+  PluginSesoriPromptReach? sesoriReachAfterAcceptance;
+  final Map<String, Future<PluginSesoriPromptReach>> _sesoriReaches = {};
+
   @override
   Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
-      null;
+      _sesoriReaches[promptId];
 
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async {
@@ -317,6 +323,10 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     lastSendPromptFastMode = fastMode;
     lastSendPromptAgent = agent;
     lastSendPromptModel = model;
+    if (sesoriReachAfterAcceptance case final reach? when origin == PluginPromptOrigin.sesori) {
+      _sesoriReaches[promptId] = Future.value(reach);
+      unawaited(Future<void>.delayed(Duration.zero, () => _sesoriReaches.remove(promptId)));
+    }
   }
 
   @override

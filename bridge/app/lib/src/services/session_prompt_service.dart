@@ -13,6 +13,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/accepted_prompts_repository.dart";
 import "../repositories/models/deliverable_prompt_part.dart";
+import "../repositories/models/prompt_acceptance.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/random_hex_id.dart";
@@ -175,13 +176,13 @@ class SessionPromptService({
   /// fast mode with [correctedDefaults], and sends once more when that changed
   /// anything. The model is never replaced. A refusal the correction can't
   /// answer, such as a model the catalog no longer offers, is rethrown.
-  Future<void> sendWithDefaults({
+  Future<T> sendWithDefaults<T>({
     required String sessionId,
     required SessionPromptDefaults? defaults,
-    required Future<void> Function(PromptSettings settings) send,
+    required Future<T> Function(PromptSettings settings) send,
   }) async {
     try {
-      await send(settingsFrom(defaults: defaults));
+      return await send(settingsFrom(defaults: defaults));
     } on StaleSessionPromptOptionsException catch (error, stackTrace) {
       if (defaults == null) rethrow;
       final corrected = await _correctedAfterRefusal(
@@ -190,7 +191,7 @@ class SessionPromptService({
         catalog: () => _rediscoveredCatalog(sessionId: sessionId),
       );
       if (corrected == null) Error.throwWithStackTrace(error, stackTrace);
-      await send(settingsFrom(defaults: corrected));
+      return await send(settingsFrom(defaults: corrected));
     }
   }
 
@@ -245,7 +246,7 @@ class SessionPromptService({
   /// a send-to-session summary request), never a person's prompt. A
   /// [runContext] note leads a text prompt, never a command's arguments, and a
   /// [mark] names what the bridge wrote.
-  Future<void> sendPromptAlreadyReserved({
+  Future<PromptAcceptance> sendPromptAlreadyReserved({
     required String sessionId,
     required String promptId,
     required List<PromptPart> parts,
@@ -286,7 +287,7 @@ class SessionPromptService({
         : _PromptSendCommand(command: normalizedCommand, commandSource: commandSource);
   }
 
-  Future<void> _sendPrompt({
+  Future<PromptAcceptance> _sendPrompt({
     required String sessionId,
     required String promptId,
     required List<PromptPart> parts,
@@ -308,7 +309,7 @@ class SessionPromptService({
     // atomic, and the repeat succeeds as the first send did.
     if (await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId)) {
       Log.i("Ignoring repeated prompt $promptId for session $sessionId: it was already accepted");
-      return;
+      return const PromptAcceptance(reachesAgent: null);
     }
     // A marked prompt is one the bridge wrote, even when a person's action
     // sent it (a send-to-session message).
@@ -344,7 +345,7 @@ class SessionPromptService({
         // awaiting it here never holds the phone's relay request open for
         // the duration of the command's agent run. A command sends only its
         // text, so it saves no files.
-        return await _sessionRepository.sendCommand(
+        await _sessionRepository.sendCommand(
           sessionId: sessionId,
           promptId: promptId,
           command: command,
@@ -357,16 +358,19 @@ class SessionPromptService({
           model: model,
           commandSource: commandSource,
         );
+        return const PromptAcceptance(reachesAgent: null);
       },
-      _PromptSendRewind(:final beforeMessageId) => await _checkedRewind(
-        sessionId: sessionId,
-        beforeMessageId: beforeMessageId,
-        promptId: promptId,
-        parts: parts,
-        variant: variant,
-        fastMode: fastMode,
-        agent: agent,
-        model: model,
+      _PromptSendRewind(:final beforeMessageId) => _withoutReach(
+        edit: await _checkedRewind(
+          sessionId: sessionId,
+          beforeMessageId: beforeMessageId,
+          promptId: promptId,
+          parts: parts,
+          variant: variant,
+          fastMode: fastMode,
+          agent: agent,
+          model: model,
+        ),
       ),
     };
     if (await _continuations.cancelCurrentObservationAlreadyReserved(sessionId: sessionId)) {
@@ -376,7 +380,7 @@ class SessionPromptService({
         Log.w("Could not publish quota cancellation before prompt for session $sessionId", error, stackTrace);
       }
     }
-    await _sendMappingRejections(
+    final acceptance = await _sendMappingRejections(
       sessionId: sessionId,
       agent: agent,
       model: model,
@@ -408,21 +412,28 @@ class SessionPromptService({
       agent: agent,
       model: model,
     );
+    return acceptance;
   }
+
+  /// [edit], which carries no harness answer for its prompt.
+  static Future<PromptAcceptance> Function() _withoutReach({required Future<void> Function() edit}) => () async {
+    await edit();
+    return const PromptAcceptance(reachesAgent: null);
+  };
 
   /// Sends through [send], turning the plugin's typed rejections into
   /// bridge-owned ones. When the plugin rejects the selection as stale, the
   /// rejected cache row is gone before the typed failure reaches the client
   /// and triggers forced discovery.
-  Future<void> _sendMappingRejections({
+  Future<T> _sendMappingRejections<T>({
     required String sessionId,
     required String? agent,
     required PromptModel? model,
     required SessionVariant? variant,
-    required Future<void> Function() send,
+    required Future<T> Function() send,
   }) async {
     try {
-      await send();
+      return await send();
     } on PluginStaleOptionsException catch (error, stackTrace) {
       await _invalidateStaleOptionsCache(sessionId: sessionId);
       throw StaleSessionPromptOptionsException(

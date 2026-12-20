@@ -12,6 +12,7 @@ import "package:sesori_bridge/src/repositories/mappers/plugin_session_status_map
 import "package:sesori_bridge/src/repositories/mappers/plugin_to_shared_mapping.dart";
 import "package:sesori_bridge/src/repositories/mappers/stored_session_mapper.dart";
 import "package:sesori_bridge/src/repositories/models/deliverable_prompt_part.dart";
+import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/session_abort_result.dart";
 import "package:sesori_bridge/src/repositories/models/session_compaction_result.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
@@ -380,12 +381,6 @@ class FakeSessionRepository({
   @override
   Future<List<QueuedSessionPrompt>> getQueuedPrompts({required String sessionId}) async =>
       (await _plugin.getQueuedPrompts(sessionId: sessionId)).toSharedQueuedPrompts();
-
-  @override
-  Future<({Future<PluginSesoriPromptReach>? reachesAgent})> sesoriPromptReachesAgent({
-    required String sessionId,
-    required String promptId,
-  }) async => (reachesAgent: _plugin.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId));
 
   @override
   Future<SideQuestionAskResult> askSideQuestion({
@@ -1016,7 +1011,7 @@ class FakeSessionRepository({
   }
 
   @override
-  Future<void> sendPrompt({
+  Future<PromptAcceptance> sendPrompt({
     required String promptId,
     required String sessionId,
     required List<DeliverablePromptPart> parts,
@@ -1039,6 +1034,12 @@ class FakeSessionRepository({
       model: switch (model) {
         PromptModel(:final providerID, :final modelID) => (providerID: providerID, modelID: modelID),
         null => null,
+      },
+    );
+    return PromptAcceptance(
+      reachesAgent: switch (origin) {
+        PluginPromptOrigin.sesori => _plugin.sesoriPromptReachesAgent(sessionId: sessionId, promptId: "prompt-1"),
+        PluginPromptOrigin.user => null,
       },
     );
   }
