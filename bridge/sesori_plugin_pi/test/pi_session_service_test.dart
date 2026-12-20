@@ -1037,6 +1037,82 @@ void main() {
     await _waitForIdle(service: service, sessionId: "session");
   });
 
+  test("a new run first seen through get_state still shows its own failure on exit", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(processes: [process]);
+    addTearDown(fixture.dispose);
+    final service = fixture.service();
+    final events = <BridgeSseEvent>[];
+    service.events.listen(events.add);
+
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "settling-first",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "first")],
+      userVisibleText: "first",
+      variant: null,
+      model: null,
+    );
+    await service.sendPrompt(
+      sessionId: "session",
+      promptId: "settling-steer",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "steer")],
+      userVisibleText: "steer",
+      variant: null,
+      model: null,
+    );
+
+    await _answerEntries(process);
+    final firstPrompt = await waitForCommand(process: process, type: "prompt");
+    process.emit(frame: {"type": "agent_start"});
+    process.emitResponse(id: firstPrompt.requestId, command: "prompt");
+    final steeringPrompt = await _waitForNthCommand(process: process, type: "prompt", count: 2);
+    process.emit(
+      frame: {
+        "type": "message_end",
+        "message": {
+          "role": "assistant",
+          "provider": "openai",
+          "stopReason": "error",
+          "content": <Object?>[],
+          "timestamp": 5,
+          "errorMessage": "Provider overloaded",
+        },
+      },
+    );
+    process.emit(frame: {"type": "agent_settled"});
+    process.emitResponse(id: steeringPrompt.requestId, command: "prompt");
+    final stateCommand = await waitForCommand(process: process, type: "get_state");
+    // The new run is seen first through the state response, before its agent_start.
+    process.emitResponse(
+      id: stateCommand.requestId,
+      command: "get_state",
+      data: _stateData(process: process, streaming: true),
+    );
+    await pump();
+    process.emit(frame: {"type": "agent_start"});
+    process.emit(
+      frame: {
+        "type": "message_end",
+        "message": {
+          "role": "user",
+          "content": [
+            {"type": "text", "text": "steer"},
+          ],
+          "timestamp": 6,
+        },
+      },
+    );
+    await pump();
+    process.exit(code: 9);
+    await _waitForEventCount<BridgeSseSessionError>(events: events, count: 1);
+    await _waitForIdle(service: service, sessionId: "session");
+
+    expect(_failedRows(events).map((row) => row.errorMessage), ["Provider overloaded", "Pi could not run this turn."]);
+  });
+
   test("a selection-changing follow-up waits for the active Pi run boundary", () async {
     final process = FakePiProcess();
     final fixture = _Fixture(processes: [process]);

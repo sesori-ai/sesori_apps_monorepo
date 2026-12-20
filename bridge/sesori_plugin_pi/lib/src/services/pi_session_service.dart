@@ -659,6 +659,9 @@ final class PiSessionService({
         turn
           ..agentStarted = true
           ..settlementObservedBeforeAcceptance = false;
+        // A new run can show up here before its agent_start: it starts with
+        // no failure shown.
+        if (!state.agentRunning && agentState.streaming) state.runFailureShown = false;
         state.agentRunning = state.agentRunning || agentState.streaming;
       }
       _moveInFlight(sessionId: sessionId, state: state, turn: turn);
