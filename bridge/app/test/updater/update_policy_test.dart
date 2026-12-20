@@ -122,4 +122,29 @@ void main() {
       );
     });
   });
+
+  group('managedInstallBlocker', () {
+    const managed = '/home/u/.local/share/sesori/bin/sesori-bridge';
+
+    test('allows the managed install', () {
+      expect(managedInstallBlocker(executablePath: managed, managedExecutablePath: managed), isNull);
+    });
+
+    test('names an npm payload', () {
+      expect(
+        managedInstallBlocker(
+          executablePath: '/tmp/node_modules/@sesori/bridge/bin/sesori-bridge',
+          managedExecutablePath: managed,
+        ),
+        ManagedInstallBlocker.npmPackagePayload,
+      );
+    });
+
+    test('names any other binary as not managed', () {
+      expect(
+        managedInstallBlocker(executablePath: '/somewhere/else/sesori-bridge', managedExecutablePath: managed),
+        ManagedInstallBlocker.notManagedInstall,
+      );
+    });
+  });
 }

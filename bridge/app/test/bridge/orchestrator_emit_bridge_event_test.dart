@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" as runtime show PluginRuntimeDegraded;
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
 import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
+import "package:sesori_bridge/src/services/host_update_service.dart";
 import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -32,6 +33,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/fake_control_channel_client.dart";
+import "../helpers/fake_host_update_check_service.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
@@ -174,6 +176,40 @@ void main() {
       (await changed.timeout(const Duration(seconds: 2))).offer,
       const DesktopUpdateOffer.restartWhenIdle(update: update),
     );
+  });
+
+  test("every bridge serves the host update status and announces a check's progress", () async {
+    final hostUpdates = HostUpdateService(checkService: FakeHostUpdateCheckService());
+    addTearDown(hostUpdates.dispose);
+    final harness = await _OrchestratorHarness.create(pluginIds: const ["one"], hostUpdateService: hostUpdates);
+    addTearDown(harness.close);
+    final changes = harness.composition.session.localWireEvents
+        .where((event) => event is SesoriHostUpdateChanged)
+        .cast<SesoriHostUpdateChanged>()
+        .map((event) => event.status)
+        .take(2)
+        .toList();
+
+    final status = await _dispatch(
+      dispatcher: harness.composition.routedRequestDispatcher,
+      request: makeRequest("GET", "/host-update"),
+    );
+    expect(status.status, 200);
+    expect(
+      HostUpdateStatus.fromJson(jsonDecodeMap(status.body ?? fail("missing body"))),
+      const HostUpdateStatus.idle(),
+    );
+
+    final check = await _dispatch(
+      dispatcher: harness.composition.routedRequestDispatcher,
+      request: makeRequest("POST", "/host-update/check"),
+    );
+
+    expect(check.status, 202);
+    expect(await changes.timeout(const Duration(seconds: 2)), const [
+      HostUpdateStatus.checking(),
+      HostUpdateStatus.upToDate(),
+    ]);
   });
 
   test("committed user activity emits its durable marker in the unseen patch", () async {
@@ -2266,6 +2302,7 @@ class const _OrchestratorHarness({
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
     DesktopUpdateRestartService? desktopUpdateRestartService,
+    HostUpdateService? hostUpdateService,
     List<Duration> permissionRetryDelays = PermissionApprovalRetryService.defaultRetryDelays,
   }) => createWithDatabase(
     pluginIds: pluginIds,
@@ -2274,6 +2311,7 @@ class const _OrchestratorHarness({
     sesoriMcpRequests: sesoriMcpRequests,
     sesoriMcpGrants: sesoriMcpGrants,
     desktopUpdateRestartService: desktopUpdateRestartService,
+    hostUpdateService: hostUpdateService,
     permissionRetryDelays: permissionRetryDelays,
   );
 
@@ -2284,6 +2322,7 @@ class const _OrchestratorHarness({
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
     DesktopUpdateRestartService? desktopUpdateRestartService,
+    HostUpdateService? hostUpdateService,
     List<Duration> permissionRetryDelays = PermissionApprovalRetryService.defaultRetryDelays,
   }) async {
     final plugins = [for (final id in pluginIds) _SourcedPlugin(id)];
@@ -2330,6 +2369,7 @@ class const _OrchestratorHarness({
       bridgeKind: BridgeKind.cli,
       statusNotifier: null,
       desktopUpdateRestartService: desktopUpdateRestartService,
+      hostUpdateService: hostUpdateService ?? idleHostUpdateService(),
       startupRetryService: BridgeStartupRetryService(),
       sesoriMcpRequests: sesoriMcpRequests,
       sesoriMcpGrants: sesoriMcpGrants ?? SesoriMcpGrantRepository(random: Random()),

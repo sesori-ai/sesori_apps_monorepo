@@ -3,6 +3,7 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult;
 
 import "../foundation/desktop_automatic_updates.dart";
 import "../foundation/models/desktop_install_kind.dart";
@@ -131,6 +132,49 @@ class DesktopUpdateService._create({
     } on Object catch (error, stackTrace) {
       logw("Failed to check for desktop updates", error, stackTrace);
       return false;
+    }
+  }
+
+  /// A check a client asked for through the supervised bridge. Nobody may be
+  /// at this computer, so it avoids the interactive path: a Sparkle install
+  /// that would need an administrator's authorization answers
+  /// [DesktopUpdateCheckResult.needsAuthorization] at once, without checking
+  /// or downloading, and a failing probe answers the same. Otherwise it runs
+  /// (or joins) the one shared [check].
+  Future<DesktopUpdateCheckResult> checkForRemote() async {
+    if (_states.value is DesktopUpdateReady) {
+      return DesktopUpdateCheckResult.ready;
+    }
+    switch (installKind) {
+      case DesktopInstallKind.development:
+        return DesktopUpdateCheckResult.developmentBuild;
+      case DesktopInstallKind.macosSparkle:
+        if (await _sparkleInstallNeedsAuthorization()) {
+          return DesktopUpdateCheckResult.needsAuthorization;
+        }
+      case DesktopInstallKind.velopack || DesktopInstallKind.linuxPackage:
+        break;
+    }
+    final bool finished = await check();
+    if (_states.value is DesktopUpdateReady) {
+      return DesktopUpdateCheckResult.ready;
+    }
+    if (!finished) {
+      return DesktopUpdateCheckResult.failed;
+    }
+    return switch (installKind) {
+      DesktopInstallKind.linuxPackage => DesktopUpdateCheckResult.systemManaged,
+      DesktopInstallKind.macosSparkle || DesktopInstallKind.velopack => DesktopUpdateCheckResult.upToDate,
+      DesktopInstallKind.development => DesktopUpdateCheckResult.developmentBuild,
+    };
+  }
+
+  Future<bool> _sparkleInstallNeedsAuthorization() async {
+    try {
+      return await _updateRepository.sparkleInstallNeedsAuthorization();
+    } on Object catch (error, stackTrace) {
+      logw("Failed to probe whether installing needs authorization; assuming it does", error, stackTrace);
+      return true;
     }
   }
 

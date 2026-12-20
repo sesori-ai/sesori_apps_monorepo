@@ -92,6 +92,16 @@ sealed class ControlMessage with _$ControlMessage {
     required DesktopUpdateVersion? ready,
   }) = ControlUpdateAvailability;
 
+  /// helper → GUI: a client asked to check for an update. Desktop runs its one
+  /// shared check and answers with [ControlUpdateCheckFinished].
+  @FreezedUnionValue("check_for_updates")
+  const factory checkForUpdates() = ControlCheckForUpdates;
+
+  /// GUI → helper: how the check a [ControlCheckForUpdates] started ended. A
+  /// found update arrives first as a [ControlUpdateAvailability].
+  @FreezedUnionValue("update_check_finished")
+  const factory updateCheckFinished({required DesktopUpdateCheckResult result}) = ControlUpdateCheckFinished;
+
   /// helper → GUI: restart Desktop into its ready update. Desktop re-checks
   /// that an update is ready and keeps its own locked-controls gate.
   @FreezedUnionValue("restart_to_update")

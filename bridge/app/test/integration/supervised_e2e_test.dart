@@ -500,6 +500,8 @@ class _ControlHost({
           ControlShutdown() ||
           ControlUpdateAvailability() ||
           ControlRestartToUpdate() ||
+          ControlCheckForUpdates() ||
+          ControlUpdateCheckFinished() ||
           ControlUnregisterAndExit() ||
           ControlRegistered():
         break;

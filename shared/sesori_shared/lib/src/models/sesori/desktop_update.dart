@@ -55,3 +55,33 @@ sealed class RestartToUpdateRequest with _$RestartToUpdateRequest {
 
   factory fromJson(Map<String, dynamic> json) => _$RestartToUpdateRequestFromJson(json);
 }
+
+/// How a check a client started through the helper bridge ended in Sesori
+/// Desktop. Lockstep, so this closed set needs no unknown fallback.
+enum DesktopUpdateCheckResult() {
+  /// An update is downloaded, verified and ready to restart into.
+  @JsonValue("ready")
+  ready,
+
+  /// The check finished and found nothing newer.
+  @JsonValue("up_to_date")
+  upToDate,
+
+  /// A system-package install found no newly installed package; the system's
+  /// software updates deliver new versions.
+  @JsonValue("system_managed")
+  systemManaged,
+
+  /// A development build, which never updates.
+  @JsonValue("development_build")
+  developmentBuild,
+
+  /// Installing would need authorization the computer can't ask for
+  /// unattended, so Desktop answered without checking or downloading.
+  @JsonValue("needs_authorization")
+  needsAuthorization,
+
+  /// The check failed.
+  @JsonValue("failed")
+  failed,
+}

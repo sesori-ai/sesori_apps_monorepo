@@ -113,6 +113,7 @@ class SseEventTracker(
             SesoriInboxCounts() ||
             SesoriProfilesChanged() ||
             SesoriDesktopUpdateChanged() ||
+            SesoriHostUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||
             SesoriWeeklyAllowanceChanged() ||

@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/foundation/control_channel_client.dart";
 import "package:sesori_bridge/src/services/control_channel_token_service.dart";
 import "package:sesori_bridge/src/services/control_prompt_service.dart";
 import "package:sesori_bridge/src/services/control_unregister_service.dart";
+import "package:sesori_bridge/src/services/desktop_host_update_check_service.dart";
 import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -18,6 +19,7 @@ void main() {
     late _RecordingUnregisterService unregisterService;
     late _RecordingDesktopUpdateRestartService desktopUpdateRestartService;
     late int shutdownCalls;
+    late _RecordingDesktopHostUpdateCheckService desktopHostUpdateCheckService;
     late BridgeControlMessageDispatcher dispatcher;
 
     setUp(() {
@@ -26,6 +28,7 @@ void main() {
       promptService = _RecordingPromptService();
       unregisterService = _RecordingUnregisterService();
       desktopUpdateRestartService = _RecordingDesktopUpdateRestartService();
+      desktopHostUpdateCheckService = _RecordingDesktopHostUpdateCheckService();
       shutdownCalls = 0;
       dispatcher = BridgeControlMessageDispatcher(
         client: client,
@@ -33,6 +36,7 @@ void main() {
         promptService: promptService,
         unregisterService: unregisterService,
         desktopUpdateRestartService: desktopUpdateRestartService,
+        desktopHostUpdateCheckService: desktopHostUpdateCheckService,
         shutdown: () async {
           shutdownCalls++;
         },
@@ -89,6 +93,15 @@ void main() {
       expect(desktopUpdateRestartService.availabilities, equals([update, null]));
     });
 
+    test("routes update_check_finished to the desktop host update backend", () async {
+      dispatcher.start();
+      client.emit(_encode(const ControlMessage.updateCheckFinished(result: DesktopUpdateCheckResult.upToDate)));
+      client.emit(_encode(const ControlMessage.checkForUpdates()));
+      await pumpEventQueue();
+
+      expect(desktopHostUpdateCheckService.results, equals([DesktopUpdateCheckResult.upToDate]));
+    });
+
     test("an undecodable frame is skipped and later frames are still routed", () async {
       dispatcher.start();
       client.emit("not valid json");
@@ -142,6 +155,7 @@ void main() {
         promptService: realPromptService,
         unregisterService: _RecordingUnregisterService(),
         desktopUpdateRestartService: _RecordingDesktopUpdateRestartService(),
+        desktopHostUpdateCheckService: _RecordingDesktopHostUpdateCheckService(),
         shutdown: () async {},
       );
       addTearDown(wired.dispose);
@@ -238,6 +252,16 @@ class _RecordingDesktopUpdateRestartService() implements DesktopUpdateRestartSer
 
   @override
   void handleUpdateAvailability({required DesktopUpdateVersion? ready}) => availabilities.add(ready);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingDesktopHostUpdateCheckService() implements DesktopHostUpdateCheckService {
+  final List<DesktopUpdateCheckResult> results = [];
+
+  @override
+  void handleCheckFinished({required DesktopUpdateCheckResult result}) => results.add(result);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

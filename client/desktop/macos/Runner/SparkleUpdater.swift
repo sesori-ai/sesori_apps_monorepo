@@ -72,6 +72,8 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
       ApplicationTermination.shared.beginQuit()
       installNow()
       result(nil)
+    case "installNeedsAuthorization":
+      result(installNeedsAuthorization(bundlePath: Bundle.main.bundlePath))
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -170,6 +172,34 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
       alert.informativeText = error.localizedDescription
       alert.runModal()
     }
+  }
+
+  /// Approximates Sparkle's SPUSystemNeedsAuthorizationAccessForBundlePath: the bundle and its folder must be
+  /// writable, owned by this user and in one of this user's groups. Anything it can't read counts as needing
+  /// authorization, so a remote check answers needsAuthorization instead of risking the password prompt.
+  private func installNeedsAuthorization(bundlePath: String) -> Bool {
+    let fileManager = FileManager.default
+    let parentPath = (bundlePath as NSString).deletingLastPathComponent
+    guard fileManager.isWritableFile(atPath: bundlePath), fileManager.isWritableFile(atPath: parentPath) else {
+      return true
+    }
+    guard let attributes = try? fileManager.attributesOfItem(atPath: bundlePath),
+          let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value,
+          let group = (attributes[.groupOwnerAccountID] as? NSNumber)?.uint32Value else {
+      return true
+    }
+    if owner != getuid() {
+      return true
+    }
+    let groupCount = getgroups(0, nil)
+    if groupCount < 0 {
+      return true
+    }
+    var groups = [gid_t](repeating: 0, count: Int(groupCount))
+    if getgroups(groupCount, &groups) < 0 {
+      return true
+    }
+    return group != getegid() && !groups.contains(group)
   }
 
   /// Internal builds share the product version, so only they name the build.

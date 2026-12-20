@@ -64,6 +64,11 @@ class ReleaseRepository({
     return await _fetchAndEvaluate();
   }
 
+  /// Like [checkForNewerRelease], but always asks GitHub, skipping the cache
+  /// read, for a user's explicit check: a warm cache may predate a release.
+  /// The result still refreshes the cache.
+  Future<ReleaseInfo?> fetchNewerRelease() => _fetchAndEvaluate();
+
   /// Resolves the latest release eligible for the active track, regardless of
   /// the current version, for an explicit `update`.
   ///

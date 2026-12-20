@@ -47,6 +47,9 @@ class _FakeReleaseRepository() implements ReleaseRepository {
   Future<ReleaseInfo?> checkForNewerRelease() => throw UnimplementedError();
 
   @override
+  Future<ReleaseInfo?> fetchNewerRelease() => throw UnimplementedError();
+
+  @override
   void advanceBaselineTo({required String version}) => throw UnimplementedError();
 }
 

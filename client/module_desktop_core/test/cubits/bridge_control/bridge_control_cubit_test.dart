@@ -1428,6 +1428,9 @@ class _UnusedSparkleUpdateEngine() implements SparkleUpdateEngine {
 
   @override
   Future<void> installAndRelaunch() => throw UnimplementedError();
+
+  @override
+  Future<bool> installNeedsAuthorization() => throw UnimplementedError();
 }
 
 class _FakeLaunchAtLogin() implements LaunchAtLogin {

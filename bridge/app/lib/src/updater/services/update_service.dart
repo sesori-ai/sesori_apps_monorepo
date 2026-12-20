@@ -10,6 +10,7 @@ import '../foundation/github_rate_limit_exception.dart';
 import '../foundation/update_policy.dart';
 import '../models/release_info.dart';
 import '../models/update_apply_outcome.dart';
+import '../models/update_cycle_outcome.dart';
 import '../models/update_install_result.dart';
 import '../models/update_result.dart';
 import '../repositories/release_repository.dart';
@@ -26,6 +27,9 @@ import 'update_install_service.dart';
 /// release, offline, rate-limited, disabled) stay quiet; genuine failures are
 /// surfaced on stderr (branded, not gated by `--log-level`) and the durable
 /// update log.
+///
+/// [runNow] runs the same cycle on a user's request (a client's "Check for
+/// updates"), sharing a cycle already in flight.
 class UpdateService({
   required final ReleaseRepository _releaseRepository,
   required final UpdateInstallService _updateInstallService,
@@ -45,6 +49,9 @@ class UpdateService({
 }) {
   StreamSubscription<void>? _subscription;
   bool _disposed = false;
+  ({Future<UpdateCycleOutcome> outcome, bool fresh})? _inFlight;
+  String? _installedVersion;
+  final PublishSubject<UpdateCycleOutcome> _outcomes = PublishSubject<UpdateCycleOutcome>();
 
   static const Duration _pollInterval = Duration(hours: 4);
 
@@ -62,7 +69,7 @@ class UpdateService({
               Stream<void>.value(null),
               Stream<void>.periodic(_pollInterval, (_) {}),
             ])
-            .asyncMap((_) => _runCycle())
+            .asyncMap((_) => _runShared(fresh: false))
             .listen(
               (_) {},
               onError: (Object error, StackTrace stackTrace) {
@@ -75,6 +82,48 @@ class UpdateService({
     _disposed = true;
     await _subscription?.cancel();
     _subscription = null;
+    await _outcomes.close();
+  }
+
+  /// Runs one cycle now on a user's request, or joins the one in flight, and
+  /// reports how it ended. Like `sesori-bridge update`, it overrides the
+  /// background-only suppressors (`SESORI_NO_UPDATE`, CI). Its caller owns the
+  /// managed-install gate. The applied-release bookkeeping is the background
+  /// cycle's own.
+  ///
+  /// It resolves releases fresh, since the background cycle's cached answer may
+  /// predate a release; a cached cycle in flight finishes first. Once a release
+  /// is swapped in, it runs nothing until the bridge restarts and reports that
+  /// release, even when the swap's attempt record could not be written.
+  Future<UpdateCycleOutcome> runNow() async {
+    switch (_inFlight) {
+      case (:final outcome, fresh: true):
+        return await outcome;
+      case (:final outcome, fresh: false):
+        await outcome;
+      case null:
+        break;
+    }
+    if (_installedVersion case final version?) {
+      return UpdateCycleApplied(version: version);
+    }
+    return await _runShared(fresh: true);
+  }
+
+  /// Every cycle's outcome, background cycles included, after it ends.
+  Stream<UpdateCycleOutcome> get outcomes => _outcomes.stream;
+
+  /// The release this process swapped in, which starts on the next launch, or
+  /// null when it swapped in none.
+  String? get installedVersion => _installedVersion;
+
+  Future<UpdateCycleOutcome> _runShared({required bool fresh}) {
+    if (_inFlight case (:final outcome, fresh: _)) {
+      return outcome;
+    }
+    final Future<UpdateCycleOutcome> outcome = _runAndPublish(fresh: fresh);
+    _inFlight = (outcome: outcome, fresh: fresh);
+    return outcome;
   }
 
   bool _shouldSkipUpdates() {
@@ -86,36 +135,49 @@ class UpdateService({
     );
   }
 
-  Future<void> _runCycle() async {
+  Future<UpdateCycleOutcome> _runAndPublish({required bool fresh}) async {
+    try {
+      final UpdateCycleOutcome outcome = await _runCycle(fresh: fresh);
+      if (!_outcomes.isClosed) {
+        _outcomes.add(outcome);
+      }
+      return outcome;
+    } finally {
+      _inFlight = null;
+    }
+  }
+
+  Future<UpdateCycleOutcome> _runCycle({required bool fresh}) async {
     final ReleaseInfo? release;
     try {
-      release = await _releaseRepository.checkForNewerRelease();
+      release = fresh ? await _releaseRepository.fetchNewerRelease() : await _releaseRepository.checkForNewerRelease();
     } on GitHubRateLimitException catch (error) {
       // Expected, benign for a best-effort updater — stays quiet in Log.
-      Log.w(_rateLimitMessage(error));
-      return;
+      final String message = _rateLimitMessage(error);
+      Log.w(message);
+      return UpdateCycleTransientFailure(reason: message);
     } on Object catch (error, stackTrace) {
       if (isTransientNetworkError(error: error)) {
         Log.w('Skipping update check — network error', error);
-        return;
+        return UpdateCycleTransientFailure(reason: "couldn't reach GitHub: $error");
       }
       await _reportGenuineFailure(
         toVersion: 'the latest release',
         reason: error.toString(),
         logDetail: 'Update check failed: $error\n$stackTrace',
       );
-      return;
+      return UpdateCycleFailed(reason: error.toString());
     }
 
     if (release == null) {
-      return;
+      return const UpdateCycleNoNewerRelease();
     }
 
     // Bail before any destructive work if the subsystem was disposed while the
     // (awaited) release check was in flight — dispose() cancels the schedule but
     // cannot abort an already-running cycle.
     if (_disposed) {
-      return;
+      return const UpdateCycleCancelled();
     }
 
     // Stage + apply can throw (unexpected stage error, lock/log/attempt write
@@ -130,13 +192,18 @@ class UpdateService({
       switch (staged) {
         case UpdateInstallStageFailed(:final result):
           await _reportStageFailure(release: release, result: result);
-          return;
+          return switch (result) {
+            UpdateResult.networkError => UpdateCycleTransientFailure(reason: result.userFacingReason),
+            UpdateResult.checksumFailed ||
+            UpdateResult.downloadFailed ||
+            UpdateResult.permissionDenied => UpdateCycleFailed(reason: result.userFacingReason),
+          };
         case UpdateInstallStaged(stagingPath: final path):
           stagingPath = path;
       }
 
       if (_disposed) {
-        return;
+        return const UpdateCycleCancelled();
       }
       final UpdateApplyOutcome outcome = await _updateApplyService.apply(
         release: release,
@@ -146,10 +213,11 @@ class UpdateService({
         case UpdateApplied(:final version, :final durablyRecorded):
           _emitLines(_messageFormatter.installedPendingActivation(toVersion: version));
           _handleApplied(version: version, durablyRecorded: durablyRecorded);
+          return UpdateCycleApplied(version: version);
         case UpdateApplyLockBusy():
           // Another update is in progress — benign; apply logged a diagnostic.
           // The next cycle retries.
-          break;
+          return const UpdateCycleLockBusy();
         case UpdateApplyFailed(:final reason, :final logPath):
           _emitLines(
             _messageFormatter.failureGuidance(
@@ -158,6 +226,7 @@ class UpdateService({
               logPath: logPath,
             ),
           );
+          return UpdateCycleFailed(reason: reason);
       }
     } on Object catch (error, stackTrace) {
       await _reportGenuineFailure(
@@ -165,6 +234,7 @@ class UpdateService({
         reason: error.toString(),
         logDetail: 'Applying update to ${release.version} failed: $error\n$stackTrace',
       );
+      return UpdateCycleFailed(reason: error.toString());
     }
   }
 
@@ -189,6 +259,7 @@ class UpdateService({
   /// further updates published this session without ever re-applying this one.
   /// Otherwise stop the cycle and let the next launch reconcile.
   void _handleApplied({required String version, required bool durablyRecorded}) {
+    _installedVersion = version;
     if (_updateApplyService.supportsInSessionChaining && durablyRecorded) {
       _releaseRepository.advanceBaselineTo(version: version);
     } else {

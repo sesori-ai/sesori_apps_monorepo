@@ -44,6 +44,10 @@ class MethodChannelSparkleUpdateEngine.forTesting({required final MethodChannel 
   Future<void> checkNow() => _channel.invokeMethod<void>("checkNow");
 
   @override
+  Future<bool> installNeedsAuthorization() async =>
+      await _channel.invokeMethod<bool>("installNeedsAuthorization") ?? true;
+
+  @override
   Future<void> installAndRelaunch() => _channel.invokeMethod<void>("installAndRelaunch");
 
   Future<void> _onRunnerCall(MethodCall call) async {

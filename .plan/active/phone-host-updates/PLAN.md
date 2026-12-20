@@ -156,7 +156,7 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
 - Mutable parts: one `Future<void>? _running`, the last outcome, and a `PublishSubject` of status changes. A second
   `check()` while one runs returns without starting another.
 - A backend interface with two implementations, chosen once in `BridgeRuntimeRunner` from `options.isSupervised`:
-  - `CliHostUpdateBackend`, over the runner's existing `UpdateService` and the attempt repository from the same
+  - `CliHostUpdateCheckService`, over the runner's existing `UpdateService` and the attempt repository from the same
     `composeUpdater` result.
     - Blockers come from the manual gate, pulled out of `ManualUpdateService._gate()` as a pure function in
       `update_policy.dart`, so both callers share it. `NpmDirect` maps to `cannotUpdate(npmPackagePayload)`, and
@@ -203,7 +203,7 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
       fresh through a new `ReleaseRepository.fetchNewerRelease()`, which skips the cache read but keeps the cache
       write and the shared staging and apply path. If a cached background cycle is in flight, `runNow()` waits for
       it and then runs its own fresh cycle unless that one installed something.
-  - `DesktopHostUpdateBackend`.
+  - `DesktopHostUpdateCheckService`.
     - Its resting status is `idle`. The install kind arrives only with the first check's result.
     - A check sends `check_for_updates` and waits for `update_check_finished`, bounded by a 15-minute timeout so a
       lost answer can't hang the row.
@@ -237,10 +237,10 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
   - a finished check gives `upToDate`, and an unfinished one gives `failed`;
   - `development` gives `developmentBuild` without running a check.
 
-  The dispatcher replies through `ControlCommandRepository.reportCheckFinished(...)`, after re-sending
+  The dispatcher replies over the control channel, after re-sending
   `update_availability` for a `ready` result.
 - Desktop's own Settings rows and Sparkle UI don't change.
-- **No UI on the computer (review item 9, settled from source).**
+- **Remote checks avoid the interactive path (review item 9, settled from source).**
   - The phone's check reaches `SparkleUpdater.check`, which calls `updater.checkForUpdatesInBackground()`
     (`client/desktop/macos/Runner/SparkleUpdater.swift:103-117`). It never calls the user-driven `checkForUpdates()`.
     `checkNow` returns its outcome over the channel without the menu path's `showResult` alert.
@@ -264,15 +264,16 @@ enum HostUpdateBlocker { developmentBuild, notManagedInstall, npmPackagePayload,
     the driver allows no interaction). The automatic driver then keeps the download and immediately resumes through
     the UI driver, even with scheduling off, which shows an alert on the Mac. That transition never reaches
     `willInstallUpdateOnQuit` or the check completion, so the phone would wait out the full timeout.
-    - Remote checks are therefore non-interactive only. Before calling Sparkle, `SparkleUpdater`'s new remote check
-      (`checkNow` with `interactive: false`, which only `checkForRemote` uses) runs the same predicate Sparkle uses,
+    - Before calling Sparkle, `DesktopUpdateService.checkForRemote` asks `SparkleUpdater`'s
+      `installNeedsAuthorization` channel method, which approximates Sparkle's predicate
       `SPUSystemNeedsAuthorizationAccessForBundlePath` (`SUInstallerLauncher.m:339-374`):
       - the bundle and its parent must be writable;
       - the current user must be able to set a file's owner and group to match the bundle's, approximated as owning
         the bundle and being a member of its group, since only root can chown to another user.
     - If authorization would be needed, Desktop answers `needsAuthorization` at once, without checking or
-      downloading. The phone row says the update has to be installed on that computer, and nothing shows on the Mac.
-    - This is reliable because it is Sparkle's own predicate, evaluated before any driver runs. The delegate hook
+      downloading. The phone row says the update has to be installed on that computer.
+    - The probe fails closed: any probe error, or an attribute it can't read, answers `needsAuthorization`. It only
+      approximates Sparkle's predicate, so a mismatch can still reach Sparkle's alert. The delegate hook
       `updater:mayPerformUpdateCheck:error:` was considered and rejected, because it runs before the download, when
       the launcher's answer isn't known yet.
     - The phone's wait always ends: the precheck answers at once, and if Sparkle still reaches `AuthorizeLater` (a
@@ -454,8 +455,9 @@ restart routes and row are reused. Desktop's own Settings rows are unchanged.
   possibly "install and restart when idle" for Desktop, follow the host-settings-from-phone rule.
 - **Several computers at once.** The Computers page shows each computer's update state, with one "update all" action,
   so multi-computer users don't switch computers to update each one.
-- **Restart for command-line bridges where safe.** See "Service restart": Linux systemd units with `Restart=always`
-  can be detected and restarted by a clean exit; macOS launchd and Windows can't be detected reliably.
+- **Restart for command-line bridges where safe.** See "Service restart": Linux systemd units with `Restart=always` or
+  `Restart=on-success` can be detected and restarted by a clean exit; macOS launchd and Windows can't be detected
+  reliably.
 - **"Update now" on the outdated-bridge home surface.** Once most bridges serve `/host-update`, the home screen's
   "bridge must be updated" surface can offer the action directly instead of only manual steps.
 
@@ -487,15 +489,16 @@ reliably, so it stays in the later phase. Command-line bridges keep no restart a
     terminal run.
   - A Windows service has no signal we use.
 - **Restart-on-exit depends on config we can't read reliably.** Exiting cleanly only brings the bridge back under
-  systemd `Restart=always`, not the default `Restart=no` or `on-failure`. Under launchd it needs `KeepAlive` true, not
-  `KeepAlive {SuccessfulExit=false}`.
+  systemd `Restart=always` or `Restart=on-success`, not the default `Restart=no` or `on-failure`. Under launchd it
+  needs `KeepAlive` true, not `KeepAlive {SuccessfulExit=false}`.
   - On Linux the unit's policy could be read (`systemctl show -p Restart` for the unit named in `/proc/self/cgroup`).
   - macOS offers no equivalent for an arbitrary user plist.
   - A wrong guess exits the bridge and leaves the computer unreachable from the phone. That is the one failure the
     phone can't recover from.
 - **Running sessions.** An exit stops every running session, as the Desktop restart does, so it would need the same
   confirm sheet with the running count.
-- **Later phase.** A Linux-only "Restart to update", shown only when systemd reports `Restart=always`, is feasible and
+- **Later phase.** A Linux-only "Restart to update", shown only when systemd reports `Restart=always` or
+  `Restart=on-success`, is feasible and
   small. It is listed under later phases; it needs the user's go-ahead because it is Linux-only.
 
 ## Plan review

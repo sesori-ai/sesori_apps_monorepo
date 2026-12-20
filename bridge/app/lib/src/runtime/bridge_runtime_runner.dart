@@ -111,11 +111,14 @@ import "../server/repositories/terminal_prompt_repository.dart";
 import "../server/services/bridge_instance_service.dart";
 import "../services/app_client_onboarding_service.dart";
 import "../services/bridge_startup_retry_service.dart";
+import "../services/cli_host_update_check_service.dart";
 import "../services/connection_notification_policy_service.dart";
 import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
+import "../services/desktop_host_update_check_service.dart";
 import "../services/desktop_update_restart_service.dart";
+import "../services/host_update_service.dart";
 import "../services/permission_approval_retry_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
@@ -395,6 +398,8 @@ class const BridgeRuntimeRunner._() {
       ControlStatusNotifier? controlStatusNotifier;
       // Supervised only: Desktop's ready update and a client's pending restart.
       DesktopUpdateRestartService? desktopUpdateRestartService;
+      // Supervised only: a client's update check, answered by Desktop.
+      DesktopHostUpdateCheckService? desktopHostUpdateCheckService;
       // Built early in supervised mode so the dispatcher can route the logout
       // `unregister_and_exit` command; reused as THE registration service later.
       // Standalone builds it after the interactive auth flow yields its token
@@ -416,6 +421,7 @@ class const BridgeRuntimeRunner._() {
         shutdownCoordinator.add(disposable: controlStatusNotifier.dispose);
         desktopUpdateRestartService = DesktopUpdateRestartService(client: controlChannelClient);
         shutdownCoordinator.add(disposable: desktopUpdateRestartService.dispose);
+        desktopHostUpdateCheckService = DesktopHostUpdateCheckService(client: controlChannelClient);
         // The GUI is the token authority in supervised mode: the bridge pulls
         // its access token from the control channel instead of the interactive
         // terminal login. Shares the same client the loss listener observes.
@@ -466,6 +472,7 @@ class const BridgeRuntimeRunner._() {
           promptService: controlPromptService,
           unregisterService: controlUnregisterService,
           desktopUpdateRestartService: desktopUpdateRestartService,
+          desktopHostUpdateCheckService: desktopHostUpdateCheckService,
           shutdown: terminateSupervisedCleanly,
         );
         controlMessageDispatcher.start();
@@ -552,21 +559,36 @@ class const BridgeRuntimeRunner._() {
         releaseTrack: releaseTrack,
         isSupervised: options.isSupervised,
       );
+      // Why this binary can't update itself whatever the environment says, or
+      // null for the managed install. A client's update check shares this gate
+      // with `sesori-bridge update`.
+      final ManagedInstallBlocker? managedBlocker = managedInstallBlocker(
+        executablePath: io.Platform.resolvedExecutable,
+        managedExecutablePath: managedRuntimePaths.binaryPath,
+      );
       // Reconcile a prior in-place update first (fast, local): confirm a
       // pending activation, surface a prior failure, sweep residue. Best-effort:
       // reconciliation is maintenance and must never block startup.
       //
-      // Gate it on the same skip check the periodic update path uses: a
-      // non-managed binary (npm payload, dev build, CI, or updates disabled)
-      // must not touch the managed install's attempt/residue state, and a
+      // Gate it on the manual-update gate, not the background one: a client's
+      // check installs even under SESORI_NO_UPDATE or CI, so those installs
+      // must be reconciled too. A non-managed binary (npm payload, dev build)
+      // must still not touch the managed install's attempt/residue state, and a
       // supervised (GUI-bundled) bridge must never rewrite itself.
-      if (updatesEnabledForThisInstall) {
+      if (!options.isSupervised && managedBlocker == null) {
         try {
           await updateLifecycle.reconcile();
         } on Object catch (error, stackTrace) {
           Log.w("Update reconciliation failed (non-fatal)", error, stackTrace);
         }
       }
+      final hostUpdateService = HostUpdateService(
+        checkService: switch (desktopHostUpdateCheckService) {
+          final DesktopHostUpdateCheckService desktop => desktop,
+          null => CliHostUpdateCheckService(lifecycle: updateLifecycle, blocker: managedBlocker),
+        },
+      );
+      shutdownCoordinator.add(disposable: hostUpdateService.dispose);
 
       // Supervised mode short-circuits the interactive auth bootstrap: no
       // provider menu, no email/password prompt — the access token comes from
@@ -936,6 +958,7 @@ class const BridgeRuntimeRunner._() {
         bridgeKind: options.bridgeKind,
         statusNotifier: controlStatusNotifier,
         desktopUpdateRestartService: desktopUpdateRestartService,
+        hostUpdateService: hostUpdateService,
         reconnectBackoff: ReconnectBackoffPolicy.standard,
         permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
         startupRetryService: startupRetryService,
@@ -1326,6 +1349,8 @@ class const BridgeRuntimeRunner._() {
     return UpdateLifecycleService(
       updateService: updateService,
       reconciliationService: reconciliationService,
+      attemptRepository: updater.attemptRepository,
+      currentVersion: bridgeVersion,
     );
   }
 

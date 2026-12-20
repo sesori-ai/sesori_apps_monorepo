@@ -72,6 +72,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriDesktopUpdateChanged.fromJson(
             json
           );
+                case 'hostUpdate.changed':
+          return SesoriHostUpdateChanged.fromJson(
+            json
+          );
                 case 'plugin.install.progress':
           return SesoriPluginInstallProgress.fromJson(
             json
@@ -1069,6 +1073,90 @@ $DesktopUpdateOfferCopyWith<$Res> get offer {
   
   return $DesktopUpdateOfferCopyWith<$Res>(_self.offer, (value) {
     return _then(_self.copyWith(offer: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriHostUpdateChanged implements SesoriSseEvent {
+  const SesoriHostUpdateChanged({required this.status,  String? $type}): $type = $type ?? 'hostUpdate.changed';
+  factory SesoriHostUpdateChanged.fromJson(Map<String, dynamic> json) => _$SesoriHostUpdateChangedFromJson(json);
+
+ final  HostUpdateStatus status;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriHostUpdateChangedCopyWith<SesoriHostUpdateChanged> get copyWith => _$SesoriHostUpdateChangedCopyWithImpl<SesoriHostUpdateChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriHostUpdateChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHostUpdateChanged&&(identical(other.status, status) || other.status == status));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,status);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.hostUpdateChanged(status: $status)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriHostUpdateChangedCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriHostUpdateChangedCopyWith(SesoriHostUpdateChanged value, $Res Function(SesoriHostUpdateChanged) _then) = _$SesoriHostUpdateChangedCopyWithImpl;
+@useResult
+$Res call({
+ HostUpdateStatus status
+});
+
+
+$HostUpdateStatusCopyWith<$Res> get status;
+
+}
+/// @nodoc
+class _$SesoriHostUpdateChangedCopyWithImpl<$Res>
+    implements $SesoriHostUpdateChangedCopyWith<$Res> {
+  _$SesoriHostUpdateChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriHostUpdateChanged _self;
+  final $Res Function(SesoriHostUpdateChanged) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? status = null,}) {
+  return _then(SesoriHostUpdateChanged(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as HostUpdateStatus,
+  ));
+}
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HostUpdateStatusCopyWith<$Res> get status {
+  
+  return $HostUpdateStatusCopyWith<$Res>(_self.status, (value) {
+    return _then(_self.copyWith(status: value));
   });
 }
 }
