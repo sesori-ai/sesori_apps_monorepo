@@ -1,13 +1,18 @@
+import "dart:async";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "api/claude_stream_client.dart";
 import "api/models/claude_stream_message.dart";
 import "models/claude_agent_selection.dart";
 import "models/claude_compact_metadata.dart";
 import "models/claude_message_origin_kind.dart";
+import "models/claude_project_credential_exception.dart";
 import "models/claude_task_notification.dart";
 import "models/claude_task_type.dart";
 import "models/claude_tool_use_result.dart";
 import "repositories/claude_backend_catalog_repository.dart";
+import "repositories/claude_session_process_repository.dart";
 import "repositories/mappers/claude_api_error_mapper.dart";
 import "repositories/mappers/claude_content_mapper.dart";
 import "repositories/trackers/claude_tool_tracker.dart";
@@ -706,14 +711,41 @@ final class ClaudeEventDispatcher({
     errorMessage: accountRemovedMessage,
   );
 
-  /// The failed row for a turn not launched because the project sets its own key.
-  BridgeSseEvent projectCredentialOverridesAccount({required String sessionId, required String messageId}) =>
+  /// The failed row for a turn that ended on [cause] with no result of its
+  /// own, such as a CLI that never started: without it the chat shows nothing.
+  /// None when the turn's API error already showed as its row.
+  List<BridgeSseEvent> turnFailed({required String sessionId, required String messageId, required Object cause}) {
+    if (_mappedApiErrorSessions.remove(sessionId)) return const [];
+    final (errorName, errorMessage) = switch (cause) {
+      ClaudeProjectCredentialException() => ("ProjectCredentialOverridesAccount", projectCredentialMessage),
+      PluginAuthenticationRequiredException(:final actionHint?) => ("AuthenticationRequired", actionHint),
+      PluginWorkingDirectoryMissingException(:final message?) => ("WorkingDirectoryMissing", message),
+      // The control channel's text names the bridge's plumbing, not the turn's error.
+      PluginAuthenticationRequiredException() ||
+      PluginWorkingDirectoryMissingException() ||
+      ClaudeControlException() ||
+      ClaudeUnknownOptionException() ||
+      TimeoutException() ||
+      ClaudeTurnExited() => (_turnFailedName, turnFailedMessage),
+      _ => _unknownTurnFailure(cause: cause),
+    };
+    return [
       _accountFailure(
         sessionId: sessionId,
         messageId: messageId,
-        errorName: "ProjectCredentialOverridesAccount",
-        errorMessage: projectCredentialMessage,
-      );
+        errorName: errorName,
+        errorMessage: errorMessage,
+      ),
+    ];
+  }
+
+  (String, String) _unknownTurnFailure({required Object cause}) {
+    Log.e("[claude] turn failed with an unknown error", cause);
+    return (_turnFailedName, turnFailedMessage);
+  }
+
+  static const String _turnFailedName = "claude_error";
+  static const String turnFailedMessage = "Claude Code could not complete the request.";
 
   static const String projectCredentialMessage =
       "This project sets its own Claude key, so the selected account wouldn't be used. Switch to the computer's "
@@ -986,6 +1018,9 @@ String _retryMessage(ClaudeApiRetryMessage message) => message.rawError ?? "Clau
     ClaudeTerminalReason.completed ||
     ClaudeTerminalReason.toolDeferredUnavailable ||
     ClaudeTerminalReason.turnSetupFailed ||
-    ClaudeTerminalReason.unknown => (name: "claude_error", message: "Claude Code could not complete the request."),
+    ClaudeTerminalReason.unknown => (
+      name: ClaudeEventDispatcher._turnFailedName,
+      message: ClaudeEventDispatcher.turnFailedMessage,
+    ),
   };
 }

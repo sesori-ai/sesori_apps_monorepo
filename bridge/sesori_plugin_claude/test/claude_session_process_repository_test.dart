@@ -964,7 +964,7 @@ void main() {
       expect(await turn.outcome, isA<ClaudeTurnCompleted>());
     });
 
-    test("classifies an unexpected process exit as a failed turn", () async {
+    test("classifies an unexpected process exit as an exited turn", () async {
       await _ensure(repository, createNew: true);
       final exits = <ClaudeSessionProcessExited>[];
       final subscription = repository.events
@@ -982,7 +982,7 @@ void main() {
       await waitForFrame(harness.processes.single, "user");
       harness.processes.single.exit(1);
 
-      expect(await turn.outcome, isA<ClaudeTurnFailed>());
+      expect(await turn.outcome, isA<ClaudeTurnExited>());
       await pump();
       expect(exits.single.sessionId, testSessionId);
       expect(exits.single.interrupted, isFalse);

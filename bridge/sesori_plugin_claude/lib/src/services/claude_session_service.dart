@@ -9,7 +9,6 @@ import "../claude_approval_registry.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
-import "../models/claude_project_credential_exception.dart";
 import "../models/claude_task_status.dart";
 import "../models/claude_task_type.dart";
 import "../models/claude_tool_use_result.dart";
@@ -67,6 +66,10 @@ final class _SessionTurnState() {
   int pending = 0;
   int generation = 0;
   int idleGeneration = 0;
+
+  /// The last process exit reported as a failed turn; the prompts it ended
+  /// settle one by one but share the one row.
+  ClaudeTurnExited? reportedExit;
 
   /// Non-null while abort interrupts and tears down the resident process.
   /// Sends accepted during that window wait here before establishing fresh
@@ -166,7 +169,7 @@ final class ClaudeSessionService({
   final Map<String, PluginSessionStatus> _retryStatuses = {};
   final StreamController<BridgeSseEvent> _events = StreamController.broadcast();
   final StreamController<ClaudeTurnDispatched> _dispatches = StreamController.broadcast(sync: true);
-  final StreamController<String> _projectCredentialRefusals = StreamController.broadcast(sync: true);
+  final StreamController<({String sessionId, Object cause})> _turnFailures = StreamController.broadcast(sync: true);
   final PluginWorkStateController _workState = PluginWorkStateController(initial: PluginWorkState.idle);
   final PendingOperations _inFlightTeardowns = PendingOperations();
   final Map<String, Future<void>> _teardownsBySession = {};
@@ -177,9 +180,10 @@ final class ClaudeSessionService({
   Stream<BridgeSseEvent> get events => _events.stream;
   Stream<ClaudeTurnDispatched> get dispatches => _dispatches.stream;
 
-  /// Sessions whose turn was not launched because the project's own Claude
-  /// settings set a credential that would override the selected account.
-  Stream<String> get projectCredentialRefusals => _projectCredentialRefusals.stream;
+  /// Turns that failed with no result to show why, and the cause: a CLI that
+  /// never started or exited mid-turn, or a refused launch. A first turn whose
+  /// caller still waits for acceptance gets the error instead.
+  Stream<({String sessionId, Object cause})> get turnFailures => _turnFailures.stream;
   Stream<PluginWorkState> get workState => _workState.stream;
   PluginWorkState get currentWorkState => _workState.current;
 
@@ -814,14 +818,18 @@ final class ClaudeSessionService({
     required Object error,
     required StackTrace stack,
   }) {
+    // A first turn not yet accepted hands the error to its caller instead.
+    final callerTakesError = switch (mode) {
+      _BlockingTurnMode(:final acceptance) => !acceptance.isCompleted,
+      _QueuedTurnMode() => false,
+    };
+    // Read before the entry is settled: a prompt the user cancelled ends silently.
+    final cancelled = _isCancelled(mode: mode, state: state);
     mode.settleError(error: error, stack: stack);
     _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
-    if (_isCurrent(sessionId: sessionId, state: state, generation: generation)) {
+    if (!cancelled && _isCurrent(sessionId: sessionId, state: state, generation: generation)) {
       Log.w("[claude] queued turn failed for $sessionId", error, stack);
-      // A blocking (first-prompt) turn hands the refusal to its caller instead.
-      if (error is ClaudeProjectCredentialException && mode is _QueuedTurnMode) {
-        _projectCredentialRefusals.add(sessionId);
-      }
+      if (!callerTakesError) _turnFailures.add((sessionId: sessionId, cause: error));
       _finish(sessionId: sessionId, state: state, outcome: const ClaudeTurnFailed());
     } else {
       _finish(sessionId: sessionId, state: state, outcome: null);
@@ -1115,7 +1123,7 @@ final class ClaudeSessionService({
     await _inFlightTeardowns.drain();
     await _events.close();
     await _dispatches.close();
-    await _projectCredentialRefusals.close();
+    await _turnFailures.close();
     await _workState.close();
   }
 
@@ -1126,7 +1134,11 @@ final class ClaudeSessionService({
     _retryStatuses.remove(sessionId);
     if (state.pending > 0) state.pending--;
     if (!identical(_turns[sessionId], state)) return;
-    if (outcome is ClaudeTurnFailed) _emit(BridgeSseSessionError(sessionID: sessionId));
+    if (outcome is ClaudeTurnExited && !identical(outcome, state.reportedExit)) {
+      state.reportedExit = outcome;
+      _turnFailures.add((sessionId: sessionId, cause: outcome));
+    }
+    if (outcome is ClaudeTurnFailed || outcome is ClaudeTurnExited) _emit(BridgeSseSessionError(sessionID: sessionId));
     _settleIdle(sessionId: sessionId, state: state, wasBusy: true);
   }
 
