@@ -1394,6 +1394,9 @@ class const BridgeRuntimeRunner._() {
     required ProcessRunner processRunner,
     required String localHostname,
   }) async {
+    // UI review capture only (local patch, never committed): show a fixture machine name.
+    final fixtureName = io.Platform.environment["SESORI_UIR_MACHINE_NAME"];
+    if (fixtureName != null && fixtureName.isNotEmpty) return fixtureName;
     if (!isMacOS) return localHostname;
 
     try {

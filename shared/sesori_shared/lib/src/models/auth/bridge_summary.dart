@@ -29,7 +29,12 @@ sealed class BridgeSummary with _$BridgeSummary {
     @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) required BridgeKind? kind,
   }) = _BridgeSummary;
 
-  factory fromJson(Map<String, dynamic> json) => _$BridgeSummaryFromJson(json);
+  factory fromJson(Map<String, dynamic> json) {
+    final summary = _$BridgeSummaryFromJson(json);
+    // UI review capture only (local patch, never committed): fixture hostnames under nicknamed computers.
+    if (!const bool.fromEnvironment("UIR_FIXTURE_HOSTNAMES") || summary.name == summary.hostname) return summary;
+    return summary.copyWith(hostname: "${summary.name.toLowerCase()}.local");
+  }
 }
 
 /// The operating system a bridge registered from.
