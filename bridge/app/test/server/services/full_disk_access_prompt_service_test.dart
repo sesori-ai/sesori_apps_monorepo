@@ -1,40 +1,39 @@
 import "dart:io";
 
-import "package:sesori_bridge/src/api/system_settings_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/server/api/system_settings_api.dart";
 import "package:sesori_bridge/src/server/api/terminal_prompt_api.dart";
+import "package:sesori_bridge/src/server/repositories/system_settings_repository.dart";
 import "package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart";
-import "package:sesori_bridge/src/services/full_disk_access_prompt_service.dart";
+import "package:sesori_bridge/src/server/services/full_disk_access_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
 const _terminalBlock =
     "Full Disk Access is off for your terminal app.\n"
-    "When an agent opens a folder like Desktop or Documents, macOS asks on this Mac.\n"
-    "If you're on your phone, nobody can answer, and the agent waits.\n"
-    "Turn it on in System Settings › Privacy & Security › Full Disk Access, then quit and reopen the terminal and "
-    "start sesori-bridge again.\n"
+    "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
+    "Turn it on in System Settings › Privacy & Security › Full Disk Access, then reopen the terminal and start "
+    "sesori-bridge again.\n"
     "Open System Settings now? [y/N]";
 
 const _sshBlock =
     "Full Disk Access is off for Remote Login (sshd-keygen-wrapper).\n"
-    "When an agent opens a folder like Desktop or Documents, macOS asks on this Mac.\n"
-    "If you're on your phone, nobody can answer, and the agent waits.\n"
-    "Turn it on in System Settings › General › Sharing › Remote Login (ⓘ) › Allow full disk access for remote "
-    "users, then start sesori-bridge again.\n"
+    "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
+    "Turn it on in System Settings › General › Sharing › Remote Login › Allow full disk access for remote users, "
+    "then start sesori-bridge again.\n"
     "Open System Settings now? [y/N]";
 
 const _terminalLine =
     "Full Disk Access is off for your terminal app: agents may wait at macOS prompts. "
-    "See System Settings › Privacy & Security › Full Disk Access.";
+    "Turn it on in System Settings › Privacy & Security › Full Disk Access.";
 
 const _sshLine =
     "Full Disk Access is off for Remote Login (sshd-keygen-wrapper): agents may wait at macOS prompts. "
-    "See System Settings › General › Sharing › Remote Login (ⓘ) › Allow full disk access for remote users.";
+    "Turn it on in System Settings › General › Sharing › Remote Login › Allow full disk access for remote users.";
 
 const _binaryLine =
     "Full Disk Access is off for sesori-bridge (~/.local/share/sesori/bin/sesori-bridge): agents may wait at macOS "
-    "prompts. See System Settings › Privacy & Security › Full Disk Access.";
+    "prompts. Turn it on in System Settings › Privacy & Security › Full Disk Access.";
 
 const _settingsUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 const _sharingUrl = "x-apple.systempreferences:com.apple.Sharing-Settings.extension";
@@ -50,7 +49,7 @@ void main() {
     platform: platform,
     environment: environment,
     prompt: TerminalPromptRepository(api: terminal),
-    systemSettings: SystemSettingsApi(processRunner: processRunner),
+    systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
   );
 
   setUp(() {

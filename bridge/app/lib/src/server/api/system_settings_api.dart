@@ -1,6 +1,6 @@
 import "dart:io";
 
-import "../foundation/process_runner.dart";
+import "../../foundation/process_runner.dart";
 
 /// The macOS System Settings panes the bridge opens.
 enum SystemSettingsPane() {

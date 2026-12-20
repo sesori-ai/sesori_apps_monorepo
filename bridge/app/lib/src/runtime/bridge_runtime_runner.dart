@@ -47,7 +47,6 @@ import "../api/filesystem_api.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
-import "../api/system_settings_api.dart";
 import "../api/wake_lock_client.dart";
 import "../auth/access_token_provider.dart";
 import "../auth/auth_api.dart";
@@ -99,6 +98,7 @@ import "../repositories/wake_lock_repository.dart";
 import "../server/api/process_id_lookup_api.dart";
 import "../server/api/runtime_file_api.dart";
 import "../server/api/system_process_api.dart";
+import "../server/api/system_settings_api.dart";
 import "../server/api/terminal_prompt_api.dart";
 import "../server/api/windows_job_object_api.dart";
 import "../server/foundation/bridge_replace_prompt.dart";
@@ -108,8 +108,10 @@ import "../server/host/plugin_state_directory.dart";
 import "../server/repositories/bridge_instance_repository.dart";
 import "../server/repositories/process_repository.dart";
 import "../server/repositories/startup_mutex_repository.dart";
+import "../server/repositories/system_settings_repository.dart";
 import "../server/repositories/terminal_prompt_repository.dart";
 import "../server/services/bridge_instance_service.dart";
+import "../server/services/full_disk_access_prompt_service.dart";
 import "../services/app_client_onboarding_service.dart";
 import "../services/bridge_startup_retry_service.dart";
 import "../services/connection_notification_policy_service.dart";
@@ -117,7 +119,6 @@ import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
 import "../services/desktop_update_restart_service.dart";
-import "../services/full_disk_access_prompt_service.dart";
 import "../services/permission_approval_retry_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
@@ -883,7 +884,7 @@ class const BridgeRuntimeRunner._() {
           platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
           environment: io.Platform.environment,
           prompt: terminalPromptRepository,
-          systemSettings: SystemSettingsApi(processRunner: processRunner),
+          systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
         ).remind(accessOpen: filesystemAccessOk, interactiveLogin: interactiveLogin);
       }
 

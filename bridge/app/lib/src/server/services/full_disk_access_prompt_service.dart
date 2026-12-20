@@ -1,9 +1,9 @@
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs, isSshSession;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/system_settings_api.dart";
-import "../foundation/ssh_session.dart";
-import "../server/repositories/terminal_prompt_repository.dart";
+import "../repositories/system_settings_repository.dart";
+import "../repositories/terminal_prompt_repository.dart";
 
 /// Who macOS gives Full Disk Access to for a command-line bridge: the
 /// responsible process, which depends on how the bridge was started.
@@ -33,7 +33,7 @@ enum FullDiskAccessHost() {
   };
 
   String get restart => switch (this) {
-    FullDiskAccessHost.terminalApp => "quit and reopen the terminal and start sesori-bridge again",
+    FullDiskAccessHost.terminalApp => "reopen the terminal and start sesori-bridge again",
     FullDiskAccessHost.remoteLogin => "start sesori-bridge again",
     FullDiskAccessHost.bridgeBinary => "restart it",
   };
@@ -43,7 +43,7 @@ enum FullDiskAccessHost() {
     FullDiskAccessHost.terminalApp ||
     FullDiskAccessHost.bridgeBinary => "System Settings › Privacy & Security › Full Disk Access",
     FullDiskAccessHost.remoteLogin =>
-      "System Settings › General › Sharing › Remote Login (ⓘ) › Allow full disk access for remote users",
+      "System Settings › General › Sharing › Remote Login › Allow full disk access for remote users",
   };
 
   SystemSettingsPane get settingsPane => switch (this) {
@@ -53,13 +53,12 @@ enum FullDiskAccessHost() {
 
   String get explanation =>
       "Full Disk Access is off for $subject.\n"
-      "When an agent opens a folder like Desktop or Documents, macOS asks on this Mac.\n"
-      "If you're on your phone, nobody can answer, and the agent waits.\n"
+      "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
       "Turn it on in $settingsPath, then $restart.";
 
   String get reminder =>
       "Full Disk Access is off for $subject: agents may wait at macOS prompts. "
-      "See $settingsPath.";
+      "Turn it on in $settingsPath.";
 }
 
 /// Tells a command-line bridge user on macOS that Full Disk Access is off,
@@ -73,7 +72,7 @@ class FullDiskAccessPromptService({
   required final PlatformOs _platform,
   required final Map<String, String> _environment,
   required final TerminalPromptRepository _prompt,
-  required final SystemSettingsApi _systemSettings,
+  required final SystemSettingsRepository _systemSettings,
 }) {
   Future<void> remind({required bool accessOpen, required bool interactiveLogin}) async {
     switch (_platform) {

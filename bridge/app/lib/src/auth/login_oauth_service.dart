@@ -4,10 +4,10 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:meta/meta.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show isSshSession;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console;
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../foundation/ssh_session.dart";
 import "auth_api.dart";
 import "token.dart";
 
