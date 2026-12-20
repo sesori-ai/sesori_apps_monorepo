@@ -197,6 +197,52 @@ void main() {
     expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
   });
 
+  HostUpdateLoadResult unavailable() =>
+      HostUpdateLoadFailure(error: ApiError.nonSuccessCode(errorCode: 503, rawErrorString: null));
+
+  test("a failed first read shows a retryable failure, and a retry on the same connection recovers", () async {
+    when(() => repository.load()).thenAnswer((_) async => unavailable());
+    final cubit = create();
+    await pumpEventQueue();
+    expect(cubit.state, const HostUpdateState.loadFailed());
+
+    when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.upToDate()));
+    await cubit.reload();
+
+    expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+  });
+
+  test("a failed read after a reconnect drops a stale checking status", () async {
+    final cubit = create();
+    await pumpEventQueue();
+    push(const HostUpdateStatus.checking());
+    await pumpEventQueue();
+    // The completion event is missed while the connection is down.
+    when(() => repository.load()).thenAnswer((_) async => unavailable());
+    statuses.add(_reconnecting());
+    statuses.add(_connected());
+    await pumpEventQueue();
+
+    expect(cubit.state, const HostUpdateState.loadFailed());
+  });
+
+  test("a read that started before the latest status event never overwrites it", () async {
+    final cubit = create();
+    await pumpEventQueue();
+    final stale = Completer<HostUpdateLoadResult>();
+    when(() => repository.load()).thenAnswer((_) => stale.future);
+    statuses.add(_reconnecting());
+    statuses.add(_connected());
+    await pumpEventQueue();
+
+    push(const HostUpdateStatus.installed(version: "2.0.0"));
+    await pumpEventQueue();
+    stale.complete(const HostUpdateLoaded(status: HostUpdateStatus.checking()));
+    await pumpEventQueue();
+
+    expect(cubit.state, _shown(const HostUpdateStatus.installed(version: "2.0.0")));
+  });
+
   group("unknown values", () {
     late _RecordingSink sink;
 

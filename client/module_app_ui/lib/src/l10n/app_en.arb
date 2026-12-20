@@ -777,6 +777,8 @@
   "@settingsHostUpdateNpmPackage": {"description": "Subtitle of the updates row when the bridge runs its npm package directly instead of the installed copy."},
   "settingsHostUpdateFailed": "Couldn't update: {detail}",
   "@settingsHostUpdateFailed": {"description": "Subtitle of the updates row when the computer's last check or install failed; detail is the computer's reason.", "placeholders": {"detail": {"type": "String"}}},
+  "settingsHostUpdateLoadFailed": "Couldn't load the update status. Tap to try again.",
+  "@settingsHostUpdateLoadFailed": {"description": "Subtitle of the updates row when reading the computer's update status failed; a tap reads it again."},
   "settingsHostUpdateBridgeTooOld": "Update the bridge to check from here",
   "@settingsHostUpdateBridgeTooOld": {"description": "Subtitle of the updates row when the bridge predates checking for updates from the app."},
   "settingsHostUpdateUnknown": "Couldn't read the update status",

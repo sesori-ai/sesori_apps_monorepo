@@ -10,6 +10,8 @@ import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../../widgets/bridge_update_sheet.dart";
 
+const Duration _resizeDuration = Duration(milliseconds: 200);
+
 /// What a tap on the updates row does.
 sealed class const _Tap();
 
@@ -21,6 +23,9 @@ final class const _AlreadyChecking() extends _Tap;
 final class const _OpenRestartSheet({required final String version}) extends _Tap;
 
 final class const _OpenManualSteps() extends _Tap;
+
+/// Reads the bridge's status again after a failed read.
+final class const _Reload() extends _Tap;
 
 /// The Bridge settings row that checks the connected computer's Sesori for an
 /// update and installs it.
@@ -48,6 +53,7 @@ class const HostUpdateRow({
         false,
         const _OpenManualSteps(),
       ),
+      HostUpdateLoadFailed() => (loc.settingsHostUpdateLoadFailed, null, false, const _Reload()),
       HostUpdateShown(requesting: true) || HostUpdateShown(status: HostUpdateChecking()) => (
         loc.settingsHostUpdateChecking,
         null,
@@ -62,7 +68,17 @@ class const HostUpdateRow({
       icon: TablerRegular.download,
       busy: busy,
       title: Text(loc.settingsHostUpdateTitle),
-      subtitle: Text(subtitle, key: const Key("host_update_subtitle")),
+      // A new status can take more lines, so the row grows instead of jumping.
+      subtitle: AnimatedSize(
+        duration: context.isReducedMotion ? Duration.zero : _resizeDuration,
+        alignment: AlignmentDirectional.topStart,
+        child: Text(subtitle, key: const Key("host_update_subtitle")),
+      ),
+      // A failure's detail is worth copying; the tap still checks again.
+      selectableText: switch (state) {
+        HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
+        _ => false,
+      },
       trailing: trailing,
       onTap: () => _onTap(context: context, tap: tap),
     );
@@ -120,6 +136,8 @@ class const HostUpdateRow({
         unawaited(showBridgeRestartSheet(context: context, version: version));
       case _OpenManualSteps():
         unawaited(showBridgeUpdateSheet(context: context));
+      case _Reload():
+        unawaited(context.read<HostUpdateCubit>().reload());
     }
   }
 

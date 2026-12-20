@@ -1372,6 +1372,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t update: {detail}'**
   String settingsHostUpdateFailed(String detail);
 
+  /// Subtitle of the updates row when reading the computer's update status failed; a tap reads it again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the update status. Tap to try again.'**
+  String get settingsHostUpdateLoadFailed;
+
   /// Subtitle of the updates row when the bridge predates checking for updates from the app.
   ///
   /// In en, this message translates to:

@@ -110,6 +110,38 @@ String toString() {
 /// @nodoc
 
 
+class HostUpdateLoadFailed implements HostUpdateState {
+  const HostUpdateLoadFailed();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateLoadFailed);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'HostUpdateState.loadFailed()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
 class HostUpdateShown implements HostUpdateState {
   const HostUpdateShown({required this.status, required this.requesting});
   

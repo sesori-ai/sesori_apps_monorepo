@@ -188,4 +188,34 @@ void main() {
 
     await expectToast(tester, "Couldn't reach that computer. Try again.");
   });
+
+  testWidgets("a failed status read retries on a tap", (tester) async {
+    when(() => cubit.reload()).thenAnswer((_) async {});
+    await pumpRow(tester, state: const HostUpdateState.loadFailed());
+
+    expect(find.text("Couldn't load the update status. Tap to try again."), findsOneWidget);
+    await tapRow(tester);
+
+    verify(() => cubit.reload()).called(1);
+    verifyNever(() => cubit.check());
+  });
+
+  testWidgets("only a failure's detail is selectable", (tester) async {
+    bool selectable() => tester.widget<PregoGroupedRow>(find.byKey(const Key("host_update_setting"))).selectableText;
+
+    await pumpRow(tester, state: _shown(const HostUpdateStatus.failed(detail: "no network")));
+    expect(selectable(), isTrue);
+
+    await pumpRow(tester, state: _shown(const HostUpdateStatus.upToDate()));
+    expect(selectable(), isFalse);
+  });
+
+  testWidgets("a longer status grows the row instead of jumping", (tester) async {
+    await pumpRow(tester, state: _shown(const HostUpdateStatus.checking()));
+
+    expect(
+      find.ancestor(of: find.byKey(const Key("host_update_subtitle")), matching: find.byType(AnimatedSize)),
+      findsOneWidget,
+    );
+  });
 }

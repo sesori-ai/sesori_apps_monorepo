@@ -41,6 +41,7 @@ class HostUpdateCubit({
   /// The connected bridge's last status; null until it loads.
   HostUpdateStatus? _status;
   bool _bridgeTooOld = false;
+  bool _loadFailed = false;
   bool _follows = false;
   bool _wasConnected = false;
   bool _requesting = false;
@@ -53,13 +54,17 @@ class HostUpdateCubit({
   /// leaves the state alone.
   int _targets = 0;
 
-  /// Each load's number; only the latest load applies.
+  /// Each load's number; only the latest load applies. A status event bumps
+  /// it too, so a read that started before the event never overwrites it.
   int _loads = 0;
 
   this : super(const HostUpdateState.hidden()) {
     _statuses = _connectionService.status.listen(_onStatus);
     _events = _connectionService.events.listen(_onEvent);
   }
+
+  /// Reads the bridge's status again, after a failed read.
+  Future<void> reload() => _load();
 
   /// Asks the bridge to check for an update and install it.
   Future<HostUpdateCheckOutcome> check() async {
@@ -114,7 +119,9 @@ class HostUpdateCubit({
   void _onEvent(SseEvent event) {
     if (isClosed || !_follows) return;
     if (event.data case SesoriHostUpdateChanged(:final status)) {
+      _loads++;
       _bridgeTooOld = false;
+      _loadFailed = false;
       _apply(status: status);
     }
   }
@@ -126,14 +133,20 @@ class HostUpdateCubit({
     switch (result) {
       case HostUpdateLoaded(:final status):
         _bridgeTooOld = false;
+        _loadFailed = false;
         _apply(status: status);
       case HostUpdateLoadUnsupported():
         _bridgeTooOld = true;
+        _loadFailed = false;
         _status = null;
         _emitState();
       case HostUpdateLoadFailure(:final error):
-        // What is shown stays until the next reconnect or status event.
+        // A status from before the failure may be stale, such as a check that
+        // ended while the connection was down, so the row offers a retry.
         logw("Failed to load the bridge's update status", error);
+        _loadFailed = true;
+        _status = null;
+        _emitState();
     }
   }
 
@@ -170,6 +183,7 @@ class HostUpdateCubit({
     _loads++;
     _status = null;
     _bridgeTooOld = false;
+    _loadFailed = false;
     _follows = false;
     _requesting = false;
     _emitState();
@@ -179,6 +193,7 @@ class HostUpdateCubit({
     if (isClosed) return;
     emit(switch (_status) {
       _ when _bridgeTooOld => const HostUpdateState.bridgeTooOld(),
+      _ when _loadFailed => const HostUpdateState.loadFailed(),
       null => const HostUpdateState.hidden(),
       final status => HostUpdateState.shown(status: status, requesting: _requesting),
     });

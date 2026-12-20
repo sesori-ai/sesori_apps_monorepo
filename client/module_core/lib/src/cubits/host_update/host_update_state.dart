@@ -12,6 +12,9 @@ sealed class HostUpdateState with _$HostUpdateState {
   /// The bridge predates the update routes, so it must be updated by hand.
   const factory bridgeTooOld() = HostUpdateBridgeTooOld;
 
+  /// The bridge's status couldn't be read; a retry reads it again.
+  const factory loadFailed() = HostUpdateLoadFailed;
+
   /// The bridge's [status], as its `GET` and `hostUpdate.changed` events
   /// report it. [requesting] while a check request from here is on its way;
   /// it never changes [status].

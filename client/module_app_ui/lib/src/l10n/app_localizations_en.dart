@@ -748,6 +748,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsHostUpdateLoadFailed => 'Couldn\'t load the update status. Tap to try again.';
+
+  @override
   String get settingsHostUpdateBridgeTooOld => 'Update the bridge to check from here';
 
   @override
