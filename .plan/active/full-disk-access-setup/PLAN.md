@@ -14,10 +14,11 @@ stays until this ships, and this plan replaces it.
 
 ## Status
 
-Planned. Mocks are on the branch `proposal/full-disk-access-setup`, which is
-never merged. Still waiting on a later page: the user's pick of the terminal
-wording (step 3) and the `Info.plist` purpose-string wording (step 2). The
-steps ship the recommended drafts, which can be swapped in the strings.
+Steps 1 to 3 shipped; step 4 (regression docs) is in review. Mocks are on the
+branch `proposal/full-disk-access-setup`, which is never merged. The terminal
+wording is settled (the final short set in step 3). Still waiting on a later
+page: the `Info.plist` purpose-string wording (step 2), which ships the
+recommended draft and can be swapped in the strings.
 
 ## Decisions (2026-12-20)
 
@@ -134,8 +135,11 @@ Flatpak or Snap confinement, so it has no gate either. The screen is macOS only:
 Plan steps:
 
 1. 🌱 **Plan.** This file. No code.
-2. ⚙️ **[full-disk-access-setup] Full Disk Access gets its own first-run screen on macOS [step 2/5]**
-3. 🌿 **[full-disk-access-setup] The command-line bridge asks for Full Disk Access on macOS [step 3/5]**
+2. ✅ ⚙️ **[full-disk-access-setup] Full Disk Access gets its own first-run screen on macOS [step 2/5]** (#3501)
+3. ✅ 🌿 **[full-disk-access-setup] The command-line bridge asks for Full Disk Access on macOS [step 3/5]** (#3502).
+   Deviations from the text below: over SSH it points at Sharing › Remote Login › Allow full disk access for remote
+   users and asks nothing; the terminal text is the final short set (see the account-and-onboarding regression doc);
+   auth returns an explicit interactive-login flag; Ctrl+C at the question exits.
 4. 🌱 **[full-disk-access-setup] Regression docs for Full Disk Access in setup [step 4/5]**
 5. 🌱 **[full-disk-access-setup] Verify and retire [step 5/5]**
 
