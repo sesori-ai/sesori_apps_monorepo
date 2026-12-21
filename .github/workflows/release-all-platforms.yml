@@ -256,7 +256,7 @@ jobs:
     name: Bridge macOS native tests
     needs: preflight
     if: needs.preflight.outputs.should_release == 'true'
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
       PUB_CACHE: ${{ github.workspace }}/.pub-cache
