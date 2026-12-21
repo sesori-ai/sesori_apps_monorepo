@@ -22,8 +22,8 @@ paths are under `bridge/`.
 | --- | --- | --- | --- |
 | OpenCode v2 | input, output, reasoning, cache read, cache write, cost | `sesori_plugin_opencode/lib/src/v2/models/v2_event.dart` `V2SessionStepEnded.tokens` (`TokenUsageInfo`) | Typed, then dropped by `v2/sse/v2_event_mapper.dart` |
 | OpenCode v1 | same | `AssistantMessage.tokens`, `StepFinishPart.tokens` | Typed, then dropped. v1 is being sunset: out of scope |
-| Claude Code | per call: input, output, cache creation, cache read; per turn: `result.usage` (inferred) | `sesori_plugin_claude/lib/src/api/models/claude_stream_message.dart` `ClaudeAssistantMessage.message` (raw map), `ClaudeResultMessage` | Ignored. `ClaudeResultMessage.fromJson` doesn't read usage |
-| Codex | input (includes cached), cached input, output (includes reasoning), reasoning, total; per turn and per thread | app-server `thread/tokenUsage/updated` (shape inferred), rollout `token_count` | Dropped on purpose at `sesori_plugin_codex/lib/src/codex_event_mapper.dart` ("no Session field"), asserted by a test |
+| Claude Code | per call: input, output, cache creation, cache read; per turn: `result.usage` (main loop only); per process: `modelUsage` (cumulative, includes sub-agents) | `sesori_plugin_claude/lib/src/api/models/claude_stream_message.dart` `ClaudeAssistantMessage.message` (raw map), `ClaudeResultMessage` | Ignored. `ClaudeResultMessage.fromJson` doesn't read usage |
+| Codex | input (includes cached), cached input, cache-write input, output (includes reasoning), reasoning, total; `total` is cumulative per thread, `last` is the latest increment | app-server `thread/tokenUsage/updated` `{threadId, turnId, tokenUsage: {total, last, modelContextWindow}}` (`ThreadTokenUsageUpdatedNotification`, codex `rust-v0.178.0`); rollout `token_count` | Dropped on purpose at `sesori_plugin_codex/lib/src/codex_event_mapper.dart` ("no Session field"), asserted by a test |
 | Grok | `turn_completed.usage`: input, output, cached read, cache creation, reasoning, per-model split | `sesori_plugin_grok/lib/src/api/models/grok_session_notification_dto.dart` `GrokTurnCompleted` | Dropped, only `promptId` is kept |
 | Pi | per assistant message: input, output, cache read, cache write, cost | `sesori_plugin_pi/lib/src/api/models/pi_event.dart` `PiMessageEndEvent` (raw) | Dropped |
 | OMP and any ACP harness | ACP `usage_update` (context-window running total) and the unstable `PromptResponse.usage` (inferred) | `sesori_plugin_acp/lib/src/acp_plugin.dart` prompt result, `acp_protocol.dart` `AcpPromptResult` | Dropped, only `stopReason` is read |
@@ -34,11 +34,25 @@ the compaction `freedTokens`.
 
 Granularity and cache semantics differ:
 
-- OpenCode and Pi report per model call, so a turn sums several. OpenCode's input excludes both cache splits, and its
-  output excludes reasoning.
-- Claude Code repeats usage across frames of one message, so per-frame counting double counts. `result` gives one turn
-  total (inferred). Anthropic's input excludes cache reads and cache writes.
-- Codex input includes cached input; the fixture shows 15,502 input with 15,360 cached. Output includes reasoning.
+- OpenCode and Pi report per model call, so a turn sums several. OpenCode v2's `session.next.step.ended` carries that
+  step's own tokens, not a running total (`packages/schema/src/session-event.ts`; the message updater sets the
+  assistant message's tokens from it). OpenCode's input excludes both cache splits, and its output excludes reasoning.
+- Claude Code, per the Agent SDK cost-tracking page (code.claude.com/docs/en/agent-sdk/cost-tracking):
+  - Assistant frames of one message share an id and repeat identical usage, and their `output_tokens` is a
+    placeholder. Per-frame counting is wrong.
+  - With streaming input (Sesori runs one long-lived `--input-format stream-json` process per session), each turn
+    emits its own `result`. Its `usage` "covers only that turn, and within it only the main agent loop, not any
+    subagents it ran".
+  - `modelUsage` and `total_cost_usd` "carry the running total for the whole call so far, plus any spend restored
+    when the call resumed a session", and they include sub-agents.
+  - Success and error results both carry usage, but `error_during_execution` after a crash may zero it.
+  - Anthropic's input excludes cache reads and cache writes.
+- Codex (`ThreadTokenUsage` in `codex-rs/app-server-protocol/src/protocol/v2/thread.rs` at `rust-v0.178.0`, and
+  openai/symphony `elixir/docs/token_accounting.md`):
+  - `tokenUsage.total` is the thread's cumulative total, and `tokenUsage.last` is the increment that produced it.
+    Neither is the turn total.
+  - Each notification names its `turnId`. `turn/completed` carries the final `Turn`, which has no usage.
+  - Input includes cached input; the fixture shows 15,502 input with 15,360 cached. Output includes reasoning.
 - Grok gives one total per turn. Its input appears to include cache reads (inferred from the fixture's totals).
 
 ### How message counts reach /traction/ today
@@ -151,22 +165,48 @@ without a bridge release.
   the runtime's synthetic idle and ACP's deferred root idle alone, and nothing reaches clients. The exhaustive
   `BridgeSseEvent` switches gain a case: `session_event_service.dart` (three switches),
   `repositories/mappers/session_event_mapper.dart`, and `sse/bridge_event_mapper.dart` (maps to `null`).
-- **Normalization stays in each plugin**, because cache semantics are harness-specific (see Current behavior). Field
-  names below are unconfirmed until step 7 captures one live payload per harness in a sandbox:
-  - **Every turn outcome counts.** Tokens spent on a failed model call are real work, even when a retry succeeds
-    after it, so each harness counts failed and errored calls and emits for failed and interrupted turns too:
-  - **Claude Code:** read `ClaudeResultMessage` usage once per turn, never the per-frame usage. Read it for every
-    `ClaudeResultSubtype`, including `errorDuringExecution`, `errorMaxTurns` and the other error subtypes, not only
-    `success`. The capture checks that a turn whose API call is retried reports the retried call's tokens in
-    `result.usage`, and what an interrupted turn reports.
-  - **Codex:** keep the latest app-server `thread/tokenUsage/updated` value for each thread's running turn, and emit
-    it on that thread's `turn/completed` whatever its status (completed, failed or interrupted). The capture checks
-    that a response which fails and is retried still shows up in the turn total. The repo has rollout fixtures (`turn_token_usage`, `cached_input_tokens`,
-    `cache_write_input_tokens`) but no app-server payload fixture. The intent: input minus cached input minus cache
-    writes, cache read = cached input, cache write = cache-write input.
-  - **OpenCode v2:** sum the tokens of both `V2SessionStepEnded` and `V2SessionStepFailed` (whose `tokens` is
-    optional, so an absent value adds nothing) per backend session id over the turn, and emit on that session's idle.
-    Counting only ended steps would miss a failed call that a successful retry follows. Child sessions are never folded into the parent. Set `output = output + reasoning`.
+- **Normalization stays in each plugin**, because cache semantics are harness-specific (see Current behavior). Codex's
+  shape is confirmed from its protocol at the pinned `rust-v0.178.0`. Step 7 confirms the rest by capturing one live
+  payload per harness in a sandbox:
+  - **Rules for every harness.** Count each model call once. Count failed and errored calls, which are real work
+    even when a retry succeeds. Emit for completed, failed and interrupted turns. Never count history: usage a
+    harness restores on resume, or reports for a turn the bridge didn't see start in this run, is not new. When the
+    bridge has no baseline (after a bridge restart, a process relaunch or a resume), it counts only what it can tell
+    is new, and otherwise nothing for that turn. An undercount on those rare turns is safe; counting history would
+    jump the totals.
+  - **Codex:** take each turn's usage as the growth of the thread's cumulative `total` during that turn.
+    - Accept a `thread/tokenUsage/updated` only for a turn whose `turn/started` this bridge run saw, keyed by
+      `(threadId, turnId)`. Updates sent for a resumed thread's history, or for a turn already running before a
+      bridge restart, are ignored, so that turn counts nothing.
+    - The baseline is the thread's total at turn start, taken from the turn's first accepted update as
+      `total − last` (the total before that first increment). It needs no memory of earlier turns, so it also
+      works on the first turn after a resume.
+    - Keep the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing. `last`
+      increments are never summed.
+    - On that turn's `turn/completed`, whatever its status, emit the highest `total` minus the baseline, per field,
+      clamped at 0, then drop the entry.
+    - Normalize: input = input − cached input − cache-write input, cache read = cached input, cache write =
+      cache-write input, output = output (reasoning is already in it). Use the fields, never `totalTokens`, which
+      Codex can set to the context window.
+    - Failed-then-retried responses count exactly as Codex adds them to `total`; a response Codex never reports
+      can't be counted.
+  - **Claude Code:** count `modelUsage`, not `result.usage`, because `result.usage` leaves out sub-agents, and Sesori
+    agents use the harness's own sub-agents.
+    - `modelUsage` is cumulative for the process. A turn's usage is this `result`'s `modelUsage`, summed over models,
+      minus the previous `result`'s from the same process, per field, clamped at 0. Every result subtype counts.
+    - The first `result` after a process starts has no baseline, because a resumed process includes restored spend.
+      For that turn, count `result.usage` instead, which is per turn and has no history but misses sub-agents.
+    - A drop in `modelUsage` (a reset such as `/clear`) falls back to `result.usage` the same way.
+    - A duplicate `result` yields a zero delta and sends nothing.
+    - Assistant-frame usage is never counted.
+  - **OpenCode v2:** count per step, because step events carry that step's own tokens.
+    - Each step settles once, by `V2SessionStepEnded` or `V2SessionStepFailed` (whose `tokens` is optional, so an
+      absent value adds nothing).
+    - Count a step only if this bridge run saw its `step.started`, keyed by `assistantMessageID`. A second settlement
+      for the same id is ignored, and a step that started before a bridge restart isn't counted.
+    - Sum the settled steps per backend session id and emit on that session's idle. Child sessions are never folded
+      into the parent.
+    - Set `output = output + reasoning`.
 - **Recording seam.** `SessionEventService._normalize` handles `BridgeSseTurnUsage` as its first check, next to
   `BridgeSseSessionDeleted`. It calls a new Layer-3 `TurnUsageAnalyticsService.record(pluginId, usage, endedAt)`
   without awaiting it, and returns `const []`. This is the one generation-checked path that sees each event once. A
@@ -361,6 +401,22 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
     threads (each has its own `turn/completed`), and OpenCode v2 child sessions.
   - Check that a turn with a failed model call followed by a successful retry counts both calls, and that failed and
     interrupted turns still send their usage.
+- **Accounting tests (step 7, per harness, with recorded or synthetic event sequences):**
+  - **Codex, the user's case.** A thread whose total starts at 100 reports 130, 180 and a duplicate 180 during one
+    turn. That turn reports 80, once. Also:
+    - A resumed thread whose first update carries its whole history, with no `turn/started` seen, counts nothing.
+    - A restart in mid-turn counts nothing for that turn.
+    - A failed turn with a retried response reports the growth of `total` once.
+  - **Claude Code.**
+    - Two results in one process with `modelUsage` 100, then 180, report 80 for the second turn.
+    - A duplicate result sends nothing.
+    - The first result after a `--resume` launch, whose `modelUsage` includes restored spend, reports that turn's
+      `result.usage`, not the history.
+    - An error-subtype result counts. A `modelUsage` drop falls back to `result.usage`.
+  - **OpenCode v2.**
+    - A failed step followed by a successful retry counts both steps once.
+    - A repeated settlement for one `assistantMessageID` counts once.
+    - A step whose `step.started` came before a bridge restart counts nothing.
 - **Pipeline drill:** a dev test account posts events and they appear in raw `desktop_product_events`. Test accounts
   are excluded from reporting, so the view is checked with fixtures, not live rows.
 - **Not covered:** phone and desktop UI, because nothing user-visible changes. No iOS simulator cell is needed.
@@ -372,8 +428,9 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 | Four `STRING` columns on `desktop_product_events` | Persistent | Raw counts, which expire with the table's 90-day partitions |
 | Four `INT64` columns on `events_flattened` | Persistent | Typed counts for the daily sums |
 | Four sum columns on `user_activity_daily`, plus `daily_tokens` | Persistent | Per-account-per-day aggregate and the reporting read |
-| Codex per-thread latest usage | In-memory, one entry per running turn, cleared at turn end | Usage arrives in a separate notification before `turn/completed` |
-| OpenCode v2 per-turn sum | In-memory, cleared at turn end | Usage comes per model call, ended or failed |
+| Codex per-turn baseline and highest total | In-memory, one entry per running `(threadId, turnId)`, cleared at turn end | `total` is cumulative per thread, so a turn is the growth from its baseline |
+| Claude Code previous `modelUsage` | In-memory, one value per running process | `modelUsage` is cumulative per process |
+| OpenCode v2 per-turn sum and settled step ids | In-memory, cleared at turn end | Usage comes per step, ended or failed, once each |
 | `tokens` in the website's warehouse doc | Persistent, one doc | Same as `messages` |
 
 Deliberately left out:
@@ -390,7 +447,8 @@ Deliberately left out:
 
 | Safeguard | Evidence | Without it |
 | --- | --- | --- |
-| Turn-level usage only (Claude `result`, Codex turn total) | Inferred from the stream format: Claude repeats usage across frames of one message; confirmed in step 7 | Double counting |
+| Cumulative-to-turn deltas with a baseline (Codex `total`, Claude `modelUsage`), never per-frame or `last` sums | Documented: Codex `total`/`last` semantics, Claude's repeated frame usage and cumulative `modelUsage` | Double counting, or counting a resumed thread's history as new |
+| No baseline, no history | Ordinary flow: resume and bridge restart | Restored spend would count as one huge turn |
 | Server preference recheck | Requirement | An opted-out account's counts would be stored |
 | Counts as bounded digit strings | Privacy boundary | A modified bridge could store free text |
 | Counting failed steps and failed turns | Observed: `V2SessionStepFailed` carries optional `tokens` | A failed call before a successful retry would go uncounted |
@@ -412,6 +470,10 @@ PR review 6439039125 then added: an explicit stable-release build stamp (set onl
 support) next to
 the stable-version gate, counting failed steps and
 failed turns, and the approved accounts headline on /traction/, which narrows decision 2 to the usage section.
+
+A Codex review relayed by the user then corrected the accounting: Codex's `total` is cumulative per thread and
+`last` is an increment, and Claude Code's `modelUsage` is cumulative per process. Each harness now counts
+the growth from a per-turn baseline, never counts history, and has duplicate, resume and retry tests.
 
 ## Cleanup assessment
 
