@@ -147,6 +147,11 @@ class OmpPlugin._({
         agentDisplayName: OmpPluginIdentity.displayName,
       );
 
+  /// OMP's unfiltered `session/list` scans every session bucket (`SessionManager.listAll`)
+  /// in 50-row pages with `nextCursor`; the cwd form only reads one bucket.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
+
   @override
   String? get authMethodId => OmpBinary.acpAuthMethodId;
 

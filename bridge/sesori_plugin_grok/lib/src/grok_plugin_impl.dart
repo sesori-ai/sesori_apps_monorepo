@@ -101,6 +101,11 @@ class GrokPlugin._({
 
   final GrokSessionOptionsService _grokSessionOptionsService = grokSessionOptionsService;
 
+  /// Grok's paged `session/list` stops at its over-fetch cap (about 100 rows)
+  /// across every directory, so older sessions need the per-directory form.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.partial;
+
   @override
   AcpScopedStopCapability get scopedStopCapability => AcpScopedStopCapability.perChildSnapshot;
 

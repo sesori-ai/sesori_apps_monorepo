@@ -6,23 +6,22 @@ part of 'grok_session_store_dto.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_GrokSessionSummaryDto _$GrokSessionSummaryDtoFromJson(Map json) =>
-    _GrokSessionSummaryDto(
-      info: json['info'] == null
-          ? null
-          : GrokSessionSummaryInfoDto.fromJson(
-              Map<String, dynamic>.from(json['info'] as Map),
-            ),
-      sessionKind: $enumDecodeNullable(
-        _$GrokSessionKindEnumMap,
-        json['session_kind'],
-        unknownValue: GrokSessionKind.unknown,
-      ),
-      agentName: json['agent_name'] as String?,
-      generatedTitle: json['generated_title'] as String?,
-      createdAt: json['created_at'] as String?,
-      updatedAt: json['updated_at'] as String?,
-    );
+_GrokSessionSummaryDto _$GrokSessionSummaryDtoFromJson(Map json) => _GrokSessionSummaryDto(
+  info: json['info'] == null
+      ? null
+      : GrokSessionSummaryInfoDto.fromJson(
+          Map<String, dynamic>.from(json['info'] as Map),
+        ),
+  sessionKind: $enumDecodeNullable(
+    _$GrokSessionKindEnumMap,
+    json['session_kind'],
+    unknownValue: GrokSessionKind.unknown,
+  ),
+  agentName: json['agent_name'] as String?,
+  generatedTitle: json['generated_title'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
+);
 
 const _$GrokSessionKindEnumMap = {
   GrokSessionKind.build: 'build',
@@ -30,11 +29,10 @@ const _$GrokSessionKindEnumMap = {
   GrokSessionKind.unknown: 'unknown',
 };
 
-_GrokSessionSummaryInfoDto _$GrokSessionSummaryInfoDtoFromJson(Map json) =>
-    _GrokSessionSummaryInfoDto(
-      id: json['id'] as String?,
-      cwd: json['cwd'] as String?,
-    );
+_GrokSessionSummaryInfoDto _$GrokSessionSummaryInfoDtoFromJson(Map json) => _GrokSessionSummaryInfoDto(
+  id: json['id'] as String?,
+  cwd: json['cwd'] as String?,
+);
 
 GrokPersistedGrokSessionUpdateDto _$GrokPersistedGrokSessionUpdateDtoFromJson(
   Map json,
@@ -80,11 +78,10 @@ GrokPersistedAcpUpdateUnknownDto _$GrokPersistedAcpUpdateUnknownDtoFromJson(
   Map json,
 ) => GrokPersistedAcpUpdateUnknownDto($type: json['sessionUpdate'] as String?);
 
-GrokPersistedTextContentDto _$GrokPersistedTextContentDtoFromJson(Map json) =>
-    GrokPersistedTextContentDto(
-      text: json['text'] as String,
-      $type: json['type'] as String?,
-    );
+GrokPersistedTextContentDto _$GrokPersistedTextContentDtoFromJson(Map json) => GrokPersistedTextContentDto(
+  text: json['text'] as String,
+  $type: json['type'] as String?,
+);
 
 GrokPersistedContentUnknownDto _$GrokPersistedContentUnknownDtoFromJson(
   Map json,

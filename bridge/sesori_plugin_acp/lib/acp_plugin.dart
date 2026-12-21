@@ -10,7 +10,8 @@
 //  1. An `XxxBinary` with the launch spec (binary + `acp` args) and any fixed
 //     handshake policy (auth method id, capability meta).
 //  2. A subclass of AcpPlugin that serves its own option catalog
-//     (getSessionOptions, getAgents, getProviders). Every other policy and hook
+//     (getSessionOptions, getAgents, getProviders) and states its
+//     unfilteredListCoverage (partial until verified). Every other policy and hook
 //     has a bridge-safe default; override only what the agent does differently
 //     (see the AcpPlugin doc). Busy-session follow-ups are stop-and-send because
 //     ACP has no standard steering method, unless the harness implements

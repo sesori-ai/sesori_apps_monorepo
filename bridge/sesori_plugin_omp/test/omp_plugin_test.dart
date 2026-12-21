@@ -468,7 +468,7 @@ void main() {
       expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
     });
 
-    test("uses ACP global and cwd session list forms", () async {
+    test("lists all sessions with the global form alone and a project with the cwd form", () async {
       await connect(
         capabilities: const {
           "sessionCapabilities": {
@@ -476,17 +476,19 @@ void main() {
           },
         },
       );
-      final global = plugin.listAllSessions(knownDirectories: const {});
+      final global = plugin.listAllSessions(knownDirectories: const {"/work/a", "/work/b"});
       final globalFrame = await waitForFrame(AcpMethods.sessionList);
       expect(globalFrame["params"], isEmpty);
-      respond(globalFrame, {"sessions": <Object?>[]});
-      final launchDirectoryFrame = await waitForFrame(AcpMethods.sessionList, count: 2);
-      expect(launchDirectoryFrame["params"], {"cwd": "/repo"});
-      respond(launchDirectoryFrame, {"sessions": <Object?>[]});
-      expect(await global, isEmpty);
+      respond(globalFrame, {
+        "sessions": [
+          {"sessionId": "a", "cwd": "/work/a"},
+        ],
+      });
+      expect((await global).map((session) => session.id), ["a"]);
+      expect(frames(AcpMethods.sessionList), hasLength(1), reason: "OMP's global list covers every directory");
 
       final project = plugin.getSessions(projectId: "/repo");
-      final cwdFrame = await waitForFrame(AcpMethods.sessionList, count: 3);
+      final cwdFrame = await waitForFrame(AcpMethods.sessionList, count: 2);
       expect(cwdFrame["params"], {"cwd": "/repo"});
       respond(cwdFrame, {"sessions": <Object?>[]});
       expect(await project, isEmpty);
