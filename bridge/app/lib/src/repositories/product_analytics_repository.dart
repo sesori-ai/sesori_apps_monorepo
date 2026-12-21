@@ -17,9 +17,11 @@ class ProductAnalyticsRepository({
   required final SesoriServerApi _api,
   required final PlatformOs _platform,
 }) {
+  final AbortSignal _abortSignal = AbortSignal();
+
   /// Whether the account [accessToken] belongs to allows product analytics now.
-  Future<bool> isAllowed({required String accessToken, required AbortSignal abortSignal}) async {
-    final response = await _api.getProductAnalyticsPreference(accessToken: accessToken, abortSignal: abortSignal);
+  Future<bool> isAllowed({required String accessToken}) async {
+    final response = await _api.getProductAnalyticsPreference(accessToken: accessToken, abortSignal: _abortSignal);
     switch (response.preference) {
       case ProductAnalyticsPreference.enabled:
         return true;
@@ -37,7 +39,6 @@ class ProductAnalyticsRepository({
     required DateTime endedAt,
     required String appVersion,
     required String accessToken,
-    required AbortSignal abortSignal,
   }) async {
     final harness = Harness.values.asNameMap()[pluginId];
     if (harness == null) {
@@ -54,7 +55,10 @@ class ProductAnalyticsRepository({
         params: usage.toProductAnalytics(harness: analyticsHarness),
       ),
       accessToken: accessToken,
-      abortSignal: abortSignal,
+      abortSignal: _abortSignal,
     );
   }
+
+  /// Aborts the calls in flight and refuses later ones.
+  void dispose() => _abortSignal.abort();
 }
