@@ -753,7 +753,7 @@ void main() {
 
   group("ask_orchestrator", () {
     const ask =
-        '{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\\"message\\":\\"Run the tests\\"}"}';
+        r'{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\"message\":\"Run the tests\"}"}';
 
     test("answers at once, then relays the Orchestrator's reply as a system event", () async {
       final reply = Completer<String?>();
@@ -835,7 +835,7 @@ void main() {
       ..receive('{"type":"playback_position","output_index":0,"played_s":0.4,"done":false}')
       ..receive('{"type":"agent_output_cancel","output_index":0,"cause":"user"}')
       ..receive('{"type":"agent_output_cancel","output_index":1,"cause":"agent"}')
-      ..receive('{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\\"message\\":\\"Go\\"}"}')
+      ..receive(r'{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\"message\":\"Go\"}"}')
       ..receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
     await pumpEventQueue();
 

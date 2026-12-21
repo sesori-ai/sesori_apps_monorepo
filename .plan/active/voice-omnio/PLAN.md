@@ -510,6 +510,8 @@ the test is dropped, removal is the whole feature:
 - **A product gate** instead of the allowlist: Remote Config or an entitlement, with usage caps and billing.
 - **More direct tools** (agent status, answering questions) instead of routing everything through
   `ask_orchestrator`.
+- **Before wider rollout:** one owner for the audio session across calls (an old teardown can restore the mode during
+  a new call), and a per-conversation tool/deadline service (r4995754249).
 
 ## Plan review
 
