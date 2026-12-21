@@ -26,6 +26,20 @@ enum AcpResidencyPreference() {
   resumeFirst,
 }
 
+/// What one harness's *unfiltered* `session/list` (all pages, following
+/// `nextCursor`) is known to cover. It decides whether [AcpPlugin.listAllSessions]
+/// also scans each known directory with `session/list {cwd}`.
+enum AcpUnfilteredListCoverage() {
+  /// Verified to return every session from every directory, each with its
+  /// `cwd`, so per-directory scans add nothing and are skipped.
+  complete,
+
+  /// Filters by the process directory by default, is capped, pages without a
+  /// cursor the bridge follows, omits `cwd`, or is unverified: per-directory
+  /// scans stay.
+  partial,
+}
+
 /// An interrupt request's outcome, not a synthetic child lifecycle transition.
 enum AcpChildCancelResult() {
   interrupted,

@@ -102,12 +102,12 @@ void main() {
     }
 
     /// Auto-answers every `session/list` request until stopped: an unfiltered
-    /// request gets [bare]'s result (or an error when null — a non-spec agent
-    /// that requires `cwd`), a cwd-filtered request gets its [byCwd] sessions
-    /// (empty when absent). Returns a stop function; counts unfiltered
-    /// attempts via [onBareRequest].
+    /// request gets [bare]'s result for its `cursor` (or an error when null — a
+    /// non-spec agent that requires `cwd`), a cwd-filtered request gets its
+    /// [byCwd] sessions (empty when absent). Returns a stop function; counts
+    /// unfiltered attempts via [onBareRequest].
     void Function() autoListResponder({
-      Map<String, dynamic> Function()? bare,
+      Map<String, dynamic> Function(String? cursor)? bare,
       Map<String, List<Map<String, dynamic>>> byCwd = const {},
       void Function()? onBareRequest,
     }) {
@@ -132,7 +132,7 @@ void main() {
                   "error": {"code": -32602, "message": "cwd is required"},
                 });
               } else {
-                fake().emit({"jsonrpc": "2.0", "id": frame["id"], "result": bare()});
+                fake().emit({"jsonrpc": "2.0", "id": frame["id"], "result": bare(params["cursor"] as String?)});
               }
             } else {
               fake().emit({
@@ -160,7 +160,7 @@ void main() {
       final stop = autoListResponder(
         // The spec's global list also knows a session in a directory the
         // bridge never recorded (created via the agent's own CLI)...
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "outside", "cwd": "/elsewhere/lab", "title": "Outside"},
             // ...and re-reports a known-directory session (must not duplicate).
@@ -380,7 +380,7 @@ void main() {
       // first attributed to the launch directory; the per-directory scan of a
       // bridge-known directory then confirms its real cwd.
       final stop = autoListResponder(
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "s1", "title": "One"},
           ],
@@ -427,7 +427,7 @@ void main() {
       // `?? ` would let "" through to normalizeProjectDirectory → the process
       // cwd, which is neither the launch dir nor a real project.
       final stop = autoListResponder(
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "s1", "cwd": "   ", "title": "One"},
           ],
@@ -658,7 +658,7 @@ void main() {
       // enumeration must discover its directory so the resume-load runs there
       // instead of the launch directory.
       final stop = autoListResponder(
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "cold-s", "cwd": home, "title": "Cold"},
           ],
@@ -769,7 +769,7 @@ void main() {
       const stored = "/Users/x/kustos";
 
       final stop = autoListResponder(
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "cold-s", "title": "Cold"},
           ],
@@ -781,7 +781,7 @@ void main() {
 
       plugin.primeSessionDirectory(sessionId: "cold-s", directory: stored);
       final stopAgain = autoListResponder(
-        bare: () => {
+        bare: (_) => {
           "sessions": [
             {"sessionId": "cold-s", "title": "Cold"},
           ],
@@ -909,6 +909,136 @@ void main() {
         containsAll(<Object?>[cwd, opened]),
         reason: "enumeration must scan the launch CWD AND the requested project",
       );
+    });
+
+    group("across many directories", () {
+      // Two sessions in each of twelve bridge-known directories, one in the
+      // launch directory and one in a directory the bridge never recorded.
+      const outside = "/elsewhere/lab";
+      final knownDirectories = {for (var i = 0; i < 12; i++) "/work/p$i"};
+      final sessionsByDirectory = <String, List<Map<String, dynamic>>>{
+        cwd: [
+          {"sessionId": "s-launch", "cwd": cwd},
+        ],
+        outside: [
+          {"sessionId": "s-outside", "cwd": outside},
+        ],
+        for (final directory in knownDirectories)
+          directory: [
+            for (var n = 0; n < 2; n++) {"sessionId": "s-$directory-$n", "cwd": directory},
+          ],
+      };
+      final allSessions = [for (final sessions in sessionsByDirectory.values) ...sessions];
+      final expectedDirectories = {
+        for (final session in allSessions) session["sessionId"] as String: session["cwd"] as String,
+      };
+      const pageSize = 10;
+
+      // The unfiltered list of [sessions], served [pageSize] at a time with a
+      // numeric `nextCursor`.
+      Map<String, dynamic> page({required List<Map<String, dynamic>> sessions, required String? cursor}) {
+        final start = int.parse(cursor ?? "0");
+        final end = start + pageSize < sessions.length ? start + pageSize : sessions.length;
+        return {
+          "sessions": sessions.sublist(start, end),
+          if (end < sessions.length) "nextCursor": "$end",
+        };
+      }
+
+      List<Map<String, dynamic>> listFrames() =>
+          fake().written.where((f) => f["method"] == "session/list").toList(growable: false);
+
+      void expectEverySession(List<PluginSession> sessions) {
+        expect({for (final session in sessions) session.id: session.directory}, expectedDirectories);
+      }
+
+      test("a complete unfiltered list is the only call, paged through nextCursor", () async {
+        plugin.unfilteredListCoverage = AcpUnfilteredListCoverage.complete;
+        await connect(sessionCapabilities: true);
+        final stop = autoListResponder(
+          bare: (cursor) => page(sessions: allSessions, cursor: cursor),
+          byCwd: sessionsByDirectory,
+        );
+        final sessions = await plugin.listAllSessions(knownDirectories: knownDirectories);
+        stop();
+
+        expectEverySession(sessions);
+        final frames = listFrames();
+        expect(
+          frames.map((f) => (f["params"] as Map)["cwd"]),
+          everyElement(isNull),
+          reason: "no per-directory scan when the unfiltered list covers every directory",
+        );
+        expect(frames, hasLength((allSessions.length / pageSize).ceil()), reason: "one request per page");
+      });
+
+      test("a partial unfiltered list keeps the per-directory scans", () async {
+        plugin.unfilteredListCoverage = AcpUnfilteredListCoverage.partial;
+        await connect(sessionCapabilities: true);
+        // The unfiltered form sees only the launch directory and the outside
+        // one; every known directory's sessions are reachable only with `cwd`.
+        final unfilteredSessions = [...?sessionsByDirectory[cwd], ...?sessionsByDirectory[outside]];
+        final stop = autoListResponder(
+          bare: (cursor) => page(sessions: unfilteredSessions, cursor: cursor),
+          byCwd: sessionsByDirectory,
+        );
+        final sessions = await plugin.listAllSessions(knownDirectories: knownDirectories);
+        stop();
+
+        expectEverySession(sessions);
+        expect(
+          listFrames().map((f) => (f["params"] as Map)["cwd"]).toSet(),
+          containsAll(knownDirectories),
+        );
+      });
+
+      test("a complete harness scans per directory when the unfiltered form is refused", () async {
+        plugin.unfilteredListCoverage = AcpUnfilteredListCoverage.complete;
+        await connect(sessionCapabilities: true);
+        final stop = autoListResponder(byCwd: sessionsByDirectory);
+        final sessions = await plugin.listAllSessions(knownDirectories: knownDirectories);
+        stop();
+
+        expect(
+          {for (final session in sessions) session.id: session.directory},
+          {
+            for (final entry in expectedDirectories.entries)
+              if (entry.value != outside) entry.key: entry.value,
+          },
+        );
+      });
+
+      test("a complete harness scans per directory when a later unfiltered page fails", () async {
+        plugin.unfilteredListCoverage = AcpUnfilteredListCoverage.complete;
+        await connect(sessionCapabilities: true);
+        final answered = <Object?>{};
+        var running = true;
+        unawaited(() async {
+          while (running) {
+            for (final frame in listFrames()) {
+              if (!answered.add(frame["id"])) continue;
+              final params = (frame["params"] as Map).cast<String, dynamic>();
+              final requestedCwd = params["cwd"] as String?;
+              final cursor = params["cursor"] as String?;
+              fake().emit({
+                "jsonrpc": "2.0",
+                "id": frame["id"],
+                if (requestedCwd == null && cursor != null)
+                  "error": {"code": -32000, "message": "page lost"}
+                else if (requestedCwd == null)
+                  "result": page(sessions: allSessions, cursor: null)
+                else
+                  "result": {"sessions": sessionsByDirectory[requestedCwd] ?? <Object?>[]},
+              });
+            }
+            await pump();
+          }
+        }());
+        final sessions = await plugin.listAllSessions(knownDirectories: knownDirectories);
+        running = false;
+
+        expectEverySession(sessions);
+      });
     });
   });
 }
