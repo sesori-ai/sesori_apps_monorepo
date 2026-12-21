@@ -20,5 +20,5 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | # | Question | Answer |
 | --- | --- | --- |
 | 1 | Token definition | Open |
-| 2 | What /traction/ shows | Open |
+| 2 | What the /traction/ usage section shows (headline is accounts, approved 2026-12-21) | Open |
 | 3 | Privacy wording | Open |

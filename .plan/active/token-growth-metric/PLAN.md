@@ -132,7 +132,7 @@ This is additive to `schemaVersion: 1`.
 | `output_tokens` | Required, same format. Includes reasoning tokens |
 
 - `platform` is the bridge's OS and `appVersion` is `bridgeVersion`. The server's `^\d{1,4}\.\d{1,4}\.\d{1,6}$`
-  accepts stable versions only; internal builds (`x.y.z-internal.N`) and dev builds don't send (see Bridge).
+  accepts stable versions only. Only release builds with a stable version send (see the gate under Bridge).
 - `occurredAtMicros` is the bridge clock when the usage event arrives, at turn end, which assigns it to a UTC day.
 - Counts are strings because params are `STRING` columns end to end. The warehouse casts them.
 - The 10-digit cap bounds a single turn far above anything real.
@@ -140,7 +140,7 @@ This is additive to `schemaVersion: 1`.
 - The privacy boundary comment in `product-analytics.ts` changes from "every parameter is a closed enum" to "a closed
   enum, or a bounded decimal count on `harness_turn_usage`".
 
-All four parts go on the wire, so the headline definition (decision 1) lives in one SQL view. It can change later
+All four parts go on the wire, so the counted definition (decision 1) lives in one SQL view. It can change later
 without a bridge release.
 
 ### Bridge
@@ -153,21 +153,40 @@ without a bridge release.
   `repositories/mappers/session_event_mapper.dart`, and `sse/bridge_event_mapper.dart` (maps to `null`).
 - **Normalization stays in each plugin**, because cache semantics are harness-specific (see Current behavior). Field
   names below are unconfirmed until step 7 captures one live payload per harness in a sandbox:
-  - **Claude Code:** read `ClaudeResultMessage` usage once per turn, never the per-frame usage.
+  - **Every turn outcome counts.** Tokens spent on a failed model call are real work, even when a retry succeeds
+    after it, so each harness counts failed and errored calls and emits for failed and interrupted turns too:
+  - **Claude Code:** read `ClaudeResultMessage` usage once per turn, never the per-frame usage. Read it for every
+    `ClaudeResultSubtype`, including `errorDuringExecution`, `errorMaxTurns` and the other error subtypes, not only
+    `success`. The capture checks that a turn whose API call is retried reports the retried call's tokens in
+    `result.usage`, and what an interrupted turn reports.
   - **Codex:** keep the latest app-server `thread/tokenUsage/updated` value for each thread's running turn, and emit
-    it on that thread's `turn/completed`. The repo has rollout fixtures (`turn_token_usage`, `cached_input_tokens`,
+    it on that thread's `turn/completed` whatever its status (completed, failed or interrupted). The capture checks
+    that a response which fails and is retried still shows up in the turn total. The repo has rollout fixtures (`turn_token_usage`, `cached_input_tokens`,
     `cache_write_input_tokens`) but no app-server payload fixture. The intent: input minus cached input minus cache
     writes, cache read = cached input, cache write = cache-write input.
-  - **OpenCode v2:** sum `V2SessionStepEnded.tokens` per backend session id over the turn, and emit on that session's
-    idle. Child sessions are never folded into the parent. Set `output = output + reasoning`.
+  - **OpenCode v2:** sum the tokens of both `V2SessionStepEnded` and `V2SessionStepFailed` (whose `tokens` is
+    optional, so an absent value adds nothing) per backend session id over the turn, and emit on that session's idle.
+    Counting only ended steps would miss a failed call that a successful retry follows. Child sessions are never folded into the parent. Set `output = output + reasoning`.
 - **Recording seam.** `SessionEventService._normalize` handles `BridgeSseTurnUsage` as its first check, next to
   `BridgeSseSessionDeleted`. It calls a new Layer-3 `TurnUsageAnalyticsService.record(pluginId, usage, endedAt)`
   without awaiting it, and returns `const []`. This is the one generation-checked path that sees each event once. A
   Layer-4 listener on `PluginRuntime.backendEvents` would be wrong: that stream replays up to 1,024 old events to a
   late subscriber, which would double count.
 - **Layers:**
-  - `TurnUsageAnalyticsService` (Layer 3) holds only the gates. It sends only when `bridgeVersion` is a plain stable
-    `x.y.z` (internal and dev builds don't send) and an account is signed in.
+  - `TurnUsageAnalyticsService` (Layer 3) holds only the gates, and sends only when all three hold:
+    - **A release build.** A source run (`dart run`) reports `bridgeVersion` 2.0.0 and talks to the production API,
+      so the version alone is not enough. The bridge has no release define today. The existing signals are
+      `const bool.fromEnvironment("dart.vm.product")`, which is true only in a compiled binary and is used today by
+      the bridge benchmarks, and the updater's `managedInstallBlocker(...) == null` in
+      `bridge/app/lib/src/updater/foundation/update_policy.dart`, which is true only for the official managed install
+      (its doc: "Not the managed install: a dev build, a source run or a copied binary"). The gate is
+      `dart.vm.product` and either the managed install or `options.isSupervised` for the bridge the desktop app runs.
+      A desktop source build that supervises a locally compiled bridge would pass; those are team accounts, which the
+      warehouse's permanent exclusion list drops.
+    - **A stable version.** `bridgeVersion` is a plain `x.y.z`, so internal builds (`x.y.z-internal.N`) don't send.
+    - **A signed-in account.**
+  - The gate holds from step 6 on, including while the privacy notice (step 5) rolls out, so no dev or internal
+    bridge sends before the notice is live.
   - A new `ProductAnalyticsRepository` (Layer 2, `bridge/app/lib/src/repositories/`) maps the plugin id to the wire
     `harness` with an exhaustive switch over the shipped plugin ids, in a mapper under `repositories/mappers/`. An
     unknown id reports to Sentry and sends nothing (global "match known values" rule).
@@ -196,7 +215,8 @@ without a bridge release.
   date.
 - **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which is
   optional while the first sync runs, so an empty view can't wipe the message charts. `/internal/` shows tokens per
-  day. `/traction/` follows decision 2.
+  day. The `/traction/` headline is accounts (approved 2026-12-21) and doesn't change. The usage section follows
+  decision 2.
 
 ## Decisions for the user
 
@@ -215,13 +235,14 @@ without a bridge release.
      - Tradeoff: cache reads dominate it, so it is mostly a measure of context size. Claude Code's share would outweigh
        everything else, and harness mix shifts would read as growth or decline.
    - Both are computed from the same four stored parts, so switching later is a one-view SQL change with full history.
-2. **What does /traction/ show publicly?**
-   - **a, recommended:** tokens only on `/internal/` until 60 days of data exist, which the 30-against-30 change needs.
-     Then add a tokens row under "Are people using it?", below messages, with the 30-day total, the change and a
-     7-day average chart. Add a line naming the assistants that report usage. No per-harness split in public.
-   - **b:** replace messages with tokens as the headline once 60 days exist.
-   - **c:** tokens internal only, indefinitely.
-   - Messages stay either way. They have history, and dropping them would look like hiding a decline.
+2. **What does the /traction/ usage section show?** The headline is accounts, approved 2026-12-21, and stays as it
+   is. This decision covers only the usage section ("Are people using it?"), which shows messages today.
+   - **a, recommended:** tokens replace the messages section once 60 days of data exist, which the 30-against-30
+     change needs. Until then, tokens show only on `/internal/`. The section shows the 30-day total, the change and a
+     7-day average chart, plus a line naming the assistants that report usage. No per-harness split in public.
+     Messages move to `/internal/`.
+   - **b:** add a tokens row under the messages row once 60 days exist, and keep messages public.
+   - **c:** tokens stay on `/internal/` only.
 3. **Privacy wording?**
    - **a, recommended:** a small edit to `assets/legal/privacy.md`, live before the first 2.0 release that sends.
      - In 3.5, add "token counts a coding harness reports for a finished turn (input, cache and output totals, never
@@ -268,8 +289,8 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
   those payloads. Replace the Codex test that asserts usage is dropped.
-- **Step 8.** Add the sync, the parser and the `/internal/` chart. `/traction/` changes only per decision 2, and the
-  footer names the counted assistants.
+- **Step 8.** Add the sync, the parser and the `/internal/` chart. The `/traction/` usage section changes only per
+  decision 2, after 60 days of data, and its footer names the counted assistants. The accounts headline stays.
 
 ## Verification
 
@@ -281,6 +302,8 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   - Check the counts against the harness's own report for that turn.
   - Check that each turn is counted exactly once: Claude Code's Task sub-agents and side questions, Codex sub-agent
     threads (each has its own `turn/completed`), and OpenCode v2 child sessions.
+  - Check that a turn with a failed model call followed by a successful retry counts both calls, and that failed and
+    interrupted turns still send their usage.
 - **Pipeline drill:** a dev test account posts events and they appear in raw `desktop_product_events`. Test accounts
   are excluded from reporting, so the view is checked with fixtures, not live rows.
 - **Not covered:** phone and desktop UI, because nothing user-visible changes. No iOS simulator cell is needed.
@@ -293,7 +316,7 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 | Four `INT64` columns on `events_flattened` | Persistent | Typed counts for the daily sums |
 | Four sum columns on `user_activity_daily`, plus `daily_tokens` | Persistent | Per-account-per-day aggregate and the reporting read |
 | Codex per-thread latest usage | In-memory, one entry per running turn, cleared at turn end | Usage arrives in a separate notification before `turn/completed` |
-| OpenCode v2 per-turn sum | In-memory, cleared at turn end | Usage comes per model call |
+| OpenCode v2 per-turn sum | In-memory, cleared at turn end | Usage comes per model call, ended or failed |
 | `tokens` in the website's warehouse doc | Persistent, one doc | Same as `messages` |
 
 Deliberately left out:
@@ -301,7 +324,6 @@ Deliberately left out:
 - A bridge disk queue, retries, batching, or a daily counter. Losing a turn's event on a crash or outage is acceptable
   for a growth trend.
 - A preference cache on the bridge, because the server gate already decides.
-- A `dart.vm.product` gate, because the stable-version gate already excludes dev and internal builds.
 - Any client change.
 - Any per-session or per-model breakdown.
 - Cost in dollars.
@@ -314,6 +336,8 @@ Deliberately left out:
 | Turn-level usage only (Claude `result`, Codex turn total) | Inferred from the stream format: Claude repeats usage across frames of one message; confirmed in step 7 | Double counting |
 | Server preference recheck | Requirement | An opted-out account's counts would be stored |
 | Counts as bounded digit strings | Privacy boundary | A modified bridge could store free text |
+| Counting failed steps and failed turns | Observed: `V2SessionStepFailed` carries optional `tokens` | A failed call before a successful retry would go uncounted |
+| Release-build and stable-version gate | Ordinary flow: a signed-in source run reports 2.0.0 and uses the production API | Dev and internal bridges would send, including before the privacy notice is live |
 | Separate usage event, not an idle field | Ordinary flow. The synthetic and deferred idles carry no usage | Lost or misattributed usage |
 
 Accepted without a safeguard: the 60-a-minute rate limit can drop events for an account running many agents at once.
@@ -324,12 +348,15 @@ collapse into one under the Mongo natural key.
 
 One `architecture-plan-review` pass (approve with changes). Applied: a Layer-2 repository and mapper between the
 service and the API, the reason for the `_normalize` seam, the auth-first rollout order from the runbook, the contract
-test step, the `events_flattened` columns, the stable-version gate, unconfirmed Codex field names, the export column
+test step, the `events_flattened` columns, the version gate, unconfirmed Codex field names, the export column
 list and dedupe key, and explicit exactly-once checks.
+
+PR review 6439039125 then added: a release-build gate next to the stable-version gate, counting failed steps and
+failed turns, and the approved accounts headline on /traction/, which narrows decision 2 to the usage section.
 
 ## Cleanup assessment
 
-Nothing becomes obsolete. Message counts stay, as decided above. The Codex mapper comment and test that assert usage is
+Nothing becomes obsolete. Message counts keep being collected whatever decision 2 does with them in public. The Codex mapper comment and test that assert usage is
 dropped are replaced in step 7, and `analytics.md`'s "the bridge is excluded" is corrected in step 9.
 
 ## Later phases (rough)
@@ -341,5 +368,5 @@ dropped are replaced in step 7, and `analytics.md`'s "the bridge is excluded" is
   they send ACP usage at all. Harnesses that never do stay uncounted, and the public copy says so.
 - **Mark coverage changes on the chart.** Each new harness adds a step in the totals that isn't growth, so the charts
   should mark the day it started counting, the way releases are marked.
-- **Revisit the headline** once most harnesses report, for example switching the /traction/ headline to tokens if
-  decision 2 chose a separate row.
+- **Revisit the usage section** once most harnesses report, for example dropping public messages if decision 2
+  chose a separate row.
