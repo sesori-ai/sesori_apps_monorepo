@@ -11128,6 +11128,18 @@ abstract class AppLocalizations {
   /// **'The connection to Omnio dropped.'**
   String get omnioVoiceConnectionLost;
 
+  /// Omnio voice sheet when the call ended because the app went to the background.
+  ///
+  /// In en, this message translates to:
+  /// **'The call ended when Sesori left the screen.'**
+  String get omnioVoiceEndedBackgrounded;
+
+  /// Omnio voice sheet when the connection opened but Omnio never became ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio didn\'t get ready in time.'**
+  String get omnioVoiceReadyTimeout;
+
   /// Omnio voice timings row: reading the recent chat from the computer.
   ///
   /// In en, this message translates to:

@@ -110,6 +110,7 @@ import 'package:sesori_mobile/core/platform/singular/singular_static_adapter.dar
     as _i776;
 import 'package:sesori_mobile/core/platform/singular_attribution_startup.dart'
     as _i853;
+import 'package:sesori_mobile/core/platform/web_rtc_client.dart' as _i109;
 import 'package:sesori_persistence/sesori_persistence.dart' as _i903;
 import 'package:sesori_shared/sesori_shared.dart' as _i553;
 
@@ -167,6 +168,14 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i776.SingularStaticAdapter>(
       () => _i776.SingularStaticAdapter(),
     );
+    gh.lazySingleton<_i109.WebRtcClient>(() => _i109.WebRtcClient());
+    gh.lazySingleton<_i948.OmnioTransport>(
+      () => _i225.FlutterWebRtcOmnioTransport(
+        webRtc: gh<_i109.WebRtcClient>(),
+        audioSession: gh<_i361.RecorderPrewarmClient>(),
+        httpClient: gh<_i519.Client>(),
+      ),
+    );
     gh.lazySingleton<_i948.LogSink>(
       () => _i130.IoAppLogSink(
         directoryClient: gh<_i948.TemporaryDirectoryClient>(),
@@ -213,9 +222,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i903.MasterKeyStore>(
       () => registerModule.masterKeyStore(scope: gh<_i903.PersistenceScope>()),
-    );
-    gh.lazySingleton<_i948.OmnioTransport>(
-      () => _i225.FlutterWebRtcOmnioTransport(httpClient: gh<_i519.Client>()),
     );
     gh.lazySingleton<_i948.InstalledAppBuildSource>(
       () => _i186.PackageInfoInstalledAppBuildSource(

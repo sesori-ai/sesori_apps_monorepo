@@ -9,7 +9,6 @@ import "../../api/session_api.dart";
 import "../../foundation/persistence/persistence_keys.dart";
 import "../../logging/logging.dart";
 import "../../platform/omnio_transport.dart";
-import "../../platform/voice_capture.dart";
 import "omnio_api.dart";
 import "omnio_primer.dart";
 import "omnio_session.dart";
@@ -28,7 +27,6 @@ class OmnioRepository({
   required final SessionApi _sessionApi,
   required final PersisterRepository _persister,
   required final OmnioTransport _transport,
-  required final VoiceCapture _voiceCapture,
   required final FailureReporter _failureReporter,
 }) {
   final StreamController<bool> _switchChanges = StreamController<bool>.broadcast();
@@ -86,13 +84,18 @@ class OmnioRepository({
   }
 
   /// Joins [interaction]. Its temporary key admits one connection, so a
-  /// retry needs a new interaction. Throws when the connection fails.
-  Future<OmnioSession> connect({required OmnioInteractionResponse interaction}) async {
+  /// retry needs a new interaction. Throws when the connection fails, and
+  /// [OmnioConnectCancelled] once [cancel] fires.
+  Future<OmnioSession> connect({
+    required OmnioInteractionResponse interaction,
+    required OmnioConnectCancel cancel,
+  }) async {
     final connection = await _transport.connect(
       webrtcUrl: Uri.parse(interaction.webrtcUrl),
       iceServers: interaction.iceServers,
       tempApiKey: interaction.tempApiKey,
+      cancel: cancel,
     );
-    return OmnioSession(connection: connection, failureReporter: _failureReporter, voiceCapture: _voiceCapture);
+    return OmnioSession(connection: connection, failureReporter: _failureReporter);
   }
 }

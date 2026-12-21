@@ -5,7 +5,6 @@ import "package:sesori_shared/sesori_shared.dart" show FailureReporter;
 
 import "../../logging/logging.dart";
 import "../../platform/omnio_transport.dart";
-import "../../platform/voice_capture.dart";
 import "omnio_protocol.dart";
 
 /// One joined Omnio interaction, in typed messages. A message this client
@@ -14,7 +13,6 @@ import "omnio_protocol.dart";
 class OmnioSession({
   required final OmnioConnection _connection,
   required final FailureReporter _failureReporter,
-  required final VoiceCapture _voiceCapture,
 }) {
   bool _closed = false;
 
@@ -34,24 +32,25 @@ class OmnioSession({
     }
   }
 
-  /// Closes the connection and hands the audio session back to dictation.
+  /// Closes the connection, which also restores the audio session.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
     await _connection.close();
-    try {
-      await _voiceCapture.prewarm();
-    } on Object catch (error, stackTrace) {
-      logw("Omnio voice: restoring the dictation audio session failed", error, stackTrace);
-    }
   }
 
   OmnioServerMessage? _parse(String text) {
     final OmnioServerMessage message;
     try {
       message = OmnioServerMessage.parse(text: text);
-    } on FormatException catch (error, stackTrace) {
-      _report(error: error, stackTrace: stackTrace, identifier: "omnio_message_malformed", detail: null);
+    } on FormatException catch (_, stackTrace) {
+      // The exception quotes its source, which is conversation text.
+      _report(
+        error: const FormatException("Malformed Omnio message"),
+        stackTrace: stackTrace,
+        identifier: "omnio_message_malformed",
+        detail: null,
+      );
       return null;
     }
     if (message case OmnioUnknownMessage(:final $type)) {

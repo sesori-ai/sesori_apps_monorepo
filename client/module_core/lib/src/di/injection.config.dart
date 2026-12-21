@@ -883,6 +883,15 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i10.CalendarRepository>(
       () => _i10.CalendarRepository(api: gh<_i256.CalendarApi>()),
     );
+    gh.lazySingleton<_i184.OmnioRepository>(
+      () => _i184.OmnioRepository(
+        api: gh<_i99.OmnioApi>(),
+        sessionApi: gh<_i603.SessionApi>(),
+        persister: gh<_i903.PersisterRepository>(),
+        transport: gh<_i469.OmnioTransport>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
+    );
     gh.lazySingleton<_i285.InstallationAnalyticsService>(
       () => _i285.InstallationAnalyticsService(
         capability: gh<_i684.AnalyticsRuntimeCapability>(),
@@ -909,16 +918,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i108.SesoriRepository>(
       () => _i108.SesoriRepository(api: gh<_i581.SesoriApi>()),
-    );
-    gh.lazySingleton<_i184.OmnioRepository>(
-      () => _i184.OmnioRepository(
-        api: gh<_i99.OmnioApi>(),
-        sessionApi: gh<_i603.SessionApi>(),
-        persister: gh<_i903.PersisterRepository>(),
-        transport: gh<_i469.OmnioTransport>(),
-        voiceCapture: gh<_i359.VoiceCapture>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-      ),
     );
     gh.lazySingleton<_i699.RegisteredBridgesService>(
       () => _i699.RegisteredBridgesService(

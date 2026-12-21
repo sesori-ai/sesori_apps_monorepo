@@ -118,6 +118,8 @@ class const _Ended({
       OmnioVoiceConnectFailed() => loc.omnioVoiceConnectFailed,
       OmnioVoiceStopUnconfirmed() => loc.omnioVoiceStopUnconfirmed,
       OmnioVoiceConnectionLost() => loc.omnioVoiceConnectionLost,
+      OmnioVoiceBackgrounded() => loc.omnioVoiceEndedBackgrounded,
+      OmnioVoiceReadyTimeout() => loc.omnioVoiceReadyTimeout,
     };
     String timing(Duration? duration) =>
         duration == null ? loc.omnioVoiceMetricNotReached : loc.omnioVoiceMetricMs(duration.inMilliseconds);

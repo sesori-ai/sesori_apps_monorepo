@@ -6,6 +6,9 @@ import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart" show OmnioIceServer;
 
+import "../../capabilities/voice/recorder_prewarm_client.dart";
+import "web_rtc_client.dart";
+
 /// Soniox's label for the data channel that carries the interaction's messages.
 const String _dataChannelLabel = "interactions";
 
@@ -31,52 +34,67 @@ final AppleAudioConfiguration _voiceChatAudio = AppleAudioConfiguration(
 /// speech on the remote audio track, which the platform plays on its own, and
 /// WebRTC cancels its echo from the microphone.
 @LazySingleton(as: OmnioTransport)
-class FlutterWebRtcOmnioTransport({required final http.Client _httpClient}) implements OmnioTransport {
+class FlutterWebRtcOmnioTransport({
+  required final WebRtcClient _webRtc,
+  required final RecorderPrewarmClient _audioSession,
+  required final http.Client _httpClient,
+}) implements OmnioTransport {
   @override
   Future<OmnioConnection> connect({
     required Uri webrtcUrl,
     required List<OmnioIceServer> iceServers,
     required String tempApiKey,
+    required OmnioConnectCancel cancel,
   }) async {
-    await Helper.setAppleAudioConfiguration(_voiceChatAudio);
-    final peer = await createPeerConnection({
-      "iceServers": [
-        for (final server in iceServers)
-          {
-            "urls": server.urls,
-            "username": ?server.username,
-            "credential": ?server.credential,
-          },
-      ],
-      // Soniox accepts only relay candidates of its own TURN servers.
-      "iceTransportPolicy": "relay",
-    });
-    final connection = _WebRtcOmnioConnection(peer: peer);
+    // Saved before the switch to voice chat, so closing can put it back.
+    await _audioSession.saveAudioSession();
+    final connection = _WebRtcOmnioConnection(restoreAudioSession: _audioSession.restoreAudioSession);
     try {
-      final microphone = await navigator.mediaDevices.getUserMedia({"audio": true, "video": false});
+      await _webRtc.setAppleAudioConfiguration(configuration: _voiceChatAudio);
+      final peer = await _webRtc.createPeer(
+        configuration: {
+          "iceServers": [
+            for (final server in iceServers)
+              {
+                "urls": server.urls,
+                "username": ?server.username,
+                "credential": ?server.credential,
+              },
+          ],
+          // Soniox accepts only relay candidates of its own TURN servers.
+          "iceTransportPolicy": "relay",
+        },
+      );
+      connection.peer = peer;
+      cancel.throwIfCancelled();
+      // The permission prompt can't be cancelled: a late microphone is held
+      // here first, so closing releases it.
+      final microphone = await _webRtc.openMicrophone();
       connection.microphone = microphone;
+      cancel.throwIfCancelled();
       for (final track in microphone.getAudioTracks()) {
         await peer.addTrack(track, microphone);
       }
       connection.listen(channel: await peer.createDataChannel(_dataChannelLabel, RTCDataChannelInit()));
 
       await peer.setLocalDescription(await peer.createOffer());
-      await _iceGatheringComplete(peer: peer);
+      await cancel.race(future: _iceGatheringComplete(peer: peer));
       final offer = await peer.getLocalDescription();
       final sdp = offer?.sdp;
       if (sdp == null) throw StateError("The peer connection has no local offer");
 
-      final response = await _httpClient
-          .post(
-            webrtcUrl,
-            headers: {"Authorization": "Bearer $tempApiKey", "Content-Type": "application/sdp"},
-            body: sdp,
-          )
-          .timeout(_offerTimeout);
-      if (response.statusCode != _offerAccepted) {
-        throw StateError("Omnio refused the WebRTC offer with ${response.statusCode}: ${response.body}");
-      }
+      final response = await cancel.race(
+        future: _httpClient
+            .post(
+              webrtcUrl,
+              headers: {"Authorization": "Bearer $tempApiKey", "Content-Type": "application/sdp"},
+              body: sdp,
+            )
+            .timeout(_offerTimeout),
+      );
+      if (response.statusCode != _offerAccepted) throw OmnioOfferRefused(statusCode: response.statusCode);
       await peer.setRemoteDescription(RTCSessionDescription(response.body, "answer"));
+      cancel.throwIfCancelled();
       return connection;
     } on Object {
       await connection.close();
@@ -94,8 +112,9 @@ class FlutterWebRtcOmnioTransport({required final http.Client _httpClient}) impl
   }
 }
 
-class _WebRtcOmnioConnection({required final RTCPeerConnection _peer}) implements OmnioConnection {
+class _WebRtcOmnioConnection({required final Future<void> Function() _restoreAudioSession}) implements OmnioConnection {
   final StreamController<String> _messages = StreamController<String>();
+  RTCPeerConnection? peer;
   MediaStream? microphone;
   RTCDataChannel? _channel;
   bool _closed = false;
@@ -112,7 +131,7 @@ class _WebRtcOmnioConnection({required final RTCPeerConnection _peer}) implement
       ..onDataChannelState = (state) {
         if (state == RTCDataChannelState.RTCDataChannelClosed) unawaited(close());
       };
-    _peer.onConnectionState = (state) {
+    peer?.onConnectionState = (state) {
       switch (state) {
         case RTCPeerConnectionState.RTCPeerConnectionStateFailed || RTCPeerConnectionState.RTCPeerConnectionStateClosed:
           unawaited(close());
@@ -136,24 +155,37 @@ class _WebRtcOmnioConnection({required final RTCPeerConnection _peer}) implement
     );
   }
 
+  /// Runs every release step, even after one fails, so the microphone, the
+  /// peer and the audio session are never left held.
   @override
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    try {
-      final microphone = this.microphone;
-      if (microphone != null) {
-        for (final track in microphone.getTracks()) {
-          await track.stop();
-        }
-        await microphone.dispose();
+    final microphone = this.microphone;
+    if (microphone != null) {
+      for (final track in microphone.getTracks()) {
+        await _release(step: "stopping a microphone track", action: track.stop);
       }
-      await _channel?.close();
-      await _peer.close();
-      await _peer.dispose();
-    } on Object catch (error, stackTrace) {
-      logw("Omnio voice: closing the peer connection failed", error, stackTrace);
+      await _release(step: "releasing the microphone", action: microphone.dispose);
     }
-    await _messages.close();
+    final channel = _channel;
+    if (channel != null) await _release(step: "closing the data channel", action: channel.close);
+    final peer = this.peer;
+    if (peer != null) {
+      await _release(step: "closing the peer connection", action: peer.close);
+      await _release(step: "disposing the peer connection", action: peer.dispose);
+    }
+    await _release(step: "restoring the audio session", action: _restoreAudioSession);
+    // Not awaited: before the session listens, as when setup fails, a
+    // single-subscription stream's close waits for a listener forever.
+    unawaited(_messages.close());
+  }
+
+  static Future<void> _release({required String step, required Future<void> Function() action}) async {
+    try {
+      await action();
+    } on Object catch (error, stackTrace) {
+      logw("Omnio voice: $step failed", error, stackTrace);
+    }
   }
 }

@@ -2,12 +2,15 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:meta/meta.dart";
+import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/voice/omnio_protocol.dart";
 import "../../capabilities/voice/omnio_repository.dart";
 import "../../capabilities/voice/omnio_session.dart";
 import "../../logging/logging.dart";
+import "../../platform/lifecycle_source.dart";
+import "../../platform/omnio_transport.dart";
 import "omnio_voice_state.dart";
 
 /// What every tool call gets until the tools are built.
@@ -17,13 +20,18 @@ const String _toolNotAvailable = "This tool is not available yet.";
 /// connection itself.
 const Duration _defaultStopTimeout = Duration(seconds: 3);
 
+/// How long an open connection waits for Omnio's `interaction_ready`.
+const Duration _defaultReadyTimeout = Duration(seconds: 15);
+
 /// One voice conversation with Soniox Omnio about the Orchestrator chat
 /// [_sessionId]: it reads the recent chat, has the auth server create the
 /// interaction, joins it over WebRTC and shows what Omnio says.
 class OmnioVoiceCubit({
   required final OmnioRepository _repository,
+  required final LifecycleSource _lifecycleSource,
   required final String _sessionId,
   @visibleForTesting final Duration _stopTimeout = _defaultStopTimeout,
+  @visibleForTesting final Duration _readyTimeout = _defaultReadyTimeout,
 }) extends Cubit<OmnioVoiceState> {
   /// Runs from the voice tap; every metric is measured on it.
   final Stopwatch _clock = Stopwatch();
@@ -31,9 +39,17 @@ class OmnioVoiceCubit({
   Duration? _interactionCreated;
   Duration? _ready;
 
+  /// The running connection attempt; cancelling it abandons the setup.
+  OmnioConnectCancel? _attempt;
   OmnioSession? _session;
   StreamSubscription<OmnioServerMessage>? _messages;
+  StreamSubscription<LifecycleState>? _lifecycle;
+  Timer? _readyTimer;
   Timer? _stopTimer;
+
+  /// The previous session's release, which a new one waits for so the two
+  /// never hold the audio session at once.
+  Future<void> _releasing = Future<void>.value();
 
   /// The fatal error Omnio reported, which explains a connection that closes
   /// without `interaction_ended`.
@@ -49,6 +65,7 @@ class OmnioVoiceCubit({
   /// talks, just without the recent chat.
   Future<void> start() async {
     if (state is! OmnioVoiceIdle) return;
+    _lifecycle = _lifecycleSource.lifecycleStateStream.listen(_onLifecycle);
     await _connect();
   }
 
@@ -62,10 +79,14 @@ class OmnioVoiceCubit({
     _error = null;
     _captionOutput = null;
     _captionText = "";
+    await _releasing;
+    if (isClosed || state is! OmnioVoiceEnded) return;
     await _connect();
   }
 
   Future<void> _connect() async {
+    final attempt = OmnioConnectCancel();
+    _attempt = attempt;
     _clock
       ..reset()
       ..start();
@@ -75,32 +96,38 @@ class OmnioVoiceCubit({
     try {
       primer = await _repository.readPrimer(sessionId: _sessionId);
     } on Object catch (error, stackTrace) {
-      logw("Omnio voice: reading the chat primer failed; starting without it", error, stackTrace);
+      logw("Omnio voice: reading the chat primer failed (${_describe(error)}); starting without it", null, stackTrace);
       primer = const [];
     }
     _primerFetch = _clock.elapsed;
-    if (isClosed) return;
+    if (attempt.isCancelled) return;
 
     final OmnioInteractionResponse interaction;
     try {
       interaction = await _repository.createInteraction(primer: primer);
     } on Object catch (error, stackTrace) {
-      loge("Omnio voice: creating the interaction failed", error, stackTrace);
+      if (attempt.isCancelled) return;
+      loge("Omnio voice: creating the interaction failed (${_describe(error)})", null, stackTrace);
       _finish(endReason: const OmnioVoiceCreateFailed());
       return;
     }
     _interactionCreated = _clock.elapsed;
-    if (isClosed) return;
+    if (attempt.isCancelled) return;
 
     final OmnioSession session;
     try {
-      session = await _repository.connect(interaction: interaction);
+      session = await _repository.connect(interaction: interaction, cancel: attempt);
     } on Object catch (error, stackTrace) {
-      loge("Omnio voice: connecting to interaction ${interaction.interactionId} failed", error, stackTrace);
+      if (attempt.isCancelled) return;
+      loge(
+        "Omnio voice: connecting to interaction ${interaction.interactionId} failed (${_describe(error)})",
+        null,
+        stackTrace,
+      );
       _finish(endReason: const OmnioVoiceConnectFailed());
       return;
     }
-    if (isClosed) {
+    if (attempt.isCancelled) {
       unawaited(session.close());
       return;
     }
@@ -112,6 +139,20 @@ class OmnioVoiceCubit({
       },
       onDone: _onConnectionClosed,
     );
+    _readyTimer = Timer(_readyTimeout, () => _finish(endReason: const OmnioVoiceReadyTimeout()));
+  }
+
+  /// The microphone must not stay open unseen. A passing `inactive`, as under
+  /// the microphone permission prompt, keeps the call.
+  void _onLifecycle(LifecycleState lifecycle) {
+    switch (lifecycle) {
+      case LifecycleState.hidden || LifecycleState.paused || LifecycleState.detached:
+        if (state is! OmnioVoiceConnecting && state is! OmnioVoiceLive) return;
+        _session?.send(message: const OmnioClientMessage.stop());
+        _finish(endReason: const OmnioVoiceBackgrounded());
+      case LifecycleState.resumed || LifecycleState.inactive:
+        break;
+    }
   }
 
   /// Asks Omnio to end the interaction. The session ends on Omnio's
@@ -127,16 +168,20 @@ class OmnioVoiceCubit({
     switch (message) {
       case OmnioInteractionReady(:final interactionId):
         _ready = _clock.elapsed;
+        _readyTimer?.cancel();
+        _readyTimer = null;
         logi("Omnio voice: interaction $interactionId ready");
         emit(const OmnioVoiceLive(caption: null));
-      case OmnioInteractionEnded(:final reason, message: final detail):
-        logi("Omnio voice: interaction ended ($reason${detail == null ? "" : ": $detail"})");
+      // Omnio's free-text messages stay out of the logs: they can quote the
+      // conversation.
+      case OmnioInteractionEnded(:final reason):
+        logi("Omnio voice: interaction ended (${reason.name})");
         _finish(endReason: OmnioVoiceInteractionEnded(reason: reason));
-      case OmnioError(:final errorType, :final errorMessage):
-        loge("Omnio voice: Omnio reported $errorType: $errorMessage");
+      case OmnioError(:final errorType):
+        loge("Omnio voice: Omnio reported $errorType");
         _error = message;
-      case OmnioMessageRejected(:final reason, :final messageType, message: final detail):
-        logw("Omnio voice: Omnio rejected a $messageType message ($reason): $detail");
+      case OmnioMessageRejected(:final reason, :final messageType):
+        logw("Omnio voice: Omnio rejected a $messageType message ($reason)");
       case OmnioUserTextRejected(:final reason) || OmnioEventRejected(:final reason):
         logw("Omnio voice: Omnio rejected ${message.runtimeType} ($reason)");
       case OmnioStateRejected(:final reason, :final name):
@@ -198,7 +243,7 @@ class OmnioVoiceCubit({
   /// them.
   void _finish({required OmnioVoiceEndReason endReason}) {
     if (isClosed || state is OmnioVoiceEnded) return;
-    unawaited(_release());
+    _releasing = _release();
     final metrics = OmnioVoiceMetrics(
       primerFetch: _primerFetch,
       interactionCreated: _interactionCreated,
@@ -214,6 +259,10 @@ class OmnioVoiceCubit({
   }
 
   Future<void> _release() async {
+    _attempt?.cancel();
+    _attempt = null;
+    _readyTimer?.cancel();
+    _readyTimer = null;
     _stopTimer?.cancel();
     _stopTimer = null;
     final session = _session;
@@ -228,7 +277,16 @@ class OmnioVoiceCubit({
   @override
   Future<void> close() async {
     _session?.send(message: const OmnioClientMessage.stop());
+    await _lifecycle?.cancel();
     await _release();
     await super.close();
   }
 }
+
+/// A failure as its type and HTTP status only: the error's own text can carry
+/// a provider's response body.
+String _describe(Object error) => switch (error) {
+  NonSuccessCodeError(:final errorCode) => "HTTP $errorCode",
+  OmnioOfferRefused(:final statusCode) => "offer refused with HTTP $statusCode",
+  _ => "${error.runtimeType}",
+};

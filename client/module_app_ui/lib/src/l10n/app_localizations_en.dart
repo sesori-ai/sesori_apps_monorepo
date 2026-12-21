@@ -6603,6 +6603,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get omnioVoiceConnectionLost => 'The connection to Omnio dropped.';
 
   @override
+  String get omnioVoiceEndedBackgrounded => 'The call ended when Sesori left the screen.';
+
+  @override
+  String get omnioVoiceReadyTimeout => 'Omnio didn\'t get ready in time.';
+
+  @override
   String get omnioVoiceMetricPrimer => 'Chat read';
 
   @override

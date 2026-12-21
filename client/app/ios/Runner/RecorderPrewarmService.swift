@@ -9,6 +9,9 @@ final class RecorderPrewarmService {
     qos: .userInitiated
   )
   private let channel: FlutterMethodChannel
+  /// The session before an Omnio voice call switched it to voice chat. Only
+  /// touched on [queue].
+  private var savedSession: AudioSessionSnapshot?
 
   init(channel: FlutterMethodChannel) {
     self.channel = channel
@@ -22,7 +25,25 @@ final class RecorderPrewarmService {
   }
 
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "prewarm" else {
+    switch call.method {
+    case "prewarm":
+      break
+    case "saveAudioSession":
+      queue.async {
+        self.savedSession = AudioSessionSnapshot(session: AVAudioSession.sharedInstance())
+        DispatchQueue.main.async { result(nil) }
+      }
+      return
+    case "restoreAudioSession":
+      queue.async {
+        if let snapshot = self.savedSession {
+          self.savedSession = nil
+          self.restoreAudioSession(session: AVAudioSession.sharedInstance(), snapshot: snapshot)
+        }
+        DispatchQueue.main.async { result(nil) }
+      }
+      return
+    default:
       result(FlutterMethodNotImplemented)
       return
     }

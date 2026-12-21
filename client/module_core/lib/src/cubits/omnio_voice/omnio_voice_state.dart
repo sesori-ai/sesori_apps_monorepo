@@ -54,3 +54,10 @@ final class const OmnioVoiceStopUnconfirmed() extends OmnioVoiceEndReason;
 
 /// The connection closed without Omnio saying why.
 final class const OmnioVoiceConnectionLost() extends OmnioVoiceEndReason;
+
+/// The app left the screen, so the call ended rather than keep the
+/// microphone open unseen.
+final class const OmnioVoiceBackgrounded() extends OmnioVoiceEndReason;
+
+/// The connection opened but Omnio never sent `interaction_ready`.
+final class const OmnioVoiceReadyTimeout() extends OmnioVoiceEndReason;
