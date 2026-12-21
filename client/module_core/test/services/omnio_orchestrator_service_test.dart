@@ -38,6 +38,22 @@ MessageWithParts _assistant(
   parts: [MessagePart.text(id: "$id-0", sessionID: "orchestrator", messageID: id, text: text)],
 );
 
+MessageWithParts _error(String id) => MessageWithParts(
+  info: Message.error(
+    id: id,
+    sessionID: "orchestrator",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    errorName: "ProviderError",
+    errorMessage: "failed",
+    time: null,
+  ),
+  parts: const [],
+);
+
+const SesoriSessionEvent _busy = SesoriSessionStatus(sessionID: "orchestrator", status: SessionStatus.busy(since: 1));
+
 const SesoriSessionEvent _idle = SesoriSessionStatus(sessionID: "orchestrator", status: SessionStatus.idle());
 
 void main() {
@@ -229,5 +245,98 @@ void main() {
 
     expect(await service.ask(sessionId: "orchestrator", message: "Hi", cancel: cancel), isNull);
     expect(sentPromptId, isNull);
+  });
+
+  group("a finished turn", () {
+    Future<String?> askUntil({
+      required List<MessageWithParts> Function(String promptId) turn,
+      required bool busyFirst,
+    }) async {
+      final reply = service.ask(sessionId: "orchestrator", message: "Run the tests", cancel: OmnioConnectCancel());
+      await pumpEventQueue();
+      final promptId = sentPromptId;
+      if (promptId == null) fail("not sent");
+      transcript = turn(promptId);
+      if (busyFirst) events.add(_busy);
+      events.add(_idle);
+      return reply.timeout(const Duration(seconds: 1));
+    }
+
+    test("that failed relays nothing, even after partial text", () async {
+      expect(
+        await askUntil(
+          turn: (promptId) => [
+            _user("u-1", promptId: promptId, text: "Run the tests"),
+            _assistant("a-1", text: "PARTIAL", completed: false),
+            _error("e-1"),
+          ],
+          busyFirst: false,
+        ),
+        isNull,
+      );
+    });
+
+    test("whose last agent row has no text relays nothing, not an earlier fragment", () async {
+      expect(
+        await askUntil(
+          turn: (promptId) => [
+            _user("u-1", promptId: promptId, text: "Run the tests"),
+            _assistant("a-1", text: "PARTIAL", completed: false),
+            _assistant("a-2", text: "", completed: true),
+          ],
+          busyFirst: false,
+        ),
+        isNull,
+      );
+    });
+
+    test("from a harness without completion times counts once the chat went busy and then idle", () async {
+      expect(
+        await askUntil(
+          turn: (promptId) => [
+            _user("u-1", promptId: promptId, text: "Run the tests"),
+            _assistant("a-1", text: "All 12 pass.", completed: false),
+          ],
+          busyFirst: true,
+        ),
+        "All 12 pass.",
+      );
+    });
+  });
+
+  test("cancelling while the send is held returns at once and never reads the chat", () async {
+    final held = Completer<ApiResponse<void>>();
+    when(
+      () => sessions.sendMessage(
+        sessionId: "orchestrator",
+        promptId: any(named: "promptId"),
+        text: any(named: "text"),
+        attachments: any(named: "attachments"),
+        agent: any(named: "agent"),
+        model: any(named: "model"),
+        variant: any(named: "variant"),
+        fastMode: any(named: "fastMode"),
+        command: any(named: "command"),
+        commandSource: any(named: "commandSource"),
+      ),
+    ).thenAnswer((_) => held.future);
+    final cancel = OmnioConnectCancel();
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi", cancel: cancel);
+    await pumpEventQueue();
+
+    cancel.cancel();
+    expect(await reply.timeout(const Duration(seconds: 1)), isNull);
+    events.add(_idle);
+    held.complete(ApiResponse<void>.success(null));
+    await pumpEventQueue();
+
+    verifyNever(
+      () => sessions.getMessages(
+        sessionId: "orchestrator",
+        limit: any(named: "limit"),
+        before: null,
+        storedOnly: any(named: "storedOnly"),
+      ),
+    );
   });
 }

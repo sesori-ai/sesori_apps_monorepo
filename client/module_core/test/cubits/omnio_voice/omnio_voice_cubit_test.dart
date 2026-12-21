@@ -787,7 +787,7 @@ void main() {
       });
     });
 
-    test("a turn with no reply relays nothing; a message that can't be sent says so", () async {
+    test("a turn with no answer says so; a message that can't be sent says so", () async {
       when(
         () => orchestrator.ask(
           sessionId: "orchestrator",
@@ -798,7 +798,11 @@ void main() {
       await startLive();
       connection.receive(ask);
       await pumpEventQueue();
-      expect(connection.sent, hasLength(1));
+      expect(connection.sent.last, {
+        "type": "event",
+        "source": "system",
+        "content": "The Orchestrator finished without an answer.",
+      });
 
       when(
         () => orchestrator.ask(
@@ -856,6 +860,49 @@ void main() {
         expect(cancel.isCancelled, isTrue);
       });
     }
+
+    test("a call that arrives after Stop sends nothing to the Orchestrator", () async {
+      final cubit = await startLive();
+      cubit.stop();
+
+      connection.receive(ask);
+      await pumpEventQueue();
+
+      verifyNever(
+        () => orchestrator.ask(
+          sessionId: any(named: "sessionId"),
+          message: any(named: "message"),
+          cancel: any(named: "cancel"),
+        ),
+      );
+      expect(connection.sent.last, {"type": "tool_result", "call_id": "c-1", "error": "The conversation is ending."});
+    });
+
+    test("closing the sheet sends nothing after stop", () async {
+      final summary = Completer<VoiceSummaryResponse>();
+      final reply = Completer<String?>();
+      when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer((_) => summary.future);
+      when(
+        () => orchestrator.ask(
+          sessionId: "orchestrator",
+          message: "Run the tests",
+          cancel: any(named: "cancel"),
+        ),
+      ).thenAnswer((_) => reply.future);
+      final cubit = await startLive();
+      connection.receive(ask);
+      await pumpEventQueue();
+      connection.sent.clear();
+
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      reply.complete("Done.");
+      await cubit.close();
+      await pumpEventQueue();
+
+      expect(connection.sent, [
+        {"type": "stop"},
+      ]);
+    });
 
     test("a reply that comes after the session ended is dropped", () async {
       final reply = Completer<String?>();
@@ -950,5 +997,36 @@ void main() {
 
     expect(connection.sent.where((message) => message["type"] == "event"), hasLength(1));
     expect(sink.text, isNot(contains(_marker)));
+  });
+
+  test("talking again leaves the last call's summary deadline behind", () async {
+    when(
+      () => summaries.summarize(sessionId: "orchestrator"),
+    ).thenAnswer((_) => Completer<VoiceSummaryResponse>().future);
+    final cubit = build(summaryToolTimeout: const Duration(milliseconds: 30));
+    await cubit.start();
+    connection
+      ..receive('{"type":"interaction_ready","interaction_id":"i-1"}')
+      ..receive('{"type":"tool_call","call_id":"c-1","name":"get_conversation_summary","arguments":"{}"}');
+    await pumpEventQueue();
+    cubit.stop();
+    connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+    await pumpEventQueue();
+
+    connection = _FakeOmnioConnection();
+    await cubit.retry();
+    connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    cubit.stop();
+    connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      isA<OmnioVoiceEnded>()
+          .having((state) => state.metrics.summaryToolCalls, "summaryToolCalls", 0)
+          .having((state) => state.metrics.summaryToolTimeouts, "summaryToolTimeouts", 0),
+    );
+    expect(connection.sent.where((message) => message["type"] == "tool_result"), isEmpty);
   });
 }
