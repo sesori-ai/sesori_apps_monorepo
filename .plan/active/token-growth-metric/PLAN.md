@@ -178,16 +178,19 @@ without a bridge release.
     - A turn-local baseline (`total − last` of the turn's first update) is wrong. On the pinned 0.178.0, a 429 with
       rate-limit headers repeated the previous turn's `total` and `last` under a newly started turn that then failed,
       which would charge the previous turn again.
-    - Keep one baseline per thread for the whole bridge run, across turns. The first update the bridge sees for a
-      thread (after start, resume or a bridge restart) only seeds the baseline and is never charged, because it may be
-      a restored snapshot.
+    - Keep one baseline per thread for the whole bridge run, across turns.
+      - **New thread** (this bridge run started it with `thread/start`, so it has no history): the baseline is a
+        known zero, and the first update counts in full. Seeding from it would undercount the first model call of
+        every new thread.
+      - **Resumed thread** (`thread/resume`), or a thread first seen after a bridge restart: the first update only
+        seeds the baseline and is never charged, because it may be a restored snapshot.
     - Accept updates only for a turn whose `turn/started` this bridge run saw, keyed by `(threadId, turnId)`. Keep
       the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing, and `last`
       increments are never summed.
     - On that turn's `turn/completed`, whatever its status, emit the turn's highest `total` minus the thread baseline,
       per field, clamped at 0, then advance the baseline to that total. A repeated snapshot therefore counts zero.
-    - A thread whose first seen update arrives inside a running turn counts nothing for that turn, only seeding the
-      baseline. That's a safe undercount on a rare turn.
+    - A resumed or restart-found thread whose first update arrives inside a running turn counts nothing for that
+      turn; it only seeds the baseline. That's a safe undercount on a rare turn.
     - Normalize: input = input − cached input − cache-write input, cache read = cached input, cache write =
       cache-write input, output = output (reasoning is already in it). Use the fields, never `totalTokens`, which
       Codex can set to the context window.
@@ -414,6 +417,7 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
       reports 80, once.
     - The reviewer's case: a turn ends at 100/10; the next turn fails after a 429 that repeats 100/10 and counts 0;
       the turn after reports 300/30 and counts 200/20.
+    - A new thread (`thread/start`) whose first turn reports 30/3, then 80/8, counts 80/8.
     - A resumed thread whose first update carries its whole history only seeds the baseline and counts nothing.
     - A restart in mid-turn counts nothing for that turn.
   - **Claude Code.**
@@ -487,7 +491,7 @@ A Codex review relayed by the user then corrected the accounting: Codex's `total
 the growth from a per-turn baseline, never counts history, and has duplicate, resume and retry tests.
 
 Reproductions by the reviewer then showed that a Codex 429 repeats the previous turn's snapshot, so Codex keeps a
-per-thread baseline. They also showed that a new Claude session has a known zero baseline, so its first turn counts
+per-thread baseline (zero for a thread this run started, seeded without charge after resume or restart). They also showed that a new Claude session has a known zero baseline, so its first turn counts
 `modelUsage` in full; only `--resume` falls back to `result.usage`. The OpenCode v2 event names are now
 `session.step.*`.
 
