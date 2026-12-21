@@ -15,6 +15,9 @@ class _FakeOmnioConnection() implements OmnioConnection {
   final List<Map<String, dynamic>> sent = [];
   bool closed = false;
 
+  /// Holds [close] open until completed.
+  Completer<void>? closeGate;
+
   @override
   Stream<String> get messages => incoming.stream;
 
@@ -22,7 +25,10 @@ class _FakeOmnioConnection() implements OmnioConnection {
   void send({required String message}) => sent.add(jsonCastMap(jsonDecode(message)));
 
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    await closeGate?.future;
+    closed = true;
+  }
 
   void receive(String text) => incoming.add(text);
 }
@@ -119,6 +125,7 @@ void main() {
   OmnioVoiceCubit build({
     Duration stopTimeout = const Duration(seconds: 3),
     Duration readyTimeout = const Duration(seconds: 15),
+    Duration inactiveGrace = const Duration(seconds: 30),
   }) {
     final cubit = OmnioVoiceCubit(
       repository: repository,
@@ -126,6 +133,7 @@ void main() {
       sessionId: "orchestrator",
       stopTimeout: stopTimeout,
       readyTimeout: readyTimeout,
+      inactiveGrace: inactiveGrace,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -556,5 +564,46 @@ void main() {
       expect(reported.single.toString(), isNot(contains(_marker)));
       expect(sink.text, isNot(contains(_marker)));
     });
+  });
+
+  test("a brief inactive keeps the call; a long one ends it", () async {
+    final cubit = build(inactiveGrace: const Duration(milliseconds: 20));
+    await cubit.start();
+    connection.receive('{"type":"interaction_ready","interaction_id":"i-1"}');
+    lifecycle.states.add(LifecycleState.inactive);
+    await pumpEventQueue();
+    lifecycle.states.add(LifecycleState.resumed);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(cubit.state, isA<OmnioVoiceLive>());
+
+    lifecycle.states.add(LifecycleState.inactive);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(
+      cubit.state,
+      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceBackgrounded>()),
+    );
+    expect(connection.closed, isTrue);
+  });
+
+  test("talk again does not start while the app is in the background", () async {
+    final cubit = await startLive();
+    final closing = Completer<void>();
+    connection.closeGate = closing;
+    connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+    await pumpEventQueue();
+
+    final retry = cubit.retry();
+    lifecycle.states
+      ..add(LifecycleState.hidden)
+      ..add(LifecycleState.paused);
+    await pumpEventQueue();
+    closing.complete();
+    await retry;
+    lifecycle.states.add(LifecycleState.resumed);
+    await pumpEventQueue();
+
+    expect(cubit.state, isA<OmnioVoiceEnded>());
+    verify(() => repository.createInteraction(primer: any(named: "primer"))).called(1);
   });
 }

@@ -188,4 +188,26 @@ void main() {
     verifyNever(() => peer.addTrack(any(), any()));
     verifyAllReleased();
   });
+
+  test("cancelling while the offer is read never posts it", () async {
+    final pendingOffer = Completer<RTCSessionDescription?>();
+    when(peer.getLocalDescription).thenAnswer((_) => pendingOffer.future);
+    final cancel = OmnioConnectCancel();
+    final attempt = connect(cancel: cancel);
+    await pumpEventQueue();
+
+    cancel.cancel();
+
+    await expectLater(attempt.timeout(const Duration(seconds: 1)), throwsA(isA<OmnioConnectCancelled>()));
+    verify(track.stop).called(1);
+    pendingOffer.complete(RTCSessionDescription("v=0 offer", "offer"));
+    await pumpEventQueue();
+    verifyNever(
+      () => httpClient.post(
+        any(),
+        headers: any(named: "headers"),
+        body: any(named: "body"),
+      ),
+    );
+  });
 }
