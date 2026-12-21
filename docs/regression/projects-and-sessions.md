@@ -123,12 +123,12 @@ project, folder, session-list and import routes so v1.16 apps keep working (comp
   records, with persisted and live sub-agents as children. A root outside the launch directory resolves after a
   restart even when `session/list` omits `cwd`, and a bare fallback never overwrites existing attribution. It never
   reads credentials or configuration and never resumes a session to catalog it.
-- ACP enumeration: OMP, DeepSeek, Hermes, Muse and Cursor enumerate with one unfiltered `session/list`, following
-  `nextCursor`, because their `session/list {cwd}` scans cannot add a session it lacks (Hermes filters `cwd` inside
-  the same capped 1,000-row window). Grok (caps rows across all directories before any per-directory cap),
-  Antigravity and Copilot (unverified) also scan each bridge-known directory with `session/list {cwd}`, and so does
-  any harness whose unfiltered form is refused or stops before its last page, or that lists a session without a
-  `cwd`.
+- ACP enumeration: OMP, DeepSeek, Hermes, Muse, Cursor, Copilot and Antigravity enumerate with one unfiltered
+  `session/list`, following `nextCursor`, because their `session/list {cwd}` scans cannot add a session it lacks
+  (Hermes filters `cwd` inside the same capped 1,000-row window; Copilot pages 50 rows per cursor with no overall cap;
+  Antigravity ignores `cwd` and returns everything in one reply). Grok (caps rows across all directories before any
+  per-directory cap) also scans each bridge-known directory with `session/list {cwd}`, and so does any harness whose
+  unfiltered form is refused or stops before its last page, or that lists a session without a `cwd`.
 
 ### "No project"
 

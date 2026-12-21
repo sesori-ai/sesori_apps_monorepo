@@ -287,6 +287,44 @@ void main() {
       );
     });
 
+    test("lists every directory with the unfiltered pages alone", () async {
+      final connecting = plugin.ensureConnected();
+      await completeHandshake(process: fake);
+      expect(await connecting, isTrue);
+
+      final listing = plugin.listAllSessions(knownDirectories: const {"/work/a", "/work/b"});
+      final firstPage = await waitForFrame(process: fake, method: "session/list");
+      expect(firstPage["params"], isEmpty);
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": firstPage["id"],
+        "result": {
+          "sessions": [
+            {"sessionId": "a", "cwd": "/work/a"},
+          ],
+          "nextCursor": "page-2",
+        },
+      });
+      final secondPage = await waitForFrame(process: fake, method: "session/list");
+      expect(secondPage["params"], {"cursor": "page-2"});
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": secondPage["id"],
+        "result": {
+          "sessions": [
+            {"sessionId": "b", "cwd": "/work/b"},
+          ],
+        },
+      });
+
+      expect((await listing).map((session) => session.id), ["a", "b"]);
+      expect(
+        fake.written.where((frame) => frame["method"] == "session/list"),
+        hasLength(2),
+        reason: "Copilot's unfiltered pages cover every directory",
+      );
+    });
+
     group("ask_user form elicitation", () {
       // Request shapes Copilot 1.0.115 sent live, with fixture ids.
       Future<PluginPendingQuestion> ask({required Map<String, dynamic> properties}) async {
