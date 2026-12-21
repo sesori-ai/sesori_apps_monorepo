@@ -8,6 +8,7 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/voice/omnio_primer.dart";
 import "../foundation/identity/prompt_id.dart";
 import "../logging/logging.dart";
+import "../platform/omnio_transport.dart";
 import "../repositories/session_repository.dart";
 
 /// How long an `ask_orchestrator` call waits for the chat to settle between
@@ -28,8 +29,15 @@ class OmnioOrchestratorService({
   /// Sends [message] to the chat [sessionId]. Completes with the last
   /// Orchestrator text after it once its turn settles, or null when the turn
   /// ends without text or nothing settles within [_replyTimeout]. Throws the
-  /// [ApiError] when the bridge doesn't take the message.
-  Future<String?> ask({required String sessionId, required String message}) async {
+  /// [ApiError] when the bridge doesn't take the message. Once [cancel]
+  /// fires, as when the voice session ends, it stops listening and completes
+  /// with null.
+  Future<String?> ask({
+    required String sessionId,
+    required String message,
+    required OmnioConnectCancel cancel,
+  }) async {
+    if (cancel.isCancelled) return null;
     final promptId = generatePromptId();
     // Listening before the send, so a quick turn's idle is not missed.
     // Each event says whether it is this prompt settling.
@@ -58,15 +66,10 @@ class OmnioOrchestratorService({
         commandSource: null,
       );
       if (sent case ErrorResponse(:final error)) throw error;
-
-      await for (final promptSettled in settled.stream.timeout(_replyTimeout)) {
-        switch (await _readReply(sessionId: sessionId, promptId: promptId, promptSettled: promptSettled)) {
-          case _ReplyPending():
-            continue;
-          case _ReplySettled(:final text):
-            return text;
-        }
-      }
+      return await cancel.race(
+        future: _awaitReply(sessionId: sessionId, promptId: promptId, settled: settled.stream),
+      );
+    } on OmnioConnectCancelled {
       return null;
     } on TimeoutException {
       logw("Omnio voice: no Orchestrator reply within ${_replyTimeout.inMinutes} min");
@@ -77,6 +80,22 @@ class OmnioOrchestratorService({
       // single-subscription stream's close waits forever.
       unawaited(settled.close());
     }
+  }
+
+  Future<String?> _awaitReply({
+    required String sessionId,
+    required String promptId,
+    required Stream<bool> settled,
+  }) async {
+    await for (final promptSettled in settled.timeout(_replyTimeout)) {
+      switch (await _readReply(sessionId: sessionId, promptId: promptId, promptSettled: promptSettled)) {
+        case _ReplyPending():
+          continue;
+        case _ReplySettled(:final text):
+          return text;
+      }
+    }
+    return null;
   }
 
   /// The reply once the turn for [promptId] has finished. An idle can come

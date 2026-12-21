@@ -307,13 +307,15 @@ class OmnioVoiceCubit({
     _session?.send(
       message: OmnioClientMessage.toolResult(callId: callId, result: _askSent),
     );
-    unawaited(_relayReply(attempt: _attempt, message: parsed.message));
+    // The session's attempt token: ending the session cancels the ask's wait.
+    final attempt = _attempt;
+    if (attempt != null) unawaited(_relayReply(attempt: attempt, message: parsed.message));
   }
 
-  Future<void> _relayReply({required OmnioConnectCancel? attempt, required String message}) async {
+  Future<void> _relayReply({required OmnioConnectCancel attempt, required String message}) async {
     String content;
     try {
-      final reply = await _orchestratorService.ask(sessionId: _sessionId, message: message);
+      final reply = await _orchestratorService.ask(sessionId: _sessionId, message: message, cancel: attempt);
       if (reply == null) {
         logi("Omnio voice: the Orchestrator turn ended without a text reply");
         return;
@@ -323,7 +325,7 @@ class OmnioVoiceCubit({
       logw("Omnio voice: sending to the Orchestrator failed (${_describe(error)})", _loggable(error), stackTrace);
       content = _askFailed;
     }
-    if (attempt == null || attempt != _attempt || state is! OmnioVoiceLive || _stopTimer != null) return;
+    if (attempt != _attempt || state is! OmnioVoiceLive || _stopTimer != null) return;
     _session?.send(
       message: OmnioClientMessage.event(source: OmnioEventSource.system, content: content),
     );

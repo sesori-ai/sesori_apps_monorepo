@@ -44,9 +44,8 @@
 - Logs carry only types, codes and HTTP statuses: summary, prompt and reply text never reach them.
 - A turn counts as finished only when its last Orchestrator (agent-sent) message is complete or it failed, so an
   earlier turn's idle never relays a half-written or missing reply; Sesori's and the harness's automation messages are
-  never relayed. Left for the per-conversation tool service (see PLAN later phases): an `ask_orchestrator` still
-  waiting when the voice session ends keeps listening until its turn settles or 10 minutes pass; only its relay is
-  dropped.
+  never relayed. Ending the voice session (stop, error, background or closing the sheet) cancels a pending
+  `ask_orchestrator`: its chat listener and timeout stop at once, and a turn settling later does nothing.
 
 ## Verification results
 
