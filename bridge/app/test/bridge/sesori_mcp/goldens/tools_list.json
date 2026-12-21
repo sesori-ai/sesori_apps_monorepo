@@ -1114,7 +1114,7 @@
           },
           "label": {
             "type": "string",
-            "description": "A short tag the user sees beside the name, in up to 40 characters."
+            "description": "A short tag the user sees beside the name, in up to 40 characters. Say what the agent does, never its model or harness: the app already shows those, and they can change."
           },
           "account": {
             "type": "string",
@@ -1159,7 +1159,7 @@
           },
           "label": {
             "type": "string",
-            "description": "Its new short tag beside the name, in up to 40 characters."
+            "description": "Its new short tag beside the name, in up to 40 characters. Say what the agent does, never its model or harness: the app already shows those, and they can change."
           }
         },
         "required": [
@@ -1384,7 +1384,7 @@
           },
           "label": {
             "type": "string",
-            "description": "A short tag the user sees beside the name, in up to 40 characters."
+            "description": "A short tag the user sees beside the name, in up to 40 characters. Say what the agent does, never its model or harness: the app already shows those, and they can change."
           }
         },
         "required": [

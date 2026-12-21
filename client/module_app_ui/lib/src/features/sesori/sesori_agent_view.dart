@@ -265,8 +265,8 @@ class _AgentPageState() extends State<_AgentPage> {
                   icon: TablerRegular.cpu,
                   label: sesoriAiText(
                     loc: loc,
-                    pluginId: page.ai?.pluginId ?? page.agent.pluginId,
-                    model: page.ai?.model,
+                    pluginId: page.agent.pluginId,
+                    ai: page.ai,
                     account: page.account,
                   ),
                   showLabel: true,

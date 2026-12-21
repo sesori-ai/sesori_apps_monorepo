@@ -151,7 +151,7 @@ class AgentDetailLoaded implements AgentDetailState {
  final  String projectId;
 /// What it runs on, as [SesoriAiWriteService] holds it; null until that
 /// is read.
- final  SesoriAiCurrent? ai;
+ final  SesoriAiShown? ai;
 /// The added account of [ai] as the harness snapshots list it; null on
 /// the computer's own login and until they list it.
  final  HarnessAccountSummary? account;
@@ -283,7 +283,7 @@ abstract mixin class $AgentDetailLoadedCopyWith<$Res> implements $AgentDetailSta
   factory $AgentDetailLoadedCopyWith(AgentDetailLoaded value, $Res Function(AgentDetailLoaded) _then) = _$AgentDetailLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, String projectId, SesoriAiCurrent? ai, HarnessAccountSummary? account, bool canSetModel, Map<String, List<HarnessAccountSummary>> accounts, List<SesoriEligibleHarness> harnesses, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills, List<SesoriAgentWorktree> worktrees
+ SesoriAgentSummary agent, String projectId, SesoriAiShown? ai, HarnessAccountSummary? account, bool canSetModel, Map<String, List<HarnessAccountSummary>> accounts, List<SesoriEligibleHarness> harnesses, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills, List<SesoriAgentWorktree> worktrees
 });
 
 
@@ -305,7 +305,7 @@ class _$AgentDetailLoadedCopyWithImpl<$Res>
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,ai: freezed == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
-as SesoriAiCurrent?,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as SesoriAiShown?,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as HarnessAccountSummary?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
 as bool,accounts: null == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable
 as Map<String, List<HarnessAccountSummary>>,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable

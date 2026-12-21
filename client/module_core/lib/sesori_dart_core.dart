@@ -476,4 +476,5 @@ export "src/services/sse_event_tracker.dart";
 export "src/services/voice_transcription_service.dart";
 export "src/utils/command_filter/command_picker_entry_builder.dart";
 export "src/utils/model_filter/default_model_selector.dart";
+export "src/utils/model_filter/model_catalog_names.dart";
 export "src/utils/model_filter/model_picker_section_builder.dart";

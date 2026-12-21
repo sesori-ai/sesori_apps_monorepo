@@ -34,20 +34,27 @@ import "sesori_agent_account_sheet.dart";
 import "sesori_first_run_view.dart";
 
 /// What an agent or Sesori runs on, as the control opening its AI sheet reads
-/// it: `Codex · gpt-6.3-astra · High · Work`, its harness, model and effort
+/// it: `Codex · GPT-6.3 Astra · High · Work`, its harness, model and effort
 /// (the harness's default while its session has none stored), and its added
-/// account when it runs on one.
+/// account when it runs on one. While [ai] or its model's name is still being
+/// read, the model and effort are left out, so they show once, as they stay.
 String sesoriAiText({
   required AppLocalizations loc,
   required String pluginId,
-  required AgentModel? model,
+  required SesoriAiShown? ai,
   required HarnessAccountSummary? account,
 }) {
-  final variant = model?.variant;
   return [
-    PregoBrandLogo.displayNameFor(pluginId),
-    model?.modelID ?? loc.sesoriAgentModelDefault,
-    if (variant != null) effortLevelWord(level: variant),
+    PregoBrandLogo.displayNameFor(ai?.current.pluginId ?? pluginId),
+    if (ai != null)
+      ...switch ((ai.current.model, ai.modelName)) {
+        (null, _) => [loc.sesoriAgentModelDefault],
+        (_?, null) => const <String>[],
+        (AgentModel(:final variant), final name?) => [
+          name,
+          if (variant != null) effortLevelWord(level: variant),
+        ],
+      },
     if (account != null) account.label,
   ].join(" · ");
 }

@@ -28,7 +28,7 @@ sealed class AgentDetailState with _$AgentDetailState {
 
     /// What it runs on, as [SesoriAiWriteService] holds it; null until that
     /// is read.
-    required SesoriAiCurrent? ai,
+    required SesoriAiShown? ai,
 
     /// The added account of [ai] as the harness snapshots list it; null on
     /// the computer's own login and until they list it.

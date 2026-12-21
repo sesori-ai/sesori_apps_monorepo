@@ -268,6 +268,7 @@ class SesoriAgentsService({
         return (
           sessionId: session.id,
           sessionNumber: chat.sessionNumber,
+          projectId: session.projectID,
           pluginId: session.pluginId,
           model: session.promptDefaults?.model,
           accountId: session.accountId,

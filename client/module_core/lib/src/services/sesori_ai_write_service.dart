@@ -10,6 +10,7 @@ import "../capabilities/server_connection/models/sse_event.dart";
 import "../logging/logging.dart";
 import "../repositories/models/agent_account_switch.dart";
 import "../repositories/models/agent_harness_switch.dart";
+import "../utils/model_filter/model_catalog_names.dart";
 import "models/sesori_agent_loads.dart";
 import "sesori_agents_service.dart";
 
@@ -73,6 +74,7 @@ class SesoriAiWriteService({
     target,
     () => SesoriAiWrites(
       read: ({required known}) => _agentsService.loadAi(agentId: target, known: known),
+      loadModels: _agentsService.loadModels,
       setModel: ({required model}) async {
         switch (await _agentsService.setModel(agentId: target, model: model)) {
           case SuccessResponse():
@@ -110,7 +112,10 @@ typedef SesoriHarnessSwitch = Future<AgentHarnessSwitch> Function({
 /// What the AI sheet shows: what the computer runs on, with the picks still
 /// waiting on its harness over it. [accountPending]: an account pick waits or
 /// is being written. [moving]: a move to another harness waits or runs.
-typedef SesoriAiShown = ({SesoriAiCurrent current, bool accountPending, bool moving});
+/// [modelName]: what the harness's catalog calls the model, or the model's id
+/// when the catalog does not list it; null without a model, and until the
+/// catalog is read.
+typedef SesoriAiShown = ({SesoriAiCurrent current, String? modelName, bool accountPending, bool moving});
 
 /// One write waiting in [SesoriAiWrites], made for the harness [pluginId] in
 /// the chat [sessionId].
@@ -179,6 +184,10 @@ final class _MoveOp({
 class SesoriAiWrites({
   /// Reads the newer of chat `known` and the one the bridge names now.
   required final Future<SesoriAiRead?> Function({required SesoriChat? known}) _read,
+
+  /// Reads the catalog that names the models, or null when it cannot load.
+  required final Future<List<ProviderInfo>?> Function({required String projectId, required String pluginId})
+  _loadModels,
   required final Future<bool> Function({required AgentModel model}) _setModel,
   required final Future<AgentAccountSwitchOutcome> Function({required String? accountId}) _setAccount,
   required final SesoriHarnessSwitch _move,
@@ -192,6 +201,17 @@ class SesoriAiWrites({
 
   /// [_sessionId]'s session number; 0 until one is reported or read.
   int _sessionNumber = 0;
+
+  /// The project the agent's chats belong to, which a move keeps; null until
+  /// one is read.
+  String? _projectId;
+
+  /// Each harness's catalog as last read, by plugin id; empty when it could
+  /// not load.
+  final Map<String, List<ProviderInfo>> _catalogs = {};
+
+  /// The harnesses whose catalog is being read.
+  final Set<String> _catalogReads = {};
 
   /// Bumped by every pick and every change, so a read begun before one reads
   /// again rather than land over it.
@@ -247,6 +267,7 @@ class SesoriAiWrites({
       _readLanded = begun;
       _sessionId = read.sessionId;
       _sessionNumber = read.sessionNumber;
+      _projectId = read.projectId;
       _stored = (pluginId: read.pluginId, model: read.model, accountId: read.accountId);
       _changed();
       return;
@@ -302,19 +323,45 @@ class SesoriAiWrites({
     bool own(_Op op) => op.pluginId == stored.pluginId;
     final model = _ops.whereType<_ModelOp>().where(own).lastOrNull;
     final account = _ops.whereType<_AccountOp>().where(own).lastOrNull;
+    final shownModel = model?.model ?? stored.model;
     return (
       current: (
         pluginId: stored.pluginId,
-        model: model?.model ?? stored.model,
+        model: shownModel,
         accountId: account == null ? stored.accountId : account.accountId,
       ),
+      modelName: switch ((shownModel, _catalogs[stored.pluginId])) {
+        (final shownModel?, final catalog?) => catalog.nameOf(model: shownModel) ?? shownModel.modelID,
+        _ => null,
+      },
       accountPending: account != null,
       moving: _ops.any((op) => op is _MoveOp),
     );
   }
 
   void _changed() {
-    if (_stored case final stored?) _shownChanges.add(_shownOver(stored: stored));
+    if (shown case final shown?) {
+      _shownChanges.add(shown);
+      unawaited(_nameModel(current: shown.current));
+    }
+  }
+
+  /// Reads the catalog of [current]'s harness, unless the one held already
+  /// names its model.
+  Future<void> _nameModel({required SesoriAiCurrent current}) async {
+    final (:pluginId, :model, accountId: _) = current;
+    final projectId = _projectId;
+    if (projectId == null || model == null) return;
+    if (_catalogs[pluginId]?.nameOf(model: model) != null || !_catalogReads.add(pluginId)) return;
+    List<ProviderInfo>? catalog;
+    try {
+      catalog = await _loadModels(projectId: projectId, pluginId: pluginId);
+    } on Object catch (error, stackTrace) {
+      logw("Could not read what harness $pluginId calls its models", error, stackTrace);
+    }
+    _catalogReads.remove(pluginId);
+    _catalogs[pluginId] = catalog ?? _catalogs[pluginId] ?? const [];
+    if (shown case final shown?) _shownChanges.add(shown);
   }
 
   /// Queues [op], dropping the ones of its field on its harness still waiting

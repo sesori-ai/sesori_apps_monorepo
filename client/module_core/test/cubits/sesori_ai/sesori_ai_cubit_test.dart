@@ -6,7 +6,11 @@ import "package:test/test.dart";
 
 import "../agents/sesori_agents_fixtures.dart" show agentSummary;
 
-ProviderInfo _provider({required String id, required List<String> modelIDs}) => ProviderInfo(
+ProviderInfo _provider({
+  required String id,
+  required List<String> modelIDs,
+  String Function(String modelID)? nameOf,
+}) => ProviderInfo(
   id: id,
   name: id,
   defaultModelID: modelIDs.first,
@@ -15,7 +19,7 @@ ProviderInfo _provider({required String id, required List<String> modelIDs}) => 
       modelID: ProviderModel(
         id: modelID,
         providerID: id,
-        name: modelID,
+        name: nameOf?.call(modelID) ?? modelID,
         variants: const ["low", "high"],
         defaultVariant: "low",
         family: null,
@@ -80,8 +84,15 @@ class _Fixture() {
   /// builds, as the service shares it across sheets. It reads what the
   /// computer runs on.
   late final SesoriAiWrites writes = SesoriAiWrites(
-    read: ({required known}) async =>
-        (sessionId: "seo-session", sessionNumber: 1, pluginId: storedPlugin, model: stored, accountId: storedAccount),
+    loadModels: ({required projectId, required pluginId}) async => const [],
+    read: ({required known}) async => (
+      sessionId: "seo-session",
+      sessionNumber: 1,
+      projectId: "project-1",
+      pluginId: storedPlugin,
+      model: stored,
+      accountId: storedAccount,
+    ),
     setModel: ({required model}) async {
       saves.add(model);
       log.add("model ${model.modelID}");
@@ -126,6 +137,7 @@ class _Fixture() {
           writes.shown ??
           (
             current: (pluginId: storedPlugin, model: stored, accountId: storedAccount),
+            modelName: null,
             accountPending: false,
             moving: false,
           ),
@@ -653,8 +665,15 @@ void main() {
         setModel: setModel ?? ({required model}) async => true,
         setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
         move: move ?? ({required pluginId, required model, required accountId}) async => moved,
-        read: ({required known}) async =>
-            (sessionId: "seo-session", sessionNumber: 1, pluginId: "codex", model: null, accountId: null),
+        loadModels: ({required projectId, required pluginId}) async => const [],
+        read: ({required known}) async => (
+          sessionId: "seo-session",
+          sessionNumber: 1,
+          projectId: "project-1",
+          pluginId: "codex",
+          model: null,
+          accountId: null,
+        ),
       );
       await queue.reload();
       return queue;
@@ -701,6 +720,7 @@ void main() {
       expect(accounts, isEmpty);
       expect(shown.last, (
         current: (pluginId: "claude", model: null, accountId: "claude-work"),
+        modelName: null,
         accountPending: false,
         moving: false,
       ));
@@ -724,6 +744,7 @@ void main() {
     test("the reviewer's case: a slower older read never lands over a newer one, unless the newer failed", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
+        loadModels: ({required projectId, required pluginId}) async => const [],
         read: ({required known}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
@@ -732,6 +753,7 @@ void main() {
       const codexWork = (
         sessionId: "codex-session",
         sessionNumber: 1,
+        projectId: "project-1",
         pluginId: "codex",
         model: null,
         accountId: "work",
@@ -739,6 +761,7 @@ void main() {
       const claudeWork = (
         sessionId: "claude-session",
         sessionNumber: 1,
+        projectId: "project-1",
         pluginId: "claude",
         model: null,
         accountId: "claude-work",
@@ -766,8 +789,15 @@ void main() {
     test("the reviewer's case: a model the bridge reports while an account write runs stays", () async {
       final account = Completer<AgentAccountSwitchOutcome>();
       final queue = SesoriAiWrites(
-        read: ({required known}) async =>
-            (sessionId: "s", sessionNumber: 1, pluginId: "codex", model: _model("a"), accountId: null),
+        loadModels: ({required projectId, required pluginId}) async => const [],
+        read: ({required known}) async => (
+          sessionId: "s",
+          sessionNumber: 1,
+          projectId: "project-1",
+          pluginId: "codex",
+          model: _model("a"),
+          accountId: null,
+        ),
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) => account.future,
         move: ({required pluginId, required model, required accountId}) async => moved,
@@ -786,6 +816,7 @@ void main() {
     test("a read that a pick or a change overtook reads again rather than land over it", () async {
       final reads = <Completer<SesoriAiRead?>>[];
       final queue = SesoriAiWrites(
+        loadModels: ({required projectId, required pluginId}) async => const [],
         read: ({required known}) => (reads..add(Completer())).last.future,
         setModel: ({required model}) async => true,
         setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
@@ -793,30 +824,109 @@ void main() {
       );
       expect(queue.shown, isNull, reason: "nothing until the first read lands");
       final first = queue.reload();
-      reads[0].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: "work"));
+      reads[0].complete((
+        sessionId: "s",
+        sessionNumber: 1,
+        projectId: "project-1",
+        pluginId: "codex",
+        model: null,
+        accountId: "work",
+      ));
       await first;
       expect(queue.shown?.current, (pluginId: "codex", model: null, accountId: "work"));
 
       // A read still out while the login is set back reads again.
       final stale = queue.reload();
       await queue.writeAccount(pluginId: "codex", accountId: null);
-      reads[1].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: "work"));
+      reads[1].complete((
+        sessionId: "s",
+        sessionNumber: 1,
+        projectId: "project-1",
+        pluginId: "codex",
+        model: null,
+        accountId: "work",
+      ));
       await _settle();
       expect(queue.shown?.current.accountId, isNull);
-      reads[2].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: null));
+      reads[2].complete((
+        sessionId: "s",
+        sessionNumber: 1,
+        projectId: "project-1",
+        pluginId: "codex",
+        model: null,
+        accountId: null,
+      ));
       await stale;
 
       // So does one out while the model changes.
       final late = queue.reload();
       queue.modelChanged(sessionId: "s", model: _model("b"));
-      reads[3].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: null, accountId: null));
+      reads[3].complete((
+        sessionId: "s",
+        sessionNumber: 1,
+        projectId: "project-1",
+        pluginId: "codex",
+        model: null,
+        accountId: null,
+      ));
       await _settle();
       expect(queue.shown?.current.model, _model("b"));
-      reads[4].complete((sessionId: "s", sessionNumber: 1, pluginId: "codex", model: _model("b"), accountId: null));
+      reads[4].complete((
+        sessionId: "s",
+        sessionNumber: 1,
+        projectId: "project-1",
+        pluginId: "codex",
+        model: _model("b"),
+        accountId: null,
+      ));
       await late;
 
       expect(reads, hasLength(5));
       expect(queue.shown?.current, (pluginId: "codex", model: _model("b"), accountId: null));
     });
+
+    test(
+      "a model has no name until its harness's catalog lands, then the catalog's, or its id when unlisted",
+      () async {
+        final catalogs = <Completer<List<ProviderInfo>?>>[];
+        final queue = SesoriAiWrites(
+          loadModels: ({required projectId, required pluginId}) {
+            expect((projectId, pluginId), ("project-1", "codex"));
+            return (catalogs..add(Completer())).last.future;
+          },
+          read: ({required known}) async => (
+            sessionId: "s",
+            sessionNumber: 1,
+            projectId: "project-1",
+            pluginId: "codex",
+            model: _model("b"),
+            accountId: null,
+          ),
+          setModel: ({required model}) async => true,
+          setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
+          move: ({required pluginId, required model, required accountId}) async => moved,
+        );
+        await queue.reload();
+        expect((queue.shown?.current.model, queue.shown?.modelName), (_model("b"), null));
+
+        catalogs.single.complete(null);
+        await _settle();
+        expect(queue.shown?.modelName, "b", reason: "the catalog could not load");
+
+        // The next read asks for the catalog again.
+        await queue.reload();
+        catalogs.last.complete([
+          _provider(id: "openai", modelIDs: ["b"], nameOf: (_) => "Model B"),
+        ]);
+        await _settle();
+        expect(queue.shown?.modelName, "Model B");
+
+        // A named model needs no further read; an unlisted one shows its id.
+        await queue.reload();
+        expect(catalogs, hasLength(2));
+        queue.modelChanged(sessionId: "s", model: _model("c"));
+        expect(queue.shown?.modelName, "c");
+      },
+    );
   });
 }

@@ -625,7 +625,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open; desktop Settings
   shows it at the top of General, where Check-ins and Skills open inside the General tab with Back, and an agent row
-  there opens that agent's page over them, whose session opens in the main window. "Sesori's AI" reads `Claude Code · opus-5.5 · High`
+  there opens that agent's page over them, whose session opens in the main window. "Sesori's AI" reads `Claude Code · Opus 5.5 · High`
   (plus `· <account>` on an added account) from Sesori's `SesoriAiWrites`, the same state and write queue Sesori's
   agent page uses, so a pick on either shows on both; its model follows `session.prompt_defaults_changed`. A tap opens
   the shared AI sheet for Sesori, with models of Sesori's project: a model, effort or account pick applies from the

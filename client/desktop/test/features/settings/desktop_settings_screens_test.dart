@@ -793,6 +793,7 @@ void main() {
       (_) async => (
         sessionId: "sesori-session",
         sessionNumber: 1,
+        projectId: "scratch",
         pluginId: "claude",
         model: const AgentModel(providerID: "anthropic", modelID: "opus-5.5", variant: "high"),
         accountId: null,
@@ -890,7 +891,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key("sesori-settings-ai")));
     await tester.pumpAndSettle();
-    verify(() => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude")).called(1);
+    // Once to name the row's model, and once for the sheet's list.
+    verify(() => sesoriAgents.loadModels(projectId: "scratch", pluginId: "claude")).called(2);
     expect(tester.takeException(), isNull);
   });
 

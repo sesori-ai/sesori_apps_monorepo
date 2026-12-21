@@ -138,9 +138,10 @@ SesoriAiRead? _readOf(AgentDetailState state) => switch (state) {
   AgentDetailLoaded(:final agent, ai: final ai?) => (
     sessionId: agent.sessionId,
     sessionNumber: agent.sessionNumber,
-    pluginId: ai.pluginId,
-    model: ai.model,
-    accountId: ai.accountId,
+    projectId: "project-1",
+    pluginId: ai.current.pluginId,
+    model: ai.current.model,
+    accountId: ai.current.accountId,
   ),
   _ => null,
 };
@@ -148,7 +149,12 @@ SesoriAiRead? _readOf(AgentDetailState state) => switch (state) {
 final _page = AgentDetailState.loaded(
   agent: _seo,
   projectId: "project-1",
-  ai: (pluginId: "codex", model: _astra, accountId: null),
+  ai: (
+    current: (pluginId: "codex", model: _astra, accountId: null),
+    modelName: "GPT-6.3 Astra",
+    accountPending: false,
+    moving: false,
+  ),
   account: null,
   canSetModel: true,
   accounts: const {},
@@ -443,17 +449,40 @@ void main() {
 
   testWidgets("the AI chip under an agent's name reads its harness, model, effort and account", (tester) async {
     await openAgent(tester, state: loaded);
-    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
+    expect(aiChipText("Codex · GPT-6.3 Astra · High"), findsOneWidget);
 
     // A fresh page, so its BlocProvider takes the new cubit.
     await tester.pumpWidget(const SizedBox());
     await openAgent(
       tester,
-      state: loaded.copyWith(ai: (pluginId: "codex", model: null, accountId: work.id), account: work),
+      state: loaded.copyWith(
+        ai: (
+          current: (pluginId: "codex", model: null, accountId: work.id),
+          modelName: null,
+          accountPending: false,
+          moving: false,
+        ),
+        account: work,
+      ),
     );
     expect(aiChipText("Codex · Harness default · Work"), findsOneWidget);
     // The header keeps the harness and state; the account moved to the chip.
     expect(find.textContaining("Codex (Work)"), findsNothing);
+
+    // Until what it runs on, or its model's name, is read, only what stays shows.
+    for (final ai in [
+      null,
+      (
+        current: (pluginId: "codex", model: _astra, accountId: null),
+        modelName: null,
+        accountPending: false,
+        moving: false,
+      ),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await openAgent(tester, state: loaded.copyWith(ai: ai));
+      expect(aiChipText("Codex"), findsOneWidget);
+    }
   });
 
   testWidgets("the reviewer's case: a second chip tap opens no second sheet, and a dismissed one stays closed", (
@@ -555,6 +584,7 @@ void main() {
       tester,
       state: loaded,
       writes: SesoriAiWrites(
+        loadModels: ({required projectId, required pluginId}) async => const [],
         read: ({required known}) async {
           reads++;
           return null;
@@ -737,9 +767,14 @@ void main() {
       tester,
       state: loaded.copyWith(
         ai: (
-          pluginId: "codex",
-          model: const AgentModel(providerID: "openai", modelID: "gpt-6.3-astra-preview-2026-12-01", variant: "xhigh"),
-          accountId: "long",
+          current: (
+            pluginId: "codex",
+            model: const AgentModel(providerID: "openai", modelID: "gpt-6.3-astra-preview", variant: "xhigh"),
+            accountId: "long",
+          ),
+          modelName: "GPT-6.3 Astra Preview 2026-12-01",
+          accountPending: false,
+          moving: false,
         ),
         account: const HarnessAccountSummary(id: "long", label: "Client engagement account", email: null),
       ),
@@ -755,7 +790,7 @@ void main() {
 
   testWidgets("a retired agent's AI chip still shows what it ran on, and a tap says it is retired", (tester) async {
     final cubit = await openAgent(tester, state: loaded.copyWith(agent: _seo.copyWith(retiredAt: 1)));
-    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
+    expect(aiChipText("Codex · GPT-6.3 Astra · High"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();
@@ -766,7 +801,7 @@ void main() {
 
   testWidgets("on a bridge that cannot set the model, a tap on the AI chip asks to update Sesori", (tester) async {
     final cubit = await openAgent(tester, state: loaded.copyWith(canSetModel: false));
-    expect(aiChipText("Codex · gpt-6.3-astra · High"), findsOneWidget);
+    expect(aiChipText("Codex · GPT-6.3 Astra · High"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("sesori-agent-ai-chip")));
     await tester.pumpAndSettle();

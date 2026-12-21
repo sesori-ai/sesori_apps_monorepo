@@ -219,7 +219,7 @@ class AgentDetailCubit({
     if (state case final AgentDetailLoaded loaded) {
       emit(
         loaded.copyWith(
-          ai: shown.current,
+          ai: shown,
           account: _accountOf(ai: shown.current),
         ),
       );
@@ -351,7 +351,7 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
-            ai: _ai.shown?.current,
+            ai: _ai.shown,
             account: _accountOf(ai: _ai.shown?.current),
             // A model a newer pick already set keeps showing as it is.
             canSetModel: canSetModel,

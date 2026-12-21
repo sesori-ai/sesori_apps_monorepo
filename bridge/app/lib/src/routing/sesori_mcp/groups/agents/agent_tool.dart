@@ -61,7 +61,7 @@ enum AgentTool({
         },
         "label": {
           "type": "string",
-          "description": "A short tag the user sees beside the name, in up to 40 characters.",
+          "description": "A short tag the user sees beside the name, in up to 40 characters. $_labelContent",
         },
         "account": {
           "type": "string",
@@ -97,7 +97,7 @@ enum AgentTool({
         },
         "label": {
           "type": "string",
-          "description": "Its new short tag beside the name, in up to 40 characters.",
+          "description": "Its new short tag beside the name, in up to 40 characters. $_labelContent",
         },
       },
       "required": ["agent_id"],
@@ -297,7 +297,7 @@ enum AgentTool({
         "role": _role,
         "label": {
           "type": "string",
-          "description": "A short tag the user sees beside the name, in up to 40 characters.",
+          "description": "A short tag the user sees beside the name, in up to 40 characters. $_labelContent",
         },
       },
       "required": ["session_id", "name", "role"],
@@ -380,6 +380,9 @@ enum AgentTool({
   SesoriToolDefinition get definition =>
       SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
 }
+
+const String _labelContent =
+    "Say what the agent does, never its model or harness: the app already shows those, and they can change.";
 
 const Map<String, Object?> _role = {
   "type": "string",

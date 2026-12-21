@@ -64,6 +64,25 @@ const _sonnet = AgentModel(providerID: "anthropic", modelID: "sonnet-5", variant
 /// through [read].
 SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => SesoriAiWrites(
   read: ({required known}) => read(),
+  loadModels: ({required projectId, required pluginId}) async => const [
+    ProviderInfo(
+      id: "anthropic",
+      name: "Anthropic",
+      defaultModelID: null,
+      models: {
+        "opus-5.5": ProviderModel(
+          id: "opus-5.5",
+          providerID: "anthropic",
+          name: "Opus 5.5",
+          variants: ["high"],
+          defaultVariant: null,
+          family: null,
+          fastMode: null,
+          releaseDate: null,
+        ),
+      },
+    ),
+  ],
   setModel: ({required model}) async => true,
   setAccount: ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move: ({required pluginId, required model, required accountId}) async => const AgentHarnessSwitchNotDone(
@@ -71,8 +90,14 @@ SesoriAiWrites _writes({required Future<SesoriAiRead?> Function() read}) => Seso
   ),
 );
 
-Future<SesoriAiRead?> _readOpus() async =>
-    (sessionId: "sesori-session", sessionNumber: 1, pluginId: "claude", model: _opus, accountId: "work");
+Future<SesoriAiRead?> _readOpus() async => (
+  sessionId: "sesori-session",
+  sessionNumber: 1,
+  projectId: "scratch",
+  pluginId: "claude",
+  model: _opus,
+  accountId: "work",
+);
 
 SesoriSettingsState _open({required SesoriCheckIns checkIns, required SesoriSettingsAi ai}) => SesoriSettingsState.open(
   profileName: "Main",
@@ -219,7 +244,7 @@ void main() {
       );
 
       expect(asked.toSet(), {"sesori"});
-      expect(find.text("Claude Code · opus-5.5 · High · Work"), findsOneWidget);
+      expect(find.text("Claude Code · Opus 5.5 · High · Work"), findsOneWidget);
 
       await tester.tap(find.byKey(const Key("sesori-settings-ai")));
       await tester.pumpAndSettle();
