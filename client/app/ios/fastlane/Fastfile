@@ -413,15 +413,27 @@ platform :ios do
 
     # Test notes cover the whole batch since the previous release. Production
     # "What's new" remains the fixed copy in the private metadata repo.
-    upload_to_testflight(
-      api_key: api_key,
-      skip_waiting_for_build_processing: true,
-      changelog: SesoriBuildChangelog.generate(
-        repo_path: File.expand_path("../../../..", __dir__),
-        target: ENV.fetch("GITHUB_SHA", "HEAD"),
-        max_length: SesoriBuildChangelog::TESTFLIGHT_MAX_LENGTH
+    # The changelog makes fastlane wait until App Store Connect lists the build.
+    # A binary rejected at processing (e.g. ITMS-90683) is never listed, so bound
+    # that wait (it starts after the upload) and fail red instead of running into
+    # the job timeout. Successful builds were listed within 19 min.
+    begin
+      upload_to_testflight(
+        api_key: api_key,
+        skip_waiting_for_build_processing: true,
+        wait_processing_timeout_duration: 25 * 60,
+        changelog: SesoriBuildChangelog.generate(
+          repo_path: File.expand_path("../../../..", __dir__),
+          target: ENV.fetch("GITHUB_SHA", "HEAD"),
+          max_length: SesoriBuildChangelog::TESTFLIGHT_MAX_LENGTH
+        )
       )
-    )
+    rescue FastlaneCore::Interface::FastlaneCrash => e
+      # fastlane 2.243 reports the expired wait only through this crash message.
+      raise unless e.message.include?("BuildWatcher exceeded")
+
+      UI.user_error!("App Store Connect didn't list the build: check the processing email for an ITMS error")
+    end
 
     # Write build info for CI summary
     File.write("../build_info.env", "VERSION=#{version}\nBUILD_NUMBER=#{new_build_number}\n")
