@@ -113,14 +113,17 @@ MockPluginManagementService stubbedPluginManagementService() {
 
 /// An agent's AI state and write queue whose model and account writes take
 /// and whose moves fail, unless the test hands in its own. It holds [read]
-/// once that lands, a microtask on; nothing without one.
+/// once that lands, a microtask on; nothing without one. [models] is every
+/// harness's catalog.
 SesoriAiWrites testAiWrites({
   SesoriAiRead? read,
+  List<ProviderInfo> models = const [],
   Future<bool> Function({required AgentModel model})? setModel,
   Future<AgentAccountSwitchOutcome> Function({required String? accountId})? setAccount,
   SesoriHarnessSwitch? move,
 }) => SesoriAiWrites(
   read: ({required known}) async => read,
+  loadModels: ({required projectId, required pluginId}) async => models,
   setModel: setModel ?? ({required model}) async => true,
   setAccount: setAccount ?? ({required accountId}) async => AgentAccountSwitchOutcome.done,
   move:

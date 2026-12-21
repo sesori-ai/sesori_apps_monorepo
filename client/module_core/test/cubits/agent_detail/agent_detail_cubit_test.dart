@@ -160,6 +160,46 @@ void main() {
         ),
       ),
     );
+    when(
+      () => sessionRepository.loadSessionOptions(
+        projectId: any(named: "projectId"),
+        pluginId: any(named: "pluginId"),
+        mode: SessionOptionsRequestMode.dynamic,
+      ),
+    ).thenAnswer(
+      (_) async => SessionOptionsRepositoryAvailable(
+        catalog: SessionOptionsCatalog(
+          agents: const <AgentInfo>[],
+          providers: [
+            for (final (provider, id, name) in [
+              ("openai", "gpt-6.3-astra", "GPT-6.3 Astra"),
+              ("anthropic", "opus", "Opus 5.6"),
+            ])
+              ProviderInfo(
+                id: provider,
+                name: provider,
+                defaultModelID: null,
+                models: {
+                  id: ProviderModel(
+                    id: id,
+                    providerID: provider,
+                    name: name,
+                    variants: const [],
+                    defaultVariant: null,
+                    family: null,
+                    fastMode: null,
+                    releaseDate: null,
+                  ),
+                },
+              ),
+          ],
+          providersConnectedOnly: true,
+          commands: const <CommandInfo>[],
+          lastUsedPromptDefaults: null,
+        ),
+        isStale: false,
+      ),
+    );
     events = PublishSubject();
     sseEventTracker = MockSseEventTracker();
     connectionService = MockConnectionService();
@@ -221,7 +261,12 @@ void main() {
       AgentDetailState.loaded(
         agent: _seo,
         projectId: "project-1",
-        ai: (pluginId: "codex", model: _astra, accountId: null),
+        ai: (
+          current: (pluginId: "codex", model: _astra, accountId: null),
+          modelName: "GPT-6.3 Astra",
+          accountPending: false,
+          moving: false,
+        ),
         account: null,
         canSetModel: true,
         accounts: const {},
@@ -348,14 +393,14 @@ void main() {
 
     expect(await aiWrites.writeModel(pluginId: "codex", model: low), isTrue);
     await pumpEventQueue();
-    expect((cubit.state as AgentDetailLoaded).ai?.model, low);
+    expect((cubit.state as AgentDetailLoaded).ai?.current.model, low);
 
     when(
       () => agentsRepository.setModel(agentId: "seo", model: _astra),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await aiWrites.writeModel(pluginId: "codex", model: _astra), isFalse);
     await pumpEventQueue();
-    expect((cubit.state as AgentDetailLoaded).ai?.model, low);
+    expect((cubit.state as AgentDetailLoaded).ai?.current.model, low);
   });
 
   test("moves the agent to another harness and shows its new session, or says why it could not", () async {
@@ -384,7 +429,7 @@ void main() {
     expect(loaded.agent, moved);
     // Its new session has no wake-ups and runs the harness's default model.
     expect(loaded.wakeUps, isEmpty);
-    expect(loaded.ai, (pluginId: "claude", model: null, accountId: "work"));
+    expect(loaded.ai?.current, (pluginId: "claude", model: null, accountId: "work"));
 
     when(
       () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra, accountId: null),
@@ -440,7 +485,7 @@ void main() {
 
       // What a sheet opened from the page now starts on.
       final page = cubit.state as AgentDetailLoaded;
-      expect((page.agent.pluginId, page.ai, page.account?.id), ("claude", to, "claude-work"));
+      expect((page.agent.pluginId, page.ai?.current, page.account?.id), ("claude", to, "claude-work"));
     });
 
     test("the page load throwing still answers the move and frees the queue", () async {
@@ -521,7 +566,7 @@ void main() {
       await pumpEventQueue();
 
       final page = reopened.state as AgentDetailLoaded;
-      expect((page.ai, page.account?.id), (toClaudeWork, "claude-work"));
+      expect((page.ai?.current, page.account?.id), (toClaudeWork, "claude-work"));
       expect(aiWrites.shown?.current, toClaudeWork, reason: "what a sheet opened now starts on");
     });
 
@@ -549,7 +594,7 @@ void main() {
       await pumpEventQueue();
 
       final page = cubit.state as AgentDetailLoaded;
-      expect((page.ai?.accountId, page.account), (null, null));
+      expect((page.ai?.current.accountId, page.account), (null, null));
       expect(aiWrites.shown?.current.accountId, isNull, reason: "what a sheet opened now starts on");
     });
   });
@@ -568,7 +613,7 @@ void main() {
       ),
     );
     await pumpEventQueue();
-    expect((cubit.state as AgentDetailLoaded).ai?.model, _astra);
+    expect((cubit.state as AgentDetailLoaded).ai?.current.model, _astra);
 
     events.add(
       SseEvent(
@@ -579,7 +624,27 @@ void main() {
       ),
     );
     await pumpEventQueue();
-    expect((cubit.state as AgentDetailLoaded).ai?.model, flash);
+    expect((cubit.state as AgentDetailLoaded).ai?.current.model, flash);
+    expect(
+      (cubit.state as AgentDetailLoaded).ai?.modelName,
+      "deepseek-flash",
+      reason: "the catalog has no name for it",
+    );
+
+    events.add(
+      SseEvent(
+        data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+          sessionID: "seo-session",
+          promptDefaults: SessionPromptDefaults(
+            agent: null,
+            model: AgentModel(providerID: "anthropic", modelID: "opus", variant: "high"),
+            fastMode: false,
+          ),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).ai?.modelName, "Opus 5.6", reason: "the catalog's name, not the id");
   });
 
   test("the agent's models load the way the composer's picker lists them", () async {

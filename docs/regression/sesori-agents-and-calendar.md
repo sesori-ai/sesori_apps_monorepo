@@ -104,8 +104,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   with no toggle. A skill's sheet shows the whole skill, with no fold: tapping the skill already asked to see it.
 - An agent not in the open profile, such as one moved to another profile, shows "This agent is gone." with no Retry.
 - AI chip: under its name the page always shows one chip with what the agent runs on, like
-  `Codex · gpt-6.3-astra · High · Work` (the account only when it runs on an added one; "Harness default" while its
-  session has no model stored). The subtitle shows only "Codex · <state>". A tap opens the AI sheet:
+  `Codex · GPT-6.3 Astra · High · Work` (the account only when it runs on an added one; "Harness default" while its
+  session has no model stored). The model reads as the harness's catalog names it, however it was picked, and as its id
+  only when the catalog doesn't list it; until that is read, the chip shows only the harness. The subtitle shows only "Codex · <state>". A tap opens the AI sheet:
   - harness chips (one that can't start answers with its reason), the picked harness's added accounts as chips with
     their emails, and its models. On the agent's own harness a model, effort or account pick applies from its next
     turn.

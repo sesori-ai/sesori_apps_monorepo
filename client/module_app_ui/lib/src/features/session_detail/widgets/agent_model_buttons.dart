@@ -3,7 +3,13 @@ import "dart:async";
 import "package:flutter/services.dart" show HapticFeedback;
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart"
-    show FastModeControl, FastModeToggleDecision, ModelOrbits, ModelPickerSection, ModelPickerSectionBuilder;
+    show
+        FastModeControl,
+        FastModeToggleDecision,
+        ModelCatalogNames,
+        ModelOrbits,
+        ModelPickerSection,
+        ModelPickerSectionBuilder;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -598,17 +604,9 @@ String _resolveModelName(
   required List<ProviderInfo> providers,
   required AgentModel? selected,
 }) {
-  final providerID = selected?.providerID;
-  final modelID = selected?.modelID;
   final fallback = context.loc.sessionDetailModelFallback;
-  if (providerID == null || modelID == null) return fallback;
-  for (final provider in providers) {
-    if (provider.id == providerID) {
-      final model = provider.models[modelID];
-      if (model != null) return model.name;
-    }
-  }
-  return modelID.isNotEmpty ? modelID : fallback;
+  if (selected == null) return fallback;
+  return providers.nameOf(model: selected) ?? (selected.modelID.isNotEmpty ? selected.modelID : fallback);
 }
 
 /// The model and its effort as the pointer pill reads them, `Opus 5.5 · High`,

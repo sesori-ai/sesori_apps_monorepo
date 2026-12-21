@@ -14,11 +14,12 @@ typedef SesoriChat = ({String sessionId, int sessionNumber});
 /// The chat of the agent or orchestrator [agentId], as the bridge reported it.
 typedef SesoriAgentChat = ({String agentId, String sessionId, int sessionNumber});
 
-/// What the bridge says an agent runs on: its chat, harness, model and
-/// effort, and added account.
+/// What the bridge says an agent runs on: its chat and that chat's project,
+/// harness, model and effort, and added account.
 typedef SesoriAiRead = ({
   String sessionId,
   int sessionNumber,
+  String projectId,
   String pluginId,
   AgentModel? model,
   String? accountId,

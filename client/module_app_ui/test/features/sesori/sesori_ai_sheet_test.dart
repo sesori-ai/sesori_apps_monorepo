@@ -79,6 +79,7 @@ Future<_Calls> _open(
     read: (
       sessionId: "sesori-session",
       sessionNumber: 1,
+      projectId: "project-1",
       pluginId: current.pluginId,
       model: current.model,
       accountId: current.accountId,
@@ -128,7 +129,7 @@ Future<_Calls> _open(
                       context: context,
                       name: "Sesori",
                       harnesses: _harnesses,
-                      opened: writes.shown ?? (current: current, accountPending: false, moving: false),
+                      opened: writes.shown ?? (current: current, modelName: null, accountPending: false, moving: false),
                       busy: busyChanges ?? BehaviorSubject.seeded(busy),
                       loadModels: ({required pluginId}) {
                         calls.loaded.add(pluginId);

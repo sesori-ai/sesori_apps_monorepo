@@ -219,15 +219,16 @@ class _SesoriAiRowState() extends State<_SesoriAiRow> {
   Widget build(BuildContext context) => _aiRow(
     context: context,
     // `Claude Code · Opus 5.5 · High`, or only the harness until it is read.
-    value: switch (widget.writes.shown?.current) {
-      (:final pluginId, :final model, :final accountId) => sesoriAiText(
-        loc: context.loc,
-        pluginId: pluginId,
-        model: model,
-        account: _accounts[pluginId]?.where((account) => account.id == accountId).firstOrNull,
-      ),
-      null => PregoBrandLogo.displayNameFor(widget.pluginId),
-    },
+    value: sesoriAiText(
+      loc: context.loc,
+      pluginId: widget.pluginId,
+      ai: widget.writes.shown,
+      account: switch (widget.writes.shown?.current) {
+        (:final pluginId, :final accountId, model: _) =>
+          _accounts[pluginId]?.where((account) => account.id == accountId).firstOrNull,
+        null => null,
+      },
+    ),
     onTap: () => unawaited(_openAi()),
   );
 }
