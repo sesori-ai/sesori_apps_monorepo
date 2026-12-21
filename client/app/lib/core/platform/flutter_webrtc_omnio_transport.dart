@@ -48,7 +48,7 @@ class FlutterWebRtcOmnioTransport({
   }) async {
     // Saved before the switch to voice chat, so closing can put it back.
     await _audioSession.saveAudioSession();
-    final connection = _WebRtcOmnioConnection(restoreAudioSession: _audioSession.restoreAudioSession);
+    final connection = _WebRtcOmnioConnection(audioSession: _audioSession);
     try {
       await _webRtc.setAppleAudioConfiguration(configuration: _voiceChatAudio);
       final peer = await _webRtc.createPeer(
@@ -79,9 +79,10 @@ class FlutterWebRtcOmnioTransport({
 
       await peer.setLocalDescription(await peer.createOffer());
       await cancel.race(future: _iceGatheringComplete(peer: peer));
-      final offer = await peer.getLocalDescription();
+      final offer = await cancel.race(future: peer.getLocalDescription());
       final sdp = offer?.sdp;
       if (sdp == null) throw StateError("The peer connection has no local offer");
+      cancel.throwIfCancelled();
 
       final response = await cancel.race(
         future: _httpClient
@@ -112,7 +113,7 @@ class FlutterWebRtcOmnioTransport({
   }
 }
 
-class _WebRtcOmnioConnection({required final Future<void> Function() _restoreAudioSession}) implements OmnioConnection {
+class _WebRtcOmnioConnection({required final RecorderPrewarmClient _audioSession}) implements OmnioConnection {
   final StreamController<String> _messages = StreamController<String>();
   RTCPeerConnection? peer;
   MediaStream? microphone;
@@ -175,7 +176,7 @@ class _WebRtcOmnioConnection({required final Future<void> Function() _restoreAud
       await _release(step: "closing the peer connection", action: peer.close);
       await _release(step: "disposing the peer connection", action: peer.dispose);
     }
-    await _release(step: "restoring the audio session", action: _restoreAudioSession);
+    await _release(step: "restoring the audio session", action: _audioSession.restoreAudioSession);
     // Not awaited: before the session listens, as when setup fails, a
     // single-subscription stream's close waits for a listener forever.
     unawaited(_messages.close());

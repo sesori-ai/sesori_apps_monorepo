@@ -23,6 +23,10 @@ const Duration _defaultStopTimeout = Duration(seconds: 3);
 /// How long an open connection waits for Omnio's `interaction_ready`.
 const Duration _defaultReadyTimeout = Duration(seconds: 15);
 
+/// How long the call survives `inactive`: enough for the microphone
+/// permission prompt, not for an app left switched away from.
+const Duration _defaultInactiveGrace = Duration(seconds: 30);
+
 /// One voice conversation with Soniox Omnio about the Orchestrator chat
 /// [_sessionId]: it reads the recent chat, has the auth server create the
 /// interaction, joins it over WebRTC and shows what Omnio says.
@@ -32,6 +36,7 @@ class OmnioVoiceCubit({
   required final String _sessionId,
   @visibleForTesting final Duration _stopTimeout = _defaultStopTimeout,
   @visibleForTesting final Duration _readyTimeout = _defaultReadyTimeout,
+  @visibleForTesting final Duration _inactiveGrace = _defaultInactiveGrace,
 }) extends Cubit<OmnioVoiceState> {
   /// Runs from the voice tap; every metric is measured on it.
   final Stopwatch _clock = Stopwatch();
@@ -45,6 +50,7 @@ class OmnioVoiceCubit({
   StreamSubscription<OmnioServerMessage>? _messages;
   StreamSubscription<LifecycleState>? _lifecycle;
   Timer? _readyTimer;
+  Timer? _inactiveTimer;
   Timer? _stopTimer;
 
   /// The previous session's release, which a new one waits for so the two
@@ -81,6 +87,8 @@ class OmnioVoiceCubit({
     _captionText = "";
     await _releasing;
     if (isClosed || state is! OmnioVoiceEnded) return;
+    // The app may have left the screen while the last call closed.
+    if (_lifecycleSource.lifecycleState != LifecycleState.resumed) return;
     await _connect();
   }
 
@@ -96,7 +104,11 @@ class OmnioVoiceCubit({
     try {
       primer = await _repository.readPrimer(sessionId: _sessionId);
     } on Object catch (error, stackTrace) {
-      logw("Omnio voice: reading the chat primer failed (${_describe(error)}); starting without it", null, stackTrace);
+      logw(
+        "Omnio voice: reading the chat primer failed (${_describe(error)}); starting without it",
+        _loggable(error),
+        stackTrace,
+      );
       primer = const [];
     }
     _primerFetch = _clock.elapsed;
@@ -107,7 +119,7 @@ class OmnioVoiceCubit({
       interaction = await _repository.createInteraction(primer: primer);
     } on Object catch (error, stackTrace) {
       if (attempt.isCancelled) return;
-      loge("Omnio voice: creating the interaction failed (${_describe(error)})", null, stackTrace);
+      loge("Omnio voice: creating the interaction failed (${_describe(error)})", _loggable(error), stackTrace);
       _finish(endReason: const OmnioVoiceCreateFailed());
       return;
     }
@@ -121,7 +133,7 @@ class OmnioVoiceCubit({
       if (attempt.isCancelled) return;
       loge(
         "Omnio voice: connecting to interaction ${interaction.interactionId} failed (${_describe(error)})",
-        null,
+        _loggable(error),
         stackTrace,
       );
       _finish(endReason: const OmnioVoiceConnectFailed());
@@ -143,16 +155,23 @@ class OmnioVoiceCubit({
   }
 
   /// The microphone must not stay open unseen. A passing `inactive`, as under
-  /// the microphone permission prompt, keeps the call.
+  /// the microphone permission prompt, keeps the call for a grace period.
   void _onLifecycle(LifecycleState lifecycle) {
     switch (lifecycle) {
       case LifecycleState.hidden || LifecycleState.paused || LifecycleState.detached:
-        if (state is! OmnioVoiceConnecting && state is! OmnioVoiceLive) return;
-        _session?.send(message: const OmnioClientMessage.stop());
-        _finish(endReason: const OmnioVoiceBackgrounded());
-      case LifecycleState.resumed || LifecycleState.inactive:
-        break;
+        _endInBackground();
+      case LifecycleState.inactive:
+        _inactiveTimer ??= Timer(_inactiveGrace, _endInBackground);
+      case LifecycleState.resumed:
+        _inactiveTimer?.cancel();
+        _inactiveTimer = null;
     }
+  }
+
+  void _endInBackground() {
+    if (state is! OmnioVoiceConnecting && state is! OmnioVoiceLive) return;
+    _session?.send(message: const OmnioClientMessage.stop());
+    _finish(endReason: const OmnioVoiceBackgrounded());
   }
 
   /// Asks Omnio to end the interaction. The session ends on Omnio's
@@ -263,6 +282,8 @@ class OmnioVoiceCubit({
     _attempt = null;
     _readyTimer?.cancel();
     _readyTimer = null;
+    _inactiveTimer?.cancel();
+    _inactiveTimer = null;
     _stopTimer?.cancel();
     _stopTimer = null;
     final session = _session;
@@ -282,6 +303,10 @@ class OmnioVoiceCubit({
     await super.close();
   }
 }
+
+/// The error itself for the log, unless its text can carry a response body:
+/// local failures such as a denied microphone keep their code and message.
+Object? _loggable(Object error) => error is NonSuccessCodeError ? null : error;
 
 /// A failure as its type and HTTP status only: the error's own text can carry
 /// a provider's response body.
