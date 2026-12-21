@@ -244,6 +244,7 @@ void main() {
       () => orchestrator.ask(
         sessionId: any(named: "sessionId"),
         message: any(named: "message"),
+        cancel: any(named: "cancel"),
       ),
     );
   });
@@ -757,7 +758,13 @@ void main() {
 
     test("answers at once, then relays the Orchestrator's reply as a system event", () async {
       final reply = Completer<String?>();
-      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) => reply.future);
+      when(
+        () => orchestrator.ask(
+          sessionId: "orchestrator",
+          message: "Run the tests",
+          cancel: any(named: "cancel"),
+        ),
+      ).thenAnswer((_) => reply.future);
       await startLive();
 
       connection.receive(ask);
@@ -781,14 +788,24 @@ void main() {
     });
 
     test("a turn with no reply relays nothing; a message that can't be sent says so", () async {
-      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) async => null);
+      when(
+        () => orchestrator.ask(
+          sessionId: "orchestrator",
+          message: "Run the tests",
+          cancel: any(named: "cancel"),
+        ),
+      ).thenAnswer((_) async => null);
       await startLive();
       connection.receive(ask);
       await pumpEventQueue();
       expect(connection.sent, hasLength(1));
 
       when(
-        () => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests"),
+        () => orchestrator.ask(
+          sessionId: "orchestrator",
+          message: "Run the tests",
+          cancel: any(named: "cancel"),
+        ),
       ).thenAnswer((_) async => throw ApiError.generic());
       connection.receive(ask);
       await pumpEventQueue();
@@ -800,9 +817,55 @@ void main() {
       });
     });
 
+    for (final (ending, end) in <(String, Future<void> Function(OmnioVoiceCubit))>[
+      (
+        "a stop",
+        (cubit) async {
+          cubit.stop();
+          connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+        },
+      ),
+      ("an error", (_) => connection.incoming.close()),
+      ("closing the sheet", (cubit) => cubit.close()),
+    ]) {
+      test("ending the session with $ending cancels a pending ask", () async {
+        when(
+          () => orchestrator.ask(
+            sessionId: "orchestrator",
+            message: "Run the tests",
+            cancel: any(named: "cancel"),
+          ),
+        ).thenAnswer((_) => Completer<String?>().future);
+        final cubit = await startLive();
+        connection.receive(ask);
+        await pumpEventQueue();
+        final cancel =
+            verify(
+                  () => orchestrator.ask(
+                    sessionId: "orchestrator",
+                    message: "Run the tests",
+                    cancel: captureAny(named: "cancel"),
+                  ),
+                ).captured.single
+                as OmnioConnectCancel;
+        expect(cancel.isCancelled, isFalse);
+
+        await end(cubit);
+        await pumpEventQueue();
+
+        expect(cancel.isCancelled, isTrue);
+      });
+    }
+
     test("a reply that comes after the session ended is dropped", () async {
       final reply = Completer<String?>();
-      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) => reply.future);
+      when(
+        () => orchestrator.ask(
+          sessionId: "orchestrator",
+          message: "Run the tests",
+          cancel: any(named: "cancel"),
+        ),
+      ).thenAnswer((_) => reply.future);
       final cubit = await startLive();
       connection.receive(ask);
       await pumpEventQueue();
@@ -822,7 +885,13 @@ void main() {
     when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
       (_) async => const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900),
     );
-    when(() => orchestrator.ask(sessionId: "orchestrator", message: "Go")).thenAnswer((_) async => null);
+    when(
+      () => orchestrator.ask(
+        sessionId: "orchestrator",
+        message: "Go",
+        cancel: any(named: "cancel"),
+      ),
+    ).thenAnswer((_) async => null);
     final cubit = build();
     await cubit.start();
     connection
@@ -862,7 +931,13 @@ void main() {
     when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
       (_) async => const VoiceSummaryResponse.ready(summary: _marker, generationMs: 900),
     );
-    when(() => orchestrator.ask(sessionId: "orchestrator", message: _marker)).thenAnswer((_) async => _marker);
+    when(
+      () => orchestrator.ask(
+        sessionId: "orchestrator",
+        message: _marker,
+        cancel: any(named: "cancel"),
+      ),
+    ).thenAnswer((_) async => _marker);
     final cubit = await startLive();
 
     connection

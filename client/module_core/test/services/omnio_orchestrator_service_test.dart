@@ -95,7 +95,9 @@ void main() {
 
   test("relays only the reply to its own prompt, once that turn is idle", () async {
     var done = false;
-    final reply = service.ask(sessionId: "orchestrator", message: "Run the tests").whenComplete(() => done = true);
+    final reply = service
+        .ask(sessionId: "orchestrator", message: "Run the tests", cancel: OmnioConnectCancel())
+        .whenComplete(() => done = true);
     await pumpEventQueue();
     final promptId = sentPromptId;
     expect(promptId, isNotNull);
@@ -121,7 +123,7 @@ void main() {
   });
 
   test("a turn that settles with no text reply relays nothing", () async {
-    final reply = service.ask(sessionId: "orchestrator", message: "Hi");
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi", cancel: OmnioConnectCancel());
     await pumpEventQueue();
     final promptId = sentPromptId;
     if (promptId == null) fail("not sent");
@@ -148,12 +150,17 @@ void main() {
       ),
     ).thenAnswer((_) async => ApiResponse<void>.error(ApiError.generic()));
 
-    await expectLater(service.ask(sessionId: "orchestrator", message: "Hi"), throwsA(isA<ApiError>()));
+    await expectLater(
+      service.ask(sessionId: "orchestrator", message: "Hi", cancel: OmnioConnectCancel()),
+      throwsA(isA<ApiError>()),
+    );
   });
 
   test("an idle that comes before the reply is written keeps waiting, and Sesori's own messages are skipped", () async {
     var done = false;
-    final reply = service.ask(sessionId: "orchestrator", message: "Run the tests").whenComplete(() => done = true);
+    final reply = service
+        .ask(sessionId: "orchestrator", message: "Run the tests", cancel: OmnioConnectCancel())
+        .whenComplete(() => done = true);
     await pumpEventQueue();
     final promptId = sentPromptId;
     if (promptId == null) fail("not sent");
@@ -179,7 +186,7 @@ void main() {
   });
 
   test("a prompt that settles without showing in the chat relays nothing", () async {
-    final reply = service.ask(sessionId: "orchestrator", message: "Hi");
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi", cancel: OmnioConnectCancel());
     await pumpEventQueue();
     final promptId = sentPromptId;
     if (promptId == null) fail("not sent");
@@ -187,5 +194,40 @@ void main() {
     events.add(SesoriSessionPromptSettled(sessionID: "orchestrator", promptID: promptId));
 
     expect(await reply.timeout(const Duration(seconds: 1)), isNull);
+  });
+
+  test("cancelling stops listening at once, and a later turn does nothing", () async {
+    final cancel = OmnioConnectCancel();
+    final reply = service.ask(sessionId: "orchestrator", message: "Run the tests", cancel: cancel);
+    await pumpEventQueue();
+    expect(events.hasListener, isTrue);
+
+    cancel.cancel();
+
+    expect(await reply.timeout(const Duration(seconds: 1)), isNull);
+    expect(events.hasListener, isFalse);
+    final promptId = sentPromptId;
+    if (promptId == null) fail("not sent");
+    transcript = [
+      _user("u-1", promptId: promptId, text: "Run the tests"),
+      _assistant("a-1", text: "All 12 pass."),
+    ];
+    events.add(_idle);
+    await pumpEventQueue();
+    verifyNever(
+      () => sessions.getMessages(
+        sessionId: "orchestrator",
+        limit: any(named: "limit"),
+        before: null,
+        storedOnly: any(named: "storedOnly"),
+      ),
+    );
+  });
+
+  test("a cancelled ask sends nothing", () async {
+    final cancel = OmnioConnectCancel()..cancel();
+
+    expect(await service.ask(sessionId: "orchestrator", message: "Hi", cancel: cancel), isNull);
+    expect(sentPromptId, isNull);
   });
 }
