@@ -349,14 +349,15 @@ All decided by the user on 2026-12-22.
    page stays as it is today.
 3. **Privacy: small policy edits**, live before the stable 2.0 release that starts sending. The in-app text doesn't
    change. The edits to `assets/legal/privacy.md`:
-   - In 3.5, add "token counts a coding harness reports for a turn, including failed or interrupted ones (input, cache
-     and output totals, never the content)". The words "for a turn, including failed or interrupted ones" wait for the
-     user's answer.
+   - In 3.5, add "token counts a coding harness reports for a turn, including failed or interrupted ones (input, cache,
+     and output totals, never the content)".
    - Extend the harness-identifier exception to these token counts.
    - Name the Sesori bridge next to the desktop app as a direct sender, carrying the operating system and the bridge
      version.
-   - Change the retention label to "Desktop app and bridge product analytics events". This waits for the user's answer.
+   - Change the retention label to "Desktop app and bridge product analytics events".
    - Section 14.1 stays exactly as it is.
+
+   The user approved the exact wording of all of these (2026-12-22).
 
 ## Phase 1 steps
 
