@@ -63,8 +63,8 @@ Granularity and cache semantics differ:
    `POST /product-analytics/events`. Mobile sends the same events through Firebase GA4.
 2. The auth server (`src/routes/product-analytics.ts`) authenticates the account and validates a closed schema
    (`src/types/product-analytics.ts`). Every param is a closed enum, the body is at most 1 KiB, and the limit is 60
-   events a minute per account. It rechecks the account's analytics preference, derives the pseudonymous `user_key`,
-   and stores the event in Mongo with a TTL.
+   events a minute per account. It rechecks the account's analytics preference as a backstop, derives the
+   pseudonymous `user_key`, and stores the event in Mongo with a TTL.
 3. The daily auth export copies events to BigQuery `desktop_product_events`. Params are `STRING` columns, the export
    asserts the exact column order, and raw partitions expire after 90 days.
 4. The warehouse (`sesori_analytics_platform`) flattens GA4 and desktop events (`sql/10_events_flattened.sql`) and sums
@@ -90,7 +90,9 @@ The policy lives in the auth server at `assets/legal/privacy.md` and is served o
 - It says "The Sesori desktop app sends these same account-linked product analytics events directly to Sesori's
   servers ... Each event also carries the operating system ... and the app version."
 - Section 14.1: "Turning the control off suppresses account-linked product analytics events immediately on that
-  installation and synchronizes the preference for reporting and other supported clients."
+  installation and synchronizes the preference for reporting and other supported clients." It also says "Account-linked
+  product analytics remains inactive while that preference is unknown." Both become true for the bridge too, because it
+  checks the preference itself before every send, so this section doesn't change.
 
 The in-app control is "Basic usage analytics: Share basic feature usage, never your code or messages." It is on by
 default (`user-repo.ts` defaults to `Enabled`). That copy stays true for token counts.
@@ -286,15 +288,27 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
     - **A stable version.** `bridgeVersion` is a plain `x.y.z`. This is a second check: internal CLI builds carry
       `x.y.z-internal.N`.
     - **A signed-in account.**
+    - **Analytics turned on.** See the opt-out check below. It runs last, so a build that never sends never reads it.
+  - **Opt-out check.** The bridge follows the user's analytics choice itself, so an opted-out account's counts never
+    leave the computer.
+    - When a turn ends (completed, failed or interrupted), the service reads the existing
+      `GET /product-analytics/preference` with the bridge's signed-in auth client, and sends the count only when the
+      value is `enabled`.
+    - Anything else drops that count for good: disabled, signed out, offline, an error, a refused request (429) or an
+      unrecognised value. There is no cache, queue, timer or retry, and the check never delays the turn.
+    - Known values are matched explicitly. An unrecognised one is also reported with `Log.e`. The reply's `userKey`
+      isn't needed, so the bridge's model leaves it out.
+    - The server's recheck stays as the backstop for a change between the read and the send.
   - The gate holds from step 6 on, so no dev or internal bridge ever sends. Stable releases start sending with step 7,
     which merges only once the privacy notice (step 5) is live.
   - A new `ProductAnalyticsRepository` (Layer 2, `bridge/app/lib/src/repositories/`) maps the plugin id to the wire
     `harness` with an exhaustive switch over the shipped plugin ids, in a mapper under `repositories/mappers/`. An
-    unknown id reports to Sentry and sends nothing (global "match known values" rule).
-  - The repository calls a new `SesoriServerApi.recordProductEvent` (Layer 1), with one attempt and failures
-    logged. The server's preference recheck is the consent gate, as it is for desktop.
-- **Wire model.** The request is a Freezed model in `bridge/app/lib/src/api/models/`, not a hand-built map. A bridge
-  test checks it against the server's published schema, like the desktop contract test does for the client.
+    unknown id reports to Sentry and sends nothing (global "match known values" rule). It also exposes the preference
+    read to the service.
+  - The repository calls two new `SesoriServerApi` methods (Layer 1), one for the preference read and
+    `recordProductEvent` for the send. Each makes one attempt, and failures are logged.
+- **Wire models.** The request and the preference reply are Freezed models in `bridge/app/lib/src/api/models/`, not hand-built maps. A bridge
+  test checks the request against the server's published schema, like the desktop contract test does for the client.
 
 ### Server and warehouse
 
@@ -335,12 +349,15 @@ All decided by the user on 2026-12-22.
    page stays as it is today.
 3. **Privacy: small policy edits**, live before the stable 2.0 release that starts sending. The in-app text doesn't
    change. The edits to `assets/legal/privacy.md`:
-   - In 3.5, add "token counts a coding harness reports for a finished turn (input, cache and output totals, never the
-     content)".
+   - In 3.5, add "token counts a coding harness reports for a turn, including failed or interrupted ones (input, cache,
+     and output totals, never the content)".
    - Extend the harness-identifier exception to these token counts.
    - Name the Sesori bridge next to the desktop app as a direct sender, carrying the operating system and the bridge
      version.
-   - In 14.1, say that when the control is off, Sesori's servers discard what the bridge sends.
+   - Change the retention label to "Desktop app and bridge product analytics events".
+   - Section 14.1 stays exactly as it is.
+
+   The user approved the exact wording of all of these (2026-12-22).
 
 ## Phase 1 steps
 
@@ -371,13 +388,18 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
   internal account, and a deletion tombstone. Assert that `tokens` equals the sum of the four parts, including when
   the cache fields are absent. The keyed-table inventory is unchanged, because the tables are the same.
-- **Step 5.** Make the policy edits in decision 3 and deploy them. Any stable release cut after step 7 merges starts
+- **Step 5.** Make the policy edits in decision 3, once the user has answered on the two that wait, and deploy them. Any stable release cut after step 7 merges starts
   sending, so step 7 waits until the new policy is live on both privacy URLs.
-- **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method, the request
-  model, and the `bridgeStableRelease` constant with its stamp tool, stamp-support check, workflow inputs and
+- **Step 6.** Add the interface model and event, the service, the repository and mapper, the two API methods, the
+  request model, the preference read with its typed reply, the opt-out check, and the `bridgeStableRelease` constant with its stamp tool, stamp-support check, workflow inputs and
   staging-tool flag. Bridge tests cover the
   harness mapping, the gates, a failure that is logged and doesn't throw, `_normalize` returning nothing to clients,
-  and the request against the server schema. Two tests cover internal and stable at the same version:
+  and the request against the server schema. It also adds:
+  - **Opt-out tests, required to merge:**
+    - `enabled` sends.
+    - Disabled, a failed read, a 429, an unknown value and signed out each send nothing.
+    - A dropped count isn't sent later, once the choice becomes known.
+    - Failed and interrupted turns go through the same check.
   - **Gate test.** At the same plain `bridgeVersion`, signed in and supervised (and again as the managed install),
     the service sends with `bridgeStableRelease` on and sends nothing with it off.
   - **Staging-tool test** (`client/desktop/test`). At the same version, `--channel internal` and `--channel stable`
@@ -467,7 +489,7 @@ Deliberately left out:
 
 - A bridge disk queue, retries, batching, or a daily counter. Losing a turn's event on a crash or outage is acceptable
   for a growth trend.
-- A preference cache on the bridge, because the server gate already decides.
+- A preference cache on the bridge. A fresh read per turn is simpler and never stale.
 - Any client change.
 - Any per-session or per-model breakdown.
 - Cost in dollars.
@@ -479,7 +501,8 @@ Deliberately left out:
 | --- | --- | --- |
 | Cumulative-to-turn deltas with a baseline (Codex `total`, Claude `modelUsage`), never per-frame or `last` sums | Documented: Codex `total`/`last` semantics, Claude's repeated frame usage and cumulative `modelUsage` | Double counting, or counting a resumed thread's history as new |
 | No baseline, no history | Ordinary flow: resume and bridge restart | Restored spend would count as one huge turn |
-| Server preference recheck | Requirement | An opted-out account's counts would be stored |
+| Bridge preference check before each send | Requirement: the user wants the bridge itself to stop sending | An opted-out account's counts would still leave the computer |
+| Server preference recheck | Backstop for a change between the bridge's read and its send | A count sent just after opting out would be stored |
 | Counts as bounded digit strings | Privacy boundary | A modified bridge could store free text |
 | Counting failed steps and failed turns | Observed: `V2SessionStepFailed` carries optional `tokens` | A failed call before a successful retry would go uncounted |
 | `bridgeStableRelease` stamp plus the stable-version gate | Ordinary flows: a signed-in source run reports 2.0.0, and packaged internal Desktop helpers are built at plain 2.0.0 | Dev builds and internal Desktop testers would send, including before the privacy notice is live. Warehouse exclusion only acts after collection, so it isn't a safeguard here |
@@ -509,6 +532,9 @@ Reproductions by the reviewer then showed that a Codex 429 repeats the previous 
 per-thread baseline (zero for a thread this run started, seeded without charge after resume or restart). They also showed that a new Claude session has a known zero baseline, so its first turn counts
 `modelUsage` in full; only `--resume` falls back to `result.usage`. The OpenCode v2 event names are now
 `session.step.*`.
+
+The user then asked for the bridge to follow the analytics opt-out itself (2026-12-22). It now reads the preference
+before each send, and the server's recheck is the backstop.
 
 ## Cleanup assessment
 
