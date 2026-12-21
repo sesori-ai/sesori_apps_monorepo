@@ -34,9 +34,9 @@ the compaction `freedTokens`.
 
 Granularity and cache semantics differ:
 
-- OpenCode and Pi report per model call, so a turn sums several. OpenCode v2's `session.next.step.ended` carries that
-  step's own tokens, not a running total (`packages/schema/src/session-event.ts`; the message updater sets the
-  assistant message's tokens from it). OpenCode's input excludes both cache splits, and its output excludes reasoning.
+- OpenCode and Pi report per model call, so a turn sums several. OpenCode v2's `session.step.ended` carries that step's
+  own tokens, not a running total (the bridge's generated `V2SessionStepEnded`; the `session.next.*` names are in the
+  v1 parser's legacy ignore list). OpenCode's input excludes both cache splits, and its output excludes reasoning.
 - Claude Code, per the Agent SDK cost-tracking page (code.claude.com/docs/en/agent-sdk/cost-tracking):
   - Assistant frames of one message share an id and repeat identical usage, and their `output_tokens` is a
     placeholder. Per-frame counting is wrong.
@@ -174,36 +174,43 @@ without a bridge release.
     bridge has no baseline (after a bridge restart, a process relaunch or a resume), it counts only what it can tell
     is new, and otherwise nothing for that turn. An undercount on those rare turns is safe; counting history would
     jump the totals.
-  - **Codex:** take each turn's usage as the growth of the thread's cumulative `total` during that turn.
-    - Accept a `thread/tokenUsage/updated` only for a turn whose `turn/started` this bridge run saw, keyed by
-      `(threadId, turnId)`. Updates sent for a resumed thread's history, or for a turn already running before a
-      bridge restart, are ignored, so that turn counts nothing.
-    - The baseline is the thread's total at turn start, taken from the turn's first accepted update as
-      `total − last` (the total before that first increment). It needs no memory of earlier turns, so it also
-      works on the first turn after a resume.
-    - Keep the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing. `last`
+  - **Codex:** take each turn's usage as the growth of the thread's cumulative `total` past a per-thread baseline.
+    - A turn-local baseline (`total − last` of the turn's first update) is wrong. On the pinned 0.178.0, a 429 with
+      rate-limit headers repeated the previous turn's `total` and `last` under a newly started turn that then failed,
+      which would charge the previous turn again.
+    - Keep one baseline per thread for the whole bridge run, across turns. The first update the bridge sees for a
+      thread (after start, resume or a bridge restart) only seeds the baseline and is never charged, because it may be
+      a restored snapshot.
+    - Accept updates only for a turn whose `turn/started` this bridge run saw, keyed by `(threadId, turnId)`. Keep
+      the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing, and `last`
       increments are never summed.
-    - On that turn's `turn/completed`, whatever its status, emit the highest `total` minus the baseline, per field,
-      clamped at 0, then drop the entry.
+    - On that turn's `turn/completed`, whatever its status, emit the turn's highest `total` minus the thread baseline,
+      per field, clamped at 0, then advance the baseline to that total. A repeated snapshot therefore counts zero.
+    - A thread whose first seen update arrives inside a running turn counts nothing for that turn, only seeding the
+      baseline. That's a safe undercount on a rare turn.
     - Normalize: input = input − cached input − cache-write input, cache read = cached input, cache write =
       cache-write input, output = output (reasoning is already in it). Use the fields, never `totalTokens`, which
       Codex can set to the context window.
-    - Failed-then-retried responses count exactly as Codex adds them to `total`; a response Codex never reports
-      can't be counted.
-  - **Claude Code:** count `modelUsage`, not `result.usage`, because `result.usage` leaves out sub-agents, and Sesori
-    agents use the harness's own sub-agents.
+  - **Claude Code:** count `modelUsage`, not `result.usage`. A reproduced fresh first turn showed `modelUsage` 600/60
+    against `usage` 400/40, because `result.usage` leaves out sub-agents, and Sesori agents use the harness's own
+    sub-agents.
     - `modelUsage` is cumulative for the process. A turn's usage is this `result`'s `modelUsage`, summed over models,
-      minus the previous `result`'s from the same process, per field, clamped at 0. Every result subtype counts.
-    - The first `result` after a process starts has no baseline, because a resumed process includes restored spend.
-      For that turn, count `result.usage` instead, which is per turn and has no history but misses sub-agents.
-    - A drop in `modelUsage` (a reset such as `/clear`) falls back to `result.usage` the same way.
-    - A duplicate `result` yields a zero delta and sends nothing.
-    - Assistant-frame usage is never counted.
+      minus the baseline, per field, clamped at 0. The baseline then becomes this result's value. Every result subtype
+      counts.
+    - **New session** (`ClaudeNewSession`): the baseline is a known zero, so the first turn counts its `modelUsage` in
+      full.
+    - **Resumed session** (`--resume`): the first `result` includes restored history. A reproduction showed 2800/280
+      restored plus 800/80 new, reported as 3600/360. That turn counts its `result.usage` instead (per turn, no
+      history, misses sub-agents), and its `modelUsage` becomes the baseline.
+    - **`/clear`** empties `modelUsage`, so a value lower than the baseline means a reset: the baseline becomes zero
+      and that result counts its `modelUsage` in full.
+    - A duplicate `result` yields a zero delta and sends nothing. Assistant-frame usage is never counted.
   - **OpenCode v2:** count per step, because step events carry that step's own tokens.
     - Each step settles once, by `V2SessionStepEnded` or `V2SessionStepFailed` (whose `tokens` is optional, so an
       absent value adds nothing).
-    - Count a step only if this bridge run saw its `step.started`, keyed by `assistantMessageID`. A second settlement
-      for the same id is ignored, and a step that started before a bridge restart isn't counted.
+    - Count a step only if this bridge run saw its `session.step.started`, keyed by `assistantMessageID`. A retry
+      can reuse a step id that hasn't settled yet, before any output arrives; per-id settlement still counts it once.
+      A second settlement for the same id is ignored, and a step that started before a bridge restart isn't counted.
     - Sum the settled steps per backend session id and emit on that session's idle. Child sessions are never folded
       into the parent.
     - Set `output = output + reasoning`.
@@ -402,21 +409,25 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   - Check that a turn with a failed model call followed by a successful retry counts both calls, and that failed and
     interrupted turns still send their usage.
 - **Accounting tests (step 7, per harness, with recorded or synthetic event sequences):**
-  - **Codex, the user's case.** A thread whose total starts at 100 reports 130, 180 and a duplicate 180 during one
-    turn. That turn reports 80, once. Also:
-    - A resumed thread whose first update carries its whole history, with no `turn/started` seen, counts nothing.
+  - **Codex.**
+    - The user's case: a thread whose baseline is 100 reports 130, 180 and a duplicate 180 during one turn. That turn
+      reports 80, once.
+    - The reviewer's case: a turn ends at 100/10; the next turn fails after a 429 that repeats 100/10 and counts 0;
+      the turn after reports 300/30 and counts 200/20.
+    - A resumed thread whose first update carries its whole history only seeds the baseline and counts nothing.
     - A restart in mid-turn counts nothing for that turn.
-    - A failed turn with a retried response reports the growth of `total` once.
   - **Claude Code.**
+    - A new session's first result with `modelUsage` 600/60 and `usage` 400/40 counts 600/60.
     - Two results in one process with `modelUsage` 100, then 180, report 80 for the second turn.
-    - A duplicate result sends nothing.
-    - The first result after a `--resume` launch, whose `modelUsage` includes restored spend, reports that turn's
-      `result.usage`, not the history.
-    - An error-subtype result counts. A `modelUsage` drop falls back to `result.usage`.
+    - A `--resume` launch whose first result has `modelUsage` 3600/360 and `usage` 800/80 counts 800/80. The next
+      turn counts its growth past 3600/360.
+    - After `/clear` empties `modelUsage`, the next result counts its `modelUsage` in full.
+    - A duplicate result sends nothing. An error-subtype result counts.
   - **OpenCode v2.**
     - A failed step followed by a successful retry counts both steps once.
     - A repeated settlement for one `assistantMessageID` counts once.
-    - A step whose `step.started` came before a bridge restart counts nothing.
+    - A step whose `session.step.started` came before a bridge restart counts nothing.
+    - A retry that reuses an unsettled step id counts once.
 - **Pipeline drill:** a dev test account posts events and they appear in raw `desktop_product_events`. Test accounts
   are excluded from reporting, so the view is checked with fixtures, not live rows.
 - **Not covered:** phone and desktop UI, because nothing user-visible changes. No iOS simulator cell is needed.
@@ -428,8 +439,8 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 | Four `STRING` columns on `desktop_product_events` | Persistent | Raw counts, which expire with the table's 90-day partitions |
 | Four `INT64` columns on `events_flattened` | Persistent | Typed counts for the daily sums |
 | Four sum columns on `user_activity_daily`, plus `daily_tokens` | Persistent | Per-account-per-day aggregate and the reporting read |
-| Codex per-turn baseline and highest total | In-memory, one entry per running `(threadId, turnId)`, cleared at turn end | `total` is cumulative per thread, so a turn is the growth from its baseline |
-| Claude Code previous `modelUsage` | In-memory, one value per running process | `modelUsage` is cumulative per process |
+| Codex per-thread baseline, plus the running turn's highest total | In-memory, one baseline per thread for the bridge run, one turn entry cleared at turn end | `total` is cumulative per thread, and a repeated snapshot must count zero |
+| Claude Code `modelUsage` baseline | In-memory, one value per running process | `modelUsage` is cumulative per process |
 | OpenCode v2 per-turn sum and settled step ids | In-memory, cleared at turn end | Usage comes per step, ended or failed, once each |
 | `tokens` in the website's warehouse doc | Persistent, one doc | Same as `messages` |
 
@@ -474,6 +485,11 @@ failed turns, and the approved accounts headline on /traction/, which narrows de
 A Codex review relayed by the user then corrected the accounting: Codex's `total` is cumulative per thread and
 `last` is an increment, and Claude Code's `modelUsage` is cumulative per process. Each harness now counts
 the growth from a per-turn baseline, never counts history, and has duplicate, resume and retry tests.
+
+Reproductions by the reviewer then showed that a Codex 429 repeats the previous turn's snapshot, so Codex keeps a
+per-thread baseline. They also showed that a new Claude session has a known zero baseline, so its first turn counts
+`modelUsage` in full; only `--resume` falls back to `result.usage`. The OpenCode v2 event names are now
+`session.step.*`.
 
 ## Cleanup assessment
 
