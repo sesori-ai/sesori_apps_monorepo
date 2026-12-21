@@ -40,17 +40,21 @@ class OmnioOrchestratorService({
     if (cancel.isCancelled) return null;
     final promptId = generatePromptId();
     // Listening before the send, so a quick turn's idle is not missed. An
-    // idle that follows a busy seen after the send ends a turn that started
-    // then; an idle without one can be an earlier turn's.
+    // idle ends this ask's turn once the turn has visibly started since the
+    // send: the chat went busy, or the bridge echoed this ask's user message
+    // (two asks can share one busy interval). An idle before either can be an
+    // earlier turn's.
     final signals = StreamController<_Signal>();
-    var busySinceSend = false;
+    var startedSinceIdle = false;
     final subscription = _connectionService.sessionEvents(sessionId).listen((event) {
       switch (event) {
         case SesoriSessionStatus(status: SessionStatusIdle()):
-          signals.add(busySinceSend ? _Signal.turnIdle : _Signal.idle);
-          busySinceSend = false;
+          signals.add(startedSinceIdle ? _Signal.turnIdle : _Signal.idle);
+          startedSinceIdle = false;
         case SesoriSessionStatus(status: SessionStatusBusy() || SessionStatusRetry()):
-          busySinceSend = true;
+          startedSinceIdle = true;
+        case SesoriMessageUpdated(info: MessageUser(promptId: final id)) when id == promptId:
+          startedSinceIdle = true;
         case SesoriSessionPromptSettled(:final promptID) when promptID == promptId:
           signals.add(_Signal.promptSettled);
         default:
@@ -170,10 +174,10 @@ class OmnioOrchestratorService({
 
 /// What made the service read the chat.
 enum _Signal() {
-  /// An idle with no busy since the send: maybe an earlier turn's.
+  /// An idle before this ask's turn visibly started: maybe an earlier turn's.
   idle,
 
-  /// An idle after a busy seen since the send: a turn that started then ended.
+  /// An idle after a busy or this ask's user echo: its turn ended.
   turnIdle,
 
   /// The bridge settled this prompt.

@@ -42,8 +42,9 @@
   and relays the last Orchestrator text before the next user message as a system event (capped at 3,800 bytes). A turn
   without text relays nothing; a refused send relays "could not be sent". A reply after the session ended is dropped.
 - Logs carry only types, codes and HTTP statuses: summary, prompt and reply text never reach them.
-- A turn counts as finished when the chat went busy and then idle after the send (harnesses such as Claude carry no
-  completion time), when its last agent-sent message is complete, or when it failed. The reply is that last agent
+- A turn counts as finished at an idle once the turn visibly started after the send, by a busy status or by the
+  bridge echoing this ask's user message (two asks can share one Claude busy interval; Claude carries no completion
+  time), when its last agent-sent message is complete, or when it failed. The reply is that last agent
   message's text; a failed turn, or a last message without text, relays "The Orchestrator finished without an
   answer." Sesori's and the harness's automation messages are never relayed. The lookup reads the newest 50 stored
   messages only, so a turn that adds 50 or more messages after the prompt relays nothing (accepted for this test).
