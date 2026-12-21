@@ -309,9 +309,16 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
     _compactions[sessionId] = outcome;
     try {
       final ack = await _muse.compact(sessionId: sessionId, timeout: MuseServeClient.defaultTimeout);
-      if (ack.status == MuseCompactStatus.noop) {
-        _notice(sessionId: sessionId, text: "Nothing to compact (${ack.reason ?? "no compactable history"}).");
-        return const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn);
+      switch (ack.status) {
+        case MuseCompactStatus.noop:
+          _notice(sessionId: sessionId, text: "Nothing to compact (${ack.reason ?? "no compactable history"}).");
+          return const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn);
+        // Queued and steered compactions run later in the active run; each
+        // still ends in its compaction item.
+        case MuseCompactStatus.accepted || MuseCompactStatus.queued || MuseCompactStatus.steered:
+          break;
+        case MuseCompactStatus.unknown:
+          Log.e("[muse-serve] unknown compact status for $sessionId; waiting for its compaction item");
       }
       final item = await outcome.future;
       if (item == null) return const MuseAcpPromptResult(stopReason: MuseAcpStopReason.cancelled);

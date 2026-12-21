@@ -363,7 +363,7 @@ void main() {
         );
         await muse.answer(method: "session/compact", result: ack);
         muse.notify(method: "item/completed", params: compactionCompacted());
-        return compacting;
+        return await compacting;
       }
 
       test("a steered compaction waits for its compaction item, with no error log", () async {

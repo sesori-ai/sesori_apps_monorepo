@@ -1,7 +1,7 @@
 // Typed `muse serve` protocol (MSP) messages: only the requests, results and
 // notifications the Muse Code plugin sends or reads. Field names follow
-// `muse schema generate-ts` for Muse 1.4.28; 1.5.1 only added fields to them. MSP
-// enums are open, so every enum read from Muse falls back to `unknown`.
+// `muse schema generate-ts` for Muse 1.4.28; 1.5.1 only added fields and the `steered`
+// compact status. MSP enums are open, so every enum read from Muse falls back to `unknown`.
 import "package:freezed_annotation/freezed_annotation.dart";
 
 part "muse_serve_protocol.freezed.dart";
@@ -125,6 +125,10 @@ enum MuseCompactStatus() {
   accepted,
   queued,
   noop,
+
+  /// 1.5.1: a run is active, and the compaction runs at its next model-call
+  /// boundary.
+  steered,
   unknown,
 }
 
