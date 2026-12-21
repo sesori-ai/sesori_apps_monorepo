@@ -4185,8 +4185,10 @@
   "@omnioVoiceIceGatheringNotStarted": {"description": "Omnio voice ICE gathering value: the connect failed before gathering started."},
   "omnioVoiceIceGatheringComplete": "Complete",
   "@omnioVoiceIceGatheringComplete": {"description": "Omnio voice ICE gathering value: gathering completed."},
+  "omnioVoiceIceGatheringRelayReady": "Relay ready",
+  "@omnioVoiceIceGatheringRelayReady": {"description": "Omnio voice ICE gathering value: a relay candidate was found, and the offer didn't wait for gathering to complete."},
   "omnioVoiceIceGatheringTimedOut": "Timed out",
-  "@omnioVoiceIceGatheringTimedOut": {"description": "Omnio voice ICE gathering value: gathering did not complete in time."},
+  "@omnioVoiceIceGatheringTimedOut": {"description": "Omnio voice ICE gathering value: no relay candidate was found in time."},
   "omnioVoiceMetricRelayCandidates": "Relay candidates",
   "@omnioVoiceMetricRelayCandidates": {"description": "Omnio voice metrics row after a failed connect: how many relay network candidates the WebRTC offer had."}
 }

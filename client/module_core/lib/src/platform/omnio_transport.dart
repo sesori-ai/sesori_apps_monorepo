@@ -103,7 +103,10 @@ enum OmnioIceGathering() {
   /// Gathering completed.
   complete,
 
-  /// Gathering did not complete in time.
+  /// The offer had a relay candidate and didn't wait for gathering to complete.
+  relayReady,
+
+  /// No relay candidate was found in time.
   timedOut,
 }
 

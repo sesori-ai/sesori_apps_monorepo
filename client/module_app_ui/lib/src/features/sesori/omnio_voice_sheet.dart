@@ -200,6 +200,7 @@ class const _Ended({
     final iceGathering = switch (failure.iceGathering) {
       OmnioIceGathering.notStarted => loc.omnioVoiceIceGatheringNotStarted,
       OmnioIceGathering.complete => loc.omnioVoiceIceGatheringComplete,
+      OmnioIceGathering.relayReady => loc.omnioVoiceIceGatheringRelayReady,
       OmnioIceGathering.timedOut => loc.omnioVoiceIceGatheringTimedOut,
     };
     return [

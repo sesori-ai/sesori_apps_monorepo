@@ -6718,6 +6718,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get omnioVoiceIceGatheringComplete => 'Complete';
 
   @override
+  String get omnioVoiceIceGatheringRelayReady => 'Relay ready';
+
+  @override
   String get omnioVoiceIceGatheringTimedOut => 'Timed out';
 
   @override

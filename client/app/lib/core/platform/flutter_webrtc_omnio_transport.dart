@@ -12,9 +12,15 @@ import "web_rtc_client.dart";
 /// Soniox's label for the data channel that carries the interaction's messages.
 const String _dataChannelLabel = "interactions";
 
-/// Soniox takes one offer with every candidate, so gathering must finish first.
+/// How long ICE gathering may take to find a first relay candidate.
 const Duration _iceGatheringTimeout = Duration(seconds: 10);
+
+/// How long the other relay candidates get to join the offer after the first.
+const Duration _relaySettleTime = Duration(milliseconds: 500);
 const Duration _offerTimeout = Duration(seconds: 15);
+
+/// Marks a relay candidate in its SDP line.
+const String _relayType = " typ relay";
 
 /// Soniox answers an accepted offer with 201 and the SDP answer.
 const int _offerAccepted = 201;
@@ -53,6 +59,7 @@ class FlutterWebRtcOmnioTransport({
     try {
       // Saved before the switch to voice chat, so closing can put it back.
       await _audioSession.saveAudioSession();
+      await _webRtc.initialize();
       await _webRtc.setAppleAudioConfiguration(configuration: _voiceChatAudio);
 
       step = OmnioConnectStep.peerConnection;
@@ -85,15 +92,19 @@ class FlutterWebRtcOmnioTransport({
         await peer.addTrack(track, microphone);
       }
       connection.listen(channel: await peer.createDataChannel(_dataChannelLabel, RTCDataChannelInit()));
-      await peer.setLocalDescription(await peer.createOffer());
+      final offer = await peer.createOffer();
+      // Watched first: gathering starts with the local description.
+      final gathering = _relayGathering(peer: peer);
+      await peer.setLocalDescription(offer);
 
       step = OmnioConnectStep.iceGathering;
-      final gathered = await cancel.race(future: _iceGatheringComplete(peer: peer));
-      iceGathering = gathered ? OmnioIceGathering.complete : OmnioIceGathering.timedOut;
+      iceGathering = await cancel.race(future: gathering);
       final sdp = (await cancel.race(future: peer.getLocalDescription()))?.sdp;
       if (sdp == null) throw StateError("The peer connection has no local offer");
       relayCandidates = _relayCandidates(sdp: sdp);
-      if (!gathered) throw TimeoutException("ICE gathering did not complete", _iceGatheringTimeout);
+      if (iceGathering == OmnioIceGathering.timedOut) {
+        throw TimeoutException("ICE gathering found no relay candidate", _iceGatheringTimeout);
+      }
       cancel.throwIfCancelled();
 
       step = OmnioConnectStep.offerSend;
@@ -138,19 +149,38 @@ class FlutterWebRtcOmnioTransport({
     }
   }
 
-  /// Whether ICE gathering completed within [_iceGatheringTimeout].
-  Future<bool> _iceGatheringComplete({required RTCPeerConnection peer}) {
-    if (peer.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete) return Future.value(true);
-    final complete = Completer<bool>();
-    peer.onIceGatheringState = (state) {
-      if (state == RTCIceGatheringState.RTCIceGatheringStateComplete && !complete.isCompleted) complete.complete(true);
-    };
-    return complete.future.timeout(_iceGatheringTimeout, onTimeout: () => false);
+  /// Waits until [peer]'s offer can be sent. Soniox takes one offer and needs
+  /// a relay candidate in it, but not every candidate: a network or TURN route
+  /// that never answers holds gathering open for about 40 s. Gathering can also
+  /// complete before the real network is found, so completing without a relay
+  /// candidate keeps waiting for one.
+  Future<OmnioIceGathering> _relayGathering({required RTCPeerConnection peer}) {
+    final result = Completer<OmnioIceGathering>();
+    var hasRelay = false;
+    void finish({required OmnioIceGathering gathering}) {
+      if (!result.isCompleted) result.complete(gathering);
+    }
+
+    peer
+      ..onIceCandidate = (candidate) {
+        if (hasRelay || !(candidate.candidate?.contains(_relayType) ?? false)) return;
+        hasRelay = true;
+        Timer(_relaySettleTime, () => finish(gathering: OmnioIceGathering.relayReady));
+      }
+      ..onIceGatheringState = (state) {
+        if (hasRelay && state == RTCIceGatheringState.RTCIceGatheringStateComplete) {
+          finish(gathering: OmnioIceGathering.complete);
+        }
+      };
+    return result.future.timeout(
+      _iceGatheringTimeout,
+      onTimeout: () => hasRelay ? OmnioIceGathering.relayReady : OmnioIceGathering.timedOut,
+    );
   }
 
   /// The relay candidates in [sdp]: Soniox refuses an offer without one.
   static int _relayCandidates({required String sdp}) =>
-      sdp.split("\n").where((line) => line.startsWith("a=candidate:") && line.contains(" typ relay")).length;
+      sdp.split("\n").where((line) => line.startsWith("a=candidate:") && line.contains(_relayType)).length;
 }
 
 class _WebRtcOmnioConnection({required final RecorderPrewarmClient _audioSession}) implements OmnioConnection {

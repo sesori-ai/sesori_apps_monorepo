@@ -20,7 +20,19 @@ class _MockAudioSession() extends Mock implements RecorderPrewarmClient;
 
 class _MockHttpClient() extends Mock implements http.Client;
 
-class _MockPeer() extends Mock implements RTCPeerConnection;
+class _MockPeer() extends Mock implements RTCPeerConnection {
+  @override
+  void Function(RTCIceCandidate candidate)? onIceCandidate;
+
+  @override
+  void Function(RTCIceGatheringState state)? onIceGatheringState;
+
+  void findRelay() => onIceCandidate?.call(
+    RTCIceCandidate("candidate:1 1 udp 41885439 203.0.113.7 50000 typ relay raddr 0.0.0.0 rport 0", "0", 0),
+  );
+
+  void completeGathering() => onIceGatheringState?.call(RTCIceGatheringState.RTCIceGatheringStateComplete);
+}
 
 class _MockStream() extends Mock implements MediaStream;
 
@@ -109,6 +121,7 @@ void main() {
 
     when(audioSession.saveAudioSession).thenAnswer((_) async {});
     when(audioSession.restoreAudioSession).thenAnswer((_) async {});
+    when(webRtc.initialize).thenAnswer((_) async {});
     when(() => webRtc.setAppleAudioConfiguration(configuration: any(named: "configuration"))).thenAnswer((_) async {});
     when(() => webRtc.createPeer(configuration: any(named: "configuration"))).thenAnswer((_) async => peer);
     when(webRtc.openMicrophone).thenAnswer((_) async => microphone);
@@ -119,8 +132,11 @@ void main() {
     when(() => peer.addTrack(any(), any())).thenAnswer((_) async => _MockSender());
     when(() => peer.createDataChannel(any(), any())).thenAnswer((_) async => channel);
     when(() => peer.createOffer()).thenAnswer((_) async => RTCSessionDescription("v=0 offer", "offer"));
-    when(() => peer.setLocalDescription(any())).thenAnswer((_) async {});
-    when(() => peer.iceGatheringState).thenReturn(RTCIceGatheringState.RTCIceGatheringStateComplete);
+    when(() => peer.setLocalDescription(any())).thenAnswer((_) async {
+      peer
+        ..findRelay()
+        ..completeGathering();
+    });
     when(peer.getLocalDescription).thenAnswer((_) async => RTCSessionDescription(_gatheredOffer, "offer"));
     when(() => peer.setRemoteDescription(any())).thenAnswer((_) async {});
     when(peer.close).thenAnswer((_) async {});
@@ -218,33 +234,102 @@ void main() {
     verifyAllReleased();
   });
 
-  test("ICE gathering that never completes fails after 10 s with the offer's relay candidates, unposted", () {
-    fakeAsync((async) {
-      when(() => peer.iceGatheringState).thenReturn(RTCIceGatheringState.RTCIceGatheringStateGathering);
-      Object? failure;
-      unawaited(connect().then<void>((_) {}, onError: (Object error) => failure = error));
+  group("ICE gathering", () {
+    const noRelayOffer = "v=0\r\n";
 
-      async.elapse(const Duration(seconds: 9));
-      expect(failure, isNull);
-      async.elapse(const Duration(seconds: 1));
+    setUp(() => when(() => peer.setLocalDescription(any())).thenAnswer((_) async {}));
 
-      expect(
-        failure,
-        _failure(
-          fault: _stepFault(OmnioConnectStep.iceGathering),
-          iceGathering: OmnioIceGathering.timedOut,
-          relayCandidates: 2,
-        ),
-      );
-      verifyNever(
-        () => httpClient.post(
-          any(),
-          headers: any(named: "headers"),
-          body: any(named: "body"),
-        ),
-      );
-      verifyAllReleased();
+    void verifyPosted({required int times}) => verify(
+      () => httpClient.post(
+        any(),
+        headers: any(named: "headers"),
+        body: _gatheredOffer,
+      ),
+    ).called(times);
+
+    void verifyNotPosted() => verifyNever(
+      () => httpClient.post(
+        any(),
+        headers: any(named: "headers"),
+        body: any(named: "body"),
+      ),
+    );
+
+    test("that completes with a relay candidate sends the offer at once", () {
+      fakeAsync((async) {
+        unawaited(connect());
+        async.flushMicrotasks();
+        peer.findRelay();
+        async.flushMicrotasks();
+        verifyNotPosted();
+
+        peer.completeGathering();
+        async.flushMicrotasks();
+
+        verifyPosted(times: 1);
+      });
     });
+
+    test("that never completes sends the offer once, 500 ms after the first relay candidate", () {
+      fakeAsync((async) {
+        unawaited(connect());
+        async.elapse(const Duration(seconds: 1));
+        peer.findRelay();
+        async.elapse(const Duration(milliseconds: 300));
+        peer.findRelay();
+        async.elapse(const Duration(milliseconds: 199));
+        verifyNotPosted();
+
+        async.elapse(const Duration(milliseconds: 1));
+        verifyPosted(times: 1);
+
+        async.elapse(const Duration(seconds: 20));
+        verifyNotPosted();
+      });
+    });
+
+    test("that completes with no relay candidate waits for a late one", () {
+      fakeAsync((async) {
+        unawaited(connect());
+        async.flushMicrotasks();
+        peer.completeGathering();
+        async.elapse(const Duration(seconds: 1));
+        verifyNotPosted();
+
+        peer.findRelay();
+        async.elapse(const Duration(milliseconds: 500));
+
+        verifyPosted(times: 1);
+      });
+    });
+
+    for (final completes in [false, true]) {
+      test("that finds no relay candidate fails after 10 s, unposted (completes: $completes)", () {
+        fakeAsync((async) {
+          when(peer.getLocalDescription).thenAnswer((_) async => RTCSessionDescription(noRelayOffer, "offer"));
+          Object? failure;
+          unawaited(connect().then<void>((_) {}, onError: (Object error) => failure = error));
+          async.flushMicrotasks();
+          peer.onIceCandidate?.call(RTCIceCandidate("candidate:3 1 udp 1 198.51.100.4 40000 typ srflx", "0", 0));
+          if (completes) peer.completeGathering();
+
+          async.elapse(const Duration(seconds: 9));
+          expect(failure, isNull);
+          async.elapse(const Duration(seconds: 1));
+
+          expect(
+            failure,
+            _failure(
+              fault: _stepFault(OmnioConnectStep.iceGathering),
+              iceGathering: OmnioIceGathering.timedOut,
+              relayCandidates: 0,
+            ),
+          );
+          verifyNotPosted();
+          verifyAllReleased();
+        });
+      });
+    }
   });
 
   test("an offer that can't be sent fails at the send step", () async {
@@ -286,7 +371,7 @@ void main() {
   });
 
   test("cancelling while ICE gathers stops at once and releases everything", () async {
-    when(() => peer.iceGatheringState).thenReturn(RTCIceGatheringState.RTCIceGatheringStateGathering);
+    when(() => peer.setLocalDescription(any())).thenAnswer((_) async {});
     final cancel = OmnioConnectCancel();
     final attempt = connect(cancel: cancel);
     await pumpEventQueue();
