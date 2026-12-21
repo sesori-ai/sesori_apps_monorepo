@@ -1,0 +1,345 @@
+# Token Growth Metric
+
+Slug: `token-growth-metric`. Phase 1 is planned in detail. Later phases are rough bullets and get their own plan when
+they start.
+
+## Goal
+
+Measure Sesori's growth by the tokens its harnesses process (input and output), not only by messages. Models do more
+per prompt now, and in 2.0 agents keep working between prompts, so activity can grow while message counts fall.
+
+Counts only, never content. They travel over the existing product-analytics path and are reported per account per
+day. This ships with 2.0, with no 1.x change, and history starts at deploy with no backfill.
+
+## Current behavior
+
+### Which harnesses report usage
+
+Found by reading code and fixtures only. "Inferred" means it came from upstream knowledge, not from this repo. All
+paths are under `bridge/`.
+
+| Harness | Fields on the wire | Where it arrives | Status |
+| --- | --- | --- | --- |
+| OpenCode v2 | input, output, reasoning, cache read, cache write, cost | `sesori_plugin_opencode/lib/src/v2/models/v2_event.dart` `V2SessionStepEnded.tokens` (`TokenUsageInfo`) | Typed, then dropped by `v2/sse/v2_event_mapper.dart` |
+| OpenCode v1 | same | `AssistantMessage.tokens`, `StepFinishPart.tokens` | Typed, then dropped. v1 is being sunset: out of scope |
+| Claude Code | per call: input, output, cache creation, cache read; per turn: `result.usage` (inferred) | `sesori_plugin_claude/lib/src/api/models/claude_stream_message.dart` `ClaudeAssistantMessage.message` (raw map), `ClaudeResultMessage` | Ignored. `ClaudeResultMessage.fromJson` doesn't read usage |
+| Codex | input (includes cached), cached input, output (includes reasoning), reasoning, total; per turn and per thread | app-server `thread/tokenUsage/updated` (shape inferred), rollout `token_count` | Dropped on purpose at `sesori_plugin_codex/lib/src/codex_event_mapper.dart` ("no Session field"), asserted by a test |
+| Grok | `turn_completed.usage`: input, output, cached read, cache creation, reasoning, per-model split | `sesori_plugin_grok/lib/src/api/models/grok_session_notification_dto.dart` `GrokTurnCompleted` | Dropped, only `promptId` is kept |
+| Pi | per assistant message: input, output, cache read, cache write, cost | `sesori_plugin_pi/lib/src/api/models/pi_event.dart` `PiMessageEndEvent` (raw) | Dropped |
+| OMP and any ACP harness | ACP `usage_update` (context-window running total) and the unstable `PromptResponse.usage` (inferred) | `sesori_plugin_acp/lib/src/acp_plugin.dart` prompt result, `acp_protocol.dart` `AcpPromptResult` | Dropped, only `stopReason` is read |
+| Antigravity, Copilot, Cursor, DeepSeek, Hermes, Muse | Nothing seen | ACP (Muse through its in-process ACP adapter) | No fixture or field shows usage. Needs a live capture |
+
+There is no Gemini plugin. Nothing in `sesori_plugin_interface` or `shared/` carries usage: the only token field is
+the compaction `freedTokens`.
+
+Granularity and cache semantics differ:
+
+- OpenCode and Pi report per model call, so a turn sums several. OpenCode's input excludes both cache splits, and its
+  output excludes reasoning.
+- Claude Code repeats usage across frames of one message, so per-frame counting double counts. `result` gives one turn
+  total (inferred). Anthropic's input excludes cache reads and cache writes.
+- Codex input includes cached input; the fixture shows 15,502 input with 15,360 cached. Output includes reasoning.
+- Grok gives one total per turn. Its input appears to include cache reads (inferred from the fixture's totals).
+
+### How message counts reach /traction/ today
+
+1. The desktop app logs `session_message_sent` and `session_created_with_message`.
+   `DesktopProductAnalyticsDeliveryService` (`client/module_desktop_core`) posts each one to the auth server's
+   `POST /product-analytics/events`. Mobile sends the same events through Firebase GA4.
+2. The auth server (`src/routes/product-analytics.ts`) authenticates the account and validates a closed schema
+   (`src/types/product-analytics.ts`). Every param is a closed enum, the body is at most 1 KiB, and the limit is 60
+   events a minute per account. It rechecks the account's analytics preference, derives the pseudonymous `user_key`,
+   and stores the event in Mongo with a TTL.
+3. The daily auth export copies events to BigQuery `desktop_product_events`. Params are `STRING` columns, the export
+   asserts the exact column order, and raw partitions expire after 90 days.
+4. The warehouse (`sesori_analytics_platform`) flattens GA4 and desktop events (`sql/10_events_flattened.sql`) and sums
+   them per `user_key` per day into curated `user_activity_daily` (`sql/20_user_activity_daily.sql`). Internal
+   accounts and deletion tombstones are excluded. The reporting view `daily_messages` (`sql/50_reporting_views.sql`)
+   sums that per day.
+5. The website's `.github/workflows/warehouse-sync.yml` reads `daily_messages` at 09:30 UTC and posts it to
+   `/api/internal/warehouse` (`src/lib/analytics/warehouse.ts`). `/traction/` (`src/pages/traction.astro`,
+   `src/lib/analytics/traction.ts`) shows messages in the last 30 days, the change against the 30 days before, and a
+   7-day average chart.
+
+The bridge sends no product analytics today. `docs/regression/analytics.md` says so ("the bridge is excluded"). It does
+call the auth server with the account's token, through `SesoriServerApi` (for example `recordFirstSession`).
+
+### What the privacy policy and consent say now
+
+The policy lives in the auth server at `assets/legal/privacy.md` and is served on both privacy URLs.
+
+- Section 3.5 lists "product usage events, including bounded feature outcomes and canonical screen categories" and
+  "performance metrics".
+- It says events "cannot contain ... coding provider, model, agent, tool, or command names, except that message and
+  side-question outcomes carry a pinned identifier of which supported coding harness ... ran the message".
+- It says "The Sesori desktop app sends these same account-linked product analytics events directly to Sesori's
+  servers ... Each event also carries the operating system ... and the app version."
+- Section 14.1: "Turning the control off suppresses account-linked product analytics events immediately on that
+  installation and synchronizes the preference for reporting and other supported clients."
+
+The in-app control is "Basic usage analytics: Share basic feature usage, never your code or messages." It is on by
+default (`user-repo.ts` defaults to `Enabled`). That copy stays true for token counts.
+
+Token counts are product usage, so the broad wording covers them. Two sentences would become inaccurate, though: the
+harness identifier exception names only message and side-question outcomes, and only the desktop app is named as a
+sender. See decision 3.
+
+## Design
+
+### Route
+
+The bridge sends one event per finished turn, with that turn's token counts, through the same endpoint the desktop app
+uses. The warehouse sums them per account per day.
+
+The bridge is the sender, not the apps. In 2.0 agents run while no app is open, and phone users with a CLI bridge have
+no desktop app at all. Only the bridge sees every turn.
+
+Rejected:
+
+- **App-side counting.** It misses turns that run with no app open.
+- **Daily aggregation on the bridge.** It needs a persisted counter, a flush schedule and restart recovery. The
+  warehouse already aggregates per account per day.
+- **A new endpoint or a usage collection on the auth server.** The existing route already gives preference gating,
+  validation, dedupe, export and deletion.
+
+### Pinned event contract
+
+This is additive to `schemaVersion: 1`.
+
+```json
+{
+  "schemaVersion": 1,
+  "platform": "MACOS",
+  "appVersion": "2.0.3",
+  "name": "harness_turn_usage",
+  "occurredAtMicros": 1797000000000000,
+  "params": {
+    "harness": "claude_code",
+    "input_tokens": "1830",
+    "cache_read_tokens": "412000",
+    "cache_write_tokens": "9100",
+    "output_tokens": "2650"
+  }
+}
+```
+
+| Param | Rule |
+| --- | --- |
+| `harness` | Required, the existing `ProductAnalyticsHarness` enum |
+| `input_tokens` | Required. Input not read from cache and not written to cache. Decimal string `^(0\|[1-9][0-9]{0,9})$` |
+| `cache_read_tokens` | Optional, same format. Absent when the harness doesn't split cache reads out |
+| `cache_write_tokens` | Optional, same format. Absent when the harness doesn't report cache writes |
+| `output_tokens` | Required, same format. Includes reasoning tokens |
+
+- `platform` is the bridge's OS and `appVersion` is `bridgeVersion`. The server's `^\d{1,4}\.\d{1,4}\.\d{1,6}$`
+  accepts stable versions only; internal builds (`x.y.z-internal.N`) and dev builds don't send (see Bridge).
+- `occurredAtMicros` is the bridge clock when the usage event arrives, at turn end, which assigns it to a UTC day.
+- Counts are strings because params are `STRING` columns end to end. The warehouse casts them.
+- The 10-digit cap bounds a single turn far above anything real.
+- Absent means "not reported", which is different from 0.
+- The privacy boundary comment in `product-analytics.ts` changes from "every parameter is a closed enum" to "a closed
+  enum, or a bounded decimal count on `harness_turn_usage`".
+
+All four parts go on the wire, so the headline definition (decision 1) lives in one SQL view. It can change later
+without a bridge release.
+
+### Bridge
+
+- **Interface.** `sesori_plugin_interface` gains a `PluginTurnUsage` model with `inputTokens`, `cacheReadTokens?`,
+  `cacheWriteTokens?` and `outputTokens`, and a plugin event `BridgeSseTurnUsage({required usage})`, emitted once per
+  finished turn of each backend session. It is a separate event, not a field on `BridgeSseSessionIdle`. That leaves
+  the runtime's synthetic idle and ACP's deferred root idle alone, and nothing reaches clients. The exhaustive
+  `BridgeSseEvent` switches gain a case: `session_event_service.dart` (three switches),
+  `repositories/mappers/session_event_mapper.dart`, and `sse/bridge_event_mapper.dart` (maps to `null`).
+- **Normalization stays in each plugin**, because cache semantics are harness-specific (see Current behavior). Field
+  names below are unconfirmed until step 7 captures one live payload per harness in a sandbox:
+  - **Claude Code:** read `ClaudeResultMessage` usage once per turn, never the per-frame usage.
+  - **Codex:** keep the latest app-server `thread/tokenUsage/updated` value for each thread's running turn, and emit
+    it on that thread's `turn/completed`. The repo has rollout fixtures (`turn_token_usage`, `cached_input_tokens`,
+    `cache_write_input_tokens`) but no app-server payload fixture. The intent: input minus cached input minus cache
+    writes, cache read = cached input, cache write = cache-write input.
+  - **OpenCode v2:** sum `V2SessionStepEnded.tokens` per backend session id over the turn, and emit on that session's
+    idle. Child sessions are never folded into the parent. Set `output = output + reasoning`.
+- **Recording seam.** `SessionEventService._normalize` handles `BridgeSseTurnUsage` as its first check, next to
+  `BridgeSseSessionDeleted`. It calls a new Layer-3 `TurnUsageAnalyticsService.record(pluginId, usage, endedAt)`
+  without awaiting it, and returns `const []`. This is the one generation-checked path that sees each event once. A
+  Layer-4 listener on `PluginRuntime.backendEvents` would be wrong: that stream replays up to 1,024 old events to a
+  late subscriber, which would double count.
+- **Layers:**
+  - `TurnUsageAnalyticsService` (Layer 3) holds only the gates. It sends only when `bridgeVersion` is a plain stable
+    `x.y.z` (internal and dev builds don't send) and an account is signed in.
+  - A new `ProductAnalyticsRepository` (Layer 2, `bridge/app/lib/src/repositories/`) maps the plugin id to the wire
+    `harness` with an exhaustive switch over the shipped plugin ids, in a mapper under `repositories/mappers/`. An
+    unknown id reports to Sentry and sends nothing (global "match known values" rule).
+  - The repository calls a new `SesoriServerApi.recordProductEvent` (Layer 1), with one attempt and failures
+    logged. The server's preference recheck is the consent gate, as it is for desktop.
+- **Wire model.** The request is a Freezed model in `bridge/app/lib/src/api/models/`, not a hand-built map. A bridge
+  test checks it against the server's published schema, like the desktop contract test does for the client.
+
+### Server and warehouse
+
+- **Auth server:** adds the event variant and its param schema. The export appends the four counts to
+  `desktopEventParamColumns` in DDL order; the default identity mapping covers the names. The Mongo document, TTL,
+  dedupe key `(userKey, eventName, occurredAtMicros)` and deletion are unchanged.
+- **Warehouse table:** `desktop_product_events` gains `input_tokens`, `cache_read_tokens`, `cache_write_tokens` and
+  `output_tokens` as `STRING`, appended with `ALTER TABLE ADD COLUMN`. The runbook's "Adding a desktop parameter
+  column" fixes the order: the auth change merges and its export image is built first, then the `ALTER` is applied
+  right after a good 03:00 UTC export and the export image is rolled in the same window. The old image fails its
+  exact-schema check once the columns exist.
+- **Flattening and daily sums:** the curated `events_flattened` table gains four `INT64` columns (an `ALTER` block in
+  `00_datasets.sql`, like `question_count`). `10_events_flattened.sql` allowlists `harness_turn_usage` in the param
+  projection, `required_parameter_names` (`harness`, `input_tokens`, `output_tokens`; cache fields optional), the
+  semantics `CASE` and the dedupe partition, with `SAFE_CAST` to `INT64`. `20_user_activity_daily.sql` adds four sums per `user_key` per day. They are not "meaningful activity",
+  so activation and retention don't move.
+- **Reporting view:** the new `daily_tokens` (`50_reporting_views.sql`) has one row per complete UTC day with the four
+  sums and `tokens` per decision 1. It follows `daily_messages`' watermark and first-day rules, starting at the deploy
+  date.
+- **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which is
+  optional while the first sync runs, so an empty view can't wipe the message charts. `/internal/` shows tokens per
+  day. `/traction/` follows decision 2.
+
+## Decisions for the user
+
+1. **What counts as "tokens"?**
+   - **A, recommended: work tokens = input + cache writes + output, excluding cache reads.**
+     - Measures new content the model took in and produced, so it follows real work.
+     - Cache reads are left out because in long Claude Code sessions they are most of the input. They scale with
+       context length times model calls, not with work done, so a harness or model change can swing them a lot.
+     - Tradeoff: for a harness that reports no cache split, cached input lands in `input_tokens` and counts as work.
+       All phase-1 harnesses report the split, so phase 1 is comparable. Later harnesses without it are tagged.
+     - Reasoning is folded into output for every harness (OpenCode reports it apart, Codex and Claude include it), so
+       per-harness numbers compare only after that normalization, which the bridge does.
+   - **B: all tokens = input + cache reads + cache writes + output.**
+     - Matches what providers bill and show as "total tokens", and it is the same for every harness whether or not it
+       splits caching.
+     - Tradeoff: cache reads dominate it, so it is mostly a measure of context size. Claude Code's share would outweigh
+       everything else, and harness mix shifts would read as growth or decline.
+   - Both are computed from the same four stored parts, so switching later is a one-view SQL change with full history.
+2. **What does /traction/ show publicly?**
+   - **a, recommended:** tokens only on `/internal/` until 60 days of data exist, which the 30-against-30 change needs.
+     Then add a tokens row under "Are people using it?", below messages, with the 30-day total, the change and a
+     7-day average chart. Add a line naming the assistants that report usage. No per-harness split in public.
+   - **b:** replace messages with tokens as the headline once 60 days exist.
+   - **c:** tokens internal only, indefinitely.
+   - Messages stay either way. They have history, and dropping them would look like hiding a decline.
+3. **Privacy wording?**
+   - **a, recommended:** a small edit to `assets/legal/privacy.md`, live before the first 2.0 release that sends.
+     - In 3.5, add "token counts a coding harness reports for a finished turn (input, cache and output totals, never
+       the content)".
+     - Extend the harness exception to these token counts.
+     - Name the Sesori bridge next to the desktop app as a direct sender, carrying the OS and the bridge version.
+     - In 14.1, say that when the control is off, Sesori's servers discard what the bridge sends.
+     - The in-app control copy stays as it is.
+   - **b:** no change. The broad "product usage events" wording arguably covers counts, but two sentences would then be
+     inaccurate.
+   - **c:** option a plus new in-app control copy that mentions usage totals. That's more churn, and the current copy
+     ("never your code or messages") stays true.
+
+## Phase 1 steps
+
+Titles: `<emoji> [token-growth-metric] <description> [step x/10]`.
+
+| # | Repo | Title | Depends on |
+| --- | --- | --- | --- |
+| 1 | monorepo | 🌱 Raise the plan | |
+| 2 | monorepo | 🌱 Contract test accepts count params | 1; merges before step 3 |
+| 3 | auth | 🌿 Accept and export `harness_turn_usage` | 2 merged; image built, not rolled |
+| 4 | analytics platform | ⚙️ Token columns, daily sums and `daily_tokens` view | 3 merged, decision 1; deployed with the image roll |
+| 5 | auth | 🌱 Privacy notice for token counts | decision 3; live before a stable 2.0 release that has step 7 |
+| 6 | monorepo | ⚙️ Bridge turn-usage event, repository, service and sender | 3 and 4 live |
+| 7 | monorepo | ⚙️ Claude Code, Codex and OpenCode v2 report turn usage | 6 |
+| 8 | website | 🌿 Tokens on /internal/ and the traction sync | 4; decision 2 |
+| 9 | monorepo | 🌱 Reconcile `docs/regression/analytics.md` and `docs/HARNESS_CAPABILITIES.md` | 7 |
+| 10 | monorepo | 🌿 Verify and retire | all |
+
+Each step is well under 1,500 changed lines. Step 7 is the largest: three normalizers plus fixture tests.
+
+- **Step 2.** `client/module_desktop_core/test/services/auth_server_analytics_contract_test.dart` reads the server
+  schema from `master`, and its parser accepts only `z.enum` params. It would fail every client PR once step 3 merges.
+  Extend the parser to accept the pinned count schema.
+- **Step 3.** Add the variant, the param schemas and the export columns. Test acceptance, rejection of non-digit,
+  11-digit and negative counts, and missing required counts.
+- **Step 4.** Add the columns, the `ALTER` blocks, flattening with casts and a rejection test for non-numeric strings,
+  the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
+  internal account, and a deletion tombstone. The keyed-table inventory is unchanged, because the tables are the same.
+- **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method and the
+  request model. Bridge tests cover the harness mapping, the version and sign-in gates, a failure that is logged and
+  doesn't throw, `_normalize` returning nothing to clients, and the request against the server schema. No plugin
+  emits yet, so the step is inert.
+- **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
+  those payloads. Replace the Codex test that asserts usage is dropped.
+- **Step 8.** Add the sync, the parser and the `/internal/` chart. `/traction/` changes only per decision 2, and the
+  footer names the counted assistants.
+
+## Verification
+
+- **Highest level: L3.** It covers an event from a real harness turn through the auth route, the export and the
+  warehouse view.
+- **Matrix:** Claude Code, Codex and OpenCode v2. Each runs one sandboxed bridge on macOS, under `env -i` with the
+  sandbox HOME and the model pinned to 9router, and sends one prompt that makes the harness use a tool.
+  - Check one `harness_turn_usage` per turn, with no per-frame duplicates.
+  - Check the counts against the harness's own report for that turn.
+  - Check that each turn is counted exactly once: Claude Code's Task sub-agents and side questions, Codex sub-agent
+    threads (each has its own `turn/completed`), and OpenCode v2 child sessions.
+- **Pipeline drill:** a dev test account posts events and they appear in raw `desktop_product_events`. Test accounts
+  are excluded from reporting, so the view is checked with fixtures, not live rows.
+- **Not covered:** phone and desktop UI, because nothing user-visible changes. No iOS simulator cell is needed.
+
+## Complexity budget
+
+| New part | Kind | Why |
+| --- | --- | --- |
+| Four `STRING` columns on `desktop_product_events` | Persistent | Raw counts, which expire with the table's 90-day partitions |
+| Four `INT64` columns on `events_flattened` | Persistent | Typed counts for the daily sums |
+| Four sum columns on `user_activity_daily`, plus `daily_tokens` | Persistent | Per-account-per-day aggregate and the reporting read |
+| Codex per-thread latest usage | In-memory, one entry per running turn, cleared at turn end | Usage arrives in a separate notification before `turn/completed` |
+| OpenCode v2 per-turn sum | In-memory, cleared at turn end | Usage comes per model call |
+| `tokens` in the website's warehouse doc | Persistent, one doc | Same as `messages` |
+
+Deliberately left out:
+
+- A bridge disk queue, retries, batching, or a daily counter. Losing a turn's event on a crash or outage is acceptable
+  for a growth trend.
+- A preference cache on the bridge, because the server gate already decides.
+- A `dart.vm.product` gate, because the stable-version gate already excludes dev and internal builds.
+- Any client change.
+- Any per-session or per-model breakdown.
+- Cost in dollars.
+- Backfill.
+
+### Safeguards and evidence
+
+| Safeguard | Evidence | Without it |
+| --- | --- | --- |
+| Turn-level usage only (Claude `result`, Codex turn total) | Inferred from the stream format: Claude repeats usage across frames of one message; confirmed in step 7 | Double counting |
+| Server preference recheck | Requirement | An opted-out account's counts would be stored |
+| Counts as bounded digit strings | Privacy boundary | A modified bridge could store free text |
+| Separate usage event, not an idle field | Ordinary flow. The synthetic and deferred idles carry no usage | Lost or misattributed usage |
+
+Accepted without a safeguard: the 60-a-minute rate limit can drop events for an account running many agents at once.
+That's rare, and the server returns 429 without storing. Two turns on one account that end in the same microsecond
+collapse into one under the Mongo natural key.
+
+## Plan review
+
+One `architecture-plan-review` pass (approve with changes). Applied: a Layer-2 repository and mapper between the
+service and the API, the reason for the `_normalize` seam, the auth-first rollout order from the runbook, the contract
+test step, the `events_flattened` columns, the stable-version gate, unconfirmed Codex field names, the export column
+list and dedupe key, and explicit exactly-once checks.
+
+## Cleanup assessment
+
+Nothing becomes obsolete. Message counts stay, as decided above. The Codex mapper comment and test that assert usage is
+dropped are replaced in step 7, and `analytics.md`'s "the bridge is excluded" is corrected in step 9.
+
+## Later phases (rough)
+
+- **More harnesses:** Grok (`turn_completed.usage`), Pi (sum `message_end` usage) and a generic ACP
+  `PromptResponse.usage` parse, which would cover OMP and any ACP agent that sends it. Coverage gaps understate growth
+  until they land.
+- **Live-capture the six with no evidence** (Antigravity, Copilot, Cursor, DeepSeek, Hermes, Muse) to learn whether
+  they send ACP usage at all. Harnesses that never do stay uncounted, and the public copy says so.
+- **Mark coverage changes on the chart.** Each new harness adds a step in the totals that isn't growth, so the charts
+  should mark the day it started counting, the way releases are marked.
+- **Revisit the headline** once most harnesses report, for example switching the /traction/ headline to tokens if
+  decision 2 chose a separate row.
