@@ -80,7 +80,8 @@ class MusePlugin._({
   final MuseSessionOptionsService _museSessionOptionsService = museSessionOptionsService;
 
   /// Muse's `session/list` treats `workspaceRoot` as an optional filter over every
-  /// stored session, paged with `nextCursor`; each row carries its root.
+  /// stored session, paged with `nextCursor`; each row carries its root (1.5.1
+  /// schema).
   @override
   AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
 
