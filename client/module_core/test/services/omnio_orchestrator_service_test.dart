@@ -19,14 +19,20 @@ MessageWithParts _user(String id, {required String? promptId, required String te
   parts: [MessagePart.text(id: "$id-0", sessionID: "orchestrator", messageID: id, text: text)],
 );
 
-MessageWithParts _assistant(String id, {required String text}) => MessageWithParts(
+MessageWithParts _assistant(
+  String id, {
+  required String text,
+  bool completed = true,
+  MessageSender sender = MessageSender.agent,
+}) => MessageWithParts(
   info: Message.assistant(
     id: id,
     sessionID: "orchestrator",
     agent: null,
     modelID: null,
     providerID: null,
-    time: null,
+    sender: sender,
+    time: MessageTime(created: 1, completed: completed ? 2 : null),
     notice: null,
   ),
   parts: [MessagePart.text(id: "$id-0", sessionID: "orchestrator", messageID: id, text: text)],
@@ -143,5 +149,43 @@ void main() {
     ).thenAnswer((_) async => ApiResponse<void>.error(ApiError.generic()));
 
     await expectLater(service.ask(sessionId: "orchestrator", message: "Hi"), throwsA(isA<ApiError>()));
+  });
+
+  test("an idle that comes before the reply is written keeps waiting, and Sesori's own messages are skipped", () async {
+    var done = false;
+    final reply = service.ask(sessionId: "orchestrator", message: "Run the tests").whenComplete(() => done = true);
+    await pumpEventQueue();
+    final promptId = sentPromptId;
+    if (promptId == null) fail("not sent");
+
+    // An earlier turn's idle lands right after the prompt was stored.
+    transcript = [_user("u-1", promptId: promptId, text: "Run the tests")];
+    events.add(_idle);
+    await pumpEventQueue();
+    // Then a reply still being written.
+    transcript = [...transcript, _assistant("a-1", text: "Running", completed: false)];
+    events.add(_idle);
+    await pumpEventQueue();
+    expect(done, isFalse);
+
+    transcript = [
+      _user("u-1", promptId: promptId, text: "Run the tests"),
+      _assistant("a-1", text: "All 12 pass."),
+      _assistant("a-2", text: "An agent asked for a review.", sender: MessageSender.sesori),
+    ];
+    events.add(_idle);
+
+    expect(await reply, "All 12 pass.");
+  });
+
+  test("a prompt that settles without showing in the chat relays nothing", () async {
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi");
+    await pumpEventQueue();
+    final promptId = sentPromptId;
+    if (promptId == null) fail("not sent");
+
+    events.add(SesoriSessionPromptSettled(sessionID: "orchestrator", promptID: promptId));
+
+    expect(await reply.timeout(const Duration(seconds: 1)), isNull);
   });
 }
