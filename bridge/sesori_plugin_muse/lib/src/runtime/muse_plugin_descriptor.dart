@@ -80,13 +80,13 @@ final class const MusePluginDescriptor({
   @override
   bool get replaysHistoryDuringTurn => false;
 
-  /// Muse 1.4.28's `initialize` advertises image prompts.
+  /// Muse's `initialize` advertises image prompts (1.4.28 and 1.5.1).
   @override
   bool get supportsPromptAttachments => true;
 
   /// `muse serve` admits Sesori's MCP server on each session through scoped
   /// session admission, without trusting the workspace, so a checkout's own
-  /// hooks and `.mcp.json` servers stay off. Muse 1.4.28 relies on the model
+  /// hooks and `.mcp.json` servers stay off. Muse 1.5.1 relies on the model
   /// endpoint returning tool names already joined (`mcp__sesori_bridge__x`);
   /// turn this back to `false` to drop Sesori's tools from Muse sessions.
   @override
@@ -223,7 +223,7 @@ final class const MusePluginDescriptor({
   ///
   /// `muse usage --json` neither starts a session nor needs workspace trust,
   /// and while logged out it fails at once with "not logged in: run `muse
-  /// login` first" (verified 1.4.28). Only that wording downgrades setup;
+  /// login` first" (verified 1.4.28 and 1.5.1). Only that wording downgrades setup;
   /// any other answer, such as a network error from a logged-in account,
   /// leaves a working install ready.
   Future<PluginSetupStatus> _inspectLogin({

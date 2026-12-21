@@ -439,8 +439,8 @@ sub-agent parts.
   (output shows when the call completes) and passes Muse's tool name in `_meta`,
   so `mcp__sesori_bridge__*` calls show as Sesori tools. Sesori's tools reach it
   as a session-admitted streamable-HTTP MCP server on every start and resume.
-  Verified live through a name-joining proxy: `list_tasks` succeeded. Muse 1.4.28
-  ignores the Responses `namespace` field, so this relies on the model endpoint
+  Verified live through a name-joining proxy: `list_tasks` succeeded. Muse 1.4.28 and
+  1.5.1 ignore the Responses `namespace` field, so this relies on the model endpoint
   returning joined names, as Meta's endpoint is assumed to.
   Live check without a Meta account: in an isolated `env -i` HOME, point Muse's
   `settings.json` `endpoint_transport.base_url` at a local proxy in front of an

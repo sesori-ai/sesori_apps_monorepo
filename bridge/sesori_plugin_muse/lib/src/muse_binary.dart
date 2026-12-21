@@ -9,7 +9,7 @@ import "package:acp_plugin/acp_plugin.dart";
 abstract final class MuseBinary() {
   static const String defaultBinary = "muse";
 
-  /// Muse 1.4.28 admits a session's own MCP servers (`session/start`
+  /// Muse 1.5.1 admits a session's own MCP servers (`session/start`
   /// `config.admitSessionMcpServers`) only behind this experimental switch.
   static const String sessionMcpAdmissionEnvironmentKey = "MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION";
   static const String sessionMcpAdmissionEnvironmentValue = "on";

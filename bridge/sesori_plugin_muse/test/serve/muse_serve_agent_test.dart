@@ -1,8 +1,10 @@
 import "dart:async";
+import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:muse_plugin/src/muse_binary.dart";
 import "package:muse_plugin/src/serve/muse_serve_agent.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:test/test.dart";
 
 import "../fixtures/muse_serve_fixtures.dart";
@@ -339,6 +341,42 @@ void main() {
       );
     });
 
+    group("compact ack status", () {
+      late BufferingStdout log;
+
+      setUp(() {
+        log = BufferingStdout();
+        IOOverrides.global = _StderrOverrides(output: log);
+        addTearDown(() => IOOverrides.global = null);
+      });
+
+      Future<Object?> compactWith({required Map<String, dynamic> ack}) async {
+        await newSession();
+        final compacting = acp.request(
+          method: "session/prompt",
+          params: {
+            "sessionId": fixtureSessionId,
+            "prompt": [
+              {"type": "text", "text": "/compact"},
+            ],
+          },
+        );
+        await muse.answer(method: "session/compact", result: ack);
+        muse.notify(method: "item/completed", params: compactionCompacted());
+        return await compacting;
+      }
+
+      test("a steered compaction waits for its compaction item, with no error log", () async {
+        expect(await compactWith(ack: compactSteeredResult()), {"stopReason": "end_turn"});
+        expect(log.text, isNot(contains("compact status")));
+      });
+
+      test("an unknown compact status logs an error and still waits for the compaction item", () async {
+        expect(await compactWith(ack: {...compactAcceptedResult(), "status": "deferred"}), {"stopReason": "end_turn"});
+        expect(log.text, contains("unknown compact status"));
+      });
+    });
+
     test("an admitted compaction that fails fails the command", () async {
       await newSession();
       final compacting = acp.request(
@@ -524,4 +562,9 @@ void main() {
       });
     });
   });
+}
+
+final class _StderrOverrides({required final BufferingStdout _output}) extends IOOverrides {
+  @override
+  Stdout get stderr => _output;
 }

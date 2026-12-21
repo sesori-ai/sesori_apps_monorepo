@@ -328,6 +328,7 @@ const _$MuseCompactStatusEnumMap = {
   MuseCompactStatus.accepted: 'accepted',
   MuseCompactStatus.queued: 'queued',
   MuseCompactStatus.noop: 'noop',
+  MuseCompactStatus.steered: 'steered',
   MuseCompactStatus.unknown: 'unknown',
 };
 

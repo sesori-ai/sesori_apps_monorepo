@@ -266,6 +266,15 @@ void main() {
     expect(ack.reason, "no_compactable_history");
   });
 
+  test("a steered compact ack parses as steered", () async {
+    final (_, ack) = await roundTrip(
+      call: () => client.compact(sessionId: fixtureSessionId, timeout: const Duration(seconds: 5)),
+      result: compactSteeredResult(),
+    );
+
+    expect(ack.status, MuseCompactStatus.steered);
+  });
+
   test("an admitted compaction that fails ends in a typed compaction item", () async {
     final received = <MuseServeNotification>[];
     final subscription = client.notifications.listen(received.add);

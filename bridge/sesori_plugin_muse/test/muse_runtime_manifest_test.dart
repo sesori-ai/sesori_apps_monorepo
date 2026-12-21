@@ -8,13 +8,13 @@ import "package:test/test.dart";
 void main() {
   const manifest = MuseRuntimeManifest();
 
-  test("keeps the PATH floor and targets 1.4.28", () {
+  test("keeps the PATH floor and targets 1.5.1", () {
     expect(manifest.runtimeId, "muse");
     expect(manifest.pathExecutableName, "muse");
     expect(manifest.binaryFileName, Platform.isWindows ? "muse.exe" : "muse");
     expect(manifest.minPathVersion.raw, "1.4.28");
     expect(manifest.bundledVersion.raw, MuseRuntimeManifest.targetVersion);
-    expect(MuseRuntimeManifest.targetVersion, "1.4.28");
+    expect(MuseRuntimeManifest.targetVersion, "1.5.1");
   });
 
   test("reads the version from `muse --version` output", () {
@@ -26,7 +26,7 @@ void main() {
     );
 
     expect(validator.parseVersionOutput(output: "Muse Code 1.4.28 (1.4.28-R10562.1)\n")?.raw, "1.4.28");
-    expect(validator.parseVersionOutput(output: "Muse Code 1.5.0 (1.5.0-R11000.1)\n")?.raw, "1.5.0");
+    expect(validator.parseVersionOutput(output: "Muse Code 1.5.1 (1.5.1-R11278.1)\n")?.raw, "1.5.1");
   });
 
   test("maps all six official direct binary assets", () {
@@ -59,10 +59,10 @@ void main() {
         ) ??
         fail("missing macOS arm64 asset");
 
-    expect(asset.sha256, "b1d3a4032de4adceb19e247e1a423d1c4b0edaf425b1627333413382411a956e");
+    expect(asset.sha256, "b412695ab374939b701bec2811f934e14effdcc2a784968e45aa044fcdd159f1");
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=1.4.28-R10562.1&file=muse-aarch64-macos",
+      "https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=1.5.1-R11278.1&file=muse-aarch64-macos",
     );
   });
 }
