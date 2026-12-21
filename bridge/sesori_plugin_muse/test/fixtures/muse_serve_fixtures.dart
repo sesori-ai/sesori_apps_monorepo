@@ -189,6 +189,26 @@ Map<String, dynamic> compactAcceptedResult() => {
   "status": "accepted",
 };
 
+/// `session/compact` ack while a run is active: the compaction runs at the
+/// run's next model-call boundary (1.5.1 schema-based).
+Map<String, dynamic> compactSteeredResult() => {
+  "commandId": "01a26c00-0000-7000-8000-000000000004",
+  "status": "steered",
+};
+
+/// The terminal `compaction` item of an admitted compaction that succeeded
+/// (schema-based).
+Map<String, dynamic> compactionCompacted() => {
+  "item": {
+    "itemId": "01a26c00-0000-7000-8000-000000000005",
+    "kind": "compaction",
+    "outcome": "compacted",
+    "status": "completed",
+    "trigger": "manual",
+  },
+  "sessionId": fixtureSessionId,
+};
+
 /// The terminal `compaction` item of an admitted compaction that failed
 /// (schema-based).
 Map<String, dynamic> compactionFailed() => {
