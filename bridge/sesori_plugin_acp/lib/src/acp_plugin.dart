@@ -26,17 +26,22 @@ enum AcpResidencyPreference() {
   resumeFirst,
 }
 
-/// What one harness's *unfiltered* `session/list` (all pages, following
-/// `nextCursor`) is known to cover. It decides whether [AcpPlugin.listAllSessions]
-/// also scans each known directory with `session/list {cwd}`.
+/// Whether one harness's *unfiltered* `session/list` (all pages, following
+/// `nextCursor`) already holds everything its `session/list {cwd}` scans could
+/// add. It decides whether [AcpPlugin.listAllSessions] also scans each known
+/// directory.
 enum AcpUnfilteredListCoverage() {
-  /// Verified to return every session from every directory, each with its
-  /// `cwd`, so per-directory scans add nothing and are skipped.
+  /// Verified: no scoped call returns a session the unfiltered list lacks. The
+  /// list may itself be bounded (Hermes filters `cwd` inside the same capped
+  /// window). Scans are skipped once the last page was read and every row
+  /// carried its `cwd`; a row without one still gets the scans to repair its
+  /// directory.
   complete,
 
-  /// Filters by the process directory by default, is capped, pages without a
-  /// cursor the bridge follows, omits `cwd`, or is unverified: per-directory
-  /// scans stay.
+  /// A scoped call can return sessions the unfiltered list lacks (it filters
+  /// by the process directory by default, or caps rows across all directories
+  /// before a per-directory cap), it pages without a cursor the bridge follows,
+  /// or it is unverified: per-directory scans stay.
   partial,
 }
 
@@ -299,9 +304,9 @@ abstract class AcpPlugin({
   /// enumeration; reset on respawn since a replacement process may comply.
   bool _bareSessionListUnsupported = false;
 
-  /// What this agent's unfiltered `session/list` covers. Every harness states
-  /// it, from its agent's verified behavior; an unverified one is
-  /// [AcpUnfilteredListCoverage.partial].
+  /// Whether this agent's unfiltered `session/list` holds everything its
+  /// per-directory scans could add. Every harness states it, from its agent's
+  /// verified behavior; an unverified one is [AcpUnfilteredListCoverage.partial].
   AcpUnfilteredListCoverage get unfilteredListCoverage;
 
   // --- Protocol policies (bridge-safe defaults; override what differs) ---
@@ -932,10 +937,10 @@ abstract class AcpPlugin({
   ///    session to — because the cwd-filtered form is the shape verified
   ///    against live cursor-agent.
   ///
-  /// When [unfilteredListCoverage] is complete and the unfiltered list was
-  /// read to its last page, the per-directory scans are skipped: a busy data
-  /// directory has hundreds of known directories, each a round trip before
-  /// the first session starts.
+  /// When [unfilteredListCoverage] is complete, the unfiltered list was read
+  /// to its last page and every row carried its `cwd`, the per-directory scans
+  /// are skipped: a busy data directory has hundreds of known directories,
+  /// each a round trip before the first session starts.
   ///
   /// Fail-soft: an agent that rejects the unfiltered form is remembered for
   /// this connection and not asked again; a failed per-directory scan is
@@ -1007,7 +1012,7 @@ abstract class AcpPlugin({
         }
       }
     }
-    if (unfilteredListedAll) return sessionsById.values.toList(growable: false);
+    if (unfilteredListedAll && fallbackAttributed.isEmpty) return sessionsById.values.toList(growable: false);
     for (final directory in directories) {
       try {
         for (final info in (await _listSessionPages(client, cwd: directory)).sessions) {
