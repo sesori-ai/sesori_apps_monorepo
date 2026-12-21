@@ -11338,7 +11338,13 @@ abstract class AppLocalizations {
   /// **'Complete'**
   String get omnioVoiceIceGatheringComplete;
 
-  /// Omnio voice ICE gathering value: gathering did not complete in time.
+  /// Omnio voice ICE gathering value: a relay candidate was found, and the offer didn't wait for gathering to complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay ready'**
+  String get omnioVoiceIceGatheringRelayReady;
+
+  /// Omnio voice ICE gathering value: no relay candidate was found in time.
   ///
   /// In en, this message translates to:
   /// **'Timed out'**

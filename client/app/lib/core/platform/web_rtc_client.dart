@@ -5,6 +5,15 @@ import "package:injectable/injectable.dart";
 /// tested without the native plugin.
 @lazySingleton
 class WebRtcClient() {
+  /// Must run before any other call: the plugin takes its options only once.
+  /// Loopback is left out of ICE gathering because no TURN server answers
+  /// there, and Android would retry it for about 40 s.
+  Future<void> initialize() => WebRTC.initialize(
+    options: {
+      "networkIgnoreMask": [AdapterType.adapterTypeLoopback.name],
+    },
+  );
+
   Future<void> setAppleAudioConfiguration({required AppleAudioConfiguration configuration}) =>
       Helper.setAppleAudioConfiguration(configuration);
 
