@@ -83,10 +83,12 @@ class CopilotPlugin._({
 
   final CopilotSessionOptionsService _copilotSessionOptionsService = copilotSessionOptionsService;
 
-  /// Unverified: Copilot's `session/list` is compiled code; its SDK lists all
-  /// sessions without `cwd`, but the ACP path has not been checked.
+  /// Copilot's unfiltered `session/list` returns every directory's sessions, not
+  /// the launch directory's, in 50-row pages chained by `nextCursor`, with no
+  /// overall cap; `cwd` only filters it (live-checked on 1.0.129 with 686
+  /// sessions across three directories).
   @override
-  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.partial;
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
 
   @override
   String? get authMethodId => CopilotBinary.acpAuthMethodId;

@@ -413,8 +413,15 @@ void main() {
     expect((resumed["params"] as Map)["sessionId"], "a");
     expect((resumed["params"] as Map)["cwd"], reservedDirectory);
     expect(process.stdin.frames.where((frame) => frame["method"] == "session/prompt"), isEmpty);
+    final beforeList = process.stdin.frames.length;
     final visible = await h.plugin.listAllSessions(knownDirectories: const {"/real-project"});
     expect(visible.map((session) => session.id), ["real"]);
+    final lists = process.stdin.frames.skip(beforeList).where((frame) => frame["method"] == "session/list");
+    expect(
+      lists.map((frame) => frame["params"]),
+      [<String, dynamic>{}],
+      reason: "agy's unfiltered list covers every directory, so no per-directory scan follows",
+    );
   });
 
   test("cold options use one hidden no-prompt discovery session and refresh resumes it", () async {
