@@ -92,8 +92,6 @@ import 'package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.da
     as _i231;
 import 'package:sesori_dart_core/src/capabilities/voice/voice_api.dart'
     as _i176;
-import 'package:sesori_dart_core/src/capabilities/voice/voice_summary_repository.dart'
-    as _i885;
 import 'package:sesori_dart_core/src/foundation/image/composer_jpeg_builder.dart'
     as _i215;
 import 'package:sesori_dart_core/src/foundation/io/file_attachment_thumbnail_storage.dart'
@@ -249,6 +247,8 @@ import 'package:sesori_dart_core/src/repositories/voice_mode_repository.dart'
     as _i509;
 import 'package:sesori_dart_core/src/repositories/voice_repository.dart'
     as _i107;
+import 'package:sesori_dart_core/src/repositories/voice_summary_repository.dart'
+    as _i864;
 import 'package:sesori_dart_core/src/repositories/weekly_allowance_repository.dart'
     as _i815;
 import 'package:sesori_dart_core/src/routing/analytics_route_listener.dart'
@@ -950,8 +950,8 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i885.VoiceSummaryRepository>(
-      () => _i885.VoiceSummaryRepository(api: gh<_i874.VoiceSummaryApi>()),
+    gh.lazySingleton<_i864.VoiceSummaryRepository>(
+      () => _i864.VoiceSummaryRepository(api: gh<_i874.VoiceSummaryApi>()),
     );
     gh.lazySingleton<_i1013.FounderCallService>(
       () => _i1013.FounderCallService(

@@ -9,10 +9,10 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/voice/omnio_protocol.dart";
 import "../../capabilities/voice/omnio_repository.dart";
 import "../../capabilities/voice/omnio_session.dart";
-import "../../capabilities/voice/voice_summary_repository.dart";
 import "../../logging/logging.dart";
 import "../../platform/lifecycle_source.dart";
 import "../../platform/omnio_transport.dart";
+import "../../repositories/voice_summary_repository.dart";
 import "../../services/omnio_orchestrator_service.dart";
 import "omnio_voice_state.dart";
 
@@ -32,6 +32,8 @@ const Duration _defaultSummaryToolTimeout = Duration(seconds: 8);
 const String _summaryNotReady = "Summary not ready; rely on the recent messages you already have.";
 const String _askSent = "Sent to the Orchestrator; its reply will follow as a system event.";
 const String _askFailed = "The message to the Orchestrator could not be sent.";
+const String _askNoAnswer = "The Orchestrator finished without an answer.";
+const String _conversationEnding = "The conversation is ending.";
 const String _replyPrefix = "Orchestrator replied: ";
 const String _unknownTool = "Unknown tool.";
 const String _invalidArguments = "The tool arguments were not valid.";
@@ -281,6 +283,8 @@ class OmnioVoiceCubit({
         VoiceSummaryUnavailable() => _summaryNotReady,
       };
     } on TimeoutException {
+      // A deadline from an earlier call must not count against this one.
+      if (attempt != _attempt) return;
       _summaryToolTimeouts++;
       result = _summaryNotReady;
     }
@@ -303,24 +307,31 @@ class OmnioVoiceCubit({
       );
       return;
     }
+    // The session's attempt token: ending the session cancels the ask's wait.
+    // After Stop, a real prompt to the Orchestrator would be work the user
+    // no longer wants.
+    final attempt = _attempt;
+    if (attempt == null || attempt.isCancelled || _stopTimer != null) {
+      _session?.send(
+        message: OmnioClientMessage.toolError(callId: callId, error: _conversationEnding),
+      );
+      return;
+    }
     _askOrchestratorCalls++;
     _session?.send(
       message: OmnioClientMessage.toolResult(callId: callId, result: _askSent),
     );
-    // The session's attempt token: ending the session cancels the ask's wait.
-    final attempt = _attempt;
-    if (attempt != null) unawaited(_relayReply(attempt: attempt, message: parsed.message));
+    unawaited(_relayReply(attempt: attempt, message: parsed.message));
   }
 
   Future<void> _relayReply({required OmnioConnectCancel attempt, required String message}) async {
     String content;
     try {
       final reply = await _orchestratorService.ask(sessionId: _sessionId, message: message, cancel: attempt);
-      if (reply == null) {
-        logi("Omnio voice: the Orchestrator turn ended without a text reply");
-        return;
-      }
-      content = _capUtf8(text: "$_replyPrefix$reply", maxBytes: _maxReplyBytes);
+      content = switch (reply) {
+        null => _askNoAnswer,
+        final reply => _capUtf8(text: "$_replyPrefix$reply", maxBytes: _maxReplyBytes),
+      };
     } on Object catch (error, stackTrace) {
       logw("Omnio voice: sending to the Orchestrator failed (${_describe(error)})", _loggable(error), stackTrace);
       content = _askFailed;
@@ -486,8 +497,11 @@ class OmnioVoiceCubit({
   @override
   Future<void> close() async {
     _session?.send(message: const OmnioClientMessage.stop());
+    // Started before the first await, so nothing from this session follows
+    // the stop.
+    final releasing = _release();
     await _lifecycle?.cancel();
-    await _release();
+    await releasing;
     await super.close();
   }
 }

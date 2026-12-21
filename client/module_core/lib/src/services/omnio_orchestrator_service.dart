@@ -39,35 +39,42 @@ class OmnioOrchestratorService({
   }) async {
     if (cancel.isCancelled) return null;
     final promptId = generatePromptId();
-    // Listening before the send, so a quick turn's idle is not missed.
-    // Each event says whether it is this prompt settling.
-    final settled = StreamController<bool>();
+    // Listening before the send, so a quick turn's idle is not missed. An
+    // idle that follows a busy seen after the send ends a turn that started
+    // then; an idle without one can be an earlier turn's.
+    final signals = StreamController<_Signal>();
+    var busySinceSend = false;
     final subscription = _connectionService.sessionEvents(sessionId).listen((event) {
       switch (event) {
         case SesoriSessionStatus(status: SessionStatusIdle()):
-          settled.add(false);
+          signals.add(busySinceSend ? _Signal.turnIdle : _Signal.idle);
+          busySinceSend = false;
+        case SesoriSessionStatus(status: SessionStatusBusy() || SessionStatusRetry()):
+          busySinceSend = true;
         case SesoriSessionPromptSettled(:final promptID) when promptID == promptId:
-          settled.add(true);
+          signals.add(_Signal.promptSettled);
         default:
           break;
       }
     });
     try {
-      final sent = await _sessionRepository.sendMessage(
-        sessionId: sessionId,
-        promptId: promptId,
-        text: message,
-        attachments: const [],
-        agent: null,
-        model: null,
-        variant: null,
-        fastMode: false,
-        command: null,
-        commandSource: null,
+      final sent = await cancel.race(
+        future: _sessionRepository.sendMessage(
+          sessionId: sessionId,
+          promptId: promptId,
+          text: message,
+          attachments: const [],
+          agent: null,
+          model: null,
+          variant: null,
+          fastMode: false,
+          command: null,
+          commandSource: null,
+        ),
       );
       if (sent case ErrorResponse(:final error)) throw error;
       return await cancel.race(
-        future: _awaitReply(sessionId: sessionId, promptId: promptId, settled: settled.stream),
+        future: _awaitReply(sessionId: sessionId, promptId: promptId, signals: signals.stream, cancel: cancel),
       );
     } on OmnioConnectCancelled {
       return null;
@@ -78,17 +85,19 @@ class OmnioOrchestratorService({
       await subscription.cancel();
       // Not awaited: with nobody listening, as after a refused send, a
       // single-subscription stream's close waits forever.
-      unawaited(settled.close());
+      unawaited(signals.close());
     }
   }
 
   Future<String?> _awaitReply({
     required String sessionId,
     required String promptId,
-    required Stream<bool> settled,
+    required Stream<_Signal> signals,
+    required OmnioConnectCancel cancel,
   }) async {
-    await for (final promptSettled in settled.timeout(_replyTimeout)) {
-      switch (await _readReply(sessionId: sessionId, promptId: promptId, promptSettled: promptSettled)) {
+    await for (final signal in signals.timeout(_replyTimeout)) {
+      if (cancel.isCancelled) return null;
+      switch (await _readReply(sessionId: sessionId, promptId: promptId, signal: signal)) {
         case _ReplyPending():
           continue;
         case _ReplySettled(:final text):
@@ -98,14 +107,13 @@ class OmnioOrchestratorService({
     return null;
   }
 
-  /// The reply once the turn for [promptId] has finished. An idle can come
-  /// from an earlier turn, so a turn counts as finished only when its last
-  /// Orchestrator message is complete or it failed; [promptSettled] ends a
-  /// prompt that never showed in the chat.
+  /// The reply once the turn for [promptId] has finished: after a busy and an
+  /// idle, when its last Orchestrator message is complete, or when it failed.
+  /// The reply is the text of that last message; a failed turn has none.
   Future<_Reply> _readReply({
     required String sessionId,
     required String promptId,
-    required bool promptSettled,
+    required _Signal signal,
   }) async {
     final response = await _sessionRepository.getMessages(
       sessionId: sessionId,
@@ -130,29 +138,46 @@ class OmnioOrchestratorService({
         MessageAssistant() || MessageError() => false,
       },
     );
-    if (asked < 0) return promptSettled ? const _ReplySettled(text: null) : const _ReplyPending();
-    String? reply;
-    var finished = promptSettled;
+    if (asked < 0) return signal == _Signal.promptSettled ? const _ReplySettled(text: null) : const _ReplyPending();
+    MessageWithParts? lastAgent;
+    var failed = false;
     // The turn ends at the next user message. Only the agent's own messages
     // count: Sesori's and the harness's automation are not its reply.
     for (final message in messages.skip(asked + 1).takeWhile((message) => message.info is! MessageUser)) {
       switch (message.info) {
-        case MessageAssistant(sender: MessageSender.agent, :final time):
-          finished = time?.completed != null;
-          final text = omnioMessageText(message: message);
-          if (text.isNotEmpty) reply = text;
+        case MessageAssistant(sender: MessageSender.agent):
+          lastAgent = message;
         case MessageAssistant(sender: MessageSender.system || MessageSender.sesori):
           break;
         case MessageAssistant(sender: MessageSender.unknown):
           logw("Omnio voice: skipped a chat message from an unknown sender");
         case MessageError():
-          finished = true;
+          failed = true;
         case MessageUser():
           break;
       }
     }
-    return finished ? _ReplySettled(text: reply) : const _ReplyPending();
+    if (failed) return const _ReplySettled(text: null);
+    final completed = switch (lastAgent?.info) {
+      MessageAssistant(:final time) => time?.completed != null,
+      _ => false,
+    };
+    if (!completed && signal == _Signal.idle) return const _ReplyPending();
+    final text = lastAgent == null ? "" : omnioMessageText(message: lastAgent);
+    return _ReplySettled(text: text.isEmpty ? null : text);
   }
+}
+
+/// What made the service read the chat.
+enum _Signal() {
+  /// An idle with no busy since the send: maybe an earlier turn's.
+  idle,
+
+  /// An idle after a busy seen since the send: a turn that started then ended.
+  turnIdle,
+
+  /// The bridge settled this prompt.
+  promptSettled,
 }
 
 sealed class const _Reply();

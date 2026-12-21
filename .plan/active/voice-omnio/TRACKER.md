@@ -42,10 +42,14 @@
   and relays the last Orchestrator text before the next user message as a system event (capped at 3,800 bytes). A turn
   without text relays nothing; a refused send relays "could not be sent". A reply after the session ended is dropped.
 - Logs carry only types, codes and HTTP statuses: summary, prompt and reply text never reach them.
-- A turn counts as finished only when its last Orchestrator (agent-sent) message is complete or it failed, so an
-  earlier turn's idle never relays a half-written or missing reply; Sesori's and the harness's automation messages are
-  never relayed. Ending the voice session (stop, error, background or closing the sheet) cancels a pending
-  `ask_orchestrator`: its chat listener and timeout stop at once, and a turn settling later does nothing.
+- A turn counts as finished when the chat went busy and then idle after the send (harnesses such as Claude carry no
+  completion time), when its last agent-sent message is complete, or when it failed. The reply is that last agent
+  message's text; a failed turn, or a last message without text, relays "The Orchestrator finished without an
+  answer." Sesori's and the harness's automation messages are never relayed. The lookup reads the newest 50 stored
+  messages only, so a turn that adds 50 or more messages after the prompt relays nothing (accepted for this test).
+- Ending the voice session (stop, error, background or closing the sheet) cancels a pending `ask_orchestrator`: its
+  chat listener and timeout stop at once, and a turn settling later does nothing. A tool call that arrives after Stop
+  never reaches the Orchestrator.
 
 ## Verification results
 

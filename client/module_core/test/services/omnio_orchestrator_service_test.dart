@@ -259,7 +259,7 @@ void main() {
       transcript = turn(promptId);
       if (busyFirst) events.add(_busy);
       events.add(_idle);
-      return reply.timeout(const Duration(seconds: 1));
+      return await reply.timeout(const Duration(seconds: 1));
     }
 
     test("that failed relays nothing, even after partial text", () async {

@@ -6,22 +6,20 @@ part of 'omnio_protocol.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-OmnioInteractionReady _$OmnioInteractionReadyFromJson(Map json) =>
-    OmnioInteractionReady(
-      interactionId: json['interaction_id'] as String,
-      $type: json['type'] as String?,
-    );
+OmnioInteractionReady _$OmnioInteractionReadyFromJson(Map json) => OmnioInteractionReady(
+  interactionId: json['interaction_id'] as String,
+  $type: json['type'] as String?,
+);
 
-OmnioInteractionEnded _$OmnioInteractionEndedFromJson(Map json) =>
-    OmnioInteractionEnded(
-      reason: $enumDecode(
-        _$OmnioEndReasonEnumMap,
-        json['reason'],
-        unknownValue: OmnioEndReason.unknown,
-      ),
-      message: json['message'] as String?,
-      $type: json['type'] as String?,
-    );
+OmnioInteractionEnded _$OmnioInteractionEndedFromJson(Map json) => OmnioInteractionEnded(
+  reason: $enumDecode(
+    _$OmnioEndReasonEnumMap,
+    json['reason'],
+    unknownValue: OmnioEndReason.unknown,
+  ),
+  message: json['message'] as String?,
+  $type: json['type'] as String?,
+);
 
 const _$OmnioEndReasonEnumMap = {
   OmnioEndReason.maxDuration: 'max_duration',
@@ -42,16 +40,14 @@ OmnioError _$OmnioErrorFromJson(Map json) => OmnioError(
   $type: json['type'] as String?,
 );
 
-OmnioMessageRejected _$OmnioMessageRejectedFromJson(Map json) =>
-    OmnioMessageRejected(
-      reason: json['reason'] as String,
-      message: json['message'] as String,
-      messageType: json['message_type'] as String?,
-      $type: json['type'] as String?,
-    );
+OmnioMessageRejected _$OmnioMessageRejectedFromJson(Map json) => OmnioMessageRejected(
+  reason: json['reason'] as String,
+  message: json['message'] as String,
+  messageType: json['message_type'] as String?,
+  $type: json['type'] as String?,
+);
 
-OmnioUserHearing _$OmnioUserHearingFromJson(Map json) =>
-    OmnioUserHearing($type: json['type'] as String?);
+OmnioUserHearing _$OmnioUserHearingFromJson(Map json) => OmnioUserHearing($type: json['type'] as String?);
 
 OmnioUserInput _$OmnioUserInputFromJson(Map json) => OmnioUserInput(
   text: json['text'] as String,
@@ -59,15 +55,13 @@ OmnioUserInput _$OmnioUserInputFromJson(Map json) => OmnioUserInput(
   $type: json['type'] as String?,
 );
 
-OmnioEventRecorded _$OmnioEventRecordedFromJson(Map json) =>
-    OmnioEventRecorded($type: json['type'] as String?);
+OmnioEventRecorded _$OmnioEventRecordedFromJson(Map json) => OmnioEventRecorded($type: json['type'] as String?);
 
-OmnioUserTextRejected _$OmnioUserTextRejectedFromJson(Map json) =>
-    OmnioUserTextRejected(
-      reason: json['reason'] as String,
-      message: json['message'] as String,
-      $type: json['type'] as String?,
-    );
+OmnioUserTextRejected _$OmnioUserTextRejectedFromJson(Map json) => OmnioUserTextRejected(
+  reason: json['reason'] as String,
+  message: json['message'] as String,
+  $type: json['type'] as String?,
+);
 
 OmnioEventRejected _$OmnioEventRejectedFromJson(Map json) => OmnioEventRejected(
   reason: json['reason'] as String,
@@ -82,48 +76,42 @@ OmnioStateRejected _$OmnioStateRejectedFromJson(Map json) => OmnioStateRejected(
   $type: json['type'] as String?,
 );
 
-OmnioAgentOutputStart _$OmnioAgentOutputStartFromJson(Map json) =>
-    OmnioAgentOutputStart(
-      outputIndex: (json['output_index'] as num).toInt(),
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputStart _$OmnioAgentOutputStartFromJson(Map json) => OmnioAgentOutputStart(
+  outputIndex: (json['output_index'] as num).toInt(),
+  $type: json['type'] as String?,
+);
 
-OmnioAgentOutputText _$OmnioAgentOutputTextFromJson(Map json) =>
-    OmnioAgentOutputText(
-      outputIndex: (json['output_index'] as num).toInt(),
-      text: json['text'] as String,
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputText _$OmnioAgentOutputTextFromJson(Map json) => OmnioAgentOutputText(
+  outputIndex: (json['output_index'] as num).toInt(),
+  text: json['text'] as String,
+  $type: json['type'] as String?,
+);
 
-OmnioAgentOutputAudio _$OmnioAgentOutputAudioFromJson(Map json) =>
-    OmnioAgentOutputAudio(
-      outputIndex: (json['output_index'] as num).toInt(),
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputAudio _$OmnioAgentOutputAudioFromJson(Map json) => OmnioAgentOutputAudio(
+  outputIndex: (json['output_index'] as num).toInt(),
+  $type: json['type'] as String?,
+);
 
-OmnioAgentOutputTextEnd _$OmnioAgentOutputTextEndFromJson(Map json) =>
-    OmnioAgentOutputTextEnd(
-      outputIndex: (json['output_index'] as num).toInt(),
-      text: json['text'] as String,
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputTextEnd _$OmnioAgentOutputTextEndFromJson(Map json) => OmnioAgentOutputTextEnd(
+  outputIndex: (json['output_index'] as num).toInt(),
+  text: json['text'] as String,
+  $type: json['type'] as String?,
+);
 
-OmnioAgentOutputEnd _$OmnioAgentOutputEndFromJson(Map json) =>
-    OmnioAgentOutputEnd(
-      outputIndex: (json['output_index'] as num).toInt(),
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputEnd _$OmnioAgentOutputEndFromJson(Map json) => OmnioAgentOutputEnd(
+  outputIndex: (json['output_index'] as num).toInt(),
+  $type: json['type'] as String?,
+);
 
-OmnioAgentOutputCancel _$OmnioAgentOutputCancelFromJson(Map json) =>
-    OmnioAgentOutputCancel(
-      outputIndex: (json['output_index'] as num).toInt(),
-      cause: $enumDecode(
-        _$OmnioOutputCancelCauseEnumMap,
-        json['cause'],
-        unknownValue: OmnioOutputCancelCause.unknown,
-      ),
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputCancel _$OmnioAgentOutputCancelFromJson(Map json) => OmnioAgentOutputCancel(
+  outputIndex: (json['output_index'] as num).toInt(),
+  cause: $enumDecode(
+    _$OmnioOutputCancelCauseEnumMap,
+    json['cause'],
+    unknownValue: OmnioOutputCancelCause.unknown,
+  ),
+  $type: json['type'] as String?,
+);
 
 const _$OmnioOutputCancelCauseEnumMap = {
   OmnioOutputCancelCause.user: 'user',
@@ -134,20 +122,18 @@ const _$OmnioOutputCancelCauseEnumMap = {
   OmnioOutputCancelCause.unknown: 'unknown',
 };
 
-OmnioAgentOutputHeard _$OmnioAgentOutputHeardFromJson(Map json) =>
-    OmnioAgentOutputHeard(
-      outputIndex: (json['output_index'] as num).toInt(),
-      text: json['text'] as String,
-      $type: json['type'] as String?,
-    );
+OmnioAgentOutputHeard _$OmnioAgentOutputHeardFromJson(Map json) => OmnioAgentOutputHeard(
+  outputIndex: (json['output_index'] as num).toInt(),
+  text: json['text'] as String,
+  $type: json['type'] as String?,
+);
 
-OmnioPlaybackPosition _$OmnioPlaybackPositionFromJson(Map json) =>
-    OmnioPlaybackPosition(
-      outputIndex: (json['output_index'] as num).toInt(),
-      playedS: (json['played_s'] as num).toDouble(),
-      done: json['done'] as bool,
-      $type: json['type'] as String?,
-    );
+OmnioPlaybackPosition _$OmnioPlaybackPositionFromJson(Map json) => OmnioPlaybackPosition(
+  outputIndex: (json['output_index'] as num).toInt(),
+  playedS: (json['played_s'] as num).toDouble(),
+  done: json['done'] as bool,
+  $type: json['type'] as String?,
+);
 
 OmnioToolStart _$OmnioToolStartFromJson(Map json) => OmnioToolStart(
   callId: json['call_id'] as String,
@@ -183,8 +169,7 @@ OmnioIceRestart _$OmnioIceRestartFromJson(Map json) => OmnioIceRestart(
   $type: json['type'] as String?,
 );
 
-OmnioUnknownMessage _$OmnioUnknownMessageFromJson(Map json) =>
-    OmnioUnknownMessage($type: json['type'] as String?);
+OmnioUnknownMessage _$OmnioUnknownMessageFromJson(Map json) => OmnioUnknownMessage($type: json['type'] as String?);
 
 Map<String, dynamic> _$OmnioClientToolResultToJson(
   OmnioClientToolResult instance,
@@ -202,22 +187,19 @@ Map<String, dynamic> _$OmnioClientToolErrorToJson(
   'type': instance.$type,
 };
 
-Map<String, dynamic> _$OmnioClientStopToJson(OmnioClientStop instance) =>
-    <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$OmnioClientStopToJson(OmnioClientStop instance) => <String, dynamic>{'type': instance.$type};
 
-Map<String, dynamic> _$OmnioClientStateToJson(OmnioClientState instance) =>
-    <String, dynamic>{
-      'name': instance.name,
-      'content': instance.content,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$OmnioClientStateToJson(OmnioClientState instance) => <String, dynamic>{
+  'name': instance.name,
+  'content': instance.content,
+  'type': instance.$type,
+};
 
-Map<String, dynamic> _$OmnioClientEventToJson(OmnioClientEvent instance) =>
-    <String, dynamic>{
-      'source': _$OmnioEventSourceEnumMap[instance.source]!,
-      'content': instance.content,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$OmnioClientEventToJson(OmnioClientEvent instance) => <String, dynamic>{
+  'source': _$OmnioEventSourceEnumMap[instance.source]!,
+  'content': instance.content,
+  'type': instance.$type,
+};
 
 const _$OmnioEventSourceEnumMap = {
   OmnioEventSource.system: 'system',

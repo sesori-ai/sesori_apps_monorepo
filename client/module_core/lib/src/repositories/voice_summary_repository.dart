@@ -2,8 +2,8 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../../api/voice_summary_api.dart";
-import "../../logging/logging.dart";
+import "../api/voice_summary_api.dart";
+import "../logging/logging.dart";
 
 /// The bridge's summary of a chat, for a voice session to read.
 @lazySingleton
