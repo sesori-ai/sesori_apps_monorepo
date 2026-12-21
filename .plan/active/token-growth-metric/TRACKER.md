@@ -9,7 +9,7 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | 3 Accept and export `harness_turn_usage` | auth | Merged | auth #157 | |
 | 4 Token columns, daily sums and `daily_tokens` view | analytics platform | In review; its rollout rolls the export image and the rebuilt privacy cleanup image | analytics #39 | |
 | 5 Privacy notice for token counts | auth | Live | auth #156 | Merged as `9c14d8dc34`; live 2026-12-21 23:25 UTC |
-| 6 Bridge turn-usage event, repository, service and sender | monorepo | In review; merges only once the step 4 rollout is live. | #TBD | Inert: no plugin emits the event yet. The release workflows were checked with local tests and `actionlint`, not dispatched |
+| 6 Bridge turn-usage event, repository, service and sender | monorepo | In review; merges only once the step 4 rollout is live. | #3537 | Inert: no plugin emits the event yet. The release workflows were checked with local tests and `actionlint`, not dispatched |
 | 7 Claude Code, Codex and OpenCode v2 report turn usage | monorepo | Not started; waits for step 6 | | |
 | 8 Sync tokens and show them on /internal/ | website | Not started | | |
 | 9 Reconcile `docs/regression/analytics.md` and `docs/HARNESS_CAPABILITIES.md` | monorepo | Not started | | n/a |
