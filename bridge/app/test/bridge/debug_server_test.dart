@@ -55,6 +55,7 @@ Future<_DebugServerHarness> _createDebugServerHarness({
       sseReplayWindow: const Duration(minutes: 5),
       yolo: false,
       updatesItself: false,
+      isOfficialInstall: false,
     ),
     client: RelayClient(
       relayURL: relayUrl,

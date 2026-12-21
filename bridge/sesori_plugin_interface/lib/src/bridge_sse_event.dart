@@ -4,6 +4,7 @@ import "models/plugin_pending_question.dart";
 import "models/plugin_queued_prompt.dart";
 import "models/plugin_quota_interruption.dart";
 import "models/plugin_session_status.dart";
+import "models/plugin_turn_usage.dart";
 import "models/plugin_weekly_allowance.dart";
 
 sealed class const BridgeSseEvent();
@@ -49,6 +50,11 @@ class const BridgeSseSessionQuotaBlocked({
 /// The plugin's weekly plan allowance after a turn, for a plugin that
 /// implements `WeeklyAllowancePluginApi`. Not tied to a session.
 class const BridgeSseWeeklyAllowanceChanged({required final PluginWeeklyAllowance allowance}) extends BridgeSseEvent;
+
+/// The tokens a turn used, once per ended turn, whether it completed, failed or
+/// was interrupted. The bridge counts it for the token growth metric; it never
+/// reaches clients.
+class const BridgeSseTurnUsage({required final PluginTurnUsage usage}) extends BridgeSseEvent;
 
 /// Signals that a backend changed the effective defaults for future turns.
 class const BridgeSseSessionPromptDefaultsChanged({

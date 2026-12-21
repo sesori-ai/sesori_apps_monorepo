@@ -6,11 +6,11 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | --- | --- | --- | --- | --- |
 | 1 Raise the plan | monorepo | Merged | #3530 | n/a |
 | 2 Contract test accepts count params | monorepo | In review | #3536 | n/a |
-| 3 Accept and export `harness_turn_usage` | auth | Not started | | |
-| 4 Token columns, daily sums and `daily_tokens` view | analytics platform | Not started | | |
-| 5 Privacy notice for token counts | auth | Merged; must be live before step 7 merges | #156 | |
-| 6 Bridge turn-usage event, repository, service and sender | monorepo | Not started; reviewer note: add `tool/release` to `_reusable-bridge-build.yml`'s `.ci-workflow` sparse checkout, and verify the checker runs from the workflow revision against the product source. The bridge reads the analytics preference before each send and drops the count unless it is `enabled`; the opt-out tests are required to merge | | |
-| 7 Claude Code, Codex and OpenCode v2 report turn usage | monorepo | Not started; waits for step 5 live | | |
+| 3 Accept and export `harness_turn_usage` | auth | In review | auth #157 | |
+| 4 Token columns, daily sums and `daily_tokens` view | analytics platform | In review; its rollout rolls the export image and the rebuilt privacy cleanup image | analytics #39 | |
+| 5 Privacy notice for token counts | auth | Live | auth #156 | Merged as `9c14d8dc34`; live 2026-12-21 23:25 UTC |
+| 6 Bridge turn-usage event, repository, service and sender | monorepo | In review; merges only once the step 4 rollout is live. The event contract test stays red until auth #157 is on `master` | #TBD | Inert: no plugin emits the event yet. The release workflows were checked with local tests and `actionlint`, not dispatched |
+| 7 Claude Code, Codex and OpenCode v2 report turn usage | monorepo | Not started; waits for step 6 | | |
 | 8 Sync tokens and show them on /internal/ | website | Not started | | |
 | 9 Reconcile `docs/regression/analytics.md` and `docs/HARNESS_CAPABILITIES.md` | monorepo | Not started | | n/a |
 | 10 Tokens replace messages on /traction/ | website | Waits for 60 days in `daily_tokens`. The first 30-day comparison will look high, because people are still updating to 2.0 in the first window; decide then whether to show it. | | |
@@ -23,3 +23,5 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | 1 | Token definition | All tokens: input + cache reads + cache writes + output |
 | 2 | What the /traction/ usage section shows (headline is accounts, approved 2026-12-21) | Tokens replace messages after 60 days of data; unchanged until then |
 | 3 | Privacy wording | Small policy edits, live before step 7 merges; in-app text unchanged |
+| 4 | Unknown preference or plugin id | Caught by CI tests. At runtime nothing is sent and one `Log.e` line is written; no Sentry report, because an unknown preference doesn't say analytics is allowed |
+| 5 | Exhaustive switches over our own enums | No `default` and no Dart `_` catch-all, in new and touched code |

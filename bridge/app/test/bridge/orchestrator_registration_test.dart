@@ -911,6 +911,7 @@ class _RegistrationHarness._({
         sseReplayWindow: const Duration(minutes: 1),
         yolo: false,
         updatesItself: false,
+        isOfficialInstall: false,
       ),
       client: relayClient,
       pluginLifecycleRepository: lifecycleRepositoryForLifecycleService(service: lifecycleService),

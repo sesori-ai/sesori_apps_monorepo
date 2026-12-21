@@ -2344,6 +2344,7 @@ class const _OrchestratorHarness({
         sseReplayWindow: const Duration(minutes: 1),
         yolo: false,
         updatesItself: false,
+        isOfficialInstall: false,
       ),
       client: RelayClient(
         relayURL: relayUrl,

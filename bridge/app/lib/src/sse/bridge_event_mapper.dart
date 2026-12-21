@@ -27,6 +27,8 @@ class BridgeEventMapper({
         BridgeSseWeeklyAllowanceChanged(:final allowance) => SesoriSseEvent.weeklyAllowanceChanged(
           allowance: allowance.toShared(pluginId: pluginId),
         ),
+        // Counted by SessionEventService; clients never see it.
+        BridgeSseTurnUsage() => null,
         BridgeSseSessionCreated(:final info) => _tryParseSseEvent({"type": "session.created", "info": info}),
         BridgeSseSessionUpdated(:final info) => _tryParseSseEvent({"type": "session.updated", "info": info}),
         BridgeSseSessionOptionsChanged() => null,

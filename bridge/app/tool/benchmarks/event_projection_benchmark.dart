@@ -31,6 +31,7 @@ import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart
 import "package:sesori_bridge/src/services/session_event_service.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
+import "package:sesori_bridge/src/services/turn_usage_analytics_service.dart";
 import "package:sesori_bridge/src/sse/bridge_event_mapper.dart";
 import "package:sesori_bridge/src/sse/sse_event_delivery.dart";
 import "package:sesori_bridge/src/sse/sse_manager.dart";
@@ -150,6 +151,7 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
           maxPendingEntriesPerPlugin: SessionEventTracker.defaultMaxPendingEntries,
         ),
         failureReporter: failureReporter,
+        turnUsageAnalytics: const _NoTurnUsageAnalytics(),
       );
       final bridgeEventMapper = BridgeEventMapper(failureReporter: failureReporter);
       sseManager = SSEManager(
@@ -471,6 +473,18 @@ class _BenchmarkPlugin() implements NativeProjectsPluginApi {
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class const _NoTurnUsageAnalytics() implements TurnUsageAnalyticsService {
+  @override
+  Future<void> record({
+    required String pluginId,
+    required PluginTurnUsage usage,
+    required DateTime endedAt,
+  }) async {}
+
+  @override
+  void dispose() {}
 }
 
 class _BenchmarkFailureReporter() implements FailureReporter {

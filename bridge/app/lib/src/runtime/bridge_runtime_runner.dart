@@ -999,6 +999,7 @@ class const BridgeRuntimeRunner._() {
           sseReplayWindow: SSEManager.defaultReplayWindow,
           yolo: bridgeSettings.yolo,
           updatesItself: updatesEnabledForThisInstall,
+          isOfficialInstall: options.isSupervised || managedBlocker == null,
         ),
         client: relayClient,
         pluginLifecycleRepository: lifecycleRepository,

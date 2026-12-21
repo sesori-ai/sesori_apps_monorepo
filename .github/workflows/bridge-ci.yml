@@ -9,6 +9,9 @@ on:
       - 'install.sh'
       - 'install.ps1'
       - 'tool/*.dart'
+      - 'tool/release/**'
+      # Read by tool/release/stable_stamp_support_test.dart.
+      - 'client/desktop/tool/stage_desktop_bundle.dart'
       - 'tool/analysis_options.yaml'
       - 'tool/dart_format.sh'
       # Read by bridge/app/test/updater/release_contract_test.dart.
@@ -153,6 +156,13 @@ jobs:
       - name: Test release notes generator
         if: matrix.task == 'shared'
         run: dart tool/generate_release_notes_test.dart
+
+      - name: Test stable release stamp support
+        if: matrix.task == 'shared'
+        run: |
+          # The newest tag from before the stamp, which must stay submittable.
+          git fetch --depth=1 origin refs/tags/v2.0.0-internal.1472:refs/tags/v2.0.0-internal.1472
+          dart tool/release/stable_stamp_support_test.dart
 
   codegen-freshness:
     needs: toolchain

@@ -30,6 +30,11 @@ on:
         description: "Version the binaries must report (X.Y.Z or X.Y.Z-internal.N)"
         required: true
         type: string
+      stable_release:
+        description: "Stamp the binaries as a stable release; only submit-release.yml sets it"
+        required: false
+        default: false
+        type: boolean
     # Declarations make these names available in a called workflow. They remain
     # optional because callers pass nothing: the build job's macos-signing
     # environment supplies and overrides them.
@@ -87,7 +92,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .ci-workflow
-          sparse-checkout: .github/actions
+          sparse-checkout: |
+            .github/actions
+            tool/release
 
       - name: Set up native Xcode
         if: runner.os == 'macOS'
@@ -152,6 +159,26 @@ jobs:
             echo "::error::Committed bridge version ($CURRENT_VERSION) does not match the requested release version ($TARGET_VERSION). Run tool/sync_versions.dart and merge the bump before releasing."
             exit 1
           fi
+
+      # Only a stamped build may send harness_turn_usage. An older tag without
+      # the stamp is built as it is.
+      - name: Stamp stable release
+        if: inputs.stable_release
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET_VERSION" == *-* ]]; then
+            echo "::error::A pre-release version ($TARGET_VERSION) must not be stamped as a stable release."
+            exit 1
+          fi
+          support=$(dart .ci-workflow/tool/release/stable_stamp_support.dart --source .)
+          case "$support" in
+            stamp) dart bridge/app/tool/stamp_stable_release.dart ;;
+            legacy) echo "This source is older than the stable release stamp; building without it." ;;
+            *) echo "::error::Unknown stamp support: $support"; exit 1 ;;
+          esac
 
       - name: Build binary
         run: dart build cli -o build/cli

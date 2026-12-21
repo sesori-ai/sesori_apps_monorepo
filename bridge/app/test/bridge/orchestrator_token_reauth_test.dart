@@ -370,6 +370,7 @@ class _ReauthHarness._({
         sseReplayWindow: const Duration(minutes: 1),
         yolo: false,
         updatesItself: false,
+        isOfficialInstall: false,
       ),
       client: RelayClient(
         relayURL: "ws://127.0.0.1:${relayServer.port}",

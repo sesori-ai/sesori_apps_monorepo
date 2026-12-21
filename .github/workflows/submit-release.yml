@@ -414,6 +414,7 @@ jobs:
     with:
       ref: ${{ needs.resolve.outputs.commit_sha }}
       version: ${{ needs.resolve.outputs.version }}
+      stable_release: true
     secrets: inherit
 
   build-desktop-macos:
@@ -431,6 +432,7 @@ jobs:
       source_sha: ${{ needs.resolve.outputs.commit_sha }}
       build_number: ${{ needs.resolve.outputs.build_number }}
       channel: stable
+      stable_release: true
     secrets: inherit
 
   publish-desktop:
@@ -465,6 +467,7 @@ jobs:
       build_number: ${{ needs.resolve.outputs.build_number }}
       channel: stable
       mode: linux-packaging
+      stable_release: true
     secrets: inherit
 
   # Independent of macOS and of the core finalizers: a Linux failure leaves the release and tag unchanged.

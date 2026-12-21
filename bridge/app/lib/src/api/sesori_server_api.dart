@@ -16,8 +16,10 @@ import "../foundation/abortable_request.dart";
 import "../foundation/auth_backend_url.dart";
 import "models/app_client_status_response.dart";
 import "models/generate_session_metadata_response.dart";
+import "models/product_analytics_preference_response.dart";
 import "models/project_glossary_response.dart";
 import "models/record_first_session_request.dart";
+import "models/record_harness_turn_usage_request.dart";
 
 class SesoriServerApiException({
   required final String method,
@@ -106,6 +108,52 @@ class SesoriServerApi({
     required AbortSignal abortSignal,
   }) async {
     final uri = Uri.parse("$_authBackendUrl/sessions/first-session");
+    final response = await sendAbortableRequest(
+      client: _client,
+      method: "POST",
+      url: uri,
+      headers: {"Authorization": "Bearer $accessToken", "Content-Type": "application/json"},
+      body: jsonEncode(request.toJson()),
+      deadline: _requestDeadline,
+      abortSignal: abortSignal,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SesoriServerApiException(method: "POST", statusCode: response.statusCode, uri: uri);
+    }
+  }
+
+  /// Reads the product analytics choice of the account [accessToken] belongs
+  /// to, in one attempt.
+  Future<ProductAnalyticsPreferenceResponse> getProductAnalyticsPreference({
+    required String accessToken,
+    required AbortSignal abortSignal,
+  }) async {
+    final uri = Uri.parse("$_authBackendUrl/product-analytics/preference");
+    final response = await sendAbortableRequest(
+      client: _client,
+      method: "GET",
+      url: uri,
+      headers: {"Authorization": "Bearer $accessToken"},
+      body: null,
+      deadline: _requestDeadline,
+      abortSignal: abortSignal,
+    );
+    return _parseJsonResponse<ProductAnalyticsPreferenceResponse>(
+      method: "GET",
+      uri: uri,
+      response: response,
+      fromJson: ProductAnalyticsPreferenceResponse.fromJson,
+    );
+  }
+
+  /// Records one product analytics event for the account [accessToken] belongs
+  /// to, in one attempt.
+  Future<void> recordProductEvent({
+    required RecordHarnessTurnUsageRequest request,
+    required String accessToken,
+    required AbortSignal abortSignal,
+  }) async {
+    final uri = Uri.parse("$_authBackendUrl/product-analytics/events");
     final response = await sendAbortableRequest(
       client: _client,
       method: "POST",
