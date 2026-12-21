@@ -190,8 +190,8 @@ without a bridge release.
       composition root injects the constant into the service, so tests can set it. Only the stable release path
       stamps it:
       - **Desktop helper.** `stage_desktop_bundle.dart` gains a `--stable-release` flag, off by default and refused
-        together with any channel but `stable`. `_buildHelper` then runs the stamp before its
-        `dart build cli` call and restores the file afterwards, so a local run leaves the tree clean. `desktop-qualification.yml` gains a `stable_release` input (default `false`) that it
+        together with any channel but `stable`. `_buildHelper` then runs the stamp before its `dart build cli` call and
+        restores the file in a `finally`, so a failed build or a local run still leaves the tree clean. `desktop-qualification.yml` gains a `stable_release` input (default `false`) that it
         forwards as that flag. Only `submit-release.yml`'s two desktop jobs, "Build and qualify macOS desktop
         (release)" and "Build and qualify Linux desktop (release)", pass `stable_release: true`.
         `release-all-platforms.yml`'s internal desktop jobs never do.
@@ -199,6 +199,16 @@ without a bridge release.
         `false`). A step before "Build binary" runs the stamp when the input is true, and fails if the version has a
         pre-release suffix. Only `submit-release.yml`'s "Build bridge (release)" passes it. The internal bridge job
         and `verify-macos-signing.yml` don't.
+      - **Older tags.** Submit Release can promote an older internal tag using newer workflows. For example,
+        `v2.0.0-internal.1472` (`0a913f5a`) has no constant file and no stamp tool, and its staging parser doesn't
+        know `--stable-release`. So the stamp is never called unconditionally. A new
+        `tool/release/stable_stamp_support.dart` runs from the workflow checkout (`.ci-workflow`) against the selected
+        product SHA's checkout. It checks three things: the constant file, the stamp tool, and, for desktop, whether
+        `stage_desktop_bundle.dart` declares `--stable-release`.
+        - **All present:** the job stamps (desktop: passes `--stable-release`).
+        - **None present:** the job builds exactly as today, with no stamp and no flag. That release has the constant
+          off by construction (it has no constant), so it sends nothing.
+        - **Only some present:** the job fails loudly, naming what is missing.
     - **An official install.** Either the updater's managed install (`managedInstallBlocker(...) == null` in
       `bridge/app/lib/src/updater/foundation/update_policy.dart`), or `options.isSupervised` for the bridge the Desktop
       app runs. Each leg holds only together with the stamp above. A locally built binary copied into the managed
@@ -305,14 +315,19 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
   internal account, and a deletion tombstone. The keyed-table inventory is unchanged, because the tables are the same.
 - **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method, the request
-  model, and the `bridgeStableRelease` constant with its stamp tool, workflow inputs and staging-tool flag. Bridge tests cover the
+  model, and the `bridgeStableRelease` constant with its stamp tool, stamp-support check, workflow inputs and
+  staging-tool flag. Bridge tests cover the
   harness mapping, the gates, a failure that is logged and doesn't throw, `_normalize` returning nothing to clients,
   and the request against the server schema. Two tests cover internal and stable at the same version:
   - **Gate test.** At the same plain `bridgeVersion`, signed in and supervised (and again as the managed install),
     the service sends with `bridgeStableRelease` on and sends nothing with it off.
   - **Staging-tool test** (`client/desktop/test`). At the same version, `--channel internal` and `--channel stable`
     without `--stable-release` build a helper whose constant is off; `--channel stable --stable-release` builds one
-    with it on and leaves the source file unchanged afterwards; and `--channel internal --stable-release` is refused.
+    with it on and leaves the source file unchanged afterwards, also when the build fails; and
+    `--channel internal --stable-release` is refused.
+  - **Stamp-support test** (`tool/release/`). Fixture trees for all present, none present and each partial case give
+    stamp, legacy build and failure. A legacy-tag case runs the check against `git archive` of
+    `v2.0.0-internal.1472` and expects a legacy build.
 
   No plugin emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
@@ -379,7 +394,8 @@ service and the API, the reason for the `_normalize` seam, the auth-first rollou
 test step, the `events_flattened` columns, the version gate, unconfirmed Codex field names, the export column
 list and dedupe key, and explicit exactly-once checks.
 
-PR review 6439039125 then added: an explicit stable-release build stamp (set only by `submit-release.yml`) next to
+PR review 6439039125 then added: an explicit stable-release build stamp (set only by `submit-release.yml`, skipped for older tags without stamp
+support) next to
 the stable-version gate, counting failed steps and
 failed turns, and the approved accounts headline on /traction/, which narrows decision 2 to the usage section.
 
