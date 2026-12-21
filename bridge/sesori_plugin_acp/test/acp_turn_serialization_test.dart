@@ -45,6 +45,9 @@ class _GatedSelectionPlugin({
 }) extends TestAcpPlugin {
   Completer<void>? selectionGate;
 
+  /// Thrown once the gate opens, failing the turn before its dispatch.
+  Object? selectionFailure;
+
   @override
   Future<void> applyTurnSelection({
     required AcpSessionConfigRepository configRepository,
@@ -55,6 +58,7 @@ class _GatedSelectionPlugin({
   }) async {
     final gate = selectionGate;
     if (gate != null) await gate.future;
+    if (selectionFailure case final failure?) throw failure;
   }
 }
 
@@ -1523,6 +1527,116 @@ void main() {
       expect(gatedEvents.whereType<BridgeSseSessionIdle>(), hasLength(1));
       expect(gated.getActiveSessionsSummary(), isEmpty);
       expect(errorRows(gatedEvents), isEmpty, reason: "a turn stopped before it started shows no row");
+    });
+
+    group("a Sesori notice to an idle session reports whether it reached the agent", () {
+      late _GatedSelectionPlugin gated;
+      late List<BridgeSseEvent> gatedEvents;
+
+      setUp(() async {
+        final childSessionTracker = AcpChildSessionTracker();
+        gated = _GatedSelectionPlugin(
+          sesoriMcp: null,
+          id: "acp",
+          agentDisplayName: "ACP",
+          launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
+          launchDirectory: cwd,
+          childSessionTracker: childSessionTracker,
+          eventMapper: AcpEventMapper(
+            launchDirectory: cwd,
+            pluginId: "acp",
+            configurationTracker: AcpSessionConfigurationTracker(),
+            childSessions: childSessionTracker,
+          ),
+          commandTracker: AcpCommandTracker(selectionCommands: const {}),
+          processFactory: (_) async => fake,
+        );
+        addTearDown(gated.dispose);
+        gatedEvents = <BridgeSseEvent>[];
+        gated.events.listen(gatedEvents.add);
+        final connecting = gated.ensureConnected();
+        respondTo(await waitForFrame("initialize"), {
+          "protocolVersion": 1,
+          "agentCapabilities": <String, dynamic>{},
+          "authMethods": <Object?>[],
+        });
+        expect(await connecting, isTrue);
+        final creating = gated.createSession(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          directory: cwd,
+          parentSessionId: null,
+          parts: const [],
+          userVisibleText: null,
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        respondTo(await waitForFrame("session/new"), {"sessionId": "s1"});
+        await creating;
+      });
+
+      /// Sends the notice while selection is held, and returns its reach.
+      Future<Future<PluginSesoriPromptReach>?> sendHeldNotice({required Completer<void> gate}) async {
+        gated.selectionGate = gate;
+        await gated.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.sesori,
+          fastMode: false,
+          promptId: "notice-1",
+          sessionId: "s1",
+          parts: const [PluginPromptPart.text(text: "[SESORI NOTICE] Sesori restarted")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        return gated.sesoriPromptReachesAgent(sessionId: "s1", promptId: "notice-1");
+      }
+
+      test("failed when the turn fails before its session/prompt", () async {
+        final gate = Completer<void>();
+        final reach = await sendHeldNotice(gate: gate);
+        gated.selectionFailure = StateError("selection failed");
+        gate.complete();
+
+        expect(await reach, PluginSesoriPromptReach.failed);
+        expect(frames("session/prompt"), isEmpty);
+        expect(gatedEvents.whereType<BridgeSseSessionError>(), hasLength(1));
+      });
+
+      test("dropped when a stop cancels it before its session/prompt", () async {
+        final gate = Completer<void>();
+        final reach = await sendHeldNotice(gate: gate);
+        for (var i = 0; i < 5; i++) {
+          await pump();
+        }
+        await gated.abortSession(
+          sessionId: "s1",
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        gate.complete();
+
+        expect(await reach, PluginSesoriPromptReach.dropped);
+        expect(frames("session/prompt"), isEmpty);
+      });
+
+      test("read once its session/prompt went out", () async {
+        final gate = Completer<void>();
+        final reach = await sendHeldNotice(gate: gate);
+        var settled = false;
+        unawaited(reach?.then((_) => settled = true));
+        for (var i = 0; i < 5; i++) {
+          await pump();
+        }
+        expect(settled, isFalse, reason: "nothing reached the agent while selection is held");
+        gate.complete();
+
+        expect(await reach, PluginSesoriPromptReach.read);
+        expect(frames("session/prompt"), hasLength(1));
+      });
     });
 
     test("deleted turns publish no stale prompt lifecycle events", () async {
