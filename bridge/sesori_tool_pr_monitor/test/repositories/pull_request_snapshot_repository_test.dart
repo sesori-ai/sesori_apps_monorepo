@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:sesori_tool_pr_monitor/src/api/gh_cli_api.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_ci_phase.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_repository.dart";
 import "package:test/test.dart";
@@ -225,6 +226,80 @@ void main() {
     );
 
     expect((await fetch()).issueCommentsTotal, 0);
+  });
+
+  group("a cancelled CheckRun", () {
+    Map<String, Object?> checkRun({required String id, required String status, required String? conclusion}) => {
+      "__typename": "CheckRun",
+      "id": id,
+      "name": "lint-and-check",
+      "status": status,
+      "conclusion": conclusion,
+    };
+
+    Future<PullRequestSnapshot> fetchWithRuns({required List<Map<String, Object?>> runs}) {
+      executor.enqueueStdout(
+        stdout: _pullRequestJson(
+          statusCheckRollup: {
+            "contexts": {
+              "pageInfo": {"hasNextPage": false, "endCursor": null},
+              "nodes": runs,
+            },
+          },
+          commentsTotal: 0,
+          comments: const [],
+          mergeable: "MERGEABLE",
+        ),
+      );
+      return fetch();
+    }
+
+    final cancelled = checkRun(id: "CR_cancelled", status: "COMPLETED", conclusion: "CANCELLED");
+
+    test("is left out when another run of the same check on the head passed", () async {
+      final snapshot = await fetchWithRuns(
+        runs: [
+          cancelled,
+          checkRun(id: "CR_passed", status: "COMPLETED", conclusion: "SUCCESS"),
+        ],
+      );
+
+      expect(snapshot.checks, [
+        const PullRequestCheck(id: "CR_passed", name: "lint-and-check", outcome: PullRequestCheckOutcome.success),
+      ]);
+      expect(activity.ciPhase(snapshot: snapshot), PullRequestCiPhase.concluded);
+    });
+
+    test("is left out when another run of the same check is still running, so CI is pending", () async {
+      final snapshot = await fetchWithRuns(
+        runs: [
+          cancelled,
+          checkRun(id: "CR_running", status: "IN_PROGRESS", conclusion: null),
+        ],
+      );
+
+      expect([for (final check in snapshot.checks) check.outcome], [PullRequestCheckOutcome.pending]);
+      expect(activity.ciPhase(snapshot: snapshot), PullRequestCiPhase.running);
+    });
+
+    test("alone still fails the check", () async {
+      final snapshot = await fetchWithRuns(runs: [cancelled]);
+
+      expect(snapshot.checks, [
+        const PullRequestCheck(id: "CR_cancelled", name: "lint-and-check", outcome: PullRequestCheckOutcome.failure),
+      ]);
+    });
+
+    test("next to a failed run of the same check still leaves it failing", () async {
+      final snapshot = await fetchWithRuns(
+        runs: [
+          cancelled,
+          checkRun(id: "CR_failed", status: "COMPLETED", conclusion: "FAILURE"),
+        ],
+      );
+
+      expect([for (final check in snapshot.checks) check.outcome], [PullRequestCheckOutcome.failure]);
+    });
   });
 
   test("mergeable state UNKNOWN maps to unknown", () async {

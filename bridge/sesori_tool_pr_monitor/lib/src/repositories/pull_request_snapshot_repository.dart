@@ -193,6 +193,20 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       for (final login in requiredReviewers)
         if (!approvedHead.contains(login.toLowerCase())) login,
     ];
+    // A cancelled CheckRun next to another run of the same check on the head
+    // is a superseded duplicate: the other runs alone decide that check.
+    final namesNotCancelled = {
+      for (final context in contexts)
+        if (context case GhCheckRunDto(:final name, :final conclusion)
+            when conclusion != GhCheckConclusionDto.cancelled)
+          name,
+    };
+    final currentContexts = contexts.where(
+      (context) =>
+          !(context is GhCheckRunDto &&
+              context.conclusion == GhCheckConclusionDto.cancelled &&
+              namesNotCancelled.contains(context.name)),
+    );
 
     return PullRequestSnapshot(
       title: pullRequest.title,
@@ -212,7 +226,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       // Only an empty repository has no default branch, and it has no PRs.
       defaultBranch: pullRequest.repository.defaultBranchRef?.name ?? pullRequest.baseRefName,
       checks: [
-        for (final context in contexts)
+        for (final context in currentContexts)
           if (_check(context: context) case final PullRequestCheck check
               when !ignoredChecks.any((name) => name.toLowerCase() == check.name.toLowerCase()))
             check,
@@ -337,16 +351,23 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
           GhCheckConclusionDto.timedOut ||
           GhCheckConclusionDto.actionRequired ||
           GhCheckConclusionDto.startupFailure ||
-          GhCheckConclusionDto.stale ||
-          GhCheckConclusionDto.unknown ||
-          null => PullRequestCheckOutcome.failure,
+          GhCheckConclusionDto.stale => PullRequestCheckOutcome.failure,
+          GhCheckConclusionDto.unknown || null => _unknownOutcome(
+            check: name,
+            field: "conclusion",
+            outcome: PullRequestCheckOutcome.failure,
+          ),
         },
         GhCheckStatusDto.requested ||
         GhCheckStatusDto.queued ||
         GhCheckStatusDto.inProgress ||
         GhCheckStatusDto.waiting ||
-        GhCheckStatusDto.pending ||
-        GhCheckStatusDto.unknown => PullRequestCheckOutcome.pending,
+        GhCheckStatusDto.pending => PullRequestCheckOutcome.pending,
+        GhCheckStatusDto.unknown => _unknownOutcome(
+          check: name,
+          field: "status",
+          outcome: PullRequestCheckOutcome.pending,
+        ),
       },
     ),
     GhStatusContextDto(:final context, :final state, :final createdAt) => PullRequestCheck(
@@ -355,13 +376,27 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       outcome: switch (state) {
         GhStatusStateDto.success => PullRequestCheckOutcome.success,
         GhStatusStateDto.pending || GhStatusStateDto.expected => PullRequestCheckOutcome.pending,
-        GhStatusStateDto.error ||
-        GhStatusStateDto.failure ||
-        GhStatusStateDto.unknown => PullRequestCheckOutcome.failure,
+        GhStatusStateDto.error || GhStatusStateDto.failure => PullRequestCheckOutcome.failure,
+        GhStatusStateDto.unknown => _unknownOutcome(
+          check: context,
+          field: "state",
+          outcome: PullRequestCheckOutcome.failure,
+        ),
       },
     ),
     GhUnknownCheckContextDto() => null,
   };
+
+  /// A check [field] value GitHub added since this was written: reported, and
+  /// read as [outcome].
+  PullRequestCheckOutcome _unknownOutcome({
+    required String check,
+    required String field,
+    required PullRequestCheckOutcome outcome,
+  }) {
+    Log.e('PR monitor: check "$check" has an unknown or missing $field, read as ${outcome.name}');
+    return outcome;
+  }
 }
 
 PullRequestReviewState _reviewState({required GhReviewStateDto state}) => switch (state) {
