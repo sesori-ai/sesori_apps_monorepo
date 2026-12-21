@@ -1,4 +1,5 @@
 import "../../capabilities/voice/omnio_protocol.dart";
+import "../../platform/omnio_transport.dart";
 
 /// Where one Omnio voice session stands.
 sealed class const OmnioVoiceState();
@@ -76,8 +77,8 @@ final class const OmnioVoiceServerError({required final String errorType}) exten
 /// The auth server refused or failed to create the interaction.
 final class const OmnioVoiceCreateFailed() extends OmnioVoiceEndReason;
 
-/// The peer connection could not be set up.
-final class const OmnioVoiceConnectFailed() extends OmnioVoiceEndReason;
+/// The peer connection could not be set up, with the step that failed.
+final class const OmnioVoiceConnectFailed({required final OmnioConnectFailure failure}) extends OmnioVoiceEndReason;
 
 /// Omnio did not confirm a stop in time, so the app closed the connection.
 final class const OmnioVoiceStopUnconfirmed() extends OmnioVoiceEndReason;

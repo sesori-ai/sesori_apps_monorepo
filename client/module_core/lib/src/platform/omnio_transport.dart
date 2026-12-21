@@ -9,11 +9,12 @@ import "package:sesori_shared/sesori_shared.dart" show OmnioIceServer;
 /// Only the phone shell implements it; the desktop app registers none.
 abstract interface class OmnioTransport() {
   /// Opens the peer connection, posts its offer to [webrtcUrl] with
-  /// [tempApiKey], and returns once the answer is set. Throws when the peer
-  /// connection or the offer fails, and [OmnioConnectCancelled] once [cancel]
-  /// fires; either way it first releases what it already acquired.
+  /// [tempApiKey], and returns once the answer is set. Throws an
+  /// [OmnioConnectException] naming the step that failed, and
+  /// [OmnioConnectCancelled] once [cancel] fires; either way it first releases
+  /// what it already acquired.
   Future<OmnioConnection> connect({
-    required Uri webrtcUrl,
+    required String webrtcUrl,
     required List<OmnioIceServer> iceServers,
     required String tempApiKey,
     required OmnioConnectCancel cancel,
@@ -60,9 +61,72 @@ class OmnioConnectCancel() {
 /// The connection attempt was cancelled.
 class const OmnioConnectCancelled() implements Exception;
 
-/// Soniox refused the WebRTC offer. Only the status is kept: the body is
-/// provider text, which stays out of logs.
-class const OmnioOfferRefused({required final int statusCode}) implements Exception {
+/// The steps of joining an Omnio interaction, in order.
+enum OmnioConnectStep() {
+  /// Saving the audio session and switching it to voice chat.
+  audioSession,
+
+  /// Creating the peer connection with Soniox's TURN servers.
+  peerConnection,
+
+  /// Opening the microphone.
+  microphone,
+
+  /// Adding the microphone track and the data channel, and creating the offer.
+  offer,
+
+  /// Waiting for ICE gathering to complete and reading the final offer.
+  iceGathering,
+
+  /// Posting the offer to Soniox.
+  offerSend,
+
+  /// Applying Soniox's SDP answer.
+  answer,
+}
+
+/// What stopped a connect attempt.
+sealed class const OmnioConnectFault();
+
+/// [step] threw or timed out.
+final class const OmnioConnectStepFault({required final OmnioConnectStep step}) extends OmnioConnectFault;
+
+/// Soniox answered the offer with [statusCode] instead of 201. Only the status
+/// is kept: the body is provider text, which stays out of logs.
+final class const OmnioOfferRefused({required final int statusCode}) extends OmnioConnectFault;
+
+/// How far ICE gathering got.
+enum OmnioIceGathering() {
+  /// The attempt failed before gathering started.
+  notStarted,
+
+  /// Gathering completed.
+  complete,
+
+  /// Gathering did not complete in time.
+  timedOut,
+}
+
+/// A failed connect attempt: the [fault], and the ICE state that tells a
+/// gathering problem from a refusal. [relayCandidates] counts the relay
+/// candidates in the offer as it stood, 0 before there was one.
+final class const OmnioConnectFailure({
+  required final OmnioConnectFault fault,
+  required final OmnioIceGathering iceGathering,
+  required final int relayCandidates,
+});
+
+/// The connect attempt failed with [failure]. [cause] is the error that
+/// stopped it, absent for a refused offer, whose body stays out of logs.
+class const OmnioConnectException({required final OmnioConnectFailure failure, required final Object? cause})
+    implements Exception {
   @override
-  String toString() => "OmnioOfferRefused(statusCode: $statusCode)";
+  String toString() {
+    final fault = switch (failure.fault) {
+      OmnioConnectStepFault(:final step) => "${step.name} failed",
+      OmnioOfferRefused(:final statusCode) => "offer refused with HTTP $statusCode",
+    };
+    return "OmnioConnectException($fault, ICE gathering ${failure.iceGathering.name}, "
+        "${failure.relayCandidates} relay candidates)";
+  }
 }

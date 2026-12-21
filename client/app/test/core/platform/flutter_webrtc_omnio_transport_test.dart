@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:flutter_webrtc/flutter_webrtc.dart";
 import "package:http/http.dart" as http;
@@ -29,7 +30,30 @@ class _MockSender() extends Mock implements RTCRtpSender;
 /// Provider text a failure must never carry.
 const _marker = "MARKER-provider-text";
 
-final _url = Uri.parse("https://interactions-rt.soniox.com/v1/webrtc/i-1");
+const _url = "https://interactions-rt.soniox.com/v1/webrtc/i-1";
+
+/// A gathered offer: two relay candidates and one that isn't, which the count
+/// must skip.
+const _gatheredOffer =
+    "v=0\r\n"
+    "a=candidate:1 1 udp 41885439 203.0.113.7 50000 typ relay raddr 0.0.0.0 rport 0\r\n"
+    "a=candidate:2 1 tcp 24108031 203.0.113.7 50001 typ relay raddr 0.0.0.0 rport 0\r\n"
+    "a=candidate:3 1 udp 1686052607 198.51.100.4 40000 typ srflx raddr 10.0.0.2 rport 40000\r\n";
+
+Matcher _failure({
+  required Matcher fault,
+  required OmnioIceGathering iceGathering,
+  required int relayCandidates,
+}) => isA<OmnioConnectException>().having(
+  (error) => error.failure,
+  "failure",
+  isA<OmnioConnectFailure>()
+      .having((failure) => failure.fault, "fault", fault)
+      .having((failure) => failure.iceGathering, "iceGathering", iceGathering)
+      .having((failure) => failure.relayCandidates, "relayCandidates", relayCandidates),
+);
+
+Matcher _stepFault(OmnioConnectStep step) => isA<OmnioConnectStepFault>().having((fault) => fault.step, "step", step);
 
 void main() {
   late _MockWebRtcClient webRtc;
@@ -74,7 +98,7 @@ void main() {
     when(() => peer.createOffer()).thenAnswer((_) async => RTCSessionDescription("v=0 offer", "offer"));
     when(() => peer.setLocalDescription(any())).thenAnswer((_) async {});
     when(() => peer.iceGatheringState).thenReturn(RTCIceGatheringState.RTCIceGatheringStateComplete);
-    when(peer.getLocalDescription).thenAnswer((_) async => RTCSessionDescription("v=0 offer", "offer"));
+    when(peer.getLocalDescription).thenAnswer((_) async => RTCSessionDescription(_gatheredOffer, "offer"));
     when(() => peer.setRemoteDescription(any())).thenAnswer((_) async {});
     when(peer.close).thenAnswer((_) async {});
     when(peer.dispose).thenAnswer((_) async {});
@@ -123,7 +147,16 @@ void main() {
   test("a microphone that can't be opened fails the connect without hanging, and releases everything", () async {
     when(webRtc.openMicrophone).thenThrow(StateError("permission denied"));
 
-    await expectLater(connect().timeout(const Duration(seconds: 1)), throwsA(isA<StateError>()));
+    await expectLater(
+      connect().timeout(const Duration(seconds: 1)),
+      throwsA(
+        _failure(
+          fault: _stepFault(OmnioConnectStep.microphone),
+          iceGathering: OmnioIceGathering.notStarted,
+          relayCandidates: 0,
+        ),
+      ),
+    );
 
     verify(peer.dispose).called(1);
     verify(audioSession.restoreAudioSession).called(1);
@@ -150,8 +183,82 @@ void main() {
 
     final failure = await connect().then<Object?>((_) => null, onError: (Object error) => error);
 
-    expect(failure, isA<OmnioOfferRefused>().having((error) => error.statusCode, "statusCode", 400));
+    expect(
+      failure,
+      _failure(
+        fault: isA<OmnioOfferRefused>().having((fault) => fault.statusCode, "statusCode", 400),
+        iceGathering: OmnioIceGathering.complete,
+        relayCandidates: 2,
+      ),
+    );
     expect(failure.toString(), isNot(contains(_marker)));
+    verifyAllReleased();
+  });
+
+  test("ICE gathering that never completes fails after 10 s with the offer's relay candidates, unposted", () {
+    fakeAsync((async) {
+      when(() => peer.iceGatheringState).thenReturn(RTCIceGatheringState.RTCIceGatheringStateGathering);
+      Object? failure;
+      unawaited(connect().then<void>((_) {}, onError: (Object error) => failure = error));
+
+      async.elapse(const Duration(seconds: 9));
+      expect(failure, isNull);
+      async.elapse(const Duration(seconds: 1));
+
+      expect(
+        failure,
+        _failure(
+          fault: _stepFault(OmnioConnectStep.iceGathering),
+          iceGathering: OmnioIceGathering.timedOut,
+          relayCandidates: 2,
+        ),
+      );
+      verifyNever(
+        () => httpClient.post(
+          any(),
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      );
+      verifyAllReleased();
+    });
+  });
+
+  test("an offer that can't be sent fails at the send step", () async {
+    when(
+      () => httpClient.post(
+        any(),
+        headers: any(named: "headers"),
+        body: any(named: "body"),
+      ),
+    ).thenThrow(http.ClientException("connection reset"));
+
+    await expectLater(
+      connect(),
+      throwsA(
+        _failure(
+          fault: _stepFault(OmnioConnectStep.offerSend),
+          iceGathering: OmnioIceGathering.complete,
+          relayCandidates: 2,
+        ),
+      ),
+    );
+    verifyAllReleased();
+  });
+
+  test("an answer that can't be applied fails at the answer step", () async {
+    when(() => peer.setRemoteDescription(any())).thenThrow(StateError("bad answer"));
+
+    await expectLater(
+      connect(),
+      throwsA(
+        _failure(
+          fault: _stepFault(OmnioConnectStep.answer),
+          iceGathering: OmnioIceGathering.complete,
+          relayCandidates: 2,
+        ),
+      ),
+    );
     verifyAllReleased();
   });
 
@@ -200,7 +307,7 @@ void main() {
 
     await expectLater(attempt.timeout(const Duration(seconds: 1)), throwsA(isA<OmnioConnectCancelled>()));
     verify(track.stop).called(1);
-    pendingOffer.complete(RTCSessionDescription("v=0 offer", "offer"));
+    pendingOffer.complete(RTCSessionDescription(_gatheredOffer, "offer"));
     await pumpEventQueue();
     verifyNever(
       () => httpClient.post(

@@ -11265,6 +11265,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No'**
   String get omnioVoiceMetricNo;
+
+  /// Omnio voice metrics row after a failed connect: the connect step that failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed step'**
+  String get omnioVoiceMetricFailedStep;
+
+  /// Omnio voice failed connect step: switching the audio session to voice chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio session'**
+  String get omnioVoiceFailedStepAudioSession;
+
+  /// Omnio voice failed connect step: creating the WebRTC peer connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer connection'**
+  String get omnioVoiceFailedStepPeerConnection;
+
+  /// Omnio voice failed connect step: opening the microphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get omnioVoiceFailedStepMicrophone;
+
+  /// Omnio voice failed connect step: creating the WebRTC offer.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating the offer'**
+  String get omnioVoiceFailedStepOffer;
+
+  /// Omnio voice failed connect step: gathering the network candidates for the WebRTC offer.
+  ///
+  /// In en, this message translates to:
+  /// **'ICE gathering'**
+  String get omnioVoiceFailedStepIceGathering;
+
+  /// Omnio voice failed connect step: posting the WebRTC offer to Omnio.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending the offer'**
+  String get omnioVoiceFailedStepOfferSend;
+
+  /// Omnio voice failed connect step: applying Omnio's WebRTC answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying the answer'**
+  String get omnioVoiceFailedStepAnswer;
+
+  /// Omnio voice failed connect step: Omnio refused the WebRTC offer; statusCode is the HTTP status, for developers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer refused ({statusCode})'**
+  String omnioVoiceFailedStepOfferRefused(int statusCode);
+
+  /// Omnio voice metrics row after a failed connect: how far gathering network candidates got.
+  ///
+  /// In en, this message translates to:
+  /// **'ICE gathering'**
+  String get omnioVoiceMetricIceGathering;
+
+  /// Omnio voice ICE gathering value: the connect failed before gathering started.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get omnioVoiceIceGatheringNotStarted;
+
+  /// Omnio voice ICE gathering value: gathering completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete'**
+  String get omnioVoiceIceGatheringComplete;
+
+  /// Omnio voice ICE gathering value: gathering did not complete in time.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out'**
+  String get omnioVoiceIceGatheringTimedOut;
+
+  /// Omnio voice metrics row after a failed connect: how many relay network candidates the WebRTC offer had.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay candidates'**
+  String get omnioVoiceMetricRelayCandidates;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -41,16 +41,21 @@ class FlutterWebRtcOmnioTransport({
 }) implements OmnioTransport {
   @override
   Future<OmnioConnection> connect({
-    required Uri webrtcUrl,
+    required String webrtcUrl,
     required List<OmnioIceServer> iceServers,
     required String tempApiKey,
     required OmnioConnectCancel cancel,
   }) async {
-    // Saved before the switch to voice chat, so closing can put it back.
-    await _audioSession.saveAudioSession();
     final connection = _WebRtcOmnioConnection(audioSession: _audioSession);
+    var step = OmnioConnectStep.audioSession;
+    var iceGathering = OmnioIceGathering.notStarted;
+    var relayCandidates = 0;
     try {
+      // Saved before the switch to voice chat, so closing can put it back.
+      await _audioSession.saveAudioSession();
       await _webRtc.setAppleAudioConfiguration(configuration: _voiceChatAudio);
+
+      step = OmnioConnectStep.peerConnection;
       final peer = await _webRtc.createPeer(
         configuration: {
           "iceServers": [
@@ -67,50 +72,85 @@ class FlutterWebRtcOmnioTransport({
       );
       connection.peer = peer;
       cancel.throwIfCancelled();
+
+      step = OmnioConnectStep.microphone;
       // The permission prompt can't be cancelled: a late microphone is held
       // here first, so closing releases it.
       final microphone = await _webRtc.openMicrophone();
       connection.microphone = microphone;
       cancel.throwIfCancelled();
+
+      step = OmnioConnectStep.offer;
       for (final track in microphone.getAudioTracks()) {
         await peer.addTrack(track, microphone);
       }
       connection.listen(channel: await peer.createDataChannel(_dataChannelLabel, RTCDataChannelInit()));
-
       await peer.setLocalDescription(await peer.createOffer());
-      await cancel.race(future: _iceGatheringComplete(peer: peer));
-      final offer = await cancel.race(future: peer.getLocalDescription());
-      final sdp = offer?.sdp;
+
+      step = OmnioConnectStep.iceGathering;
+      final gathered = await cancel.race(future: _iceGatheringComplete(peer: peer));
+      iceGathering = gathered ? OmnioIceGathering.complete : OmnioIceGathering.timedOut;
+      final sdp = (await cancel.race(future: peer.getLocalDescription()))?.sdp;
       if (sdp == null) throw StateError("The peer connection has no local offer");
+      relayCandidates = _relayCandidates(sdp: sdp);
+      if (!gathered) throw TimeoutException("ICE gathering did not complete", _iceGatheringTimeout);
       cancel.throwIfCancelled();
 
+      step = OmnioConnectStep.offerSend;
       final response = await cancel.race(
         future: _httpClient
             .post(
-              webrtcUrl,
+              Uri.parse(webrtcUrl),
               headers: {"Authorization": "Bearer $tempApiKey", "Content-Type": "application/sdp"},
               body: sdp,
             )
             .timeout(_offerTimeout),
       );
-      if (response.statusCode != _offerAccepted) throw OmnioOfferRefused(statusCode: response.statusCode);
+      if (response.statusCode != _offerAccepted) {
+        throw OmnioConnectException(
+          failure: OmnioConnectFailure(
+            fault: OmnioOfferRefused(statusCode: response.statusCode),
+            iceGathering: iceGathering,
+            relayCandidates: relayCandidates,
+          ),
+          cause: null,
+        );
+      }
+
+      step = OmnioConnectStep.answer;
       await peer.setRemoteDescription(RTCSessionDescription(response.body, "answer"));
       cancel.throwIfCancelled();
       return connection;
-    } on Object {
+    } on Object catch (error, stackTrace) {
       await connection.close();
-      rethrow;
+      if (error is OmnioConnectCancelled || error is OmnioConnectException) rethrow;
+      Error.throwWithStackTrace(
+        OmnioConnectException(
+          failure: OmnioConnectFailure(
+            fault: OmnioConnectStepFault(step: step),
+            iceGathering: iceGathering,
+            relayCandidates: relayCandidates,
+          ),
+          cause: error,
+        ),
+        stackTrace,
+      );
     }
   }
 
-  Future<void> _iceGatheringComplete({required RTCPeerConnection peer}) {
-    if (peer.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete) return Future<void>.value();
-    final complete = Completer<void>();
+  /// Whether ICE gathering completed within [_iceGatheringTimeout].
+  Future<bool> _iceGatheringComplete({required RTCPeerConnection peer}) {
+    if (peer.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete) return Future.value(true);
+    final complete = Completer<bool>();
     peer.onIceGatheringState = (state) {
-      if (state == RTCIceGatheringState.RTCIceGatheringStateComplete && !complete.isCompleted) complete.complete();
+      if (state == RTCIceGatheringState.RTCIceGatheringStateComplete && !complete.isCompleted) complete.complete(true);
     };
-    return complete.future.timeout(_iceGatheringTimeout);
+    return complete.future.timeout(_iceGatheringTimeout, onTimeout: () => false);
   }
+
+  /// The relay candidates in [sdp]: Soniox refuses an offer without one.
+  static int _relayCandidates({required String sdp}) =>
+      sdp.split("\n").where((line) => line.startsWith("a=candidate:") && line.contains(" typ relay")).length;
 }
 
 class _WebRtcOmnioConnection({required final RecorderPrewarmClient _audioSession}) implements OmnioConnection {
