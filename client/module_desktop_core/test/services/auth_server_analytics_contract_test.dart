@@ -14,6 +14,10 @@ const _serverSchemaUrl =
 /// it instead, such as an unmerged server branch or when offline.
 const _serverSchemaPathVariable = "SESORI_AUTH_SERVER_ANALYTICS_SCHEMA";
 
+/// The one param shape the server accepts besides a closed enum: a token count
+/// as a bounded decimal string. Pinned, so a looser string can't slip through.
+const _tokenCountDeclaration = r"z.string().regex(/^(0|[1-9][0-9]{0,9})$/)";
+
 const _eventSourcePath = "../module_core/lib/src/foundation/models/product_analytics/product_analytics_event.dart";
 
 /// Fails CI when Sesori Desktop can send a product event the auth server would
@@ -58,6 +62,45 @@ export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
     );
   });
 
+  test("the schema parser reads the pinned token counts", () {
+    final params = _ServerSchema.parse(source: _tokenCountFixture(declaration: _tokenCountDeclaration))
+        .events["harness_turn_usage"];
+    expect(
+      params?.map((key, param) => MapEntry(key, param.isRequired)),
+      {
+        "harness": true,
+        "input_tokens": true,
+        "cache_read_tokens": false,
+        "cache_write_tokens": false,
+        "output_tokens": true,
+      },
+    );
+    bool? accepts(String value) => params?["input_tokens"]?.accepts(value);
+    for (final count in ["0", "7", "1830", "9999999999"]) {
+      expect(accepts(count), isTrue, reason: count);
+    }
+    for (final other in ["", "01", "-1", "1.5", "1e3", "10000000000", "12 tokens", "codex"]) {
+      expect(accepts(other), isFalse, reason: other);
+    }
+    expect(params?["harness"]?.accepts("codex"), isTrue);
+    expect(params?["harness"]?.accepts("1830"), isFalse);
+  });
+
+  for (final declaration in [
+    "z.string()",
+    r"z.string().regex(/^(0|[1-9][0-9]{0,19})$/)",
+    r"z.string().regex(/^[0-9]+$/)",
+    "$_tokenCountDeclaration.nullable()",
+    "z.number().int()",
+  ]) {
+    test("the schema parser rejects a count declared as $declaration", () {
+      expect(
+        () => _ServerSchema.parse(source: _tokenCountFixture(declaration: declaration)),
+        throwsA(isA<StateError>().having((error) => error.message, "message", contains("can't read event"))),
+      );
+    });
+  }
+
   // Phone-only, so the check below skips it, but the auth server lists it.
   test("the auth server lists the desktop-link email event under the phone's name", () {
     expect(server.events, contains(const ProductAnalyticsEvent.desktopLinkEmailed().wireName));
@@ -77,8 +120,8 @@ export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
         final param = accepted[key];
         if (param == null) {
           problems.add("event `${event.wireName}`: param `$key` is not in the server's schema");
-        } else if (!param.values.contains(value)) {
-          problems.add("event `${event.wireName}`: param `$key` value `$value` is not in the server's enum");
+        } else if (!param.accepts(value)) {
+          problems.add("event `${event.wireName}`: param `$key` value `$value` is not accepted by the server");
         }
       }
       for (final MapEntry(:key, value: param) in accepted.entries) {
@@ -97,6 +140,31 @@ export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
   });
 }
 
+/// The server's `harness_turn_usage` event, with its counts declared as
+/// [declaration].
+String _tokenCountFixture({required String declaration}) =>
+    """
+export enum ProductAnalyticsEventName {
+  HarnessTurnUsage = "harness_turn_usage",
+}
+export enum ProductAnalyticsHarness {
+  Codex = "codex",
+}
+const tokenCountSchema = $declaration;
+export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
+  eventBodySchema({
+    name: ProductAnalyticsEventName.HarnessTurnUsage,
+    params: z.strictObject({
+      harness: z.enum(ProductAnalyticsHarness),
+      input_tokens: tokenCountSchema,
+      cache_read_tokens: tokenCountSchema.optional(),
+      cache_write_tokens: tokenCountSchema.optional(),
+      output_tokens: tokenCountSchema,
+    }),
+  }),
+]);
+""";
+
 Future<String> _loadServerSchema() async {
   final path = Platform.environment[_serverSchemaPathVariable];
   if (path != null && path.isNotEmpty) return await File(path).readAsString();
@@ -113,16 +181,17 @@ Future<String> _loadServerSchema() async {
 }
 
 /// One param the server accepts on an event.
-class const _ServerParam({required final Set<String> values, required final bool isRequired});
+class const _ServerParam({required final bool Function(String value) accepts, required final bool isRequired});
 
-/// What the server accepts per event name: each param, its allowed values and
+/// What the server accepts per event name: each param, the values it takes and
 /// whether it is required.
 class _ServerSchema({required final Map<String, Map<String, _ServerParam>> events}) {
   /// Reads the TypeScript source textually: its string enums, its top-level
   /// consts, and each `eventBodySchema({ name, params })` in the union. A param
-  /// is accepted when it is written `key: z.enum(SomeEnum)`, directly or
-  /// through a const, and required unless `.optional()` follows. Any other
-  /// param declaration throws, so the guard never skips one silently.
+  /// is accepted when it is written `key: z.enum(SomeEnum)` or as the pinned
+  /// [_tokenCountDeclaration], directly or through a const, and required unless
+  /// `.optional()` follows. Any other param declaration throws, so the guard
+  /// never skips one silently.
   factory parse({required String source}) {
     final enums = <String, Map<String, String>>{
       for (final [name, body] in _groups(pattern: RegExp(r"export enum (\w+) \{([^}]*)\}"), text: source))
@@ -153,6 +222,11 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
       null => throw StateError("The server's schema has no enum $enumName"),
     };
 
+    final paramPattern = RegExp(
+      r"(\w+): (?:z\.enum\((\w+)\)|" + RegExp.escape(_tokenCountDeclaration) + r")(\.optional\(\))?",
+    );
+    final tokenCount = RegExp(r"^(0|[1-9][0-9]{0,9})$");
+
     final eventNames = enums["ProductAnalyticsEventName"] ?? const {};
     final unionStart = source.indexOf("productAnalyticsEventBodySchema");
     final unionEnd = source.indexOf("\n]);", unionStart);
@@ -168,11 +242,11 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
       };
       if (name == null) throw StateError("Could not read an event name in the server's schema: $block");
       final params = expand(text: block.substring(block.indexOf("params:") + "params:".length), depth: 0);
-      final declarations = _groups(pattern: RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"), text: params);
+      final declarations = _groups(pattern: paramPattern, text: params);
       // Anything else (z.literal, z.string, a spread, a shape that isn't
       // z.strictObject) would otherwise be skipped silently.
       final unread = params
-          .replaceAll(RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"), "")
+          .replaceAll(paramPattern, "")
           .replaceFirst(RegExp(r"z\s*\.strictObject\("), "")
           // ponytail: cross-param `.refine(check)` rules aren't evaluated; the
           // catalogue's combinations are trusted to satisfy them.
@@ -182,13 +256,14 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
       if (unread.isNotEmpty) {
         throw StateError(
           "The guard can't read event `$name`'s params (`$unread`); it only understands "
-          "`key: z.enum(SomeEnum)` with optional `.optional()`. Update _ServerSchema.parse in this test.",
+          "`key: z.enum(SomeEnum)` and `key: $_tokenCountDeclaration`, each with optional `.optional()`. Update _ServerSchema.parse in this test.",
         );
       }
       events[name] = {
         for (final [key, enumName, optional] in declarations)
           key: _ServerParam(
-            values: enumValues(enumName: enumName),
+            // Only a count has no enum name.
+            accepts: enumName.isEmpty ? tokenCount.hasMatch : enumValues(enumName: enumName).contains,
             isRequired: optional.isEmpty,
           ),
       };
