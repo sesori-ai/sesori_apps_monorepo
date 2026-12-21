@@ -143,6 +143,11 @@ class CursorPlugin._({
   String? _appliedModeId;
   String? _appliedThoughtLevelId;
 
+  /// cursor-agent's `session/list` reads its one global `acp-sessions` store in a
+  /// single unpaged reply; `cwd` only filters it (read in the 2026.07 bundle).
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
+
   @override
   String? get authMethodId => CursorBinary.acpAuthMethodId;
 

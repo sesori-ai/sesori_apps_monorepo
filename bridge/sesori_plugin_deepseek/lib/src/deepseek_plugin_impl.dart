@@ -31,6 +31,11 @@ class DeepSeekPlugin({
         eventMapper: mapper,
       );
 
+  /// The adapter's unfiltered `session/list` reads every project under the
+  /// bridge-owned state directory in keyset pages; `cwd` only filters that scan.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
+
   @override
   AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) => DeepSeekApprovalRegistry(
     client: client,

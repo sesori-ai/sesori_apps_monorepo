@@ -74,7 +74,8 @@ enum AcpScopedStopCapability() {
 /// project/session persistence itself; the plugin stores nothing on disk.
 ///
 /// Every policy and behavior hook has a bridge-safe default, so a compliant agent
-/// needs only identity, launch spec, trackers, and its option catalog. A harness
+/// needs only identity, launch spec, trackers, its option catalog and its
+/// [unfilteredListCoverage]. A harness
 /// overrides what differs: protocol policies ([authMethodId], [authMethodAllowlist], [initializeClientIdentity],
 /// [initializeCapabilityMeta], [supportsFormElicitation], [sessionCloseSettlementTimeout],
 /// [rootSessionCancelSettlementTimeout]) and behavior hooks ([buildApprovalRegistry],
@@ -297,6 +298,11 @@ abstract class AcpPlugin({
   /// per connection so a non-compliant agent is asked once, not on every
   /// enumeration; reset on respawn since a replacement process may comply.
   bool _bareSessionListUnsupported = false;
+
+  /// What this agent's unfiltered `session/list` covers. Every harness states
+  /// it, from its agent's verified behavior; an unverified one is
+  /// [AcpUnfilteredListCoverage.partial].
+  AcpUnfilteredListCoverage get unfilteredListCoverage;
 
   // --- Protocol policies (bridge-safe defaults; override what differs) ---
 
@@ -926,6 +932,11 @@ abstract class AcpPlugin({
   ///    session to — because the cwd-filtered form is the shape verified
   ///    against live cursor-agent.
   ///
+  /// When [unfilteredListCoverage] is complete and the unfiltered list was
+  /// read to its last page, the per-directory scans are skipped: a busy data
+  /// directory has hundreds of known directories, each a round trip before
+  /// the first session starts.
+  ///
   /// Fail-soft: an agent that rejects the unfiltered form is remembered for
   /// this connection and not asked again; a failed per-directory scan is
   /// logged and skipped so one bad directory cannot empty the enumeration; an
@@ -960,9 +971,17 @@ abstract class AcpPlugin({
     // scan that returns the same session knows its real directory, so it must
     // replace the fallback attribution rather than be dropped by dedup.
     final fallbackAttributed = <String>{};
+    var unfilteredListedAll = false;
     if (!_bareSessionListUnsupported) {
       try {
-        for (final info in await _listSessionPages(client, cwd: null)) {
+        final unfiltered = await _listSessionPages(client, cwd: null);
+        unfilteredListedAll =
+            unfiltered.exhausted &&
+            switch (unfilteredListCoverage) {
+              AcpUnfilteredListCoverage.complete => true,
+              AcpUnfilteredListCoverage.partial => false,
+            };
+        for (final info in unfiltered.sessions) {
           if (info.sessionId.isEmpty) continue;
           sessionsById[info.sessionId] = _toPluginSession(
             info,
@@ -988,9 +1007,10 @@ abstract class AcpPlugin({
         }
       }
     }
+    if (unfilteredListedAll) return sessionsById.values.toList(growable: false);
     for (final directory in directories) {
       try {
-        for (final info in await _listSessionPages(client, cwd: directory)) {
+        for (final info in (await _listSessionPages(client, cwd: directory)).sessions) {
           if (info.sessionId.isEmpty) continue;
           // A cwd-scoped hit is authoritative for the session's directory, so
           // it fills a session not seen yet AND repairs one the unfiltered
@@ -1027,7 +1047,7 @@ abstract class AcpPlugin({
     final target = normalizeProjectDirectory(directory: projectId);
     try {
       return [
-        for (final info in await _listSessionPages(client, cwd: target))
+        for (final info in (await _listSessionPages(client, cwd: target)).sessions)
           _toPluginSession(
             info,
             fallbackDirectory: target,
@@ -1044,7 +1064,8 @@ abstract class AcpPlugin({
 
   /// Fetches the full `session/list` result for [cwd] (null = unfiltered),
   /// following `nextCursor` pagination. Bounded so an agent that never
-  /// exhausts its cursor cannot spin the bridge forever.
+  /// exhausts its cursor cannot spin the bridge forever. `exhausted` is true
+  /// only when the last page was read: no later-page failure, no page bound.
   ///
   /// Only a **first-page** failure propagates: it is authoritative for whether
   /// the form is supported (so the caller can memoize `-32601`/`-32602`). A
@@ -1052,7 +1073,7 @@ abstract class AcpPlugin({
   /// pages gathered so far are returned rather than discarding a proven-good
   /// first page (and the caller must not memoize a mid-pagination error as
   /// "unsupported").
-  Future<List<AcpSessionInfo>> _listSessionPages(
+  Future<({List<AcpSessionInfo> sessions, bool exhausted})> _listSessionPages(
     AcpStdioClient client, {
     required String? cwd,
   }) async {
@@ -1078,14 +1099,15 @@ abstract class AcpPlugin({
           error,
           stack,
         );
-        break;
+        return (sessions: infos, exhausted: false);
       }
       infos.addAll(result.sessions.where((info) => includeListedSession(info: info)));
       final next = result.nextCursor;
-      if (next == null || next.isEmpty) break;
+      if (next == null || next.isEmpty) return (sessions: infos, exhausted: true);
       cursor = next;
     }
-    return infos;
+    Log.w("[$id] session/list for ${cwd ?? "(all)"} stopped at $maxPages pages");
+    return (sessions: infos, exhausted: false);
   }
 
   String? sessionParentId(AcpSessionInfo info) => null;

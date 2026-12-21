@@ -123,6 +123,10 @@ project, folder, session-list and import routes so v1.16 apps keep working (comp
   records, with persisted and live sub-agents as children. A root outside the launch directory resolves after a
   restart even when `session/list` omits `cwd`, and a bare fallback never overwrites existing attribution. It never
   reads credentials or configuration and never resumes a session to catalog it.
+- ACP enumeration: OMP, DeepSeek, Hermes, Muse and Cursor list every session with one unfiltered `session/list`,
+  following `nextCursor`. Grok (capped list), Antigravity and Copilot (unverified) also scan each bridge-known
+  directory with `session/list {cwd}`, and so does any harness whose unfiltered form is refused or stops before its
+  last page.
 
 ### "No project"
 

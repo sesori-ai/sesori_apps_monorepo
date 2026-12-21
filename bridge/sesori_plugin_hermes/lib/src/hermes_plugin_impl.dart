@@ -35,6 +35,11 @@ class HermesPlugin({
         agentDisplayName: HermesPluginIdentity.displayName,
       );
 
+  /// Hermes's `session/list` reads one 1000-row window of ACP sessions and
+  /// filters it by `cwd` afterwards, so a per-directory call finds nothing more.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
+
   /// A self-updating Hermes finishes an interrupted source update (dependency
   /// sync plus TUI, web and desktop builds) before `hermes acp` answers
   /// `initialize`, which can outlast the stock 60 s deadline. Killing it there

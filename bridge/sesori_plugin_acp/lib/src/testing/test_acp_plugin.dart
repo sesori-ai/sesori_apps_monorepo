@@ -17,6 +17,7 @@ class TestAcpPlugin({
 }) extends AcpPlugin {
   /// Partial, the stock assumption for an unverified agent; enumeration tests
   /// switch it to cover a harness whose unfiltered list is complete.
+  @override
   AcpUnfilteredListCoverage unfilteredListCoverage = AcpUnfilteredListCoverage.partial;
 
   @override

@@ -79,6 +79,11 @@ class MusePlugin._({
 
   final MuseSessionOptionsService _museSessionOptionsService = museSessionOptionsService;
 
+  /// Muse's `session/list` treats `workspaceRoot` as an optional filter over every
+  /// stored session, paged with `nextCursor`; each row carries its root.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
+
   /// `MuseServeAgent` advertises no auth method: Muse checks its own login and
   /// fails a logged-out turn with the login hint.
   @override

@@ -83,6 +83,11 @@ class CopilotPlugin._({
 
   final CopilotSessionOptionsService _copilotSessionOptionsService = copilotSessionOptionsService;
 
+  /// Unverified: Copilot's `session/list` is compiled code; its SDK lists all
+  /// sessions without `cwd`, but the ACP path has not been checked.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.partial;
+
   @override
   String? get authMethodId => CopilotBinary.acpAuthMethodId;
 

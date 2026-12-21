@@ -25,6 +25,11 @@ class AntigravityPlugin({
 }) extends AcpPlugin {
   this : super(id: AntigravityIdentity.pluginId, agentDisplayName: AntigravityIdentity.displayName);
 
+  /// Unverified: agy's `session/list` is compiled code whose cwd and paging
+  /// behavior nobody has checked.
+  @override
+  AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.partial;
+
   /// The only usable sign-in is interactive (`acp --login`, driven by Sesori's
   /// pasted-code flow), so the handshake never calls `authenticate`; a
   /// logged-out CLI refuses `session/new` instead.
