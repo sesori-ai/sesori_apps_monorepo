@@ -5,8 +5,9 @@ they start.
 
 ## Goal
 
-Measure Sesori's growth by the tokens its harnesses process (input and output), not only by messages. Models do more
-per prompt now, and in 2.0 agents keep working between prompts, so activity can grow while message counts fall.
+Measure Sesori's growth by all the tokens its harnesses process (input, cache reads, cache writes and output) instead
+of by messages. Models do more per prompt now, and in 2.0 agents keep working between prompts, so activity can grow
+while message counts fall.
 
 Counts only, never content. They travel over the existing product-analytics path and are reported per account per
 day. This ships with 2.0, with no 1.x change, and history starts at deploy with no backfill.
@@ -96,7 +97,7 @@ default (`user-repo.ts` defaults to `Enabled`). That copy stays true for token c
 
 Token counts are product usage, so the broad wording covers them. Two sentences would become inaccurate, though: the
 harness identifier exception names only message and side-question outcomes, and only the desktop app is named as a
-sender. See decision 3.
+sender. Step 5 fixes both.
 
 ## Design
 
@@ -141,7 +142,7 @@ This is additive to `schemaVersion: 1`.
 | --- | --- |
 | `harness` | Required, the existing `ProductAnalyticsHarness` enum |
 | `input_tokens` | Required. Input not read from cache and not written to cache. Decimal string `^(0\|[1-9][0-9]{0,9})$` |
-| `cache_read_tokens` | Optional, same format. Absent when the harness doesn't split cache reads out |
+| `cache_read_tokens` | Optional, same format. Absent when the harness doesn't split cache reads out; they then stay inside `input_tokens`, so the total is still right |
 | `cache_write_tokens` | Optional, same format. Absent when the harness doesn't report cache writes |
 | `output_tokens` | Required, same format. Includes reasoning tokens |
 
@@ -154,8 +155,24 @@ This is additive to `schemaVersion: 1`.
 - The privacy boundary comment in `product-analytics.ts` changes from "every parameter is a closed enum" to "a closed
   enum, or a bounded decimal count on `harness_turn_usage`".
 
-All four parts go on the wire, so the counted definition (decision 1) lives in one SQL view. It can change later
-without a bridge release.
+The four parts never overlap, so the growth metric is their plain sum:
+
+`tokens = input_tokens + cache_read_tokens + cache_write_tokens + output_tokens` (an absent part adds 0)
+
+They stay separate on the wire and in the warehouse, so the parts stay visible. Harnesses report input differently, so
+each plugin splits it before sending:
+
+| Harness | Does its input already include cache? | Sent as input / cache read / cache write / output | Total | Source |
+| --- | --- | --- | --- | --- |
+| Claude Code | No, neither reads nor writes | `inputTokens` / `cacheReadInputTokens` / `cacheCreationInputTokens` / `outputTokens` | All four fields added | Anthropic prompt-caching docs: `total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens` |
+| Codex | Yes, both reads and writes | `input − cached input − cache-write input` / `cached input` / `cache-write input` / `output` | `input + output`. Adding its cache fields on top would count them twice | `codex-rs/codex-api/src/sse/responses.rs` at `rust-v0.178.0`: the test has input 100 with 40 cached and 60 written, output 10, total 110 |
+| OpenCode v2 | No, neither reads nor writes | `input` / `cache.read` / `cache.write` / `output + reasoning` | All five fields added, because its output leaves out reasoning | `packages/core/src/session/usage.ts` `tokens` and `packages/schema/src/token-usage.ts` `total`, at the pinned v2.5.1 (`d98c6c183c`) |
+
+Reasoning is already inside Codex's and Claude Code's output, so it is never added there.
+
+OpenCode v2 can fall slightly short of the provider total. When one Anthropic response has several internal iterations,
+its step input is the last iteration's size, not the billed sum (`contextSizedTokens` in the same file). Its title and
+compaction calls also aren't steps, so they aren't counted. Both are accepted.
 
 ### Bridge
 
@@ -184,13 +201,15 @@ without a bridge release.
         every new thread.
       - **Resumed thread** (`thread/resume`), or a thread first seen after a bridge restart: the first update only
         seeds the baseline and is never charged, because it may be a restored snapshot.
-    - Accept updates only for a turn whose `turn/started` this bridge run saw, keyed by `(threadId, turnId)`. Keep
+    - Charge updates only for a turn whose `turn/started` this bridge run saw, keyed by `(threadId, turnId)`. Updates
+      of any other turn only advance the baseline. Keep
       the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing, and `last`
       increments are never summed.
     - On that turn's `turn/completed`, whatever its status, emit the turn's highest `total` minus the thread baseline,
       per field, clamped at 0, then advance the baseline to that total. A repeated snapshot therefore counts zero.
     - A resumed or restart-found thread whose first update arrives inside a running turn counts nothing for that
-      turn; it only seeds the baseline. That's a safe undercount on a rare turn.
+      turn. That update seeds the baseline, and the turn's later updates advance it without a charge, so the next turn
+      doesn't pay for the skipped growth. That's a safe undercount on a rare turn.
     - Normalize: input = input − cached input − cache-write input, cache read = cached input, cache write =
       cache-write input, output = output (reasoning is already in it). Use the fields, never `totalTokens`, which
       Codex can set to the context window.
@@ -267,8 +286,8 @@ without a bridge release.
     - **A stable version.** `bridgeVersion` is a plain `x.y.z`. This is a second check: internal CLI builds carry
       `x.y.z-internal.N`.
     - **A signed-in account.**
-  - The gate holds from step 6 on, including while the privacy notice (step 5) rolls out, so no dev or internal
-    bridge sends before the notice is live.
+  - The gate holds from step 6 on, so no dev or internal bridge ever sends. Stable releases start sending with step 7,
+    which merges only once the privacy notice (step 5) is live.
   - A new `ProductAnalyticsRepository` (Layer 2, `bridge/app/lib/src/repositories/`) maps the plugin id to the wire
     `harness` with an exhaustive switch over the shipped plugin ids, in a mapper under `repositories/mappers/`. An
     unknown id reports to Sentry and sends nothing (global "match known values" rule).
@@ -293,67 +312,53 @@ without a bridge release.
   semantics `CASE` and the dedupe partition, with `SAFE_CAST` to `INT64`. `20_user_activity_daily.sql` adds four sums per `user_key` per day. They are not "meaningful activity",
   so activation and retention don't move.
 - **Reporting view:** the new `daily_tokens` (`50_reporting_views.sql`) has one row per complete UTC day with the four
-  sums and `tokens` per decision 1. It follows `daily_messages`' watermark and first-day rules, starting at the deploy
-  date.
+  sums and `tokens`, their total. It follows `daily_messages`' watermark rule. Its first day is the first complete UTC
+  day after the first stable release that sends, not the warehouse deploy, so empty days never count towards the 60.
 - **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which is
   optional while the first sync runs, so an empty view can't wipe the message charts. `/internal/` shows tokens per
-  day. The `/traction/` headline is accounts (approved 2026-12-21) and doesn't change. The usage section follows
-  decision 2.
+  day with the four parts, next to the messages it already shows.
+- **`/traction/`:** the headline is accounts (approved 2026-12-21) and doesn't change. Only "Are people using it?"
+  changes:
+  - **Until `daily_tokens` has 60 days:** the page stays exactly as today. It shows messages in the last 30 days, the
+    change against the 30 days before and the 7-day average chart, and no tokens.
+  - **From 60 days on:** tokens replace messages. The section shows tokens in the last 30 days, the change against the
+    30 days before, a 7-day average chart and a line naming the assistants that report usage. All message figures leave
+    the page, including its description and footer. There is no per-harness split in public.
 
-## Decisions for the user
+## Decisions
 
-1. **What counts as "tokens"?**
-   - **A, recommended: work tokens = input + cache writes + output, excluding cache reads.**
-     - Measures new content the model took in and produced, so it follows real work.
-     - Cache reads are left out because in long Claude Code sessions they are most of the input. They scale with
-       context length times model calls, not with work done, so a harness or model change can swing them a lot.
-     - Tradeoff: for a harness that reports no cache split, cached input lands in `input_tokens` and counts as work.
-       All phase-1 harnesses report the split, so phase 1 is comparable. Later harnesses without it are tagged.
-     - Reasoning is folded into output for every harness (OpenCode reports it apart, Codex and Claude include it), so
-       per-harness numbers compare only after that normalization, which the bridge does.
-   - **B: all tokens = input + cache reads + cache writes + output.**
-     - Matches what providers bill and show as "total tokens", and it is the same for every harness whether or not it
-       splits caching.
-     - Tradeoff: cache reads dominate it, so it is mostly a measure of context size. Claude Code's share would outweigh
-       everything else, and harness mix shifts would read as growth or decline.
-   - Both are computed from the same four stored parts, so switching later is a one-view SQL change with full history.
-2. **What does the /traction/ usage section show?** The headline is accounts, approved 2026-12-21, and stays as it
-   is. This decision covers only the usage section ("Are people using it?"), which shows messages today.
-   - **a, recommended:** tokens replace the messages section once 60 days of data exist, which the 30-against-30
-     change needs. Until then, tokens show only on `/internal/`. The section shows the 30-day total, the change and a
-     7-day average chart, plus a line naming the assistants that report usage. No per-harness split in public.
-     Messages move to `/internal/`.
-   - **b:** add a tokens row under the messages row once 60 days exist, and keep messages public.
-   - **c:** tokens stay on `/internal/` only.
-3. **Privacy wording?**
-   - **a, recommended:** a small edit to `assets/legal/privacy.md`, live before the first 2.0 release that sends.
-     - In 3.5, add "token counts a coding harness reports for a finished turn (input, cache and output totals, never
-       the content)".
-     - Extend the harness exception to these token counts.
-     - Name the Sesori bridge next to the desktop app as a direct sender, carrying the OS and the bridge version.
-     - In 14.1, say that when the control is off, Sesori's servers discard what the bridge sends.
-     - The in-app control copy stays as it is.
-   - **b:** no change. The broad "product usage events" wording arguably covers counts, but two sentences would then be
-     inaccurate.
-   - **c:** option a plus new in-app control copy that mentions usage totals. That's more churn, and the current copy
-     ("never your code or messages") stays true.
+All decided by the user on 2026-12-22.
+
+1. **Growth metric: all tokens**, input + cache reads + cache writes + output, matching provider totals. Known
+   trade-off: cache reads make Claude Code dominate the total, and shifts in harness mix swing it.
+2. **`/traction/`: tokens replace messages** in "Are people using it?" once 60 days of token data exist. Until then the
+   page stays as it is today.
+3. **Privacy: small policy edits**, live before the stable 2.0 release that starts sending. The in-app text doesn't
+   change. The edits to `assets/legal/privacy.md`:
+   - In 3.5, add "token counts a coding harness reports for a finished turn (input, cache and output totals, never the
+     content)".
+   - Extend the harness-identifier exception to these token counts.
+   - Name the Sesori bridge next to the desktop app as a direct sender, carrying the operating system and the bridge
+     version.
+   - In 14.1, say that when the control is off, Sesori's servers discard what the bridge sends.
 
 ## Phase 1 steps
 
-Titles: `<emoji> [token-growth-metric] <description> [step x/10]`.
+Titles: `<emoji> [token-growth-metric] <description> [step x/11]`.
 
 | # | Repo | Title | Depends on |
 | --- | --- | --- | --- |
 | 1 | monorepo | 🌱 Raise the plan | |
 | 2 | monorepo | 🌱 Contract test accepts count params | 1; merges before step 3 |
 | 3 | auth | 🌿 Accept and export `harness_turn_usage` | 2 merged; image built, not rolled |
-| 4 | analytics platform | ⚙️ Token columns, daily sums and `daily_tokens` view | 3 merged, decision 1; deployed with the image roll |
-| 5 | auth | 🌱 Privacy notice for token counts | decision 3; live before a stable 2.0 release that has step 7 |
+| 4 | analytics platform | ⚙️ Token columns, daily sums and `daily_tokens` view | 3 merged; deployed with the image roll |
+| 5 | auth | 🌱 Privacy notice for token counts | 1; live before step 7 merges |
 | 6 | monorepo | ⚙️ Bridge turn-usage event, repository, service and sender | 3 and 4 live |
-| 7 | monorepo | ⚙️ Claude Code, Codex and OpenCode v2 report turn usage | 6 |
-| 8 | website | 🌿 Tokens on /internal/ and the traction sync | 4; decision 2 |
+| 7 | monorepo | ⚙️ Claude Code, Codex and OpenCode v2 report turn usage | 6 merged, 5 live |
+| 8 | website | 🌿 Sync tokens and show them on /internal/ | 4 |
 | 9 | monorepo | 🌱 Reconcile `docs/regression/analytics.md` and `docs/HARNESS_CAPABILITIES.md` | 7 |
-| 10 | monorepo | 🌿 Verify and retire | all |
+| 10 | website | 🌱 Tokens replace messages on /traction/ | 8, and 60 days in `daily_tokens` |
+| 11 | monorepo | 🌿 Verify and retire | all |
 
 Each step is well under 1,500 changed lines. Step 7 is the largest: three normalizers plus fixture tests.
 
@@ -364,7 +369,10 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   11-digit and negative counts, and missing required counts.
 - **Step 4.** Add the columns, the `ALTER` blocks, flattening with casts and a rejection test for non-numeric strings,
   the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
-  internal account, and a deletion tombstone. The keyed-table inventory is unchanged, because the tables are the same.
+  internal account, and a deletion tombstone. Assert that `tokens` equals the sum of the four parts, including when
+  the cache fields are absent. The keyed-table inventory is unchanged, because the tables are the same.
+- **Step 5.** Make the policy edits in decision 3 and deploy them. Any stable release cut after step 7 merges starts
+  sending, so step 7 waits until the new policy is live on both privacy URLs.
 - **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method, the request
   model, and the `bridgeStableRelease` constant with its stamp tool, stamp-support check, workflow inputs and
   staging-tool flag. Bridge tests cover the
@@ -396,8 +404,9 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   No plugin emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
   those payloads. Replace the Codex test that asserts usage is dropped.
-- **Step 8.** Add the sync, the parser and the `/internal/` chart. The `/traction/` usage section changes only per
-  decision 2, after 60 days of data, and its footer names the counted assistants. The accounts headline stays.
+- **Step 8.** Add the sync, the parser and the `/internal/` chart with the four parts. `/traction/` doesn't change.
+- **Step 10.** Open it once `daily_tokens` has 60 days. Swap the usage section as described under Server and warehouse,
+  and delete the page's message code. The accounts headline stays, and messages stay on `/internal/`.
 
 ## Verification
 
@@ -406,12 +415,16 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Matrix:** Claude Code, Codex and OpenCode v2. Each runs one sandboxed bridge on macOS, under `env -i` with the
   sandbox HOME and the model pinned to 9router, and sends one prompt that makes the harness use a tool.
   - Check one `harness_turn_usage` per turn, with no per-frame duplicates.
-  - Check the counts against the harness's own report for that turn.
+  - Check the four counts, and their sum, against the harness's own report for that turn, using the per-harness table.
+    At least one turn per harness must have cache reads.
   - Check that each turn is counted exactly once: Claude Code's Task sub-agents and side questions, Codex sub-agent
     threads (each has its own `turn/completed`), and OpenCode v2 child sessions.
   - Check that a turn with a failed model call followed by a successful retry counts both calls, and that failed and
     interrupted turns still send their usage.
 - **Accounting tests (step 7, per harness, with recorded or synthetic event sequences):**
+  - **All-token sum, no double counting.** Codex input 100 with 40 cached and 60 written, output 10, sends 0/40/60/10
+    and totals 110. Claude Code 10 input, 40 read, 60 written, output 10 totals 120. OpenCode v2 10 input, 40 read,
+    60 written, output 7 and reasoning 3 totals 120.
   - **Codex.**
     - The user's case: a thread whose baseline is 100 reports 130, 180 and a duplicate 180 during one turn. That turn
       reports 80, once.
@@ -420,6 +433,8 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
     - A new thread (`thread/start`) whose first turn reports 30/3, then 80/8, counts 80/8.
     - A resumed thread whose first update carries its whole history only seeds the baseline and counts nothing.
     - A restart in mid-turn counts nothing for that turn.
+    - The turn after a mid-turn restart leaves the skipped growth uncharged: after the restart the running turn reports
+      500, then 700, and ends. The next turn reports 800 and counts 100, not 300.
   - **Claude Code.**
     - A new session's first result with `modelUsage` 600/60 and `usage` 400/40 counts 600/60.
     - Two results in one process with `modelUsage` 100, then 180, report 80 for the second turn.
@@ -434,7 +449,7 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
     - A retry that reuses an unsettled step id counts once.
 - **Pipeline drill:** a dev test account posts events and they appear in raw `desktop_product_events`. Test accounts
   are excluded from reporting, so the view is checked with fixtures, not live rows.
-- **Not covered:** phone and desktop UI, because nothing user-visible changes. No iOS simulator cell is needed.
+- **Not covered:** phone and desktop UI, because nothing changes in the apps. No iOS simulator cell is needed.
 
 ## Complexity budget
 
@@ -484,7 +499,7 @@ list and dedupe key, and explicit exactly-once checks.
 PR review 6439039125 then added: an explicit stable-release build stamp (set only by `submit-release.yml`, skipped for older tags without stamp
 support) next to
 the stable-version gate, counting failed steps and
-failed turns, and the approved accounts headline on /traction/, which narrows decision 2 to the usage section.
+failed turns, and the approved accounts headline on /traction/.
 
 A Codex review relayed by the user then corrected the accounting: Codex's `total` is cumulative per thread and
 `last` is an increment, and Claude Code's `modelUsage` is cumulative per process. Each harness now counts
@@ -497,7 +512,8 @@ per-thread baseline (zero for a thread this run started, seeded without charge a
 
 ## Cleanup assessment
 
-Nothing becomes obsolete. Message counts keep being collected whatever decision 2 does with them in public. The Codex mapper comment and test that assert usage is
+Nothing becomes obsolete. Message counts keep being collected for `/internal/`; step 10
+removes only their public figures. The Codex mapper comment and test that assert usage is
 dropped are replaced in step 7, and `analytics.md`'s "the bridge is excluded" is corrected in step 9.
 
 ## Later phases (rough)
@@ -509,5 +525,3 @@ dropped are replaced in step 7, and `analytics.md`'s "the bridge is excluded" is
   they send ACP usage at all. Harnesses that never do stay uncounted, and the public copy says so.
 - **Mark coverage changes on the chart.** Each new harness adds a step in the totals that isn't growth, so the charts
   should mark the day it started counting, the way releases are marked.
-- **Revisit the usage section** once most harnesses report, for example dropping public messages if decision 2
-  chose a separate row.
