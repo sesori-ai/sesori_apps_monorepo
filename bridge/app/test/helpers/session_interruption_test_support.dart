@@ -25,9 +25,13 @@ final class const NoSessionInterruptions() implements SessionInterruptionReposit
 final class RecordingInterruptionMutations() implements SessionMutationDispatcher {
   final List<String> updated = [];
   final List<String> acknowledged = [];
+  final List<String> cleared = [];
 
   @override
   Future<void> acknowledgeInterruption({required String sessionId}) async => acknowledged.add(sessionId);
+
+  @override
+  Future<void> clearInterruption({required String sessionId}) async => cleared.add(sessionId);
 
   @override
   Future<void> interruptionUpdated({required String sessionId}) async => updated.add(sessionId);

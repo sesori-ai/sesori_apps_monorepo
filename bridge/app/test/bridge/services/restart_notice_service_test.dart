@@ -12,6 +12,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -20,6 +21,7 @@ void main() {
   late SesoriAgentRepository agents;
   late WorkListRepository work;
   late _Notices notices;
+  late RecordingInterruptionMutations mutations;
   late RestartNoticeService service;
   late String profileId;
 
@@ -72,7 +74,14 @@ void main() {
     agents = await loadTestSesoriAgents(database: db);
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     notices = _Notices();
-    service = RestartNoticeService(profiles: profiles, agents: agents, work: work, notices: notices);
+    mutations = RecordingInterruptionMutations();
+    service = RestartNoticeService(
+      profiles: profiles,
+      agents: agents,
+      work: work,
+      notices: notices,
+      mutations: mutations,
+    );
     profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
     await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
   });
@@ -155,6 +164,48 @@ void main() {
     }
   });
 
+  test("a sent cut-off notice continues the turn, so it clears that turn's interruption", () async {
+    await addWork(
+      agent: await addMember(sessionId: "busy", role: SesoriAgentRole.agent),
+    );
+    await addMember(sessionId: "cut", role: SesoriAgentRole.agent);
+
+    await notify(cutOff: const {"cut", "sesori"});
+
+    expect(mutations.cleared, unorderedEquals(["cut", "sesori"]));
+  });
+
+  test("a cut-off turn that no notice continues keeps its interruption and Continue", () async {
+    final paused = await addMember(sessionId: "paused", role: SesoriAgentRole.agent);
+    await agents.setPause(
+      agentId: paused.id,
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 11),
+        reason: "Waiting on the user",
+        pausedBy: SesoriAgentPauser.self,
+      ),
+    );
+    final pausedWhileWaiting = await addMember(sessionId: "paused-later", role: SesoriAgentRole.agent);
+    notices.beforeBuild = (sessionId) async {
+      if (sessionId != pausedWhileWaiting.sessionId) return;
+      await agents.setPause(
+        agentId: pausedWhileWaiting.id,
+        pause: SesoriAgentPause(
+          pausedAt: DateTime.utc(2026, 12, 11),
+          reason: "Paused itself",
+          pausedBy: SesoriAgentPauser.self,
+        ),
+      );
+    };
+    notices.failFor = {"sesori"};
+
+    // "outside" is a cut-off session of no Sesori member, as after a crash
+    // in a plain session.
+    await notify(cutOff: const {"paused", "paused-later", "sesori", "outside"});
+
+    expect(mutations.cleared, isEmpty);
+  });
+
   test("tells only the members on the plugin that became ready", () async {
     await addWork(
       agent: await addMember(sessionId: "other", role: SesoriAgentRole.agent, pluginId: "codex"),
@@ -192,6 +243,9 @@ class _Notices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   Future<void> Function(String sessionId)? beforeBuild;
 
+  /// Sessions whose send fails, so [deliver] runs no onSent for them.
+  Set<String> failFor = const {};
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -202,7 +256,9 @@ class _Notices() implements SessionNoticeService {
     await beforeBuild?.call(sessionId);
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    if (failFor.contains(sessionId)) return SessionNoticeOutcome.dropped;
     sent.add((sessionId: sessionId, notice: notice, timing: timing));
+    await onSent?.call();
     return SessionNoticeOutcome.sent;
   }
 

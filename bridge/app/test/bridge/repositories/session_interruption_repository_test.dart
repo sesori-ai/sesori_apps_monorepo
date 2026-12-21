@@ -101,6 +101,19 @@ void main() {
     expect((await repository.readMany(sessionIds: {"s1"}))["s1"]?.acknowledged, isTrue);
   });
 
+  test("clearing drops an interruption once, acknowledged or not", () async {
+    await repository.convertLeftover(
+      leftover: await leftover(sessionId: "s1"),
+      afterMessageId: "m2",
+    );
+    await repository.acknowledge(sessionId: "s1");
+
+    expect(await repository.clear(sessionId: "s1"), isTrue);
+    expect(await repository.clear(sessionId: "s1"), isFalse);
+    expect(await repository.clear(sessionId: "s2"), isFalse);
+    expect(await repository.readMany(sessionIds: {"s1"}), isEmpty);
+  });
+
   test("re-anchoring follows the anchor's replacement only", () async {
     await repository.convertLeftover(
       leftover: await leftover(sessionId: "s1"),
