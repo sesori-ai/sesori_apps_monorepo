@@ -42,7 +42,7 @@ class MuseCatalogRepository({required final MuseCatalogProbeApi _api}) {
     await _commandSnapshot?.future.timeout(timeout);
   }
 
-  /// Muse 1.4.28 has no `session/close`. Stopping the probe process ends its
+  /// Muse 1.5.1 has no `session/close`. Stopping the probe process ends its
   /// unprompted session, which a later process does not list.
   Future<void> settle() async {
     try {

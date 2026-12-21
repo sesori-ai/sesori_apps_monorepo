@@ -44,7 +44,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   and package tree, so installation never depends on system Node or npm.
   GitHub Copilot installs the official bare `copilot`/`copilot.exe` from exactly
   six arm64/x64 macOS, Linux, and Windows archives for the pinned release.
-  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.4.28` (build `1.4.28-R10562.1`) from
+  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.5.1` (build `1.5.1-R11278.1`) from
   `lookaside.facebook.com`, with six sha256-pinned direct-binary mappings for macOS, Linux, and Windows on arm64 and
   x64. `1.4.28` is also the minimum PATH version. A configured `--muse-bin` remains authoritative and removes Install.
   Antigravity installs Google's proprietary official `antigravity`/`antigravity.exe` CLI on macOS x64/arm64, Linux
@@ -233,7 +233,8 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   disposable managed state, a sanitized false-inheritance environment, and the shared abort signal, requires
   `agentInfo.version` `1.5.29`, and neither authenticates nor creates a session. All six asset hashes and sizes are
   pinned; native managed runs per target and authenticated behavior remain unverified.
-- Muse Code's managed install of `1.4.28` ran on macOS arm64 in an isolated HOME on 2026-12-11. Other native
+- Muse Code's managed install ran on macOS arm64 in an isolated HOME: `1.4.28` on 2026-12-11 and `1.5.1` on
+  2026-12-21. Other native
   targets have not been run; the full regression pass is pending the step 7 live run.
 - Startup upgrade replaces only an existing Sesori-managed runtime; otherwise Install remains explicit. A PATH runtime
   preserves managed directories and suppresses automatic managed downloads.

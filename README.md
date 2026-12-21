@@ -304,7 +304,7 @@ Every integration ships enabled by default — pick your assistant when you star
 <summary><strong>Muse Code notes</strong></summary>
 
 - **Version:** requires Muse Code 1.4.28 or later.
-- **Install:** the Bridge can install the pinned Muse Code 1.4.28 release, or it
+- **Install:** the Bridge can install the pinned Muse Code 1.5.1 release, or it
   uses a suitable `muse` from your PATH. Point `--muse-bin <path>` at a specific
   binary to make it authoritative (managed install is then disabled).
 - **Login:** run `muse login` on the Bridge machine, or set `META_API_KEY` in

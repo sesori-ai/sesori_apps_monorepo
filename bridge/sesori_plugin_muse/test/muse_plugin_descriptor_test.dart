@@ -65,7 +65,7 @@ void main() {
   });
 
   group("login check", () {
-    const versionOutput = _Output(stdout: "Muse Code 1.4.28 (1.4.28-R10562.1)\n", exitCode: 0);
+    const versionOutput = _Output(stdout: "Muse Code 1.5.1 (1.5.1-R11278.1)\n", exitCode: 0);
 
     Future<PluginSetupStatus> inspect(_Processes processes) => MusePluginDescriptor.production().inspectSetup(
       config: defaultConfig,
@@ -85,7 +85,7 @@ void main() {
       final result = await inspect(processes);
 
       expect(result, isA<PluginSetupAuthenticationRequired>());
-      expect(result.runtimeVersion, "1.4.28");
+      expect(result.runtimeVersion, "1.5.1");
       expect(result.actionHint, contains("muse login"));
       expect(processes.arguments.last, ["usage", "--json"]);
     });
@@ -100,7 +100,7 @@ void main() {
         ),
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.4.28"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.1"));
     });
 
     test("keeps setup ready when the login probe fails for another reason", () async {
@@ -113,14 +113,14 @@ void main() {
         ),
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.4.28"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.1"));
     });
 
     test("reports setup unknown when the login probe cannot run", () async {
       final result = await inspect(_Processes(outputs: const [versionOutput]));
 
       expect(result, isA<PluginSetupUnknown>());
-      expect(result.runtimeVersion, "1.4.28");
+      expect(result.runtimeVersion, "1.5.1");
     });
   });
 

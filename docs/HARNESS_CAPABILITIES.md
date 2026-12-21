@@ -789,10 +789,11 @@ retained-history behavior. Implemented marks here do not claim completed authent
 
 Muse Code is installed as one of six pinned raw executables from Meta's `muse-stable` channel at
 `lookaside.facebook.com`, each verified against its pinned sha256; `1.4.28` is the minimum.
-Verified live on 2026-12-11 on macOS arm64 in an isolated HOME; other native targets have not been run.
+Verified live on macOS arm64 in an isolated HOME (1.4.28 on 2026-12-11, the pinned 1.5.1 on 2026-12-21); other native
+targets have not been run.
 Sesori drives Muse through `muse serve` (Muse's own JSON-RPC protocol) behind an in-process ACP adapter. Image prompts,
 history (`session/resume` or `session/read`), `session/list` import and `/compact` (as `session/compact`) were checked
-live on 1.4.28 with a custom endpoint and no Meta account; a signed-in run has not checked them yet.
+live on 1.4.28 and 1.5.1 with a custom endpoint and no Meta account; a signed-in run has not checked them yet.
 
 Claude, Hermes, and Grok have no Sesori-managed runtime at all: they resolve a
 user-installed CLI from PATH or an explicit binary option, so the managed
