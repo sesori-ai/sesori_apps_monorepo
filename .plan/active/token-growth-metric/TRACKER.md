@@ -5,7 +5,7 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | Step | Repo | Status | PR | Deployed / evidence |
 | --- | --- | --- | --- | --- |
 | 1 Raise the plan | monorepo | Merged | #3530 | n/a |
-| 2 Contract test accepts count params | monorepo | In review | #3536 | n/a |
+| 2 Contract test accepts count params | monorepo | Merged | #3536 | n/a |
 | 3 Accept and export `harness_turn_usage` | auth | In review | auth #157 | |
 | 4 Token columns, daily sums and `daily_tokens` view | analytics platform | In review; its rollout rolls the export image and the rebuilt privacy cleanup image | analytics #39 | |
 | 5 Privacy notice for token counts | auth | Live | auth #156 | Merged as `9c14d8dc34`; live 2026-12-21 23:25 UTC |
