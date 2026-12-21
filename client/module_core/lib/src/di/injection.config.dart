@@ -84,6 +84,9 @@ import 'package:sesori_dart_core/src/capabilities/relay/target_bridge_storage.da
     as _i267;
 import 'package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart'
     as _i369;
+import 'package:sesori_dart_core/src/capabilities/voice/omnio_api.dart' as _i99;
+import 'package:sesori_dart_core/src/capabilities/voice/omnio_repository.dart'
+    as _i184;
 import 'package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.dart'
     as _i231;
 import 'package:sesori_dart_core/src/capabilities/voice/voice_api.dart'
@@ -133,7 +136,7 @@ import 'package:sesori_dart_core/src/foundation/platform/voice_mode_config_sourc
 import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/api/legacy_native_storage_migration_api.dart'
     as _i691;
 import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/foundation/platform/legacy_native_storage.dart'
-    as _i99;
+    as _i100;
 import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/repositories/legacy_native_storage_migration_repository.dart'
     as _i695;
 import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/services/legacy_native_storage_migration_service.dart'
@@ -141,6 +144,7 @@ import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/ser
 import 'package:sesori_dart_core/src/platform/lifecycle_source.dart' as _i904;
 import 'package:sesori_dart_core/src/platform/local_notification_client.dart'
     as _i1037;
+import 'package:sesori_dart_core/src/platform/omnio_transport.dart' as _i469;
 import 'package:sesori_dart_core/src/platform/push_messaging_source.dart'
     as _i330;
 import 'package:sesori_dart_core/src/platform/route_dispatcher.dart' as _i951;
@@ -429,6 +433,9 @@ extension GetItInjectableX on _i174.GetIt {
         client: gh<_i442.AuthenticatedHttpApiClient>(),
       ),
     );
+    gh.lazySingleton<_i99.OmnioApi>(
+      () => _i99.OmnioApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
+    );
     gh.lazySingleton<_i231.RealtimeVoiceClient>(
       () => _i231.RealtimeVoiceClient(
         tokenProvider: gh<_i442.AuthTokenProvider>(),
@@ -447,7 +454,7 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i691.LegacyNativeStorageMigrationApi>(
       () => _i691.LegacyNativeStorageMigrationApi(
-        storage: gh<_i99.LegacyNativeStorage>(),
+        storage: gh<_i100.LegacyNativeStorage>(),
       ),
     );
     gh.lazySingleton<_i741.DesktopLinkEmailRepository>(
@@ -877,6 +884,15 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i10.CalendarRepository>(
       () => _i10.CalendarRepository(api: gh<_i256.CalendarApi>()),
+    );
+    gh.lazySingleton<_i184.OmnioRepository>(
+      () => _i184.OmnioRepository(
+        api: gh<_i99.OmnioApi>(),
+        sessionApi: gh<_i603.SessionApi>(),
+        persister: gh<_i903.PersisterRepository>(),
+        transport: gh<_i469.OmnioTransport>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
     );
     gh.lazySingleton<_i285.InstallationAnalyticsService>(
       () => _i285.InstallationAnalyticsService(

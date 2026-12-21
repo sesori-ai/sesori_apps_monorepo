@@ -143,6 +143,7 @@ void main() {
   late _MockInboxCubit inbox;
   late _MockSesoriHomeCubit home;
   late SettingsCubit settings;
+  late _MockOmnioVoiceSwitchCubit voiceSwitch;
 
   setUp(() {
     registerDesktopLinkEmailService();
@@ -251,6 +252,8 @@ void main() {
     addTearDown(router.dispose);
     overlay = _MutableConnectionOverlayCubit();
     addTearDown(overlay.close);
+    voiceSwitch = _MockOmnioVoiceSwitchCubit();
+    whenListen(voiceSwitch, const Stream<OmnioVoiceSwitchState>.empty(), initialState: const OmnioVoiceSwitchHidden());
     app = MultiBlocProvider(
       providers: [
         BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
@@ -269,6 +272,7 @@ void main() {
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
         BlocProvider<SettingsCubit>.value(value: settings),
+        BlocProvider<OmnioVoiceSwitchCubit>.value(value: voiceSwitch),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -545,6 +549,18 @@ void main() {
     }
     expect(find.text("Your computer is offline. This works again once it's back."), findsNothing);
     expect(find.text("new-profile-route"), findsOneWidget);
+  });
+
+  testWidgets("the voice button shows on the live chat only while the Omnio switch is on", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.pump();
+    expect(find.byKey(const Key("sesori-header-voice")), findsNothing);
+
+    when(() => voiceSwitch.state).thenReturn(const OmnioVoiceSwitchShown(enabled: true));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pump();
+    expect(find.byKey(const Key("sesori-header-voice")), findsOneWidget);
   });
 
   testWidgets("once Sesori's chat is live, New profile opens its page", (tester) async {
@@ -1398,6 +1414,8 @@ void main() {
     });
   });
 }
+
+class _MockOmnioVoiceSwitchCubit() extends MockCubit<OmnioVoiceSwitchState> implements OmnioVoiceSwitchCubit;
 
 class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
 

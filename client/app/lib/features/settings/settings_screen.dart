@@ -42,6 +42,7 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
           ),
         ),
         BlocProvider(create: (_) => FounderCallCubit(founderCallService: getIt<FounderCallService>())),
+        BlocProvider(create: (_) => OmnioVoiceSwitchCubit(repository: getIt<OmnioRepository>())),
         BlocProvider(
           create: (_) => SesoriSettingsCubit(
             profileService: getIt<SesoriProfileService>(),
@@ -85,6 +86,7 @@ class const _MobileSettingsView() extends StatelessWidget {
         aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
         loadModels: getIt<SesoriAgentsService>().loadModels,
       ),
+      developerSettings: const OmnioVoiceSettingsSection(),
       onBookCall: switch (founderCall) {
         FounderCallHidden() => null,
         FounderCallAvailable(:final bookingUrl) => () => unawaited(_bookCall(context: context, bookingUrl: bookingUrl)),

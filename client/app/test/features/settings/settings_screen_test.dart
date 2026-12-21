@@ -61,6 +61,8 @@ class _MockFeedbackRepository() extends Mock implements FeedbackRepository;
 
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
 
+class _MockOmnioRepository() extends Mock implements OmnioRepository;
+
 const _connectionConfig = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: null, bridgeId: null);
 const _health = HealthResponse(healthy: true, version: "test", filesystemAccessDegraded: false);
 const _connected = ConnectionStatus.connected(config: _connectionConfig, health: _health);
@@ -162,6 +164,7 @@ void main() {
   late BehaviorSubject<ConnectionStatus> connectionStatuses;
   late MockRegisteredBridgesService registeredBridges;
   late _MockComputerSwitchDispatcher computerSwitchDispatcher;
+  late _MockOmnioRepository omnioRepository;
 
   setUpAll(() {
     registerFallbackValue(ComputerSwitchSource.settings);
@@ -283,12 +286,38 @@ void main() {
     founderCallService = MockFounderCallService();
     when(founderCallService.readAvailability).thenAnswer((_) async => const FounderCallHidden());
     GetIt.instance.registerSingleton<FounderCallService>(founderCallService);
+
+    omnioRepository = _MockOmnioRepository();
+    when(omnioRepository.isAllowed).thenAnswer((_) async => false);
+    when(omnioRepository.watchEnabled).thenAnswer((_) => Stream.value(false));
+    when(() => omnioRepository.setEnabled(enabled: any(named: "enabled"))).thenAnswer((_) async {});
+    GetIt.instance.registerSingleton<OmnioRepository>(omnioRepository);
   });
 
   tearDown(() async {
     await GetIt.instance.reset();
     await connectionStatuses.close();
     await productAnalyticsStates.close();
+  });
+
+  testWidgets("the Omnio voice switch shows only for an allowed account", (tester) async {
+    await tester.pumpWidget(_app(appearance: appearance));
+    await tester.pumpAndSettle();
+    expect(find.text("Developer"), findsNothing);
+    expect(find.byKey(const Key("settings-voice-omnio")), findsNothing);
+  });
+
+  testWidgets("an allowed account can turn the Omnio voice test on", (tester) async {
+    when(omnioRepository.isAllowed).thenAnswer((_) async => true);
+    _useTallSurface(tester);
+    await tester.pumpWidget(_app(appearance: appearance));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Developer"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("settings-voice-omnio")));
+    await tester.pumpAndSettle();
+
+    verify(() => omnioRepository.setEnabled(enabled: true)).called(1);
   });
 
   testWidgets("account row stays reachable without a cached account", (tester) async {

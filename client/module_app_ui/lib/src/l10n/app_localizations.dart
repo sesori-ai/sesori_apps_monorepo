@@ -11055,6 +11055,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconnect and try again.'**
   String get sesoriAgentAccountFailed;
+
+  /// Label of the Sesori home header button that opens the developer-only Omnio voice conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk by voice'**
+  String get sesoriVoice;
+
+  /// Settings section with developer-only test switches, shown only to allowlisted accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get settingsSectionDeveloper;
+
+  /// Developer settings switch that shows the voice button on the Sesori home.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio voice test'**
+  String get settingsVoiceOmnioTitle;
+
+  /// Explains the developer Omnio voice test switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to Sesori by voice through Soniox Omnio'**
+  String get settingsVoiceOmnioSubtitle;
+
+  /// Title of the developer-only Omnio voice conversation sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get omnioVoiceTitle;
+
+  /// Omnio voice sheet while it reads the chat and connects.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get omnioVoiceConnecting;
+
+  /// Omnio voice sheet once connected, before Omnio says anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening. Go ahead and talk.'**
+  String get omnioVoiceListening;
+
+  /// Button that ends the Omnio voice conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get omnioVoiceStop;
+
+  /// Button that starts a new Omnio voice conversation after one ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk again'**
+  String get omnioVoiceTryAgain;
+
+  /// Omnio voice sheet after the user stopped the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation ended.'**
+  String get omnioVoiceEndedStopped;
+
+  /// Omnio voice sheet after Omnio ended the conversation; reason is Omnio's end reason name, for developers.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio ended the conversation: {reason}.'**
+  String omnioVoiceEndedByOmnio(String reason);
+
+  /// Omnio voice sheet after Omnio sent a fatal error; errorType is Omnio's error type, for developers.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio reported an error: {errorType}.'**
+  String omnioVoiceEndedError(String errorType);
+
+  /// Omnio voice sheet when the server could not create the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the conversation.'**
+  String get omnioVoiceCreateFailed;
+
+  /// Omnio voice sheet when the WebRTC connection could not be set up.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect to Omnio.'**
+  String get omnioVoiceConnectFailed;
+
+  /// Omnio voice sheet when the user stopped but Omnio never confirmed, so the app closed the connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation ended. Omnio didn\'t confirm the stop.'**
+  String get omnioVoiceStopUnconfirmed;
+
+  /// Omnio voice sheet when the connection closed without Omnio saying why.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to Omnio dropped.'**
+  String get omnioVoiceConnectionLost;
+
+  /// Omnio voice sheet when the call ended because the app went to the background.
+  ///
+  /// In en, this message translates to:
+  /// **'The call ended when Sesori left the screen.'**
+  String get omnioVoiceEndedBackgrounded;
+
+  /// Omnio voice sheet when the connection opened but Omnio never became ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio didn\'t get ready in time.'**
+  String get omnioVoiceReadyTimeout;
+
+  /// Omnio voice timings row: reading the recent chat from the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat read'**
+  String get omnioVoiceMetricPrimer;
+
+  /// Omnio voice timings row: until the server created the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation created'**
+  String get omnioVoiceMetricCreated;
+
+  /// Omnio voice timings row: until Omnio was ready to talk.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnio ready'**
+  String get omnioVoiceMetricReady;
+
+  /// A timing in milliseconds on the Omnio voice sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{milliseconds} ms'**
+  String omnioVoiceMetricMs(int milliseconds);
+
+  /// Omnio voice timings row for a step the conversation never reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reached'**
+  String get omnioVoiceMetricNotReached;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

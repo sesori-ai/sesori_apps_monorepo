@@ -86,6 +86,8 @@ class const SesoriHomeScreen({
             productAnalyticsService: getIt<ProductAnalyticsService>(),
           ),
         ),
+        // Whether the header shows the developer-only voice button.
+        BlocProvider(create: (_) => OmnioVoiceSwitchCubit(repository: getIt<OmnioRepository>())),
         // The weekly allowance line under the header.
         BlocProvider(
           create: (_) => WeeklyAllowanceCubit(
@@ -439,6 +441,8 @@ class const _PendingChatShell({
             onManageComputers: onManageComputers,
             subtitle: const WeeklyAllowanceLine(),
             onSettings: () => unawaited(context.pushRoute<void>(const AppRoute.settings())),
+            // Voice needs the chat, which waits for the computer.
+            onVoice: null,
           ),
           // The offline status says the computer is offline itself.
           _AnimatedBanner(show: reason != SesoriChatPendingReason.offline || refused),
@@ -781,6 +785,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab) ||
         _tab == SesoriTab.pullRequests;
     final tab = _tab;
+    final voiceEnabled = context.select(
+      (OmnioVoiceSwitchCubit cubit) => switch (cubit.state) {
+        OmnioVoiceSwitchShown(:final enabled) => enabled,
+        OmnioVoiceSwitchChecking() || OmnioVoiceSwitchHidden() => false,
+      },
+    );
     return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
       listener: (_, state) => _onPullRequests(state: state),
       // Sesori's ring, over the header and the chat: centred on the Chat tab
@@ -803,6 +813,19 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                 onManageComputers: widget.onManageComputers,
                 subtitle: const WeeklyAllowanceLine(),
                 onSettings: () => unawaited(_openSettings()),
+                onVoice: switch ((voiceEnabled, orchestrator)) {
+                  (true, final orchestrator?) => () => unawaited(
+                    showOmnioVoiceSheet(
+                      context: context,
+                      createCubit: () => OmnioVoiceCubit(
+                        repository: getIt<OmnioRepository>(),
+                        lifecycleSource: getIt<LifecycleSource>(),
+                        sessionId: orchestrator.sessionId,
+                      ),
+                    ),
+                  ),
+                  _ => null,
+                },
               ),
               const _AnimatedBanner(show: true),
             ],
