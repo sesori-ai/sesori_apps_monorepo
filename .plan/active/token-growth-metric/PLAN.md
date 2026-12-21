@@ -173,17 +173,38 @@ without a bridge release.
   Layer-4 listener on `PluginRuntime.backendEvents` would be wrong: that stream replays up to 1,024 old events to a
   late subscriber, which would double count.
 - **Layers:**
-  - `TurnUsageAnalyticsService` (Layer 3) holds only the gates, and sends only when all three hold:
-    - **A release build.** A source run (`dart run`) reports `bridgeVersion` 2.0.0 and talks to the production API,
-      so the version alone is not enough. The bridge has no release define today. The existing signals are
-      `const bool.fromEnvironment("dart.vm.product")`, which is true only in a compiled binary and is used today by
-      the bridge benchmarks, and the updater's `managedInstallBlocker(...) == null` in
-      `bridge/app/lib/src/updater/foundation/update_policy.dart`, which is true only for the official managed install
-      (its doc: "Not the managed install: a dev build, a source run or a copied binary"). The gate is
-      `dart.vm.product` and either the managed install or `options.isSupervised` for the bridge the desktop app runs.
-      A desktop source build that supervises a locally compiled bridge would pass; those are team accounts, which the
-      warehouse's permanent exclusion list drops.
-    - **A stable version.** `bridgeVersion` is a plain `x.y.z`, so internal builds (`x.y.z-internal.N`) don't send.
+  - `TurnUsageAnalyticsService` (Layer 3) holds only the gates, and sends only when all of these hold:
+    - **A stable-release build.** Neither the version nor the build mode tells a stable release apart:
+      - A source run (`dart run`) reports `bridgeVersion` 2.0.0 and talks to the production API.
+      - Packaged internal Desktop builds run with `channel: internal`, but they build the supervised helper from the
+        committed plain 2.0.0 (`.github/workflows/release-all-platforms.yml` desktop jobs, and
+        `client/desktop/tool/stage_desktop_bundle.dart` `_buildHelper`, which runs a bare `dart build cli`).
+      - The channel can't stand in for it either: `stage_desktop_bundle.dart`'s `--channel` defaults to `stable`, and
+        `desktop-qualification.yml` sets `CHANNEL` to `stable` in every mode except macOS packaging.
+
+      So the bridge gets an explicit build-time signal, `bridgeStableRelease`, which defaults to off. `dart build cli`
+      takes no `--define`, so it is a committed constant, `const bool bridgeStableRelease = false;`, in
+      `sesori_bridge_foundation/lib/src/bridge_release.dart` next to `bridgeVersion`. A new
+      `bridge/app/tool/stamp_stable_release.dart` flips it to `true` in the build checkout just before
+      `dart build cli`, the same way the build already bakes a pre-release version with `tool/bump_version.dart`. The
+      composition root injects the constant into the service, so tests can set it. Only the stable release path
+      stamps it:
+      - **Desktop helper.** `stage_desktop_bundle.dart` gains a `--stable-release` flag, off by default and refused
+        together with any channel but `stable`. `_buildHelper` then runs the stamp before its
+        `dart build cli` call and restores the file afterwards, so a local run leaves the tree clean. `desktop-qualification.yml` gains a `stable_release` input (default `false`) that it
+        forwards as that flag. Only `submit-release.yml`'s two desktop jobs, "Build and qualify macOS desktop
+        (release)" and "Build and qualify Linux desktop (release)", pass `stable_release: true`.
+        `release-all-platforms.yml`'s internal desktop jobs never do.
+      - **Managed install (CLI and npm).** `_reusable-bridge-build.yml` gains the same `stable_release` input (default
+        `false`). A step before "Build binary" runs the stamp when the input is true, and fails if the version has a
+        pre-release suffix. Only `submit-release.yml`'s "Build bridge (release)" passes it. The internal bridge job
+        and `verify-macos-signing.yml` don't.
+    - **An official install.** Either the updater's managed install (`managedInstallBlocker(...) == null` in
+      `bridge/app/lib/src/updater/foundation/update_policy.dart`), or `options.isSupervised` for the bridge the Desktop
+      app runs. Each leg holds only together with the stamp above. A locally built binary copied into the managed
+      path, or a helper from an internal or source Desktop build, lacks the stamp and sends nothing.
+    - **A stable version.** `bridgeVersion` is a plain `x.y.z`. This is a second check: internal CLI builds carry
+      `x.y.z-internal.N`.
     - **A signed-in account.**
   - The gate holds from step 6 on, including while the privacy notice (step 5) rolls out, so no dev or internal
     bridge sends before the notice is live.
@@ -283,10 +304,17 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Step 4.** Add the columns, the `ALTER` blocks, flattening with casts and a rejection test for non-numeric strings,
   the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
   internal account, and a deletion tombstone. The keyed-table inventory is unchanged, because the tables are the same.
-- **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method and the
-  request model. Bridge tests cover the harness mapping, the version and sign-in gates, a failure that is logged and
-  doesn't throw, `_normalize` returning nothing to clients, and the request against the server schema. No plugin
-  emits yet, so the step is inert.
+- **Step 6.** Add the interface model and event, the service, the repository and mapper, the API method, the request
+  model, and the `bridgeStableRelease` constant with its stamp tool, workflow inputs and staging-tool flag. Bridge tests cover the
+  harness mapping, the gates, a failure that is logged and doesn't throw, `_normalize` returning nothing to clients,
+  and the request against the server schema. Two tests cover internal and stable at the same version:
+  - **Gate test.** At the same plain `bridgeVersion`, signed in and supervised (and again as the managed install),
+    the service sends with `bridgeStableRelease` on and sends nothing with it off.
+  - **Staging-tool test** (`client/desktop/test`). At the same version, `--channel internal` and `--channel stable`
+    without `--stable-release` build a helper whose constant is off; `--channel stable --stable-release` builds one
+    with it on and leaves the source file unchanged afterwards; and `--channel internal --stable-release` is refused.
+
+  No plugin emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
   those payloads. Replace the Codex test that asserts usage is dropped.
 - **Step 8.** Add the sync, the parser and the `/internal/` chart. The `/traction/` usage section changes only per
@@ -337,7 +365,7 @@ Deliberately left out:
 | Server preference recheck | Requirement | An opted-out account's counts would be stored |
 | Counts as bounded digit strings | Privacy boundary | A modified bridge could store free text |
 | Counting failed steps and failed turns | Observed: `V2SessionStepFailed` carries optional `tokens` | A failed call before a successful retry would go uncounted |
-| Release-build and stable-version gate | Ordinary flow: a signed-in source run reports 2.0.0 and uses the production API | Dev and internal bridges would send, including before the privacy notice is live |
+| `bridgeStableRelease` stamp plus the stable-version gate | Ordinary flows: a signed-in source run reports 2.0.0, and packaged internal Desktop helpers are built at plain 2.0.0 | Dev builds and internal Desktop testers would send, including before the privacy notice is live. Warehouse exclusion only acts after collection, so it isn't a safeguard here |
 | Separate usage event, not an idle field | Ordinary flow. The synthetic and deferred idles carry no usage | Lost or misattributed usage |
 
 Accepted without a safeguard: the 60-a-minute rate limit can drop events for an account running many agents at once.
@@ -351,7 +379,8 @@ service and the API, the reason for the `_normalize` seam, the auth-first rollou
 test step, the `events_flattened` columns, the version gate, unconfirmed Codex field names, the export column
 list and dedupe key, and explicit exactly-once checks.
 
-PR review 6439039125 then added: a release-build gate next to the stable-version gate, counting failed steps and
+PR review 6439039125 then added: an explicit stable-release build stamp (set only by `submit-release.yml`) next to
+the stable-version gate, counting failed steps and
 failed turns, and the approved accounts headline on /traction/, which narrows decision 2 to the usage section.
 
 ## Cleanup assessment
