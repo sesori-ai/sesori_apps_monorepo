@@ -420,6 +420,32 @@ void main() {
       await respond("session/prompt", {"stopReason": "end_turn"});
     });
 
+    test("a complete harness still scans per directory for a session listed without a cwd", () async {
+      plugin.unfilteredListCoverage = AcpUnfilteredListCoverage.complete;
+      await connect(sessionCapabilities: true);
+      const home = "/Users/x/kustos";
+      // OMP reports `cwd: ""` for a transcript whose header lacks it, in both
+      // forms; only the scoped scan of its project knows where it lives.
+      final stop = autoListResponder(
+        bare: (_) => {
+          "sessions": [
+            {"sessionId": "s1", "cwd": "", "title": "One"},
+          ],
+        },
+        byCwd: {
+          home: [
+            {"sessionId": "s1", "cwd": "", "title": "One"},
+          ],
+        },
+      );
+      final sessions = await plugin.listAllSessions(knownDirectories: const {home});
+      stop();
+
+      final s1 = sessions.singleWhere((s) => s.id == "s1");
+      expect(s1.directory, home, reason: "the scoped scan must repair the launch-directory fallback");
+      expect(s1.projectID, home);
+    });
+
     test("a blank cwd falls back to the launch directory, not the process cwd", () async {
       await connect(sessionCapabilities: true);
       // The unfiltered list returns a blank (whitespace) cwd and nothing else
