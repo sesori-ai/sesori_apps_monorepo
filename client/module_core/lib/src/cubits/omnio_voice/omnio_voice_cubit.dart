@@ -169,14 +169,12 @@ class OmnioVoiceCubit({
     final OmnioSession session;
     try {
       session = await _repository.connect(interaction: interaction, cancel: attempt);
-    } on Object catch (error, stackTrace) {
+    } on OmnioConnectCancelled {
+      return;
+    } on OmnioConnectException catch (error, stackTrace) {
       if (attempt.isCancelled) return;
-      loge(
-        "Omnio voice: connecting to interaction ${interaction.interactionId} failed (${_describe(error)})",
-        _loggable(error),
-        stackTrace,
-      );
-      _finish(endReason: const OmnioVoiceConnectFailed());
+      loge("Omnio voice: connecting to interaction ${interaction.interactionId} failed", error, stackTrace);
+      _finish(endReason: OmnioVoiceConnectFailed(failure: error.failure));
       return;
     }
     if (attempt.isCancelled) {
@@ -514,7 +512,6 @@ Object? _loggable(Object error) => error is NonSuccessCodeError ? null : error;
 /// a provider's response body.
 String _describe(Object error) => switch (error) {
   NonSuccessCodeError(:final errorCode) => "HTTP $errorCode",
-  OmnioOfferRefused(:final statusCode) => "offer refused with HTTP $statusCode",
   _ => "${error.runtimeType}",
 };
 

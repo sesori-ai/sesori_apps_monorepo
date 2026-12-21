@@ -4155,5 +4155,38 @@
   "omnioVoiceMetricYes": "Yes",
   "@omnioVoiceMetricYes": {"description": "Omnio voice metrics value: yes."},
   "omnioVoiceMetricNo": "No",
-  "@omnioVoiceMetricNo": {"description": "Omnio voice metrics value: no."}
+  "@omnioVoiceMetricNo": {"description": "Omnio voice metrics value: no."},
+  "omnioVoiceMetricFailedStep": "Failed step",
+  "@omnioVoiceMetricFailedStep": {"description": "Omnio voice metrics row after a failed connect: the connect step that failed."},
+  "omnioVoiceFailedStepAudioSession": "Audio session",
+  "@omnioVoiceFailedStepAudioSession": {"description": "Omnio voice failed connect step: switching the audio session to voice chat."},
+  "omnioVoiceFailedStepPeerConnection": "Peer connection",
+  "@omnioVoiceFailedStepPeerConnection": {"description": "Omnio voice failed connect step: creating the WebRTC peer connection."},
+  "omnioVoiceFailedStepMicrophone": "Microphone",
+  "@omnioVoiceFailedStepMicrophone": {"description": "Omnio voice failed connect step: opening the microphone."},
+  "omnioVoiceFailedStepOffer": "Creating the offer",
+  "@omnioVoiceFailedStepOffer": {"description": "Omnio voice failed connect step: creating the WebRTC offer."},
+  "omnioVoiceFailedStepIceGathering": "ICE gathering",
+  "@omnioVoiceFailedStepIceGathering": {"description": "Omnio voice failed connect step: gathering the network candidates for the WebRTC offer."},
+  "omnioVoiceFailedStepOfferSend": "Sending the offer",
+  "@omnioVoiceFailedStepOfferSend": {"description": "Omnio voice failed connect step: posting the WebRTC offer to Omnio."},
+  "omnioVoiceFailedStepAnswer": "Applying the answer",
+  "@omnioVoiceFailedStepAnswer": {"description": "Omnio voice failed connect step: applying Omnio's WebRTC answer."},
+  "omnioVoiceFailedStepOfferRefused": "Offer refused ({statusCode})",
+  "@omnioVoiceFailedStepOfferRefused": {
+    "description": "Omnio voice failed connect step: Omnio refused the WebRTC offer; statusCode is the HTTP status, for developers.",
+    "placeholders": {
+      "statusCode": {"type": "int"}
+    }
+  },
+  "omnioVoiceMetricIceGathering": "ICE gathering",
+  "@omnioVoiceMetricIceGathering": {"description": "Omnio voice metrics row after a failed connect: how far gathering network candidates got."},
+  "omnioVoiceIceGatheringNotStarted": "Not started",
+  "@omnioVoiceIceGatheringNotStarted": {"description": "Omnio voice ICE gathering value: the connect failed before gathering started."},
+  "omnioVoiceIceGatheringComplete": "Complete",
+  "@omnioVoiceIceGatheringComplete": {"description": "Omnio voice ICE gathering value: gathering completed."},
+  "omnioVoiceIceGatheringTimedOut": "Timed out",
+  "@omnioVoiceIceGatheringTimedOut": {"description": "Omnio voice ICE gathering value: gathering did not complete in time."},
+  "omnioVoiceMetricRelayCandidates": "Relay candidates",
+  "@omnioVoiceMetricRelayCandidates": {"description": "Omnio voice metrics row after a failed connect: how many relay network candidates the WebRTC offer had."}
 }

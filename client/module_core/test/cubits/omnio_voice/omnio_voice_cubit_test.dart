@@ -8,6 +8,15 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+OmnioConnectException _offerRefused({required int statusCode}) => OmnioConnectException(
+  failure: OmnioConnectFailure(
+    fault: OmnioOfferRefused(statusCode: statusCode),
+    iceGathering: OmnioIceGathering.complete,
+    relayCandidates: 2,
+  ),
+  cause: null,
+);
+
 class _MockOmnioRepository() extends Mock implements OmnioRepository;
 
 class _MockVoiceSummaryRepository() extends Mock implements VoiceSummaryRepository;
@@ -381,20 +390,29 @@ void main() {
     expect(connected, isEmpty);
   });
 
-  test("a failed peer connection ends the session", () async {
-    connectFailure = StateError("ICE gathering failed");
+  test("a failed peer connection ends the session with the failing step", () async {
+    const failure = OmnioConnectFailure(
+      fault: OmnioConnectStepFault(step: OmnioConnectStep.iceGathering),
+      iceGathering: OmnioIceGathering.timedOut,
+      relayCandidates: 0,
+    );
+    connectFailure = OmnioConnectException(failure: failure, cause: TimeoutException("ICE gathering"));
     final cubit = build();
 
     await cubit.start();
 
     expect(
       cubit.state,
-      isA<OmnioVoiceEnded>().having((state) => state.endReason, "endReason", isA<OmnioVoiceConnectFailed>()),
+      isA<OmnioVoiceEnded>().having(
+        (state) => state.endReason,
+        "endReason",
+        isA<OmnioVoiceConnectFailed>().having((reason) => reason.failure, "failure", same(failure)),
+      ),
     );
   });
 
   test("a retry creates a new interaction rather than reusing the single-use key", () async {
-    connectFailure = StateError("Omnio refused the WebRTC offer with 503");
+    connectFailure = _offerRefused(statusCode: 503);
     final cubit = build();
     await cubit.start();
     expect(cubit.state, isA<OmnioVoiceEnded>());
@@ -560,14 +578,48 @@ void main() {
       expect(sink.text, isNot(contains(_marker)));
     });
 
-    test("keep a refused offer's details out of the connect failure", () async {
-      connectFailure = const OmnioOfferRefused(statusCode: 400);
+    test("log a failed connect's step, status and ICE diagnostics", () async {
+      connectFailure = _offerRefused(statusCode: 400);
       final cubit = build();
 
       await cubit.start();
 
       expect(cubit.state, isA<OmnioVoiceEnded>());
-      expect(sink.text, contains("400"));
+      expect(sink.text, contains("offer refused with HTTP 400"));
+      expect(sink.text, contains("ICE gathering complete"));
+      expect(sink.text, contains("2 relay candidates"));
+    });
+
+    test("keep a failed connect's cause out, and send no failure report", () async {
+      connectFailure = const OmnioConnectException(
+        failure: OmnioConnectFailure(
+          fault: OmnioConnectStepFault(step: OmnioConnectStep.offerSend),
+          iceGathering: OmnioIceGathering.complete,
+          relayCandidates: 2,
+        ),
+        cause: FormatException("Bearer MARKER-key, a=candidate:MARKER-sdp"),
+      );
+      final cubit = build();
+
+      await cubit.start();
+
+      final formatted = sink.records.map((record) => record.formatted).join("\n");
+      expect(formatted, isNot(contains("MARKER-key")));
+      expect(formatted, isNot(contains("MARKER-sdp")));
+      expect(
+        formatted,
+        contains("offerSend failed (FormatException), ICE gathering complete, 2 relay candidates"),
+      );
+      verifyNever(
+        () => failureReporter.recordFailure(
+          error: any(named: "error"),
+          stackTrace: any(named: "stackTrace"),
+          uniqueIdentifier: any(named: "uniqueIdentifier"),
+          fatal: any(named: "fatal"),
+          reason: any(named: "reason"),
+          information: any(named: "information"),
+        ),
+      );
     });
 
     test("and failure reports keep a malformed message's text out", () async {

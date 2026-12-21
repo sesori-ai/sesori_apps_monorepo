@@ -7,6 +7,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
 
 /// Opens the developer-only Omnio voice conversation about the Sesori chat.
 /// The conversation starts as the sheet opens and ends as it closes.
@@ -141,6 +142,16 @@ class const _Ended({
         PregoGroupedRows(
           children: [
             for (final (label, value) in [
+              ...switch (endReason) {
+                OmnioVoiceConnectFailed(:final failure) => _connectRows(loc: loc, failure: failure),
+                OmnioVoiceInteractionEnded() ||
+                OmnioVoiceServerError() ||
+                OmnioVoiceCreateFailed() ||
+                OmnioVoiceStopUnconfirmed() ||
+                OmnioVoiceConnectionLost() ||
+                OmnioVoiceBackgrounded() ||
+                OmnioVoiceReadyTimeout() => const <(String, String)>[],
+              },
               (loc.omnioVoiceMetricPrimer, timing(metrics.primerFetch)),
               (loc.omnioVoiceMetricCreated, timing(metrics.interactionCreated)),
               (loc.omnioVoiceMetricReady, timing(metrics.ready)),
@@ -171,5 +182,30 @@ class const _Ended({
         ),
       ],
     );
+  }
+
+  /// The failed step and the ICE diagnostics, which tell a gathering problem
+  /// from a refused offer.
+  static List<(String, String)> _connectRows({required AppLocalizations loc, required OmnioConnectFailure failure}) {
+    final step = switch (failure.fault) {
+      OmnioConnectStepFault(step: OmnioConnectStep.audioSession) => loc.omnioVoiceFailedStepAudioSession,
+      OmnioConnectStepFault(step: OmnioConnectStep.peerConnection) => loc.omnioVoiceFailedStepPeerConnection,
+      OmnioConnectStepFault(step: OmnioConnectStep.microphone) => loc.omnioVoiceFailedStepMicrophone,
+      OmnioConnectStepFault(step: OmnioConnectStep.offer) => loc.omnioVoiceFailedStepOffer,
+      OmnioConnectStepFault(step: OmnioConnectStep.iceGathering) => loc.omnioVoiceFailedStepIceGathering,
+      OmnioConnectStepFault(step: OmnioConnectStep.offerSend) => loc.omnioVoiceFailedStepOfferSend,
+      OmnioConnectStepFault(step: OmnioConnectStep.answer) => loc.omnioVoiceFailedStepAnswer,
+      OmnioOfferRefused(:final statusCode) => loc.omnioVoiceFailedStepOfferRefused(statusCode),
+    };
+    final iceGathering = switch (failure.iceGathering) {
+      OmnioIceGathering.notStarted => loc.omnioVoiceIceGatheringNotStarted,
+      OmnioIceGathering.complete => loc.omnioVoiceIceGatheringComplete,
+      OmnioIceGathering.timedOut => loc.omnioVoiceIceGatheringTimedOut,
+    };
+    return [
+      (loc.omnioVoiceMetricFailedStep, step),
+      (loc.omnioVoiceMetricIceGathering, iceGathering),
+      (loc.omnioVoiceMetricRelayCandidates, "${failure.relayCandidates}"),
+    ];
   }
 }

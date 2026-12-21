@@ -84,14 +84,14 @@ class OmnioRepository({
   }
 
   /// Joins [interaction]. Its temporary key admits one connection, so a
-  /// retry needs a new interaction. Throws when the connection fails, and
-  /// [OmnioConnectCancelled] once [cancel] fires.
+  /// retry needs a new interaction. Throws an [OmnioConnectException] when the
+  /// connection fails, and [OmnioConnectCancelled] once [cancel] fires.
   Future<OmnioSession> connect({
     required OmnioInteractionResponse interaction,
     required OmnioConnectCancel cancel,
   }) async {
     final connection = await _transport.connect(
-      webrtcUrl: Uri.parse(interaction.webrtcUrl),
+      webrtcUrl: interaction.webrtcUrl,
       iceServers: interaction.iceServers,
       tempApiKey: interaction.tempApiKey,
       cancel: cancel,

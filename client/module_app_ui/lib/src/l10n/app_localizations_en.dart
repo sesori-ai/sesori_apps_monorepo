@@ -6678,4 +6678,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get omnioVoiceMetricNo => 'No';
+
+  @override
+  String get omnioVoiceMetricFailedStep => 'Failed step';
+
+  @override
+  String get omnioVoiceFailedStepAudioSession => 'Audio session';
+
+  @override
+  String get omnioVoiceFailedStepPeerConnection => 'Peer connection';
+
+  @override
+  String get omnioVoiceFailedStepMicrophone => 'Microphone';
+
+  @override
+  String get omnioVoiceFailedStepOffer => 'Creating the offer';
+
+  @override
+  String get omnioVoiceFailedStepIceGathering => 'ICE gathering';
+
+  @override
+  String get omnioVoiceFailedStepOfferSend => 'Sending the offer';
+
+  @override
+  String get omnioVoiceFailedStepAnswer => 'Applying the answer';
+
+  @override
+  String omnioVoiceFailedStepOfferRefused(int statusCode) {
+    return 'Offer refused ($statusCode)';
+  }
+
+  @override
+  String get omnioVoiceMetricIceGathering => 'ICE gathering';
+
+  @override
+  String get omnioVoiceIceGatheringNotStarted => 'Not started';
+
+  @override
+  String get omnioVoiceIceGatheringComplete => 'Complete';
+
+  @override
+  String get omnioVoiceIceGatheringTimedOut => 'Timed out';
+
+  @override
+  String get omnioVoiceMetricRelayCandidates => 'Relay candidates';
 }
