@@ -203,12 +203,13 @@ without a bridge release.
         `v2.0.0-internal.1472` (`0a913f5a`) has no constant file and no stamp tool, and its staging parser doesn't
         know `--stable-release`. So the stamp is never called unconditionally. A new
         `tool/release/stable_stamp_support.dart` runs from the workflow checkout (`.ci-workflow`) against the selected
-        product SHA's checkout. It checks three things: the constant file, the stamp tool, and, for desktop, whether
-        `stage_desktop_bundle.dart` declares `--stable-release`.
-        - **All present:** the job stamps (desktop: passes `--stable-release`).
-        - **None present:** the job builds exactly as today, with no stamp and no flag. That release has the constant
-          off by construction (it has no constant), so it sends nothing.
-        - **Only some present:** the job fails loudly, naming what is missing.
+        product SHA's checkout. It checks the two product files first: the constant file and the stamp tool.
+        - **Both absent:** legacy. The job builds exactly as today, with no stamp and no flag, even when the staging
+          parser the job runs supports the flag. macOS runs the newer workflow parser, so this is the ordinary case
+          for older tags. That release has no constant, so it sends nothing.
+        - **Exactly one absent:** the job fails loudly, naming the missing file.
+        - **Both present:** the job stamps. For desktop, it first requires that the staging parser the job actually
+          runs supports `--stable-release`, and fails if it doesn't.
     - **An official install.** Either the updater's managed install (`managedInstallBlocker(...) == null` in
       `bridge/app/lib/src/updater/foundation/update_policy.dart`), or `options.isSupervised` for the bridge the Desktop
       app runs. Each leg holds only together with the stamp above. A locally built binary copied into the managed
@@ -325,15 +326,22 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
     without `--stable-release` build a helper whose constant is off; `--channel stable --stable-release` builds one
     with it on and leaves the source file unchanged afterwards, also when the build fails; and
     `--channel internal --stable-release` is refused.
-  - **Stamp-support test** (`tool/release/`). Fixture trees for all present, none present and each partial case give
-    stamp, legacy build and failure. A legacy-tag case runs the check against `git archive` of
-    `v2.0.0-internal.1472` and expects a legacy build.
+  - **Stamp-support test** (`tool/release/`). Fixture trees cover:
+    - both product files present with a flag-capable parser: stamp;
+    - both present with an old parser: failure;
+    - both absent with an old parser: legacy build;
+    - both absent with a flag-capable parser: legacy build;
+    - exactly one file absent: failure.
+
+    A legacy-tag case runs the check against `git archive` of `v2.0.0-internal.1472` with the current workflow parser
+    and expects a legacy build.
   - **Checker location.** `_reusable-bridge-build.yml`'s "Checkout CI actions at workflow revision" step sparse-checks
     out only `.github/actions` under `.ci-workflow`, so add `tool/release` to its `sparse-checkout`. The four
     `.ci-workflow` checkouts in `desktop-qualification.yml` are full, so they need no change. Their macOS jobs run
     `stage_desktop_bundle.dart` from `.ci-workflow` and their Linux jobs run it from the product checkout, so the
     desktop flag check reads the staging tool the job actually runs. Verification confirms that each job runs the
     checker from the workflow revision against the selected product source.
+  - Any further CI edge cases are settled in step 6's code PR, with real tests, not in this plan.
 
   No plugin emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against
