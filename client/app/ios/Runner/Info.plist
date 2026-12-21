@@ -93,7 +93,7 @@
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>NSCameraUsageDescription</key>
-		<string>Sesori doesn't use your camera. The voice call component includes camera support, but Sesori never turns it on.</string>
+		<string>Sesori uses the camera only when a web page you preview asks you to take a photo or video. Voice calls use only the microphone.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Microphone access is needed for voice-to-text transcription</string>
 		<key>NSPhotoLibraryAddUsageDescription</key>
