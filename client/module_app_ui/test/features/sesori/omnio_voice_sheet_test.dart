@@ -57,6 +57,16 @@ void main() {
           primerFetch: Duration(milliseconds: 120),
           interactionCreated: Duration(milliseconds: 640),
           ready: null,
+          firstAgentOutput: null,
+          firstAudio: null,
+          summaryGeneration: Duration(milliseconds: 1500),
+          summaryInContext: null,
+          summaryRejected: false,
+          firstSentenceBeforeSummary: true,
+          summaryToolCalls: 2,
+          summaryToolTimeouts: 1,
+          askOrchestratorCalls: 3,
+          interruptions: 4,
         ),
         endReason: OmnioVoiceConnectFailed(),
       ),
@@ -66,12 +76,34 @@ void main() {
     expect(find.text("Couldn't connect to Omnio."), findsOneWidget);
     expect(find.text("120 ms"), findsOneWidget);
     expect(find.text("640 ms"), findsOneWidget);
-    expect(find.text("Not reached"), findsOneWidget);
+    expect(find.text("Not reached"), findsNWidgets(4));
+    expect(find.text("1500 ms"), findsOneWidget);
+    expect(find.text("Summary rejected"), findsOneWidget);
+    expect(find.text("Spoke before summary"), findsOneWidget);
+    expect(find.text("Yes"), findsOneWidget);
+    expect(find.text("No"), findsOneWidget);
+    expect(find.text("2 (1 timed out)"), findsOneWidget);
+    expect(find.text("3"), findsOneWidget);
+    expect(find.text("4"), findsOneWidget);
     await tester.tap(find.byKey(const Key("omnio-voice-again")));
     verify(() => cubit.retry()).called(1);
   });
 
-  const noMetrics = OmnioVoiceMetrics(primerFetch: null, interactionCreated: null, ready: null);
+  const noMetrics = OmnioVoiceMetrics(
+    primerFetch: null,
+    interactionCreated: null,
+    ready: null,
+    firstAgentOutput: null,
+    firstAudio: null,
+    summaryGeneration: null,
+    summaryInContext: null,
+    summaryRejected: false,
+    firstSentenceBeforeSummary: null,
+    summaryToolCalls: 0,
+    summaryToolTimeouts: 0,
+    askOrchestratorCalls: 0,
+    interruptions: 0,
+  );
 
   testWidgets("ended in the background says so", (tester) async {
     when(() => cubit.state).thenReturn(const OmnioVoiceEnded(metrics: noMetrics, endReason: OmnioVoiceBackgrounded()));

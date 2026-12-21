@@ -10,6 +10,10 @@ import "package:test/test.dart";
 
 class _MockOmnioRepository() extends Mock implements OmnioRepository;
 
+class _MockVoiceSummaryRepository() extends Mock implements VoiceSummaryRepository;
+
+class _MockOmnioOrchestratorService() extends Mock implements OmnioOrchestratorService;
+
 class _FakeOmnioConnection() implements OmnioConnection {
   final StreamController<String> incoming = StreamController<String>();
   final List<Map<String, dynamic>> sent = [];
@@ -75,6 +79,8 @@ void main() {
   late _FakeOmnioConnection connection;
   late MockFailureReporter failureReporter;
   late _FakeLifecycleSource lifecycle;
+  late _MockVoiceSummaryRepository summaries;
+  late _MockOmnioOrchestratorService orchestrator;
   late List<OmnioInteractionResponse> connected;
   late List<OmnioConnectCancel> cancels;
   Object? connectFailure;
@@ -91,6 +97,11 @@ void main() {
     connection = _FakeOmnioConnection();
     failureReporter = MockFailureReporter();
     lifecycle = _FakeLifecycleSource();
+    summaries = _MockVoiceSummaryRepository();
+    orchestrator = _MockOmnioOrchestratorService();
+    when(
+      () => summaries.summarize(sessionId: "orchestrator"),
+    ).thenAnswer((_) async => const VoiceSummaryResponse.unavailable());
     connected = [];
     cancels = [];
     connectFailure = null;
@@ -126,14 +137,18 @@ void main() {
     Duration stopTimeout = const Duration(seconds: 3),
     Duration readyTimeout = const Duration(seconds: 15),
     Duration inactiveGrace = const Duration(seconds: 30),
+    Duration summaryToolTimeout = const Duration(seconds: 8),
   }) {
     final cubit = OmnioVoiceCubit(
       repository: repository,
+      summaryRepository: summaries,
+      orchestratorService: orchestrator,
       lifecycleSource: lifecycle,
       sessionId: "orchestrator",
       stopTimeout: stopTimeout,
       readyTimeout: readyTimeout,
       inactiveGrace: inactiveGrace,
+      summaryToolTimeout: summaryToolTimeout,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -213,15 +228,24 @@ void main() {
     expect(captionOf(cubit), isNull);
   });
 
-  test("every tool call is answered as not available yet", () async {
+  test("a tool this client doesn't know, or bad arguments, is answered with an error", () async {
     await startLive();
 
-    connection.receive('{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{}"}');
+    connection
+      ..receive('{"type":"tool_call","call_id":"c-1","name":"book_flight","arguments":"{}"}')
+      ..receive('{"type":"tool_call","call_id":"c-2","name":"ask_orchestrator","arguments":"{}"}');
     await pumpEventQueue();
 
     expect(connection.sent, [
-      {"type": "tool_result", "call_id": "c-1", "error": "This tool is not available yet."},
+      {"type": "tool_result", "call_id": "c-1", "error": "Unknown tool."},
+      {"type": "tool_result", "call_id": "c-2", "error": "The tool arguments were not valid."},
     ]);
+    verifyNever(
+      () => orchestrator.ask(
+        sessionId: any(named: "sessionId"),
+        message: any(named: "message"),
+      ),
+    );
   });
 
   test("ordinary conversation messages report nothing; an unknown type is reported", () async {
@@ -605,5 +629,251 @@ void main() {
 
     expect(cubit.state, isA<OmnioVoiceEnded>());
     verify(() => repository.createInteraction(primer: any(named: "primer"))).called(1);
+  });
+
+  group("summary push", () {
+    const ready = '{"type":"interaction_ready","interaction_id":"i-1"}';
+    const summaryState = {"type": "state", "name": "conversation_summary", "content": "We shipped."};
+    late Completer<VoiceSummaryResponse> summary;
+
+    setUp(() {
+      summary = Completer<VoiceSummaryResponse>();
+      when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer((_) => summary.future);
+    });
+
+    test("starts on the voice tap and is sent once Omnio is ready, when it came first", () async {
+      final cubit = build();
+      final start = cubit.start();
+      verify(() => summaries.summarize(sessionId: "orchestrator")).called(1);
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      await start;
+      await pumpEventQueue();
+      expect(connection.sent, isEmpty);
+
+      connection
+        ..receive(ready)
+        ..receive(ready);
+      await pumpEventQueue();
+
+      expect(connection.sent, [summaryState]);
+    });
+
+    test("is sent once it arrives, when Omnio was ready first", () async {
+      await startLive();
+      expect(connection.sent, isEmpty);
+
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      await pumpEventQueue();
+      connection.receive(ready);
+      await pumpEventQueue();
+
+      expect(connection.sent, [summaryState]);
+    });
+
+    test("is not sent after a stop", () async {
+      final cubit = await startLive();
+      cubit.stop();
+
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      await pumpEventQueue();
+
+      expect(connection.sent, [
+        {"type": "stop"},
+      ]);
+    });
+
+    test("is not sent when it arrives after the session ended", () async {
+      final cubit = await startLive();
+      connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+      await pumpEventQueue();
+      expect(cubit.state, isA<OmnioVoiceEnded>());
+
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      await pumpEventQueue();
+
+      expect(connection.sent, isEmpty);
+    });
+
+    test("is cut to 3,500 bytes", () async {
+      await startLive();
+
+      summary.complete(VoiceSummaryResponse.ready(summary: "é" * 3000, generationMs: 900));
+      await pumpEventQueue();
+
+      final content = connection.sent.single["content"] as String;
+      expect(utf8.encode(content).length, lessThanOrEqualTo(3500));
+      expect(content, startsWith("éé"));
+    });
+
+    test("get_conversation_summary answers with the summary", () async {
+      await startLive();
+      connection.receive('{"type":"tool_call","call_id":"c-1","name":"get_conversation_summary","arguments":"{}"}');
+      await pumpEventQueue();
+      expect(connection.sent, isEmpty);
+
+      summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
+      await pumpEventQueue();
+
+      expect(
+        connection.sent,
+        containsAll([
+          summaryState,
+          {"type": "tool_result", "call_id": "c-1", "result": "We shipped."},
+        ]),
+      );
+    });
+
+    test("get_conversation_summary falls back when the summary takes too long", () async {
+      final cubit = build(summaryToolTimeout: const Duration(milliseconds: 20));
+      await cubit.start();
+      connection
+        ..receive(ready)
+        ..receive('{"type":"tool_call","call_id":"c-1","name":"get_conversation_summary","arguments":"{}"}');
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(connection.sent, [
+        {
+          "type": "tool_result",
+          "call_id": "c-1",
+          "result": "Summary not ready; rely on the recent messages you already have.",
+        },
+      ]);
+      cubit.stop();
+      connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        isA<OmnioVoiceEnded>()
+            .having((state) => state.metrics.summaryToolCalls, "summaryToolCalls", 1)
+            .having((state) => state.metrics.summaryToolTimeouts, "summaryToolTimeouts", 1),
+      );
+    });
+  });
+
+  group("ask_orchestrator", () {
+    const ask =
+        '{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\\"message\\":\\"Run the tests\\"}"}';
+
+    test("answers at once, then relays the Orchestrator's reply as a system event", () async {
+      final reply = Completer<String?>();
+      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) => reply.future);
+      await startLive();
+
+      connection.receive(ask);
+      await pumpEventQueue();
+      expect(connection.sent, [
+        {
+          "type": "tool_result",
+          "call_id": "c-1",
+          "result": "Sent to the Orchestrator; its reply will follow as a system event.",
+        },
+      ]);
+
+      reply.complete("All 12 pass.");
+      await pumpEventQueue();
+
+      expect(connection.sent.last, {
+        "type": "event",
+        "source": "system",
+        "content": "Orchestrator replied: All 12 pass.",
+      });
+    });
+
+    test("a turn with no reply relays nothing; a message that can't be sent says so", () async {
+      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) async => null);
+      await startLive();
+      connection.receive(ask);
+      await pumpEventQueue();
+      expect(connection.sent, hasLength(1));
+
+      when(
+        () => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests"),
+      ).thenAnswer((_) async => throw ApiError.generic());
+      connection.receive(ask);
+      await pumpEventQueue();
+
+      expect(connection.sent.last, {
+        "type": "event",
+        "source": "system",
+        "content": "The message to the Orchestrator could not be sent.",
+      });
+    });
+
+    test("a reply that comes after the session ended is dropped", () async {
+      final reply = Completer<String?>();
+      when(() => orchestrator.ask(sessionId: "orchestrator", message: "Run the tests")).thenAnswer((_) => reply.future);
+      final cubit = await startLive();
+      connection.receive(ask);
+      await pumpEventQueue();
+      cubit.stop();
+      connection.receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+      await pumpEventQueue();
+      final sentBefore = connection.sent.length;
+
+      reply.complete("Late.");
+      await pumpEventQueue();
+
+      expect(connection.sent, hasLength(sentBefore));
+    });
+  });
+
+  test("metrics follow the conversation", () async {
+    when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
+      (_) async => const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900),
+    );
+    when(() => orchestrator.ask(sessionId: "orchestrator", message: "Go")).thenAnswer((_) async => null);
+    final cubit = build();
+    await cubit.start();
+    connection
+      ..receive('{"type":"agent_output_start","output_index":0}')
+      ..receive('{"type":"interaction_ready","interaction_id":"i-1"}');
+    await pumpEventQueue();
+    connection
+      ..receive('{"type":"state_rejected","reason":"too_long","name":"conversation_summary","message":"x"}')
+      ..receive('{"type":"playback_position","output_index":0,"played_s":0.0,"done":false}')
+      ..receive('{"type":"playback_position","output_index":0,"played_s":0.4,"done":false}')
+      ..receive('{"type":"agent_output_cancel","output_index":0,"cause":"user"}')
+      ..receive('{"type":"agent_output_cancel","output_index":1,"cause":"agent"}')
+      ..receive('{"type":"tool_call","call_id":"c-1","name":"ask_orchestrator","arguments":"{\\"message\\":\\"Go\\"}"}')
+      ..receive('{"type":"interaction_ended","reason":"client_stop","message":null}');
+    await pumpEventQueue();
+
+    final metrics = switch (cubit.state) {
+      OmnioVoiceEnded(:final metrics) => metrics,
+      _ => fail("not ended: ${cubit.state}"),
+    };
+    expect(metrics.firstAgentOutput, isNotNull);
+    expect(metrics.firstAudio, isNotNull);
+    expect(metrics.summaryGeneration, const Duration(milliseconds: 900));
+    expect(metrics.summaryInContext, isNotNull);
+    expect(metrics.summaryRejected, isTrue);
+    expect(metrics.firstSentenceBeforeSummary, isTrue);
+    expect(metrics.summaryToolCalls, 0);
+    expect(metrics.summaryToolTimeouts, 0);
+    expect(metrics.askOrchestratorCalls, 1);
+    expect(metrics.interruptions, 1);
+  });
+
+  test("summary and Orchestrator text stay out of the logs", () async {
+    final sink = _RecordingSink();
+    setLogSink(sink: sink);
+    addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+    when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
+      (_) async => const VoiceSummaryResponse.ready(summary: _marker, generationMs: 900),
+    );
+    when(() => orchestrator.ask(sessionId: "orchestrator", message: _marker)).thenAnswer((_) async => _marker);
+    final cubit = await startLive();
+
+    connection
+      ..receive('{"type":"tool_call","call_id":"c-1","name":"get_conversation_summary","arguments":"{}"}')
+      ..receive(
+        '{"type":"tool_call","call_id":"c-2","name":"ask_orchestrator","arguments":"{\\"message\\":\\"$_marker\\"}"}',
+      );
+    await pumpEventQueue();
+    await cubit.close();
+
+    expect(connection.sent.where((message) => message["type"] == "event"), hasLength(1));
+    expect(sink.text, isNot(contains(_marker)));
   });
 }

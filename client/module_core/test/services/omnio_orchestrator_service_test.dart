@@ -1,0 +1,138 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+MessageWithParts _user(String id, {required String? promptId, required String text}) => MessageWithParts(
+  info: Message.user(
+    id: id,
+    sessionID: "orchestrator",
+    agent: null,
+    time: null,
+    promptId: promptId,
+    invocation: null,
+    handoff: null,
+  ),
+  parts: [MessagePart.text(id: "$id-0", sessionID: "orchestrator", messageID: id, text: text)],
+);
+
+MessageWithParts _assistant(String id, {required String text}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "orchestrator",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    time: null,
+    notice: null,
+  ),
+  parts: [MessagePart.text(id: "$id-0", sessionID: "orchestrator", messageID: id, text: text)],
+);
+
+const SesoriSessionEvent _idle = SesoriSessionStatus(sessionID: "orchestrator", status: SessionStatus.idle());
+
+void main() {
+  late MockSessionRepository sessions;
+  late MockConnectionService connection;
+  late StreamController<SesoriSessionEvent> events;
+  late OmnioOrchestratorService service;
+  late List<MessageWithParts> transcript;
+  String? sentPromptId;
+
+  setUp(() {
+    sessions = MockSessionRepository();
+    connection = MockConnectionService();
+    events = StreamController<SesoriSessionEvent>.broadcast();
+    transcript = [];
+    sentPromptId = null;
+    service = OmnioOrchestratorService(sessionRepository: sessions, connectionService: connection);
+    when(() => connection.sessionEvents("orchestrator")).thenAnswer((_) => events.stream);
+    when(
+      () => sessions.sendMessage(
+        sessionId: "orchestrator",
+        promptId: any(named: "promptId"),
+        text: any(named: "text"),
+        attachments: any(named: "attachments"),
+        agent: any(named: "agent"),
+        model: any(named: "model"),
+        variant: any(named: "variant"),
+        fastMode: any(named: "fastMode"),
+        command: any(named: "command"),
+        commandSource: any(named: "commandSource"),
+      ),
+    ).thenAnswer((invocation) async {
+      sentPromptId = invocation.namedArguments[#promptId] as String;
+      return ApiResponse<void>.success(null);
+    });
+    when(
+      () => sessions.getMessages(
+        sessionId: "orchestrator",
+        limit: any(named: "limit"),
+        before: null,
+        storedOnly: any(named: "storedOnly"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(MessageWithPartsResponse(messages: transcript, nextCursor: null)));
+  });
+
+  test("relays only the reply to its own prompt, once that turn is idle", () async {
+    var done = false;
+    final reply = service.ask(sessionId: "orchestrator", message: "Run the tests").whenComplete(() => done = true);
+    await pumpEventQueue();
+    final promptId = sentPromptId;
+    expect(promptId, isNotNull);
+
+    // An unrelated turn, such as a duty, goes idle first.
+    transcript = [
+      _user("u-0", promptId: "someone-else", text: "Duty"),
+      _assistant("a-0", text: "Duty done."),
+    ];
+    events.add(_idle);
+    await pumpEventQueue();
+    expect(done, isFalse);
+
+    transcript = [
+      ...transcript,
+      _user("u-1", promptId: promptId, text: "Run the tests"),
+      _assistant("a-1", text: "Running them."),
+      _assistant("a-2", text: "All 12 pass."),
+    ];
+    events.add(_idle);
+
+    expect(await reply, "All 12 pass.");
+  });
+
+  test("a turn that settles with no text reply relays nothing", () async {
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi");
+    await pumpEventQueue();
+    final promptId = sentPromptId;
+    if (promptId == null) fail("not sent");
+
+    transcript = [_user("u-1", promptId: promptId, text: "Hi")];
+    events.add(SesoriSessionPromptSettled(sessionID: "orchestrator", promptID: promptId));
+
+    expect(await reply, isNull);
+  });
+
+  test("a message the bridge refuses throws", () async {
+    when(
+      () => sessions.sendMessage(
+        sessionId: "orchestrator",
+        promptId: any(named: "promptId"),
+        text: any(named: "text"),
+        attachments: any(named: "attachments"),
+        agent: any(named: "agent"),
+        model: any(named: "model"),
+        variant: any(named: "variant"),
+        fastMode: any(named: "fastMode"),
+        command: any(named: "command"),
+        commandSource: any(named: "commandSource"),
+      ),
+    ).thenAnswer((_) async => ApiResponse<void>.error(ApiError.generic()));
+
+    await expectLater(service.ask(sessionId: "orchestrator", message: "Hi"), throwsA(isA<ApiError>()));
+  });
+}
