@@ -8,6 +8,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/work_list_repository.dart";
+import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 
 /// Gets Sesori's work going again after a bridge restart. A restart can stop
@@ -17,13 +18,15 @@ import "session_notice_service.dart";
 /// keep them running. Each orchestrator, and each agent that is not paused
 /// and has open work or a turn the restart cut off, gets one notice, after
 /// its turn, to relaunch the work that stopped and continue. A cut-off
-/// turn's notice is its continuation and clears its interruption, as the
-/// user's Continue does.
+/// turn's notice is its continuation: once sent, it drops the turn's
+/// interruption, so the transcript shows no Interrupted line or Continue
+/// beside the notice.
 class RestartNoticeService({
   required final SesoriProfileRepository _profiles,
   required final SesoriAgentRepository _agents,
   required final WorkListRepository _work,
   required final SessionNoticeService _notices,
+  required final SessionMutationDispatcher _mutations,
 }) {
   static const String guidance =
       "Sesori restarted. Sub-agents or background tasks you had running may have been stopped; check which are "
@@ -76,7 +79,7 @@ class RestartNoticeService({
               reference: null,
               detail: const SesoriNotice.bridgeRestarted(),
             ),
-      onSent: null,
+      onSent: cutOff ? () => _mutations.clearInterruption(sessionId: member.sessionId) : null,
     );
     Log.i("Restart notice of ${member.role.name} ${member.id}: ${outcome.name}");
   }

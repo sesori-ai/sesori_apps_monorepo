@@ -28,7 +28,8 @@ final class const SessionDeleted({required super.session}) extends LocalSessionM
 
 final class const SessionContinuationUpdated({required super.session}) extends LocalSessionMutation;
 
-/// The session's interruption was recorded, acknowledged or re-anchored.
+/// The session's interruption was recorded, acknowledged, re-anchored or
+/// cleared.
 final class const SessionInterruptionUpdated({required super.session}) extends LocalSessionMutation;
 
 /// The session's wake-ups or the task runs that continue in it changed, so
@@ -104,6 +105,18 @@ class SessionMutationDispatcher({
       await interruptionUpdated(sessionId: sessionId);
     } on Object catch (error, stackTrace) {
       Log.w("Could not acknowledge the interruption of session $sessionId", error, stackTrace);
+    }
+  }
+
+  /// Drops the session's interruption, because a restart notice continued
+  /// its turn, and announces it when there was one. Best effort, like
+  /// [acknowledgeInterruption].
+  Future<void> clearInterruption({required String sessionId}) async {
+    try {
+      if (!await _interruptions.clear(sessionId: sessionId)) return;
+      await interruptionUpdated(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not clear the interruption of session $sessionId", error, stackTrace);
     }
   }
 
