@@ -207,4 +207,54 @@ sealed class OmnioClientMessage with _$OmnioClientMessage {
   /// Ends the interaction.
   @FreezedUnionValue("stop")
   const factory stop() = OmnioClientStop;
+
+  /// Sets the named state entry [name] to [content]. It never makes Omnio
+  /// speak; a rejected one comes back as `state_rejected`.
+  @FreezedUnionValue("state")
+  const factory state({required String name, required String content}) = OmnioClientState;
+
+  /// Tells Omnio about something that happened, from [source].
+  @FreezedUnionValue("event")
+  const factory event({required OmnioEventSource source, required String content}) = OmnioClientEvent;
+}
+
+/// Who an `event` comes from.
+enum OmnioEventSource() {
+  @JsonValue("system")
+  system,
+  @JsonValue("user")
+  user,
+}
+
+/// The function tools the auth server gives Omnio (sesori_auth_server
+/// `OmnioToolName`).
+enum OmnioToolName() {
+  getConversationSummary,
+  askOrchestrator,
+  unknown;
+
+  static OmnioToolName parse({required String name}) => switch (name) {
+    "get_conversation_summary" => OmnioToolName.getConversationSummary,
+    "ask_orchestrator" => OmnioToolName.askOrchestrator,
+    _ => OmnioToolName.unknown,
+  };
+}
+
+/// The arguments of an `ask_orchestrator` call.
+@Freezed(fromJson: true, toJson: false)
+sealed class OmnioAskOrchestratorArguments with _$OmnioAskOrchestratorArguments {
+  const factory({required String message}) = _OmnioAskOrchestratorArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$OmnioAskOrchestratorArgumentsFromJson(json);
+
+  /// Parses a tool call's arguments. Throws [FormatException] when they are
+  /// not a JSON object with a `message`.
+  static OmnioAskOrchestratorArguments parse({required String text}) {
+    try {
+      return OmnioAskOrchestratorArguments.fromJson(jsonCastMap(jsonDecode(text)));
+    } on Object {
+      // The arguments are conversation text: the error stays without them.
+      throw const FormatException("Malformed ask_orchestrator arguments");
+    }
+  }
 }

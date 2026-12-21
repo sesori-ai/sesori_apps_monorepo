@@ -4128,5 +4128,32 @@
     }
   },
   "omnioVoiceMetricNotReached": "Not reached",
-  "@omnioVoiceMetricNotReached": {"description": "Omnio voice timings row for a step the conversation never reached."}
+  "@omnioVoiceMetricNotReached": {"description": "Omnio voice timings row for a step the conversation never reached."},
+  "omnioVoiceMetricFirstOutput": "First reply started",
+  "@omnioVoiceMetricFirstOutput": {"description": "Omnio voice metrics row: until Omnio started its first reply."},
+  "omnioVoiceMetricFirstAudio": "First audio heard",
+  "@omnioVoiceMetricFirstAudio": {"description": "Omnio voice metrics row: until the first reply audio played."},
+  "omnioVoiceMetricSummaryWritten": "Summary written in",
+  "@omnioVoiceMetricSummaryWritten": {"description": "Omnio voice metrics row: how long the computer took to write the chat summary."},
+  "omnioVoiceMetricSummaryInContext": "Summary sent",
+  "@omnioVoiceMetricSummaryInContext": {"description": "Omnio voice metrics row: until the chat summary was sent to Omnio."},
+  "omnioVoiceMetricSummaryRejected": "Summary rejected",
+  "@omnioVoiceMetricSummaryRejected": {"description": "Omnio voice metrics row: whether Omnio refused the chat summary."},
+  "omnioVoiceMetricSpokeBeforeSummary": "Spoke before summary",
+  "@omnioVoiceMetricSpokeBeforeSummary": {"description": "Omnio voice metrics row: whether Omnio started talking before it had the chat summary."},
+  "omnioVoiceMetricSummaryToolCalls": "Summary requests",
+  "@omnioVoiceMetricSummaryToolCalls": {"description": "Omnio voice metrics row: how often Omnio asked for the chat summary."},
+  "omnioVoiceMetricSummaryToolCount": "{calls} ({timedOut} timed out)",
+  "@omnioVoiceMetricSummaryToolCount": {
+    "description": "Omnio voice metrics value: summary requests, and how many of them timed out.",
+    "placeholders": {"calls": {"type": "int"}, "timedOut": {"type": "int"}}
+  },
+  "omnioVoiceMetricAskCalls": "Questions to the Orchestrator",
+  "@omnioVoiceMetricAskCalls": {"description": "Omnio voice metrics row: how often Omnio sent a message to the Orchestrator."},
+  "omnioVoiceMetricInterruptions": "Interruptions",
+  "@omnioVoiceMetricInterruptions": {"description": "Omnio voice metrics row: how often the user cut Omnio off."},
+  "omnioVoiceMetricYes": "Yes",
+  "@omnioVoiceMetricYes": {"description": "Omnio voice metrics value: yes."},
+  "omnioVoiceMetricNo": "No",
+  "@omnioVoiceMetricNo": {"description": "Omnio voice metrics value: no."}
 }

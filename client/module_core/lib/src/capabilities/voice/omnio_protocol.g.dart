@@ -188,3 +188,24 @@ Map<String, dynamic> _$OmnioClientToolErrorToJson(
 };
 
 Map<String, dynamic> _$OmnioClientStopToJson(OmnioClientStop instance) => <String, dynamic>{'type': instance.$type};
+
+Map<String, dynamic> _$OmnioClientStateToJson(OmnioClientState instance) => <String, dynamic>{
+  'name': instance.name,
+  'content': instance.content,
+  'type': instance.$type,
+};
+
+Map<String, dynamic> _$OmnioClientEventToJson(OmnioClientEvent instance) => <String, dynamic>{
+  'source': _$OmnioEventSourceEnumMap[instance.source]!,
+  'content': instance.content,
+  'type': instance.$type,
+};
+
+const _$OmnioEventSourceEnumMap = {
+  OmnioEventSource.system: 'system',
+  OmnioEventSource.user: 'user',
+};
+
+_OmnioAskOrchestratorArguments _$OmnioAskOrchestratorArgumentsFromJson(
+  Map json,
+) => _OmnioAskOrchestratorArguments(message: json['message'] as String);

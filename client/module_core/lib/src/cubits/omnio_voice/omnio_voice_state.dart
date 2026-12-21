@@ -20,8 +20,8 @@ final class const OmnioVoiceEnded({
   required final OmnioVoiceEndReason endReason,
 }) extends OmnioVoiceState;
 
-/// Timings from the voice tap, for the latency test. A step the session never
-/// reached is null.
+/// What one session measured, for the latency test (plan step 4b). Times run
+/// from the voice tap; a step the session never reached is null.
 final class const OmnioVoiceMetrics({
   /// Reading the chat primer from the bridge.
   required final Duration? primerFetch,
@@ -31,6 +31,36 @@ final class const OmnioVoiceMetrics({
 
   /// Until Omnio sent `interaction_ready`.
   required final Duration? ready,
+
+  /// Until Omnio started its first output (`agent_output_start`).
+  required final Duration? firstAgentOutput,
+
+  /// Until Soniox first reported audio played (`playback_position` with
+  /// `played_s` above 0), its estimate of the first audio heard.
+  required final Duration? firstAudio,
+
+  /// How long the bridge's model took to write the summary.
+  required final Duration? summaryGeneration,
+
+  /// Until the summary was sent as state.
+  required final Duration? summaryInContext,
+
+  /// Omnio rejected the summary state.
+  required final bool summaryRejected,
+
+  /// Whether Omnio's first output started before the summary was sent; null
+  /// when it never spoke.
+  required final bool? firstSentenceBeforeSummary,
+
+  /// `get_conversation_summary` calls, and how many of them timed out.
+  required final int summaryToolCalls,
+  required final int summaryToolTimeouts,
+
+  /// `ask_orchestrator` calls.
+  required final int askOrchestratorCalls,
+
+  /// Outputs the user cut off by speaking.
+  required final int interruptions,
 });
 
 /// Why a voice session ended.

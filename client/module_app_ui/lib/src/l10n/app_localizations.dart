@@ -11193,6 +11193,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not reached'**
   String get omnioVoiceMetricNotReached;
+
+  /// Omnio voice metrics row: until Omnio started its first reply.
+  ///
+  /// In en, this message translates to:
+  /// **'First reply started'**
+  String get omnioVoiceMetricFirstOutput;
+
+  /// Omnio voice metrics row: until the first reply audio played.
+  ///
+  /// In en, this message translates to:
+  /// **'First audio heard'**
+  String get omnioVoiceMetricFirstAudio;
+
+  /// Omnio voice metrics row: how long the computer took to write the chat summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary written in'**
+  String get omnioVoiceMetricSummaryWritten;
+
+  /// Omnio voice metrics row: until the chat summary was sent to Omnio.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary sent'**
+  String get omnioVoiceMetricSummaryInContext;
+
+  /// Omnio voice metrics row: whether Omnio refused the chat summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary rejected'**
+  String get omnioVoiceMetricSummaryRejected;
+
+  /// Omnio voice metrics row: whether Omnio started talking before it had the chat summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoke before summary'**
+  String get omnioVoiceMetricSpokeBeforeSummary;
+
+  /// Omnio voice metrics row: how often Omnio asked for the chat summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary requests'**
+  String get omnioVoiceMetricSummaryToolCalls;
+
+  /// Omnio voice metrics value: summary requests, and how many of them timed out.
+  ///
+  /// In en, this message translates to:
+  /// **'{calls} ({timedOut} timed out)'**
+  String omnioVoiceMetricSummaryToolCount(int calls, int timedOut);
+
+  /// Omnio voice metrics row: how often Omnio sent a message to the Orchestrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions to the Orchestrator'**
+  String get omnioVoiceMetricAskCalls;
+
+  /// Omnio voice metrics row: how often the user cut Omnio off.
+  ///
+  /// In en, this message translates to:
+  /// **'Interruptions'**
+  String get omnioVoiceMetricInterruptions;
+
+  /// Omnio voice metrics value: yes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get omnioVoiceMetricYes;
+
+  /// Omnio voice metrics value: no.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get omnioVoiceMetricNo;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -73,6 +73,7 @@ import 'package:sesori_dart_core/src/api/storage/session_launch_storage.dart'
     as _i384;
 import 'package:sesori_dart_core/src/api/view_declaration_api.dart' as _i37;
 import 'package:sesori_dart_core/src/api/voice_mode_config_api.dart' as _i276;
+import 'package:sesori_dart_core/src/api/voice_summary_api.dart' as _i874;
 import 'package:sesori_dart_core/src/api/weekly_allowance_api.dart' as _i809;
 import 'package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart'
     as _i476;
@@ -246,6 +247,8 @@ import 'package:sesori_dart_core/src/repositories/voice_mode_repository.dart'
     as _i509;
 import 'package:sesori_dart_core/src/repositories/voice_repository.dart'
     as _i107;
+import 'package:sesori_dart_core/src/repositories/voice_summary_repository.dart'
+    as _i864;
 import 'package:sesori_dart_core/src/repositories/weekly_allowance_repository.dart'
     as _i815;
 import 'package:sesori_dart_core/src/routing/analytics_route_listener.dart'
@@ -307,6 +310,8 @@ import 'package:sesori_dart_core/src/services/notification_preferences_service.d
     as _i906;
 import 'package:sesori_dart_core/src/services/notification_registration_service.dart'
     as _i659;
+import 'package:sesori_dart_core/src/services/omnio_orchestrator_service.dart'
+    as _i859;
 import 'package:sesori_dart_core/src/services/pending_form_service.dart'
     as _i426;
 import 'package:sesori_dart_core/src/services/pending_page_service.dart'
@@ -840,6 +845,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i617.SideChatApi>(
       () => _i617.SideChatApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i874.VoiceSummaryApi>(
+      () => _i874.VoiceSummaryApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i809.WeeklyAllowanceApi>(
       () => _i809.WeeklyAllowanceApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -941,6 +949,9 @@ extension GetItInjectableX on _i174.GetIt {
         repository: gh<_i723.FeedbackPromptRepository>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i864.VoiceSummaryRepository>(
+      () => _i864.VoiceSummaryRepository(api: gh<_i874.VoiceSummaryApi>()),
     );
     gh.lazySingleton<_i1013.FounderCallService>(
       () => _i1013.FounderCallService(
@@ -1124,6 +1135,12 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i433.ComputerSwitchDispatcher(
         selectedComputerService: gh<_i370.SelectedComputerService>(),
         routeDispatcher: gh<_i951.RouteDispatcher>(),
+      ),
+    );
+    gh.lazySingleton<_i859.OmnioOrchestratorService>(
+      () => _i859.OmnioOrchestratorService(
+        sessionRepository: gh<_i7.SessionRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i573.CatalogRescanService>(

@@ -6640,4 +6640,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get omnioVoiceMetricNotReached => 'Not reached';
+
+  @override
+  String get omnioVoiceMetricFirstOutput => 'First reply started';
+
+  @override
+  String get omnioVoiceMetricFirstAudio => 'First audio heard';
+
+  @override
+  String get omnioVoiceMetricSummaryWritten => 'Summary written in';
+
+  @override
+  String get omnioVoiceMetricSummaryInContext => 'Summary sent';
+
+  @override
+  String get omnioVoiceMetricSummaryRejected => 'Summary rejected';
+
+  @override
+  String get omnioVoiceMetricSpokeBeforeSummary => 'Spoke before summary';
+
+  @override
+  String get omnioVoiceMetricSummaryToolCalls => 'Summary requests';
+
+  @override
+  String omnioVoiceMetricSummaryToolCount(int calls, int timedOut) {
+    return '$calls ($timedOut timed out)';
+  }
+
+  @override
+  String get omnioVoiceMetricAskCalls => 'Questions to the Orchestrator';
+
+  @override
+  String get omnioVoiceMetricInterruptions => 'Interruptions';
+
+  @override
+  String get omnioVoiceMetricYes => 'Yes';
+
+  @override
+  String get omnioVoiceMetricNo => 'No';
 }

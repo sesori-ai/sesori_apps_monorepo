@@ -21,13 +21,7 @@ List<OmnioPrimerMessage> buildOmnioPrimer({required List<MessageWithParts> messa
       MessageError() => null,
     };
     if (role == null) continue;
-    final text = message.parts
-        .whereType<MessagePartText>()
-        .map((part) => part.text.trim())
-        .where((text) {
-          return text.isNotEmpty;
-        })
-        .join("\n\n");
+    final text = omnioMessageText(message: message);
     if (text.isEmpty) continue;
     primer.add(
       OmnioPrimerMessage(
@@ -41,3 +35,10 @@ List<OmnioPrimerMessage> buildOmnioPrimer({required List<MessageWithParts> messa
   final end = lastReply + 1;
   return primer.sublist(end > omnioPrimerMaxMessages ? end - omnioPrimerMaxMessages : 0, end);
 }
+
+/// [message]'s text parts, trimmed and joined; empty for a tool-only turn.
+String omnioMessageText({required MessageWithParts message}) => message.parts
+    .whereType<MessagePartText>()
+    .map((part) => part.text.trim())
+    .where((text) => text.isNotEmpty)
+    .join("\n\n");

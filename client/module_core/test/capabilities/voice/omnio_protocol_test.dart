@@ -119,5 +119,31 @@ void main() {
     test("stop", () {
       expect(const OmnioClientMessage.stop().toJson(), {"type": "stop"});
     });
+
+    test("state and a system event", () {
+      expect(const OmnioClientMessage.state(name: "conversation_summary", content: "We shipped.").toJson(), {
+        "type": "state",
+        "name": "conversation_summary",
+        "content": "We shipped.",
+      });
+      expect(
+        const OmnioClientMessage.event(source: OmnioEventSource.system, content: "Orchestrator replied: done").toJson(),
+        {"type": "event", "source": "system", "content": "Orchestrator replied: done"},
+      );
+    });
+  });
+
+  group("tools", () {
+    test("known tool names, and anything else as unknown", () {
+      expect(OmnioToolName.parse(name: "get_conversation_summary"), OmnioToolName.getConversationSummary);
+      expect(OmnioToolName.parse(name: "ask_orchestrator"), OmnioToolName.askOrchestrator);
+      expect(OmnioToolName.parse(name: "book_flight"), OmnioToolName.unknown);
+    });
+
+    test("ask_orchestrator arguments", () {
+      expect(OmnioAskOrchestratorArguments.parse(text: '{"message":"Run the tests"}').message, "Run the tests");
+      expect(() => OmnioAskOrchestratorArguments.parse(text: "{}"), throwsFormatException);
+      expect(() => OmnioAskOrchestratorArguments.parse(text: "not json"), throwsFormatException);
+    });
   });
 }

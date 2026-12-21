@@ -123,6 +123,11 @@ class const _Ended({
     };
     String timing(Duration? duration) =>
         duration == null ? loc.omnioVoiceMetricNotReached : loc.omnioVoiceMetricMs(duration.inMilliseconds);
+    String yesNo(bool? value) => switch (value) {
+      null => loc.omnioVoiceMetricNotReached,
+      true => loc.omnioVoiceMetricYes,
+      false => loc.omnioVoiceMetricNo,
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,16 +140,30 @@ class const _Ended({
         ),
         PregoGroupedRows(
           children: [
-            for (final (label, duration) in [
-              (loc.omnioVoiceMetricPrimer, metrics.primerFetch),
-              (loc.omnioVoiceMetricCreated, metrics.interactionCreated),
-              (loc.omnioVoiceMetricReady, metrics.ready),
+            for (final (label, value) in [
+              (loc.omnioVoiceMetricPrimer, timing(metrics.primerFetch)),
+              (loc.omnioVoiceMetricCreated, timing(metrics.interactionCreated)),
+              (loc.omnioVoiceMetricReady, timing(metrics.ready)),
+              (loc.omnioVoiceMetricFirstOutput, timing(metrics.firstAgentOutput)),
+              (loc.omnioVoiceMetricFirstAudio, timing(metrics.firstAudio)),
+              (loc.omnioVoiceMetricSummaryWritten, timing(metrics.summaryGeneration)),
+              (loc.omnioVoiceMetricSummaryInContext, timing(metrics.summaryInContext)),
+              (loc.omnioVoiceMetricSummaryRejected, yesNo(metrics.summaryRejected)),
+              (loc.omnioVoiceMetricSpokeBeforeSummary, yesNo(metrics.firstSentenceBeforeSummary)),
+              (
+                loc.omnioVoiceMetricSummaryToolCalls,
+                metrics.summaryToolTimeouts == 0
+                    ? "${metrics.summaryToolCalls}"
+                    : loc.omnioVoiceMetricSummaryToolCount(metrics.summaryToolCalls, metrics.summaryToolTimeouts),
+              ),
+              (loc.omnioVoiceMetricAskCalls, "${metrics.askOrchestratorCalls}"),
+              (loc.omnioVoiceMetricInterruptions, "${metrics.interruptions}"),
             ])
               PregoGroupedRow(
                 iconDot: null,
                 title: Text(label),
                 trailing: Text(
-                  timing(duration),
+                  value,
                   style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textTertiary),
                 ),
               ),

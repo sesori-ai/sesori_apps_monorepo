@@ -2109,4 +2109,294 @@ String toString() {
 
 
 
+/// @nodoc
+@JsonSerializable(createFactory: false)
+
+class OmnioClientState implements OmnioClientMessage {
+  const OmnioClientState({required this.name, required this.content,  String? $type}): $type = $type ?? 'state';
+  
+
+ final  String name;
+ final  String content;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of OmnioClientMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OmnioClientStateCopyWith<OmnioClientState> get copyWith => _$OmnioClientStateCopyWithImpl<OmnioClientState>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$OmnioClientStateToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OmnioClientState&&(identical(other.name, name) || other.name == name)&&(identical(other.content, content) || other.content == content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,content);
+}
+
+@override
+String toString() {
+    return 'OmnioClientMessage.state(name: $name, content: $content)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OmnioClientStateCopyWith<$Res> implements $OmnioClientMessageCopyWith<$Res> {
+  factory $OmnioClientStateCopyWith(OmnioClientState value, $Res Function(OmnioClientState) _then) = _$OmnioClientStateCopyWithImpl;
+@useResult
+$Res call({
+ String name, String content
+});
+
+
+
+
+}
+/// @nodoc
+class _$OmnioClientStateCopyWithImpl<$Res>
+    implements $OmnioClientStateCopyWith<$Res> {
+  _$OmnioClientStateCopyWithImpl(this._self, this._then);
+
+  final OmnioClientState _self;
+  final $Res Function(OmnioClientState) _then;
+
+/// Create a copy of OmnioClientMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? content = null,}) {
+  return _then(OmnioClientState(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createFactory: false)
+
+class OmnioClientEvent implements OmnioClientMessage {
+  const OmnioClientEvent({required this.source, required this.content,  String? $type}): $type = $type ?? 'event';
+  
+
+ final  OmnioEventSource source;
+ final  String content;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of OmnioClientMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OmnioClientEventCopyWith<OmnioClientEvent> get copyWith => _$OmnioClientEventCopyWithImpl<OmnioClientEvent>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$OmnioClientEventToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OmnioClientEvent&&(identical(other.source, source) || other.source == source)&&(identical(other.content, content) || other.content == content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,source,content);
+}
+
+@override
+String toString() {
+    return 'OmnioClientMessage.event(source: $source, content: $content)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OmnioClientEventCopyWith<$Res> implements $OmnioClientMessageCopyWith<$Res> {
+  factory $OmnioClientEventCopyWith(OmnioClientEvent value, $Res Function(OmnioClientEvent) _then) = _$OmnioClientEventCopyWithImpl;
+@useResult
+$Res call({
+ OmnioEventSource source, String content
+});
+
+
+
+
+}
+/// @nodoc
+class _$OmnioClientEventCopyWithImpl<$Res>
+    implements $OmnioClientEventCopyWith<$Res> {
+  _$OmnioClientEventCopyWithImpl(this._self, this._then);
+
+  final OmnioClientEvent _self;
+  final $Res Function(OmnioClientEvent) _then;
+
+/// Create a copy of OmnioClientMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? source = null,Object? content = null,}) {
+  return _then(OmnioClientEvent(
+source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as OmnioEventSource,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$OmnioAskOrchestratorArguments {
+
+ String get message;
+/// Create a copy of OmnioAskOrchestratorArguments
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OmnioAskOrchestratorArgumentsCopyWith<OmnioAskOrchestratorArguments> get copyWith => _$OmnioAskOrchestratorArgumentsCopyWithImpl<OmnioAskOrchestratorArguments>(this as OmnioAskOrchestratorArguments, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as OmnioAskOrchestratorArguments;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OmnioAskOrchestratorArguments&&(identical(other.message, _this.message) || other.message == _this.message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as OmnioAskOrchestratorArguments;
+  return Object.hash(runtimeType,_this.message);
+}
+
+@override
+String toString() {
+  final _this = this as OmnioAskOrchestratorArguments;
+  return 'OmnioAskOrchestratorArguments(message: ${_this.message})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OmnioAskOrchestratorArgumentsCopyWith<$Res>  {
+  factory $OmnioAskOrchestratorArgumentsCopyWith(OmnioAskOrchestratorArguments value, $Res Function(OmnioAskOrchestratorArguments) _then) = _$OmnioAskOrchestratorArgumentsCopyWithImpl;
+@useResult
+$Res call({
+ String message
+});
+
+
+
+
+}
+/// @nodoc
+class _$OmnioAskOrchestratorArgumentsCopyWithImpl<$Res>
+    implements $OmnioAskOrchestratorArgumentsCopyWith<$Res> {
+  _$OmnioAskOrchestratorArgumentsCopyWithImpl(this._self, this._then);
+
+  final OmnioAskOrchestratorArguments _self;
+  final $Res Function(OmnioAskOrchestratorArguments) _then;
+
+/// Create a copy of OmnioAskOrchestratorArguments
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? message = null,}) {
+  return _then(OmnioAskOrchestratorArguments(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _OmnioAskOrchestratorArguments implements OmnioAskOrchestratorArguments {
+  const _OmnioAskOrchestratorArguments({required this.message});
+  factory _OmnioAskOrchestratorArguments.fromJson(Map<String, dynamic> json) => _$OmnioAskOrchestratorArgumentsFromJson(json);
+
+@override final  String message;
+
+/// Create a copy of OmnioAskOrchestratorArguments
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$OmnioAskOrchestratorArgumentsCopyWith<_OmnioAskOrchestratorArguments> get copyWith => __$OmnioAskOrchestratorArgumentsCopyWithImpl<_OmnioAskOrchestratorArguments>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OmnioAskOrchestratorArguments&&(identical(other.message, message) || other.message == message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,message);
+}
+
+@override
+String toString() {
+    return 'OmnioAskOrchestratorArguments(message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$OmnioAskOrchestratorArgumentsCopyWith<$Res> implements $OmnioAskOrchestratorArgumentsCopyWith<$Res> {
+  factory _$OmnioAskOrchestratorArgumentsCopyWith(_OmnioAskOrchestratorArguments value, $Res Function(_OmnioAskOrchestratorArguments) _then) = __$OmnioAskOrchestratorArgumentsCopyWithImpl;
+@override @useResult
+$Res call({
+ String message
+});
+
+
+
+
+}
+/// @nodoc
+class __$OmnioAskOrchestratorArgumentsCopyWithImpl<$Res>
+    implements _$OmnioAskOrchestratorArgumentsCopyWith<$Res> {
+  __$OmnioAskOrchestratorArgumentsCopyWithImpl(this._self, this._then);
+
+  final _OmnioAskOrchestratorArguments _self;
+  final $Res Function(_OmnioAskOrchestratorArguments) _then;
+
+/// Create a copy of OmnioAskOrchestratorArguments
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? message = null,}) {
+  return _then(_OmnioAskOrchestratorArguments(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
 // dart format on
