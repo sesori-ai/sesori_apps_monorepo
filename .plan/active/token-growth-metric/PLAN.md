@@ -328,6 +328,12 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   - **Stamp-support test** (`tool/release/`). Fixture trees for all present, none present and each partial case give
     stamp, legacy build and failure. A legacy-tag case runs the check against `git archive` of
     `v2.0.0-internal.1472` and expects a legacy build.
+  - **Checker location.** `_reusable-bridge-build.yml`'s "Checkout CI actions at workflow revision" step sparse-checks
+    out only `.github/actions` under `.ci-workflow`, so add `tool/release` to its `sparse-checkout`. The four
+    `.ci-workflow` checkouts in `desktop-qualification.yml` are full, so they need no change. Their macOS jobs run
+    `stage_desktop_bundle.dart` from `.ci-workflow` and their Linux jobs run it from the product checkout, so the
+    desktop flag check reads the staging tool the job actually runs. Verification confirms that each job runs the
+    checker from the workflow revision against the selected product source.
 
   No plugin emits yet, so the step is inert.
 - **Step 7.** Capture one live payload per harness in a sandbox, then add one normalizer per harness, tested against

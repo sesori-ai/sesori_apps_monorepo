@@ -9,7 +9,7 @@ No secrets, raw identifiers or production values here. Aggregate evidence only.
 | 3 Accept and export `harness_turn_usage` | auth | Not started | | |
 | 4 Token columns, daily sums and view | analytics platform | Waits for decision 1 | | |
 | 5 Privacy notice | auth | Waits for decision 3 | | |
-| 6 Bridge turn-usage event, repository, service and sender | monorepo | Not started | | |
+| 6 Bridge turn-usage event, repository, service and sender | monorepo | Not started; reviewer note: add `tool/release` to `_reusable-bridge-build.yml`'s `.ci-workflow` sparse checkout, and verify the checker runs from the workflow revision against the product source | | |
 | 7 Claude Code, Codex and OpenCode v2 report usage | monorepo | Not started | | |
 | 8 Tokens on /internal/ and the traction sync | website | Waits for decision 2 | | |
 | 9 Reconcile docs | monorepo | Not started | | n/a |
