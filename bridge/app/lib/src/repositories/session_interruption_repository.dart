@@ -71,6 +71,10 @@ class const SessionInterruptionRepository({required final SessionInterruptionDao
   Future<bool> acknowledge({required String sessionId}) async =>
       await _dao.acknowledgeInterruption(sessionId: sessionId) > 0;
 
+  /// Drops the session's interruption, once something continued its turn.
+  /// Returns whether it had one.
+  Future<bool> clear({required String sessionId}) async => await _dao.deleteInterruption(sessionId: sessionId) > 0;
+
   /// Moves the session's interruption onto the message that replaced its
   /// anchor in a re-import. Returns whether the anchor moved.
   Future<bool> reanchor({required String sessionId, required Map<String, String> replacementIds}) async {

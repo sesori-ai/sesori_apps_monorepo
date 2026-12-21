@@ -1277,6 +1277,7 @@ class Orchestrator({
         agents: _sesoriAgents,
         work: workListRepository,
         notices: sessionNoticeService,
+        mutations: sessionMutationDispatcher,
       ),
     );
     final outsideSessionService = OutsideSessionService(

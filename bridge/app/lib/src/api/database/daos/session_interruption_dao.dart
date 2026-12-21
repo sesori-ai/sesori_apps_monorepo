@@ -61,6 +61,10 @@ class SessionInterruptionDao({required AppDatabase database})
             ..where((row) => row.sessionId.equals(sessionId) & row.acknowledged.equals(false)))
           .write(const SessionInterruptionsTableCompanion(acknowledged: Value(true)));
 
+  /// Deletes the session's interruption; returns how many rows went.
+  Future<int> deleteInterruption({required String sessionId}) =>
+      (delete(sessionInterruptionsTable)..where((row) => row.sessionId.equals(sessionId))).go();
+
   /// Moves the session's interruption from [fromMessageId] to [toMessageId];
   /// returns how many rows changed.
   Future<int> updateInterruptionAnchor({

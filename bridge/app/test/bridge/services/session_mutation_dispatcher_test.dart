@@ -435,6 +435,30 @@ void main() {
       await subscription.cancel();
       await acknowledging.dispose();
     });
+
+    test("clearing an interruption drops it and announces it once", () async {
+      await insertSession();
+      final interruptions = SessionInterruptionRepository(dao: SessionInterruptionDao(database: db));
+      await interruptions.markRunning(sessionId: "s1", at: DateTime.utc(2026));
+      final leftover = (await interruptions.readLeftovers(pluginId: "codex", startedBefore: DateTime.utc(2027))).single;
+      await interruptions.convertLeftover(leftover: leftover, afterMessageId: "m1");
+      final clearing = SessionMutationDispatcher(
+        interruptions: interruptions,
+        sessionRepository: repository,
+        sessionOperationDispatcher: operationDispatcher,
+      );
+      final mutations = <LocalSessionMutation>[];
+      final subscription = clearing.mutations.listen(mutations.add);
+
+      await clearing.clearInterruption(sessionId: "s1");
+      await clearing.clearInterruption(sessionId: "s1");
+      await pumpEventQueue();
+
+      expect(mutations.single, isA<SessionInterruptionUpdated>().having((m) => m.session.id, "id", "s1"));
+      expect(await interruptions.readMany(sessionIds: {"s1"}), isEmpty);
+      await subscription.cancel();
+      await clearing.dispose();
+    });
   });
 }
 
