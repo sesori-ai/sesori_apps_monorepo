@@ -173,13 +173,7 @@ class OmnioVoiceCubit({
       return;
     } on OmnioConnectException catch (error, stackTrace) {
       if (attempt.isCancelled) return;
-      // The exception's text holds the failed step, the offer's status and
-      // the ICE diagnostics; the cause is the platform's error, never Soniox's body.
-      loge(
-        "Omnio voice: connecting to interaction ${interaction.interactionId} failed: $error",
-        error.cause,
-        stackTrace,
-      );
+      loge("Omnio voice: connecting to interaction ${interaction.interactionId} failed", error, stackTrace);
       _finish(endReason: OmnioVoiceConnectFailed(failure: error.failure));
       return;
     }

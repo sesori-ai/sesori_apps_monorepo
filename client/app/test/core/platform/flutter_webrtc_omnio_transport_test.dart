@@ -1,15 +1,18 @@
 import "dart:async";
+import "dart:io";
 
 import "package:fake_async/fake_async.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:flutter_webrtc/flutter_webrtc.dart";
 import "package:http/http.dart" as http;
+import "package:http/io_client.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/capabilities/voice/recorder_prewarm_client.dart";
 import "package:sesori_mobile/core/platform/flutter_webrtc_omnio_transport.dart";
 import "package:sesori_mobile/core/platform/web_rtc_client.dart";
-import "package:sesori_shared/sesori_shared.dart" show OmnioIceServer;
+import "package:sesori_shared/sesori_shared.dart" show OmnioIceServer, OmnioInteractionResponse, VoiceSummaryResponse;
 
 class _MockWebRtcClient() extends Mock implements WebRtcClient;
 
@@ -26,6 +29,26 @@ class _MockTrack() extends Mock implements MediaStreamTrack;
 class _MockChannel() extends Mock implements RTCDataChannel;
 
 class _MockSender() extends Mock implements RTCRtpSender;
+
+class _MockOmnioRepository() extends Mock implements OmnioRepository;
+
+class _MockVoiceSummaryRepository() extends Mock implements VoiceSummaryRepository;
+
+class _MockOrchestratorService() extends Mock implements OmnioOrchestratorService;
+
+class _MockLifecycleSource() extends Mock implements LifecycleSource;
+
+class _RecordingSink() implements LogSink {
+  final List<LogRecord> records = [];
+
+  @override
+  void write({required LogRecord record}) => records.add(record);
+
+  @override
+  Future<void> flush() async {}
+
+  String get formatted => records.map((record) => record.formatted).join("\n");
+}
 
 /// Provider text a failure must never carry.
 const _marker = "MARKER-provider-text";
@@ -316,5 +339,91 @@ void main() {
         body: any(named: "body"),
       ),
     );
+  });
+
+  group("a failed connect's log", () {
+    late _RecordingSink sink;
+
+    setUp(() {
+      sink = _RecordingSink();
+      setLogSink(sink: sink);
+      addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+    });
+
+    /// Runs the voice cubit on [transport], which is where a failure is logged.
+    Future<void> runCubit({required String webrtcUrl, required String tempApiKey}) async {
+      final repository = _MockOmnioRepository();
+      final summaries = _MockVoiceSummaryRepository();
+      final lifecycle = _MockLifecycleSource();
+      final interaction = OmnioInteractionResponse(
+        interactionId: "i-1",
+        webrtcUrl: webrtcUrl,
+        iceServers: const [],
+        tempApiKey: tempApiKey,
+        expiresAt: DateTime.utc(2026, 12, 21),
+      );
+      final cancel = OmnioConnectCancel();
+      registerFallbackValue(interaction);
+      registerFallbackValue(cancel);
+      when(() => lifecycle.lifecycleStateStream).thenAnswer((_) => BehaviorSubject.seeded(LifecycleState.resumed));
+      when(
+        () => summaries.summarize(sessionId: any(named: "sessionId")),
+      ).thenAnswer((_) async => const VoiceSummaryResponse.unavailable());
+      when(() => repository.readPrimer(sessionId: any(named: "sessionId"))).thenAnswer((_) async => const []);
+      when(
+        () => repository.createInteraction(primer: any(named: "primer")),
+      ).thenAnswer((_) async => interaction);
+      when(
+        () => repository.connect(
+          interaction: any(named: "interaction"),
+          cancel: any(named: "cancel"),
+        ),
+      ).thenAnswer((_) async {
+        await transport.connect(
+          webrtcUrl: webrtcUrl,
+          iceServers: const [],
+          tempApiKey: tempApiKey,
+          cancel: cancel,
+        );
+        throw StateError("The connect was meant to fail");
+      });
+      final cubit = OmnioVoiceCubit(
+        repository: repository,
+        summaryRepository: summaries,
+        orchestratorService: _MockOrchestratorService(),
+        lifecycleSource: lifecycle,
+        sessionId: "orchestrator",
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      expect(cubit.state, isA<OmnioVoiceEnded>());
+    }
+
+    test("leaves out the temporary key an invalid header error quotes", () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final client = IOClient();
+      addTearDown(client.close);
+      transport = FlutterWebRtcOmnioTransport(webRtc: webRtc, audioSession: audioSession, httpClient: client);
+
+      await runCubit(webrtcUrl: "http://127.0.0.1:${server.port}/offer", tempApiKey: "MARKER-key\n");
+
+      expect(sink.formatted, isNot(contains("MARKER-key")));
+      expect(
+        sink.formatted,
+        contains("offerSend failed (FormatException), ICE gathering complete, 2 relay candidates"),
+      );
+    });
+
+    test("leaves out the SDP a WebRTC error echoes", () async {
+      when(
+        () => peer.setRemoteDescription(any()),
+      ).thenThrow("Unable to RTCPeerConnection::setRemoteDescription: a=candidate:MARKER-sdp");
+
+      await runCubit(webrtcUrl: _url, tempApiKey: "temp-key");
+
+      expect(sink.formatted, isNot(contains("MARKER-sdp")));
+      expect(sink.formatted, contains("answer failed (String), ICE gathering complete, 2 relay candidates"));
+    });
   });
 }

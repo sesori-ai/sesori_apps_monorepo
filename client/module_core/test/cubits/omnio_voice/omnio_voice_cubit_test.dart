@@ -590,6 +590,38 @@ void main() {
       expect(sink.text, contains("2 relay candidates"));
     });
 
+    test("keep a failed connect's cause out, and send no failure report", () async {
+      connectFailure = const OmnioConnectException(
+        failure: OmnioConnectFailure(
+          fault: OmnioConnectStepFault(step: OmnioConnectStep.offerSend),
+          iceGathering: OmnioIceGathering.complete,
+          relayCandidates: 2,
+        ),
+        cause: FormatException("Bearer MARKER-key, a=candidate:MARKER-sdp"),
+      );
+      final cubit = build();
+
+      await cubit.start();
+
+      final formatted = sink.records.map((record) => record.formatted).join("\n");
+      expect(formatted, isNot(contains("MARKER-key")));
+      expect(formatted, isNot(contains("MARKER-sdp")));
+      expect(
+        formatted,
+        contains("offerSend failed (FormatException), ICE gathering complete, 2 relay candidates"),
+      );
+      verifyNever(
+        () => failureReporter.recordFailure(
+          error: any(named: "error"),
+          stackTrace: any(named: "stackTrace"),
+          uniqueIdentifier: any(named: "uniqueIdentifier"),
+          fatal: any(named: "fatal"),
+          reason: any(named: "reason"),
+          information: any(named: "information"),
+        ),
+      );
+    });
+
     test("and failure reports keep a malformed message's text out", () async {
       await startLive();
 

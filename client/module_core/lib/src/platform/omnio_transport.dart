@@ -117,13 +117,14 @@ final class const OmnioConnectFailure({
 });
 
 /// The connect attempt failed with [failure]. [cause] is the error that
-/// stopped it, absent for a refused offer, whose body stays out of logs.
+/// stopped it, absent for a refused offer. Never log [cause] itself: its text
+/// can quote the temporary key or the SDP, so [toString] names only its type.
 class const OmnioConnectException({required final OmnioConnectFailure failure, required final Object? cause})
     implements Exception {
   @override
   String toString() {
     final fault = switch (failure.fault) {
-      OmnioConnectStepFault(:final step) => "${step.name} failed",
+      OmnioConnectStepFault(:final step) => "${step.name} failed (${cause.runtimeType})",
       OmnioOfferRefused(:final statusCode) => "offer refused with HTTP $statusCode",
     };
     return "OmnioConnectException($fault, ICE gathering ${failure.iceGathering.name}, "
