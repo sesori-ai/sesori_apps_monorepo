@@ -61,13 +61,16 @@ void main(List<String> args) async {
     // from dropping everyone else's credit.
     final firstContributionUrls = await _resolveFirstContributions(api: api, from: fromTag, entries: entries);
 
-    final notes = _render(
-      repo: options.repo,
-      from: fromTag,
-      to: options.to,
+    final compareUrl = _compareUrl(repo: options.repo, from: fromTag, to: options.to);
+    final fullNotes = _render(
+      compareUrl: compareUrl,
       entries: entries,
       firstContributionUrls: firstContributionUrls,
     );
+    final notes = fitReleaseNotes(notes: fullNotes, compareUrl: compareUrl, maxLength: releaseNotesMaxLength);
+    if (notes.length < fullNotes.length) {
+      stderr.writeln('Release notes cut from ${fullNotes.length} to ${notes.length} characters to fit GitHub.');
+    }
 
     if (options.output != null) {
       await File(options.output!).writeAsString(notes);
@@ -498,10 +501,11 @@ String _displayTitle({required _PrEntry entry}) {
   return '$title (#${entry.number})$sharedMarker';
 }
 
+String _compareUrl({required String repo, required String from, required String to}) =>
+    'https://github.com/$repo/compare/$from...$to';
+
 String _render({
-  required String repo,
-  required String from,
-  required String to,
+  required String compareUrl,
   required List<_PrEntry> entries,
   required Map<String, String> firstContributionUrls,
 }) {
@@ -551,6 +555,43 @@ String _render({
     }
   }
 
-  buffer.write('\n**Full Changelog**: https://github.com/$repo/compare/$from...$to\n');
+  buffer.write('\n**Full Changelog**: $compareUrl\n');
   return buffer.toString();
+}
+
+// GitHub rejects a release body over 125,000 characters ("body is too long
+// (maximum is 125000 characters)", HTTP 422), which failed the internal
+// pre-release once a long range piled up. The margin keeps the cut safely under.
+const int releaseNotesMaxLength = 120000;
+
+// Entry lines: "- " in the App/Bridge sections, "* " in the full PR list and
+// New Contributors.
+const List<String> _entryLinePrefixes = ['- ', '* '];
+
+String releaseNotesOmissionLine({required int omitted, required String compareUrl}) =>
+    '\n**$omitted more entries were left out to fit GitHub\'s release size limit.** Full list: $compareUrl\n';
+
+// Returns [notes] unchanged when they fit in [maxLength], otherwise keeps whole
+// lines from the top and ends with [releaseNotesOmissionLine]. Dart String
+// length counts UTF-16 code units, never fewer than the characters GitHub
+// counts, so measuring it keeps the result under GitHub's limit.
+String fitReleaseNotes({required String notes, required String compareUrl, required int maxLength}) {
+  if (notes.length <= maxLength) {
+    return notes;
+  }
+  final lines = notes.split('\n');
+  // The final count is at most lines.length, so this reserves enough room.
+  final reserved = releaseNotesOmissionLine(omitted: lines.length, compareUrl: compareUrl).length;
+  final kept = StringBuffer();
+  var keptLines = 0;
+  // Stops before the last line: all lines together are longer than maxLength.
+  while (kept.length + lines[keptLines].length + 1 + reserved <= maxLength) {
+    kept.writeln(lines[keptLines]);
+    keptLines++;
+  }
+  final omitted = lines
+      .skip(keptLines)
+      .where((line) => _entryLinePrefixes.any((prefix) => line.startsWith(prefix)))
+      .length;
+  return '$kept${releaseNotesOmissionLine(omitted: omitted, compareUrl: compareUrl)}';
 }

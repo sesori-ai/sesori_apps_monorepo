@@ -149,6 +149,10 @@ jobs:
         if: matrix.task == 'shared'
         run: tool/dart_format.sh --check shared tool
 
+      - name: Test release notes generator
+        if: matrix.task == 'shared'
+        run: dart tool/generate_release_notes_test.dart
+
   codegen-freshness:
     needs: toolchain
     runs-on: ubuntu-latest
