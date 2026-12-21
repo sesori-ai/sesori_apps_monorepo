@@ -1577,8 +1577,8 @@ void main() {
         await creating;
       });
 
-      /// Sends the notice while selection is held, and returns its reach.
-      Future<Future<PluginSesoriPromptReach>?> sendHeldNotice({required Completer<void> gate}) async {
+      /// Sends the notice while selection is held.
+      Future<void> sendHeldNotice({required Completer<void> gate}) async {
         gated.selectionGate = gate;
         await gated.sendPrompt(
           accountId: null,
@@ -1591,23 +1591,30 @@ void main() {
           agent: null,
           model: null,
         );
-        return gated.sesoriPromptReachesAgent(sessionId: "s1", promptId: "notice-1");
       }
+
+      Future<PluginSesoriPromptReach>? noticeReach() =>
+          gated.sesoriPromptReachesAgent(sessionId: "s1", promptId: "notice-1");
 
       test("failed when the turn fails before its session/prompt", () async {
         final gate = Completer<void>();
-        final reach = await sendHeldNotice(gate: gate);
+        await sendHeldNotice(gate: gate);
+        final reach = noticeReach();
+        expect(reach, isNotNull);
         gated.selectionFailure = StateError("selection failed");
         gate.complete();
 
         expect(await reach, PluginSesoriPromptReach.failed);
+        await pump();
         expect(frames("session/prompt"), isEmpty);
         expect(gatedEvents.whereType<BridgeSseSessionError>(), hasLength(1));
       });
 
       test("dropped when a stop cancels it before its session/prompt", () async {
         final gate = Completer<void>();
-        final reach = await sendHeldNotice(gate: gate);
+        await sendHeldNotice(gate: gate);
+        final reach = noticeReach();
+        expect(reach, isNotNull);
         for (var i = 0; i < 5; i++) {
           await pump();
         }
@@ -1625,7 +1632,9 @@ void main() {
 
       test("read once its session/prompt went out", () async {
         final gate = Completer<void>();
-        final reach = await sendHeldNotice(gate: gate);
+        await sendHeldNotice(gate: gate);
+        final reach = noticeReach();
+        expect(reach, isNotNull);
         var settled = false;
         unawaited(reach?.then((_) => settled = true));
         for (var i = 0; i < 5; i++) {
