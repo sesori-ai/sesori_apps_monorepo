@@ -284,7 +284,7 @@ class OmnioVoiceCubit({
       _summaryToolTimeouts++;
       result = _summaryNotReady;
     }
-    if (attempt != _attempt) return;
+    if (attempt != _attempt || _stopTimer != null) return;
     _session?.send(
       message: OmnioClientMessage.toolResult(callId: callId, result: result),
     );

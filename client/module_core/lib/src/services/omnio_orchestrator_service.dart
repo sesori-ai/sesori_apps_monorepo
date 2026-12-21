@@ -32,13 +32,14 @@ class OmnioOrchestratorService({
   Future<String?> ask({required String sessionId, required String message}) async {
     final promptId = generatePromptId();
     // Listening before the send, so a quick turn's idle is not missed.
-    final settled = StreamController<void>();
+    // Each event says whether it is this prompt settling.
+    final settled = StreamController<bool>();
     final subscription = _connectionService.sessionEvents(sessionId).listen((event) {
       switch (event) {
         case SesoriSessionStatus(status: SessionStatusIdle()):
-          settled.add(null);
+          settled.add(false);
         case SesoriSessionPromptSettled(:final promptID) when promptID == promptId:
-          settled.add(null);
+          settled.add(true);
         default:
           break;
       }
@@ -58,8 +59,8 @@ class OmnioOrchestratorService({
       );
       if (sent case ErrorResponse(:final error)) throw error;
 
-      await for (final _ in settled.stream.timeout(_replyTimeout)) {
-        switch (await _readReply(sessionId: sessionId, promptId: promptId)) {
+      await for (final promptSettled in settled.stream.timeout(_replyTimeout)) {
+        switch (await _readReply(sessionId: sessionId, promptId: promptId, promptSettled: promptSettled)) {
           case _ReplyPending():
             continue;
           case _ReplySettled(:final text):
@@ -78,7 +79,15 @@ class OmnioOrchestratorService({
     }
   }
 
-  Future<_Reply> _readReply({required String sessionId, required String promptId}) async {
+  /// The reply once the turn for [promptId] has finished. An idle can come
+  /// from an earlier turn, so a turn counts as finished only when its last
+  /// Orchestrator message is complete or it failed; [promptSettled] ends a
+  /// prompt that never showed in the chat.
+  Future<_Reply> _readReply({
+    required String sessionId,
+    required String promptId,
+    required bool promptSettled,
+  }) async {
     final response = await _sessionRepository.getMessages(
       sessionId: sessionId,
       limit: _replyLookup,
@@ -89,6 +98,9 @@ class OmnioOrchestratorService({
     switch (response) {
       case SuccessResponse(:final data):
         messages = data.messages;
+      case ErrorResponse(error: NonSuccessCodeError(:final errorCode)):
+        logw("Omnio voice: reading the Orchestrator chat failed with HTTP $errorCode");
+        return const _ReplyPending();
       case ErrorResponse(:final error):
         logw("Omnio voice: reading the Orchestrator chat failed", error);
         return const _ReplyPending();
@@ -99,19 +111,28 @@ class OmnioOrchestratorService({
         MessageAssistant() || MessageError() => false,
       },
     );
-    if (asked < 0) return const _ReplyPending();
+    if (asked < 0) return promptSettled ? const _ReplySettled(text: null) : const _ReplyPending();
     String? reply;
-    // The turn ends at the next user message.
+    var finished = promptSettled;
+    // The turn ends at the next user message. Only the agent's own messages
+    // count: Sesori's and the harness's automation are not its reply.
     for (final message in messages.skip(asked + 1).takeWhile((message) => message.info is! MessageUser)) {
       switch (message.info) {
-        case MessageAssistant():
+        case MessageAssistant(sender: MessageSender.agent, :final time):
+          finished = time?.completed != null;
           final text = omnioMessageText(message: message);
           if (text.isNotEmpty) reply = text;
-        case MessageUser() || MessageError():
+        case MessageAssistant(sender: MessageSender.system || MessageSender.sesori):
+          break;
+        case MessageAssistant(sender: MessageSender.unknown):
+          logw("Omnio voice: skipped a chat message from an unknown sender");
+        case MessageError():
+          finished = true;
+        case MessageUser():
           break;
       }
     }
-    return _ReplySettled(text: reply);
+    return finished ? _ReplySettled(text: reply) : const _ReplyPending();
   }
 }
 

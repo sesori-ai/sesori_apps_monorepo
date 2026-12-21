@@ -42,6 +42,11 @@
   and relays the last Orchestrator text before the next user message as a system event (capped at 3,800 bytes). A turn
   without text relays nothing; a refused send relays "could not be sent". A reply after the session ended is dropped.
 - Logs carry only types, codes and HTTP statuses: summary, prompt and reply text never reach them.
+- A turn counts as finished only when its last Orchestrator (agent-sent) message is complete or it failed, so an
+  earlier turn's idle never relays a half-written or missing reply; Sesori's and the harness's automation messages are
+  never relayed. Left for the per-conversation tool service (see PLAN later phases): an `ask_orchestrator` still
+  waiting when the voice session ends keeps listening until its turn settles or 10 minutes pass; only its relay is
+  dropped.
 
 ## Verification results
 
