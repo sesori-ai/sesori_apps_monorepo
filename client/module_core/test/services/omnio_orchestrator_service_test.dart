@@ -339,4 +339,69 @@ void main() {
       ),
     );
   });
+
+  test("two asks sharing one busy-to-idle interval each get their own reply", () async {
+    final prompts = <String>[];
+    when(
+      () => sessions.sendMessage(
+        sessionId: "orchestrator",
+        promptId: any(named: "promptId"),
+        text: any(named: "text"),
+        attachments: any(named: "attachments"),
+        agent: any(named: "agent"),
+        model: any(named: "model"),
+        variant: any(named: "variant"),
+        fastMode: any(named: "fastMode"),
+        command: any(named: "command"),
+        commandSource: any(named: "commandSource"),
+      ),
+    ).thenAnswer((invocation) async {
+      prompts.add(invocation.namedArguments[#promptId] as String);
+      return ApiResponse<void>.success(null);
+    });
+    SesoriSessionEvent echo(MessageWithParts message) => SesoriMessageUpdated(info: message.info);
+
+    final first = service.ask(sessionId: "orchestrator", message: "First", cancel: OmnioConnectCancel());
+    await pumpEventQueue();
+    events.add(_busy);
+    // Claude reports busy once while turns are pending, so the second ask sees none.
+    final second = service.ask(sessionId: "orchestrator", message: "Second", cancel: OmnioConnectCancel());
+    await pumpEventQueue();
+    final firstUser = _user("u-1", promptId: prompts[0], text: "First");
+    final secondUser = _user("u-2", promptId: prompts[1], text: "Second");
+    events
+      ..add(echo(firstUser))
+      ..add(echo(secondUser));
+    transcript = [
+      firstUser,
+      _assistant("a-1", text: "First answer.", completed: false),
+      secondUser,
+      _assistant("a-2", text: "Second answer.", completed: false),
+    ];
+    events.add(_idle);
+
+    expect(await first.timeout(const Duration(seconds: 1)), "First answer.");
+    expect(await second.timeout(const Duration(seconds: 1)), "Second answer.");
+  });
+
+  test("an earlier turn's idle still waits even after this ask's echo, until the chat is idle again", () async {
+    final reply = service.ask(sessionId: "orchestrator", message: "Hi", cancel: OmnioConnectCancel());
+    await pumpEventQueue();
+    final promptId = sentPromptId;
+    if (promptId == null) fail("not sent");
+    var done = false;
+    unawaited(reply.whenComplete(() => done = true));
+
+    // An idle before the echo: maybe an earlier turn's.
+    transcript = [_user("u-1", promptId: promptId, text: "Hi")];
+    events.add(_idle);
+    await pumpEventQueue();
+    expect(done, isFalse);
+
+    events.add(SesoriMessageUpdated(info: transcript.single.info));
+    transcript = [...transcript, _assistant("a-1", text: "Hello.", completed: false)];
+    events.add(_idle);
+
+    expect(await reply.timeout(const Duration(seconds: 1)), "Hello.");
+  });
 }
