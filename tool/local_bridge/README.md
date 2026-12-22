@@ -28,6 +28,7 @@ python3 -c 'from drv import *; print(create(9943, "/private/tmp/my-test/work", "
 ```
 
 Always run `down.sh`, also after a failed `up.sh`: it stops the processes and deletes the sandbox with its keychain.
+If `up.sh` already failed while creating the sandbox, `down.sh` refuses; run `./sandbox.sh destroy <dir>` instead.
 
 | Setting | Meaning |
 |---|---|

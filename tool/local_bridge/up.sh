@@ -15,6 +15,7 @@ debug=http://127.0.0.1:$((PORT + 3))
 if lsof -nP -iTCP:"$PORT-$((PORT + 3))" -sTCP:LISTEN; then echo "ports in use, set PORT" >&2; exit 1; fi
 
 "$here/sandbox.sh" init "$D"
+: > "$D/pids" # from here on, down.sh can clean up
 "$here/sandbox.sh" check "$D"
 bin=$D/home/bin
 # Only Claude Code is on the bridge's PATH, so no other harness of this Mac starts.
@@ -28,7 +29,6 @@ echo '{"permissions":{"allow":["Bash","Agent"]}}' > "$D/home/.claude/settings.js
 # Every process started here names the sandbox in its command line; down.sh recognises them by it.
 cp "$RELAY" "$D/relay"
 
-: > "$D/pids"
 run() {
   local name=$1
   shift
