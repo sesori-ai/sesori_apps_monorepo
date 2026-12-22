@@ -39,6 +39,37 @@ If `up.sh` already failed while creating the sandbox, `down.sh` refuses; run `./
 `fake_anthropic.py` explains the prompt markers (`SAY`, `CALL`, `PLAN`) that script a turn. All logs are in
 `<dir>/log`.
 
+## The phone app
+
+A debug build of the app works with it too, on an iOS simulator you created for the test. The app signs in at the
+stand-in and talks to the bridge through the local relay, end-to-end encrypted as always. Any email and password work.
+
+After booting, an iOS 27.1 simulator's notification service can stay stuck for 10 minutes or more. Opening a session
+clears its notifications, so the app then freezes until the simulator recovers. Wait until this prints 0:
+
+```bash
+pid=$(xcrun simctl spawn <simulator-udid> launchctl list | awk '/com.apple.SpringBoard$/ { print $1 }')
+sample "$pid" 1 -file /private/tmp/springboard.txt > /dev/null; grep -c "UNSUserNotificationServer init" /private/tmp/springboard.txt
+```
+
+Start a session whose first answer the test expects, and copy the `id` it prints:
+
+```bash
+python3 -c 'from drv import *; print(create(9943, "/private/tmp/my-test/work", "SAY Ready for the phone")[1]["id"])'
+```
+
+Then, from `client/app`:
+
+```bash
+flutter test integration_test/local_bridge_sim_test.dart -d <simulator-udid> \
+  --dart-define=SESORI_TEST_MODE=true \
+  --dart-define=SESORI_AUTH_BASE_URL=http://127.0.0.1:9940 --dart-define=SESORI_RELAY_URL=ws://127.0.0.1:9941 \
+  --dart-define=SESORI_TEST_PROJECT=/private/tmp/my-test/work --dart-define=SESORI_TEST_SESSION=<id>
+```
+
+It signs in, opens the session, sends a prompt and waits for the answer. The app still contacts Google for Firebase,
+as every debug build does. Notifications, voice and settings stored on the login server don't work here.
+
 ## What keeps it apart from your own setup
 
 - `sandbox.sh` gives the bridge its own HOME and keychain under `/private/tmp`, with `env -i`. `up.sh` stops when its
@@ -53,4 +84,5 @@ If `up.sh` already failed while creating the sandbox, `down.sh` refuses; run `./
 
 - macOS only, and Claude Code is the only harness.
 - The model is a script: it shows how the bridge and Claude Code behave, not how a model answers.
-- The stand-in answers only the login server routes the bridge needs. Others get a 404, listed in `log/login.log`.
+- The stand-in answers only the login server routes that the bridge and the app's sign-in need. Others get a 404, listed
+  in `log/login.log`.
