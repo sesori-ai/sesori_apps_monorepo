@@ -887,6 +887,12 @@ final class ClaudeSessionProcessRepository({
           ),
         );
       }
+      if (message case ClaudeCommandStartedMessage(:final commandUuid)) {
+        for (final pending in process.pendingTurns) {
+          if (pending.messageId == commandUuid) pending.settleReach(reach: PluginSesoriPromptReach.read);
+        }
+        return;
+      }
       if (message case ClaudeUserMessage(parentToolUseId: null, :final uuid?)) {
         // The CLI echoes a frame once it read it (`--replay-user-messages`).
         for (final pending in process.pendingTurns) {
@@ -1058,6 +1064,7 @@ final class ClaudeSessionProcessRepository({
           ClaudeControlResponseMessage() ||
           ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
+          ClaudeCommandStartedMessage() ||
           ClaudeUnknownMessage():
         break;
     }
@@ -1167,5 +1174,6 @@ bool _startsNewTurn(ClaudeStreamMessage message) => switch (message) {
   ClaudeControlResponseMessage() ||
   ClaudeRateLimitEventMessage() ||
   ClaudeIgnoredMessage() ||
+  ClaudeCommandStartedMessage() ||
   ClaudeUnknownMessage() => false,
 };

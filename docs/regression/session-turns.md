@@ -366,6 +366,8 @@ defaults and queued client sends coherent.
   parent busy again.
 - Claude Code: a slash command sent while a background sub-agent works ends with its own result: the session goes back
   to idle, and prompts and Sesori notices sent after it settle and arrive as usual.
+- Claude Code: two Sesori notices sent almost together to an idle session, or right after a bridge restart, start one turn
+  that reads both. A third notice sent while that turn runs reaches it, and does not wait for its end.
 - A plain Claude prompt sent while its resident process is working is written
   immediately with `priority: next`. Claude absorbs it at the next tool
   boundary when possible, within the active agent turn; otherwise Claude keeps

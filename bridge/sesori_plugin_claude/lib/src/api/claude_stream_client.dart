@@ -454,6 +454,7 @@ class ClaudeStreamClient({
       case ClaudeControlCancelRequestMessage():
       case ClaudeRateLimitEventMessage():
       case ClaudeIgnoredMessage():
+      case ClaudeCommandStartedMessage():
         break;
     }
 

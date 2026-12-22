@@ -88,6 +88,16 @@ sealed class const ClaudeStreamMessage({
         };
       case "tool_progress":
         return ClaudeIgnoredMessage(sessionId: sessionId, uuid: uuid);
+      case "command_lifecycle":
+        return switch ((_stringOrNull(json["state"]), _stringOrNull(json["command_uuid"]))) {
+          ("started", final String commandUuid) => ClaudeCommandStartedMessage(
+            commandUuid: commandUuid,
+            sessionId: sessionId,
+            uuid: uuid,
+          ),
+          ("queued" || "completed" || "cancelled", _) => ClaudeIgnoredMessage(sessionId: sessionId, uuid: uuid),
+          _ => ClaudeUnknownMessage(type: type, subtype: subtype, sessionId: sessionId, uuid: uuid),
+        };
       case "rate_limit_event":
         final info = _mapOrEmpty(json["rate_limit_info"]);
         final resetsAt = _intOrNull(info["resetsAt"]);
@@ -167,6 +177,16 @@ List<String> _stringList(Object? value) => value is List
           if (entry is String) entry,
       ]
     : const <String>[];
+
+/// `command_lifecycle` in state `started`: the CLI took the stdin frame with
+/// uuid [commandUuid] out of its queue, into a running turn or a new one. The
+/// only sign of that for a synthetic frame picked up with the one that opens a
+/// turn, which the CLI never echoes.
+final class const ClaudeCommandStartedMessage({
+  required final String commandUuid,
+  required super.sessionId,
+  required super.uuid,
+}) extends ClaudeStreamMessage;
 
 /// `system`/`init` — the per-process handshake frame. Only its session id is
 /// read, to catch a CLI that started a different session than requested.
