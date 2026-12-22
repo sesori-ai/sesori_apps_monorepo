@@ -39,9 +39,10 @@ sealed class const HarnessProcessRecord._() with _$HarnessProcessRecord {
 
   /// Whether [identity] is the recorded process: same pid, same OS start
   /// marker, and a command line that still names the launched program, as its
-  /// own name (Pi replaces everything else with it) or in a script's path.
+  /// own name (Pi replaces everything else with it), in a script's path or in a
+  /// Python module's name (`hermes_cli`).
   bool matches({required ProcessIdentity identity}) =>
       identity.pid == pid &&
       identity.startMarker == startMarker &&
-      RegExp("(^|\\W)${RegExp.escape(program)}(\\W|\$)").hasMatch(identity.commandLine);
+      RegExp("(^|[^a-zA-Z0-9])${RegExp.escape(program)}([^a-zA-Z0-9]|\$)").hasMatch(identity.commandLine);
 }

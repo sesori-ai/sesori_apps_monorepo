@@ -53,6 +53,7 @@ void main() {
     required Process bridge,
     required String script,
     required int childCount,
+    String? executable,
     Set<String> sharedHelperArguments = const {},
   }) async {
     final host = BridgeHostProcessService(
@@ -65,8 +66,8 @@ void main() {
       isWindows: false,
     );
     final harness = await host.spawn(
-      executable: "/bin/sh",
-      arguments: ["-c", script, "test-harness"],
+      executable: executable ?? "/bin/sh",
+      arguments: executable == null ? ["-c", script, "test-harness"] : const [],
       environment: null,
       workingDirectory: null,
       runInShell: false,
@@ -108,6 +109,46 @@ void main() {
     expect(await _isRunning(pid: harness), isFalse);
     expect(await _isRunning(pid: children.single), isFalse);
     expect(await records.readAll(), isEmpty);
+  });
+
+  test("a harness never carries on its turn with a command the cleanup ended", () async {
+    final carriedOn = File("${directory.path}/carried-on");
+    final bridge = await startBridge();
+    final (:harness, :children) = await startHarness(
+      bridge: bridge,
+      script:
+          r"sleep 60 & command=$!; trap 'kill $command; exit' TERM; echo $command; wait $command; "
+          "echo > '${carriedOn.path}'; sleep 60",
+      childCount: 1,
+    );
+    await killBridge(bridge);
+
+    await startNextBridge();
+
+    expect(await _isRunning(pid: harness), isFalse);
+    expect(await _isRunning(pid: children.single), isFalse);
+    expect(carriedOn.existsSync(), isFalse);
+  });
+
+  test("a harness installed with npm, which runs through node, ends", () async {
+    final package = File("${directory.path}/lib/node_modules/some-package/index.js")
+      ..createSync(recursive: true)
+      ..writeAsStringSync("#!/usr/bin/env node\nconsole.log(process.pid); setInterval(() => {}, 1000);\n");
+    await Process.run("chmod", ["+x", package.path]);
+    final launcher = Link("${directory.path}/bin/npm-harness")..createSync(package.path, recursive: true);
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(
+      bridge: bridge,
+      executable: launcher.path,
+      script: "",
+      childCount: 1,
+    );
+    await killBridge(bridge);
+    expect(await _isRunning(pid: harness), isTrue);
+
+    await startNextBridge();
+
+    expect(await _isRunning(pid: harness), isFalse);
   });
 
   test("a harness and a command that ignore the graceful signal are forced", () async {
@@ -333,6 +374,11 @@ wait""",
     expect(matches(program: "copilot", commandLine: "node /opt/homebrew/bin/copilot --acp"), isTrue);
     expect(
       matches(program: "hermes", commandLine: "/x/python3 -I -c sys.path.insert(0, '/Users/me/.hermes/hermes-agent')"),
+      isTrue,
+    );
+    // Hermes in a folder of the user's choice.
+    expect(
+      matches(program: "hermes", commandLine: "/x/python3 -I -c runpy.run_module('hermes_cli.main')"),
       isTrue,
     );
     expect(matches(program: "claude", commandLine: "node server.js"), isFalse);

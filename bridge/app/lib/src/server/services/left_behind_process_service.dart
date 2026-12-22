@@ -17,6 +17,7 @@ class LeftBehindProcessService({
   /// forced, since what still runs could change files next to the session the
   /// new bridge resumes.
   static const Duration _gracefulExitWait = Duration(seconds: 10);
+  static const Duration _commandExitWait = Duration(seconds: 2);
   static const Duration _forcedExitWait = Duration(seconds: 2);
 
   /// A single failed look at the process table must not leave a process behind.
@@ -24,8 +25,8 @@ class LeftBehindProcessService({
   static const Duration _checkRetryDelay = Duration(seconds: 1);
   static const Duration _checkTimeout = Duration(seconds: 3);
 
-  /// Bounds the whole pass, whatever the process table does. Both waits and a
-  /// check that has to be repeated fit into it.
+  /// Bounds how long the bridge start waits. All waits and a check that has to
+  /// be repeated fit into it.
   static const Duration _deadline = Duration(seconds: 20);
 
   /// Call before any plugin starts. Never throws and never waits longer than
@@ -77,26 +78,38 @@ class LeftBehindProcessService({
         (bridge.startMarker == record.bridgeStartMarker || bridge.executablePath == record.bridgeExecutable);
   }
 
-  /// Ends [process] and what it runs, except its shared helpers. The tree is
-  /// captured before the first signal, because a command whose parent exits
-  /// can no longer be found through it. Each is checked again right before a
-  /// signal, so a reused pid is never hit.
+  /// Ends [process] and what it runs, except its shared helpers. The commands
+  /// are captured before the first signal, because one whose parent exits can no
+  /// longer be found through it. [process] goes first and usually ends its own
+  /// commands: with a command ended before it, it would carry on its turn with
+  /// that result, next to the session the new bridge resumes.
   Future<bool> _end({required HarnessProcessRecord record, required ProcessIdentity process}) async {
     Log.w("Ending pid ${record.pid} (${record.program}): the bridge that started it is gone");
-    final tree = [...await _descendantsOf(record: record, process: process), process];
-    for (final member in tree) {
-      if (await _isRunning(process: member)) await _processRepository.sendGracefulSignal(pid: member.pid);
-    }
-    var running = await _awaitExit(processes: tree, wait: _gracefulExitWait);
-    if (running.isEmpty) return true;
-
-    for (final member in running) {
-      if (await _isRunning(process: member)) await _processRepository.sendForceSignal(pid: member.pid);
-    }
-    running = await _awaitExit(processes: running, wait: _forcedExitWait);
+    final commands = await _descendantsOf(record: record, process: process);
+    final running = [
+      ...await _stop(processes: [process], gracefulWait: _gracefulExitWait),
+      ...await _stop(processes: commands, gracefulWait: _commandExitWait),
+    ];
     if (running.isEmpty) return true;
     Log.e("Pids ${running.map((member) => member.pid).join(", ")}, left by an earlier bridge, did not end");
     return false;
+  }
+
+  /// Asks [processes] to end, forces what is left after [gracefulWait] and
+  /// returns what still runs. Each is checked again right before a signal, so a
+  /// reused pid is never hit.
+  Future<List<ProcessIdentity>> _stop({
+    required List<ProcessIdentity> processes,
+    required Duration gracefulWait,
+  }) async {
+    for (final process in processes) {
+      if (await _isRunning(process: process)) await _processRepository.sendGracefulSignal(pid: process.pid);
+    }
+    final running = await _awaitExit(processes: processes, wait: gracefulWait);
+    for (final process in running) {
+      if (await _isRunning(process: process)) await _processRepository.sendForceSignal(pid: process.pid);
+    }
+    return await _awaitExit(processes: running, wait: _forcedExitWait);
   }
 
   /// Listed before and after reading the identities, with [process] still
