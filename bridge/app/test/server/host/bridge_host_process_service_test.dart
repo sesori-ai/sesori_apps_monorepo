@@ -37,7 +37,7 @@ void main() {
           pid: 1000,
           startMarker: 'bridge-start',
           executablePath: 'sesori-bridge',
-          commandLine: 'sesori-bridge',
+          commandLine: 'sesori-bridge --opencode-password hunter2',
         ),
         clock: _FakeServerClock(),
         currentUser: ProcessUser.fromRawUser('alex'),
@@ -200,6 +200,7 @@ void main() {
       final record = (await harnessProcesses.readAll()).single;
       expect((record.pid, record.startMarker, record.lastArgument), (7001, 'start-1', '--stdio'));
       expect((record.bridgePid, record.bridgeStartMarker), (1000, 'bridge-start'));
+      expect(record.toString(), isNot(contains('hunter2')));
 
       process.exitCodeCompleter.complete(0);
       await pumpEventQueue();

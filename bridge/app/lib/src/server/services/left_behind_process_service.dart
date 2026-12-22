@@ -64,12 +64,12 @@ class LeftBehindProcessService({
   }
 
   /// A start marker can read differently for the same process after a clock or
-  /// time zone change, so a bridge at that pid with the recorded command line
+  /// time zone change, so a bridge at that pid running the recorded program
   /// also counts as running.
   Future<bool> _isBridgeRunning({required HarnessProcessRecord record}) async {
     final bridge = await _inspect(pid: record.bridgePid);
     return bridge != null &&
-        (bridge.startMarker == record.bridgeStartMarker || bridge.commandLine == record.bridgeCommandLine);
+        (bridge.startMarker == record.bridgeStartMarker || bridge.executablePath == record.bridgeExecutable);
   }
 
   /// Ends [process] and what it runs, except its shared helpers. The tree is

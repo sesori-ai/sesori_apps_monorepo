@@ -293,7 +293,7 @@ wait""",
       sharedHelperArguments: [],
       bridgePid: 1,
       bridgeStartMarker: "start",
-      bridgeCommandLine: "sesori-bridge",
+      bridgeExecutable: "sesori-bridge",
     );
     ProcessIdentity live({required String executable, required String commandLine}) => ProcessIdentity(
       pid: 7,

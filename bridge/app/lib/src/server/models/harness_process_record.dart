@@ -25,12 +25,15 @@ sealed class const HarnessProcessRecord._() with _$HarnessProcessRecord {
     required String executable,
 
     /// Only the last argument: it is enough to recognise the launch, and the
-    /// others can hold prompts or settings that do not belong on disk.
+    /// others can hold prompts or settings that do not belong on disk. For
+    /// every harness it is a fixed word, an id, an address or a path.
     required String? lastArgument,
     required List<String> sharedHelperArguments,
     required int bridgePid,
     required String bridgeStartMarker,
-    required String bridgeCommandLine,
+
+    /// Not its command line, which can hold a password option.
+    required String? bridgeExecutable,
   }) = _HarnessProcessRecord;
 
   factory fromJson(Map<String, dynamic> json) => _$HarnessProcessRecordFromJson(json);

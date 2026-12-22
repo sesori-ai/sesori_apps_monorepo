@@ -140,7 +140,7 @@ class BridgeHostProcessService({
       sharedHelperArguments: sharedHelperArguments.toList(),
       bridgePid: _currentBridge.pid,
       bridgeStartMarker: bridgeStartMarker,
-      bridgeCommandLine: _currentBridge.commandLine,
+      bridgeExecutable: _currentBridge.executablePath,
     );
     try {
       await _harnessProcessRepository.add(record: record);
