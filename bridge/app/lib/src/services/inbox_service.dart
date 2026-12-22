@@ -144,6 +144,10 @@ final class const InboxApprovalAnswered({
   required final SesoriApprovalDecision decision,
 });
 
+/// An item a delivery tells the session [sessionId] about: an answered page or
+/// settled To-do, or with [questionRevision] that refine request on a To-do.
+typedef _ToldItem = ({String sessionId, String itemId, int? questionRevision});
+
 /// An item to push: newly filed, or back from a snooze.
 final class const InboxItemPush({
   required final String profileName,
@@ -181,6 +185,11 @@ class InboxService({
   required final SecretService _secrets,
   required final McpRepository _mcp,
 }) {
+  /// The answers and refine requests a delivery built its notice of and has
+  /// not finished sending, each with the session told. Another delivery there
+  /// leaves them to it; a newer request on the same To-do is its own.
+  final Set<_ToldItem> _telling = {};
+
   /// What an app that predates approval To-dos is told when it tries to
   /// settle or refine one.
   static const String approvalNeedsAppMessage = "Update the Sesori app to approve or deny this.";
@@ -1154,31 +1163,49 @@ class InboxService({
         Log.i("To-do questions in profile $profileId wait: it has no orchestrator");
         return;
       }
-      for (final waiting in await _todos.unnotifiedQuestions(profileId: profileId)) {
-        TodoQuestion? sent;
-        final outcome = await _notices.deliver(
-          sessionId: orchestrator.sessionId,
-          timing: SessionNoticeTiming.derived,
-          build: () async {
-            // Read on Sesori's lane: another delivery may have told it
-            // meanwhile, and the user may have asked again or settled it.
-            final unnotified = await _todos.unnotifiedQuestions(profileId: profileId);
-            final todo = unnotified.where((candidate) => candidate.id == waiting.id).firstOrNull;
-            final question = todo?.question;
-            if (todo == null || question is! TodoQuestionOpen) return null;
-            sent = question;
-            final agentId = todo.forAgentId;
-            final agent = agentId == null ? null : await _agents.agentById(agentId: agentId);
-            return _answerNotices.question(todo: todo, question: question, agentName: agent?.name);
-          },
-          onSent: () async {
-            if (sent case final question?) await _todos.markQuestionNotified(id: waiting.id, question: question);
-          },
-        );
-        Log.i("Question on To-do ${waiting.id}: ${outcome.name}");
-      }
+      // Together, as one its harness never confirms does not end; they still
+      // go out in this order.
+      await Future.wait([
+        for (final waiting in await _todos.unnotifiedQuestions(profileId: profileId))
+          _deliverQuestion(orchestrator: orchestrator, todoId: waiting.id),
+      ]);
     } on Object catch (error, stackTrace) {
       Log.w("Could not tell profile $profileId's orchestrator about the user's To-do questions", error, stackTrace);
+    }
+  }
+
+  Future<void> _deliverQuestion({required SesoriAgent orchestrator, required String todoId}) async {
+    ({TodoQuestion question, _ToldItem key})? told;
+    try {
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () async {
+          // A build run again reads the To-do anew.
+          _telling.remove(told?.key);
+          told = null;
+          // Read on Sesori's lane: another delivery may have told it
+          // meanwhile, and the user may have asked again or settled it.
+          final unnotified = await _todos.unnotifiedQuestions(profileId: orchestrator.profileId);
+          final todo = unnotified.where((candidate) => candidate.id == todoId).firstOrNull;
+          final question = todo?.question;
+          if (todo == null || question is! TodoQuestionOpen) return null;
+          final key = (sessionId: orchestrator.sessionId, itemId: todoId, questionRevision: question.revision);
+          if (!_telling.add(key)) return null;
+          told = (question: question, key: key);
+          final agentId = todo.forAgentId;
+          final agent = agentId == null ? null : await _agents.agentById(agentId: agentId);
+          return _answerNotices.question(todo: todo, question: question, agentName: agent?.name);
+        },
+        onSent: () async {
+          if (told case (:final question, key: _)?) {
+            await _todos.markQuestionNotified(id: todoId, question: question);
+          }
+        },
+      );
+      Log.i("Question on To-do $todoId: ${outcome.name}");
+    } finally {
+      _telling.remove(told?.key);
     }
   }
 
@@ -1186,6 +1213,7 @@ class InboxService({
   /// outcome it has not heard yet, in one notice. Completes once the
   /// delivery ends; never throws.
   Future<void> deliverAnswers({required String profileId}) async {
+    var told = const <_ToldItem>{};
     try {
       final orchestrator = await _agents.orchestratorOf(profileId: profileId);
       if (orchestrator == null) {
@@ -1194,22 +1222,30 @@ class InboxService({
       }
       var pages = const <QuestionPage>[];
       var todos = const <Todo>[];
+      _ToldItem keyOf(String itemId) => (sessionId: orchestrator.sessionId, itemId: itemId, questionRevision: null);
       final outcome = await _notices.deliver(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.derived,
         build: () async {
           // Read on Sesori's lane: another delivery may have told some of
           // these meanwhile, and more may have been answered.
-          final List<QuestionPage> unnotified;
-          (unnotified, todos) = await (
+          final (unnotifiedPages, unnotifiedTodos) = await (
             _pages.unnotified(profileId: profileId),
             _todos.unnotified(profileId: profileId),
           ).wait;
+          // A build run again reads its own items anew.
+          _telling.removeAll(told);
           // Whoever runs an action page's action tells Sesori how it went.
           pages = [
-            for (final page in unnotified)
-              if (page.action == null) page,
+            for (final page in unnotifiedPages)
+              if (page.action == null && !_telling.contains(keyOf(page.page.id))) page,
           ];
+          todos = [
+            for (final todo in unnotifiedTodos)
+              if (!_telling.contains(keyOf(todo.id))) todo,
+          ];
+          told = {for (final page in pages) keyOf(page.page.id), for (final todo in todos) keyOf(todo.id)};
+          _telling.addAll(told);
           if (pages.isEmpty && todos.isEmpty) return null;
           return _answerNotices.answered(
             pages: pages,
@@ -1230,6 +1266,8 @@ class InboxService({
       Log.i("Answers for profile $profileId: ${outcome.name}");
     } on Object catch (error, stackTrace) {
       Log.w("Could not tell profile $profileId's orchestrator about the user's answers", error, stackTrace);
+    } finally {
+      _telling.removeAll(told);
     }
   }
 

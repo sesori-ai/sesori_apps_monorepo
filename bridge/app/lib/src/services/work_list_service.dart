@@ -148,6 +148,10 @@ class WorkListService({
   required final SessionNoticeService _notices,
   required final Clock _clock,
 }) {
+  /// The changes a delivery built its notice of and has not finished sending,
+  /// each with the session told. Another delivery there leaves them to it.
+  final Set<({String sessionId, String changeId})> _telling = {};
+
   static const int maxNameLength = 200;
   static const int maxSummaryLength = 2000;
   static const int maxDetailsLength = 16000;
@@ -979,8 +983,9 @@ class WorkListService({
   /// Sends one notice with every change to [agent]'s list it has not been
   /// told about, once it can hear it. [agent] may be the orchestrator.
   Future<void> _deliver({required SesoriAgent agent}) async {
+    var batch = const <WorkChange>[];
+    ({String sessionId, String changeId}) keyOf(WorkChange change) => (sessionId: agent.sessionId, changeId: change.id);
     try {
-      var batch = const <WorkChange>[];
       final outcome = await _notices.deliver(
         sessionId: agent.sessionId,
         timing: SessionNoticeTiming.derived,
@@ -989,7 +994,13 @@ class WorkListService({
           // delivery told these meanwhile.
           final current = await _agents.agentById(agentId: agent.id);
           if (current == null || current.pause != null) return null;
-          batch = await _work.changesOf(sessionId: current.sessionId);
+          // A build run again reads its own batch anew.
+          _telling.removeAll(batch.map(keyOf));
+          batch = [
+            for (final change in await _work.changesOf(sessionId: current.sessionId))
+              if (!_telling.contains(keyOf(change))) change,
+          ];
+          _telling.addAll(batch.map(keyOf));
           return batch.isEmpty ? null : _notice(agent: current, changes: batch);
         },
         onSent: () => _work.removeChanges(sessionId: agent.sessionId, changes: batch),
@@ -997,6 +1008,8 @@ class WorkListService({
       Log.i("Work-list changes for agent ${agent.id}: ${outcome.name}");
     } on Object catch (error, stackTrace) {
       Log.w("Could not tell agent ${agent.id} about changes to its work list", error, stackTrace);
+    } finally {
+      _telling.removeAll(batch.map(keyOf));
     }
   }
 

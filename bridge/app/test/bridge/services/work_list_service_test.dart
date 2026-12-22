@@ -17,6 +17,7 @@ import "package:sesori_bridge/src/routing/get_agent_work_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
@@ -477,6 +478,22 @@ void main() {
 
     expect(notices.sent, hasLength(2));
     expect(notices.sent.last.notice.summary, "Sesori changed SEO's work list:\n- added “Third”");
+    expect(await repository.changesOf(sessionId: "seo"), isEmpty);
+  });
+
+  test("a change its harness has not confirmed is not told again with the next one, until it is dropped", () async {
+    final reaches = Completer<PluginSesoriPromptReach>();
+    notices.reaches.add(reaches.future);
+    await sesoriAdds(name: "First");
+    await sesoriAdds(name: "Second");
+    List<String> summaries() => [for (final delivery in notices.sent) delivery.notice.summary];
+    const first = "Sesori changed SEO's work list:\n- added “First”";
+    const second = "Sesori changed SEO's work list:\n- added “Second”";
+    expect(summaries(), [first, second]);
+
+    reaches.complete(PluginSesoriPromptReach.dropped);
+    await pumpEventQueue();
+    expect(summaries(), [first, second, first]);
     expect(await repository.changesOf(sessionId: "seo"), isEmpty);
   });
 

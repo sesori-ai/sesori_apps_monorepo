@@ -38,6 +38,10 @@ class LegacyTaskAdoptionService({
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final Clock _clock,
 }) {
+  /// The duties a delivery built its notice of and has not finished sending,
+  /// each with the session told. Another delivery there leaves them to it.
+  final Set<({String sessionId, String dutyId})> _telling = {};
+
   /// How an adopted duty's summary starts.
   static const String _origin = "Was a scheduled task";
 
@@ -223,22 +227,29 @@ class LegacyTaskAdoptionService({
     // The profile's recovery logs a missing orchestrator; the next start
     // tells the new one.
     if (orchestrator == null) return;
-    var told = <String>{};
-    final outcome = await _notices.deliver(
-      sessionId: orchestrator.sessionId,
-      timing: SessionNoticeTiming.afterTurn,
-      build: () async {
-        final duties = [
-          for (final duty in await _duties.needingReassignment())
-            if (duty.profileId == profileId) duty,
-        ];
-        if (duties.isEmpty) return null;
-        told = {for (final duty in duties) duty.id};
-        return _notice(duties: duties);
-      },
-      onSent: () => _duties.clearReassignment(dutyIds: told),
-    );
-    Log.i("Asked Sesori of profile $profileId to give the adopted duties an owner: ${outcome.name}");
+    var told = const <String>{};
+    ({String sessionId, String dutyId}) keyOf(String dutyId) => (sessionId: orchestrator.sessionId, dutyId: dutyId);
+    try {
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.afterTurn,
+        build: () async {
+          // A build run again reads its own duties anew.
+          _telling.removeAll(told.map(keyOf));
+          final duties = [
+            for (final duty in await _duties.needingReassignment())
+              if (duty.profileId == profileId && !_telling.contains(keyOf(duty.id))) duty,
+          ];
+          told = {for (final duty in duties) duty.id};
+          _telling.addAll(told.map(keyOf));
+          return duties.isEmpty ? null : _notice(duties: duties);
+        },
+        onSent: () => _duties.clearReassignment(dutyIds: told),
+      );
+      Log.i("Asked Sesori of profile $profileId to give the adopted duties an owner: ${outcome.name}");
+    } finally {
+      _telling.removeAll(told.map(keyOf));
+    }
   }
 
   static const String _ownersGuidance =
