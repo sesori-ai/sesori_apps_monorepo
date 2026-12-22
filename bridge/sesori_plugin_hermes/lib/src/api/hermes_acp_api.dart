@@ -3,10 +3,13 @@ import "dart:async";
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandExecutor;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginOperationException;
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../hermes_binary.dart";
+import "../models/hermes_gateway_dto.dart";
+import "hermes_gateway_api.dart" show HermesGatewayException;
 
-/// Hermes CLI and ACP operations used by model discovery and selection.
+/// Hermes CLI and ACP operations.
 class HermesAcpApi({
   required final String _binaryPath,
   required final AcpProcessFactory _processFactory,
@@ -102,6 +105,29 @@ class HermesAcpApi({
       operation: "hermes sessions delete",
       message: "Hermes exited with code ${result.exitCode}: $diagnostics",
     );
+  }
+
+  /// Finds the running gateway; without `--start` it never starts one. A
+  /// refusal is part of the reply, so the exit code adds nothing.
+  Future<HermesGatewayAttachDto> attachGateway({required Duration timeout}) async {
+    final result = await _commandExecutor.run(
+      executable: _binaryPath,
+      arguments: const ["gateway", "attach", "--json"],
+      workingDirectory: null,
+      environment: _environment,
+      timeout: timeout,
+    );
+    try {
+      return HermesGatewayAttachDto.fromJson(jsonDecodeMap(result.stdout));
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        HermesGatewayException(
+          message: "unreadable attach reply (exit code ${result.exitCode}, ${error.runtimeType})",
+          cause: error,
+        ),
+        stackTrace,
+      );
+    }
   }
 
   Future<void> dispose() async {
