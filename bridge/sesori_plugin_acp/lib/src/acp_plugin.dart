@@ -302,6 +302,10 @@ abstract class AcpPlugin({
   /// a turn or the agent rejects it ("session not found").
   final Set<String> _residentSessions = {};
 
+  /// Sessions the live agent process created. A session it only loaded may
+  /// still run a turn of an earlier process, which its close does not end.
+  final Set<String> _createdSessions = {};
+
   /// Sessions whose `session/update` notifications are currently dropped — a
   /// resume `session/load` is in flight and its history replay must not leak
   /// into the live stream.
@@ -896,6 +900,7 @@ abstract class AcpPlugin({
     _authenticationFailure = null;
     _initResult = null;
     _residentSessions.clear();
+    _createdSessions.clear();
     _bareSessionListUnsupported = false;
     _commandTracker.clear();
     // Let subclasses drop any process-global state cached against the dead agent
@@ -1304,6 +1309,7 @@ abstract class AcpPlugin({
     }
     // session/new leaves the session resident in the agent process.
     _residentSessions.add(session.sessionId);
+    _createdSessions.add(session.sessionId);
     _sessionStatuses[session.sessionId] = const PluginSessionStatus.idle();
     final created = PluginSession(
       id: session.sessionId,
@@ -3134,6 +3140,7 @@ abstract class AcpPlugin({
     final settlement = state?.activeSettlement?.future;
     final client = _client;
     final resident = _residentSessions.contains(sessionId);
+    final created = _createdSessions.contains(sessionId);
     final hadActiveChildren = childSessionTracker.hasActiveWorkForSession(sessionId: sessionId);
     // No await before the session is forgotten: a second delete must find nothing.
     Future<void>? cancelling;
@@ -3146,14 +3153,16 @@ abstract class AcpPlugin({
     _forgetSession(sessionId: sessionId);
     await cancelling;
     // A sub-agent is loaded under its root, so only its running work counts.
-    if (client == null || !(resident || hadActiveChildren)) return;
-    final retiring = _retireDeletedSession(
-      client: client,
-      sessionId: sessionId,
-      settlement: settlement,
-      resident: resident,
-      hadActiveChildren: hadActiveChildren,
-    );
+    final retiring = client != null && (resident || hadActiveChildren)
+        ? _retireDeletedSession(
+            client: client,
+            sessionId: sessionId,
+            settlement: settlement,
+            resident: resident,
+            created: created,
+            hadActiveChildren: hadActiveChildren,
+          )
+        : _retiringSessions[sessionId] ?? stopDeletedSessionOutsideProcess(sessionId: sessionId);
     _retiringSessions[sessionId] = retiring;
     unawaited(
       retiring.whenComplete(() {
@@ -3165,6 +3174,11 @@ abstract class AcpPlugin({
   @override
   Future<void> deletedSessionWorkEnded({required String sessionId}) async => await _retiringSessions[sessionId];
 
+  /// Ends a deleted session's turn that runs outside the agent process, for a
+  /// harness whose turns outlive it. Asked when the process can't show that the
+  /// session's work ended. True when no turn runs any more. Must never throw.
+  Future<bool> stopDeletedSessionOutsideProcess({required String sessionId}) async => false;
+
   /// Closes a deleted session on the agent. When the agent can't show that the
   /// session's work stopped, its process ends once no other session is loaded
   /// in it. Completes once that work has ended. Never throws.
@@ -3173,6 +3187,7 @@ abstract class AcpPlugin({
     required String sessionId,
     required Future<void>? settlement,
     required bool resident,
+    required bool created,
     required bool hadActiveChildren,
   }) async {
     await _waitForSettlement(settlement: settlement);
@@ -3180,13 +3195,15 @@ abstract class AcpPlugin({
         ? await _closeDeletedSession(client: client, sessionId: sessionId)
         : _DeletedSessionClose.notConfirmed;
     if (closed == _DeletedSessionClose.closed) await _waitForSettlement(settlement: settlement);
+    final closeEndedTurn = closed == _DeletedSessionClose.closed && created;
+    final stoppedOutside = !closeEndedTurn && await stopDeletedSessionOutsideProcess(sessionId: sessionId);
     // The process is ending or gone already, so there is nothing left to end.
     if (!identical(_client, client)) return await _waitForProcessEnd(client: client);
     final mayStillWork = switch (closed) {
       _DeletedSessionClose.unknownSession => false,
-      _DeletedSessionClose.unanswered => true,
-      _DeletedSessionClose.closed ||
-      _DeletedSessionClose.notConfirmed => hadActiveChildren || _inFlightTurnSessions.contains(sessionId),
+      _DeletedSessionClose.unanswered => hadActiveChildren || !stoppedOutside,
+      _DeletedSessionClose.closed || _DeletedSessionClose.notConfirmed =>
+        hadActiveChildren || (!stoppedOutside && _inFlightTurnSessions.contains(sessionId)),
     };
     if (mayStillWork) {
       _endProcessWhenUnused = true;
@@ -3254,6 +3271,7 @@ abstract class AcpPlugin({
     _sessionStatuses.remove(sessionId);
     _syntheticInitialPromptTimes.remove(sessionId);
     _residentSessions.remove(sessionId);
+    _createdSessions.remove(sessionId);
     _sesoriReloads.remove(sessionId);
     _sesoriMcpLaunches.remove(sessionId);
     _sessionDirectories.remove(sessionId);

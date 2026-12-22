@@ -959,7 +959,32 @@ How deletion works for every ACP harness is in
 
 | Harness | Limit |
 |---|---|
-| Hermes | Turns run in a gateway process that can serve several clients. Verified live on 2026-12-22 on `1.0.8`: when `session/close` got no answer, ending the ACP process also ended the turn if that process had started the gateway, but not if the gateway was already running outside Sesori. Only the gateway's own `session.interrupt`, which is not part of ACP, stopped just that turn. From the source, not run: after losing its gateway connection, the ACP process drops a session the gateway refuses to re-attach for any reason, and then answers `session/close` with `not_found` although the turn may still run. Sesori takes `not_found` as nothing left to stop. A deleted session's own background command also keeps running after a normal close (verified live). |
+| Hermes | A turn runs in a gateway process shared by every Hermes client; on a normal Mac launchd owns it, so ending Sesori's Hermes process does not end the turn. See [the shared gateway](#the-shared-hermes-gateway). A deleted session's own background command keeps running after the delete, as in Hermes itself (verified live on `1.0.8`). |
+
+### The shared Hermes gateway
+
+When `session/close` does not show that a deleted session's turn ended, Sesori stops exactly that turn through
+`hermes gateway attach` (Hermes `0.23.1` or newer): it reads the session's turn number and interrupts only that turn, so
+other sessions keep running. It does so only for sessions Sesori created, which it records in one empty file each that
+survives a bridge restart.
+
+Verified live on 2026-12-22 on `1.0.8` on macOS, with Hermes alone and no bridge, on a gateway started by Hermes and on
+one launchd owned: the turn stopped, its queued message did not run, another session's turn finished, and the stop also
+reached a turn whose Hermes process was already gone. It still found the session after `/compress`.
+
+Also verified on `1.0.8` with Sesori's own Hermes plugin outside the bridge: deleting a session with an open permission
+request ended its turn within two seconds and the command never ran, both in the process that asked and in a new one
+after the first was killed. Another client's turn on the same gateway ran to its end each time.
+
+The turn runs on, and Sesori logs why, when the delete can't stop it:
+
+- The session was created before this version of Sesori, or elsewhere, so there is no record that Sesori started it.
+- Hermes `0.22.1` and `0.22.3` to `0.23.0` run turns in the gateway but have no `gateway attach`. Other versions before
+  `0.23.1` run turns in Sesori's own Hermes process, where they end with it (both read from the source, not run).
+- The gateway answers for another session id, or with a state or refusal Sesori does not know.
+
+A turn that runs on can also write its removed worktree folder back, for example with `mkdir -p <folder>/build`
+(verified live); Sesori does not remove it a second time.
 
 ## Stop on archive
 

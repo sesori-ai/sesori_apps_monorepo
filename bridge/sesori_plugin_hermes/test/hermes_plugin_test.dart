@@ -4,15 +4,10 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:acp_plugin/acp_testing.dart";
 import "package:fake_async/fake_async.dart";
 import "package:hermes_plugin/hermes_plugin.dart";
-import "package:hermes_plugin/src/api/hermes_acp_api.dart";
-import "package:hermes_plugin/src/api/hermes_profile_api.dart";
-import "package:hermes_plugin/src/hermes_event_mapper.dart";
-import "package:hermes_plugin/src/repositories/hermes_catalog_repository.dart";
-import "package:hermes_plugin/src/services/hermes_sesori_tools_gate.dart";
-import "package:hermes_plugin/src/services/hermes_session_options_service.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
+
+import "support/hermes_plugin_fixture.dart";
 
 /// The `initialize` result Hermes advertises before 1.0.8 (verified 2026-08-20
 /// against Hermes Agent 0.20.4): load/list/resume/fork session capabilities,
@@ -55,7 +50,7 @@ void main() {
     setUp(() {
       fake = FakeAcpProcess();
       handledFrameIds = {};
-      plugin = _plugin(fake: fake);
+      plugin = buildHermesPlugin(fake: fake);
     });
 
     tearDown(() async {
@@ -108,7 +103,7 @@ void main() {
     test("keeps waiting for the handshake while Hermes finishes a pending update", () {
       fakeAsync((async) {
         final updating = FakeAcpProcess();
-        final updatingPlugin = _plugin(fake: updating);
+        final updatingPlugin = buildHermesPlugin(fake: updating);
         bool? connected;
         int? killedWith;
         unawaited(updatingPlugin.ensureConnected().then((value) => connected = value));
@@ -527,70 +522,4 @@ void main() {
       );
     });
   });
-}
-
-HermesPlugin _plugin({
-  required FakeAcpProcess fake,
-  String? configuredModelId,
-  String? configuredProviderId,
-}) {
-  final configurationTracker = AcpSessionConfigurationTracker()
-    ..setProcessDefaults(
-      modelId: configuredModelId,
-      providerId: configuredProviderId,
-    );
-  final commandTracker = AcpCommandTracker(selectionCommands: const {});
-  final childSessionTracker = AcpChildSessionTracker();
-  final repository = HermesCatalogRepository(
-    api: HermesAcpApi(
-      binaryPath: HermesBinary.defaultBinary,
-      processFactory: (_) async => throw StateError("scratch discovery not expected"),
-      commandExecutor: const _UnusedCommandExecutor(),
-      environment: const {},
-    ),
-  );
-  final optionsService = HermesSessionOptionsService(
-    repository: repository,
-    configurationTracker: configurationTracker,
-    commandTracker: commandTracker,
-    launchDirectory: "/repo",
-    pluginId: "hermes",
-    agentDisplayName: "Hermes Agent",
-    discoveryTimeout: const Duration(seconds: 2),
-  );
-  return HermesPlugin(
-    sesoriMcp: null,
-    launchSpec: HermesBinary.launchSpec(
-      binary: HermesBinary.defaultBinary,
-      cwd: "/repo",
-      environment: const {},
-    ),
-    launchDirectory: "/repo",
-    childSessionTracker: childSessionTracker,
-    eventMapper: HermesEventMapper(
-      launchDirectory: "/repo",
-      pluginId: "hermes",
-      configurationTracker: configurationTracker,
-      childSessions: childSessionTracker,
-      clock: const ServerClock(),
-    ),
-    commandTracker: commandTracker,
-    processFactory: (_) async => fake,
-    hermesSessionOptionsService: optionsService,
-    sesoriToolsGate: HermesSesoriToolsGate(
-      support: HermesSesoriToolsSupport.none,
-      profile: HermesProfileApi(environment: const {}),
-    ),
-  );
-}
-
-class const _UnusedCommandExecutor() implements CommandExecutor {
-  @override
-  Future<CommandResult> run({
-    required String executable,
-    required List<String> arguments,
-    required String? workingDirectory,
-    required Map<String, String>? environment,
-    required Duration? timeout,
-  }) => throw StateError("command execution not expected");
 }
