@@ -455,9 +455,13 @@ class SessionNoticeService({
   }) async {
     try {
       return await (await send).reachesAgent ?? PluginSesoriPromptReach.read;
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
       // Only the error's type: its text could hold what the notice carried.
-      Log.i("Session $sessionId's harness did not take a notice a Stop overtook: ${error.runtimeType}");
+      Log.w(
+        "Session $sessionId's harness did not take a notice a Stop overtook: ${error.runtimeType}",
+        null,
+        stackTrace,
+      );
       return PluginSesoriPromptReach.dropped;
     }
   }
