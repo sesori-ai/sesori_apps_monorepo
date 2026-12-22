@@ -7,6 +7,19 @@ import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+/// A process that is still ending until [endNow].
+class _SlowExitProcess() extends FakeAcpProcess {
+  final Completer<void> killed = Completer<void>();
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    if (!killed.isCompleted) killed.complete();
+    return true;
+  }
+
+  void endNow() => this.exit(-15);
+}
+
 class _PolicyPlugin({
   required final bool forms,
   required final Duration closeTimeout,
@@ -29,6 +42,19 @@ class _PolicyPlugin({
   /// While set, each selection waits for it before failing or applying.
   Completer<void>? selectionHold;
   void Function()? onPromptWriting;
+
+  /// While set, a prompt waits for it between its acceptance check and its
+  /// place in the turn queue.
+  Completer<void>? validationHold;
+
+  @override
+  Future<void> validateTurnSelection({
+    required String operation,
+    required String sessionId,
+    required ({String providerID, String modelID})? model,
+    required PluginSessionVariant? variant,
+    required String? agent,
+  }) async => await validationHold?.future;
 
   @override
   bool get supportsFormElicitation => forms;
@@ -126,12 +152,13 @@ void main() {
       fake.emit({"jsonrpc": "2.0", "id": frame["id"], "result": result});
     }
 
-    Future<void> connect({bool close = false}) async {
+    Future<void> connect({bool close = false, bool load = false}) async {
       final connecting = plugin.ensureConnected();
       final initialize = await waitForFrameCount(AcpMethods.initialize, 1);
       respond(initialize, {
         "protocolVersion": 1,
         "agentCapabilities": {
+          "loadSession": load,
           "sessionCapabilities": {
             if (close) "close": <String, dynamic>{},
           },
@@ -620,7 +647,14 @@ void main() {
         fake.emit({
           "jsonrpc": "2.0",
           "id": frame["id"],
-          "error": {"code": code, "message": "SECRET", "data": "SECRET"},
+          "error": {
+            "code": code,
+            "message": "Internal error",
+            "data": {
+              "details": "database is locked",
+              "update": {"content": "SECRET"},
+            },
+          },
         });
       }
 
@@ -669,9 +703,9 @@ void main() {
 
         await plugin.deleteSession(session.id);
 
-        expect(frames(AcpMethods.sessionClose), hasLength(1));
         expect(await plugin.getSessionStatuses(), isNot(contains(session.id)));
         await fake.exitCode.timeout(const Duration(seconds: 1));
+        expect(frames(AcpMethods.sessionClose), hasLength(1));
       });
 
       test("a stalled turn ends its process when the agent has no session close", () async {
@@ -696,52 +730,126 @@ void main() {
         respond(await waitForFrameCount(AcpMethods.sessionClose, 1), const {});
         await deleting;
 
-        await pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(plugin.client, isNotNull);
       });
 
-      test("the process outlives another session's turn, and the next use starts a new one", () async {
+      test("the delete returns before the agent stopped anything, and a second one does nothing", () async {
+        final session = await setUpDelete(close: true);
+        await send(session.id, "stuck turn");
+        await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+
+        await Future.wait([plugin.deleteSession(session.id), plugin.deleteSession(session.id)]);
+        expect(frames(AcpMethods.sessionClose), isEmpty);
+        expect(await plugin.getSessionStatuses(), isEmpty);
+        await plugin.deleteSession(session.id);
+
+        await fake.exitCode.timeout(const Duration(seconds: 1));
+        expect(frames(AcpMethods.sessionCancel), hasLength(1));
+        expect(frames(AcpMethods.sessionClose), hasLength(1));
+      });
+
+      for (final close in [true, false]) {
+        test("another loaded session keeps its background command and the process, close offered: $close", () async {
+          final stuck = await setUpDelete(close: close);
+          final other = await create("session-2");
+          // Starts a server in the background and ends its turn: ACP reports no
+          // running work, so the session only reads as idle.
+          await send(other.id, "start the dev server");
+          respond(await waitForFrameCount(AcpMethods.sessionPrompt, 1), {"stopReason": "end_turn"});
+          await send(stuck.id, "stuck turn");
+          await waitForFrameCount(AcpMethods.sessionPrompt, 2);
+          final process = fake;
+          final client = plugin.client;
+          final logs = BufferingStdout();
+          final previousLevel = Log.level;
+          Log.level = LogLevel.info;
+          addTearDown(() => Log.level = previousLevel);
+
+          await IOOverrides.runZoned(() => plugin.deleteSession(stuck.id), stderr: () => logs);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(plugin.currentWorkState, PluginWorkState.idle);
+          expect(plugin.client, same(client));
+          expect(logs.text, contains("ends once the 1 other sessions loaded in it are gone"));
+
+          // The leftover turn gets nothing approved and shows nothing.
+          events.clear();
+          requestPermission(id: 91, sessionId: stuck.id);
+          requestPermission(id: 92, sessionId: null);
+          fake.emit({
+            "jsonrpc": "2.0",
+            "method": AcpMethods.sessionUpdate,
+            "params": {
+              "sessionId": stuck.id,
+              "update": {
+                "sessionUpdate": "agent_message_chunk",
+                "content": {"type": "text", "text": "late"},
+              },
+            },
+          });
+          await pump();
+          await pump();
+          expect(answerTo(id: 91), cancelled);
+          expect(answerTo(id: 92), cancelled);
+          expect(events, isEmpty);
+
+          // The other session goes on in the same process.
+          await send(other.id, "is it up?");
+          respond(await waitForFrameCount(AcpMethods.sessionPrompt, 3), {"stopReason": "end_turn"});
+          await pump();
+          expect(plugin.client, same(client));
+
+          await IOOverrides.runZoned(() => plugin.deleteSession(other.id), stderr: () => logs);
+          await process.exitCode.timeout(const Duration(seconds: 1));
+          await pump();
+          expect(logs.text, contains("agent process ended after the deletion"));
+        });
+      }
+
+      test("a prompt sent while the process ends waits and runs on the new one", () async {
+        final slow = _SlowExitProcess();
+        fake = slow;
         final stuck = await setUpDelete(close: true);
-        final other = await create("session-2");
         await send(stuck.id, "stuck turn");
         await waitForFrameCount(AcpMethods.sessionPrompt, 1);
-        await send(other.id, "useful turn");
-        final otherPrompt = await waitForFrameCount(AcpMethods.sessionPrompt, 2);
-
         await plugin.deleteSession(stuck.id);
-        await pump();
-        final first = plugin.client;
-        expect(first, isNotNull);
-        expect(plugin.currentWorkState, PluginWorkState.busy);
+        await slow.killed.future.timeout(const Duration(seconds: 1));
 
-        // The leftover turn gets nothing approved and shows nothing.
-        events.clear();
-        requestPermission(id: 91, sessionId: stuck.id);
-        requestPermission(id: 92, sessionId: null);
-        fake.emit({
-          "jsonrpc": "2.0",
-          "method": AcpMethods.sessionUpdate,
-          "params": {
-            "sessionId": stuck.id,
-            "update": {
-              "sessionUpdate": "agent_message_chunk",
-              "content": {"type": "text", "text": "late"},
-            },
-          },
-        });
-        await pump();
-        await pump();
-        expect(answerTo(id: 91), cancelled);
-        expect(answerTo(id: 92), cancelled);
-        expect(events, isEmpty);
+        final next = fake = FakeAcpProcess();
+        final sending = send("session-old", "do not lose me");
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(next.written, isEmpty, reason: "two processes must not hold the same sessions");
+        slow.endNow();
+        await connect(close: true, load: true);
+        await sending;
+        final load = await waitForFrameCount(AcpMethods.sessionLoad, 1);
+        expect((load["params"] as Map)["sessionId"], "session-old");
+        respond(load, const {});
+        final prompt = await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+        expect((prompt["params"] as Map)["sessionId"], "session-old");
+        respond(prompt, {"stopReason": "end_turn"});
+        await slow.close();
+      });
 
+      test("a prompt accepted just before the process ends runs on the new one", () async {
+        final stuck = await setUpDelete(close: true);
+        await send(stuck.id, "stuck turn");
+        await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+        plugin.validationHold = Completer<void>();
+        final sending = send("session-old", "do not lose me");
+        await pump();
         final old = fake;
-        respond(otherPrompt, {"stopReason": "end_turn"});
+        await plugin.deleteSession(stuck.id);
         await old.exitCode.timeout(const Duration(seconds: 1));
 
         fake = FakeAcpProcess();
-        await connect(close: true);
-        expect(plugin.client, isNot(same(first)));
+        plugin.validationHold?.complete();
+        await sending;
+        await connect(close: true, load: true);
+        respond(await waitForFrameCount(AcpMethods.sessionLoad, 1), const {});
+        final prompt = await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+        expect((prompt["params"] as Map)["sessionId"], "session-old");
+        respond(prompt, {"stopReason": "end_turn"});
         await old.close();
       });
 
@@ -780,11 +888,12 @@ void main() {
         final newSession = await waitForFrameCount(AcpMethods.sessionNew, 2);
 
         await plugin.deleteSession(stuck.id);
-        await pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(plugin.client, isNotNull);
 
         respond(newSession, {"sessionId": "session-2"});
         expect((await creating).id, "session-2");
+        await plugin.deleteSession("session-2");
         await fake.exitCode.timeout(const Duration(seconds: 1));
       });
 
@@ -806,21 +915,31 @@ void main() {
         final deleting = plugin.deleteSession(session.id);
         refuse(await waitForFrameCount(AcpMethods.sessionClose, 1), code: -32002);
         await deleting;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         expect(await plugin.getSessionStatuses(), isNot(contains(session.id)));
         expect(plugin.client, isNotNull);
       });
 
-      test("an unrecognised refusal is logged without its text and deletes an idle session", () async {
+      test("an unrecognised refusal is logged with its details and deletes an idle session", () async {
         final session = await setUpDelete(close: true);
         final logs = BufferingStdout();
         final deleting = IOOverrides.runZoned(() => plugin.deleteSession(session.id), stderr: () => logs);
         refuse(await waitForFrameCount(AcpMethods.sessionClose, 1), code: -32603);
         await deleting;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         expect(await plugin.getSessionStatuses(), isNot(contains(session.id)));
         expect(plugin.client, isNotNull);
-        expect(logs.text, allOf(contains("-32603"), isNot(contains("SECRET"))));
+        expect(
+          logs.text,
+          allOf(
+            contains("-32603"),
+            contains("Internal error"),
+            contains("database is locked"),
+            isNot(contains("SECRET")),
+          ),
+        );
       });
     });
   });

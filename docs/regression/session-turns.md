@@ -817,8 +817,9 @@ defaults and queued client sends coherent.
   reject before cancellation or local input mutation. Idle-root child-only
   `keep` writes nothing. Named stop fences only that child's queue and pending
   ACP interaction; full stop fences the immutable named scope before root-first
-  and per-child cancellation. Deletion refuses a running child or root with
-  active child work until that work is stopped or finishes; global interruption,
+  and per-child cancellation. Deleting a running child or a root with active
+  child work forgets it at once, and the process ends once no session is loaded
+  in it (`session-archiving-and-deletion.md`); global interruption,
   process exit, and disposal cancel or clear child activity and holds without
   leaving the root busy or delivering tracker changes to a closed event stream.
 - Cursor Task calls render no generic card. A native `subagent_spawned`
@@ -1396,8 +1397,8 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   its root report idle while still running, finishes after the derived root idle,
   fails to invalidate the project summary, drops root busy state between a waking
   child's finish and its autonomous completion, dispatches a user prompt before
-  that completion, releases a hold for an unrelated prompt, disappears locally
-  when deletion cannot stop it, survives global interruption/process exit, or
+  that completion, releases a hold for an unrelated prompt, survives global
+  interruption/process exit, or
   leaves tracker events subscribed after plugin disposal.
 - A normalized user message fails to advance the existing activity marker, or
   assistant/tool/title-only updates replace an established marker and move the

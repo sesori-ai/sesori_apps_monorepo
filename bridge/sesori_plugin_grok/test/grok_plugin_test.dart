@@ -196,61 +196,46 @@ void main() {
       expect(await plugin.getChildSessions("child"), isEmpty);
     });
 
-    test("deleting running child work fails without forgetting its live state", () async {
-      plugin.childSessionTracker.spawn(
-        sessionId: "root",
-        spawn: const AcpChildSpawn(
-          childSessionId: "child",
-          description: "Synthetic child",
-          agent: "general-purpose",
-          prompt: null,
-          isBackground: false,
-        ),
+    test("a session with running sub-agent work is deleted and that work ends", () async {
+      await connect();
+      final creating = plugin.createSession(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
         directory: "/repo",
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: null,
+        model: null,
       );
-
-      for (final sessionId in ["child", "root"]) {
-        await expectLater(
-          plugin.deleteSession(sessionId),
-          throwsA(
-            isA<PluginOperationException>().having(
-              (error) => error.message,
-              "message",
-              contains("must finish or be stopped"),
-            ),
-          ),
-        );
-      }
-
-      expect(plugin.childSessionTracker.isChild(sessionId: "child"), isTrue);
-      expect((await plugin.getSessionStatuses())["child"], const PluginSessionStatus.busy());
-
-      plugin.childSessionTracker.finishAndHoldRoot(
-        childSessionId: "child",
-        holdId: "wake-child",
-        status: PluginToolStatus.completed,
-        output: null,
-        error: null,
-      );
-      await expectLater(plugin.deleteSession("child"), throwsA(isA<PluginOperationException>()));
-      expect(plugin.childSessionTracker.hasRootHold(sessionId: "root"), isTrue);
-
-      plugin.childSessionTracker
-        ..releaseRootHold(rootSessionId: "root", holdId: "wake-child")
-        ..spawn(
+      await respond(method: AcpMethods.sessionNew, result: const {"sessionId": "root", "models": _modelState});
+      await creating;
+      for (final childSessionId in ["child", "sibling"]) {
+        plugin.childSessionTracker.spawn(
           sessionId: "root",
-          spawn: const AcpChildSpawn(
-            childSessionId: "sibling",
-            description: "Still running",
+          spawn: AcpChildSpawn(
+            childSessionId: childSessionId,
+            description: "Synthetic child",
             agent: "general-purpose",
             prompt: null,
             isBackground: false,
           ),
           directory: "/repo",
         );
+      }
+
+      // Its root is still loaded, so a deleted sub-agent does not end the process.
       await plugin.deleteSession("child");
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(plugin.childSessionTracker.isChild(sessionId: "child"), isFalse);
       expect(plugin.childSessionTracker.isChild(sessionId: "sibling"), isTrue);
+      expect(plugin.client, isNotNull);
+
+      await plugin.deleteSession("root");
+      await fake.exitCode.timeout(const Duration(seconds: 1));
+      expect(await plugin.getSessionStatuses(), isEmpty);
     });
 
     test("persisted children survive a restart and merge with live ones", () async {

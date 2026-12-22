@@ -264,15 +264,4 @@ class GrokPlugin._({
     rootSessionId: sessionId,
     fallbackDirectory: directoryForSession(sessionId: sessionId),
   );
-
-  @override
-  Future<void> deleteSession(String sessionId) async {
-    if (childSessionTracker.hasActiveWorkForSession(sessionId: sessionId)) {
-      throw const PluginOperationException(
-        operation: "deleteSession",
-        message: "A Grok session with active sub-agent work must finish or be stopped before deletion",
-      );
-    }
-    await super.deleteSession(sessionId);
-  }
 }

@@ -236,9 +236,11 @@ abstract class AcpPlugin({
   /// Per-session serialization guarantees a session appears at most once.
   final List<String> _inFlightTurnSessions = [];
 
-  /// Set when a deleted session may still be working in the agent process:
-  /// [_syncWorkState] ends the process once no other session needs it.
-  bool _endProcessWhenIdle = false;
+  /// Set while a deleted session may still be working in the agent process:
+  /// [_syncWorkState] ends the process once no other session is loaded in it.
+  /// A loaded session keeps it even while idle, because it may have left a
+  /// command running in the background that ACP does not report.
+  bool _endProcessWhenUnused = false;
 
   /// The deliberate process end under way, if any. The next connection waits
   /// for it, so two processes never hold the same sessions.
@@ -886,7 +888,6 @@ abstract class AcpPlugin({
     // they go idle, and any root idle they were holding back is released.
     childSessionTracker.cancelAll().forEach(_eventBuffer.add);
     childSessionTracker.clear();
-    _endProcessWhenIdle = false;
     _workState.set(PluginWorkState.unknown);
     _connectFuture = null;
     _authenticationFailure = null;
@@ -907,6 +908,8 @@ abstract class AcpPlugin({
   /// so a failure in one (e.g. a hung subscription) cannot skip a later one
   /// (e.g. reaping the agent subprocess). Never throws — log and continue.
   Future<void> _teardownConnection() async {
+    final deletedWorkLeft = _endProcessWhenUnused;
+    _endProcessWhenUnused = false;
     Future<void>? notificationCancellation;
     try {
       notificationCancellation = _notificationSubscription?.cancel();
@@ -952,6 +955,7 @@ abstract class AcpPlugin({
     }
     try {
       await client?.dispose();
+      if (deletedWorkLeft) Log.i("[$id] agent process ended after the deletion");
     } on Object catch (e, st) {
       Log.w("[$id] failed to dispose client", e, st);
     }
@@ -3118,9 +3122,9 @@ abstract class AcpPlugin({
     );
   }
 
-  /// Never fails on the agent's account: the session is forgotten first, then its work in the
-  /// agent is stopped. When the agent can't show that it stopped, its process
-  /// ends as soon as no other session is working in it.
+  /// Forgets the session and cancels its work, then returns: the caller's
+  /// deletion must not wait for the agent, nor fail on its account. What the
+  /// agent still has to do follows in [_retireDeletedSession].
   @override
   Future<void> deleteSession(String sessionId) async {
     final state = _turnStates[sessionId];
@@ -3128,36 +3132,61 @@ abstract class AcpPlugin({
     final client = _client;
     final resident = _residentSessions.contains(sessionId);
     final hadActiveChildren = childSessionTracker.hasActiveWorkForSession(sessionId: sessionId);
+    // No await before the session is forgotten: a second delete must find nothing.
+    Future<void>? cancelling;
     if ((state?.pending ?? 0) > 0) {
       PluginStopSource.sessionDeleted.logAttempt(pluginId: id, sessionId: sessionId);
-      await _abortSession(sessionId: sessionId, sendSessionCancel: true);
+      cancelling = _abortSession(sessionId: sessionId, sendSessionCancel: true);
     }
     // A turn that ends after the deletion reports no stop.
     state?.userStopGeneration = null;
     _forgetSession(sessionId: sessionId);
-    if (client == null || !resident) return;
+    await cancelling;
+    // A sub-agent is loaded under its root, so only its running work counts.
+    if (client == null || !(resident || hadActiveChildren)) return;
+    unawaited(
+      _retireDeletedSession(
+        client: client,
+        sessionId: sessionId,
+        settlement: settlement,
+        resident: resident,
+        hadActiveChildren: hadActiveChildren,
+      ),
+    );
+  }
 
+  /// Closes a deleted session on the agent. When the agent can't show that the
+  /// session's work stopped, its process ends once no other session is loaded
+  /// in it. Never throws.
+  Future<void> _retireDeletedSession({
+    required AcpStdioClient client,
+    required String sessionId,
+    required Future<void>? settlement,
+    required bool resident,
+    required bool hadActiveChildren,
+  }) async {
     await _waitForSettlement(settlement: settlement);
-    final closed = (_initResult?.agentCapabilities.closeSession ?? false)
+    final closed = resident && (_initResult?.agentCapabilities.closeSession ?? false)
         ? await _closeDeletedSession(client: client, sessionId: sessionId)
         : _DeletedSessionClose.notConfirmed;
-    switch (closed) {
-      case _DeletedSessionClose.unknownSession:
-        return;
-      case _DeletedSessionClose.closed:
-        await _waitForSettlement(settlement: settlement);
-      case _DeletedSessionClose.notConfirmed || _DeletedSessionClose.unanswered:
-        break;
-    }
-    // The process ended meanwhile, and the session's work with it.
+    if (closed == _DeletedSessionClose.closed) await _waitForSettlement(settlement: settlement);
+    // The process ended meanwhile, so there is nothing left to end.
     if (!identical(_client, client)) return;
-    if (_inFlightTurnSessions.contains(sessionId) ||
-        closed == _DeletedSessionClose.unanswered ||
-        (closed == _DeletedSessionClose.notConfirmed && hadActiveChildren)) {
-      Log.w("[$id] deleted session $sessionId may still be working; ending the agent process once it is idle");
-      _endProcessWhenIdle = true;
-      _syncWorkState();
+    final mayStillWork = switch (closed) {
+      _DeletedSessionClose.unknownSession => false,
+      _DeletedSessionClose.unanswered => true,
+      _DeletedSessionClose.closed ||
+      _DeletedSessionClose.notConfirmed => hadActiveChildren || _inFlightTurnSessions.contains(sessionId),
+    };
+    if (mayStillWork) {
+      _endProcessWhenUnused = true;
+      Log.w(
+        "[$id] deleted session $sessionId may still be working; the agent process ends once "
+        "the ${_residentSessions.length} other sessions loaded in it are gone",
+      );
     }
+    // This may also have been the last session that kept the process.
+    _syncWorkState();
   }
 
   Future<void> _waitForSettlement({required Future<void>? settlement}) async =>
@@ -3172,14 +3201,31 @@ abstract class AcpPlugin({
       return _DeletedSessionClose.closed;
     } on AcpRpcException catch (error, stackTrace) {
       if (isUnknownSessionRefusal(error: error)) return _DeletedSessionClose.unknownSession;
-      // The agent's own text can hold user content, so only the code is logged.
-      Log.e("[$id] session/close for deleted session $sessionId refused with code ${error.code}", null, stackTrace);
+      Log.e(
+        "[$id] session/close for deleted session $sessionId refused, data: ${_withoutTranscript(data: error.data)}",
+        error,
+        stackTrace,
+      );
       return _DeletedSessionClose.notConfirmed;
     } on Object catch (error, stackTrace) {
-      Log.e("[$id] session/close for deleted session $sessionId got no answer", error, stackTrace);
+      // A process that ended took the answer with it; there is nothing to report.
+      if (identical(_client, client)) {
+        Log.e("[$id] session/close for deleted session $sessionId got no answer", error, stackTrace);
+      }
       return _DeletedSessionClose.unanswered;
     }
   }
+
+  /// Error [data] for the local log, without the fields ACP carries prompt and
+  /// transcript content in.
+  static Object? _withoutTranscript({required Object? data}) => switch (data) {
+    final Map<dynamic, dynamic> map => {
+      for (final MapEntry(:key, :value) in map.entries)
+        key: const {"prompt", "content", "text"}.contains(key) ? "***" : _withoutTranscript(data: value),
+    },
+    final List<dynamic> list => [for (final item in list) _withoutTranscript(data: item)],
+    _ => data,
+  };
 
   void _forgetSession({required String sessionId}) {
     _approvalRegistry?.cancelForSession(sessionId: sessionId);
@@ -3667,17 +3713,16 @@ abstract class AcpPlugin({
         // resident process: no safe stop or suspension while either runs.
         childSessionTracker.hasActiveWork;
     _workState.set(busy ? PluginWorkState.busy : PluginWorkState.idle);
-    if (!busy && _endProcessWhenIdle && _pendingCreations == 0) _endProcess();
+    if (_endProcessWhenUnused && !busy && _residentSessions.isEmpty && _pendingCreations == 0) _endProcess();
   }
 
-  /// Ends the agent process on purpose; the next use starts a new one, which
-  /// loads the sessions it needs again.
+  /// Ends the agent process on purpose; the next use starts a new one.
   void _endProcess() {
-    Log.i("[$id] ending the agent process: a deleted session may still be working in it");
+    Log.i("[$id] no other session is loaded; ending the agent process a deleted session may still be working in");
     final ending = resetConnectionAfterExit();
     _endingProcess = ending;
     unawaited(ending.whenComplete(() => _endingProcess = null));
-    // Nothing runs without a process, so a safe stop may go ahead.
+    // No session is loaded any more, so a safe stop may go ahead.
     _workState.set(PluginWorkState.idle);
   }
 }
