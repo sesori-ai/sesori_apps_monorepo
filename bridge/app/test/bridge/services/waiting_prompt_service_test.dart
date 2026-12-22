@@ -186,13 +186,13 @@ void main() {
     await expectLater(
       bridge.send(id: "p1", text: "private words", picture: true),
       throwsA(
-        isA<PromptNotKeptException>()
+        isA<PromptNotStoredException>()
             .having(
               (error) => "$error",
               "text",
               allOf(isNot(contains("private words")), isNot(contains(_picture))),
             )
-            .having((error) => "${error.cause}", "cause", contains("disk full")),
+            .having((error) => error.sqliteCode, "SQLite code", 1811),
       ),
     );
     expect(bridge.plugin.sent, isEmpty);
