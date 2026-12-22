@@ -32,7 +32,7 @@ dependencies:
 
 dev_dependencies:
   bloc_test: ^10.0.2
-  build_runner: ^2.16.2
+  build_runner: ^2.16.2+1
   freezed: ^4.0.3
   injectable_generator: ^3.1.4
   json_serializable: ^6.15.2
