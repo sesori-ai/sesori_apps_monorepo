@@ -1667,15 +1667,17 @@ void main() {
       final log = BufferingStdout();
       IOOverrides.global = _StderrOverrides(output: log);
       addTearDown(() => IOOverrides.global = null);
-      await plugin.deleteSession(sessionId);
+      final deleting = plugin.deleteSession(sessionId);
+      await waitForFrame("session/cancel");
       expect(frames("session/cancel"), hasLength(1));
       expect(log.text, contains("Stopping session $sessionId (source: sessionDeleted)"));
       final queueUpdateCount = emitted.whereType<BridgeSseQueuedPromptsUpdated>().length;
 
-      // The accepted prompt settles after the delete; accounting must not
-      // publish lifecycle events for the detached session.
+      // The accepted prompt settles after the session is forgotten; accounting
+      // must not publish lifecycle events for the detached session.
       await pump();
       respondTo(promptFrame, {"stopReason": "cancelled"});
+      await deleting;
       for (var i = 0; i < 10; i++) {
         await pump();
       }
@@ -1698,12 +1700,14 @@ void main() {
       final failingSessionId = await createSession(cwd, "s-failure");
       await sendPrompt(failingSessionId, "fail");
       final failingPrompt = await waitForFrameCount("session/prompt", 2);
-      await plugin.deleteSession(failingSessionId);
+      final deletingFailing = plugin.deleteSession(failingSessionId);
+      await waitForFrameCount("session/cancel", 2);
       fake.emit({
         "jsonrpc": "2.0",
         "id": failingPrompt["id"],
         "error": {"code": -32000, "message": "late failure"},
       });
+      await deletingFailing;
       for (var i = 0; i < 10; i++) {
         await pump();
       }

@@ -73,6 +73,25 @@ void main() {
       }
     });
 
+    test("an exit the plugin caused itself keeps it ready", () async {
+      final wrapper = AcpBridgePlugin(plugin: plugin, clock: _ImmediateClock());
+      addTearDown(() => wrapper.shutdown(budget: null));
+      final connecting = wrapper.connect(budget: const Duration(seconds: 5), startAborted: StartAbortSignal.never);
+      await waitForFrame("initialize");
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": fake.written.firstWhere((frame) => frame["method"] == "initialize")["id"],
+        "result": {"protocolVersion": 1, "agentCapabilities": <String, dynamic>{}, "authMethods": <Object?>[]},
+      });
+      await connecting;
+
+      await plugin.resetConnectionAfterExit();
+      await fake.exitCode;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(wrapper.currentStatus, isA<PluginReady>());
+    });
+
     test("start rolls back as soon as the start is aborted during a hanging handshake", () async {
       final controller = StartAbortController();
       final stopwatch = Stopwatch()..start();

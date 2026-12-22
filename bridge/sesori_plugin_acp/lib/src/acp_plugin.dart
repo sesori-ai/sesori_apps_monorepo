@@ -169,6 +169,9 @@ abstract class AcpPlugin({
   /// JSON-RPC "invalid params", which some agents also answer a load with.
   static const int _rpcInvalidParams = -32602;
 
+  /// ACP's resource-not-found code.
+  static const int _rpcResourceNotFound = -32002;
+
   /// What GitHub Copilot's invalid-params refusal says when it is asked to
   /// load a session it already holds.
   static const String _alreadyLoadedRefusal = "already loaded";
@@ -232,6 +235,17 @@ abstract class AcpPlugin({
   /// Sessions with a `session/prompt` currently in flight, in dispatch order.
   /// Per-session serialization guarantees a session appears at most once.
   final List<String> _inFlightTurnSessions = [];
+
+  /// Set when a deleted session may still be working in the agent process:
+  /// [_syncWorkState] ends the process once no other session needs it.
+  bool _endProcessWhenIdle = false;
+
+  /// The deliberate process end under way, if any. The next connection waits
+  /// for it, so two processes never hold the same sessions.
+  Future<void>? _endingProcess;
+
+  /// Session creations in flight, which no session's own state shows yet.
+  int _pendingCreations = 0;
 
   /// The most recently dispatched turn's session. Retained past turn end so a
   /// server request landing on the turn boundary still resolves to the right
@@ -342,8 +356,13 @@ abstract class AcpPlugin({
   /// agent process this plugin spawns. A timeout tears the process down.
   Duration get initializeTimeout => AcpAgentApi.defaultRequestTimeout;
 
-  /// Maximum time deletion waits for a cancelled target turn before close.
+  /// Maximum time deletion waits for a cancelled target turn, once before
+  /// `session/close` and once more after it.
   Duration get sessionCloseSettlementTimeout => const Duration(seconds: 5);
+
+  /// Deadline for `session/close`. Longer than the 10 s Hermes gives a running
+  /// turn to end before it answers.
+  Duration get sessionCloseTimeout => const Duration(seconds: 15);
 
   Duration get rootSessionCancelSettlementTimeout => const Duration(seconds: 20);
 
@@ -393,6 +412,11 @@ abstract class AcpPlugin({
   /// sent again every second until the agent takes it. ACP defines no such
   /// rejection, so the base classifies none.
   bool isBusyPromptRejection({required AcpRpcException error}) => false;
+
+  /// Whether [error] refused a `session/close` because the agent does not know
+  /// the session, so nothing can be running on it.
+  bool isUnknownSessionRefusal({required AcpRpcException error}) =>
+      error.method == AcpRpcException.responseMethod && error.code == _rpcResourceNotFound;
 
   /// Optional `_meta` for `session/new`, `session/load` and `session/resume`
   /// on a live process and for the history process's `session/load`, given
@@ -616,6 +640,7 @@ abstract class AcpPlugin({
     if (registry == null) return;
     final attribution = _serverRequestAttribution(request: request);
     switch (attribution) {
+      case AcpToolCallSessionFound(:final sessionId) when childSessionTracker.isDeleted(sessionId: sessionId):
       case AcpToolCallSessionAmbiguous():
         registry.rejectAmbiguousServerRequest(request: request);
       case AcpToolCallSessionNotFound():
@@ -649,6 +674,11 @@ abstract class AcpPlugin({
     if (explicit != null && explicit.isNotEmpty) return AcpToolCallSessionFound(sessionId: explicit);
     final toolLookup = _serverRequestToolSessionLookup(request: request);
     if (toolLookup is! AcpToolCallSessionNotFound) return toolLookup;
+    // A deleted session's leftover turn may have sent it, and must not get it
+    // approved through another session.
+    if (_inFlightTurnSessions.any((sessionId) => childSessionTracker.isDeleted(sessionId: sessionId))) {
+      return const AcpToolCallSessionAmbiguous();
+    }
     final activeSessionId = activeTurnSessionId;
     return activeSessionId == null
         ? const AcpToolCallSessionNotFound()
@@ -752,6 +782,7 @@ abstract class AcpPlugin({
     if (existing != null) return existing;
     final future = () async {
       _authenticationFailure = null;
+      if (_endingProcess case final ending?) await ending;
       final client = _createClient(logTag: id, processFactory: _processFactory);
       _client = client;
       try {
@@ -855,6 +886,7 @@ abstract class AcpPlugin({
     // they go idle, and any root idle they were holding back is released.
     childSessionTracker.cancelAll().forEach(_eventBuffer.add);
     childSessionTracker.clear();
+    _endProcessWhenIdle = false;
     _workState.set(PluginWorkState.unknown);
     _connectFuture = null;
     _authenticationFailure = null;
@@ -1182,6 +1214,32 @@ abstract class AcpPlugin({
     required String? userVisibleText,
     required PluginSessionVariant? variant,
     required bool fastMode,
+    required String? agent,
+    required ({String providerID, String modelID})? model,
+  }) async {
+    _pendingCreations++;
+    try {
+      return await _createSession(
+        directory: directory,
+        parentSessionId: parentSessionId,
+        parts: parts,
+        userVisibleText: userVisibleText,
+        variant: variant,
+        agent: agent,
+        model: model,
+      );
+    } finally {
+      _pendingCreations--;
+      if (_client != null) _syncWorkState();
+    }
+  }
+
+  Future<PluginSession> _createSession({
+    required String directory,
+    required String? parentSessionId,
+    required List<PluginPromptPart> parts,
+    required String? userVisibleText,
+    required PluginSessionVariant? variant,
     required String? agent,
     required ({String providerID, String modelID})? model,
   }) async {
@@ -3060,38 +3118,73 @@ abstract class AcpPlugin({
     );
   }
 
+  /// Never fails on the agent's account: the session is forgotten first, then its work in the
+  /// agent is stopped. When the agent can't show that it stopped, its process
+  /// ends as soon as no other session is working in it.
   @override
   Future<void> deleteSession(String sessionId) async {
     final state = _turnStates[sessionId];
+    final settlement = state?.activeSettlement?.future;
+    final client = _client;
+    final resident = _residentSessions.contains(sessionId);
+    final hadActiveChildren = childSessionTracker.hasActiveWorkForSession(sessionId: sessionId);
     if ((state?.pending ?? 0) > 0) {
       PluginStopSource.sessionDeleted.logAttempt(pluginId: id, sessionId: sessionId);
       await _abortSession(sessionId: sessionId, sendSessionCancel: true);
     }
-    _approvalRegistry?.cancelForSession(sessionId: sessionId);
-    final canClose = _initResult?.agentCapabilities.closeSession ?? false;
-    if (canClose && _residentSessions.contains(sessionId)) {
-      try {
-        await state?.activeSettlement?.future.timeout(
-          sessionCloseSettlementTimeout,
-        );
-        await AcpAgentApi(client: await _connectedClient()).closeSession(
-          sessionId: sessionId,
-          timeout: AcpAgentApi.defaultRequestTimeout,
-        );
-      } on Object catch (error, stackTrace) {
-        Error.throwWithStackTrace(
-          PluginOperationException(
-            operation: "deleteSession",
-            message: "ACP session did not settle and close",
-            cause: error,
-          ),
-          stackTrace,
-        );
-      }
+    // A turn that ends after the deletion reports no stop.
+    state?.userStopGeneration = null;
+    _forgetSession(sessionId: sessionId);
+    if (client == null || !resident) return;
+
+    await _waitForSettlement(settlement: settlement);
+    final closed = (_initResult?.agentCapabilities.closeSession ?? false)
+        ? await _closeDeletedSession(client: client, sessionId: sessionId)
+        : _DeletedSessionClose.notConfirmed;
+    switch (closed) {
+      case _DeletedSessionClose.unknownSession:
+        return;
+      case _DeletedSessionClose.closed:
+        await _waitForSettlement(settlement: settlement);
+      case _DeletedSessionClose.notConfirmed || _DeletedSessionClose.unanswered:
+        break;
     }
+    // The process ended meanwhile, and the session's work with it.
+    if (!identical(_client, client)) return;
+    if (_inFlightTurnSessions.contains(sessionId) ||
+        closed == _DeletedSessionClose.unanswered ||
+        (closed == _DeletedSessionClose.notConfirmed && hadActiveChildren)) {
+      Log.w("[$id] deleted session $sessionId may still be working; ending the agent process once it is idle");
+      _endProcessWhenIdle = true;
+      _syncWorkState();
+    }
+  }
+
+  Future<void> _waitForSettlement({required Future<void>? settlement}) async =>
+      await settlement?.timeout(sessionCloseSettlementTimeout, onTimeout: () {});
+
+  Future<_DeletedSessionClose> _closeDeletedSession({
+    required AcpStdioClient client,
+    required String sessionId,
+  }) async {
+    try {
+      await AcpAgentApi(client: client).closeSession(sessionId: sessionId, timeout: sessionCloseTimeout);
+      return _DeletedSessionClose.closed;
+    } on AcpRpcException catch (error, stackTrace) {
+      if (isUnknownSessionRefusal(error: error)) return _DeletedSessionClose.unknownSession;
+      // The agent's own text can hold user content, so only the code is logged.
+      Log.e("[$id] session/close for deleted session $sessionId refused with code ${error.code}", null, stackTrace);
+      return _DeletedSessionClose.notConfirmed;
+    } on Object catch (error, stackTrace) {
+      Log.e("[$id] session/close for deleted session $sessionId got no answer", error, stackTrace);
+      return _DeletedSessionClose.unanswered;
+    }
+  }
+
+  void _forgetSession({required String sessionId}) {
+    _approvalRegistry?.cancelForSession(sessionId: sessionId);
     _turnStates.remove(sessionId);
     _pendingSelections.remove(sessionId);
-    _inFlightTurnSessions.remove(sessionId);
     if (_lastTurnSessionId == sessionId) _lastTurnSessionId = null;
     _sessionStatuses.remove(sessionId);
     _syntheticInitialPromptTimes.remove(sessionId);
@@ -3531,6 +3624,7 @@ abstract class AcpPlugin({
   Future<void> dispose() async {
     // dispose() must not throw — every step below is isolated (see
     // [_teardownConnection]); the stream closes are best-effort too.
+    if (_endingProcess case final ending?) await ending;
     await _teardownConnection();
     try {
       await _childSessionChanges?.cancel();
@@ -3573,7 +3667,29 @@ abstract class AcpPlugin({
         // resident process: no safe stop or suspension while either runs.
         childSessionTracker.hasActiveWork;
     _workState.set(busy ? PluginWorkState.busy : PluginWorkState.idle);
+    if (!busy && _endProcessWhenIdle && _pendingCreations == 0) _endProcess();
   }
+
+  /// Ends the agent process on purpose; the next use starts a new one, which
+  /// loads the sessions it needs again.
+  void _endProcess() {
+    Log.i("[$id] ending the agent process: a deleted session may still be working in it");
+    final ending = resetConnectionAfterExit();
+    _endingProcess = ending;
+    unawaited(ending.whenComplete(() => _endingProcess = null));
+    // Nothing runs without a process, so a safe stop may go ahead.
+    _workState.set(PluginWorkState.idle);
+  }
+}
+
+/// What `session/close` showed about a deleted session's work.
+enum _DeletedSessionClose() {
+  closed,
+  unknownSession,
+
+  /// The agent refused, or offers no `session/close`.
+  notConfirmed,
+  unanswered,
 }
 
 /// Mutable per-session turn-queue fields. [AcpPlugin] owns all the logic —

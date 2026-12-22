@@ -116,6 +116,20 @@ class HermesPlugin({
     _hermesSessionOptionsService.forgetSession(sessionId: sessionId);
   }
 
+  static const int _rpcInternalError = -32603;
+
+  /// Hermes 1.0.8 refuses to close a session it does not hold with an internal
+  /// error whose details are `not_found` (verified live).
+  @override
+  bool isUnknownSessionRefusal({required AcpRpcException error}) =>
+      super.isUnknownSessionRefusal(error: error) ||
+      (error.method == AcpRpcException.responseMethod &&
+          error.code == _rpcInternalError &&
+          switch (error.data) {
+            {"details": "not_found"} => true,
+            _ => false,
+          });
+
   /// Hermes keeps a `session/cancel` that reaches an idle session and refuses
   /// that session's next prompt with "Stopped waiting for another Hermes
   /// process on this session. Your message was not processed." (verified
