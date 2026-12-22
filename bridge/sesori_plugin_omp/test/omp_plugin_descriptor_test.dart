@@ -299,6 +299,7 @@ void main() {
         "OMP_PROFILE": "work",
         "PI_CODING_AGENT_DIR": "/profile",
         "PI_INTENT_TRACING": "1",
+        "PI_NO_PTY": "1",
       });
       expect(
         processes.lifetimes.single,
@@ -310,6 +311,16 @@ void main() {
       );
       await plugin.shutdown(budget: null);
       expect(processes.gracefulSignals, [1]);
+    });
+
+    test("keeps the user's own PI_NO_PTY", () async {
+      final processes = _Processes(acp: true);
+      final plugin = await OmpPluginDescriptor.production().start(
+        _Host(processes: processes, environment: const {"PI_NO_PTY": "0"}),
+      );
+
+      expect(processes.environments.single, containsPair("PI_NO_PTY", "0"));
+      await plugin.shutdown(budget: null);
     });
 
     test("starts degraded when the ACP handshake cannot connect", () async {
@@ -472,6 +483,11 @@ class _Host({
   @override required final HostProcessService processes,
   StartAbortSignal? startAborted,
   @override final ServerClock clock = const ServerClock(),
+  @override
+  final Map<String, String> environment = const {
+    "OMP_PROFILE": "work",
+    "PI_CODING_AGENT_DIR": "/profile",
+  },
 }) implements PluginHost {
   @override
   final StartAbortSignal startAborted = startAborted ?? StartAbortSignal.never;
@@ -481,12 +497,6 @@ class _Host({
 
   @override
   PluginConfig get config => const PluginConfig(values: {OmpPluginDescriptor.binOption: "omp"});
-
-  @override
-  Map<String, String> get environment => const {
-    "OMP_PROFILE": "work",
-    "PI_CODING_AGENT_DIR": "/profile",
-  };
 
   @override
   String? get provisionedRuntimePath => null;

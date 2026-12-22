@@ -28,6 +28,11 @@ abstract final class OmpBinary() {
   /// `<tool>: <subject>` without it. Older releases already default to on.
   static const Map<String, String> _environment = {"PI_INTENT_TRACING": "1"};
 
+  /// Set unless the user set it. Over ACP a bash call that asks for a terminal
+  /// (`pty: true`) crashes on OMP 19.8.6; with this OMP runs the command without
+  /// one and says so in the result.
+  static const Map<String, String> overridableEnvironment = {"PI_NO_PTY": "1"};
+
   static AcpLaunchSpec launchSpec({
     required String binary,
     required String cwd,

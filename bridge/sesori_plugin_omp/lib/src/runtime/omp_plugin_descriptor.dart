@@ -347,7 +347,8 @@ final class const OmpPluginDescriptor({
       scratchDirectory: null,
       processFactory: hostProcessAcpFactory(
         processes: host.processes,
-        environment: host.environment,
+        // The user's own value wins.
+        environment: {...OmpBinary.overridableEnvironment, ...host.environment},
         sharedHelperArguments: OmpBinary.sharedHelperArguments,
       ),
       clock: host.clock,

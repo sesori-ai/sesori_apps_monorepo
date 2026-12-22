@@ -1639,6 +1639,14 @@ The other harnesses advertise nothing a picker owns (checked 2026-11-15):
 - DeepSeek 0.2.2: read from the installed command registry, no live capture.
 - Antigravity 1.5.2: from packaged source (same command list as 1.4.5), no live capture.
 
+## Shell commands that ask for a terminal
+
+Oh My Pi's bash tool has a `pty` argument. Over ACP there is no terminal to give,
+and OMP 19.8.6 fails such a call instead of returning its output. Sesori starts
+OMP with `PI_NO_PTY=1`, unless the user set that variable, so the command runs
+without a terminal and its result ends with `[pty unavailable; ran without]`.
+Verified live on 2026-12-22 with OMP 19.8.6.
+
 ## Pi extension startup dialogs
 
 Pi RPC supports extension select, confirm, input, and editor dialogs during
