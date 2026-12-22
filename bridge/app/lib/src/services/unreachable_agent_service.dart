@@ -138,30 +138,59 @@ class UnreachableAgentService({
     final problem = _startProblem(agent: agent, stretch: stretch);
     return SessionNotice(
       summary: "Sesori can't reach $name",
-      guidance: problem == null
-          ? "$harness did not confirm a notice to $name (agent_id: $id) for ${tellAfter.inMinutes} minutes. "
-                "Unsent: $items. Check on $name before you send it again; the first copy may still arrive."
-          : "$name (agent_id: $id) has been unreachable for ${tellAfter.inMinutes} minutes: $harness $problem. "
-                "Waiting: $items. They go out once it works again; don't resend them. Tell the user what to fix, or "
-                "move the work.",
+      guidance: switch (problem) {
+        null =>
+          "$harness did not confirm a notice to $name (agent_id: $id) for ${tellAfter.inMinutes} minutes. "
+              "Unsent: $items. Check on $name before you send it again; the first copy may still arrive.",
+        (:final reason, next: _WhatNext.goesOutByItself) =>
+          "${_unreachable(agent: agent, harness: harness, reason: reason, items: items)} They go out once it works "
+              "again; don't resend them. Tell the user what to fix, or move the work.",
+        (:final reason, next: _WhatNext.needsMessage) =>
+          "${_unreachable(agent: agent, harness: harness, reason: reason, items: items)} Tell the user what to fix, "
+              "or move the work. Once the cause is fixed, send $name one short message; the waiting ones go out with "
+              "it. Don't resend them.",
+      },
       reference: null,
       detail: null,
     );
   }
 
+  static String _unreachable({
+    required SesoriAgent agent,
+    required String harness,
+    required String reason,
+    required String items,
+  }) =>
+      "${agent.name} (agent_id: ${agent.id}) has been unreachable for ${tellAfter.inMinutes} minutes: $harness "
+      "$reason. Waiting: $items.";
+
   /// Why [agent]'s harness can't start, or null when it can and only did not
   /// confirm what it was sent.
-  String? _startProblem({required SesoriAgent agent, required _BlockedStretch stretch}) =>
+  ///
+  /// What waits goes out by itself once the harness is ready again, or once
+  /// its old process is gone. A failed start leaves the harness ready, so
+  /// nothing tells when it would work: only the next message tries it again.
+  _StartProblem? _startProblem({required SesoriAgent agent, required _BlockedStretch stretch}) =>
       switch (_plugins.startBlocker(pluginId: agent.pluginId)) {
-        HarnessStartBlocker.signInRequired => "is signed out",
-        HarnessStartBlocker.notInstalled || HarnessStartBlocker.installing => "is not installed",
-        HarnessStartBlocker.outdated => "is outdated",
-        HarnessStartBlocker.turnedOff => "is turned off",
-        HarnessStartBlocker.failed || HarnessStartBlocker.unusable => "failed to start",
-        HarnessStartBlocker.stopping ||
-        HarnessStartBlocker.setupUnknown ||
-        null => stretch.byOldProcess ? "has an old process still running" : null,
+        HarnessStartBlocker.signInRequired => (reason: "is signed out", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.notInstalled ||
+        HarnessStartBlocker.installing => (reason: "is not installed", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.outdated => (reason: "is outdated", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.turnedOff => (reason: "is turned off", next: _WhatNext.goesOutByItself),
+        // Its setup check failed, and it is ready again once that passes.
+        HarnessStartBlocker.unusable => (reason: "failed to start", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.failed => (reason: "failed to start", next: _WhatNext.needsMessage),
+        HarnessStartBlocker.stopping || HarnessStartBlocker.setupUnknown || null =>
+          stretch.byOldProcess ? (reason: "has an old process still running", next: _WhatNext.goesOutByItself) : null,
       };
+}
+
+/// Why a harness can't start, and what becomes of what waits once it can.
+typedef _StartProblem = ({String reason, _WhatNext next});
+
+enum _WhatNext() {
+  goesOutByItself,
+  needsMessage,
 }
 
 /// The time since a notice to an agent was first blocked, with none reaching

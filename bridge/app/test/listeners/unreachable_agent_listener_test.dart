@@ -50,6 +50,11 @@ const _report = NamedSessionNotice(
   waitingAs: "octo/app#12 (PR report)",
 );
 
+const _goesOut = "They go out once it works again; don't resend them. Tell the user what to fix, or move the work.";
+const _needsMessage =
+    "Tell the user what to fix, or move the work. Once the cause is fixed, send SEO one short message; the waiting "
+    "ones go out with it. Don't resend them.";
+
 void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
@@ -145,20 +150,25 @@ void main() {
     });
   });
 
-  for (final (blocker, words) in [
-    (HarnessStartBlocker.signInRequired, "is signed out"),
-    (HarnessStartBlocker.notInstalled, "is not installed"),
-    (HarnessStartBlocker.outdated, "is outdated"),
-    (HarnessStartBlocker.turnedOff, "is turned off"),
-    (HarnessStartBlocker.failed, "failed to start"),
-    (null, "has an old process still running"),
+  for (final (blocker, words, next) in [
+    (HarnessStartBlocker.signInRequired, "is signed out", _goesOut),
+    (HarnessStartBlocker.notInstalled, "is not installed", _goesOut),
+    (HarnessStartBlocker.outdated, "is outdated", _goesOut),
+    (HarnessStartBlocker.turnedOff, "is turned off", _goesOut),
+    (HarnessStartBlocker.unusable, "failed to start", _goesOut),
+    (HarnessStartBlocker.failed, "failed to start", _needsMessage),
+    (null, "has an old process still running", _goesOut),
   ]) {
-    test("says the harness $words", () {
+    test("says the harness $words (${blocker?.name}) and how what waits goes out", () {
       run((async, bridge) {
         plugins.blocker = blocker;
         bridge.blocked(notice: _message, byOldProcess: blocker == null);
         async.elapse(UnreachableAgentService.tellAfter);
-        expect(notices.sent.single.notice.guidance, contains("10 minutes: Fake Code $words. Waiting: $messageId"));
+        expect(
+          notices.sent.single.notice.guidance,
+          "SEO (agent_id: ${seo.id}) has been unreachable for 10 minutes: Fake Code $words. "
+          "Waiting: $messageId (message from Sesori). $next",
+        );
       });
     });
   }

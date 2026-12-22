@@ -580,6 +580,20 @@ void main() {
     expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
   });
 
+  test("two messages a harness that failed to start refused go out once, in order, with the next one", () async {
+    notices.mode = ScriptedNoticeMode.drop;
+    await messageSeo("First.");
+    await messageSeo("Second.");
+    expect(notices.sent, isEmpty);
+
+    notices.mode = ScriptedNoticeMode.send;
+    await messageSeo("Third.");
+    await service.resumePending(agentId: null);
+
+    expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.\n\n---\n\nThird.");
+    expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
+  });
+
   test("a dropped delivery stays unsent for the next delivery and for startup", () async {
     notices.mode = ScriptedNoticeMode.drop;
     await messageSeo("First.");

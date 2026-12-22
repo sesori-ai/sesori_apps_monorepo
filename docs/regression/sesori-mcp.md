@@ -449,7 +449,8 @@ own, because there a session given one breaks the profile's own servers
   its orchestrator gets one plain notice, "Sesori can't reach <agent>". It names what waits by id and kind (a message
   from Sesori, a duty with its name, a PR report with its number), never the text. When the harness can't start (signed
   out, not installed, outdated, turned off, failed, or an old process still running) it gives that reason and says not
-  to resend; otherwise it says the notice is not confirmed and to check on the agent before sending again. A notice
+  to resend. After a failed start it also asks for one short message once the cause is fixed: that harness stays ready,
+  so only the next message tries it again, and carries the waiting ones. Otherwise it says the notice is not confirmed and to check on the agent before sending again. A notice
   that only waits for a turn does not count, and an unconfirmed one is told only once the agent's turn is over.
   Nothing is told about a paused, retired or moved agent, or when the orchestrator itself is blocked. That Sesori was
   told is kept on the roster row (`unreachable_told_at`, schema v61) until a notice reaches the agent or it moves, so
