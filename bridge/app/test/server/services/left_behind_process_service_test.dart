@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/server/api/system_process_api.dart";
 import "package:sesori_bridge/src/server/api/windows_job_object_api.dart";
 import "package:sesori_bridge/src/server/host/bridge_host_process_service.dart";
 import "package:sesori_bridge/src/server/models/harness_process_record.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/server/repositories/harness_process_repository.dart";
 import "package:sesori_bridge/src/server/repositories/process_repository.dart";
 import "package:sesori_bridge/src/server/services/left_behind_process_service.dart";
@@ -313,7 +314,7 @@ void main() {
       await expectLater(
         leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
         throwsA(
-          isA<PluginRefusalException>().having(
+          isA<LeftBehindHarnessException>().having(
             (refusal) => refusal.userFacingReason,
             "userFacingReason",
             "Test Agent is still running in this folder from before Sesori restarted, and it couldn't be stopped. "
@@ -369,6 +370,7 @@ void main() {
     await _waitUntil(() async => signals.graceful.contains(harness));
 
     var refusals = 0;
+    Future<bool>? ended;
     await _waitUntil(() async {
       try {
         await _withShortTimers(
@@ -376,13 +378,15 @@ void main() {
           body: () => leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
         );
         return true;
-      } on PluginRefusalException {
+      } on LeftBehindHarnessException catch (refusal) {
         refusals++;
+        ended ??= refusal.ended;
         return false;
       }
     });
 
     expect(refusals, greaterThan(0));
+    expect(await ended, isTrue);
     expect(await _isRunning(pid: harness), isFalse);
     await cleanup;
     expect(signals.graceful.where((pid) => pid == harness), hasLength(1));
@@ -432,7 +436,7 @@ void main() {
         body: () => leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
       );
 
-      await expectLater(prompt(), throwsA(isA<PluginRefusalException>()));
+      await expectLater(prompt(), throwsA(isA<LeftBehindHarnessException>()));
       expect((await records.readAll()).single.pid, harness);
 
       // Once that attempt gave up, a prompt can't even see the process.
@@ -440,7 +444,7 @@ void main() {
         try {
           await prompt();
           return true;
-        } on PluginRefusalException {
+        } on LeftBehindHarnessException {
           return false;
         }
       });
@@ -460,7 +464,7 @@ void main() {
 
     await expectLater(
       leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
-      throwsA(isA<PluginRefusalException>()),
+      throwsA(isA<LeftBehindHarnessException>()),
     );
     expect((await records.readAll()).single.pid, harness);
   });

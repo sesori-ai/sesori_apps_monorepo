@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/repositories/project_catalog_identity_calculat
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/send_prompt_handler.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -670,11 +671,7 @@ void main() {
     test("a harness left by an earlier bridge returns 409 with its text before the plugin sees the prompt", () async {
       const reason =
           "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.";
-      leftBehind.refusal = const PluginRefusalException(
-        operation: "endLeftBehindProcess",
-        userFacingReason: reason,
-        cause: null,
-      );
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: reason, ended: Future.value(false));
 
       final response = await handler.routeForTest(
         makeRequest(

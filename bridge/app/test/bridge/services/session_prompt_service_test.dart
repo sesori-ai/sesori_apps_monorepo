@@ -14,6 +14,7 @@ import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
@@ -28,7 +29,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptPart,
         PluginPromptPartFileData,
         PluginPromptPartText,
-        PluginRefusalException,
         PluginSesoriPromptReach,
         PluginSessionSelection,
         PluginStaleOptionsException;
@@ -138,19 +138,15 @@ void main() {
     });
 
     test("sends nothing while the process of an earlier bridge still runs", () async {
-      leftBehind.refusal = const PluginRefusalException(
-        operation: "endLeftBehindProcess",
-        userFacingReason: "Still running.",
-        cause: null,
-      );
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
 
       await expectLater(
         sendCommand(),
         throwsA(
           isA<SessionPromptRefusedException>().having(
-            (error) => error.cause.userFacingReason,
-            "reason",
-            "Still running.",
+            (error) => error.cause,
+            "cause",
+            isA<LeftBehindHarnessException>(),
           ),
         ),
       );

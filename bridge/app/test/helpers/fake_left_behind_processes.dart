@@ -1,8 +1,9 @@
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/server/services/left_behind_process_service.dart";
 
 /// Has nothing left behind, unless [refusal] is set.
 class FakeLeftBehindProcesses() implements LeftBehindProcessService {
-  Exception? refusal;
+  LeftBehindHarnessException? refusal;
   final List<({String pluginId, String directory})> checked = [];
 
   @override

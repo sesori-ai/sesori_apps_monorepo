@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../models/harness_process_record.dart";
+import "../models/left_behind_harness_exception.dart";
 import "../repositories/harness_process_repository.dart";
 import "../repositories/process_repository.dart";
 
@@ -83,7 +84,7 @@ class LeftBehindProcessService({
   }
 
   /// Tries once more to end what an earlier bridge left of [pluginId] in
-  /// [directory], and throws a [PluginRefusalException] while it still runs,
+  /// [directory], and throws a [LeftBehindHarnessException] while it still runs,
   /// so no second process joins it there. When it was seen running but its end
   /// can't be confirmed in time, that counts as still running. When it can't
   /// be checked at all, its record is dropped instead: a failing check must
@@ -93,9 +94,10 @@ class LeftBehindProcessService({
       (record) => record.pluginId == pluginId && record.workingDirectory == directory,
     );
     for (final record in records.toList()) {
+      final attempt = _settle(record: record, gracefulWait: _forcedExitWait);
       _Outcome outcome;
       try {
-        outcome = await _settle(record: record, gracefulWait: _forcedExitWait).timeout(
+        outcome = await attempt.timeout(
           _sendDeadline,
           onTimeout: () => _ending.contains(record)
               ? _Outcome.running
@@ -106,13 +108,12 @@ class LeftBehindProcessService({
         outcome = _Outcome.done;
       }
       if (outcome == _Outcome.running) {
-        throw PluginRefusalException(
-          operation: "endLeftBehindProcess",
+        throw LeftBehindHarnessException(
           userFacingReason:
               "${_harnessNames[pluginId] ?? pluginId} is still running in this folder from before Sesori restarted, "
               "and it couldn't be stopped. Try again in a moment. If it keeps happening, restart the computer Sesori "
               "runs on.",
-          cause: null,
+          ended: attempt.then((settled) => settled != _Outcome.running),
         );
       }
       _unended.remove(record);

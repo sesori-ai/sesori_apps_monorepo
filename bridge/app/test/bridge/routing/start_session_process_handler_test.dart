@@ -1,5 +1,6 @@
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/start_session_process_handler.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -100,11 +101,7 @@ void main() {
     });
 
     test("starts nothing while the process of an earlier bridge still runs", () async {
-      leftBehind.refusal = const PluginRefusalException(
-        operation: "endLeftBehindProcess",
-        userFacingReason: "Still running.",
-        cause: null,
-      );
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
 
       final response = await handler.handle(
         request: makeRequest("POST", "/session/process/start"),

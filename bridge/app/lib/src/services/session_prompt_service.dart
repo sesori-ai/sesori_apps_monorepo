@@ -22,6 +22,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
+import "../server/models/left_behind_harness_exception.dart";
 import "../server/services/left_behind_process_service.dart";
 import "archived_session_validator.dart";
 import "chat_history_service.dart";
@@ -424,13 +425,13 @@ class SessionPromptService({
   };
 
   /// Starts the harness process of [sessionId] without running a turn. Throws a
-  /// [PluginRefusalException] while one left by an earlier bridge still runs.
+  /// [LeftBehindHarnessException] while one left by an earlier bridge still runs.
   Future<void> startSessionProcess({required String sessionId}) async {
     await _requireNoLeftBehindHarness(sessionId: sessionId);
     await _sessionRepository.startSessionProcess(sessionId: sessionId);
   }
 
-  /// Throws a [PluginRefusalException] while a harness process an earlier
+  /// Throws a [LeftBehindHarnessException] while a harness process an earlier
   /// bridge left in the session's folder still runs.
   Future<void> _requireNoLeftBehindHarness({required String sessionId}) async {
     final session = await _sessionRepository.getStoredSession(sessionId: sessionId);
