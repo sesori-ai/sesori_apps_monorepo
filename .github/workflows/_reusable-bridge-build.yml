@@ -33,6 +33,11 @@ on:
     # Declarations make these names available in a called workflow. They remain
     # optional because callers pass nothing: the build job's macos-signing
     # environment supplies and overrides them.
+      macos_native_tests:
+        description: "Run the bridge's macOS-only tests in the ARM64 macOS build"
+        required: false
+        default: false
+        type: boolean
     secrets:
       MACOS_CERT_P12_BASE64:
         required: false
@@ -118,6 +123,17 @@ jobs:
         uses: ./.ci-workflow/.github/actions/prefetch-sqlite3-native
         with:
           workspace: bridge
+
+      # Uses a throwaway keychain file it creates and deletes.
+      - name: Test the keychain secret store, without prompts
+        if: inputs.macos_native_tests && matrix.asset_name == 'sesori-bridge-macos-arm64'
+        run: dart test test/api/macos_keychain_secret_storage_native_test.dart
+        working-directory: bridge/app
+
+      - name: Test the bundled power observer
+        if: inputs.macos_native_tests && matrix.asset_name == 'sesori-bridge-macos-arm64'
+        run: dart test test/api/macos_system_power_observer_native_test.dart
+        working-directory: bridge/app
 
       - name: Apply build version
         shell: bash
