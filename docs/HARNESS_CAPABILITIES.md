@@ -998,12 +998,17 @@ happens to a turn Sesori started:
 - An orderly bridge stop or restart cancels it first, on every platform: the turn ends, its running command is
   interrupted and an open permission request is refused (verified live).
 - After a crash, a kill or a cancel that gets no answer in time, it runs on to its end. It already did where launchd
-  owned the gateway; now also on Linux and Windows. A message sent to the session meanwhile waits for the old turn, and
-  both answers appear (verified live).
+  owned the gateway; now also on Linux and Windows. When Sesori's Hermes process starts again, it asks the gateway once
+  which sessions run a turn and follows those Sesori started, each over its own connection until the turn ends. Such a
+  session is busy, a message sent to it waits and goes out once after the turn, and
+  the history is read again at its end, so the answer appears in an open chat too (verified live on `1.0.8` through the
+  full bridge and the phone app). Stop does not reach such a turn yet: it only drops the waiting messages.
+  Sesori does not show such a turn's output while it runs. Sesori pings that connection every 60 seconds, so a
+  gateway that froze is noticed within two minutes and dialled again. A working gateway answered within 1.1 s, and within
+  9.1 s with 11 busy sessions on a loaded computer. If the gateway stops answering for a few minutes while the turn runs,
+  Sesori takes the turn for over. A Hermes without `gateway attach` shows the session as interrupted, as before.
 - A permission request such a turn has open, or opens later, is refused after Hermes's own timeout, 300 seconds by
-  default, and the command does not run. If a message is sent to the session before that, the request appears again and
-  the answer reaches Hermes; opening the session alone does not show it (verified live). A Hermes set to approve
-  commands automatically runs them without asking.
+  default, and the command does not run. Sesori shows the session as busy and does not show the request. A Hermes set to approve commands automatically runs them without asking.
 
 Limits:
 

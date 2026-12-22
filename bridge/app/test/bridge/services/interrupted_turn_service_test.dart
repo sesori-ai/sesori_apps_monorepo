@@ -1,6 +1,7 @@
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/interrupted_turn_service.dart";
@@ -16,6 +17,7 @@ void main() {
   late SessionInterruptionRepository interruptions;
   late RecordingInterruptionMutations mutations;
   late TestChatHistory history;
+  late _HistorySessions historySessions;
   final earlierRun = DateTime.utc(2026, 11, 15, 10);
   final thisRun = DateTime.utc(2026, 11, 15, 11);
 
@@ -23,7 +25,11 @@ void main() {
     db = createTestDatabase();
     interruptions = SessionInterruptionRepository(dao: SessionInterruptionDao(database: db));
     mutations = RecordingInterruptionMutations();
-    history = createTestChatHistory(interruptions: interruptions, mutations: mutations);
+    history = createTestChatHistory(
+      interruptions: interruptions,
+      mutations: mutations,
+      sessionRepository: historySessions = _HistorySessions(),
+    );
     for (final sessionId in ["idle", "missing", "busy", "empty"]) {
       await insertTestSessionInDirectory(
         db: db,
@@ -88,6 +94,14 @@ void main() {
       startedBefore: thisRun.add(const Duration(seconds: 1)),
     );
     expect([for (final row in running) (row.sessionId, row.startedAt)], [("busy", thisRun)]);
+
+    // Its answer is read once it ends, though nobody opened the chat meanwhile.
+    historySessions.read.clear();
+    history.service
+      ..reimportAfterTurn(sessionId: "idle")
+      ..reimportAfterTurn(sessionId: "busy");
+    await history.service.drain();
+    expect(historySessions.read, {"busy"});
   });
 
   test("keeps every row when the plugin's statuses cannot be read", () async {
@@ -97,6 +111,20 @@ void main() {
     expect(await interruptions.readLeftovers(pluginId: "codex", startedBefore: thisRun), hasLength(4));
     expect(mutations.updated, isEmpty);
   });
+}
+
+/// Records which sessions' history is looked up, and knows none of them.
+final class _HistorySessions() implements SessionRepository {
+  final Set<String> read = {};
+
+  @override
+  Future<StoredSession?> getStoredSession({required String sessionId}) async {
+    read.add(sessionId);
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// The plugin's statuses, or a failed read when null.

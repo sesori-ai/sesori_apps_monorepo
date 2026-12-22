@@ -30,6 +30,40 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
   final Map<String, FakeGatewaySession> sessions = {};
   final List<Map<String, dynamic>> requests = [];
   final List<Future<void>> closedConnections = [];
+  final List<WebSocket> _sockets = [];
+
+  /// Ends the turn of [id] on its own, as a finished answer does.
+  void endTurn(String id) {
+    sessions[id]?.state = "idle";
+    _publishInfo(id);
+  }
+
+  void _publishInfo(String id) {
+    final session = sessions[id];
+    _publish(
+      type: "session.info",
+      payload: {"running": session?.state == "running", "execution_generation": session?.generation},
+    );
+  }
+
+  /// Ends the events of every open connection, which stays open, as Hermes does
+  /// for a client that fell behind.
+  void endEvents() => _publish(type: "session.replay_gap", payload: const {"latest_seq": 9});
+
+  void _publish({required String type, required Map<String, Object?> payload}) {
+    for (final socket in _sockets) {
+      socket.add(
+        jsonEncode({
+          "jsonrpc": "2.0",
+          "method": "event",
+          "params": {"type": type, "payload": payload},
+        }),
+      );
+    }
+  }
+
+  /// Drops every open connection; the turns go on.
+  Future<void> dropConnections() => Future.wait([for (final socket in _sockets.toList()) socket.close()]);
 
   /// Null as on a gateway older than 1.0, which has no `hold_queue`.
   bool? queueHeld = false;
@@ -44,6 +78,10 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
   /// Sent instead of the answer to `session.resume`.
   String? resumeFrame;
   int attaches = 0;
+
+  /// How many connections stay open but read nothing more, pings included,
+  /// once their `session.resume` was answered.
+  int silentResumes = 0;
 
   /// What no log or error may contain.
   List<String> get secrets => [ticket, "127.0.0.1", "${_server.port}", "/api/ws", "PRIVATE"];
@@ -86,6 +124,8 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
   Future<void> _accept(HttpRequest request) async {
     final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => protocol);
     closedConnections.add(socket.done);
+    _sockets.add(socket);
+    unawaited(socket.done.whenComplete(() => _sockets.remove(socket)));
     // An event the client did not ask for, as the real gateway sends.
     socket.add(jsonEncode({"jsonrpc": "2.0", "method": "event", "params": <String, Object>{}}));
     await for (final Object? frame in socket) {
@@ -97,12 +137,30 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
         continue;
       }
       socket.add(jsonEncode({"jsonrpc": "2.0", "id": message["id"], ..._answer(message: message)}));
+      if (message["method"] == "session.resume" && silentResumes > 0) {
+        silentResumes--;
+        await Completer<void>().future;
+      }
+      if (message["method"] == "session.interrupt") {
+        final params = message["params"] as Map<String, dynamic>;
+        if (params["session_id"] case final String id when sessions[id]?.state == "idle") _publishInfo(id);
+      }
     }
   }
 
   Map<String, Object?> _answer({required Map<String, dynamic> message}) {
     if (refusal case final reason?) return _refuse(reason: reason);
     final params = message["params"] as Map<String, dynamic>;
+    if (message["method"] == "session.active_list") {
+      return {
+        "result": {
+          "sessions": [
+            for (final MapEntry(:key, :value) in sessions.entries)
+              {"id": key, "source": "acp", "status": value.state == "running" ? "working" : "idle"},
+          ],
+        },
+      };
+    }
     final session = sessions[params["session_id"]];
     if (session == null) return _refuse(reason: "not_found");
     switch (message["method"]) {
@@ -111,6 +169,7 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
           "result": {
             "session_id": resumedSessionId ?? params["session_id"],
             "subscription_id": "sub-1",
+            "running": session.state == "running",
             "execution_generation": session.generation,
             "queue_held": ?queueHeld,
             "messages": [

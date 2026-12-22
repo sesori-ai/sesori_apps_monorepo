@@ -16,7 +16,7 @@ import "../hermes_plugin_impl.dart";
 import "../repositories/hermes_catalog_repository.dart";
 import "../repositories/hermes_gateway_repository.dart";
 import "../repositories/hermes_started_session_repository.dart";
-import "../services/hermes_deleted_session_service.dart";
+import "../services/hermes_gateway_turn_service.dart";
 import "../services/hermes_sesori_tools_gate.dart";
 import "../services/hermes_session_options_service.dart";
 
@@ -47,6 +47,10 @@ class const HermesPluginDescriptor({
 }) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 10);
+
+  /// A busy gateway answers pings late: up to 9.1 s, measured on Hermes 1.0.8
+  /// with 11 busy sessions on a loaded computer.
+  static const Duration _gatewayPingInterval = Duration(seconds: 60);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
 
   /// Oldest Hermes Agent release with the ACP behavior this plugin requires.
@@ -574,10 +578,10 @@ class const HermesPluginDescriptor({
           ? null
           : HermesSesoriMcpAccess(access: host.sesoriMcp, gate: sesoriToolsGate),
       sesoriToolsGate: sesoriToolsGate,
-      deletedSessionService: HermesDeletedSessionService(
+      gatewayTurnService: HermesGatewayTurnService(
         gateway: HermesGatewayRepository(
           acpApi: acpApi,
-          gatewayApi: HermesGatewayApi(),
+          gatewayApi: HermesGatewayApi(pingInterval: _gatewayPingInterval),
           pluginId: HermesPluginIdentity.id,
         ),
         startedSessions: HermesStartedSessionRepository(

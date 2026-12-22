@@ -409,6 +409,10 @@ class ChatHistoryService({
     unawaited(refresh.whenComplete(() => _backgroundRefreshes.remove(refresh)));
   }
 
+  /// Has [reimportAfterTurn] re-read [sessionId] even if no read is made until
+  /// its running turn ends.
+  void expectReimportAfterTurn({required String sessionId}) => _importsAwaitingTurnEnd.add(sessionId);
+
   /// Re-reads the session in the background when an import waited for the
   /// turn that just ended, or is still fetching, and announces it on
   /// [historyRefreshes].

@@ -162,7 +162,8 @@ as List<String>?,
 /// @nodoc
 mixin _$HermesGatewayFrameDto {
 
- String? get id; Map<String, dynamic>? get result; HermesGatewayErrorDto? get error;
+ String? get id; Map<String, dynamic>? get result; HermesGatewayErrorDto? get error;/// Of an event. A session's requests to its clients carry others.
+ HermesGatewayEventDto? get params;
 /// Create a copy of HermesGatewayFrameDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -176,14 +177,14 @@ $HermesGatewayFrameDtoCopyWith<HermesGatewayFrameDto> get copyWith => _$HermesGa
 @override
 bool operator ==(Object other) {
   final _this = this as HermesGatewayFrameDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesGatewayFrameDto&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.result, _this.result)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesGatewayFrameDto&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.result, _this.result)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.params, _this.params) || other.params == _this.params));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HermesGatewayFrameDto;
-  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.result),_this.error);
+  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.result),_this.error,_this.params);
 }
 
 
@@ -195,11 +196,11 @@ abstract mixin class $HermesGatewayFrameDtoCopyWith<$Res>  {
   factory $HermesGatewayFrameDtoCopyWith(HermesGatewayFrameDto value, $Res Function(HermesGatewayFrameDto) _then) = _$HermesGatewayFrameDtoCopyWithImpl;
 @useResult
 $Res call({
- String? id, Map<String, dynamic>? result, HermesGatewayErrorDto? error
+ String? id, Map<String, dynamic>? result, HermesGatewayErrorDto? error, HermesGatewayEventDto? params
 });
 
 
-$HermesGatewayErrorDtoCopyWith<$Res>? get error;
+$HermesGatewayErrorDtoCopyWith<$Res>? get error;$HermesGatewayEventDtoCopyWith<$Res>? get params;
 
 }
 /// @nodoc
@@ -212,12 +213,13 @@ class _$HermesGatewayFrameDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesGatewayFrameDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? result = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? result = freezed,Object? error = freezed,Object? params = freezed,}) {
   return _then(HermesGatewayFrameDto(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,result: freezed == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as HermesGatewayErrorDto?,
+as HermesGatewayErrorDto?,params: freezed == params ? _self.params : params // ignore: cast_nullable_to_non_nullable
+as HermesGatewayEventDto?,
   ));
 }
 /// Create a copy of HermesGatewayFrameDto
@@ -232,6 +234,18 @@ $HermesGatewayErrorDtoCopyWith<$Res>? get error {
   return $HermesGatewayErrorDtoCopyWith<$Res>(_self.error!, (value) {
     return _then(_self.copyWith(error: value));
   });
+}/// Create a copy of HermesGatewayFrameDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HermesGatewayEventDtoCopyWith<$Res>? get params {
+    if (_self.params == null) {
+    return null;
+  }
+
+  return $HermesGatewayEventDtoCopyWith<$Res>(_self.params!, (value) {
+    return _then(_self.copyWith(params: value));
+  });
 }
 }
 
@@ -241,7 +255,7 @@ $HermesGatewayErrorDtoCopyWith<$Res>? get error {
 @JsonSerializable()
 
 class _HermesGatewayFrameDto implements HermesGatewayFrameDto {
-  const _HermesGatewayFrameDto({required this.id, required  Map<String, dynamic>? result, required this.error}): _result = result;
+  const _HermesGatewayFrameDto({required this.id, required  Map<String, dynamic>? result, required this.error, required this.params}): _result = result;
   factory _HermesGatewayFrameDto.fromJson(Map<String, dynamic> json) => _$HermesGatewayFrameDtoFromJson(json);
 
 @override final  String? id;
@@ -255,6 +269,8 @@ class _HermesGatewayFrameDto implements HermesGatewayFrameDto {
 }
 
 @override final  HermesGatewayErrorDto? error;
+/// Of an event. A session's requests to its clients carry others.
+@override final  HermesGatewayEventDto? params;
 
 /// Create a copy of HermesGatewayFrameDto
 /// with the given fields replaced by the non-null parameter values.
@@ -269,13 +285,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesGatewayFrameDto&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.result, _result)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesGatewayFrameDto&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.result, _result)&&(identical(other.error, error) || other.error == error)&&(identical(other.params, params) || other.params == params));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_result),error);
+    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_result),error,params);
 }
 
 
@@ -287,11 +303,11 @@ abstract mixin class _$HermesGatewayFrameDtoCopyWith<$Res> implements $HermesGat
   factory _$HermesGatewayFrameDtoCopyWith(_HermesGatewayFrameDto value, $Res Function(_HermesGatewayFrameDto) _then) = __$HermesGatewayFrameDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? id, Map<String, dynamic>? result, HermesGatewayErrorDto? error
+ String? id, Map<String, dynamic>? result, HermesGatewayErrorDto? error, HermesGatewayEventDto? params
 });
 
 
-@override $HermesGatewayErrorDtoCopyWith<$Res>? get error;
+@override $HermesGatewayErrorDtoCopyWith<$Res>? get error;@override $HermesGatewayEventDtoCopyWith<$Res>? get params;
 
 }
 /// @nodoc
@@ -304,12 +320,13 @@ class __$HermesGatewayFrameDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesGatewayFrameDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? result = freezed,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? result = freezed,Object? error = freezed,Object? params = freezed,}) {
   return _then(_HermesGatewayFrameDto(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,result: freezed == result ? _self._result : result // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as HermesGatewayErrorDto?,
+as HermesGatewayErrorDto?,params: freezed == params ? _self.params : params // ignore: cast_nullable_to_non_nullable
+as HermesGatewayEventDto?,
   ));
 }
 
@@ -325,7 +342,589 @@ $HermesGatewayErrorDtoCopyWith<$Res>? get error {
   return $HermesGatewayErrorDtoCopyWith<$Res>(_self.error!, (value) {
     return _then(_self.copyWith(error: value));
   });
+}/// Create a copy of HermesGatewayFrameDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HermesGatewayEventDtoCopyWith<$Res>? get params {
+    if (_self.params == null) {
+    return null;
+  }
+
+  return $HermesGatewayEventDtoCopyWith<$Res>(_self.params!, (value) {
+    return _then(_self.copyWith(params: value));
+  });
 }
+}
+
+
+/// @nodoc
+mixin _$HermesGatewayEventDto {
+
+@JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) HermesGatewayEventType? get type;/// Its shape depends on [type]; a [HermesSessionInfoDto] for `session.info`.
+ Object? get payload;
+/// Create a copy of HermesGatewayEventDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HermesGatewayEventDtoCopyWith<HermesGatewayEventDto> get copyWith => _$HermesGatewayEventDtoCopyWithImpl<HermesGatewayEventDto>(this as HermesGatewayEventDto, _$identity);
+
+  /// Serializes this HermesGatewayEventDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as HermesGatewayEventDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesGatewayEventDto&&(identical(other.type, _this.type) || other.type == _this.type)&&const DeepCollectionEquality().equals(other.payload, _this.payload));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as HermesGatewayEventDto;
+  return Object.hash(runtimeType,_this.type,const DeepCollectionEquality().hash(_this.payload));
+}
+
+
+
+}
+
+/// @nodoc
+abstract mixin class $HermesGatewayEventDtoCopyWith<$Res>  {
+  factory $HermesGatewayEventDtoCopyWith(HermesGatewayEventDto value, $Res Function(HermesGatewayEventDto) _then) = _$HermesGatewayEventDtoCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) HermesGatewayEventType? type, Object? payload
+});
+
+
+
+
+}
+/// @nodoc
+class _$HermesGatewayEventDtoCopyWithImpl<$Res>
+    implements $HermesGatewayEventDtoCopyWith<$Res> {
+  _$HermesGatewayEventDtoCopyWithImpl(this._self, this._then);
+
+  final HermesGatewayEventDto _self;
+  final $Res Function(HermesGatewayEventDto) _then;
+
+/// Create a copy of HermesGatewayEventDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? type = freezed,Object? payload = freezed,}) {
+  return _then(HermesGatewayEventDto(
+type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as HermesGatewayEventType?,payload: freezed == payload ? _self.payload : payload ,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _HermesGatewayEventDto implements HermesGatewayEventDto {
+  const _HermesGatewayEventDto({@JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) required this.type, required this.payload});
+  factory _HermesGatewayEventDto.fromJson(Map<String, dynamic> json) => _$HermesGatewayEventDtoFromJson(json);
+
+@override@JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) final  HermesGatewayEventType? type;
+/// Its shape depends on [type]; a [HermesSessionInfoDto] for `session.info`.
+@override final  Object? payload;
+
+/// Create a copy of HermesGatewayEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HermesGatewayEventDtoCopyWith<_HermesGatewayEventDto> get copyWith => __$HermesGatewayEventDtoCopyWithImpl<_HermesGatewayEventDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HermesGatewayEventDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesGatewayEventDto&&(identical(other.type, type) || other.type == type)&&const DeepCollectionEquality().equals(other.payload, payload));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,type,const DeepCollectionEquality().hash(payload));
+}
+
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HermesGatewayEventDtoCopyWith<$Res> implements $HermesGatewayEventDtoCopyWith<$Res> {
+  factory _$HermesGatewayEventDtoCopyWith(_HermesGatewayEventDto value, $Res Function(_HermesGatewayEventDto) _then) = __$HermesGatewayEventDtoCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) HermesGatewayEventType? type, Object? payload
+});
+
+
+
+
+}
+/// @nodoc
+class __$HermesGatewayEventDtoCopyWithImpl<$Res>
+    implements _$HermesGatewayEventDtoCopyWith<$Res> {
+  __$HermesGatewayEventDtoCopyWithImpl(this._self, this._then);
+
+  final _HermesGatewayEventDto _self;
+  final $Res Function(_HermesGatewayEventDto) _then;
+
+/// Create a copy of HermesGatewayEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? type = freezed,Object? payload = freezed,}) {
+  return _then(_HermesGatewayEventDto(
+type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as HermesGatewayEventType?,payload: freezed == payload ? _self.payload : payload ,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$HermesSessionInfoDto {
+
+ bool? get running;@JsonKey(name: "execution_generation") int? get executionGeneration;
+/// Create a copy of HermesSessionInfoDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HermesSessionInfoDtoCopyWith<HermesSessionInfoDto> get copyWith => _$HermesSessionInfoDtoCopyWithImpl<HermesSessionInfoDto>(this as HermesSessionInfoDto, _$identity);
+
+  /// Serializes this HermesSessionInfoDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as HermesSessionInfoDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesSessionInfoDto&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.executionGeneration, _this.executionGeneration) || other.executionGeneration == _this.executionGeneration));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as HermesSessionInfoDto;
+  return Object.hash(runtimeType,_this.running,_this.executionGeneration);
+}
+
+@override
+String toString() {
+  final _this = this as HermesSessionInfoDto;
+  return 'HermesSessionInfoDto(running: ${_this.running}, executionGeneration: ${_this.executionGeneration})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HermesSessionInfoDtoCopyWith<$Res>  {
+  factory $HermesSessionInfoDtoCopyWith(HermesSessionInfoDto value, $Res Function(HermesSessionInfoDto) _then) = _$HermesSessionInfoDtoCopyWithImpl;
+@useResult
+$Res call({
+ bool? running,@JsonKey(name: "execution_generation") int? executionGeneration
+});
+
+
+
+
+}
+/// @nodoc
+class _$HermesSessionInfoDtoCopyWithImpl<$Res>
+    implements $HermesSessionInfoDtoCopyWith<$Res> {
+  _$HermesSessionInfoDtoCopyWithImpl(this._self, this._then);
+
+  final HermesSessionInfoDto _self;
+  final $Res Function(HermesSessionInfoDto) _then;
+
+/// Create a copy of HermesSessionInfoDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? running = freezed,Object? executionGeneration = freezed,}) {
+  return _then(HermesSessionInfoDto(
+running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
+as bool?,executionGeneration: freezed == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _HermesSessionInfoDto implements HermesSessionInfoDto {
+  const _HermesSessionInfoDto({required this.running, @JsonKey(name: "execution_generation") required this.executionGeneration});
+  factory _HermesSessionInfoDto.fromJson(Map<String, dynamic> json) => _$HermesSessionInfoDtoFromJson(json);
+
+@override final  bool? running;
+@override@JsonKey(name: "execution_generation") final  int? executionGeneration;
+
+/// Create a copy of HermesSessionInfoDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HermesSessionInfoDtoCopyWith<_HermesSessionInfoDto> get copyWith => __$HermesSessionInfoDtoCopyWithImpl<_HermesSessionInfoDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HermesSessionInfoDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesSessionInfoDto&&(identical(other.running, running) || other.running == running)&&(identical(other.executionGeneration, executionGeneration) || other.executionGeneration == executionGeneration));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,running,executionGeneration);
+}
+
+@override
+String toString() {
+    return 'HermesSessionInfoDto(running: $running, executionGeneration: $executionGeneration)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HermesSessionInfoDtoCopyWith<$Res> implements $HermesSessionInfoDtoCopyWith<$Res> {
+  factory _$HermesSessionInfoDtoCopyWith(_HermesSessionInfoDto value, $Res Function(_HermesSessionInfoDto) _then) = __$HermesSessionInfoDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ bool? running,@JsonKey(name: "execution_generation") int? executionGeneration
+});
+
+
+
+
+}
+/// @nodoc
+class __$HermesSessionInfoDtoCopyWithImpl<$Res>
+    implements _$HermesSessionInfoDtoCopyWith<$Res> {
+  __$HermesSessionInfoDtoCopyWithImpl(this._self, this._then);
+
+  final _HermesSessionInfoDto _self;
+  final $Res Function(_HermesSessionInfoDto) _then;
+
+/// Create a copy of HermesSessionInfoDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? running = freezed,Object? executionGeneration = freezed,}) {
+  return _then(_HermesSessionInfoDto(
+running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
+as bool?,executionGeneration: freezed == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$HermesActiveSessionsDto {
+
+ List<HermesActiveSessionDto> get sessions;
+/// Create a copy of HermesActiveSessionsDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HermesActiveSessionsDtoCopyWith<HermesActiveSessionsDto> get copyWith => _$HermesActiveSessionsDtoCopyWithImpl<HermesActiveSessionsDto>(this as HermesActiveSessionsDto, _$identity);
+
+  /// Serializes this HermesActiveSessionsDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as HermesActiveSessionsDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesActiveSessionsDto&&const DeepCollectionEquality().equals(other.sessions, _this.sessions));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as HermesActiveSessionsDto;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.sessions));
+}
+
+@override
+String toString() {
+  final _this = this as HermesActiveSessionsDto;
+  return 'HermesActiveSessionsDto(sessions: ${_this.sessions})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HermesActiveSessionsDtoCopyWith<$Res>  {
+  factory $HermesActiveSessionsDtoCopyWith(HermesActiveSessionsDto value, $Res Function(HermesActiveSessionsDto) _then) = _$HermesActiveSessionsDtoCopyWithImpl;
+@useResult
+$Res call({
+ List<HermesActiveSessionDto> sessions
+});
+
+
+
+
+}
+/// @nodoc
+class _$HermesActiveSessionsDtoCopyWithImpl<$Res>
+    implements $HermesActiveSessionsDtoCopyWith<$Res> {
+  _$HermesActiveSessionsDtoCopyWithImpl(this._self, this._then);
+
+  final HermesActiveSessionsDto _self;
+  final $Res Function(HermesActiveSessionsDto) _then;
+
+/// Create a copy of HermesActiveSessionsDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? sessions = null,}) {
+  return _then(HermesActiveSessionsDto(
+sessions: null == sessions ? _self.sessions : sessions // ignore: cast_nullable_to_non_nullable
+as List<HermesActiveSessionDto>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _HermesActiveSessionsDto implements HermesActiveSessionsDto {
+  const _HermesActiveSessionsDto({required  List<HermesActiveSessionDto> sessions}): _sessions = sessions;
+  factory _HermesActiveSessionsDto.fromJson(Map<String, dynamic> json) => _$HermesActiveSessionsDtoFromJson(json);
+
+ final  List<HermesActiveSessionDto> _sessions;
+@override List<HermesActiveSessionDto> get sessions {
+  if (_sessions is EqualUnmodifiableListView) return _sessions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sessions);
+}
+
+
+/// Create a copy of HermesActiveSessionsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HermesActiveSessionsDtoCopyWith<_HermesActiveSessionsDto> get copyWith => __$HermesActiveSessionsDtoCopyWithImpl<_HermesActiveSessionsDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HermesActiveSessionsDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesActiveSessionsDto&&const DeepCollectionEquality().equals(other.sessions, _sessions));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_sessions));
+}
+
+@override
+String toString() {
+    return 'HermesActiveSessionsDto(sessions: $sessions)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HermesActiveSessionsDtoCopyWith<$Res> implements $HermesActiveSessionsDtoCopyWith<$Res> {
+  factory _$HermesActiveSessionsDtoCopyWith(_HermesActiveSessionsDto value, $Res Function(_HermesActiveSessionsDto) _then) = __$HermesActiveSessionsDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ List<HermesActiveSessionDto> sessions
+});
+
+
+
+
+}
+/// @nodoc
+class __$HermesActiveSessionsDtoCopyWithImpl<$Res>
+    implements _$HermesActiveSessionsDtoCopyWith<$Res> {
+  __$HermesActiveSessionsDtoCopyWithImpl(this._self, this._then);
+
+  final _HermesActiveSessionsDto _self;
+  final $Res Function(_HermesActiveSessionsDto) _then;
+
+/// Create a copy of HermesActiveSessionsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? sessions = null,}) {
+  return _then(_HermesActiveSessionsDto(
+sessions: null == sessions ? _self._sessions : sessions // ignore: cast_nullable_to_non_nullable
+as List<HermesActiveSessionDto>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$HermesActiveSessionDto {
+
+ String get id;@JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) HermesActiveSessionStatus get status;
+/// Create a copy of HermesActiveSessionDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HermesActiveSessionDtoCopyWith<HermesActiveSessionDto> get copyWith => _$HermesActiveSessionDtoCopyWithImpl<HermesActiveSessionDto>(this as HermesActiveSessionDto, _$identity);
+
+  /// Serializes this HermesActiveSessionDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as HermesActiveSessionDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesActiveSessionDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.status, _this.status) || other.status == _this.status));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as HermesActiveSessionDto;
+  return Object.hash(runtimeType,_this.id,_this.status);
+}
+
+@override
+String toString() {
+  final _this = this as HermesActiveSessionDto;
+  return 'HermesActiveSessionDto(id: ${_this.id}, status: ${_this.status})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HermesActiveSessionDtoCopyWith<$Res>  {
+  factory $HermesActiveSessionDtoCopyWith(HermesActiveSessionDto value, $Res Function(HermesActiveSessionDto) _then) = _$HermesActiveSessionDtoCopyWithImpl;
+@useResult
+$Res call({
+ String id,@JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) HermesActiveSessionStatus status
+});
+
+
+
+
+}
+/// @nodoc
+class _$HermesActiveSessionDtoCopyWithImpl<$Res>
+    implements $HermesActiveSessionDtoCopyWith<$Res> {
+  _$HermesActiveSessionDtoCopyWithImpl(this._self, this._then);
+
+  final HermesActiveSessionDto _self;
+  final $Res Function(HermesActiveSessionDto) _then;
+
+/// Create a copy of HermesActiveSessionDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? status = null,}) {
+  return _then(HermesActiveSessionDto(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as HermesActiveSessionStatus,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _HermesActiveSessionDto implements HermesActiveSessionDto {
+  const _HermesActiveSessionDto({required this.id, @JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) required this.status});
+  factory _HermesActiveSessionDto.fromJson(Map<String, dynamic> json) => _$HermesActiveSessionDtoFromJson(json);
+
+@override final  String id;
+@override@JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) final  HermesActiveSessionStatus status;
+
+/// Create a copy of HermesActiveSessionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HermesActiveSessionDtoCopyWith<_HermesActiveSessionDto> get copyWith => __$HermesActiveSessionDtoCopyWithImpl<_HermesActiveSessionDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HermesActiveSessionDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesActiveSessionDto&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,status);
+}
+
+@override
+String toString() {
+    return 'HermesActiveSessionDto(id: $id, status: $status)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HermesActiveSessionDtoCopyWith<$Res> implements $HermesActiveSessionDtoCopyWith<$Res> {
+  factory _$HermesActiveSessionDtoCopyWith(_HermesActiveSessionDto value, $Res Function(_HermesActiveSessionDto) _then) = __$HermesActiveSessionDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ String id,@JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) HermesActiveSessionStatus status
+});
+
+
+
+
+}
+/// @nodoc
+class __$HermesActiveSessionDtoCopyWithImpl<$Res>
+    implements _$HermesActiveSessionDtoCopyWith<$Res> {
+  __$HermesActiveSessionDtoCopyWithImpl(this._self, this._then);
+
+  final _HermesActiveSessionDto _self;
+  final $Res Function(_HermesActiveSessionDto) _then;
+
+/// Create a copy of HermesActiveSessionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? status = null,}) {
+  return _then(_HermesActiveSessionDto(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as HermesActiveSessionStatus,
+  ));
+}
+
+
 }
 
 
@@ -641,7 +1240,7 @@ as String?,
 /// @nodoc
 mixin _$HermesGatewaySessionDto {
 
-@JsonKey(name: "session_id") String get sessionId;@JsonKey(name: "subscription_id") String get subscriptionId;@JsonKey(name: "execution_generation") int get executionGeneration;/// Null on a gateway that predates `hold_queue`, which must not be sent it.
+@JsonKey(name: "session_id") String get sessionId;@JsonKey(name: "subscription_id") String get subscriptionId; bool get running;@JsonKey(name: "execution_generation") int get executionGeneration;/// Null on a gateway that predates `hold_queue`, which must not be sent it.
 @JsonKey(name: "queue_held") bool? get queueHeld;
 /// Create a copy of HermesGatewaySessionDto
 /// with the given fields replaced by the non-null parameter values.
@@ -656,20 +1255,20 @@ $HermesGatewaySessionDtoCopyWith<HermesGatewaySessionDto> get copyWith => _$Herm
 @override
 bool operator ==(Object other) {
   final _this = this as HermesGatewaySessionDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesGatewaySessionDto&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.subscriptionId, _this.subscriptionId) || other.subscriptionId == _this.subscriptionId)&&(identical(other.executionGeneration, _this.executionGeneration) || other.executionGeneration == _this.executionGeneration)&&(identical(other.queueHeld, _this.queueHeld) || other.queueHeld == _this.queueHeld));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesGatewaySessionDto&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.subscriptionId, _this.subscriptionId) || other.subscriptionId == _this.subscriptionId)&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.executionGeneration, _this.executionGeneration) || other.executionGeneration == _this.executionGeneration)&&(identical(other.queueHeld, _this.queueHeld) || other.queueHeld == _this.queueHeld));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HermesGatewaySessionDto;
-  return Object.hash(runtimeType,_this.sessionId,_this.subscriptionId,_this.executionGeneration,_this.queueHeld);
+  return Object.hash(runtimeType,_this.sessionId,_this.subscriptionId,_this.running,_this.executionGeneration,_this.queueHeld);
 }
 
 @override
 String toString() {
   final _this = this as HermesGatewaySessionDto;
-  return 'HermesGatewaySessionDto(sessionId: ${_this.sessionId}, subscriptionId: ${_this.subscriptionId}, executionGeneration: ${_this.executionGeneration}, queueHeld: ${_this.queueHeld})';
+  return 'HermesGatewaySessionDto(sessionId: ${_this.sessionId}, subscriptionId: ${_this.subscriptionId}, running: ${_this.running}, executionGeneration: ${_this.executionGeneration}, queueHeld: ${_this.queueHeld})';
 }
 
 
@@ -680,7 +1279,7 @@ abstract mixin class $HermesGatewaySessionDtoCopyWith<$Res>  {
   factory $HermesGatewaySessionDtoCopyWith(HermesGatewaySessionDto value, $Res Function(HermesGatewaySessionDto) _then) = _$HermesGatewaySessionDtoCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: "session_id") String sessionId,@JsonKey(name: "subscription_id") String subscriptionId,@JsonKey(name: "execution_generation") int executionGeneration,@JsonKey(name: "queue_held") bool? queueHeld
+@JsonKey(name: "session_id") String sessionId,@JsonKey(name: "subscription_id") String subscriptionId, bool running,@JsonKey(name: "execution_generation") int executionGeneration,@JsonKey(name: "queue_held") bool? queueHeld
 });
 
 
@@ -697,11 +1296,12 @@ class _$HermesGatewaySessionDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesGatewaySessionDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sessionId = null,Object? subscriptionId = null,Object? executionGeneration = null,Object? queueHeld = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sessionId = null,Object? subscriptionId = null,Object? running = null,Object? executionGeneration = null,Object? queueHeld = freezed,}) {
   return _then(HermesGatewaySessionDto(
 sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,subscriptionId: null == subscriptionId ? _self.subscriptionId : subscriptionId // ignore: cast_nullable_to_non_nullable
-as String,executionGeneration: null == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
+as String,running: null == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
+as bool,executionGeneration: null == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
 as int,queueHeld: freezed == queueHeld ? _self.queueHeld : queueHeld // ignore: cast_nullable_to_non_nullable
 as bool?,
   ));
@@ -715,11 +1315,12 @@ as bool?,
 @JsonSerializable()
 
 class _HermesGatewaySessionDto implements HermesGatewaySessionDto {
-  const _HermesGatewaySessionDto({@JsonKey(name: "session_id") required this.sessionId, @JsonKey(name: "subscription_id") required this.subscriptionId, @JsonKey(name: "execution_generation") required this.executionGeneration, @JsonKey(name: "queue_held") required this.queueHeld});
+  const _HermesGatewaySessionDto({@JsonKey(name: "session_id") required this.sessionId, @JsonKey(name: "subscription_id") required this.subscriptionId, required this.running, @JsonKey(name: "execution_generation") required this.executionGeneration, @JsonKey(name: "queue_held") required this.queueHeld});
   factory _HermesGatewaySessionDto.fromJson(Map<String, dynamic> json) => _$HermesGatewaySessionDtoFromJson(json);
 
 @override@JsonKey(name: "session_id") final  String sessionId;
 @override@JsonKey(name: "subscription_id") final  String subscriptionId;
+@override final  bool running;
 @override@JsonKey(name: "execution_generation") final  int executionGeneration;
 /// Null on a gateway that predates `hold_queue`, which must not be sent it.
 @override@JsonKey(name: "queue_held") final  bool? queueHeld;
@@ -737,18 +1338,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesGatewaySessionDto&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.subscriptionId, subscriptionId) || other.subscriptionId == subscriptionId)&&(identical(other.executionGeneration, executionGeneration) || other.executionGeneration == executionGeneration)&&(identical(other.queueHeld, queueHeld) || other.queueHeld == queueHeld));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesGatewaySessionDto&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.subscriptionId, subscriptionId) || other.subscriptionId == subscriptionId)&&(identical(other.running, running) || other.running == running)&&(identical(other.executionGeneration, executionGeneration) || other.executionGeneration == executionGeneration)&&(identical(other.queueHeld, queueHeld) || other.queueHeld == queueHeld));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sessionId,subscriptionId,executionGeneration,queueHeld);
+    return Object.hash(runtimeType,sessionId,subscriptionId,running,executionGeneration,queueHeld);
 }
 
 @override
 String toString() {
-    return 'HermesGatewaySessionDto(sessionId: $sessionId, subscriptionId: $subscriptionId, executionGeneration: $executionGeneration, queueHeld: $queueHeld)';
+    return 'HermesGatewaySessionDto(sessionId: $sessionId, subscriptionId: $subscriptionId, running: $running, executionGeneration: $executionGeneration, queueHeld: $queueHeld)';
 }
 
 
@@ -759,7 +1360,7 @@ abstract mixin class _$HermesGatewaySessionDtoCopyWith<$Res> implements $HermesG
   factory _$HermesGatewaySessionDtoCopyWith(_HermesGatewaySessionDto value, $Res Function(_HermesGatewaySessionDto) _then) = __$HermesGatewaySessionDtoCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: "session_id") String sessionId,@JsonKey(name: "subscription_id") String subscriptionId,@JsonKey(name: "execution_generation") int executionGeneration,@JsonKey(name: "queue_held") bool? queueHeld
+@JsonKey(name: "session_id") String sessionId,@JsonKey(name: "subscription_id") String subscriptionId, bool running,@JsonKey(name: "execution_generation") int executionGeneration,@JsonKey(name: "queue_held") bool? queueHeld
 });
 
 
@@ -776,11 +1377,12 @@ class __$HermesGatewaySessionDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesGatewaySessionDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? subscriptionId = null,Object? executionGeneration = null,Object? queueHeld = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? subscriptionId = null,Object? running = null,Object? executionGeneration = null,Object? queueHeld = freezed,}) {
   return _then(_HermesGatewaySessionDto(
 sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,subscriptionId: null == subscriptionId ? _self.subscriptionId : subscriptionId // ignore: cast_nullable_to_non_nullable
-as String,executionGeneration: null == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
+as String,running: null == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
+as bool,executionGeneration: null == executionGeneration ? _self.executionGeneration : executionGeneration // ignore: cast_nullable_to_non_nullable
 as int,queueHeld: freezed == queueHeld ? _self.queueHeld : queueHeld // ignore: cast_nullable_to_non_nullable
 as bool?,
   ));

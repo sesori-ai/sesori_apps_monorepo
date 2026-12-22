@@ -78,6 +78,8 @@ void main() {
       },
     );
     expect(await connecting, isTrue);
+    // A start reads the running turns once; the tests count what follows.
+    gateway.attaches = 0;
   }
 
   Future<void> create(String id) async {
@@ -188,5 +190,99 @@ void main() {
     await endRun();
     expect(gateway.attaches, 0);
     startRun();
+  });
+
+  group("a turn that outlived the bridge run that started it", () {
+    /// Kills the run while "mine" works, and connects the next one.
+    Future<void> restart() async {
+      await connect();
+      await create("mine");
+      await endRun();
+      startRun();
+      await connect();
+    }
+
+    Future<void> eventually(Future<bool> Function() condition) async {
+      for (var i = 0; i < 200; i++) {
+        if (await condition()) return;
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      throw StateError("the condition never held");
+    }
+
+    Future<bool> isIdle() async => (await plugin.getSessionStatuses())["mine"] == const PluginSessionStatus.idle();
+
+    /// Until the plugin listens for the turn's end.
+    Future<void> followed() => eventually(() async => gateway.sent("session.resume").isNotEmpty);
+
+    Future<void> send(String text) => plugin.sendPrompt(
+      accountId: null,
+      sessionId: "mine",
+      promptId: "prompt-1",
+      parts: [PluginPromptPart.text(text: text)],
+      origin: PluginPromptOrigin.user,
+      variant: null,
+      fastMode: false,
+      agent: null,
+      model: null,
+    );
+
+    Iterable<Map<String, dynamic>> prompts() => fake.written.where((frame) => frame["method"] == "session/prompt");
+
+    test("keeps its session busy, and the message behind it goes out once when it ends", () async {
+      await restart();
+      expect(await plugin.getSessionStatuses(), {"mine": const PluginSessionStatus.busy()});
+      await expectLater(plugin.getSessionMessages("mine"), throwsA(isA<PluginSessionHistoryBusyException>()));
+      await send("next");
+      await followed();
+      expect(prompts(), isEmpty);
+      expect(gateway.sent("session.resume").map((request) => request["params"]), [
+        {"session_id": "mine"},
+      ]);
+
+      gateway.endTurn("mine");
+      await answer(
+        "session/list",
+        result: {
+          "sessions": [
+            {"sessionId": "mine", "cwd": "/repo"},
+          ],
+        },
+      );
+      await answer("session/load", result: const {});
+      await answer("session/prompt", result: {"stopReason": "end_turn"});
+      await eventually(isIdle);
+      expect(prompts(), hasLength(1));
+      expect(gateway.sessions["user"]?.state, "running");
+      expectNoSecretsLogged();
+    });
+
+    test("is still followed after the gateway drops the connection or fails to answer", () async {
+      await restart();
+      await followed();
+      await gateway.dropConnections();
+      await eventually(() async => gateway.sent("session.resume").length == 2);
+      expect(await isIdle(), isFalse);
+      gateway.refusal = "brand_new_reason";
+      await gateway.dropConnections();
+      await eventually(() async => gateway.sent("session.resume").length == 3);
+      gateway.refusal = null;
+      expect(await isIdle(), isFalse);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await eventually(() async => gateway.sent("session.resume").length == 4);
+
+      gateway.endTurn("mine");
+      await eventually(isIdle);
+    });
+
+    test("that is gone leaves its session idle", () async {
+      await connect();
+      await create("mine");
+      await endRun();
+      gateway.state = "absent";
+      startRun();
+      await connect();
+      expect(await plugin.getSessionStatuses(), isEmpty);
+    });
   });
 }

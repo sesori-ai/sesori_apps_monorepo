@@ -57,6 +57,8 @@ class InterruptedTurnService({
     switch (status) {
       case SessionStatusBusy() || SessionStatusRetry():
         await _interruptions.adoptLeftover(leftover: leftover, now: _clock.now());
+        // What the turn did while no bridge ran is missing from the stored history.
+        _chatHistory.expectReimportAfterTurn(sessionId: leftover.sessionId);
         return false;
       case SessionStatusIdle() || null:
         if (await _chatHistory.convertInterruptedTurn(leftover: leftover)) {
