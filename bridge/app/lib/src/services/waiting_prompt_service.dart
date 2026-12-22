@@ -93,12 +93,14 @@ class WaitingPromptService({
           unsent.add(prompt);
         case WaitingPromptState.handedOver when promptId == firstPromptId(sessionId: sessionId):
           final newest = await _chatHistory.newestStoredMessage(sessionId: sessionId);
-          if (newest != null && newest is! MessageUser) {
+          final isShown = await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId);
+          if (isShown && newest is! MessageUser) {
             unawaited(_remove(sessionId: sessionId, promptId: promptId));
             continue;
           }
-          listedAs = newest == null ? QueuedPromptDispatchState.maybeSent : null;
-          uncertainFirst.add(prompt);
+          listedAs = isShown ? null : QueuedPromptDispatchState.maybeSent;
+          // Once the chat went on without it, the harness's history can't tell.
+          if (isShown || newest == null) uncertainFirst.add(prompt);
         case WaitingPromptState.handedOver
             when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
           unawaited(_remove(sessionId: sessionId, promptId: promptId));

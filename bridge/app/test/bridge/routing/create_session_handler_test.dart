@@ -24,6 +24,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fakes/fake_account_sign_in.dart";
@@ -108,6 +109,7 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: sessionRepository,
+        prompts: buildTestSessionPromptService(sessionRepository, leftBehind: FakeLeftBehindProcesses()),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: sessionMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -172,7 +174,7 @@ void main() {
       final created = Session.fromJson(jsonDecodeMap(response.body ?? fail("missing body")));
       expect(await db.sessionDao.getSession(sessionId: created.id), isNotNull);
       expect(created.autoContinuation, isNull);
-      expect(plugin.lastCreateSessionParts, [const PluginPromptPart.text(text: "Start")]);
+      expect(plugin.lastSendPromptParts, [const PluginPromptPart.text(text: "Start")]);
     });
 
     test("accepts a request body without pluginId", () async {
@@ -230,12 +232,11 @@ void main() {
 
       _expectRandomSesoriId(sessionId: result.id, backendSessionId: "s1");
       expect(worktreeService.prepareCallCount, equals(1));
-      expect(plugin.lastCreateSessionFastMode, isTrue);
+      expect(plugin.lastSendPromptFastMode, isTrue);
       expect(plugin.lastCreateSessionDirectory, equals("/repo/.worktrees/session-001"));
-      final createParts = plugin.lastCreateSessionParts ?? fail("createSession received no parts");
+      final createParts = plugin.lastSendPromptParts ?? fail("createSession received no parts");
       expect(createParts, hasLength(2));
-      expect(plugin.lastCreateSessionUserVisibleText, "Start");
-      expect(plugin.lastCreateSessionVariant, equals("xhigh"));
+      expect(plugin.lastSendPromptVariant, equals("xhigh"));
       expect(
         createParts[0],
         equals(
@@ -333,7 +334,7 @@ void main() {
       _expectRandomSesoriId(sessionId: result.id, backendSessionId: "simple-1");
       expect(worktreeService.prepareCallCount, equals(0));
       expect(plugin.lastCreateSessionDirectory, equals("/repo"));
-      expect(plugin.lastCreateSessionParts, equals(const [PluginPromptPart.text(text: "Start")]));
+      expect(plugin.lastSendPromptParts, equals(const [PluginPromptPart.text(text: "Start")]));
 
       final dbSession = await _expectStoredBinding(
         database: db,
@@ -436,7 +437,7 @@ void main() {
         _expectRandomSesoriId(sessionId: result.id, backendSessionId: "fallback-1");
         expect(worktreeService.prepareCallCount, equals(1));
         expect(plugin.lastCreateSessionDirectory, equals("/repo"));
-        expect(plugin.lastCreateSessionParts, equals(const [PluginPromptPart.text(text: "Start")]));
+        expect(plugin.lastSendPromptParts, equals(const [PluginPromptPart.text(text: "Start")]));
 
         final dbSession = await _expectStoredBinding(
           database: db,
@@ -536,6 +537,7 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: localRepository,
+        prompts: buildTestSessionPromptService(localRepository, leftBehind: FakeLeftBehindProcesses()),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: localMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -614,6 +616,7 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: localRepository,
+        prompts: buildTestSessionPromptService(localRepository, leftBehind: FakeLeftBehindProcesses()),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: localMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -820,9 +823,9 @@ void main() {
       );
 
       expect(plugin.lastCreateSessionDirectory, equals("/tmp"));
-      expect(plugin.lastCreateSessionParts, equals([const PluginPromptPart.text(text: "Hello")]));
-      expect(plugin.lastCreateSessionAgent, equals("architect"));
-      expect(plugin.lastCreateSessionModel, equals((providerID: "openai", modelID: "gpt-5")));
+      expect(plugin.lastSendPromptParts, equals([const PluginPromptPart.text(text: "Hello")]));
+      expect(plugin.lastSendPromptAgent, equals("architect"));
+      expect(plugin.lastSendPromptModel, equals((providerID: "openai", modelID: "gpt-5")));
     });
 
     test("AI metadata updates the title after the canonical response", () async {
@@ -999,11 +1002,11 @@ void main() {
       );
 
       _expectRandomSesoriId(sessionId: result.id, backendSessionId: "cmd-session-1");
-      expect(plugin.lastCreateSessionAgent, isNull);
-      expect(plugin.lastCreateSessionModel, isNull);
+      expect(plugin.lastSendPromptAgent, isNull);
+      expect(plugin.lastSendPromptModel, isNull);
       expect(plugin.lastCreateSessionParts, isEmpty);
       expect(plugin.lastCreateSessionUserVisibleText, isNull);
-      expect(plugin.lastCreateSessionVariant, isNull);
+      expect(plugin.lastSendPromptVariant, isNull);
       expect(plugin.lastSendCommandSessionId, equals("cmd-session-1"));
       expect(plugin.lastSendCommand, equals("review"));
       expect(plugin.lastSendCommandArguments, equals("Review this code"));
@@ -1163,6 +1166,7 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: orderedRepository,
+        prompts: buildTestSessionPromptService(orderedRepository, leftBehind: FakeLeftBehindProcesses()),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: orderedMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -1240,8 +1244,8 @@ void main() {
         ),
       );
 
-      expect(plugin.lastCreateSessionAgent, isNull);
-      expect(plugin.lastCreateSessionModel, isNull);
+      expect(plugin.lastSendPromptAgent, isNull);
+      expect(plugin.lastSendPromptModel, isNull);
       expect(plugin.lastSendCommandAgent, equals("reviewer"));
       expect(plugin.lastSendCommandModel, equals((providerID: "openai", modelID: "gpt-5")));
       final dbSession = await _expectStoredBinding(
@@ -1337,8 +1341,8 @@ void main() {
         ),
       );
 
-      expect(plugin.lastCreateSessionAgent, equals("coder"));
-      expect(plugin.lastCreateSessionModel?.providerID, equals("openai"));
+      expect(plugin.lastSendPromptAgent, equals("coder"));
+      expect(plugin.lastSendPromptModel?.providerID, equals("openai"));
       expect(plugin.lastSendCommandSessionId, isNull);
     });
 
@@ -1370,6 +1374,7 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: throwingRepository,
+        prompts: buildTestSessionPromptService(throwingRepository, leftBehind: FakeLeftBehindProcesses()),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: throwingDispatcher,
         sessionOptionsService: sessionOptionsService,

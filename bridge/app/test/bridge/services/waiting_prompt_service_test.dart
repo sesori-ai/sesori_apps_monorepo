@@ -553,6 +553,127 @@ void main() {
     expect(log.text, isNot(contains("private words")));
     expect(log.text, isNot(contains(_picture)));
   });
+
+  group("the first message of a new session", () {
+    final first = WaitingPromptService.firstPromptId(sessionId: "s1");
+
+    Future<int> storedMessages() async =>
+        (await history.database.chatHistoryDao.getMessages(sessionId: "s1", limit: null, before: null)).length;
+
+    Future<void> show({required Message message}) async {
+      await history.service.captureMessage(sessionId: "s1", message: message);
+      bridge.waiting.observeMessage(message: message);
+      await pumpEventQueue();
+    }
+
+    test("a normal stop right after the creation sends it once, with its picture", () async {
+      await bridge.create(text: "look", picture: true);
+      expect(await rows(), {first: "handedOver"});
+
+      await stopAndRestart();
+
+      expect(bridge.plugin.sent, [first]);
+      expect(
+        bridge.plugin.sentParts[first]?.whereType<PluginPromptPartFileData>().map((part) => part.base64),
+        [_picture],
+      );
+      // Harnesses can't load a session that never had a turn.
+      expect(bridge.plugin.created, 1);
+      expect(bridge.plugin.lastCreateSessionParts, isEmpty);
+      expect(await bridge.queue(), {first: QueuedPromptDispatchState.queued});
+
+      bridge.plugin.settleAll(reach: PluginSesoriPromptReach.read);
+      await show(message: _userMessage(promptId: first));
+      // Until the answer, a stop could still make the harness forget it.
+      expect(await rows(), {first: "handedOver"});
+      await show(message: _answer());
+      expect(await rows(), isEmpty);
+      await stopAndRestart();
+      expect(bridge.plugin.sent, isEmpty);
+    });
+
+    test("a command is sent again as a command", () async {
+      await bridge.create(text: "", command: "review");
+      await stopAndRestart();
+      expect(bridge.plugin.commands, ["review"]);
+    });
+
+    test("a kill before it was handed over sends it", () async {
+      bridge.plugin.usesHolds = true;
+      await bridge.create(text: "hello");
+      expect(await rows(), {first: "unsent"});
+      await killAndRestart();
+      expect(bridge.plugin.sent, [first]);
+    });
+
+    test("one its harness shows no sign of waits for the user, whose Retry sends it once", () async {
+      await bridge.create(text: "hello");
+      // The agent echoed it, but forgot the turn when it was stopped.
+      await show(message: _userMessage(promptId: first));
+      expect(await rows(), {first: "handedOver"});
+
+      await killAndRestart();
+
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await bridge.queue(), {first: QueuedPromptDispatchState.maybeSent});
+      expect(await storedMessages(), 0);
+
+      expect(await bridge.retry(id: first), isTrue);
+      expect(bridge.plugin.sent, [first]);
+      expect(bridge.plugin.created, 1);
+      expect(await bridge.retry(id: first), isTrue);
+      expect(bridge.plugin.sent, [first]);
+    });
+
+    test("one that waits for the user stays when the chat goes on without it", () async {
+      await bridge.create(text: "hello");
+      await killAndRestart();
+      await show(message: _userMessage(promptId: "p2"));
+      await show(message: _answer());
+
+      await killAndRestart();
+
+      expect(await bridge.queue(), {first: QueuedPromptDispatchState.maybeSent});
+      expect(await bridge.retry(id: first), isTrue);
+      expect(bridge.plugin.sent, [first]);
+      expect(bridge.plugin.created, 0);
+    });
+
+    test("one its harness has is in the chat and no longer waits", () async {
+      final harness = _HoldingPlugin()..messagesResult = [_harnessMessage()];
+      history = createTestChatHistory(
+        sessionRepository: singlePluginSessionRepository(
+          plugin: harness,
+          sessionDao: db.sessionDao,
+          projectsDao: db.projectsDao,
+          unseenCalculator: const SessionUnseenCalculator(),
+        ),
+      );
+      bridge = _Bridge(db: db, history: history);
+      await bridge.create(text: "hello");
+      bridge.plugin.isDead = true;
+
+      bridge = _Bridge(db: db, history: history)..plugin.messagesResult = harness.messagesResult;
+      await bridge.recover();
+
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await bridge.queue(), isEmpty);
+      expect(await rows(), isEmpty);
+      expect(await storedMessages(), 1);
+    });
+
+    test("a refusal that comes with the stop keeps it, and the session", () async {
+      bridge.plugin
+        ..sendGate = Completer()
+        ..sendPromptErrorAfterGate = StateError("stopping");
+      final creation = bridge.create(text: "hello");
+      await pumpEventQueue();
+      bridge.waiting.beginShutdown();
+      bridge.plugin.sendGate?.complete();
+      await creation;
+      expect(await rows(), {first: "unsent"});
+    });
+  });
 }
 
 Future<String> _rawRows({required AppDatabase db}) async => [
@@ -569,6 +690,28 @@ Message _userMessage({required String promptId}) => Message.user(
   handoff: null,
 );
 
+Message _answer() => const Message.assistant(
+  id: "msg-answer",
+  sessionID: "s1",
+  agent: null,
+  modelID: null,
+  providerID: null,
+  time: null,
+  notice: null,
+);
+
+PluginMessageWithParts _harnessMessage() => const PluginMessageWithParts(
+  info: PluginMessage.user(
+    promptId: null,
+    invocation: null,
+    id: "from-harness",
+    sessionID: "backend-s1",
+    agent: null,
+    time: PluginMessageTime(created: 1, completed: null),
+  ),
+  parts: [],
+);
+
 /// One run of the bridge's prompt services over a database that outlives it.
 class _Bridge({
   required final AppDatabase _db,
@@ -576,7 +719,7 @@ class _Bridge({
   final bool _usesHolds = false,
 }) {
   late final _HoldingPlugin plugin = _HoldingPlugin()..usesHolds = _usesHolds;
-  final _Mutations mutations = _Mutations();
+  late final _Mutations mutations = _Mutations(history: _history);
   late final SessionRepository _sessions = singlePluginSessionRepository(
     plugin: plugin,
     sessionDao: _db.sessionDao,
@@ -652,6 +795,29 @@ class _Bridge({
     );
   }
 
+  /// What creating a session with a first message does once its row exists.
+  Future<void> create({required String text, bool picture = false, String? command}) async {
+    const sessionId = "s1";
+    final request = CreateSessionRequest(
+      projectId: "/repo",
+      pluginId: "fake",
+      dedicatedWorktree: false,
+      parts: [
+        PromptPart.text(text: text),
+        if (picture) const PromptPart.fileData(mime: "image/png", base64: _picture, filename: "shot.png"),
+      ],
+      variant: null,
+      agent: null,
+      model: null,
+      command: command,
+      commandSource: null,
+      accountId: null,
+    );
+    if (!_started) await recover();
+    await prompts.keepFirstPrompt(sessionId: sessionId, request: request);
+    await prompts.sendFirstPrompt(sessionId: sessionId, request: request);
+  }
+
   Future<bool> retry({required String id}) => prompts.retryQueuedPrompt(sessionId: "s1", promptId: id);
 
   Future<Map<String, QueuedPromptDispatchState>> queue() async => {
@@ -675,6 +841,33 @@ class _Bridge({
 class _HoldingPlugin() extends FakeBridgePlugin {
   final List<String> sent = [];
   final List<String> commands = [];
+  int created = 0;
+
+  @override
+  Future<PluginSession> createSession({
+    required String? accountId,
+    required String directory,
+    required String? parentSessionId,
+    required List<PluginPromptPart> parts,
+    required PluginPromptOrigin origin,
+    required String? userVisibleText,
+    required PluginSessionVariant? variant,
+    required bool fastMode,
+    required String? agent,
+    required ({String providerID, String modelID})? model,
+  }) async {
+    created++;
+    lastCreateSessionParts = parts;
+    return PluginSession(
+      id: "replacement",
+      projectID: directory,
+      directory: directory,
+      parentID: null,
+      title: null,
+      time: null,
+    );
+  }
+
   final Map<String, List<PluginPromptPart>> sentParts = {};
   final Map<String, Completer<PluginSesoriPromptReach>> _reaches = {};
   bool reportsReach = true;
@@ -770,7 +963,7 @@ class _HoldingPlugin() extends FakeBridgePlugin {
   }
 }
 
-class _Mutations() implements SessionMutationDispatcher {
+class _Mutations({required final TestChatHistory _history}) implements SessionMutationDispatcher {
   final StreamController<LocalSessionMutation> _controller = StreamController.broadcast(sync: true);
 
   @override
@@ -802,6 +995,18 @@ class _Mutations() implements SessionMutationDispatcher {
 
   @override
   Future<void> acknowledgeInterruption({required String sessionId}) async {}
+
+  @override
+  void messagesRewound({required Session session, required List<String> removedMessageIds}) {
+    for (final id in removedMessageIds) {
+      unawaited(
+        _history.service.captureMessageRemoved(sessionId: session.id, messageId: id, shouldCapture: () => true),
+      );
+    }
+  }
+
+  @override
+  Future<void> clearInterruption({required String sessionId}) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

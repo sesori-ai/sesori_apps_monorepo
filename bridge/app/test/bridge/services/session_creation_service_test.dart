@@ -40,6 +40,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fake_waiting_prompts.dart";
@@ -52,6 +53,7 @@ import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 import "../../helpers/test_drive_roots_api.dart";
+import "../routing/routing_test_helpers.dart" show buildTestSessionPromptService;
 
 void main() {
   group("SessionCreationService", () {
@@ -123,6 +125,12 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
+        prompts: buildTestSessionPromptService(
+          repository,
+          leftBehind: FakeLeftBehindProcesses(),
+          uploadsRoot: uploadsRoot,
+          sessionOptions: sessionOptionsService,
+        ),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: mutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -242,6 +250,12 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
+        prompts: buildTestSessionPromptService(
+          repository,
+          leftBehind: FakeLeftBehindProcesses(),
+          uploadsRoot: uploadsRoot,
+          sessionOptions: sessionOptionsService,
+        ),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: localMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -326,7 +340,7 @@ void main() {
       await service.drain();
 
       expect(metadataRepository.lastFirstMessage, "Build it");
-      expect(plugin.lastCreateUserVisibleText, marked);
+      expect(plugin.lastSentParts, [_pluginText(marked)]);
     });
 
     test("shutdown aborts and drains the underlying metadata workflow", () async {
@@ -411,6 +425,12 @@ void main() {
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
+        prompts: buildTestSessionPromptService(
+          repository,
+          leftBehind: FakeLeftBehindProcesses(),
+          uploadsRoot: uploadsRoot,
+          sessionOptions: sessionOptionsService,
+        ),
         newSessionDefaultsRepository: defaultsRepository,
         sessionMutationDispatcher: localMutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -485,6 +505,15 @@ void main() {
       expect(await db.sessionDao.getSession(sessionId: mutations.single.session.id), isNull);
     });
 
+    test("a refused first message deletes the session, since the client keeps the text", () async {
+      plugin.sendPromptError = StateError("no harness");
+
+      await expectLater(service.createSession(request: _promptRequest()), throwsStateError);
+
+      expect(plugin.deletedSessionIds, ["backend-session"]);
+      expect(await db.sessionDao.getSession(sessionId: mutations.single.session.id), isNull);
+    });
+
     test("a scheduled run whose command is refused as stale deletes the session before the retry", () async {
       plugin.sendCommandError = const PluginStaleOptionsException(
         operation: "sendCommand",
@@ -554,9 +583,9 @@ void main() {
       expect(stored.directory, "/repo/.worktrees/session-one");
       expect(stored.worktreePath, "/repo/.worktrees/session-one");
       expect(plugin.lastCreateDirectory, "/repo/.worktrees/session-one");
-      expect(plugin.lastCreateUserVisibleText, "Build it");
-      expect(plugin.lastCreateParts, hasLength(2));
-      expect(plugin.lastCreateParts?.last, const PluginPromptPart.text(text: "Build it"));
+      expect(plugin.lastCreateParts, isEmpty);
+      expect(plugin.lastSentParts, hasLength(2));
+      expect(plugin.lastSentParts?.last, const PluginPromptPart.text(text: "Build it"));
     });
 
     test("a scheduled run links its task and approval mode and remembers no picks", () async {
@@ -656,6 +685,15 @@ void main() {
           projectsDao: db.projectsDao,
           unseenCalculator: const SessionUnseenCalculator(),
         ),
+        prompts: buildTestSessionPromptService(
+          singlePluginSessionRepository(
+            plugin: plugin,
+            sessionDao: db.sessionDao,
+            projectsDao: db.projectsDao,
+            unseenCalculator: const SessionUnseenCalculator(),
+          ),
+          leftBehind: FakeLeftBehindProcesses(),
+        ),
         newSessionDefaultsRepository: gatedDefaultsRepository,
         sessionMutationDispatcher: mutationDispatcher,
         sessionOptionsService: sessionOptionsService,
@@ -705,6 +743,15 @@ void main() {
           sessionDao: db.sessionDao,
           projectsDao: db.projectsDao,
           unseenCalculator: const SessionUnseenCalculator(),
+        ),
+        prompts: buildTestSessionPromptService(
+          singlePluginSessionRepository(
+            plugin: plugin,
+            sessionDao: db.sessionDao,
+            projectsDao: db.projectsDao,
+            unseenCalculator: const SessionUnseenCalculator(),
+          ),
+          leftBehind: FakeLeftBehindProcesses(),
         ),
         newSessionDefaultsRepository: _ThrowingNewSessionDefaultsRepository(),
         sessionMutationDispatcher: mutationDispatcher,
@@ -770,7 +817,7 @@ void main() {
       expect(stored?.baseBranch, "main");
       expect(stored?.title, "Generated title");
       expect(
-        plugin.lastCreateParts?.first,
+        plugin.lastSentParts?.first,
         isA<PluginPromptPartText>().having(
           (part) => part.text,
           "text",
@@ -811,11 +858,9 @@ void main() {
         ),
       );
 
-      expect(plugin.lastCreateUserVisibleText, "Build it\n\nThen test it");
-      expect(plugin.lastCreateUserVisibleText, isNot(contains("SYSTEM CONTEXT")));
-      expect(plugin.lastCreateParts, hasLength(4));
+      expect(plugin.lastSentParts, hasLength(4));
       expect(
-        plugin.lastCreateParts?.first,
+        plugin.lastSentParts?.first,
         isA<PluginPromptPartText>().having((part) => part.text, "text", contains("SYSTEM CONTEXT")),
       );
     });
@@ -850,15 +895,14 @@ void main() {
       final savedPath = p.join(savedFolders.single.path, "notes.txt");
       expect(File(savedPath).readAsStringSync(), "notes");
       final note = 'Attached file "notes.txt": `$savedPath`';
-      expect(plugin.lastCreateParts, [_pluginText("Read this"), _pluginText(note), _pluginText("Then summarize it")]);
-      expect(plugin.lastCreateUserVisibleText, "Read this\n\n$note\n\nThen summarize it");
+      expect(plugin.lastSentParts, [_pluginText("Read this"), _pluginText(note), _pluginText("Then summarize it")]);
       expect(metadataRepository.lastFirstMessage, "Read this");
     });
 
     test("passes an image inline to a plugin that takes images", () async {
       await service.createSession(request: _imageOnlyRequest);
 
-      expect(plugin.lastCreateParts, [isA<PluginPromptPartFileData>()]);
+      expect(plugin.lastSentParts, [isA<PluginPromptPartFileData>()]);
       expect(Directory(uploadsRoot).existsSync(), isFalse);
     });
 
@@ -868,7 +912,7 @@ void main() {
       final created = await service.createSession(request: _imageOnlyRequest);
       await service.drain();
 
-      expect(plugin.lastCreateParts, [_pluginText(startsWith('Attached file "shot.png": `'))]);
+      expect(plugin.lastSentParts, [_pluginText(startsWith('Attached file "shot.png": `'))]);
       expect(Directory(p.join(uploadsRoot, created.id)).listSync(), hasLength(1));
     });
 
@@ -1083,7 +1127,7 @@ void main() {
       expect(p.dirname(folder.path), scratchRoot);
       expect(p.basename(folder.path), startsWith("2026-03-07-"));
       expect(plugin.lastCreateDirectory, folder.path);
-      expect(plugin.lastCreateParts, [const PluginPromptPart.text(text: "Build it")]);
+      expect(plugin.lastSentParts, [const PluginPromptPart.text(text: "Build it")]);
       expect(worktreeService.prepareCalls, isZero);
       final stored = await db.sessionDao.getSession(sessionId: created.id);
       expect(stored?.projectId, scratchRoot);
@@ -1263,6 +1307,19 @@ const _imageOnlyRequest = CreateSessionRequest(
 
 Matcher _pluginText(Object? text) => isA<PluginPromptPartText>().having((part) => part.text, "text", text);
 
+CreateSessionRequest _promptRequest() => const CreateSessionRequest(
+  commandSource: null,
+  projectId: "/repo",
+  pluginId: "fake",
+  dedicatedWorktree: false,
+  parts: [PromptPart.text(text: "Build it")],
+  variant: null,
+  agent: null,
+  model: null,
+  command: null,
+  accountId: null,
+);
+
 class _FakePlugin() implements NativeProjectsPluginApi {
   int createCalls = 0;
   Future<void> Function()? onCreate;
@@ -1270,7 +1327,9 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   String? lastCreateAccountId;
   String? lastCreateUserVisibleText;
   List<PluginPromptPart>? lastCreateParts;
+  List<PluginPromptPart>? lastSentParts;
   Object? sendCommandError;
+  Object? sendPromptError;
   final List<String> deletedSessionIds = [];
 
   @override
@@ -1328,6 +1387,28 @@ class _FakePlugin() implements NativeProjectsPluginApi {
       title: title,
       time: null,
     );
+  }
+
+  @override
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) => false;
+
+  @override
+  Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
+
+  @override
+  Future<void> sendPrompt({
+    required String? accountId,
+    required String promptId,
+    required String sessionId,
+    required List<PluginPromptPart> parts,
+    required PluginPromptOrigin origin,
+    required PluginSessionVariant? variant,
+    required bool fastMode,
+    required String? agent,
+    required ({String providerID, String modelID})? model,
+  }) async {
+    if (sendPromptError case final error?) throw error;
+    lastSentParts = parts;
   }
 
   @override

@@ -63,6 +63,8 @@ export "../../helpers/fakes/fake_repository_fakes.dart";
 SessionPromptService buildTestSessionPromptService(
   SessionRepository repository, {
   required FakeLeftBehindProcesses leftBehind,
+  String uploadsRoot = "/uploads",
+  FakeSessionOptionsService? sessionOptions,
 }) {
   final database = createTestDatabase();
   addTearDown(database.close);
@@ -78,8 +80,8 @@ SessionPromptService buildTestSessionPromptService(
     acceptedPromptsRepository: AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: database)),
     dispatcher: dispatcher,
     archivedSessionValidator: ArchivedSessionValidator(sessionRepository: repository),
-    sessionOptionsService: FakeSessionOptionsService(),
-    promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
+    sessionOptionsService: sessionOptions ?? FakeSessionOptionsService(),
+    promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: uploadsRoot),
     chatHistory: createTestChatHistory().service,
     scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: database)),
   );
