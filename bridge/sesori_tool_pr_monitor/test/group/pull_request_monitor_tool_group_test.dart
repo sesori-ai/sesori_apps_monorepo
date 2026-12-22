@@ -293,7 +293,8 @@ void main() {
     expect(await text("mark_pr_ready"), 'Marked sesori/example#42 as ready: label "agent-ready" added.');
     expect(
       await text("unmark_pr_ready"),
-      'Removed the "agent-ready" label from sesori/example#42: it is no longer marked ready.',
+      'Removed the "agent-ready" label from sesori/example#42: it is no longer marked ready. '
+      "No session watches this PR, so nothing holds it: a later watch can mark it ready by itself.",
     );
     expect(
       await text("set_pr_auto_merge", extra: {"enabled": true}),
@@ -309,6 +310,17 @@ void main() {
     final failed = await call(tool: "mark_pr_ready", session: "root", pr: "sesori/example#42");
     expect(failed, isA<SesoriToolFailure>());
     expect(failed.text, "Cannot mark sesori/example#42 as ready: GitHub CLI (gh) failed: forbidden");
+  });
+
+  test("unmark_pr_ready on a watched PR without the label says that readiness is held", () async {
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42");
+    actions.carriesReadyLabel = false;
+
+    final result = await call(tool: "unmark_pr_ready", session: "root", pr: "sesori/example#42");
+
+    expect(result.text, startsWith('sesori/example#42 did not carry the "agent-ready" label; nothing to remove. '));
+    expect(result.text, contains("Sesori won't mark it ready by itself until a new commit is pushed"));
   });
 
   test("mark_pr_ready refuses while a linked work item is open, naming the item and its owner", () async {

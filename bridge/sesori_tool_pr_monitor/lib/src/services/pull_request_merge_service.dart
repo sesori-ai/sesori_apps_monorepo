@@ -265,19 +265,22 @@ class PullRequestMergeService({
     required PullRequestReadinessHold hold,
     required PullRequestMergeState state,
   }) async {
-    final change = await setStandaloneReady(target: target, ready: false);
+    final wasCarried = await _actions.removeReadyLabel(target: target);
     return (
       snapshot: snapshot == null ? null : _withReadyLabel(snapshot: snapshot, ready: false),
       state: _cleared(
         state: state,
       ).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false, hold: hold),
-      change: change,
+      change: PullRequestUnmarkedReady(wasCarried: wasCarried, holdsReadiness: true),
     );
   }
 
   /// The label change alone, for a PR nobody watches. Throws on failure.
   Future<PullRequestReadyChange> setStandaloneReady({required PullRequestTarget target, required bool ready}) async {
-    if (!ready) return PullRequestUnmarkedReady(wasCarried: await _actions.removeReadyLabel(target: target));
+    if (!ready) {
+      final wasCarried = await _actions.removeReadyLabel(target: target);
+      return PullRequestUnmarkedReady(wasCarried: wasCarried, holdsReadiness: false);
+    }
     await _actions.addReadyLabel(target: target);
     return const PullRequestMarkedReady(mergeAttempt: null);
   }

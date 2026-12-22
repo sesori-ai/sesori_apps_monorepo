@@ -1411,7 +1411,9 @@ void main() {
       h.actions.carriesReadyLabel = false;
       expect(
         await h.service.setReady(sessionId: "s1", target: target, ready: false),
-        isA<PullRequestUnmarkedReady>().having((change) => change.wasCarried, "wasCarried", isFalse),
+        isA<PullRequestUnmarkedReady>()
+            .having((change) => change.wasCarried, "wasCarried", isFalse)
+            .having((change) => change.holdsReadiness, "holdsReadiness", isFalse),
       );
       expect(h.actions.calls, ["add label", "remove label"]);
       expect(h.snapshots.fetches, [target]);

@@ -422,10 +422,16 @@ class PullRequestMonitorToolGroup({
       'Marked ${target.displayKey} as ready: label "$agentReadyLabel" added.',
       if (mergeAttempt != null) _reports.mergeAttemptText(target: target, attempt: mergeAttempt),
     ].join(" "),
-    PullRequestUnmarkedReady(wasCarried: true) =>
-      'Removed the "$agentReadyLabel" label from ${target.displayKey}: it is no longer marked ready.',
-    PullRequestUnmarkedReady(wasCarried: false) =>
-      '${target.displayKey} did not carry the "$agentReadyLabel" label; nothing to remove.',
+    PullRequestUnmarkedReady(:final wasCarried, :final holdsReadiness) => [
+      wasCarried
+          ? 'Removed the "$agentReadyLabel" label from ${target.displayKey}: it is no longer marked ready.'
+          : '${target.displayKey} did not carry the "$agentReadyLabel" label; nothing to remove.',
+      holdsReadiness
+          ? "Sesori won't mark it ready by itself until a new commit is pushed or mark_pr_ready is called. To hold it "
+                "across new commits, use block_work_item on an item with an open subtask, waiting on both this PR and "
+                "what it waits for, such as a time."
+          : "No session watches this PR, so nothing holds it: a later watch can mark it ready by itself.",
+    ].join(" "),
     PullRequestReadyHeldByWork(:final linkedWork) =>
       "Not marked ready, and not merged: ${target.displayKey}'s merge waits for "
           "${[for (final work in linkedWork) _reports.linkedWorkText(target: target, work: work)].join("; ")}.",
