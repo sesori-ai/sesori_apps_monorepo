@@ -56,9 +56,10 @@ class SessionNoticeService({
   /// and every delivery that came after one: they go out in this order, the
   /// first one alone at a time, so a later notice never overtakes a deferred
   /// one (as by steering into the turn the deferred one waits out). A place
-  /// holds back others for at most [_holdLimit] ([_Place.isOverdue]). Only two
-  /// do so for longer: an agent's opening notice until its harness took it, and
-  /// one whose harness failed, until a turn ends well.
+  /// holds back others for at most [_holdLimit] from its turn on
+  /// ([_Place.isOverdue]). Only two do so for longer: an agent's opening notice
+  /// until its harness took it, and one whose harness failed, until a turn ends
+  /// well.
   final Map<String, List<_Place>> _lines = {};
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -206,15 +207,7 @@ class SessionNoticeService({
             cleanIdle = Completer<void>();
             final reach = await reachesAgent;
             // Not read, it goes out again ahead of every notice after it.
-            if (reach != PluginSesoriPromptReach.read) {
-              // A failed one stays first however long it takes: later ones
-              // would only fail on the same broken harness.
-              _holdOthers(
-                sessionId: sessionId,
-                place: place,
-                isLimited: reach == PluginSesoriPromptReach.dropped && !place.isOpeningNotice,
-              );
-            }
+            if (reach != PluginSesoriPromptReach.read) place.holdAgain();
             switch (reach) {
               case PluginSesoriPromptReach.read:
                 await _operations.dispatch(
@@ -224,12 +217,14 @@ class SessionNoticeService({
                 );
                 return SessionNoticeOutcome.sent;
               case PluginSesoriPromptReach.dropped:
+                if (!isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
                 Log.i(
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
                 );
                 await idle.future;
               // Only once a turn the agent replied in ends without an error:
-              // a harness that stays broken would fail it again at every idle.
+              // a harness that stays broken would fail it again at every idle,
+              // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed:
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
@@ -265,16 +260,15 @@ class SessionNoticeService({
 
   /// Takes [place] out of [sessionId]'s line.
   void _leaveLine({required String sessionId, required _Place place}) {
-    place.holdLimit?.cancel();
     _changeLine(sessionId: sessionId, place: place, change: (line) => line.remove(place));
+    // It may join again later, with a new limit.
+    place.holdAgain();
   }
 
-  /// Makes [place] hold back later notices from now on, for at most
-  /// [_holdLimit] when [isLimited].
-  void _holdOthers({required String sessionId, required _Place place, required bool isLimited}) {
-    place.isOverdue = false;
-    place.holdLimit?.cancel();
-    if (!isLimited) return;
+  /// Lets [place] hold back later notices for at most [_holdLimit] from now,
+  /// unless that already runs or is over.
+  void _startHoldLimit({required String sessionId, required _Place place}) {
+    if (place.isOverdue || place.holdLimit != null) return;
     place.holdLimit = Timer(_holdLimit, () => unawaited(_markOverdue(sessionId: sessionId, place: place)));
   }
 
@@ -329,16 +323,17 @@ class SessionNoticeService({
     } else if (!(opening?.isOverdue ?? false) && await _agents.awaitsOpeningNotice(sessionId: sessionId)) {
       // Every other notice waits for an agent's opening one, in the order
       // they came, unless its harness leaves that unconfirmed for too long.
-      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: false);
+      _waitBehind(sessionId: sessionId, place: place);
       return const _Waiting(atMost: _heldRecheck);
     }
     // Behind a deferred notice, in the order they came; an agent's opening
     // notice still goes first.
     final line = isOpeningNotice ? null : _lines[sessionId];
     if (line != null && line.takeWhile((ahead) => !identical(ahead, place)).any((ahead) => !ahead.isOverdue)) {
-      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: false);
+      _waitBehind(sessionId: sessionId, place: place);
       return const _Waiting(atMost: null);
     }
+    if (line != null && line.contains(place)) _startHoldLimit(sessionId: sessionId, place: place);
     // Looked up here, not before the lane, so that notices reach the line in
     // the order they came whatever their timing.
     final afterTurn = switch (timing) {
@@ -422,7 +417,7 @@ class SessionNoticeService({
     // agent read it; it is recorded only once read, and sent again otherwise.
     if (accepted.reachesAgent case final reachesAgent?) {
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
-      if (isOpeningNotice) _holdOthers(sessionId: sessionId, place: place, isLimited: true);
+      if (isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
       return _Unconfirmed(reachesAgent: reachesAgent);
     }
     await _recordSent(sessionId: sessionId, onSent: onSent);
@@ -445,6 +440,14 @@ class SessionNoticeService({
     }
   }
 
+  /// Puts [place] last in [sessionId]'s line, or keeps its place there, while
+  /// a notice before it holds it back. Its own limit starts at its turn.
+  void _waitBehind({required String sessionId, required _Place place}) {
+    final line = _lines.putIfAbsent(sessionId, () => []);
+    if (!line.contains(place)) line.add(place);
+    place.holdAgain();
+  }
+
   /// Puts [place] in [sessionId]'s line once its send could not go out: first
   /// for an agent's opening notice, otherwise last.
   void _queueBehind({required String sessionId, required _Place place, required bool isOpeningNotice}) {
@@ -455,12 +458,12 @@ class SessionNoticeService({
     } else {
       line.add(place);
     }
-    _holdOthers(sessionId: sessionId, place: place, isLimited: !isOpeningNotice);
+    if (!isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
   }
 
   static const _heldRecheck = Duration(minutes: 1);
 
-  /// How long a notice may hold back later ones, for any reason. A harness
+  /// How long a notice may hold back later ones once its turn came. A harness
   /// usually confirms one it took at the agent's next tool call. A longer tool
   /// call is harmless: the harness holds both notices then, in order.
   static const _holdLimit = Duration(minutes: 1);
@@ -563,10 +566,17 @@ final class const _AwaitingUser() extends _Attempt;
 
 /// A delivery's place in its session's line; [wake] makes it try again now.
 final class _Place({required final bool isOpeningNotice, required final void Function() wake}) {
-  /// Whether it has stood in the line past [SessionNoticeService._holdLimit],
+  /// Whether [SessionNoticeService._holdLimit] has passed since its turn came,
   /// so later notices no longer wait for it.
   bool isOverdue = false;
 
-  /// Runs while it holds others back.
+  /// Set from its turn on, until it holds others back anew.
   Timer? holdLimit;
+
+  /// Makes later notices wait for it again, until a new limit starts.
+  void holdAgain() {
+    isOverdue = false;
+    holdLimit?.cancel();
+    holdLimit = null;
+  }
 }

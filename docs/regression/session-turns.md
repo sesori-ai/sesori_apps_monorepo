@@ -853,7 +853,7 @@ defaults and queued client sends coherent.
   message still pending at a bridge restart is sent again after it, once; a deleted or
   archived session drops it. Once a notice is deferred, later notices to that session
   wait behind it and go out in the order they came, agent messages included across
-  a restart, but for a minute at most: then they go ahead of it. Only an agent's
+  a restart, but for a minute at most once it is its turn: then they go ahead of it. Only an agent's
   opening notice, and a notice whose harness failed before the agent read it, hold the others back for longer; a one-off wake-up is removed only once it was really sent. A user's Stop
   never waits behind a notice whose steering the harness holds. A send-to-session
   into a busy target keeps the source listed as sending until the target's turn ends,

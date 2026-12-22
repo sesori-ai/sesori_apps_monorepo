@@ -135,6 +135,29 @@ void main() {
       expect(prompts.sent, hasLength(2));
     });
 
+    test("that a Stop dropped wakes a later one a minute after the drop, without another idle", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        final reaches = Completer<PluginSesoriPromptReach>();
+        prompts.reaches.add(reaches.future);
+        void deliver() => unawaited(
+          service.deliver(sessionId: "s1", timing: SessionNoticeTiming.derived, build: () => _notice, onSent: null),
+        );
+        deliver();
+        async.elapse(const Duration(seconds: 1));
+        deliver();
+        async.elapse(const Duration(seconds: 29));
+        reaches.complete(PluginSesoriPromptReach.dropped);
+        async.elapse(const Duration(seconds: 59));
+        expect(prompts.sent, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(prompts.sent, hasLength(2));
+        operations.dispose();
+      });
+    });
+
     test("that is never confirmed holds back a later one for a minute, and is not sent again", () {
       fakeAsync((async) {
         buildInFakeZone();
@@ -353,6 +376,28 @@ void main() {
           ..reply(sessionId: "s1")
           ..idle(sessionId: "s1");
         async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(3));
+        operations.dispose();
+      });
+    });
+
+    test("sent again but never confirmed holds back a later one for a minute", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.reaches
+          ..add(Future.value(PluginSesoriPromptReach.failed))
+          ..add(Completer<PluginSesoriPromptReach>().future);
+        unawaited(deliver(onSent: () {}));
+        async.elapse(const Duration(minutes: 2));
+        unawaited(deliver(onSent: () {}));
+        async.elapse(Duration.zero);
+        events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        async.elapse(const Duration(seconds: 59));
+        expect(prompts.sent, hasLength(2));
+
+        async.elapse(const Duration(seconds: 1));
         expect(prompts.sent, hasLength(3));
         operations.dispose();
       });
@@ -980,6 +1025,25 @@ void main() {
         });
       });
     }
+
+    test("notices held for longer than a minute still go out in the order they came", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        // As while a moved agent's summary runs.
+        agents.openingSessionIds.add("s1");
+        async.elapse(const Duration(seconds: 50));
+        unawaited(deliver(summary: "first", timing: SessionNoticeTiming.derived));
+        async.elapse(const Duration(seconds: 10));
+        unawaited(deliver(summary: "second", timing: SessionNoticeTiming.derived));
+        async.elapse(const Duration(seconds: 55));
+        unawaited(deliverOpening());
+        async.elapse(Duration.zero);
+        sessions.quietness = SessionQuietness.working;
+        async.elapse(const Duration(minutes: 2));
+        expect(sentSummaries(), ["the opening", "first", "second"]);
+        operations.dispose();
+      });
+    });
 
     test("the held notices go out after the opening in the order they came", () async {
       agents.openingSessionIds.add("s1");
