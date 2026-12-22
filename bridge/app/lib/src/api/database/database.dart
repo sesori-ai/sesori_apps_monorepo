@@ -88,7 +88,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 60;
+  int get schemaVersion => 61;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -629,6 +629,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from59To60: (m, schema) async {
         await m.createTable(schema.waitingPrompts);
+      },
+      from60To61: (m, schema) async {
+        // Sesori was told about no unreachable agent before v61.
+        await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.unreachableToldAt);
       },
     ),
     beforeOpen: (details) async {

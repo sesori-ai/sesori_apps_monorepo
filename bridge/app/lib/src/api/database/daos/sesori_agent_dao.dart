@@ -79,6 +79,7 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
         sessionId: Variable(to),
         pluginId: Variable(pluginId),
         pendingOpeningNotice: Variable(notice?.name),
+        unreachableToldAt: const Constant(null),
         sessionNumber: sesoriAgentsTable.sessionNumber + const Constant(1),
       ),
     );
@@ -154,6 +155,14 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   Future<void> clearPendingOpeningNotice({required String id, required String sessionId}) async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id) & row.sessionId.equals(sessionId))).write(
       const SesoriAgentsTableCompanion(pendingOpeningNotice: Value(null)),
+    );
+  }
+
+  /// Records when Sesori was told that the agent in [sessionId] can't be
+  /// reached; null once it was reached again.
+  Future<void> updateUnreachableToldAt({required String sessionId, required int? toldAt}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.sessionId.equals(sessionId))).write(
+      SesoriAgentsTableCompanion(unreachableToldAt: Value(toldAt)),
     );
   }
 

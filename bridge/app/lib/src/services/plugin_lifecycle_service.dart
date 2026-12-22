@@ -260,6 +260,11 @@ class PluginLifecycleService({
     };
   }
 
+  /// The name of [pluginId]'s harness, also of one turned off; its id when no
+  /// such plugin is registered.
+  String displayName({required String pluginId}) =>
+      _registeredPlugins.where((plugin) => plugin.id == pluginId).firstOrNull?.displayName ?? pluginId;
+
   /// What [pluginId]'s harness does with a prompt sent while a turn runs, or
   /// null when no such plugin is registered.
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) =>

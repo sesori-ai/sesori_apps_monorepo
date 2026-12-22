@@ -89,6 +89,7 @@ import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
 import "listeners/tool_approval_filing_listener.dart";
 import "listeners/tool_approval_settlement_listener.dart";
+import "listeners/unreachable_agent_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
@@ -408,6 +409,7 @@ import "services/side_question_service.dart";
 import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
+import "services/unreachable_agent_service.dart";
 import "services/user_notification_service.dart";
 import "services/voice_summary_service.dart";
 import "services/waiting_prompt_service.dart";
@@ -1833,6 +1835,16 @@ class Orchestrator({
       runningTurnListener: runningTurnListener,
       waitingPromptService: waitingPromptService,
       interruptedTurnListener: interruptedTurnListener,
+      unreachableAgentListener: UnreachableAgentListener(
+        source: sessionNoticeService.noticeReaches,
+        service: UnreachableAgentService(
+          agents: _sesoriAgents,
+          messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+          sessions: sessionRepository,
+          plugins: _pluginLifecycleService,
+          notices: sessionNoticeService,
+        ),
+      ),
       sesoriDeliveryListener: SesoriDeliveryListener(
         readyPluginIds: _pluginLifecycleService.readyPluginIds,
         agents: sesoriAgentService,
@@ -2031,6 +2043,7 @@ class OrchestratorSession._({
   required final RunningTurnListener _runningTurnListener,
   required final WaitingPromptService _waitingPromptService,
   required final InterruptedTurnListener _interruptedTurnListener,
+  required final UnreachableAgentListener _unreachableAgentListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
   required final WorkListService _workListService,
@@ -2305,6 +2318,8 @@ class OrchestratorSession._({
     _sessionMutationListener.start();
     _chatHistoryListener.start();
     _runningTurnListener.start();
+    // Before anything sends a notice.
+    _unreachableAgentListener.start();
     _sessionBindingCommitListener.start();
     _harnessAccountsListener.start();
     _pluginEventListener.start();
@@ -2643,6 +2658,7 @@ class OrchestratorSession._({
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
+      attempt(_unreachableAgentListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),
     ]);

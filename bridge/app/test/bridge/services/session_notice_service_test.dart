@@ -782,6 +782,81 @@ void main() {
     });
   });
 
+  group("noticeReaches", () {
+    late List<String> reaches;
+
+    setUp(() {
+      reaches = [];
+      final subscription = service.noticeReaches.listen(
+        (reach) => reaches.add(switch (reach) {
+          SessionNoticeReached(:final sessionId) => "$sessionId reached",
+          SessionNoticeBlocked(:final sessionId, :final notice, :final byOldProcess) =>
+            "$sessionId blocked: ${notice.summary}${byOldProcess ? " by an old process" : ""}",
+        }),
+      );
+      addTearDown(subscription.cancel);
+    });
+
+    test("a sent notice reached the agent", () async {
+      await _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 reached"]);
+    });
+
+    test("a refused notice is blocked", () async {
+      prompts.failures.add(StateError("signed out"));
+      expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.dropped);
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+    });
+
+    test("one an old process refused is blocked by it, until it goes out", () async {
+      prompts.failures.add(
+        SessionPromptRefusedException(
+          cause: LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(true)),
+          causeStackTrace: StackTrace.empty,
+        ),
+      );
+      await _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary} by an old process", "s1 reached"]);
+    });
+
+    test("one the harness took is blocked until its agent read it", () async {
+      final reach = Completer<PluginSesoriPromptReach>();
+      prompts.reaches.add(reach.future);
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+
+      reach.complete(PluginSesoriPromptReach.read);
+      await delivery;
+      await pumpEventQueue();
+      expect(reaches.last, "s1 reached");
+    });
+
+    test("one whose send a Stop overtook is blocked", () async {
+      prompts.hold = Completer<void>();
+      unawaited(_derived(service: service, sessionId: "s1"));
+      await pumpEventQueue();
+      expect(reaches, isEmpty);
+
+      aborts.started(sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+    });
+
+    test("one that waits for a turn, or ends with the bridge while it does, is neither", () async {
+      prompts.deferrals = 1;
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      await events.close();
+      expect(await delivery, SessionNoticeOutcome.dropped);
+      await pumpEventQueue();
+      expect(reaches, isEmpty);
+    });
+  });
+
   group("a notice refused because an earlier bridge's harness process still runs", () {
     SessionPromptRefusedException refusal({Future<bool>? ended}) => SessionPromptRefusedException(
       cause: LeftBehindHarnessException(userFacingReason: "Still running.", ended: ended ?? Future.value(false)),

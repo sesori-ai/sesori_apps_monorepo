@@ -445,6 +445,16 @@ own, because there a session given one breaks the profile's own servers
 - Delivery is at least once: a message is marked sent only after its notice is sent, so a dropped delivery is picked
   up by the next one and by the bridge's startup pass, which delivers every unsent message. A crash between the send
   and the mark may send it once more.
+- When nothing reached an agent for 10 minutes since its harness refused a notice, or took one without confirming it,
+  its orchestrator gets one plain notice, "Sesori can't reach <agent>". It names what waits by id and kind (a message
+  from Sesori, a duty with its name, a PR report with its number), never the text. When the harness can't start (signed
+  out, not installed, outdated, turned off, failed, or an old process still running) it gives that reason and says not
+  to resend; otherwise it says the notice is not confirmed and to check on the agent before sending again. A notice
+  that only waits for a turn does not count, and an unconfirmed one is told only once the agent's turn is over.
+  Nothing is told about a paused, retired or moved agent, or when the orchestrator itself is blocked. That Sesori was
+  told is kept on the roster row (`unreachable_told_at`, schema v61) until a notice reaches the agent or it moves, so
+  a restart does not tell it again; the 10 minutes are in memory and start over. A told notice that is dropped is
+  tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
 - The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
   duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
   So what a harness that could not start refused goes out by itself, once, also when the harness changes state several

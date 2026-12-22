@@ -83,6 +83,11 @@ class SesoriAgentsTable() extends Table {
     "NULL CHECK (pending_opening_notice IS NULL OR kind = 'agent')",
   )();
 
+  /// UTC milliseconds when Sesori was told that the agent can't be reached;
+  /// null until then, and again once a notice reached the agent or it moved to
+  /// another session.
+  IntColumn get unreachableToldAt => integer().nullable()();
+
   /// UTC milliseconds of the agent's retirement; null while it is on the
   /// roster, and always for an orchestrator. A column check, as above.
   IntColumn get retiredAt =>
