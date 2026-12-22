@@ -151,7 +151,7 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 | [Oh My Pi](https://github.com/can1357/oh-my-pi) | ACP-based integration. |
 | [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) | ACP-based integration through Sesori's managed adapter. |
 | [Grok Build](https://x.ai/cli) | ACP-based integration with xAI's user-installed CLI. |
-| [Muse Code](https://dev.meta.ai/docs/muse-code) | Integration over Muse's own `muse serve` protocol with managed installation of Meta's pinned release. |
+| [Muse Code](https://dev.meta.ai/docs/muse-code) (coming in 2.0) | Integration over Muse's own `muse serve` protocol with managed installation of Meta's pinned release. |
 
 Every integration ships enabled by default — pick your assistant when you start a session, and run several at once on the same Bridge.
 
