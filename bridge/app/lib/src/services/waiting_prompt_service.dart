@@ -79,32 +79,32 @@ class WaitingPromptService({
   static String firstPromptId({required String sessionId}) => "prm_first_$sessionId";
 
   /// Reads what an earlier bridge left. Returns what is safe to send again,
-  /// oldest first, and the first messages whose harness session may have them,
-  /// for [settleFirstPrompt].
-  Future<({List<WaitingPrompt> unsent, List<WaitingPrompt> uncertainFirst})> start() async {
+  /// oldest first, the sessions whose first message never reached a harness,
+  /// and those whose harness may have it, for [settleFirstPrompt].
+  Future<({List<WaitingPrompt> unsent, Set<String> unstarted, Set<String> uncertain})> start() async {
     final unsent = <WaitingPrompt>[];
-    final uncertainFirst = <WaitingPrompt>[];
+    final unstarted = <String>{};
+    final uncertain = <String>{};
     for (final prompt in await _repository.getAll()) {
-      final WaitingPrompt(:sessionId, :promptId) = prompt;
+      final WaitingPrompt(:sessionId, :promptId, :state) = prompt;
+      final isFirst = promptId == firstPromptId(sessionId: sessionId);
+      if (isFirst && !await _chatHistory.hasStoredPrompt(sessionId: sessionId)) {
+        (state == WaitingPromptState.handedOver ? uncertain : unstarted).add(sessionId);
+      }
       final QueuedPromptDispatchState? listedAs;
-      switch (prompt.state) {
+      switch (state) {
         case WaitingPromptState.unsent:
           listedAs = QueuedPromptDispatchState.queued;
           unsent.add(prompt);
-        case WaitingPromptState.handedOver when promptId == firstPromptId(sessionId: sessionId):
-          final newest = await _chatHistory.newestStoredMessage(sessionId: sessionId);
-          final isShown = await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId);
-          if (isShown && newest is! MessageUser) {
+        case WaitingPromptState.handedOver
+            when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
+          // The chat can show a first message its harness then forgot.
+          if (!isFirst || await _chatHistory.newestStoredMessage(sessionId: sessionId) is! MessageUser) {
             unawaited(_remove(sessionId: sessionId, promptId: promptId));
             continue;
           }
-          listedAs = isShown ? null : QueuedPromptDispatchState.maybeSent;
-          // Once the chat went on without it, the harness's history can't tell.
-          if (isShown || newest == null) uncertainFirst.add(prompt);
-        case WaitingPromptState.handedOver
-            when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
-          unawaited(_remove(sessionId: sessionId, promptId: promptId));
-          continue;
+          uncertain.add(sessionId);
+          listedAs = null;
         case WaitingPromptState.handedOver:
           listedAs = QueuedPromptDispatchState.maybeSent;
         case WaitingPromptState.notSent:
@@ -113,7 +113,7 @@ class WaitingPromptService({
       _keep(prompt: prompt, listedAs: listedAs);
       _syncListing(sessionId: sessionId);
     }
-    return (unsent: unsent, uncertainFirst: uncertainFirst);
+    return (unsent: unsent, unstarted: unstarted, uncertain: uncertain);
   }
 
   bool holds({required String sessionId, required String promptId}) =>

@@ -6,8 +6,10 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         Log,
         PluginBranchPointUnavailableException,
+        PluginOperationException,
         PluginPromptOrigin,
         PluginRefusalException,
+        PluginSessionUnrestorableException,
         PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -83,6 +85,9 @@ class SessionPromptService({
 }) {
   final StreamController<SessionPromptDefaultsChange> _promptDefaultsChangesController =
       StreamController<SessionPromptDefaultsChange>.broadcast(sync: true);
+
+  /// Sessions of an earlier bridge whose harness never had a prompt.
+  final Set<String> _unstartedSessionIds = {};
 
   Stream<SessionPromptDefaultsChange> get promptDefaultsChanges => _promptDefaultsChangesController.stream;
 
@@ -176,18 +181,19 @@ class SessionPromptService({
   }
 
   /// Whether [promptId] is the first message its session was created with, and
-  /// the session has shown none since.
+  /// the chat has shown none since.
   Future<bool> _isPendingFirstPrompt({required String sessionId, required String promptId}) async =>
       promptId == WaitingPromptService.firstPromptId(sessionId: sessionId) &&
-      await _chatHistory.newestStoredMessage(sessionId: sessionId) == null;
+      !await _chatHistory.hasStoredPrompt(sessionId: sessionId);
 
   /// Sends again, in order, the prompts an earlier bridge stop left unsent.
   /// Returns once each is ahead of any prompt its session accepts later.
   Future<void> recoverWaitingPrompts() async {
     try {
-      final (:unsent, :uncertainFirst) = await _waitingPrompts.start();
-      for (final prompt in uncertainFirst) {
-        unawaited(_settleFirstPrompt(sessionId: prompt.sessionId));
+      final (:unsent, :unstarted, :uncertain) = await _waitingPrompts.start();
+      _unstartedSessionIds.addAll(unstarted);
+      for (final sessionId in uncertain) {
+        unawaited(_settleFirstPrompt(sessionId: sessionId));
       }
       for (final prompt in unsent) {
         unawaited(_resendWaitingPrompt(prompt: prompt));
@@ -199,8 +205,9 @@ class SessionPromptService({
   }
 
   /// Looks for the first message of [sessionId] in the harness's own history,
-  /// which holds nothing else. When it isn't there, or the harness can't say,
-  /// the chat no longer shows it as sent, and the user decides.
+  /// which holds nothing else. When it isn't there, the chat no longer shows it
+  /// as sent, and the user decides. When the harness can't say, all stays as it
+  /// is until the next start.
   Future<void> _settleFirstPrompt({required String sessionId}) async {
     try {
       await _dispatcher.dispatch(
@@ -214,6 +221,7 @@ class SessionPromptService({
             // Stopped before the harness had echoed it.
             if (shown == null) await _chatHistory.reimport(sessionId: sessionId);
           } else {
+            _unstartedSessionIds.add(sessionId);
             await _publishRewound(sessionId: sessionId, removedMessageIds: [?shown?.id]);
             await _mutations.clearInterruption(sessionId: sessionId);
           }
@@ -228,10 +236,30 @@ class SessionPromptService({
   Future<bool> _harnessHasMessages({required String sessionId}) async {
     try {
       return (await _sessionRepository.getSessionMessages(sessionId: sessionId)).messages.isNotEmpty;
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not read session $sessionId from its harness", error, stackTrace);
+    } on PluginSessionUnrestorableException catch (error, stackTrace) {
+      Log.w("The harness of session $sessionId can't restore it", error, stackTrace);
+      return false;
+    } on PluginOperationException catch (error) {
+      if (!error.isNotFound) rethrow;
       return false;
     }
+  }
+
+  /// Several harnesses can't load a session that had no turn once they
+  /// restarted, so the first prompt after an earlier bridge gets a new one.
+  Future<void> _replaceUnstartedSession({required String sessionId, required bool fastMode}) async {
+    if (!_unstartedSessionIds.contains(sessionId)) return;
+    await _replaceHarnessSession(
+      sessionId: sessionId,
+      parts: const [],
+      userVisibleText: null,
+      variant: null,
+      fastMode: fastMode,
+      agent: null,
+      model: null,
+    );
+    _unstartedSessionIds.remove(sessionId);
+    await _recordUnstarted(sessionId: sessionId);
   }
 
   /// Sends a prompt that waits for the user because they ask for it. Returns
@@ -245,29 +273,10 @@ class SessionPromptService({
       if (prompt == null) {
         return await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId);
       }
-      await _resendKeptPrompt(prompt: prompt);
+      await _sendKeptPrompt(promptId: promptId, request: prompt.request);
       return true;
     },
   );
-
-  Future<void> _resendKeptPrompt({required WaitingPrompt prompt}) async {
-    final WaitingPrompt(:sessionId, :promptId, :request) = prompt;
-    // Several harnesses can't load a session without a turn once they
-    // restarted, so the first message gets a new one.
-    if (await _isPendingFirstPrompt(sessionId: sessionId, promptId: promptId)) {
-      await _replaceHarnessSession(
-        sessionId: sessionId,
-        parts: const [],
-        userVisibleText: null,
-        variant: null,
-        fastMode: request.fastMode,
-        agent: null,
-        model: null,
-      );
-      await _recordUnstarted(sessionId: sessionId);
-    }
-    await _sendKeptPrompt(promptId: promptId, request: request);
-  }
 
   Future<void> _sendKeptPrompt({required String promptId, required SendPromptRequest request}) {
     return _sendPrompt(
@@ -298,7 +307,7 @@ class SessionPromptService({
         body: () async {
           if (!_waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
           Log.i("Sending prompt $promptId of session $sessionId again: an earlier bridge never handed it over");
-          await _resendKeptPrompt(prompt: prompt);
+          await _sendKeptPrompt(promptId: promptId, request: prompt.request);
         },
       );
     } on Object catch (error, stackTrace) {
@@ -615,7 +624,10 @@ class SessionPromptService({
         agent: agent,
         model: model,
         variant: variant,
-        send: sendToPlugin,
+        send: () async {
+          await _replaceUnstartedSession(sessionId: sessionId, fastMode: fastMode);
+          return await sendToPlugin();
+        },
       );
     } on Object {
       if (keeps) _waitingPrompts.refused(sessionId: sessionId, promptId: promptId);

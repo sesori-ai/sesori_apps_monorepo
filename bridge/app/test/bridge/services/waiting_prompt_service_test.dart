@@ -662,6 +662,50 @@ void main() {
       expect(await storedMessages(), 1);
     });
 
+    test("one whose harness can't be asked stays in the chat, and is asked about again", () async {
+      await bridge.create(text: "hello");
+      await show(message: _userMessage(promptId: first));
+      bridge.plugin.isDead = true;
+
+      bridge = _Bridge(db: db, history: history)..plugin.throwOnGetMessagesError = StateError("offline");
+      await bridge.recover();
+      expect(await bridge.queue(), isEmpty);
+      expect(await storedMessages(), 1);
+      expect(await rows(), {first: "handedOver"});
+
+      await killAndRestart();
+      expect(await bridge.queue(), {first: QueuedPromptDispatchState.maybeSent});
+    });
+
+    test("a harness that can't start again leaves it to the user, whose Retry sends it", () async {
+      await bridge.create(text: "hello");
+      bridge.waiting.beginShutdown();
+      bridge.plugin.settleAll(reach: PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      await bridge.stop();
+      bridge = _Bridge(db: db, history: history)..plugin.createSessionError = StateError("no harness");
+      await bridge.recover();
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await bridge.queue(), {first: QueuedPromptDispatchState.notSent});
+
+      // The failure's own card is no sign of a turn.
+      await show(message: _failure());
+      await killAndRestart();
+      expect(await bridge.retry(id: first), isTrue);
+      expect(bridge.plugin.created, 1);
+      expect(bridge.plugin.sent, [first]);
+    });
+
+    test("another message sent instead also gets a harness session that works", () async {
+      await bridge.create(text: "hello");
+      await killAndRestart();
+      expect(await bridge.prompts.cancelQueuedPrompt(sessionId: "s1", promptId: first), isTrue);
+      await bridge.send(id: "p2", text: "other");
+      await bridge.send(id: "p3", text: "more");
+      expect(bridge.plugin.sent, ["p2", "p3"]);
+      expect(bridge.plugin.created, 1);
+    });
+
     test("a refusal that comes with the stop keeps it, and the session", () async {
       bridge.plugin
         ..sendGate = Completer()
@@ -688,6 +732,17 @@ Message _userMessage({required String promptId}) => Message.user(
   promptId: promptId,
   invocation: null,
   handoff: null,
+);
+
+Message _failure() => const Message.error(
+  id: "msg-failure",
+  sessionID: "s1",
+  agent: null,
+  modelID: null,
+  providerID: null,
+  errorName: "failed",
+  errorMessage: "no harness",
+  time: null,
 );
 
 Message _answer() => const Message.assistant(
@@ -856,6 +911,7 @@ class _HoldingPlugin() extends FakeBridgePlugin {
     required String? agent,
     required ({String providerID, String modelID})? model,
   }) async {
+    if (createSessionError case final error?) throw error;
     created++;
     lastCreateSessionParts = parts;
     return PluginSession(

@@ -695,6 +695,13 @@ class ChatHistoryService({
   Future<Message?> newestStoredMessage({required String sessionId}) async =>
       (await _newestStoredPage(sessionId: sessionId)).messages.lastOrNull?.info;
 
+  /// Whether the store holds a prompt of [sessionId], so its harness once ran a
+  /// turn. An error alone can come from a harness that never started one.
+  Future<bool> hasStoredPrompt({required String sessionId}) async {
+    final page = await _newestStoredPage(sessionId: sessionId);
+    return page.userMessagesBefore > 0 || page.messages.any((message) => message.info is MessageUser);
+  }
+
   /// Marks the store of [sessionId] current with its harness session, which was
   /// just made without a message: the first one then comes from its live events
   /// alone, not a second time from a transcript read meanwhile.
