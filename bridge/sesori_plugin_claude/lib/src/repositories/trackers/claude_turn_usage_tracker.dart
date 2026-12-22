@@ -12,15 +12,16 @@ class ClaudeTurnUsageTracker({required bool resumed}) {
   /// The session total already counted. Null until a resumed process, whose
   /// first total includes the restored history, reports it.
   _Tokens? _counted = resumed ? null : _zero;
+  bool _warned = false;
 
   /// What the turn [result] ends used, or null when there is nothing to count.
   PluginTurnUsage? settle({required ClaudeResultMessage result}) {
     final models = result.modelUsage;
-    if (models == null) return null;
+    if (models == null) return _uncounted(result: result, unreadable: "modelUsage");
     var total = _zero;
     for (final model in models) {
       final tokens = _complete(usage: model);
-      if (tokens == null) return null;
+      if (tokens == null) return _uncounted(result: result, unreadable: "a model's counts in modelUsage");
       total = (
         input: total.input + tokens.input,
         cacheRead: total.cacheRead + tokens.cacheRead,
@@ -30,7 +31,10 @@ class ClaudeTurnUsageTracker({required bool resumed}) {
     }
     final counted = _counted;
     _counted = total;
-    if (counted == null) return _toPlugin(tokens: _complete(usage: result.turnUsage) ?? _zero);
+    if (counted == null) {
+      final turn = _complete(usage: result.turnUsage);
+      return turn == null ? _uncounted(result: result, unreadable: "usage") : _toPlugin(tokens: turn);
+    }
     final growth = (
       input: total.input - counted.input,
       cacheRead: total.cacheRead - counted.cacheRead,
@@ -40,6 +44,13 @@ class ClaudeTurnUsageTracker({required bool resumed}) {
     // `/clear` restarts the total, so a lower one is all new.
     final restarted = growth.input < 0 || growth.cacheRead < 0 || growth.cacheCreation < 0 || growth.output < 0;
     return _toPlugin(tokens: restarted ? total : growth);
+  }
+
+  /// Warns once per process, because a shape we can't read repeats every turn.
+  Null _uncounted({required ClaudeResultMessage result, required String unreadable}) {
+    if (_warned) return;
+    _warned = true;
+    Log.w("[claude] turn usage not counted in ${result.sessionId}: $unreadable is missing or unreadable");
   }
 
   /// Null unless all four counts are there.

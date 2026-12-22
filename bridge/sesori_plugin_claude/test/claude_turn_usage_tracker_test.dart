@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:claude_plugin/src/api/models/claude_stream_message.dart";
 import "package:claude_plugin/src/repositories/trackers/claude_turn_usage_tracker.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -148,4 +149,75 @@ void main() {
     final next = tracker.settle(result: _result(modelUsage: {"a": _model(input: 130, output: 13)}));
     expect(_counts(next), (input: 30, read: 0, write: 0, output: 3));
   });
+
+  group("usage it can't read is logged once, without its values", () {
+    final renamed = {..._model(input: 4711, output: 4711)}..remove("outputTokens");
+    for (final (name, resumed, json, part) in [
+      ("no modelUsage", false, <String, Object?>{}, "modelUsage"),
+      (
+        "modelUsage as a list",
+        false,
+        {
+          "modelUsage": [renamed],
+        },
+        "modelUsage",
+      ),
+      (
+        "a model without a count",
+        false,
+        {
+          "modelUsage": {"a": renamed},
+        },
+        "a model's counts in modelUsage",
+      ),
+      (
+        "a model that is no object",
+        false,
+        {
+          "modelUsage": {"a": 4711},
+        },
+        "a model's counts in modelUsage",
+      ),
+      (
+        "a resumed session's usage",
+        true,
+        {
+          "modelUsage": {"a": _model(input: 4711, output: 4711)},
+          "usage": {"input_tokens": 4711},
+        },
+        "usage",
+      ),
+    ]) {
+      test(name, () {
+        final result = _parse({"type": "result", "subtype": "success", ...json});
+        final tracker = ClaudeTurnUsageTracker(resumed: resumed);
+        final log = _captureWarnings(() {
+          expect(tracker.settle(result: result), isNull);
+          expect(tracker.settle(result: result), isNull);
+        });
+        expect("not counted".allMatches(log), hasLength(1));
+        expect(log, contains(": $part is missing or unreadable"));
+        expect(log, isNot(contains("4711")));
+      });
+    }
+
+    test("the empty modelUsage after /clear is normal", () {
+      final log = _captureWarnings(() {
+        expect(ClaudeTurnUsageTracker(resumed: false).settle(result: _result(modelUsage: const {})), isNull);
+      });
+      expect(log, isEmpty);
+    });
+  });
+}
+
+String _captureWarnings(void Function() action) {
+  final previousLevel = Log.level;
+  final stderr = BufferingStdout();
+  try {
+    Log.level = LogLevel.warning;
+    IOOverrides.runZoned(action, stderr: () => stderr);
+  } finally {
+    Log.level = previousLevel;
+  }
+  return stderr.text;
 }
