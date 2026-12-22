@@ -27,6 +27,10 @@ abstract interface class SesoriToolHost() {
   /// notice still waiting when the bridge stops ends as dropped, possibly
   /// after the group's `dispose`.
   ///
+  /// [waitingAs] names what the notice is about, an id and what it is, for
+  /// telling Sesori that it waits when its agent can't be reached. Null for a
+  /// notice that needs no name of its own.
+  ///
   /// [claim], when given, runs right before the send, with nothing else
   /// reaching the session in between. Returning false sends nothing
   /// ([SesoriToolNoticeOutcome.claimLost]). Writing the group's own state in
@@ -36,6 +40,7 @@ abstract interface class SesoriToolHost() {
     required String sessionId,
     required String summary,
     required String guidance,
+    required String? waitingAs,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
   });

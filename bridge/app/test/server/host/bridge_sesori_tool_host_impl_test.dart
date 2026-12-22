@@ -102,6 +102,7 @@ void main() {
         sessionId: "root",
         summary: "PR monitor: a/b#1 — CI failing",
         guidance: "The report.",
+        waitingAs: "a/b#1 (PR report)",
         timing: SesoriToolNoticeTiming.derived,
         claim: () async {
           claims++;
@@ -118,6 +119,10 @@ void main() {
       expect(sent.notice.summary, "PR monitor: a/b#1 — CI failing");
       expect(sent.notice.guidance, "The report.");
       expect(sent.notice.reference, isNull);
+      expect(
+        sent.notice,
+        isA<NamedSessionNotice>().having((notice) => notice.waitingAs, "name", "a/b#1 (PR report)"),
+      );
       expect(await host.store.getSessionRecord(sessionId: "root", key: "a/b#1"), {"reported": true});
     });
 
@@ -126,6 +131,7 @@ void main() {
         sessionId: "root",
         summary: "s",
         guidance: "g",
+        waitingAs: null,
         timing: SesoriToolNoticeTiming.afterTurn,
         claim: () async => false,
       );
@@ -146,6 +152,7 @@ void main() {
             sessionId: "root",
             summary: "s",
             guidance: "g",
+            waitingAs: null,
             timing: SesoriToolNoticeTiming.afterTurn,
             claim: null,
           ),

@@ -50,10 +50,17 @@ class BridgeSesoriToolHostImpl({
     required String sessionId,
     required String summary,
     required String guidance,
+    required String? waitingAs,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
   }) async {
-    final notice = SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
+    final notice = NamedSessionNotice(
+      summary: summary,
+      guidance: guidance,
+      reference: null,
+      detail: null,
+      waitingAs: waitingAs,
+    );
     final outcome = await _notices.deliver(
       sessionId: sessionId,
       timing: switch (timing) {

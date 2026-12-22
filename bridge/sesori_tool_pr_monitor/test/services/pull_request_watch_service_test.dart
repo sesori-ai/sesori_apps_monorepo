@@ -114,6 +114,7 @@ void main() {
     expect(h.host.sent.first.summary, "PR monitor: sesori/example#42 — 1 new comment");
     expect(h.host.sent.first.guidance, contains("1 new relevant since last flush"));
     expect(h.host.sent.first.timing, SesoriToolNoticeTiming.derived);
+    expect(h.host.sent.first.waitingAs, "sesori/example#42 (PR report)");
 
     await h.poll(after: const Duration(minutes: 3));
     expect(h.host.sent, hasLength(2), reason: "both baselines now cover the comment");

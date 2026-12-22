@@ -13,3 +13,13 @@ class const SessionNotice({
   required final SessionNoticeReference? reference,
   required final SesoriNotice? detail,
 });
+
+/// A [SessionNotice] that [waitingAs] names when its agent can't be reached:
+/// an id and what it is, such as "duty-1 (duty “Nightly”)", or null for none.
+class const NamedSessionNotice({
+  required super.summary,
+  required super.guidance,
+  required super.reference,
+  required super.detail,
+  required final String? waitingAs,
+}) extends SessionNotice;
