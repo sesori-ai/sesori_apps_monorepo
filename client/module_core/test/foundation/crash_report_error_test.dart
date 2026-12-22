@@ -21,7 +21,11 @@ void main() {
     "malformed JSON": _errorOf(() => jsonDecodeMap("{$_userText")),
     "a malformed date": _errorOf(() => DateTime.parse(_userText)),
     "an unreadable event": _errorOf(
-      () => SesoriSseEvent.fromJson({"type": "session.status", "sessionID": "s1", "status": <String, Object?>{"type": _userText}}),
+      () => SesoriSseEvent.fromJson({
+        "type": "session.status",
+        "sessionID": "s1",
+        "status": <String, Object?>{"type": _userText},
+      }),
     ),
     "a bad argument": ArgumentError.value(_userText, "text", "not accepted: $_userText"),
   };
