@@ -339,6 +339,25 @@ void main() {
       expect(recorded, 0, reason: "the outbox sends it again after the restart");
     });
 
+    test("keeps later notices behind it until a turn ends well, however long that takes", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+        unawaited(deliver(onSent: () {}));
+        async.elapse(Duration.zero);
+        unawaited(deliver(onSent: () {}));
+        async.elapse(const Duration(hours: 1));
+        expect(prompts.sent, hasLength(1));
+
+        events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(3));
+        operations.dispose();
+      });
+    });
+
     test("counts a turn that ends well once, however many idles it reports", () async {
       prompts.reaches
         ..add(Future.value(PluginSesoriPromptReach.failed))
@@ -1030,6 +1049,45 @@ void main() {
     events.idle(sessionId: "s1");
     expect(await delivery, SessionNoticeOutcome.sent);
     expect(prompts.sent, hasLength(1));
+  });
+
+  test("a notice that puts itself off does not hold back later ones while the session is quiet", () async {
+    sessions.quietness = SessionQuietness.working;
+    final reaches = Completer<PluginSesoriPromptReach>();
+    prompts.reaches.add(reaches.future);
+    final outcomes = <String>[];
+    void deliver({required String name, required Future<SessionNoticeDraft> Function() build}) => unawaited(
+      service
+          .deliverDraft(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: build,
+            onSent: null,
+            isOpeningNotice: false,
+          )
+          .then((_) => outcomes.add(name)),
+    );
+    deliver(
+      name: "first",
+      build: () async => const SessionNoticeSend(notice: _notice),
+    );
+    await pumpEventQueue();
+    deliver(
+      name: "put off",
+      build: () async => const SessionNoticeWait(atMost: Duration(minutes: 1)),
+    );
+    await pumpEventQueue();
+    deliver(
+      name: "later",
+      build: () async => const SessionNoticeSend(notice: _notice),
+    );
+    await pumpEventQueue();
+    expect(prompts.sent, hasLength(1), reason: "both wait behind the unconfirmed one");
+
+    sessions.quietness = SessionQuietness.quiet;
+    reaches.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later"]);
   });
 
   // As after a bridge restart: the restart notice comes while the harness still

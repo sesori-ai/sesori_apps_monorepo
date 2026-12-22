@@ -56,9 +56,9 @@ class SessionNoticeService({
   /// and every delivery that came after one: they go out in this order, the
   /// first one alone at a time, so a later notice never overtakes a deferred
   /// one (as by steering into the turn the deferred one waits out). A place
-  /// holds back others for at most [_holdLimit], whatever it waits for
-  /// ([_Place.isOverdue]); only an agent's opening notice holds them back for
-  /// longer, until its harness took it.
+  /// holds back others for at most [_holdLimit] ([_Place.isOverdue]). Only two
+  /// do so for longer: an agent's opening notice until its harness took it, and
+  /// one whose harness failed, until a turn ends well.
   final Map<String, List<_Place>> _lines = {};
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -207,7 +207,13 @@ class SessionNoticeService({
             final reach = await reachesAgent;
             // Not read, it goes out again ahead of every notice after it.
             if (reach != PluginSesoriPromptReach.read) {
-              _holdOthers(sessionId: sessionId, place: place, isLimited: !place.isOpeningNotice);
+              // A failed one stays first however long it takes: later ones
+              // would only fail on the same broken harness.
+              _holdOthers(
+                sessionId: sessionId,
+                place: place,
+                isLimited: reach == PluginSesoriPromptReach.dropped && !place.isOpeningNotice,
+              );
             }
             switch (reach) {
               case PluginSesoriPromptReach.read:
@@ -360,6 +366,7 @@ class SessionNoticeService({
       case SessionNoticeNothing():
         return const _NothingToSend();
       case SessionNoticeWait(:final atMost):
+        if (!isOpeningNotice) _leaveLine(sessionId: sessionId, place: place);
         return _Waiting(atMost: atMost);
     }
     final text = buildSessionNotice(
