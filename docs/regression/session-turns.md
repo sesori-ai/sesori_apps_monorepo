@@ -368,6 +368,10 @@ defaults and queued client sends coherent.
   to idle, and prompts and Sesori notices sent after it settle and arrive as usual.
 - Claude Code: two Sesori notices sent almost together to an idle session, or right after a bridge restart, start one turn
   that reads both. A third notice sent while that turn runs reaches it, and does not wait for its end.
+- A notice that waits for the turn's end, such as the one after a bridge restart, never holds back later notices that may
+  go into the running turn: they reach the agent during it, and the waiting one goes out once it ends.
+- Claude Code: a notice counts as read once Claude Code reports it started. A hard kill of the bridge within about 0.1 s
+  after that report can lose the notice; a Stop or an orderly shutdown keeps it.
 - A plain Claude prompt sent while its resident process is working is written
   immediately with `priority: next`. Claude absorbs it at the next tool
   boundary when possible, within the active agent turn; otherwise Claude keeps

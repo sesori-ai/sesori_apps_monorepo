@@ -997,6 +997,37 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
+  // As after a bridge restart: the restart notice comes while the harness still
+  // holds the first one, and the turn that one opened goes on for long.
+  test("an after-turn notice queued behind an unconfirmed one does not hold back later ones for the turn", () async {
+    sessions.quietness = SessionQuietness.working;
+    final reaches = Completer<PluginSesoriPromptReach>();
+    prompts.reaches.add(reaches.future);
+    final outcomes = <String>[];
+    void deliver({required String name, required SessionNoticeTiming timing}) => unawaited(
+      service
+          .deliver(sessionId: "s1", timing: timing, build: () => _notice, onSent: () async {})
+          .then((_) => outcomes.add(name)),
+    );
+    deliver(name: "first", timing: SessionNoticeTiming.derived);
+    await pumpEventQueue();
+    deliver(name: "restart", timing: SessionNoticeTiming.afterTurn);
+    await pumpEventQueue();
+    deliver(name: "later", timing: SessionNoticeTiming.derived);
+    await pumpEventQueue();
+    expect(prompts.sent, hasLength(1), reason: "both wait behind the unconfirmed one");
+
+    reaches.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later"], reason: "the later one goes into the running turn");
+
+    sessions.quietness = SessionQuietness.quiet;
+    events.idle(sessionId: "s1");
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later", "restart"]);
+    expect(prompts.sent, hasLength(3));
+  });
+
   test("the build runs only once the session is quiet, right before the send, and onSent right after", () async {
     sessions.quietness = SessionQuietness.awaitingUser;
     final steps = <String>[];

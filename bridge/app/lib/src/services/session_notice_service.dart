@@ -338,7 +338,12 @@ class SessionNoticeService({
       case SessionQuietness.awaitingUser:
         return const _AwaitingUser();
       case SessionQuietness.working
-          when afterTurn || _plugins.busyPromptHandling(pluginId: session.pluginId) != PluginBusyPromptHandling.steer:
+          when _plugins.busyPromptHandling(pluginId: session.pluginId) != PluginBusyPromptHandling.steer:
+        return const _Waiting(atMost: null);
+      case SessionQuietness.working when afterTurn:
+        // The notices behind it may go into this turn, which can run for long.
+        // An opening notice keeps its place: it goes before all others.
+        if (!isOpeningNotice) _leaveLine(sessionId: sessionId, place: place);
         return const _Waiting(atMost: null);
       case SessionQuietness.quiet || SessionQuietness.unknown || SessionQuietness.working:
         break;
