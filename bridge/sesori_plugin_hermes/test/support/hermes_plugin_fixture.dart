@@ -75,9 +75,17 @@ HermesPlugin buildHermesPlugin({
     ),
     deletedSessionService: HermesDeletedSessionService(
       gateway: HermesGatewayRepository(
-        api: HermesGatewayApi(binaryPath: "/fixture/hermes", commandExecutor: gateway, environment: const {}),
+        acpApi: HermesAcpApi(
+          binaryPath: "/fixture/hermes",
+          processFactory: (_) async => throw StateError("no scratch process expected"),
+          commandExecutor: gateway,
+          environment: const {},
+        ),
+        gatewayApi: HermesGatewayApi(),
+        pluginId: "hermes",
       ),
       startedSessions: HermesStartedSessionRepository(store: startedSessions ?? MemoryHostJsonStore()),
+      pluginId: "hermes",
       canAttach: canAttach,
     ),
   );

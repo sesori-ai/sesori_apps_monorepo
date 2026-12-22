@@ -10,6 +10,9 @@ class HermesDeletedSessionService({
   required final HermesGatewayRepository _gateway,
   required final HermesStartedSessionRepository _startedSessions,
 
+  /// Prefix of its log lines, from the plugin's composer.
+  required final String _pluginId,
+
   /// False when this Hermes has no `hermes gateway attach`.
   required final bool _canAttach,
 }) {
@@ -19,7 +22,7 @@ class HermesDeletedSessionService({
     try {
       await _startedSessions.add(sessionId: sessionId);
     } on Object catch (error, stackTrace) {
-      Log.w("[hermes] could not record $sessionId as started by Sesori", error, stackTrace);
+      Log.w("[$_pluginId] could not record $sessionId as started by Sesori", error, stackTrace);
     }
   }
 
@@ -27,7 +30,7 @@ class HermesDeletedSessionService({
   Future<bool> stopTurn({required String sessionId}) async {
     if (!_canAttach) {
       Log.w(
-        "[hermes] a turn deleted session $sessionId may still run on the shared gateway goes on: "
+        "[$_pluginId] a turn deleted session $sessionId may still run on the shared gateway goes on: "
         "this Hermes is not known to have gateway attach",
       );
       return false;
@@ -35,16 +38,16 @@ class HermesDeletedSessionService({
     try {
       if (!await _startedSessions.contains(sessionId: sessionId)) {
         Log.w(
-          "[hermes] a turn deleted session $sessionId may still run on the shared gateway goes on: "
+          "[$_pluginId] a turn deleted session $sessionId may still run on the shared gateway goes on: "
           "there is no record that Sesori started the session",
         );
         return false;
       }
       final stop = await _gateway.stopTurn(sessionId: sessionId);
-      Log.i("[hermes] deleted session $sessionId runs no gateway turn (${stop.name})");
+      Log.i("[$_pluginId] deleted session $sessionId runs no gateway turn (${stop.name})");
       return true;
     } on Object catch (error, stackTrace) {
-      Log.e("[hermes] could not stop deleted session $sessionId on the gateway", error, stackTrace);
+      Log.e("[$_pluginId] could not stop deleted session $sessionId on the gateway", error, stackTrace);
       return false;
     }
   }
@@ -54,7 +57,7 @@ class HermesDeletedSessionService({
     try {
       await _startedSessions.remove(sessionId: sessionId);
     } on Object catch (error, stackTrace) {
-      Log.w("[hermes] could not drop the record of deleted session $sessionId", error, stackTrace);
+      Log.w("[$_pluginId] could not drop the record of deleted session $sessionId", error, stackTrace);
     }
   }
 }

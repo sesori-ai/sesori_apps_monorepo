@@ -536,13 +536,14 @@ class const HermesPluginDescriptor({
       childSessions: childSessionTracker,
       clock: host.clock,
     );
+    final acpApi = HermesAcpApi(
+      binaryPath: binaryPath,
+      processFactory: processFactory,
+      commandExecutor: commandExecutor,
+      environment: host.environment,
+    );
     final catalogRepository = HermesCatalogRepository(
-      api: HermesAcpApi(
-        binaryPath: binaryPath,
-        processFactory: processFactory,
-        commandExecutor: commandExecutor,
-        environment: host.environment,
-      ),
+      api: acpApi,
     );
     final sessionOptionsService = HermesSessionOptionsService(
       repository: catalogRepository,
@@ -575,15 +576,14 @@ class const HermesPluginDescriptor({
       sesoriToolsGate: sesoriToolsGate,
       deletedSessionService: HermesDeletedSessionService(
         gateway: HermesGatewayRepository(
-          api: HermesGatewayApi(
-            binaryPath: binaryPath,
-            commandExecutor: commandExecutor,
-            environment: host.environment,
-          ),
+          acpApi: acpApi,
+          gatewayApi: HermesGatewayApi(),
+          pluginId: HermesPluginIdentity.id,
         ),
         startedSessions: HermesStartedSessionRepository(
           store: host.store.scope(directoryName: HermesStartedSessionRepository.directoryName),
         ),
+        pluginId: HermesPluginIdentity.id,
         canAttach: canAttach,
       ),
     );
