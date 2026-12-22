@@ -55,7 +55,8 @@ class SessionNoticeService({
   /// Per session, the deliveries whose send a harness deferred, oldest first,
   /// and every delivery that came after one: they go out in this order, the
   /// first one alone at a time, so a later notice never overtakes a deferred
-  /// one (as by steering into the turn the deferred one waits out).
+  /// one (as by steering into the turn the deferred one waits out). One its
+  /// harness took holds the line for [_confirmationLimit] at most.
   final Map<String, List<_Place>> _lines = {};
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -202,7 +203,17 @@ class SessionNoticeService({
           case _Unconfirmed(:final reachesAgent):
             idle = Completer<void>();
             cleanIdle = Completer<void>();
-            switch (await reachesAgent) {
+            final overdue = Timer(
+              _confirmationLimit,
+              () => unawaited(_stopHoldingLine(sessionId: sessionId, place: place)),
+            );
+            final PluginSesoriPromptReach reach;
+            try {
+              reach = await reachesAgent;
+            } finally {
+              overdue.cancel();
+            }
+            switch (reach) {
               case PluginSesoriPromptReach.read:
                 await _operations.dispatch(
                   sessionId: sessionId,
@@ -259,6 +270,18 @@ class SessionNoticeService({
     } else if (wasFirst) {
       line.first.wake();
     }
+  }
+
+  /// Lets later notices go ahead of [place], whose harness took it but has not
+  /// said whether the agent read it. [place]'s own delivery keeps waiting for
+  /// that answer: sent again now, the agent could act on it twice.
+  Future<void> _stopHoldingLine({required String sessionId, required _Place place}) async {
+    _leaveLine(sessionId: sessionId, place: place);
+    final quietness = await _sessions.getSessionQuietness(sessionId: sessionId);
+    Log.w(
+      "Session $sessionId's harness took a notice but has not confirmed that the agent read it after "
+      "${_confirmationLimit.inSeconds} s (session: ${quietness.name}); later notices no longer wait for it",
+    );
   }
 
   /// Runs on the session's lane, so no other prompt starts between the check
@@ -395,6 +418,12 @@ class SessionNoticeService({
   }
 
   static const _heldRecheck = Duration(minutes: 1);
+
+  /// How long a notice its harness took may hold back later ones unconfirmed.
+  /// A harness usually confirms at the agent's next tool call. One long tool
+  /// call can take longer, which is harmless: the harness holds both notices
+  /// then, in order.
+  static const _confirmationLimit = Duration(minutes: 1);
 
   /// The session [sessionId], or null when it is deleted, archived or the
   /// session of a retired agent, which no notice may start a turn in.
