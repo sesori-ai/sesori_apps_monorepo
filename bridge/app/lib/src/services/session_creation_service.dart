@@ -258,11 +258,10 @@ class SessionCreationService({
     } on PluginStaleOptionsException {
       // The harness ran nothing, so the session it just made would sit empty
       // beside the corrected retry; it goes before the refusal is reported.
-      await _deleteRefusedSession(
-        sessionId: created.id,
-        // Only a project-less session got a folder of its own to remove.
-        deleteSessionFolder: _projectCatalogIdentityCalculator.isScratchRoot(path: request.projectId),
-      );
+      await _deleteRefusedSession(sessionId: created.id, projectId: request.projectId);
+      rethrow;
+    } on PluginRefusalException {
+      await _deleteRefusedSession(sessionId: created.id, projectId: request.projectId);
       rethrow;
     }
     // Neither a scheduled run nor Sesori's own session may change the user's
@@ -283,17 +282,18 @@ class SessionCreationService({
     return created;
   }
 
-  Future<void> _deleteRefusedSession({required String sessionId, required bool deleteSessionFolder}) async {
-    Log.i("Deleting session $sessionId: its first command was refused as stale");
+  Future<void> _deleteRefusedSession({required String sessionId, required String projectId}) async {
+    Log.i("Deleting session $sessionId: its first command was refused");
     try {
       await _sessionDeletionService.deleteSession(
         sessionId: sessionId,
         deleteWorktree: true,
         force: true,
-        deleteSessionFolder: deleteSessionFolder,
+        // Only a project-less session got a folder of its own to remove.
+        deleteSessionFolder: _projectCatalogIdentityCalculator.isScratchRoot(path: projectId),
       );
     } on Object catch (error, stackTrace) {
-      Log.w("Failed to delete session $sessionId after its command was refused as stale", error, stackTrace);
+      Log.w("Failed to delete session $sessionId after its command was refused", error, stackTrace);
     }
   }
 

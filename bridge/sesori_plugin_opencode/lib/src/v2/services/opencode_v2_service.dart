@@ -354,7 +354,12 @@ class OpenCodeV2Service({
     final selection = model == null
         ? null
         : PluginAgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id);
-    if (selection != null) await _validateModel(directory: location, model: selection);
+    if (selection != null) {
+      await _validateModel(directory: location, model: selection);
+    } else if (variant != null) {
+      // The first prompt waits to apply an effort; a refusal then would leave the session behind.
+      await _folderLoad(directory: location);
+    }
     final session = await _judgedOnceLoaded(
       directory: location,
       check: () => _repository.createSession(directory: location, title: null, agent: agent, model: selection),

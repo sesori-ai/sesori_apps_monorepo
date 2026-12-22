@@ -237,6 +237,19 @@ void main() {
     });
   });
 
+  test("an effort alone creates the session only once the folder loaded", () async {
+    repository.loadingReads = 1;
+    await service.createSession(
+      directory: directory,
+      parentSessionId: null,
+      parts: const [PluginPromptPart.text(text: "Hello")],
+      agent: null,
+      model: null,
+      variant: const PluginSessionVariant(id: "high"),
+    );
+    expect(repository.loadingReadsAtCreate, 0);
+  });
+
   test("a command waits for the folder to load", () async {
     repository.commands = [const PluginCommand(name: "review", provider: null)];
     repository.loadingReads = 1;
@@ -571,6 +584,7 @@ class WritableRepository() implements OpenCodeV2Repository {
   }) async {
     _requireListedAgent(agent: agent);
     calls.add("create");
+    loadingReadsAtCreate = loadingReads;
     createdDirectory = directory;
     selectedModel = model;
     return session;
@@ -604,6 +618,7 @@ class WritableRepository() implements OpenCodeV2Repository {
   /// neither the `Custom` agent nor the model `m`.
   int loadingReads = 0;
   int folderReads = 0;
+  int? loadingReadsAtCreate;
 
   void _requireListedAgent({required String? agent}) {
     if (agent != "Custom" || loadingReads == 0) return;
