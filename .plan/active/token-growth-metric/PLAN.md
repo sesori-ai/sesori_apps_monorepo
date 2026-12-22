@@ -341,9 +341,9 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
 - **Reporting view:** the new `daily_tokens` (`50_reporting_views.sql`) has one row per complete UTC day with the four
   sums and `tokens`, their total. It follows `daily_messages`' watermark rule. Its first day is the first complete UTC
   day after the first stable release that sends, not the warehouse deploy, so empty days never count towards the 60.
-- **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which is
-  optional while the first sync runs, so an empty view can't wipe the message charts. `/internal/` shows tokens per
-  day with the four parts, next to the messages it already shows.
+- **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which may
+  be empty, so an empty view can't wipe the message charts. The PR merges only once the view is live and the sync account
+  can read it. `/internal/` shows tokens per day with the four parts, next to the messages it already shows.
 - **`/traction/`:** the headline is accounts (approved 2026-12-21) and doesn't change. Only "Are people using it?"
   changes:
   - **Until `daily_tokens` has 60 days:** the page stays exactly as today. It shows messages in the last 30 days, the
@@ -461,6 +461,9 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Step 11.** After the first stable release that sends token counts, check that Claude Code turns show cache writes
   above zero in the daily totals. Zero for every account would mean we misread them, because the tests only ever saw
   an injected value. Use counts only, no user rows.
+  - Also check that no event arrived before that release and that only stable release versions send. The event doesn't
+    say what kind of install sent it, so also run an unmodified source build against a local stand-in for the auth
+    server and check that it sends nothing. The step 7 run had the send gates forced on.
 
 ## Verification
 

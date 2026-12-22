@@ -1094,6 +1094,24 @@ ended can still cost the next prompt, which then needs resending.
 
 OpenCode's own clients do this since 2.4.2. Sesori tracks it here and has not planned it.
 
+## Token usage per turn
+
+For a harness marked ✅, the bridge reports one token count per finished turn, whether it completed, failed or was
+interrupted. Each plugin splits the harness's own numbers into input, cache read, cache write and output that never
+overlap. Usage from before the bridge saw the turn start is never counted, so a gap is an undercount. The event
+and its send rules are in [Analytics](regression/analytics.md).
+
+| Harness | Counted | Source and known gaps |
+|---|---|---|
+| Claude Code | ✅ | Growth of `modelUsage` in the turn's `result`, sub-agents included. Misses the sub-agents of a resumed session's first turn. |
+| Codex | ✅ | Growth of the thread's `total` in `thread/tokenUsage/updated`; each sub-agent thread counts on its own. Its input includes cached input, which the plugin takes out. Can miss the first turn of a resumed or forked thread, or of a sub-agent that inherited history. Misses a turn that exceeded the context length. |
+| OpenCode v2 | ✅ | Sum of the turn's `session.step.ended` tokens, with reasoning added to output. Misses the calls that write a session title or compact it. |
+| OpenCode v1 | ❌ | Reports usage, but v1 support is ending. |
+| Grok, Pi, OMP | ❌ | Usage is visible in their messages (inferred for OMP), but the bridge doesn't read it. |
+| Antigravity, Copilot, Cursor, DeepSeek, Hermes, Muse Code | ❌ | No usage seen in what they send. |
+
+A call cut off mid-reply reports nothing on Codex and OpenCode, and only a partial output count on Claude Code.
+
 ## Interrupted turns
 
 The bridge records a running turn for every harness from the session's busy and idle status, with no plugin
