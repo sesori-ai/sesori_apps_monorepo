@@ -38,9 +38,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 
-import "../../test/helpers/fake_waiting_prompts.dart";
 import "benchmark_plugin_runtime.dart";
 import "benchmark_relay_fixture.dart";
+import "no_waiting_prompts.dart";
 
 const _defaultWarmupCount = 25;
 const _defaultSampleCount = 2000;
@@ -116,7 +116,7 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
       );
       final failureReporter = _BenchmarkFailureReporter();
       final service = SessionEventService(
-        waitingPrompts: createTestWaitingPromptService(sessions: repository),
+        waitingPrompts: NoWaitingPrompts(),
         sessionViews: SessionViewService(
           sessions: repository,
           scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: database)),
