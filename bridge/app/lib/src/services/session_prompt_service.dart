@@ -128,8 +128,8 @@ class SessionPromptService({
   Future<void> recoverWaitingPrompts() async {
     try {
       final unsent = await _waitingPrompts.start();
-      for (final sessionId in _waitingPrompts.uncertainSessionIds) {
-        unawaited(_settleUncertainPrompts(sessionId: sessionId));
+      for (final sessionId in _waitingPrompts.sessionIdsWaitingForUser) {
+        unawaited(_settleRecordedPrompts(sessionId: sessionId));
       }
       for (final prompt in unsent) {
         unawaited(_resendWaitingPrompt(prompt: prompt));
@@ -140,7 +140,7 @@ class SessionPromptService({
     }
   }
 
-  Future<void> _settleUncertainPrompts({required String sessionId}) async {
+  Future<void> _settleRecordedPrompts({required String sessionId}) async {
     try {
       await _dispatcher.dispatch(
         sessionId: sessionId,
@@ -148,7 +148,7 @@ class SessionPromptService({
         body: () => _waitingPrompts.removeRecorded(sessionId: sessionId),
       );
     } on Object catch (error, stackTrace) {
-      Log.w("Could not settle the uncertain prompts of session $sessionId", error, stackTrace);
+      Log.w("Could not settle the recorded prompts of session $sessionId", error, stackTrace);
     }
   }
 
@@ -159,7 +159,9 @@ class SessionPromptService({
     operation: SessionOperation.sendPrompt,
     body: () async {
       await _archivedSessionValidator.requireNotArchived(sessionId: sessionId);
-      // The start's check may have failed, or come too early.
+      // The start's check may have failed, or come before a process an earlier
+      // bridge left recorded the prompt.
+      await _requireNoLeftBehindHarness(sessionId: sessionId);
       await _waitingPrompts.removeRecorded(sessionId: sessionId);
       final prompt = await _waitingPrompts.takeWaitingForUser(sessionId: sessionId, promptId: promptId);
       if (prompt == null) {

@@ -727,7 +727,7 @@ final class ClaudeSessionService({
         parts: parts,
         promptId: mode.replayPromptId,
         echoAtOnce: mode.echoesAtOnce,
-        isKeptByBridge: mode.isKeptByBridge,
+        keptPromptId: mode.keptPromptId,
         isSynthetic: isSynthetic,
       );
       final isSteering = state.selfStartedTurn != null || state.settlements.isNotEmpty;
@@ -1564,8 +1564,8 @@ sealed class const _TurnMode() {
   /// no queued entry needs it: nothing else shows the prompt meanwhile.
   bool get echoesAtOnce;
 
-  /// Whether the bridge keeps the prompt until the CLI has it.
-  bool get isKeptByBridge;
+  /// The id of the prompt when the bridge keeps it until the CLI has it.
+  String? get keptPromptId;
 
   /// Asked right before the CLI gets the prompt: whether it may.
   Future<bool> mayHandOver();
@@ -1588,7 +1588,7 @@ final class const _QueuedTurnMode({required final _QueuedPrompt entry}) extends 
   bool get echoesAtOnce => false;
 
   @override
-  bool get isKeptByBridge => entry.hold != null;
+  String? get keptPromptId => entry.hold == null ? null : entry.id;
 
   @override
   Future<bool> mayHandOver() async => await entry.hold?.handOver() ?? true;
@@ -1614,7 +1614,7 @@ final class const _BlockingTurnMode({required final Completer<void> acceptance})
   bool get echoesAtOnce => true;
 
   @override
-  bool get isKeptByBridge => false;
+  String? get keptPromptId => null;
 
   @override
   Future<bool> mayHandOver() async => true;

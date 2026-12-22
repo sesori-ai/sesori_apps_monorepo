@@ -619,6 +619,21 @@ void main() {
       expect(await chat(), ["history-p1"]);
     });
 
+    test("one its harness records only after a refused Retry is not sent by the next", () async {
+      await bridge.send(id: "p1", text: "first");
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await kill();
+      bridge.plugin.sendPromptError = StateError("still running");
+      await expectLater(bridge.retry(id: "p1"), throwsStateError);
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+
+      bridge.plugin.sendPromptError = null;
+      harness.messagesResult = [_harnessMessage(id: "history-p1")];
+      expect(await bridge.retry(id: "p1"), isTrue);
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await rows(), isEmpty);
+    });
+
     test("Retry of one the history doesn't have sends it once", () async {
       await bridge.send(id: "p1", text: "first");
       expect(await bridge.plugin.handOver(id: "p1"), isTrue);

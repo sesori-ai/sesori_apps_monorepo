@@ -134,8 +134,8 @@ final class _ResidentProcess({
 
   /// The uuid for the next frame. A prompt sent to this process again, such as
   /// one an interrupt cancelled, gets a new one: the CLI ignores a uuid it saw.
-  String takeMessageId({required String? promptId}) {
-    final messageId = promptId == null ? null : claudePromptMessageId(promptId: promptId);
+  String takeMessageId({required String? keptPromptId}) {
+    final messageId = keptPromptId == null ? null : claudePromptMessageId(promptId: keptPromptId);
     return messageId != null && _promptMessageIds.add(messageId) ? messageId : _newMessageId();
   }
 
@@ -561,13 +561,16 @@ final class ClaudeSessionProcessRepository({
   /// An [isSynthetic] turn is sent with `isSynthetic: true`, so the model reads
   /// it as not typed by the user. Claude Code 2.1.332 echoes such a message
   /// only when a running turn absorbs it, so a prompt's is always echoed at once.
+  ///
+  /// [keptPromptId] is the prompt's id when the bridge keeps it until the CLI
+  /// has it. A command has one too, but no [promptId], as no echo settles it.
   ClaudeTurnDispatch sendTurn({
     required String sessionId,
     required List<PluginPromptPart> parts,
     required String? promptId,
     required bool echoAtOnce,
     required bool isSynthetic,
-    required bool isKeptByBridge,
+    required String? keptPromptId,
   }) {
     final process = _resident[sessionId];
     if (process == null) throw StateError("Claude session is not resident: $sessionId");
@@ -581,11 +584,11 @@ final class ClaudeSessionProcessRepository({
     // settles exactly that started prefix.
     final turnWasActive = process.turnActive;
     final pending = _PendingTurn(
-      messageId: process.takeMessageId(promptId: promptId),
+      messageId: process.takeMessageId(keptPromptId: keptPromptId),
       dispatchedAt: DateTime.now(),
       promptId: promptId,
       replayContent: promptId == null ? null : content,
-      isKeptByBridge: isKeptByBridge,
+      isKeptByBridge: keptPromptId != null,
       started: !turnWasActive && process.pendingTurns.every((pending) => pending.settled),
     );
     process.pendingTurns.addLast(pending);

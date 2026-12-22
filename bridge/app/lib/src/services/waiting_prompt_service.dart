@@ -95,22 +95,22 @@ class WaitingPromptService({
     return unsent;
   }
 
-  /// The sessions with a prompt that may have been sent, which
-  /// [removeRecorded] can settle.
-  List<String> get uncertainSessionIds => [
+  /// The sessions with a prompt that waits for the user, which
+  /// [removeRecorded] may settle.
+  List<String> get sessionIdsWaitingForUser => [
     for (final MapEntry(key: sessionId, value: prompts) in _kept.entries)
-      if (prompts.any((prompt) => prompt.listedAs == QueuedPromptDispatchState.maybeSent)) sessionId,
+      if (prompts.any((prompt) => prompt.waitsForUser)) sessionId,
   ];
 
-  /// Lets go of [sessionId]'s prompts that may have been sent and that its
-  /// harness's history holds, which the chat shows from here on. Only the id
+  /// Lets go of [sessionId]'s prompts that wait for the user although its
+  /// harness's history holds them, which the chat shows from here on. Only the id
   /// the message was sent with counts, never its text. When the history can't
   /// be read or doesn't have one, that prompt stays as it is.
   Future<void> removeRecorded({required String sessionId}) async {
     try {
       final messageIds = {
         for (final prompt in [...?_kept[sessionId]])
-          if (prompt.listedAs == QueuedPromptDispatchState.maybeSent)
+          if (prompt.waitsForUser)
             prompt.display.id: ?await _sessions.historyMessageId(sessionId: sessionId, promptId: prompt.display.id),
       };
       if (messageIds.isEmpty) return;

@@ -80,7 +80,7 @@ void main() {
         parts: const [PluginPromptPart.text(text: "hello")],
         promptId: null,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         isSynthetic: false,
       );
       await ClaudeAccountTokenStorage(store: store).write(accountId: "account-a", token: "sk-ant-oat01-a2");
@@ -577,16 +577,16 @@ void main() {
 
     test("a prompt's frame carries the id the descriptor finds it by, but only once per process", () async {
       const promptId = "prm_0123456789abcdef0123456789abcdef";
-      Future<Object?> send({required String text}) async {
+      Future<Object?> send({required String text, bool isCommand = false}) async {
         final process = harness.processes.last;
         final before = _userFrames(process).length;
         repository.sendTurn(
           isSynthetic: false,
           sessionId: testSessionId,
           echoAtOnce: false,
-          isKeptByBridge: true,
+          keptPromptId: promptId,
           parts: [PluginPromptPart.text(text: text)],
-          promptId: promptId,
+          promptId: isCommand ? null : promptId,
         );
         await _waitForUserFrames(process, before + 1);
         return _userFrames(process).last["uuid"];
@@ -600,7 +600,7 @@ void main() {
 
       await repository.teardown(sessionId: testSessionId);
       await _ensure(repository, createNew: false);
-      expect(await send(text: "hello"), recordedAs);
+      expect(await send(text: "/hello", isCommand: true), recordedAs);
       expect(const ClaudePluginDescriptor().historyMessageId(promptId: "p1"), isNull);
     });
 
@@ -612,7 +612,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "hello")],
         promptId: null,
       );
@@ -689,7 +689,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "first")],
         promptId: "prompt-first",
       );
@@ -697,7 +697,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "second")],
         promptId: "prompt-second",
       );
@@ -730,7 +730,7 @@ void main() {
         isSynthetic: true,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
         promptId: "prompt-notice",
       );
@@ -754,7 +754,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "first")],
         promptId: "prompt-first",
       );
@@ -777,7 +777,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "/compact")],
         promptId: null,
       );
@@ -799,7 +799,7 @@ void main() {
         isSynthetic: true,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
         promptId: "prompt-notice",
       );
@@ -820,7 +820,7 @@ void main() {
         isSynthetic: true,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
         promptId: promptId,
       );
@@ -864,7 +864,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "first")],
         promptId: "prompt-first",
       );
@@ -872,7 +872,7 @@ void main() {
         isSynthetic: true,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
         promptId: "prompt-notice",
       );
@@ -905,7 +905,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "first")],
         promptId: "prompt-first",
       );
@@ -913,7 +913,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "second")],
         promptId: "prompt-second",
       );
@@ -944,7 +944,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [
           PluginPromptPart.text(text: "inspect this"),
           PluginPromptPart.fileData(mime: "image/png", base64: "iVBORw0KGgo=", filename: "image.png"),
@@ -976,7 +976,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: text)],
         promptId: "prompt-path",
       );
@@ -1007,7 +1007,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "ordinary text")],
         promptId: "prompt-text",
       );
@@ -1029,7 +1029,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "first")],
         promptId: "prompt-first",
       );
@@ -1042,7 +1042,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "second")],
         promptId: "prompt-second",
       );
@@ -1061,7 +1061,7 @@ void main() {
           isSynthetic: false,
           sessionId: testSessionId,
           echoAtOnce: false,
-          isKeptByBridge: false,
+          keptPromptId: null,
           parts: const [PluginPromptPart.text(text: "fails")],
           promptId: "prompt-fails",
         ),
@@ -1071,7 +1071,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "next")],
         promptId: "prompt-next",
       );
@@ -1100,7 +1100,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "hello")],
         promptId: null,
       );
@@ -1127,7 +1127,7 @@ void main() {
         isSynthetic: false,
         sessionId: testSessionId,
         echoAtOnce: false,
-        isKeptByBridge: false,
+        keptPromptId: null,
         parts: const [PluginPromptPart.text(text: "hello")],
         promptId: null,
       );
@@ -1149,7 +1149,7 @@ void main() {
           isSynthetic: false,
           sessionId: testSessionId,
           echoAtOnce: false,
-          isKeptByBridge: false,
+          keptPromptId: null,
           parts: const [PluginPromptPart.fileData(mime: "application/pdf", base64: "secret", filename: "a.pdf")],
           promptId: null,
         ),
