@@ -59,6 +59,7 @@ extension PluginAbortRejectionMapping on PluginAbortRejectedSubAgentsRunning {
 extension PluginAbortRefusalMapping on PluginAbortRefusalReason {
   SessionAbortRefusalReason toShared() => switch (this) {
     PluginAbortRefusalReason.subAgentStopUnsupported => SessionAbortRefusalReason.subAgentStopUnsupported,
+    PluginAbortRefusalReason.turnStopUnconfirmed => SessionAbortRefusalReason.turnStopUnconfirmed,
   };
 }
 

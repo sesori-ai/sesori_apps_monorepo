@@ -71,6 +71,7 @@ void main() {
     test("returns typed 409 when plugin performs no stop", () async {
       for (final (pluginReason, sharedReason) in const [
         (PluginAbortRefusalReason.subAgentStopUnsupported, SessionAbortRefusalReason.subAgentStopUnsupported),
+        (PluginAbortRefusalReason.turnStopUnconfirmed, SessionAbortRefusalReason.turnStopUnconfirmed),
       ]) {
         plugin.abortResult = PluginAbortNotPerformed(reason: pluginReason);
 

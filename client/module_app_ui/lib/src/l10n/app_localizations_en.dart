@@ -2041,6 +2041,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stop the parent session; this harness cannot stop sub-agents individually.';
 
   @override
+  String sessionDetailStopNotAcceptedUnconfirmedMessage(String harness) {
+    return '$harness is still working on a turn from before Sesori restarted, and it didn’t confirm the stop. Try again, or wait for it to finish.';
+  }
+
+  @override
   String get sessionDetailStopScopeTitle => 'Sub-agents are running';
 
   @override

@@ -86,23 +86,33 @@ Future<void> _stopSessionWithScope({required BuildContext context, required Sess
         final followUpOutcome = await cubit.abort(subAgents: policy);
         if (!context.mounted) return;
         if (followUpOutcome case SessionAbortNotAccepted(:final refusal)) {
-          await _showNotAccepted(context: context, refusal: refusal);
+          await _showNotAccepted(context: context, cubit: cubit, refusal: refusal);
         }
       }
     case SessionAbortNotAccepted(:final refusal):
-      await _showNotAccepted(context: context, refusal: refusal);
+      await _showNotAccepted(context: context, cubit: cubit, refusal: refusal);
     case SessionAbortAccepted() || SessionAbortFailed():
       break;
   }
 }
 
-Future<void> _showNotAccepted({required BuildContext context, required SessionAbortNotPerformedRefusal refusal}) async {
+Future<void> _showNotAccepted({
+  required BuildContext context,
+  required SessionDetailCubit cubit,
+  required SessionAbortNotPerformedRefusal refusal,
+}) async {
   final message = switch (refusal.reason) {
     // COMPATIBILITY 2026-10-06 (v1.9.1): Released bridges (v1.8.4–v1.9.x) send this refusal from
     // the removed ACP residency path. Remove once those bridges are unsupported.
     SessionAbortRefusalReason.residentWorkCompletionUnknown =>
       context.loc.sessionDetailStopNotAcceptedBackgroundMessage,
     SessionAbortRefusalReason.subAgentStopUnsupported => context.loc.sessionDetailStopNotAcceptedSubAgentMessage,
+    SessionAbortRefusalReason.turnStopUnconfirmed => context.loc.sessionDetailStopNotAcceptedUnconfirmedMessage(
+      switch (cubit.state) {
+        SessionDetailLoaded(:final pluginId?) => PregoBrandLogo.displayNameFor(pluginId),
+        SessionDetailState() => context.loc.sessionDetailHarnessFallbackName,
+      },
+    ),
     SessionAbortRefusalReason.unknownEnumValue => context.loc.sessionDetailStopNotAcceptedGenericMessage,
   };
   await showPregoModal<void>(

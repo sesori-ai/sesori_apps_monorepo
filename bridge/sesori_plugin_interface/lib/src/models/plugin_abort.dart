@@ -16,6 +16,10 @@ enum PluginAbortRefusalReason() {
   /// The stop named a sub-agent session, but the harness can only stop its
   /// root session, which stops every sub-agent with it.
   subAgentStopUnsupported,
+
+  /// The session's turn has run since before the bridge started, and the
+  /// harness did not confirm that it stopped. Messages waiting behind it stay.
+  turnStopUnconfirmed,
 }
 
 sealed class const PluginAbortResult();
@@ -38,7 +42,8 @@ final class const PluginAbortRejectedSubAgentsRunning({
   required final bool mainAgentOnlySupported,
 }) extends PluginAbortResult;
 
-/// The stop was not attempted because the plugin cannot prove it is safe.
+/// The stop was not performed: the plugin cannot prove that it is safe or that
+/// it worked.
 final class const PluginAbortNotPerformed({
   required final PluginAbortRefusalReason reason,
 }) extends PluginAbortResult;
