@@ -399,6 +399,10 @@ verify the actual relocated helper, not merely the presence of its binary.
 - The helper's `unregister_and_exit` command has no acknowledgement. The GUI
   therefore always performs its own idempotent deletion attempt after bounded
   process teardown.
+- A bridge that hangs for 60 s while it stops gets a forced stop. On macOS and
+  Linux, Desktop first asks its whole process group to end and waits up to 5 s,
+  so harnesses can end their own commands, which run in groups of their own. A
+  command can still outlive a harness that ignores this or ends without it.
 - Real Linux StatusNotifier and Windows tray/window appearance require host
   smoke coverage; automated tests prove translation and fallback behavior.
 - Non-provisioned/ad-hoc macOS development builds may show one Keychain

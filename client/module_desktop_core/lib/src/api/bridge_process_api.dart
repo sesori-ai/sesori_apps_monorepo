@@ -132,6 +132,26 @@ class BridgeProcessApi.forTesting({
     return _sendSignal(pid: pid, signal: ProcessSignal.sigterm);
   }
 
+  /// Asks the whole POSIX process group of the helper to end cleanly.
+  ///
+  /// The helper's harnesses share its group, but their commands can run in
+  /// groups of their own, which [killProcessTree] never reaches: only a harness
+  /// that ends cleanly ends them. Returns false when nothing is left in the
+  /// group, and on Windows, where the forced stop covers the whole tree.
+  bool sendGracefulTreeSignal({required int pid}) {
+    _requirePositivePid(pid: pid);
+    return !_isWindows && _sendSignal(pid: -pid, signal: ProcessSignal.sigterm);
+  }
+
+  /// Whether the helper's POSIX process group still has a process.
+  ///
+  /// `dart:io` can't send the signal 0 that only checks, so this sends SIGCONT,
+  /// which does nothing to a running process.
+  bool isProcessGroupRunning({required int pid}) {
+    _requirePositivePid(pid: pid);
+    return _sendSignal(pid: -pid, signal: ProcessSignal.sigcont);
+  }
+
   /// Force-kills the helper and every descendant process it owns.
   ///
   /// A supervised POSIX helper makes itself the leader of a dedicated process
