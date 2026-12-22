@@ -445,6 +445,11 @@ own, because there a session given one breaks the profile's own servers
 - Delivery is at least once: a message is marked sent only after its notice is sent, so a dropped delivery is picked
   up by the next one and by the bridge's startup pass, which delivers every unsent message. A crash between the send
   and the mark may send it once more.
+- The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
+  duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
+  So what a harness that could not start refused goes out by itself, once, also when the harness changes state several
+  times. An idle stop and a restart leave a harness ready and trigger nothing. A sign-in done outside Sesori counts
+  only once the harness's setup is checked again (Check setup, a restart from Sesori, or the next bridge start).
 - Every orchestrator and agent keeps a work list, separate from the user's To-dos, in the `work` tool records keyed on
   its session, so the list goes with the session. A list keeps every open item and its newest 50 completed ones. Each
   `work` tool works on the caller's own list, or with `agent_id` on another member's: only the orchestrator may name
@@ -740,7 +745,8 @@ own, because there a session given one breaks the profile's own servers
   answers by page with their `for` agent tags, then the To-do outcomes (done or rejected) with their notes, or a line
   that none was left. It steers into Sesori's running turn where the harness can; on a harness that stops its turn,
   answers given during the turn arrive together once it ends. Items are stamped `notifiedAt` only after the send, so a
-  dropped notice goes out with the next answer or at the next start, and a crash between the send and the stamp sends
+  dropped notice goes out with the next answer or with the startup pass (at the next start, or once a harness becomes
+  ready), and a crash between the send and the stamp sends
   that notice again. Answers wait while the profile has no orchestrator and reach the recovered one at the next start.
 - A page the user rejected reaches Sesori in the same notice, as rejected with the user's note if they left one. A
   page or To-do Sesori withdrew is stamped as told, so Sesori never hears of its own withdrawal.
@@ -1077,6 +1083,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   items, or passes 15 lines; or `list_work` prints an item's summary.
 - A page submit after another surface's settles the page again or sends a second notice, an archived session's page
   accepts answers, or a reference line inside a user's note links the notice to another page.
+- What Sesori or an agent was sent while its harness was signed out, not installed, outdated or turned off stays
+  unsent after that harness is ready again, or arrives twice.
 - A wake-up fires twice for one occurrence, fires inside a running turn on a harness that would stop it or in a
   scheduled run's session, lands while a question or permission waits on the user, reaches an archived session, or is
   cancelled by another session.
