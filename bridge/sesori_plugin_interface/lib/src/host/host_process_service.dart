@@ -22,8 +22,9 @@ sealed class const ProcessLifetime() {
 /// `CREATE_BREAKAWAY_FROM_JOB`. If that start fails, the host logs it, starts
 /// the process normally and binds it right after; anything the process started
 /// before the bind, and the process itself when the bind fails too, stays
-/// outside the job. Other hosts bind nothing and keep their existing stop and
-/// stale cleanup, without crash-time binding, but signalling a running process
+/// outside the job. Other hosts bind nothing; they record the process until it
+/// exits, and when the bridge dies without stopping it, the next bridge start
+/// ends it with its descendants. Signalling a running process
 /// spawned this way also signals the descendants it has at that moment,
 /// including detached ones. When that snapshot fails, only the process itself
 /// is signalled.

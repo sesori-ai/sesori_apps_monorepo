@@ -762,7 +762,10 @@ that it skips a helper the harness shares with processes Sesori does not own (OM
 does this with `taskkill /T`, except for a harness with such helpers, which it kills process by process from one
 `Win32_Process` snapshot; POSIX reads one `ps` snapshot just before each signal. A process that already left the
 tree (its parent exited earlier) or started after the snapshot is not reached, and when the `ps` snapshot fails
-only the process itself is signalled. After `kill -9` of the bridge nothing is cleaned up on POSIX.
+only the process itself is signalled. After `kill -9` of the bridge on macOS or Linux, the next bridge start with the
+same data folder ends every harness process the dead bridge left, with what descends from it and except those shared
+helpers, before any plugin starts. A command whose harness process already exited on its own by then is not found.
+Windows ends them through the job object at the kill itself; Oh My Pi and Hermes start outside it and are not covered.
 
 | Harness | Detail |
 | --- | --- |

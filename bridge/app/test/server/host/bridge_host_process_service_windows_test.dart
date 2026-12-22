@@ -5,9 +5,11 @@ import "dart:convert";
 import "dart:io";
 
 import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/server/api/runtime_file_api.dart";
 import "package:sesori_bridge/src/server/api/system_process_api.dart";
 import "package:sesori_bridge/src/server/api/windows_job_object_api.dart";
 import "package:sesori_bridge/src/server/host/bridge_host_process_service.dart";
+import "package:sesori_bridge/src/server/repositories/harness_process_repository.dart";
 import "package:sesori_bridge/src/server/repositories/process_repository.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -21,6 +23,18 @@ void main() {
         api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: true),
         windowsJobObjectApi: WindowsJobObjectApi(),
         currentUser: null,
+      ),
+      // Windows records nothing, so this folder is never written.
+      harnessProcessRepository: HarnessProcessRepository(
+        fileApi: RuntimeFileApi(runtimeDirectory: Directory.systemTemp.path),
+      ),
+      currentBridge: ProcessIdentity(
+        pid: pid,
+        startMarker: null,
+        executablePath: null,
+        commandLine: "",
+        ownerUser: null,
+        capturedAt: DateTime.utc(2026),
       ),
       clock: const ServerClock(),
       currentUser: null,

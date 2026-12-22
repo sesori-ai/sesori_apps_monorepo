@@ -493,6 +493,23 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   root-only signals, so the detached OpenCode 2 service survives. Failure signals:
   after a bridge SIGTERM mid-turn, `ps` still shows a tool command reparented to
   init, or a terminal `omp` session loses its daemon or services.
+- On macOS and Linux, a harness process whose bridge died without stopping it (a crash
+  or `kill -9`) ends at the next bridge start, before any plugin starts or resumes a
+  session. The bridge records each harness process in `harness-processes.json` in its
+  data folder before using it and drops the record when it exits. At start it ends a
+  recorded process, with every process descending from it, only when its pid, OS start
+  time and program all match the record and the bridge that started it is gone: first
+  gracefully, after 10 seconds by force. The harness process ends before its commands,
+  because one that sees its command end first carries on its turn: it then takes in a
+  message the resumed session gets again. What it leaves behind ends the same way, by
+  force after 2 seconds. Shared helpers and what runs below them are spared as above. It reads the process table up to three times when that fails, and the
+  whole pass takes at most 20 seconds. Anything else is left alone with one log line:
+  a reused pid, a missing start time, a process of a bridge that still runs, and
+  processes no bridge recorded, such as Claude Code in a terminal in the same folder. A
+  bridge with another data folder never sees the records. After a time zone change the
+  start time reads differently, so the process is left alone too. A corrupt list counts
+  as empty and is replaced. Failure signals: after `kill -9` of the bridge mid-turn and a restart, `ps`
+  shows two processes for one session, a message sent before the kill arrives twice, or a terminal harness session ends.
 - Codex keeps its long-lived app-server connection active with a local in-memory RPC;
   idle keepalives never trigger remote model discovery, and stop when the plugin is disposed.
   Codex PATH installs newer than the managed target (0.162.1, and 0.169.0 under API-key
@@ -920,6 +937,8 @@ owned-process exit; and restart.
   Sesori neither implements its terminal-auth flow nor reads its credential store.
   Copilot CLI is an upstream public preview and still requires eligible GitHub
   Copilot access; entitlement and service availability are not install success.
+- On Windows, Oh My Pi and Hermes start outside the job object and are not recorded, so one that is
+  mid-turn when the bridge is killed can keep running after a restart.
 - Hermes model/provider configuration is intentionally unavailable through Sesori and must
   be completed with the Hermes CLI before setup can become ready.
 - A bridge older than v2.0.0 that has session-open warm-up stored off keeps it

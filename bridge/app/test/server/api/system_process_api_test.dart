@@ -294,6 +294,16 @@ void main() {
       expect(runner.calls.single.arguments, containsAllInOrder(<String>["-p", "999999"]));
     });
 
+    test("inspectProcess throws when a signal ended ps, which proves nothing about the process", () async {
+      final api = SystemProcessApi(
+        processRunner: RecordingProcessRunner(exitCode: -2, stdout: "", stderr: ""),
+        clock: const ServerClock(),
+        isWindows: false,
+      );
+
+      await expectLater(api.inspectProcess(pid: 321), throwsA(isA<ProcessException>()));
+    });
+
     test("inspectProcess throws (not null) when ps exits non-zero with stderr", () async {
       // A genuine invocation/format failure writes to stderr. It must NOT be
       // collapsed to null — callers rely on POSIX self-inspection errors
