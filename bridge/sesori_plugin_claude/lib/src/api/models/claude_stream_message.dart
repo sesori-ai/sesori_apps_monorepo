@@ -5,6 +5,7 @@ import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
 import "../../models/claude_task_type.dart";
 import "../../models/claude_tool_use_result.dart";
+import "claude_token_usage_dto.dart";
 
 /// One line of the CLI's stream-json stdout.
 ///
@@ -507,69 +508,6 @@ final class const ClaudeStreamEventMessage({
   ClaudeStreamDeltaType get deltaType => ClaudeStreamDeltaType.parse(delta["type"]);
 }
 
-/// Token counts the CLI reports. Its input excludes both cache counts, and its
-/// output includes thinking.
-final class const ClaudeTokenUsage({
-  required final int inputTokens,
-  required final int cacheReadTokens,
-  required final int cacheCreationTokens,
-  required final int outputTokens,
-}) {
-  static const zero = ClaudeTokenUsage(inputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, outputTokens: 0);
-
-  /// A result's `usage`: this turn's main loop, without its sub-agents. Null
-  /// unless all four counts are there.
-  static ClaudeTokenUsage? parseTurn(Object? raw) {
-    final json = _mapOrEmpty(raw);
-    return _complete(
-      input: json["input_tokens"],
-      cacheRead: json["cache_read_input_tokens"],
-      cacheCreation: json["cache_creation_input_tokens"],
-      output: json["output_tokens"],
-    );
-  }
-
-  /// A result's `modelUsage`, summed over its models: everything the session
-  /// spent so far, sub-agents included. Empty after `/clear`, and null when it
-  /// is missing or a model lacks a count.
-  static ClaudeTokenUsage? parseSession(Object? raw) {
-    if (raw is! Map) return null;
-    var total = zero;
-    for (final model in raw.values) {
-      final json = _mapOrEmpty(model);
-      final usage = _complete(
-        input: json["inputTokens"],
-        cacheRead: json["cacheReadInputTokens"],
-        cacheCreation: json["cacheCreationInputTokens"],
-        output: json["outputTokens"],
-      );
-      if (usage == null) return null;
-      total = ClaudeTokenUsage(
-        inputTokens: total.inputTokens + usage.inputTokens,
-        cacheReadTokens: total.cacheReadTokens + usage.cacheReadTokens,
-        cacheCreationTokens: total.cacheCreationTokens + usage.cacheCreationTokens,
-        outputTokens: total.outputTokens + usage.outputTokens,
-      );
-    }
-    return total;
-  }
-
-  static ClaudeTokenUsage? _complete({
-    required Object? input,
-    required Object? cacheRead,
-    required Object? cacheCreation,
-    required Object? output,
-  }) => switch ((_intOrNull(input), _intOrNull(cacheRead), _intOrNull(cacheCreation), _intOrNull(output))) {
-    (final input?, final cacheRead?, final cacheCreation?, final output?) => ClaudeTokenUsage(
-      inputTokens: input,
-      cacheReadTokens: cacheRead,
-      cacheCreationTokens: cacheCreation,
-      outputTokens: output,
-    ),
-    _ => null,
-  };
-}
-
 /// The end of a turn.
 final class const ClaudeResultMessage({
   required final ClaudeResultSubtype subtype,
@@ -582,8 +520,13 @@ final class const ClaudeResultMessage({
   /// What started the turn this result ends: `taskNotification` when the
   /// CLI answered a background task's notification on its own.
   required final ClaudeMessageOriginKind originKind,
-  required final ClaudeTokenUsage? turnUsage,
-  required final ClaudeTokenUsage? sessionUsage,
+
+  /// This turn's main loop, without its sub-agents.
+  required final ClaudeTokenUsageDto? turnUsage,
+
+  /// Everything the session spent so far, sub-agents included: one entry per
+  /// model, null when malformed. Empty after `/clear`.
+  required final List<ClaudeTokenUsageDto?>? modelUsage,
   required super.sessionId,
   required super.uuid,
 }) extends ClaudeStreamMessage {
@@ -600,8 +543,13 @@ final class const ClaudeResultMessage({
       errors: _stringList(json["errors"]),
       apiErrorStatus: _intOrNull(json["api_error_status"]),
       originKind: ClaudeMessageOriginKind.parse(kind: _mapOrEmpty(json["origin"])["kind"]),
-      turnUsage: ClaudeTokenUsage.parseTurn(json["usage"]),
-      sessionUsage: ClaudeTokenUsage.parseSession(json["modelUsage"]),
+      turnUsage: ClaudeTokenUsageDto.fromJsonOrNull(json: json["usage"]),
+      modelUsage: switch (json["modelUsage"]) {
+        final Map<Object?, Object?> models => [
+          for (final usage in models.values) ClaudeTokenUsageDto.fromJsonOrNull(json: usage),
+        ],
+        _ => null,
+      },
       sessionId: sessionId,
       uuid: uuid,
     );

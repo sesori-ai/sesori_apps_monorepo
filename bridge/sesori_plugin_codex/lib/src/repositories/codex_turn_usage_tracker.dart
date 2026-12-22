@@ -6,7 +6,8 @@ import "../api/models/codex_token_usage_dto.dart";
 
 /// Turns each thread's running token total into the usage of its turns.
 ///
-/// It keeps its totals across app-server restarts, for the whole bridge run.
+/// It keeps its totals across reconnects. A plugin restart drops them, and every
+/// resumed thread then starts from its restored total again.
 class CodexTurnUsageTracker() {
   static const _zero = CodexTokenUsageDto(
     inputTokens: 0,
