@@ -52,8 +52,8 @@ class _PromptHold({
 /// cancels it, stops the turn, or archives or deletes the session. After the
 /// bridge stopped or was killed, only a prompt its harness never got is sent
 /// again by itself, in order. One that was handed over may have been taken: it
-/// stays listed as [QueuedPromptDispatchState.maybeSent] until the user sends
-/// it again or removes it.
+/// stays listed as [QueuedPromptDispatchState.maybeSent] until the harness's own
+/// history proves it has it, or the user sends it again or removes it.
 class WaitingPromptService({
   required final WaitingPromptRepository _repository,
   required final SessionRepository _sessions,
@@ -93,6 +93,38 @@ class WaitingPromptService({
       _syncListing(sessionId: sessionId);
     }
     return unsent;
+  }
+
+  /// The sessions with a prompt that may have been sent, which
+  /// [removeRecorded] can settle.
+  List<String> get uncertainSessionIds => [
+    for (final MapEntry(key: sessionId, value: prompts) in _kept.entries)
+      if (prompts.any((prompt) => prompt.listedAs == QueuedPromptDispatchState.maybeSent)) sessionId,
+  ];
+
+  /// Lets go of [sessionId]'s prompts that may have been sent and that its
+  /// harness's history holds, which the chat shows from here on. Only the id
+  /// the message was sent with counts, never its text. When the history can't
+  /// be read or doesn't have one, that prompt stays as it is.
+  Future<void> removeRecorded({required String sessionId}) async {
+    try {
+      final messageIds = {
+        for (final prompt in [...?_kept[sessionId]])
+          if (prompt.listedAs == QueuedPromptDispatchState.maybeSent)
+            if (await _sessions.historyMessageId(sessionId: sessionId, promptId: prompt.display.id)
+                case final messageId?)
+              prompt.display.id: messageId,
+      };
+      if (messageIds.isEmpty) return;
+      await _chatHistory.reimport(sessionId: sessionId);
+      for (final MapEntry(key: promptId, value: messageId) in messageIds.entries) {
+        if (!await _chatHistory.hasUserMessage(sessionId: sessionId, messageId: messageId)) continue;
+        Log.i("Prompt $promptId of session $sessionId is in its harness's history, so it was sent");
+        await _remove(sessionId: sessionId, promptId: promptId);
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not check which prompts of session $sessionId were sent", error, stackTrace);
+    }
   }
 
   bool holds({required String sessionId, required String promptId}) =>

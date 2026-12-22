@@ -394,6 +394,9 @@ class FakeSessionRepository({
   bool replaysHistoryDuringTurn({required String pluginId}) => true;
 
   @override
+  Future<String?> historyMessageId({required String sessionId, required String promptId}) async => null;
+
+  @override
   bool isPluginEligible({required String pluginId}) => eligiblePluginIds.contains(pluginId);
 
   @override

@@ -575,6 +575,35 @@ void main() {
       expect(harness.specs, hasLength(1));
     });
 
+    test("a prompt's frame carries the id the descriptor finds it by, but only once per process", () async {
+      const promptId = "prm_0123456789abcdef0123456789abcdef";
+      Future<Object?> send({required String text}) async {
+        final process = harness.processes.last;
+        final before = _userFrames(process).length;
+        repository.sendTurn(
+          isSynthetic: false,
+          sessionId: testSessionId,
+          echoAtOnce: false,
+          isKeptByBridge: true,
+          parts: [PluginPromptPart.text(text: text)],
+          promptId: promptId,
+        );
+        await _waitForUserFrames(process, before + 1);
+        return _userFrames(process).last["uuid"];
+      }
+
+      await _ensure(repository, createNew: true);
+      final recordedAs = const ClaudePluginDescriptor().historyMessageId(promptId: promptId);
+      expect(recordedAs, "01234567-89ab-4def-8123-456789abcdef");
+      expect(await send(text: "hello"), recordedAs);
+      expect(await send(text: "hello"), isNot(recordedAs));
+
+      await repository.teardown(sessionId: testSessionId);
+      await _ensure(repository, createNew: false);
+      expect(await send(text: "hello"), recordedAs);
+      expect(const ClaudePluginDescriptor().historyMessageId(promptId: "p1"), isNull);
+    });
+
     test("creates first process and resumes after an accepted turn", () async {
       await _ensure(repository, createNew: true);
       expect(harness.specs.single.launch, isA<ClaudeNewSession>());

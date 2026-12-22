@@ -312,6 +312,9 @@ class PluginRuntime({
   bool replaysHistoryDuringTurn({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.replaysHistoryDuringTurn ?? true;
 
+  String? historyMessageId({required String pluginId, required String promptId}) =>
+      _slots[pluginId]?.registration.descriptor.historyMessageId(promptId: promptId);
+
   bool supportsSideQuestions({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.supportsSideQuestions ?? false;
 

@@ -13,6 +13,7 @@ void main() {
       expect(descriptor.injectsSesoriTools, isFalse);
       expect(descriptor.supportsSideQuestions, isFalse);
       expect(descriptor.replaysHistoryDuringTurn, isTrue);
+      expect(descriptor.historyMessageId(promptId: "prm_1"), isNull);
       expect(descriptor.mcpCapabilities, isEmpty);
       expect(descriptor.mcpScopes, isEmpty);
     });

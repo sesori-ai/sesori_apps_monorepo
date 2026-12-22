@@ -12,6 +12,7 @@ import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
 import "../api/models/claude_stream_message.dart";
+import "../foundation/claude_prompt_message_id.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
 import "../models/claude_permission_mode.dart";
@@ -128,6 +129,15 @@ final class _ResidentProcess({
   /// Prompts echoed ahead of a compaction; the CLI's own echo of each, still
   /// to come, is dropped.
   final Set<String> earlyEchoIds = {};
+
+  final Set<String> _promptMessageIds = {};
+
+  /// The uuid for the next frame. A prompt sent to this process again, such as
+  /// one an interrupt cancelled, gets a new one: the CLI ignores a uuid it saw.
+  String takeMessageId({required String? promptId}) {
+    final messageId = promptId == null ? null : claudePromptMessageId(promptId: promptId);
+    return messageId != null && _promptMessageIds.add(messageId) ? messageId : _newMessageId();
+  }
 
   Future<void> cancelMessages() => messages.cancel();
 }
@@ -571,7 +581,7 @@ final class ClaudeSessionProcessRepository({
     // settles exactly that started prefix.
     final turnWasActive = process.turnActive;
     final pending = _PendingTurn(
-      messageId: _newMessageId(),
+      messageId: process.takeMessageId(promptId: promptId),
       dispatchedAt: DateTime.now(),
       promptId: promptId,
       replayContent: promptId == null ? null : content,
@@ -1148,11 +1158,7 @@ final Random _messageIdRandom = Random.secure();
 /// A random (version 4) UUID for a stdin user frame.
 String _newMessageId() {
   final bytes = [for (var index = 0; index < 16; index++) _messageIdRandom.nextInt(256)];
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, "0")].join();
-  return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-"
-      "${hex.substring(16, 20)}-${hex.substring(20)}";
+  return claudeMessageUuid(hex: [for (final byte in bytes) byte.toRadixString(16).padLeft(2, "0")].join());
 }
 
 /// Matches an echoed stdin payload to the prompt that wrote it.
