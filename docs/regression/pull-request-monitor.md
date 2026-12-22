@@ -116,6 +116,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   for the PR (it is completed once the PR merges) and holds nothing; an open item has no links, and a completed one
   none either. The user's auto-merge switch in the app is their own approval and is not held. Nothing re-runs
   readiness when the item later closes: the agent calls `mark_pr_ready` again, or the next activity's report does it.
+- `block_work_item` on a PR with no open subtask on the item answers that this does not hold the PR.
 - A stacked PR, whose base branch is not the repository's default branch (`baseRefName` against
   `repository.defaultBranchRef`, read by the poll query), is never eligible: the report's "Automatic readiness blocked
   by:" line says `the PR is stacked on "<base>" and can merge once retargeted to "<default>"`. `mark_pr_ready`, on a
