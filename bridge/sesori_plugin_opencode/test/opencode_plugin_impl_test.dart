@@ -114,17 +114,58 @@ void main() {
       expect(server.requestLog.where((entry) => entry == "GET /project"), hasLength(2));
     });
 
-    for (final abortStatusCode in [HttpStatus.ok, HttpStatus.internalServerError]) {
-      test("deleteSession stops the session's turn first; abort answers $abortStatusCode", () async {
-        final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
+    group("deleteSession with a running sub-agent", () {
+      late OpenCodePlugin plugin;
+
+      setUp(() async {
+        server.extraSessions.add({
+          "id": "s-sub",
+          "slug": "sub-agent",
+          "projectID": "p1",
+          "directory": "/repo",
+          "parentID": "s-root",
+          "time": {"created": 1, "updated": 2},
+        });
+        server.sessionStatuses["s-sub"] = {"type": "busy"};
+        plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
         addTearDown(plugin.dispose);
-        server.abortStatusCode = abortStatusCode;
-
-        await plugin.deleteSession("s-1");
-
-        expect(server.stopsAndDeletions, ["abort s-1", "delete s-1"]);
+        await plugin.initialize();
       });
-    }
+
+      void expectStoppedThenDeleted() {
+        expect(server.stopsAndDeletions, hasLength(3));
+        expect(server.stopsAndDeletions.take(2), unorderedEquals(["abort s-root", "abort s-sub"]));
+        expect(server.stopsAndDeletions.last, "delete s-root");
+      }
+
+      test("stops the session and the sub-agent first", () async {
+        await plugin.deleteSession("s-root");
+
+        expectStoppedThenDeleted();
+      });
+
+      test("logs a failed stop and still deletes", () async {
+        final logs = BufferingStdout();
+        server.abortStatusCode = HttpStatus.internalServerError;
+
+        await IOOverrides.runZoned(() => plugin.deleteSession("s-root"), stderr: () => logs);
+
+        expectStoppedThenDeleted();
+        expect(logs.text, contains("could not stop session s-root before deleting it"));
+      });
+
+      test("logs a stop that never answers and still deletes", () async {
+        final logs = BufferingStdout();
+        final holdAbort = Completer<void>();
+        addTearDown(holdAbort.complete);
+        server.holdAbort = holdAbort;
+
+        await IOOverrides.runZoned(() => plugin.deleteSession("s-root"), stderr: () => logs);
+
+        expectStoppedThenDeleted();
+        expect(logs.text, allOf(contains("could not stop session s-root"), contains("TimeoutException")));
+      });
+    });
 
     test("getProjects maps internal projects to plugin projects", () async {
       final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
@@ -1740,6 +1781,7 @@ class _FakeOpenCodeServer() {
   bool acceptSseConnections = true;
   final List<String> abortedSessionIds = [];
   int abortStatusCode = HttpStatus.ok;
+  Completer<void>? holdAbort;
 
   /// Aborts and deletions in the order they arrived.
   final List<String> stopsAndDeletions = [];
@@ -2002,6 +2044,7 @@ class _FakeOpenCodeServer() {
         final sessionId = abortMatch.group(1) ?? fail("abort route without a session id");
         abortedSessionIds.add(sessionId);
         stopsAndDeletions.add("abort $sessionId");
+        if (holdAbort case final hold?) await hold.future;
         if (abortStatusCode != HttpStatus.ok) {
           request.response.statusCode = abortStatusCode;
           await request.response.close();
