@@ -711,6 +711,69 @@ void main() {
       await subscription.cancel();
     });
 
+    // Frames as Claude Code 2.1.354 sent them for /compact while a background
+    // sub-agent worked.
+    test("settles a command sent while a background sub-agent works, and the notice after it", () async {
+      await _ensure(repository, createNew: true);
+      final process = harness.processes.single;
+      final first = repository.sendTurn(
+        isSynthetic: false,
+        sessionId: testSessionId,
+        echoAtOnce: false,
+        parts: const [PluginPromptPart.text(text: "first")],
+        promptId: "prompt-first",
+      );
+      await _waitForUserFrames(process, 1);
+      process.emit(_replayOf(_userFrames(process)[0], uuid: first.messageId));
+      process.emit(_result());
+      await first.outcome;
+
+      void subAgentWorks() => process.emit({
+        "type": "assistant",
+        "session_id": testSessionId,
+        "parent_tool_use_id": "toolu_agent",
+        "uuid": "sub-agent-frame",
+        "message": {"id": "msg_sub", "role": "assistant", "content": <Object?>[]},
+      });
+      subAgentWorks();
+      await pump();
+
+      final command = repository.sendTurn(
+        isSynthetic: false,
+        sessionId: testSessionId,
+        echoAtOnce: false,
+        parts: const [PluginPromptPart.text(text: "/compact")],
+        promptId: null,
+      );
+      await _waitForUserFrames(process, 2);
+      process.emit({
+        "type": "user",
+        "session_id": testSessionId,
+        "parent_tool_use_id": null,
+        "uuid": command.messageId,
+        "isReplay": true,
+        "message": {"role": "user", "content": "<command-name>/compact</command-name>"},
+      });
+      process.emit(_result());
+      expect(await command.outcome.timeout(const Duration(seconds: 1)), isA<ClaudeTurnCompleted>());
+
+      subAgentWorks();
+      await pump();
+      final notice = repository.sendTurn(
+        isSynthetic: true,
+        sessionId: testSessionId,
+        echoAtOnce: false,
+        parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
+        promptId: "prompt-notice",
+      );
+      await _waitForUserFrames(process, 3);
+      process.emit(_result());
+      expect(
+        await notice.reachesAgent.timeout(const Duration(seconds: 1)),
+        PluginSesoriPromptReach.read,
+      );
+    });
+
     test("drops the CLI's echo of a synthetic prompt a running turn absorbed", () async {
       await _ensure(repository, createNew: true);
       final process = harness.processes.single;

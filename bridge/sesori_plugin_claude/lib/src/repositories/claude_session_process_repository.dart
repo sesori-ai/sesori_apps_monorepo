@@ -890,7 +890,12 @@ final class ClaudeSessionProcessRepository({
       if (message case ClaudeUserMessage(parentToolUseId: null, :final uuid?)) {
         // The CLI echoes a frame once it read it (`--replay-user-messages`).
         for (final pending in process.pendingTurns) {
-          if (pending.messageId == uuid) pending.settleReach(reach: PluginSesoriPromptReach.read);
+          if (pending.messageId != uuid) continue;
+          pending.settleReach(reach: PluginSesoriPromptReach.read);
+          // A command's echo is matched nowhere else. One sent while a
+          // background sub-agent worked looks like it joined a running turn,
+          // and unless started, its result settles neither it nor any later turn.
+          if (!pending.settled) pending.started = true;
         }
         if (process.earlyEchoIds.remove(uuid)) return;
       }
