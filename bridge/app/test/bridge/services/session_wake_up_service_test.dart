@@ -614,6 +614,66 @@ void main() {
       expect(await wakeUps.exists(id: wakeUp.id), isFalse);
     });
 
+    group("a one-shot whose notice is dropped", () {
+      late SessionWakeUpService service;
+      late StoredSessionWakeUp wakeUp;
+
+      Future<void> tick() async {
+        now = now.add(const Duration(seconds: 30));
+        await service.runDue();
+        await pumpEventQueue();
+      }
+
+      setUp(() async {
+        autoApproval.yoloSessionIds.add("s1");
+        service = buildService();
+        wakeUp = await schedule(service: service, when: const WakeUpInMinutes(minutes: 5), command: "make check");
+        notices.outcomeBeforeBuild = SessionNoticeOutcome.dropped;
+        now = now.add(const Duration(minutes: 5));
+        await tick();
+      });
+
+      test("is sent once the harness starts again, its command run once", () async {
+        await tick();
+        expect(notices.outcomes, [SessionNoticeOutcome.dropped, SessionNoticeOutcome.dropped]);
+        expect(notices.sent, isEmpty);
+
+        notices.outcomeBeforeBuild = null;
+        // A retry still waiting for the turn is not joined by another one.
+        final gate = notices.gate = Completer<void>();
+        await tick();
+        await tick();
+        gate.complete();
+        await pumpEventQueue();
+        await tick();
+
+        expect(notices.sent.single.notice.guidance, contains("command exited 0"));
+        expect(commands.runs, hasLength(1));
+      });
+
+      test("is not sent after a cancel", () async {
+        notices.outcomeBeforeBuild = null;
+        final gate = notices.gate = Completer<void>();
+        await tick();
+
+        expect(await service.cancel(sessionId: "s1", wakeUpId: wakeUp.id), WakeUpCancelResult.cancelled);
+        gate.complete();
+        await pumpEventQueue();
+        await tick();
+
+        expect(notices.sent, isEmpty);
+        expect(await service.cancel(sessionId: "s1", wakeUpId: wakeUp.id), WakeUpCancelResult.notFound);
+      });
+
+      test("is not tried again once its session is archived", () async {
+        notices.outcomeBeforeBuild = SessionNoticeOutcome.skippedInactive;
+        await tick();
+        await tick();
+
+        expect(notices.outcomes, [SessionNoticeOutcome.dropped, SessionNoticeOutcome.skippedInactive]);
+      });
+    });
+
     test("a repeating one moves to its next time before its command runs", () async {
       autoApproval.yoloSessionIds.add("s1");
       final service = buildService();

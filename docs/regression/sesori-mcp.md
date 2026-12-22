@@ -957,6 +957,9 @@ own, because there a session given one breaks the profile's own servers
   and otherwise as "<stream> 32,131 words; full output at <path>" with its last 20 lines. Output files live under
   `~/.sesori/command-output/<session>/<date>-<random>/`, readable only by the user, and are deleted with the session
   or after seven days. Commands are never logged.
+  When a one-shot's notice cannot be sent after its command ran, as when the harness is signed out, the bridge keeps it
+  in memory and tries again at each 30-second check until it is sent, the agent cancels it by id, or the session is
+  archived or deleted; the command never runs again. A bridge restart loses it. A repeating wake-up loses only that time.
 - Sessions carry their wake-ups (`Session.wakeUps`: id, next time, label, whether it repeats or runs a command) and
   their arming (`Session.arming`). A session is armed by its soonest pending wake-up or by the next run of an enabled
   same-session task that continues in it, whichever comes first; an archived session is never armed. Every schedule,
@@ -1090,6 +1093,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   cancelled by another session.
 - A one-time wake-up's or task's row mark shows the repeat glyph with "next" against a bridge that reports `repeats`,
   or a repeating one shows the clock.
+- A one-shot wake-up whose command ran while its harness was signed out never reaches the session after the sign-in, or
+  reaches it twice.
 - A wake-up command runs without the user's Allow outside Approve everything, runs twice for one time, runs for an
   archived session, outlives its 10-minute limit, or its output is readable by other users or kept past seven days.
 - A session stays armed after its last wake-up is gone or its task stops continuing in it, or an older bridge's
