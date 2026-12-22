@@ -70,6 +70,7 @@ import "listeners/first_session_turn_listener.dart";
 import "listeners/harness_accounts_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
+import "listeners/kept_prompt_removal_listener.dart";
 import "listeners/low_disk_space_timer_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
@@ -898,7 +899,10 @@ class Orchestrator({
       repository: WaitingPromptRepository(dao: WaitingPromptsDao(database: _database)),
       sessions: sessionRepository,
       chatHistory: chatHistoryService,
-      mutations: sessionMutationDispatcher,
+    );
+    final keptPromptRemovalListener = KeptPromptRemovalListener(
+      source: sessionMutationDispatcher.mutations,
+      waitingPrompts: waitingPromptService,
     );
     final sessionPromptService = SessionPromptService(
       waitingPrompts: waitingPromptService,
@@ -1785,6 +1789,7 @@ class Orchestrator({
       pluginEvents: normalizedPluginEvents,
       pluginEventListener: pluginEventListener,
       sessionBindingCommitListener: sessionBindingCommitListener,
+      keptPromptRemovalListener: keptPromptRemovalListener,
       sessionMutationListener: sessionMutationListener,
       chatHistoryListener: chatHistoryListener,
       chatHistoryActivityListener: chatHistoryActivityListener,
@@ -2001,6 +2006,7 @@ class OrchestratorSession._({
   required final PluginEventListener _pluginEventListener,
   required final SessionBindingCommitListener _sessionBindingCommitListener,
   required final HarnessAccountsListener _harnessAccountsListener,
+  required final KeptPromptRemovalListener _keptPromptRemovalListener,
   required final SessionMutationListener _sessionMutationListener,
   required final ChatHistoryListener _chatHistoryListener,
   required final ChatHistoryActivityListener _chatHistoryActivityListener,
@@ -2441,6 +2447,7 @@ class OrchestratorSession._({
     final activePhoneIncarnations = <int, Object>{};
 
     // Before any client's request, so a new prompt goes out after the older ones.
+    _keptPromptRemovalListener.start();
     await _sessionPromptService.recoverWaitingPrompts();
 
     Log.d("registering bridge with auth server...");
@@ -2681,6 +2688,7 @@ class OrchestratorSession._({
     _sessionOperationDispatcher.beginShutdown();
     await attempt(_sessionOperationDispatcher.dispose);
     Log.v("[shutdown] session operations drained (+${teardownSw.elapsedMilliseconds}ms)");
+    await attempt(_keptPromptRemovalListener.dispose);
     await attempt(_waitingPromptService.dispose);
     await attempt(_sessionMutationDispatcher.dispose);
     await attempt(_sessionMutationListener.dispose);

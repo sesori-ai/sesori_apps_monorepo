@@ -9,7 +9,6 @@ import "../repositories/models/waiting_prompt.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/waiting_prompt_repository.dart";
 import "chat_history_service.dart";
-import "session_mutation_dispatcher.dart";
 
 /// A session's whole queue after a prompt [WaitingPromptService] lists changed.
 typedef KeptPromptChange = ({String sessionId, List<QueuedSessionPrompt> prompts});
@@ -43,7 +42,6 @@ class WaitingPromptService({
   required final WaitingPromptRepository _repository,
   required final SessionRepository _sessions,
   required final ChatHistoryService _chatHistory,
-  required final SessionMutationDispatcher _mutations,
 }) {
   /// By session, in the order the bridge accepted them. Without the requests,
   /// whose attachments can be large.
@@ -52,17 +50,12 @@ class WaitingPromptService({
   /// One lane, so a prompt's writes land in the order they happened.
   final ParallelLock _writes = ParallelLock(maxParallelOperations: 1);
   final StreamController<KeptPromptChange> _queueChanges = StreamController.broadcast(sync: true);
-  StreamSubscription<LocalSessionMutation>? _removals;
   bool _shuttingDown = false;
 
   Stream<KeptPromptChange> get queueChanges => _queueChanges.stream;
 
   /// Reads what an earlier bridge left. Returns what is safe to send again, oldest first.
   Future<List<WaitingPrompt>> start() async {
-    _removals = _mutations.mutations.listen((mutation) {
-      final sessionId = mutation.session.id;
-      if (mutation.removes(sessionId: sessionId)) _removeSession(sessionId: sessionId);
-    });
     final unsent = <WaitingPrompt>[];
     for (final prompt in await _repository.getAll()) {
       final WaitingPrompt(:sessionId, :promptId) = prompt;
@@ -103,7 +96,8 @@ class WaitingPromptService({
   /// Whether an unsent prompt may go out by itself now. It is uncertain from
   /// here on, so a bridge that ends meanwhile never sends it twice. It may not
   /// when it is gone, the bridge is stopping, or an earlier one of its session
-  /// could not be sent: to keep the order, it waits for the user too.
+  /// could not be sent: to keep the order, it waits for the user too, as one
+  /// whose mark can't be written does.
   Future<bool> takeUnsent({required String sessionId, required String promptId}) async {
     final prompt = _find(sessionId: sessionId, promptId: promptId);
     if (prompt == null || _shuttingDown) return false;
@@ -115,9 +109,15 @@ class WaitingPromptService({
       return false;
     }
     const state = WaitingPromptState.handedOver;
-    await _writes.use(
-      operation: () => _repository.setState(sessionId: sessionId, promptId: promptId, state: state),
-    );
+    try {
+      await _writes.use(
+        operation: () => _repository.setState(sessionId: sessionId, promptId: promptId, state: state),
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Not sending prompt $promptId of session $sessionId again: could not mark it", error, stackTrace);
+      _list(prompt: prompt, as: QueuedPromptDispatchState.notSent);
+      return false;
+    }
     return true;
   }
 
@@ -219,7 +219,6 @@ class WaitingPromptService({
   void beginShutdown() => _shuttingDown = true;
 
   Future<void> dispose() async {
-    await _removals?.cancel();
     await _writes.idle;
     await _queueChanges.close();
   }
@@ -281,7 +280,8 @@ class WaitingPromptService({
     );
   }
 
-  void _removeSession({required String sessionId}) {
+  /// The user archived or deleted [sessionId].
+  void removeSession({required String sessionId}) {
     _kept.remove(sessionId);
     _syncListing(sessionId: sessionId);
     unawaited(

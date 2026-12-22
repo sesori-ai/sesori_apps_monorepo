@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/waiting_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/listeners/kept_prompt_removal_listener.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/models/waiting_prompt.dart";
@@ -161,22 +162,27 @@ void main() {
     expect(bridge.plugin.sent, ["p3"]);
   });
 
-  test("a prompt whose mark could not be written is not handed over", () async {
+  test("a prompt whose mark could not be written is not handed over, nor is a later one", () async {
     await bridge.send(id: "p1", text: "first");
+    await bridge.send(id: "p2", text: "second");
     bridge.waiting.beginShutdown();
     bridge.plugin.settleAll(reach: PluginSesoriPromptReach.dropped);
     await pumpEventQueue();
     await bridge.stop();
     await db.customStatement(
-      "CREATE TRIGGER refuse BEFORE UPDATE ON waiting_prompts BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      "CREATE TRIGGER refuse BEFORE UPDATE ON waiting_prompts WHEN OLD.prompt_id = 'p1' "
+      "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
     );
 
     bridge = _Bridge(db: db, history: history);
     await bridge.recover();
 
     expect(bridge.plugin.sent, isEmpty);
-    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.queued});
-    expect(await rows(), {"p1": "unsent"});
+    expect(await bridge.queue(), {
+      "p1": QueuedPromptDispatchState.notSent,
+      "p2": QueuedPromptDispatchState.notSent,
+    });
+    expect(await rows(), {"p1": "unsent", "p2": "notSent"});
   });
 
   test("a prompt whose row could not be written is refused, without quoting it", () async {
@@ -421,7 +427,10 @@ class _Bridge({required final AppDatabase _db, required final TestChatHistory _h
     repository: WaitingPromptRepository(dao: WaitingPromptsDao(database: _db)),
     sessions: _sessions,
     chatHistory: _history.service,
-    mutations: mutations,
+  );
+  late final KeptPromptRemovalListener _removals = KeptPromptRemovalListener(
+    source: mutations.mutations,
+    waitingPrompts: waiting,
   );
   late final SessionPromptService prompts = SessionPromptService(
     waitingPrompts: waiting,
@@ -452,6 +461,7 @@ class _Bridge({required final AppDatabase _db, required final TestChatHistory _h
   /// What the orchestrator does before it serves any client.
   Future<void> recover() async {
     _started = true;
+    _removals.start();
     await prompts.recoverWaitingPrompts();
     await pumpEventQueue();
   }
@@ -492,7 +502,10 @@ class _Bridge({required final AppDatabase _db, required final TestChatHistory _h
     source: source,
   );
 
-  Future<void> stop() => waiting.dispose();
+  Future<void> stop() async {
+    await _removals.dispose();
+    await waiting.dispose();
+  }
 }
 
 /// A harness plugin that holds each user prompt until the test settles it.

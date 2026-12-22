@@ -3,7 +3,6 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/waiting_prompt_repository.dart";
 import "package:sesori_bridge/src/services/waiting_prompt_service.dart";
 
-import "session_continuation_test_support.dart";
 import "test_chat_history.dart";
 
 /// A real [WaitingPromptService] whose rows live in memory, for tests about
@@ -12,7 +11,6 @@ WaitingPromptService createTestWaitingPromptService({required SessionRepository 
   repository: _InMemoryWaitingPromptRepository(),
   sessions: sessions,
   chatHistory: createTestChatHistory().service,
-  mutations: const UnusedContinuationMutations(),
 );
 
 class _InMemoryWaitingPromptRepository() implements WaitingPromptRepository {
