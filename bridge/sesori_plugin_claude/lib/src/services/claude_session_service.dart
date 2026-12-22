@@ -502,6 +502,8 @@ final class ClaudeSessionService({
         userFacingReason: switch (reason) {
           ClaudeRewindRefusal.notOnActiveBranch => "This message is no longer in the Claude Code conversation.",
           ClaudeRewindRefusal.firstMessage => "Claude Code can't edit the first message in place.",
+          ClaudeRewindRefusal.mergedIntoEarlier =>
+            "Claude Code read this message together with the one before it. Edit the earlier one instead.",
           ClaudeRewindRefusal.beforeCompaction =>
             "Claude Code compacted the conversation after this message, so it can't be edited.",
         },

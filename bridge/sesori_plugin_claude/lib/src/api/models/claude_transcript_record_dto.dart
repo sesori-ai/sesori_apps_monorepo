@@ -50,6 +50,10 @@ sealed class ClaudeTranscriptRecordDto with _$ClaudeTranscriptRecordDto {
     /// a turn the host submitted, never on a record it writes on its own.
     @JsonKey(fromJson: _stringOrNull) required String? turnAttributionKey,
 
+    /// The uuids of the prompts the CLI joined into this one, oldest first. They
+    /// have no record of their own; this record's [uuid] is the last prompt's.
+    @JsonKey(fromJson: _stringList) required List<String> mergedSendUuids,
+
     /// How the writing CLI ran: `sdk-cli` in SDK mode, `cli` in the terminal UI.
     @JsonKey(fromJson: _stringOrNull) required String? entrypoint,
     @JsonKey(fromJson: _boolOrNull) required bool? isMeta,
@@ -119,6 +123,8 @@ sealed class ClaudeTranscriptMessageDto with _$ClaudeTranscriptMessageDto {
 }
 
 String? _stringOrNull(Object? value) => value is String ? value : null;
+
+List<String> _stringList(Object? value) => value is List ? value.whereType<String>().toList(growable: false) : const [];
 
 bool? _boolOrNull(Object? value) => value is bool ? value : null;
 

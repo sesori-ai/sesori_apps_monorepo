@@ -798,6 +798,178 @@ void main() {
       await subscription.cancel();
     });
 
+    // The frames and records of Claude Code 2.1.354 for prompts that wait
+    // together as a turn ends, captured live with synthetic text.
+    group("prompts Claude Code joins into one as a turn ends", () {
+      const image = PluginPromptPart.fileData(mime: "image/png", base64: "iVBORw0KGgo=", filename: "a.png");
+
+      /// Sends [prompts] into a running turn, plays Claude Code joining them,
+      /// and returns the rows shown live and after reopening the session.
+      Future<({List<String> live, List<String?> promptIds, List<String> reopened, List<String> sentIds})> join({
+        required List<List<PluginPromptPart>> prompts,
+      }) async {
+        await harness.createSession();
+        final process = harness.processes.single;
+        final events = <BridgeSseEvent>[];
+        final subscription = harness.plugin.events.listen(events.add);
+        await pump();
+        events.clear();
+        for (final (index, parts) in prompts.indexed) {
+          await harness.sendQueued(promptId: "prompt-$index", parts: parts, origin: PluginPromptOrigin.user);
+        }
+        await _waitForUserFrames(process, prompts.length + 1);
+        final sent = _userFrames(process).skip(1).toList();
+        final ids = [for (final frame in sent) frame.field<String>("uuid")];
+
+        process.emit(_result());
+        for (final frame in sent.take(sent.length - 1)) {
+          process.emit({...frame, "isReplay": true});
+        }
+        final message = {"role": "user", "content": _joinedContent(sent)};
+        process.emit({...sent.last, "isReplay": true, "timestamp": "2026-12-22T18:59:17.480Z", "message": message});
+        process.emit(_result());
+        await pump();
+        await pump();
+        expect(await harness.plugin.getQueuedPrompts(sessionId: testSessionId), isEmpty);
+        await subscription.cancel();
+
+        _writeTranscript(
+          harness: harness,
+          records: [
+            {
+              ..._transcriptRecord(uuid: ids.last, message: message),
+              "mergedSendUuids": ids.sublist(0, ids.length - 1),
+            },
+          ],
+        );
+        final infos = [for (final event in events.whereType<BridgeSseMessageUpdated>()) event.info];
+        final parts = [for (final event in events.whereType<BridgeSseMessagePartUpdated>()) event.part];
+        return (
+          live: [
+            for (final info in infos)
+              _row(
+                info: info,
+                parts: [
+                  for (final part in parts)
+                    if (part.messageID == info.id) part,
+                ],
+              ),
+          ],
+          promptIds: [for (final info in infos.whereType<PluginMessageUser>()) info.promptId],
+          reopened: [
+            for (final message in await harness.plugin.getSessionMessages(testSessionId))
+              _row(info: message.info, parts: message.parts),
+          ],
+          sentIds: ids,
+        );
+      }
+
+      test("two prompts show once each, live and reopened", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "a2")],
+            [PluginPromptPart.text(text: "b2")],
+          ],
+        );
+
+        expect(result.live, ["${result.sentIds[0]}: a2", "${result.sentIds[1]}: b2"]);
+        expect(result.promptIds, ["prompt-0", "prompt-1"]);
+        expect(result.reopened, result.live);
+      });
+
+      test("three prompts, one with a picture, show once each", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "a3")],
+            [PluginPromptPart.text(text: "b3"), image],
+            [PluginPromptPart.text(text: "c3")],
+          ],
+        );
+
+        expect(result.live, [
+          "${result.sentIds[0]}: a3",
+          "${result.sentIds[1]}: b3, file",
+          "${result.sentIds[2]}: c3",
+        ]);
+        expect(result.promptIds, ["prompt-0", "prompt-1", "prompt-2"]);
+        expect(result.reopened, result.live);
+      });
+
+      test("the same text sent twice shows twice, each under its own id", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "same")],
+            [PluginPromptPart.text(text: "same")],
+          ],
+        );
+
+        expect(result.live, ["${result.sentIds[0]}: same", "${result.sentIds[1]}: same"]);
+        expect(result.promptIds, ["prompt-0", "prompt-1"]);
+        expect(result.reopened, result.live);
+      });
+
+      test("a prompt of several texts stays one prompt", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "a1"), PluginPromptPart.text(text: "a2")],
+            [PluginPromptPart.text(text: "b1")],
+          ],
+        );
+
+        expect(result.live, ["${result.sentIds[0]}: a1, a2", "${result.sentIds[1]}: b1"]);
+        expect(result.reopened, result.live);
+      });
+
+      test("a reopened record whose prompts cannot be told apart keeps all of its text", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "a1"), image, PluginPromptPart.text(text: "a2")],
+            [PluginPromptPart.text(text: "b1")],
+          ],
+        );
+
+        expect(result.live, ["${result.sentIds[0]}: a1, file, a2", "${result.sentIds[1]}: b1"]);
+        expect(result.reopened, ["${result.sentIds[1]}: a1, file, a2\n, b1"]);
+      });
+
+      // Claude Code gives a waiting notice a turn of its own, beside the user's.
+      test("a Sesori notice waiting with a user prompt shows once, as does the prompt", () async {
+        await harness.createSession();
+        final process = harness.processes.single;
+        final events = <BridgeSseEvent>[];
+        final subscription = harness.plugin.events.listen(events.add);
+        await pump();
+        events.clear();
+        await harness.sendQueued(
+          promptId: "notice",
+          parts: const [PluginPromptPart.text(text: "a notice")],
+          origin: PluginPromptOrigin.sesori,
+        );
+        await harness.sendQueued(
+          promptId: "prompt",
+          parts: const [PluginPromptPart.text(text: "a prompt")],
+          origin: PluginPromptOrigin.user,
+        );
+        await _waitForUserFrames(process, 3);
+
+        process.emit(_result());
+        process.emit(_result());
+        process.emit({..._userFrames(process).last, "isReplay": true});
+        process.emit(_result());
+        await pump();
+        await pump();
+
+        expect(
+          [
+            for (final event in events)
+              if (event case BridgeSseMessageUpdated(info: PluginMessageUser(:final promptId))) promptId,
+          ],
+          ["notice", "prompt"],
+        );
+        await subscription.cancel();
+      });
+    });
+
     test("a queued prompt's preview keeps its text parts a blank line apart, in order", () async {
       await harness.createSession();
       await waitForFrame(harness.processes.single, "user");
@@ -2847,6 +3019,22 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
     return session;
   }
 
+  Future<void> sendQueued({
+    required String promptId,
+    required List<PluginPromptPart> parts,
+    required PluginPromptOrigin origin,
+  }) => plugin.sendPrompt(
+    accountId: null,
+    origin: origin,
+    fastMode: false,
+    promptId: promptId,
+    sessionId: testSessionId,
+    parts: parts,
+    variant: null,
+    agent: "Agent",
+    model: (providerID: "anthropic", modelID: "default"),
+  );
+
   /// A real project folder, which a catalog probe needs to mirror.
   String createProjectDirectory({required String name}) =>
       (Directory("${temporary.path}/workspace/$name")..createSync(recursive: true)).path;
@@ -2945,6 +3133,34 @@ Iterable<String?> _controlSubtypes(FakeClaudeProcess process) => process.written
 
 List<Map<String, Object?>> _userFrames(FakeClaudeProcess process) =>
     process.written.where((frame) => frame["type"] == "user").toList(growable: false);
+
+Future<void> _waitForUserFrames(FakeClaudeProcess process, int count) async {
+  for (var attempt = 0; attempt < 50; attempt++) {
+    if (_userFrames(process).length >= count) return;
+    await pump();
+  }
+  throw StateError("expected $count user frames");
+}
+
+/// The content of the stdin frames [sent] as Claude Code joins it: every block
+/// in order, with a line break added to a text that another prompt's text follows.
+List<Object?> _joinedContent(List<Map<String, Object?>> sent) {
+  final joined = <Object?>[];
+  for (final frame in sent) {
+    final blocks = frame.field<Map<String, Object?>>("message").field<List<Object?>>("content");
+    if ((joined.lastOrNull, blocks.first) case ({"type": "text", "text": final String text}, {"type": "text"})) {
+      joined.last = {"type": "text", "text": "$text\n"};
+    }
+    joined.addAll(blocks);
+  }
+  return joined;
+}
+
+/// A message's id and what its parts show.
+String _row({required PluginMessage info, required List<PluginMessagePart> parts}) =>
+    "${info.id}: ${[
+      for (final part in parts) part is PluginMessagePartText ? part.text : part.type.name,
+    ].join(", ")}";
 
 List<String> _userTexts(FakeClaudeProcess process) => [
   for (final frame in process.written)

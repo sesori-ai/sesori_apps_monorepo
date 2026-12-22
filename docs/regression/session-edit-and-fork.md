@@ -242,7 +242,8 @@ Sessions a v1.16 app forked show their origin:
 - Refused with a plain reason before the process is stopped: a prompt not on
   the active branch (or a session with no transcript), a prompt with no parent
   entry, and a prompt before the latest compaction, which the CLI cannot
-  resume at.
+  resume at. When Claude Code joined waiting prompts into one, the first of
+  them can be edited, which removes them all; a later one is refused.
 - A CLI that does not know `--resume-session-at` exits at startup with
   `unknown option`; the edit is refused with a plain reason and a failed
   respawn is torn down, so the next prompt does not land on a rewound branch.

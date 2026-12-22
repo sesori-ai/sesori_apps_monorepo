@@ -152,7 +152,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     return await Isolate.run(
       () => _activeBranch(
         records: transcriptApi.readTranscript(transcriptPath: path),
-      ).map(_mapTranscriptRecord).toList(growable: false),
+      ).expand(_mapHistoryRecords).toList(growable: false),
     );
   }
 
@@ -689,8 +689,18 @@ List<ClaudeTranscriptRecordDto> _activeBranch({required List<ClaudeTranscriptRec
 ClaudeRewindPoint _rewindPointBefore({required List<ClaudeTranscriptRecordDto> records, required String messageId}) {
   final active = _activeChain(records: records);
   final byId = {for (final record in records) ?_chainId(record): record};
-  final prompt = byId[messageId];
-  if (active == null || prompt == null || !_isPrompt(prompt) || !active.chain.contains(messageId)) {
+  // Removing a record of joined prompts removes the first of them and every
+  // later message, so only the first can be rewound to.
+  final prompt = records.where((record) => (record.mergedSendUuids.firstOrNull ?? record.uuid) == messageId).lastOrNull;
+  final recordId = prompt == null ? null : _chainId(prompt);
+  if (records.any(
+    (record) =>
+        record.mergedSendUuids.isNotEmpty &&
+        (record.uuid == messageId || record.mergedSendUuids.skip(1).contains(messageId)),
+  )) {
+    return const ClaudeRewindUnavailable(reason: ClaudeRewindRefusal.mergedIntoEarlier);
+  }
+  if (active == null || prompt == null || !_isPrompt(prompt) || !active.chain.contains(recordId)) {
     return const ClaudeRewindUnavailable(reason: ClaudeRewindRefusal.notOnActiveBranch);
   }
   final entryUuid = trimmedOrNull(value: prompt.parentUuid);
@@ -701,7 +711,7 @@ ClaudeRewindPoint _rewindPointBefore({required List<ClaudeTranscriptRecordDto> r
   }
   // The chain from the leaf reaches the prompt, which it holds.
   String? cursor = active.leaf;
-  while (cursor != null && cursor != messageId) {
+  while (cursor != null && cursor != recordId) {
     if (byId[cursor] case final record? when _isCompactBoundary(record)) {
       return const ClaudeRewindUnavailable(reason: ClaudeRewindRefusal.beforeCompaction);
     }
@@ -797,6 +807,61 @@ Object? _withoutNonUserSourcePrefix({required Object? content}) => switch (conte
       ...rest,
     ],
   _ => content,
+};
+
+/// [dto] as history shows it: one record per prompt the CLI joined into it,
+/// under the uuid each was sent with, like the live stream.
+///
+/// The record names the joined prompts but not where each one's blocks end. If
+/// the blocks do not split into exactly that many prompts, it stays one record.
+List<ClaudeTranscriptRecord> _mapHistoryRecords(ClaudeTranscriptRecordDto dto) {
+  final ids = [...dto.mergedSendUuids, dto.uuid];
+  final message = dto.message;
+  final contents = _joinedContents(content: message?.content, count: ids.length);
+  if (ids.length == 1 || message == null || contents == null) return [_mapTranscriptRecord(dto)];
+  return [
+    for (final (index, content) in contents.indexed)
+      _mapTranscriptRecord(
+        dto.copyWith(
+          uuid: ids[index],
+          message: message.copyWith(content: content),
+        ),
+      ),
+  ];
+}
+
+/// The [count] prompts whose blocks the CLI joined into [content]; null when
+/// they cannot be told apart.
+///
+/// Every prompt has at least one block, and a Sesori prompt puts its text
+/// first. Where one text follows another prompt's text, the CLI adds a line
+/// break to the earlier one (seen on 2.1.354), which is removed again here.
+List<List<Object?>>? _joinedContents({required Object? content, required int count}) {
+  if (content is! List<Object?>) return null;
+  final prompts = <List<Object?>>[];
+  for (final block in content) {
+    final previous = prompts.lastOrNull?.last;
+    final joined = _textOf(block: previous);
+    final followsText = joined != null && _textOf(block: block) != null;
+    final startsPrompt =
+        previous == null ||
+        content.length == count ||
+        (_textOf(block: block) != null && (joined == null || joined.endsWith("\n")));
+    if (!startsPrompt) {
+      prompts.last.add(block);
+      continue;
+    }
+    if (followsText && joined.endsWith("\n") && previous is Map<String, Object?>) {
+      prompts.last.last = {...previous, "text": joined.substring(0, joined.length - 1)};
+    }
+    prompts.add([block]);
+  }
+  return prompts.length == count ? prompts : null;
+}
+
+String? _textOf({required Object? block}) => switch (block) {
+  {"type": "text", "text": final String text} => text,
+  _ => null,
 };
 
 /// Maps the generated API DTO into the closed variants the repository uses.

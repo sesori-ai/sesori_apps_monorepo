@@ -18,6 +18,10 @@ enum ClaudeRewindRefusal() {
   /// resumes only from the latest compaction on, and refuses an earlier entry
   /// with `No message found` (verified live on 2.1.322).
   beforeCompaction,
+
+  /// Claude Code joined the prompt to the one before it, in one record that
+  /// can only be removed whole.
+  mergedIntoEarlier,
 }
 
 /// The installed Claude Code does not support resuming at a chain entry.
