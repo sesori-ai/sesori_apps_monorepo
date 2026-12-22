@@ -167,11 +167,15 @@ class SessionWakeUpService({
 
   /// Cancels [wakeUpId] when it belongs to [sessionId]'s root session, for
   /// the agent in [sessionId] or the user in the app. A delivery still waiting
-  /// for the session's turn to end sends nothing.
+  /// for the session's turn to end sends nothing, nor does a one-shot whose
+  /// command ran but whose notice is not sent yet.
   Future<WakeUpCancelResult> cancel({required String sessionId, required String wakeUpId}) async {
     final rootSessionId = await _rootOf(sessionId: sessionId);
     if (rootSessionId == null) return WakeUpCancelResult.callerGone;
-    if (!await _wakeUps.removeFromSession(id: wakeUpId, sessionId: rootSessionId)) return WakeUpCancelResult.notFound;
+    if (!await _wakeUps.removeFromSession(id: wakeUpId, sessionId: rootSessionId) &&
+        !_inFlight.removeUnsent(wakeUpId: wakeUpId, sessionId: rootSessionId)) {
+      return WakeUpCancelResult.notFound;
+    }
     Log.i("Cancelled wake-up $wakeUpId of session $rootSessionId, asked from session $sessionId");
     await _mutations.armingUpdated(sessionId: rootSessionId);
     return WakeUpCancelResult.cancelled;
@@ -236,7 +240,11 @@ class SessionWakeUpService({
   /// its first time after now, so missed times never pile up; one whose
   /// previous occurrence is still being delivered skips this one. One of
   /// Sesori's own sessions is left, untouched, for [WakeUpAdoptionService].
+  /// Notices dropped after their one-shot's command ran are tried again.
   Future<void> runDue() async {
+    for (final unsent in _inFlight.unsent) {
+      if (_inFlight.start(wakeUpId: unsent.wakeUp.id)) unawaited(_retryUnsent(unsent: unsent));
+    }
     final now = _clock.now().toUtc();
     for (final wakeUp in await _wakeUps.due(now: now)) {
       if (_agents.isPivotSession(sessionId: wakeUp.sessionId)) continue;
@@ -290,8 +298,7 @@ class SessionWakeUpService({
           // once it was really sent.
           await _deliver(
             wakeUp: wakeUp,
-            firedAt: firedAt,
-            ran: null,
+            notice: _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: null),
             claim: () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
             onSent: switch (wakeUp.schedule) {
               WakeUpOnce() => () async {
@@ -333,14 +340,19 @@ class SessionWakeUpService({
             command: command,
             workingDirectory: workingDirectory,
           );
-          await _deliver(
+          final notice = _descriptions.notice(
             wakeUp: wakeUp,
             firedAt: firedAt,
             ran: (command: command, workingDirectory: workingDirectory, result: result),
+          );
+          if (wakeUp.schedule is WakeUpOnce) _inFlight.keepUnsent(unsent: (wakeUp: wakeUp, notice: notice));
+          await _deliver(
+            wakeUp: wakeUp,
+            notice: notice,
             // A one-shot is already claimed; a repeating one is checked again,
             // so a cancel during the command wins.
             claim: switch (wakeUp.schedule) {
-              WakeUpOnce() => null,
+              WakeUpOnce() => () async => _inFlight.isUnsent(wakeUpId: wakeUp.id),
               WakeUpEvery() ||
               WakeUpCalendar() => () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
             },
@@ -355,20 +367,36 @@ class SessionWakeUpService({
     }
   }
 
+  Future<void> _retryUnsent({required UnsentWakeUp unsent}) async {
+    try {
+      await _deliver(
+        wakeUp: unsent.wakeUp,
+        notice: unsent.notice,
+        claim: () async => _inFlight.isUnsent(wakeUpId: unsent.wakeUp.id),
+        onSent: null,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Wake-up ${unsent.wakeUp.id} failed after its delivery", error, stackTrace);
+    } finally {
+      _inFlight.finish(wakeUpId: unsent.wakeUp.id);
+    }
+  }
+
   Future<void> _deliver({
     required StoredSessionWakeUp wakeUp,
-    required DateTime firedAt,
-    required WakeUpCommandRun? ran,
-    required Future<bool> Function()? claim,
+    required SessionNotice notice,
+    required Future<bool> Function() claim,
     required Future<void> Function()? onSent,
   }) async {
-    final notice = _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: ran);
     final outcome = await _notices.deliver(
       sessionId: wakeUp.sessionId,
       timing: SessionNoticeTiming.derived,
-      build: () async => claim == null || await claim() ? notice : null,
+      build: () async => await claim() ? notice : null,
       onSent: onSent,
     );
+    if (outcome != SessionNoticeOutcome.dropped) {
+      _inFlight.removeUnsent(wakeUpId: wakeUp.id, sessionId: wakeUp.sessionId);
+    }
     switch (outcome) {
       case SessionNoticeOutcome.sent:
         Log.i("Sent wake-up ${wakeUp.id} to session ${wakeUp.sessionId}");
@@ -380,8 +408,8 @@ class SessionWakeUpService({
         Log.i("Wake-up ${wakeUp.id} was cancelled before it was sent");
       case SessionNoticeOutcome.dropped:
         // The notice service logged why. A plain one-shot dropped before its
-        // send, and a repeating one, fire again; a command one-shot was
-        // claimed before its command ran.
+        // send, and a repeating one, fire again; a command one-shot's kept
+        // notice is tried again at the next [runDue].
         break;
     }
   }
