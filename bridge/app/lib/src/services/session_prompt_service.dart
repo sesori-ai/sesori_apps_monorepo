@@ -127,7 +127,7 @@ class SessionPromptService({
   /// other. [sendFirstPrompt] then sends it.
   Future<void> keepFirstPrompt({required String sessionId, required CreateSessionRequest request}) =>
       _waitingPrompts.add(
-        promptId: _firstPromptId(sessionId: sessionId),
+        promptId: WaitingPromptService.firstPromptId(sessionId: sessionId),
         request: _firstPromptRequest(sessionId: sessionId, request: request),
         listedAs: QueuedPromptDispatchState.queued,
       );
@@ -139,9 +139,10 @@ class SessionPromptService({
         sessionId: sessionId,
         operation: SessionOperation.sendPrompt,
         body: () async {
-          final promptId = _firstPromptId(sessionId: sessionId);
+          final promptId = WaitingPromptService.firstPromptId(sessionId: sessionId);
           if (!_waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
           try {
+            await _recordUnstarted(sessionId: sessionId);
             await _sendKeptPrompt(
               promptId: promptId,
               request: _firstPromptRequest(sessionId: sessionId, request: request),
@@ -153,9 +154,6 @@ class SessionPromptService({
         },
       );
 
-  /// Names a session's first message, also to the bridge that finds it after a restart.
-  static String _firstPromptId({required String sessionId}) => "prm_first_$sessionId";
-
   static SendPromptRequest _firstPromptRequest({required String sessionId, required CreateSessionRequest request}) =>
       SendPromptRequest(
         sessionId: sessionId,
@@ -166,24 +164,73 @@ class SessionPromptService({
         commandSource: request.commandSource,
         variant: request.variant,
         fastMode: request.fastMode,
-        promptId: _firstPromptId(sessionId: sessionId),
+        promptId: WaitingPromptService.firstPromptId(sessionId: sessionId),
       );
+
+  Future<void> _recordUnstarted({required String sessionId}) async {
+    try {
+      await _chatHistory.recordUnstarted(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      Log.w("The first read of session $sessionId goes to its harness", error, stackTrace);
+    }
+  }
 
   /// Whether [promptId] is the first message its session was created with, and
   /// the session has shown none since.
   Future<bool> _isPendingFirstPrompt({required String sessionId, required String promptId}) async =>
-      promptId == _firstPromptId(sessionId: sessionId) && !await _chatHistory.hasStoredMessages(sessionId: sessionId);
+      promptId == WaitingPromptService.firstPromptId(sessionId: sessionId) &&
+      await _chatHistory.newestStoredMessage(sessionId: sessionId) == null;
 
   /// Sends again, in order, the prompts an earlier bridge stop left unsent.
   /// Returns once each is ahead of any prompt its session accepts later.
   Future<void> recoverWaitingPrompts() async {
     try {
-      for (final prompt in await _waitingPrompts.start()) {
+      final (:unsent, :uncertainFirst) = await _waitingPrompts.start();
+      for (final prompt in uncertainFirst) {
+        unawaited(_settleFirstPrompt(sessionId: prompt.sessionId));
+      }
+      for (final prompt in unsent) {
         unawaited(_resendWaitingPrompt(prompt: prompt));
       }
     } on Object catch (error, stackTrace) {
       // Its text can quote a row, and so what the user wrote.
       Log.w("Could not read the prompts an earlier bridge left (${error.runtimeType})", null, stackTrace);
+    }
+  }
+
+  /// Looks for the first message of [sessionId] in the harness's own history,
+  /// which holds nothing else. When it isn't there, or the harness can't say,
+  /// the chat no longer shows it as sent, and the user decides.
+  Future<void> _settleFirstPrompt({required String sessionId}) async {
+    try {
+      await _dispatcher.dispatch(
+        sessionId: sessionId,
+        operation: SessionOperation.getSessionMessages,
+        body: () async {
+          if (!_waitingPrompts.isFirstPromptUncertain(sessionId: sessionId)) return;
+          final isInHarness = await _harnessHasMessages(sessionId: sessionId);
+          final shown = await _chatHistory.newestStoredMessage(sessionId: sessionId);
+          if (isInHarness) {
+            // Stopped before the harness had echoed it.
+            if (shown == null) await _chatHistory.reimport(sessionId: sessionId);
+          } else {
+            await _publishRewound(sessionId: sessionId, removedMessageIds: [?shown?.id]);
+            await _mutations.clearInterruption(sessionId: sessionId);
+          }
+          _waitingPrompts.settleFirstPrompt(sessionId: sessionId, isInHarness: isInHarness);
+        },
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not settle the first prompt of session $sessionId", error, stackTrace);
+    }
+  }
+
+  Future<bool> _harnessHasMessages({required String sessionId}) async {
+    try {
+      return (await _sessionRepository.getSessionMessages(sessionId: sessionId)).messages.isNotEmpty;
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read session $sessionId from its harness", error, stackTrace);
+      return false;
     }
   }
 
@@ -217,6 +264,7 @@ class SessionPromptService({
         agent: null,
         model: null,
       );
+      await _recordUnstarted(sessionId: sessionId);
     }
     await _sendKeptPrompt(promptId: promptId, request: request);
   }

@@ -439,6 +439,10 @@ class ChatHistoryService({
     }
   }
 
+  /// Reads the transcript of [sessionId] from its harness now and announces it
+  /// on [historyRefreshes]. A failure only leaves the stored one.
+  Future<void> reimport({required String sessionId}) => _refreshFromHarness(sessionId: sessionId);
+
   void _startRefreshAfter({required String sessionId, required Future<void> inFlight}) {
     // The in-flight import's own reader handles its failure.
     final refresh = inFlight
@@ -682,16 +686,36 @@ class ChatHistoryService({
   /// prompt. Read from the store alone, so a session the store has not caught
   /// up with is not known to be empty.
   Future<bool> isKnownEmpty({required String sessionId}) async {
-    final page = await _newestStored(sessionId: sessionId);
+    final page = await _newestStoredPage(sessionId: sessionId);
     return page.messages.isEmpty && !page.awaitingHarnessSync;
   }
 
-  /// Whether the store holds any message of [sessionId]. Its harness may hold
-  /// some the store has not caught up with.
-  Future<bool> hasStoredMessages({required String sessionId}) async =>
-      (await _newestStored(sessionId: sessionId)).messages.isNotEmpty;
+  /// The newest message the store holds of [sessionId], or null when it holds
+  /// none. Its harness may hold some the store has not caught up with.
+  Future<Message?> newestStoredMessage({required String sessionId}) async =>
+      (await _newestStoredPage(sessionId: sessionId)).messages.lastOrNull?.info;
 
-  Future<SessionMessagesPage> _newestStored({required String sessionId}) => _storedOnlyPage(
+  /// Marks the store of [sessionId] current with its harness session, which was
+  /// just made without a message: the first one then comes from its live events
+  /// alone, not a second time from a transcript read meanwhile.
+  Future<void> recordUnstarted({required String sessionId}) => _enqueue(
+    sessionId: sessionId,
+    write: () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _chatHistoryRepository.replaceSessionMessages(
+        sessionId: sessionId,
+        storageScope: await _requireStorageScope(sessionId: sessionId),
+        messages: const [],
+        lastImportedAt: null,
+        watermark: now,
+        backendActivityAt: now,
+        syncedAt: now,
+        interruptedAfterMessageId: null,
+      );
+    },
+  );
+
+  Future<SessionMessagesPage> _newestStoredPage({required String sessionId}) => _storedOnlyPage(
     sessionId: sessionId,
     window: const HistoryWindowNewest(limit: 1, before: null),
     // Every send asks this, including wake-ups and task runs the bridge

@@ -29,6 +29,8 @@ class _KeptPrompt({
   /// when dropped, came after it.
   bool stoppedByClient = false;
 
+  bool get isFirst => display.id == WaitingPromptService.firstPromptId(sessionId: sessionId);
+
   /// Whether it waits here until the user sends it again or removes it.
   bool get waitsForUser => listedAs?.waitsForUser ?? false;
 }
@@ -72,16 +74,31 @@ class WaitingPromptService({
 
   Stream<KeptPromptChange> get queueChanges => _queueChanges.stream;
 
-  /// Reads what an earlier bridge left. Returns what is safe to send again, oldest first.
-  Future<List<WaitingPrompt>> start() async {
+  /// Names the message [sessionId] was created with, also to the bridge that
+  /// finds it after a restart.
+  static String firstPromptId({required String sessionId}) => "prm_first_$sessionId";
+
+  /// Reads what an earlier bridge left. Returns what is safe to send again,
+  /// oldest first, and the first messages whose harness session may have them,
+  /// for [settleFirstPrompt].
+  Future<({List<WaitingPrompt> unsent, List<WaitingPrompt> uncertainFirst})> start() async {
     final unsent = <WaitingPrompt>[];
+    final uncertainFirst = <WaitingPrompt>[];
     for (final prompt in await _repository.getAll()) {
       final WaitingPrompt(:sessionId, :promptId) = prompt;
-      final QueuedPromptDispatchState listedAs;
+      final QueuedPromptDispatchState? listedAs;
       switch (prompt.state) {
         case WaitingPromptState.unsent:
           listedAs = QueuedPromptDispatchState.queued;
           unsent.add(prompt);
+        case WaitingPromptState.handedOver when promptId == firstPromptId(sessionId: sessionId):
+          final newest = await _chatHistory.newestStoredMessage(sessionId: sessionId);
+          if (newest != null && newest is! MessageUser) {
+            unawaited(_remove(sessionId: sessionId, promptId: promptId));
+            continue;
+          }
+          listedAs = newest == null ? QueuedPromptDispatchState.maybeSent : null;
+          uncertainFirst.add(prompt);
         case WaitingPromptState.handedOver
             when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
           unawaited(_remove(sessionId: sessionId, promptId: promptId));
@@ -94,7 +111,7 @@ class WaitingPromptService({
       _keep(prompt: prompt, listedAs: listedAs);
       _syncListing(sessionId: sessionId);
     }
-    return unsent;
+    return (unsent: unsent, uncertainFirst: uncertainFirst);
   }
 
   bool holds({required String sessionId, required String promptId}) =>
@@ -177,6 +194,27 @@ class WaitingPromptService({
     );
   }
 
+  /// Whether an earlier bridge handed [sessionId]'s first message over and
+  /// [settleFirstPrompt] has yet to say what became of it.
+  bool isFirstPromptUncertain({required String sessionId}) =>
+      _find(
+        sessionId: sessionId,
+        promptId: firstPromptId(sessionId: sessionId),
+      ) !=
+      null;
+
+  /// Ends the uncertainty about [sessionId]'s first message: its harness has it
+  /// in its own history, or shows no sign of it, which the user decides about.
+  void settleFirstPrompt({required String sessionId, required bool isInHarness}) {
+    final prompt = _find(
+      sessionId: sessionId,
+      promptId: firstPromptId(sessionId: sessionId),
+    );
+    if (prompt == null) return;
+    if (isInHarness) return unawaited(_remove(sessionId: sessionId, promptId: prompt.display.id));
+    _list(prompt: prompt, as: QueuedPromptDispatchState.maybeSent);
+  }
+
   /// Its harness refused the prompt: a first send stays with the client, one
   /// sent again stays here, as it is when the refusal came with a bridge stop.
   void refused({required String sessionId, required String promptId}) {
@@ -226,20 +264,51 @@ class WaitingPromptService({
   }
 
   /// The chat shows [message], so its harness has the prompt it came from.
+  ///
+  /// A session's first message stays until something answers it: an ACP plugin
+  /// shows a prompt as soon as it wrote it, and an agent stopped right then can
+  /// forget it. The next bridge can tell, as nothing else is in that session.
   void observeMessage({required Message message}) {
-    if (message case MessageUser(:final sessionID, :final promptId?)) {
-      unawaited(_remove(sessionId: sessionID, promptId: promptId));
+    final sessionId = message.sessionID;
+    final first = _find(
+      sessionId: sessionId,
+      promptId: firstPromptId(sessionId: sessionId),
+    );
+    switch (message) {
+      case MessageUser(:final promptId?) when promptId == first?.display.id:
+        if (first != null) _list(prompt: first, as: null);
+      case MessageUser(:final promptId?):
+        unawaited(_remove(sessionId: sessionId, promptId: promptId));
+      case MessageUser():
+      // The stop itself can cause it.
+      case MessageError() when _shuttingDown:
+        return;
+      case MessageAssistant() || MessageError():
+        _removeReadFirst(sessionId: sessionId);
     }
   }
 
-  /// Lets go of the prompts [sessionId]'s harness read and no longer lists.
+  /// [sessionId]'s turn ended, so its first message needs no answer any more.
+  void observeIdle({required String sessionId}) {
+    if (!_shuttingDown) _removeReadFirst(sessionId: sessionId);
+  }
+
+  void _removeReadFirst({required String sessionId}) {
+    final promptId = firstPromptId(sessionId: sessionId);
+    if (_find(sessionId: sessionId, promptId: promptId)?.read ?? false) {
+      unawaited(_remove(sessionId: sessionId, promptId: promptId));
+    }
+  }
+
+  /// Lets go of the prompts [sessionId]'s harness read and no longer lists,
+  /// but for its first message, see [observeMessage].
   Future<void> removeRead({required String sessionId}) async {
     if (_shuttingDown || !(_kept[sessionId]?.any((prompt) => prompt.read) ?? false)) return;
     try {
       final listed = {for (final prompt in await _sessions.getQueuedPrompts(sessionId: sessionId)) prompt.id};
       if (_shuttingDown) return;
       for (final prompt in [...?_kept[sessionId]]) {
-        if (prompt.read && !listed.contains(prompt.display.id)) {
+        if (prompt.read && !prompt.isFirst && !listed.contains(prompt.display.id)) {
           unawaited(_remove(sessionId: sessionId, promptId: prompt.display.id));
         }
       }

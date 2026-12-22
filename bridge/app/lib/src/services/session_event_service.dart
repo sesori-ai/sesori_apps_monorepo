@@ -242,6 +242,7 @@ class SessionEventService({
         );
       case NormalizedOtherEvent(event: BridgeSseSessionIdle(:final sessionID)):
         _sessionRepository.markSessionIdle(sessionId: sessionID);
+        _waitingPrompts.observeIdle(sessionId: sessionID);
         return payload;
       case NormalizedMessageEvent(:final message):
         _waitingPrompts.observeMessage(message: message);
