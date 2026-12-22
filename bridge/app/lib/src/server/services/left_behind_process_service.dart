@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../models/harness_process_record.dart";
@@ -49,6 +51,9 @@ class LeftBehindProcessService({
   /// What is being ended right now, so nothing is signalled by two at once.
   final Map<HarnessProcessRecord, Future<_Outcome>> _settling = {};
 
+  /// Those of [_settling] whose process was seen running and is ours.
+  final Set<HarnessProcessRecord> _ending = {};
+
   /// Call before any plugin starts. Never throws. Returns after [_deadline] at
   /// the latest; what is not done by then goes on in the background, so the
   /// old harness still ends.
@@ -78,8 +83,10 @@ class LeftBehindProcessService({
 
   /// Tries once more to end what an earlier bridge left of [pluginId] in
   /// [directory], and throws a [PluginRefusalException] while it still runs,
-  /// so no second process joins it there. When the process can't be checked,
-  /// its record is dropped instead: a failing check must not lock anyone out.
+  /// so no second process joins it there. When it was seen running but its end
+  /// can't be confirmed in time, that counts as still running. When it can't
+  /// be checked at all, its record is dropped instead: a failing check must
+  /// not lock anyone out.
   Future<void> requireEnded({required String pluginId, required String directory}) async {
     final records = _unended.where(
       (record) => record.pluginId == pluginId && record.workingDirectory == directory,
@@ -87,7 +94,12 @@ class LeftBehindProcessService({
     for (final record in records.toList()) {
       _Outcome outcome;
       try {
-        outcome = await _settle(record: record, gracefulWait: _forcedExitWait).timeout(_sendDeadline);
+        outcome = await _settle(record: record, gracefulWait: _forcedExitWait).timeout(
+          _sendDeadline,
+          onTimeout: () => _ending.contains(record)
+              ? _Outcome.running
+              : throw TimeoutException("The process table did not answer", _sendDeadline),
+        );
       } on Object catch (error, stackTrace) {
         Log.e("Could not check pid ${record.pid}, left by an earlier bridge; going on without", error, stackTrace);
         outcome = _Outcome.done;
@@ -121,6 +133,7 @@ class LeftBehindProcessService({
   Future<_Outcome> _settle({required HarnessProcessRecord record, required Duration gracefulWait}) =>
       _settling[record] ??= _settleNow(record: record, gracefulWait: gracefulWait).whenComplete(() {
         _settling.remove(record);
+        _ending.remove(record);
       });
 
   Future<_Outcome> _settleNow({required HarnessProcessRecord record, required Duration gracefulWait}) async {
@@ -134,8 +147,14 @@ class LeftBehindProcessService({
       Log.i("Leaving pid ${record.pid} alone: its bridge, pid ${record.bridgePid}, is still running");
       return _Outcome.bridgeRunning;
     }
-    final ended = await _end(record: record, process: process, gracefulWait: gracefulWait);
-    return ended ? _Outcome.done : _Outcome.running;
+    _ending.add(record);
+    try {
+      final ended = await _end(record: record, process: process, gracefulWait: gracefulWait);
+      return ended ? _Outcome.done : _Outcome.running;
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not confirm that pid ${record.pid}, left by an earlier bridge, ended", error, stackTrace);
+      return _Outcome.running;
+    }
   }
 
   /// A start marker can read differently for the same process after a clock or

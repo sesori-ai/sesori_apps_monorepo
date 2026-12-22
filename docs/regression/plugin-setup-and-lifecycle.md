@@ -517,8 +517,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   8 at most, and is refused while it still runs: "Claude Code is still running in this folder from
   before Sesori restarted, and it couldn't be stopped. Try again in a moment. If it keeps happening,
   restart the computer Sesori runs on." Nothing reaches the harness, and the message stays with
-  Retry and Remove. Opening the session is not held up. When the process can't be checked, or is no
-  longer the recorded one, its record is dropped and the prompt goes on. This covers Claude Code and
+  Retry and Remove. Opening the session is not held up. A process seen running whose end isn't
+  confirmed within those 8 seconds refuses the prompt too; the attempt goes on in the background and
+  a retry joins it. When the process can't be checked at all, or is no longer the recorded one, its
+  record is dropped and the prompt goes on. This covers Claude Code and
   Pi, which run one process per session in its folder. The other harnesses share one process that
   runs in the bridge's own folder, so only the bridge log names one that did not end. The first
   prompt of a new session is not checked. Failure signals: a second process starts next to one that

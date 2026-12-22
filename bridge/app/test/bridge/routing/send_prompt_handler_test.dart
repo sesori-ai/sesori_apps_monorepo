@@ -29,6 +29,7 @@ import "routing_test_helpers.dart";
 void main() {
   group("SendPromptHandler", () {
     late FakeBridgePlugin plugin;
+    late FakeLeftBehindProcesses leftBehind;
     late AppDatabase db;
     late SessionRepository sessionRepository;
     late SendPromptHandler handler;
@@ -36,6 +37,7 @@ void main() {
     setUp(() async {
       db = createTestDatabase();
       plugin = FakeBridgePlugin();
+      leftBehind = FakeLeftBehindProcesses();
       sessionRepository = singlePluginSessionRepository(
         plugin: plugin,
         sessionDao: db.sessionDao,
@@ -43,7 +45,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       handler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(sessionRepository),
+        sessionPromptService: _buildPromptService(sessionRepository, leftBehind: leftBehind),
       );
       for (final sessionId in ["s1", "s42", "s7", "s8", "s10", "s-update-fails", "s9"]) {
         await _insertStoredSession(
@@ -389,7 +391,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       final localHandler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(localRepository),
+        sessionPromptService: _buildPromptService(localRepository, leftBehind: leftBehind),
       );
 
       await expectLater(
@@ -440,7 +442,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       final localHandler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(localRepository),
+        sessionPromptService: _buildPromptService(localRepository, leftBehind: leftBehind),
       );
 
       await expectLater(
@@ -476,7 +478,7 @@ void main() {
         database: db,
         unseenCalculator: const SessionUnseenCalculator(),
       );
-      final promptService = _buildPromptService(throwingRepository);
+      final promptService = _buildPromptService(throwingRepository, leftBehind: leftBehind);
       final changes = <SessionPromptDefaultsChange>[];
       final subscription = promptService.promptDefaultsChanges.listen(changes.add);
       addTearDown(subscription.cancel);
@@ -675,6 +677,44 @@ void main() {
       expect(parsed.refusalReason, isNull);
     });
 
+    test("a harness left by an earlier bridge returns 409 with its text before the plugin sees the prompt", () async {
+      const reason =
+          "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.";
+      leftBehind.refusal = const PluginRefusalException(
+        operation: "endLeftBehindProcess",
+        userFacingReason: reason,
+        cause: null,
+      );
+
+      final response = await handler.routeForTest(
+        makeRequest(
+          "POST",
+          "/session/prompt_async",
+          body: jsonEncode(
+            const SendPromptRequest(
+              commandSource: null,
+              promptId: "prompt-1",
+              sessionId: "s1",
+              parts: [PromptPart.text(text: "Hello")],
+              variant: null,
+              agent: null,
+              model: null,
+              command: null,
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(response.status, 409);
+      expect(
+        SendPromptErrorResponse.fromJson(
+          jsonDecode(response.body ?? fail("missing body")) as Map<String, dynamic>,
+        ),
+        const SendPromptErrorResponse(code: SendPromptErrorCode.refused, message: reason, refusalReason: null),
+      );
+      expect(plugin.lastSendPromptSessionId, isNull);
+    });
+
     test("a session open in another app is refused with its reason and sentence", () async {
       plugin.sendPromptError = PluginSessionOpenElsewhereException(
         operation: "thread/resume",
@@ -713,12 +753,15 @@ void main() {
   });
 }
 
-SessionPromptService _buildPromptService(SessionRepository repository) {
+SessionPromptService _buildPromptService(
+  SessionRepository repository, {
+  required FakeLeftBehindProcesses leftBehind,
+}) {
   final database = createTestDatabase();
   addTearDown(database.close);
   final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
   final service = SessionPromptService(
-    leftBehindProcesses: FakeLeftBehindProcesses(),
+    leftBehindProcesses: leftBehind,
     sesoriAgents: const FakeSesoriAgents(),
     continuations: const EmptySessionContinuations(),
     mutations: const UnusedContinuationMutations(),

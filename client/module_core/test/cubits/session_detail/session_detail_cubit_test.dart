@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:typed_data";
 
 import "package:bloc_test/bloc_test.dart";
@@ -3820,6 +3821,23 @@ void main() {
         ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null),
         const PromptSendFailure.rejected(reason: null),
       ),
+      (
+        "a refusal with a reason",
+        ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const SendPromptErrorResponse(
+              code: SendPromptErrorCode.refused,
+              message: "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.",
+              refusalReason: null,
+            ).toJson(),
+          ),
+        ),
+        const PromptSendFailure.rejected(
+          reason:
+              "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.",
+        ),
+      ),
       ("a lost response", ApiError.dartHttpClient(Exception("timed out")), const PromptSendFailure.uncertain()),
     ]) {
       test("$label marks the failed send ${failure.runtimeType}", () async {
@@ -3849,7 +3867,12 @@ void main() {
         );
 
         final localSend = (cubit.state as SessionDetailLoaded).localSend;
-        expect(localSend, isA<LocalSendFailed>().having((phase) => phase.failure, "failure", failure));
+        expect(
+          localSend,
+          isA<LocalSendFailed>()
+              .having((phase) => phase.failure, "failure", failure)
+              .having((phase) => phase.submission.displayText, "kept text", "hello"),
+        );
         expect(feedbackPromptService.failedSessions, [sessionId]);
       });
     }

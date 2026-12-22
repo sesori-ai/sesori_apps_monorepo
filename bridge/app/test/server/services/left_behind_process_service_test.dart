@@ -308,17 +308,20 @@ void main() {
     final leftBehind = nextBridge();
     await leftBehind.endLeftBehindProcesses();
 
-    await expectLater(
-      leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
-      throwsA(
-        isA<PluginRefusalException>().having(
-          (refusal) => refusal.userFacingReason,
-          "userFacingReason",
-          "Test Agent is still running in this folder from before Sesori restarted, and it couldn't be stopped. "
-              "Try again in a moment. If it keeps happening, restart the computer Sesori runs on.",
+    // Every retry is refused, however many there are.
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await expectLater(
+        leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+        throwsA(
+          isA<PluginRefusalException>().having(
+            (refusal) => refusal.userFacingReason,
+            "userFacingReason",
+            "Test Agent is still running in this folder from before Sesori restarted, and it couldn't be stopped. "
+                "Try again in a moment. If it keeps happening, restart the computer Sesori runs on.",
+          ),
         ),
-      ),
-    );
+      );
+    }
     await leftBehind.requireEnded(pluginId: "agent", directory: "/another/folder");
     await leftBehind.requireEnded(pluginId: "another-agent", directory: directory.path);
     expect((await records.readAll()).single.pid, harness);
@@ -351,6 +354,41 @@ void main() {
     expect(signals.forced.where((pid) => pid == harness), hasLength(1));
   });
 
+  test("a harness that needs longer than a prompt waits ends on its own, and a retry goes through", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(
+      bridge: bridge,
+      script: "trap 'sleep 1; exit' TERM; while :; do sleep 0.1; done",
+      childCount: 0,
+    );
+    await killBridge(bridge);
+    final signals = _SignalCountingProcessRepository(inner: processes);
+    processes = signals;
+    final leftBehind = nextBridge();
+    final cleanup = leftBehind.endLeftBehindProcesses();
+    await _waitUntil(() async => signals.graceful.contains(harness));
+
+    var refusals = 0;
+    await _waitUntil(() async {
+      try {
+        await _withShortTimers(
+          factor: 40,
+          body: () => leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+        );
+        return true;
+      } on PluginRefusalException {
+        refusals++;
+        return false;
+      }
+    });
+
+    expect(refusals, greaterThan(0));
+    expect(await _isRunning(pid: harness), isFalse);
+    await cleanup;
+    expect(signals.graceful.where((pid) => pid == harness), hasLength(1));
+    expect(signals.forced, isNot(contains(harness)));
+  });
+
   test("a harness that could not be checked at start is ended before the next prompt", () async {
     final bridge = await startBridge();
     final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
@@ -374,6 +412,73 @@ void main() {
     await leftBehind.endLeftBehindProcesses();
 
     await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+
+    expect(await records.readAll(), isEmpty);
+  });
+
+  test(
+    "a harness seen running is refused when its end can't be confirmed, until the table can't be read at all",
+    () async {
+      final bridge = await startBridge();
+      final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+      await killBridge(bridge);
+      final table = _HangingProcessRepository(inner: processes);
+      processes = table;
+      final leftBehind = nextBridge();
+      await leftBehind.endLeftBehindProcesses();
+      table.hangsAfterSignal = true;
+      Future<void> prompt() => _withShortTimers(
+        factor: 4,
+        body: () => leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+      );
+
+      await expectLater(prompt(), throwsA(isA<PluginRefusalException>()));
+      expect((await records.readAll()).single.pid, harness);
+
+      // Once that attempt gave up, a prompt can't even see the process.
+      await _waitUntil(() async {
+        try {
+          await prompt();
+          return true;
+        } on PluginRefusalException {
+          return false;
+        }
+      });
+      expect(await records.readAll(), isEmpty);
+    },
+  );
+
+  test("a process table that fails while ending a harness refuses it too", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    final table = _HangingProcessRepository(inner: processes);
+    processes = table;
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+    table.failsAfterSignal = true;
+
+    await expectLater(
+      leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+      throwsA(isA<PluginRefusalException>()),
+    );
+    expect((await records.readAll()).single.pid, harness);
+  });
+
+  test("a process table that never answers locks nobody out", () async {
+    final bridge = await startBridge();
+    await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    final table = _HangingProcessRepository(inner: processes);
+    processes = table;
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+    table.hangs = true;
+
+    await _withShortTimers(
+      factor: 4,
+      body: () => leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+    );
 
     expect(await records.readAll(), isEmpty);
   });
@@ -603,6 +708,37 @@ class _UnstoppableProcessRepository({required super.inner}) extends _DelegatingP
     attemptedAt: DateTime.utc(2026),
   );
 }
+
+/// Delivers no signal, and can stop answering, either at once or after a signal.
+class _HangingProcessRepository({required super.inner}) extends _UnstoppableProcessRepository {
+  bool hangs = false;
+  bool hangsAfterSignal = false;
+  bool failsAfterSignal = false;
+  bool _fails = false;
+
+  @override
+  Future<ProcessIdentity?> inspectProcess({required int pid}) {
+    if (hangs) return Completer<ProcessIdentity?>().future;
+    if (_fails) throw const ProcessException("ps", [], "not now", 1);
+    return super.inspectProcess(pid: pid);
+  }
+
+  @override
+  Future<SignalResult> sendGracefulSignal({required int pid}) {
+    hangs = hangsAfterSignal;
+    _fails = failsAfterSignal;
+    return super.sendGracefulSignal(pid: pid);
+  }
+}
+
+/// Runs [body] with every timer [factor] times as fast, so timeouts pass
+/// quickly while keeping their proportions.
+Future<void> _withShortTimers({required int factor, required Future<void> Function() body}) => runZoned(
+  body,
+  zoneSpecification: ZoneSpecification(
+    createTimer: (self, parent, zone, duration, callback) => parent.createTimer(zone, duration ~/ factor, callback),
+  ),
+);
 
 class _DelegatingProcessRepository({required final ProcessRepository _inner}) implements ProcessRepository {
   @override
