@@ -1002,7 +1002,9 @@ happens to a turn Sesori started:
 
 Limits:
 
-- Linux and Windows were not run live.
+- Windows was not run live. Linux was, once, in a container on `1.0.8` with the plugin outside the bridge: after a kill,
+  the gateway, Sesori's turn and another client's turn ran on, and deleting the session from a new process stopped only
+  Sesori's turn.
 - On Windows, Hermes starts outside the bridge's job object, as Oh My Pi does, so after a bridge crash Windows no
   longer ends its processes (read from the source).
 - When Hermes's files are replaced while the gateway runs, the gateway keeps the old version loaded until it exits
