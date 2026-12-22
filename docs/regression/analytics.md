@@ -38,8 +38,8 @@ to the auth server. The warehouse is external.
   Which harnesses count, and what each one can miss, is in
   [Token usage per turn](../HARNESS_CAPABILITIES.md#token-usage-per-turn).
 - Only a stable release build sends that event, only from an install Sesori ships (the managed one, or the one inside
-  the desktop app), only with a plain `x.y.z` version, and only when the account's preference, read from the auth server for
-  each turn, is exactly enabled. Anything else, including being offline, signed out or a failed request, drops the count
+  the desktop app), only with a plain `x.y.z` version, and only when the account's preference, read from the auth server
+  for each turn, is exactly enabled. Anything else, including being offline, signed out or a failed request, drops the count
   for good: nothing is queued or retried. The failure is one local log line and never affects the turn.
 - Desktop Firebase initializes only on macOS, after primary-process admission, in a release build with a compiled bundle
   identity. It uses the `com.sesori.desktop` app registered in the same Firebase project as mobile, not the mobile app's

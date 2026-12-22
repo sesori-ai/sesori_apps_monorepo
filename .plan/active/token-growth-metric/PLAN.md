@@ -342,8 +342,8 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
   sums and `tokens`, their total. It follows `daily_messages`' watermark rule. Its first day is the first complete UTC
   day after the first stable release that sends, not the warehouse deploy, so empty days never count towards the 60.
 - **Website:** `warehouse-sync.yml` also reads `daily_tokens`. `WarehouseNumbers` gains `tokens: TokensDay[]`, which may
-  be empty, so an empty view can't wipe the message charts. The PR merges only once the view is live and the sync account
-  can read it. `/internal/` shows tokens per day with the four parts, next to the messages it already shows.
+  be empty, so an empty view can't wipe the message charts. The PR merges only once the view is live and the sync
+  account can read it. `/internal/` shows tokens per day with the four parts, next to the messages it already shows.
 - **`/traction/`:** the headline is accounts (approved 2026-12-21) and doesn't change. Only "Are people using it?"
   changes:
   - **Until `daily_tokens` has 60 days:** the page stays exactly as today. It shows messages in the last 30 days, the
