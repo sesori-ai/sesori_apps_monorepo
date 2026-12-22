@@ -12,15 +12,20 @@ class LeftBehindProcessService({
   required final ServerClock _clock,
 }) {
   static const Duration _exitPollInterval = Duration(milliseconds: 100);
-  static const int _gracefulExitPolls = 30;
-  static const int _forcedExitPolls = 20;
+
+  /// As long as a harness server gets in a normal stop. After that it is
+  /// forced, since what still runs could change files next to the session the
+  /// new bridge resumes.
+  static const Duration _gracefulExitWait = Duration(seconds: 10);
+  static const Duration _forcedExitWait = Duration(seconds: 2);
 
   /// A single failed look at the process table must not leave a process behind.
   static const int _checkAttempts = 3;
   static const Duration _checkRetryDelay = Duration(seconds: 1);
   static const Duration _checkTimeout = Duration(seconds: 3);
 
-  /// Bounds the whole pass, whatever the process table does.
+  /// Bounds the whole pass, whatever the process table does. Both waits and a
+  /// check that has to be repeated fit into it.
   static const Duration _deadline = Duration(seconds: 20);
 
   /// Call before any plugin starts. Never throws and never waits longer than
@@ -82,13 +87,13 @@ class LeftBehindProcessService({
     for (final member in tree) {
       if (await _isRunning(process: member)) await _processRepository.sendGracefulSignal(pid: member.pid);
     }
-    var running = await _awaitExit(processes: tree, polls: _gracefulExitPolls);
+    var running = await _awaitExit(processes: tree, wait: _gracefulExitWait);
     if (running.isEmpty) return true;
 
     for (final member in running) {
       if (await _isRunning(process: member)) await _processRepository.sendForceSignal(pid: member.pid);
     }
-    running = await _awaitExit(processes: running, polls: _forcedExitPolls);
+    running = await _awaitExit(processes: running, wait: _forcedExitWait);
     if (running.isEmpty) return true;
     Log.e("Pids ${running.map((member) => member.pid).join(", ")}, left by an earlier bridge, did not end");
     return false;
@@ -113,10 +118,11 @@ class LeftBehindProcessService({
     return identities.nonNulls.where((identity) => stillDescendants.contains(identity.pid)).toList();
   }
 
-  /// The [processes] still running after at most [polls] checks.
-  Future<List<ProcessIdentity>> _awaitExit({required List<ProcessIdentity> processes, required int polls}) async {
+  /// The [processes] still running after at most [wait].
+  Future<List<ProcessIdentity>> _awaitExit({required List<ProcessIdentity> processes, required Duration wait}) async {
     var running = processes;
-    for (var poll = 0; poll < polls && running.isNotEmpty; poll++) {
+    final until = _clock.now().add(wait);
+    while (running.isNotEmpty && _clock.now().isBefore(until)) {
       await _clock.delay(duration: _exitPollInterval);
       final checks = await Future.wait(running.map((process) => _isRunning(process: process)));
       running = [

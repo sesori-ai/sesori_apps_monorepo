@@ -90,7 +90,7 @@ void main() {
   Future<void> startNextBridge() => LeftBehindProcessService(
     harnessProcessRepository: records,
     processRepository: processes,
-    clock: const ServerClock(),
+    clock: _FastClock(),
   ).endLeftBehindProcesses();
 
   test("a killed bridge's harness ends with the command it was running", () async {
@@ -276,13 +276,22 @@ wait""",
   });
 
   test("an unreadable list stops nothing, and the next harness is recorded again", () async {
-    File("${directory.path}/${HarnessProcessRepository.fileName}").writeAsStringSync('{"processes": [{"pid"');
+    final file = File("${directory.path}/${HarnessProcessRepository.fileName}");
+    for (final damaged in [
+      utf8.encode('{"processes": [{"pid"'),
+      const [0xff, 0xfe, 0x80],
+    ]) {
+      file.writeAsBytesSync(damaged);
 
-    await startNextBridge();
+      await startNextBridge();
 
-    final bridge = await startBridge();
-    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
-    expect((await records.readAll()).single.pid, harness);
+      final bridge = await startBridge();
+      final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+      expect((await records.readAll()).single.pid, harness);
+      await killBridge(bridge);
+      await startNextBridge();
+      expect(await _isRunning(pid: harness), isFalse);
+    }
   });
 
   test("after a normal stop the next start finds nothing to end", () async {
@@ -352,6 +361,17 @@ Future<bool> _isRunning({required int pid}) async {
   final state = result.stdout.toString().trim();
   // An exited process can linger briefly as a zombie until its parent reaps it.
   return result.exitCode == 0 && state.isNotEmpty && !state.startsWith("Z");
+}
+
+/// Runs five times faster than real time, so the waits stay short.
+class _FastClock() extends ServerClock {
+  final DateTime _start = DateTime.now().toUtc();
+
+  @override
+  DateTime now() => _start.add(DateTime.now().toUtc().difference(_start) * 5);
+
+  @override
+  Future<void> delay({required Duration duration}) => super.delay(duration: duration ~/ 5);
 }
 
 /// Reads [_target] without its start marker, as an unreadable marker would.

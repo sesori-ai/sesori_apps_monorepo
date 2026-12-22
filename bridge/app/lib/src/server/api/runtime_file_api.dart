@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -36,6 +37,9 @@ class RuntimeFileApi({required final String runtimeDirectory}) {
 
   String get startupLockFilePath => p.join(runtimeDirectory, 'bridge-startup.lock');
 
+  /// The contents of [name], or null when it does not exist. Bytes that are not
+  /// UTF-8 are replaced instead of throwing, so the reader sees a damaged file
+  /// as invalid content it can drop, and [updateFile] can replace it.
   Future<String?> readFile({required String name}) async {
     final file = File(p.join(runtimeDirectory, name));
     if (!file.existsSync()) {
@@ -43,7 +47,7 @@ class RuntimeFileApi({required final String runtimeDirectory}) {
     }
 
     try {
-      return await file.readAsString();
+      return utf8.decode(await file.readAsBytes(), allowMalformed: true);
     } on FileSystemException catch (error) {
       if (const FilesystemPermissionValidator().isFileMissing(error: error) || !file.existsSync()) {
         return null;
