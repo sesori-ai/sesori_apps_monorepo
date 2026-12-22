@@ -114,6 +114,18 @@ void main() {
       expect(server.requestLog.where((entry) => entry == "GET /project"), hasLength(2));
     });
 
+    for (final abortStatusCode in [HttpStatus.ok, HttpStatus.internalServerError]) {
+      test("deleteSession stops the session's turn first; abort answers $abortStatusCode", () async {
+        final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
+        addTearDown(plugin.dispose);
+        server.abortStatusCode = abortStatusCode;
+
+        await plugin.deleteSession("s-1");
+
+        expect(server.stopsAndDeletions, ["abort s-1", "delete s-1"]);
+      });
+    }
+
     test("getProjects maps internal projects to plugin projects", () async {
       final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
       await plugin.initialize();
@@ -1727,6 +1739,10 @@ class _FakeOpenCodeServer() {
   int _nextMessageNumber = 1;
   bool acceptSseConnections = true;
   final List<String> abortedSessionIds = [];
+  int abortStatusCode = HttpStatus.ok;
+
+  /// Aborts and deletions in the order they arrived.
+  final List<String> stopsAndDeletions = [];
   final Completer<String> _firstAbort = Completer<String>();
   final Map<String, Map<String, dynamic>> sessionStatuses = {
     "s-root": {"type": "idle"},
@@ -1985,6 +2001,12 @@ class _FakeOpenCodeServer() {
       if (abortMatch != null && request.method == "POST") {
         final sessionId = abortMatch.group(1) ?? fail("abort route without a session id");
         abortedSessionIds.add(sessionId);
+        stopsAndDeletions.add("abort $sessionId");
+        if (abortStatusCode != HttpStatus.ok) {
+          request.response.statusCode = abortStatusCode;
+          await request.response.close();
+          return;
+        }
         sessionStatuses[sessionId] = {"type": "idle"};
         await _sendJson(request.response, true);
         if (!_firstAbort.isCompleted) {
@@ -2014,6 +2036,7 @@ class _FakeOpenCodeServer() {
       if (sessionMatch != null && request.method == "DELETE") {
         final sessionId = sessionMatch.group(1) ?? fail("session route without an id");
         _sessions.remove(sessionId);
+        stopsAndDeletions.add("delete $sessionId");
         await _sendJson(request.response, true);
         return;
       }

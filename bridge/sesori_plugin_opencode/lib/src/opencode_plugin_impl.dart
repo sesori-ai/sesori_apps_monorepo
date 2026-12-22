@@ -473,9 +473,15 @@ class OpenCodePlugin._({
   }
 
   @override
-  Future<void> deleteSession(String sessionId) {
+  Future<void> deleteSession(String sessionId) async {
     final directory = _service.tracker.getSessionDirectory(sessionId: sessionId);
-    return _call(
+    // OpenCode v1 deletes a session without stopping its turn.
+    try {
+      await _abortSession(sessionId: sessionId).timeout(const Duration(seconds: 5));
+    } on Object catch (error, stackTrace) {
+      Log.w("[opencode] could not stop session $sessionId before deleting it", error, stackTrace);
+    }
+    await _call(
       () => _service.repository.api.deleteSession(
         sessionId: sessionId,
         directory: directory,

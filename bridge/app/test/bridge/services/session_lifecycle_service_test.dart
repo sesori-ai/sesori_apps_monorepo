@@ -94,6 +94,7 @@ void main() {
     test("missing root binding is an explicit not-found failure", () async {
       await expectLater(
         service.cleanupAlreadyReserved(
+          hadWork: false,
           sessionId: "missing",
           purpose: SessionCleanupPurpose.deletion,
           deleteWorktree: true,
@@ -323,6 +324,7 @@ void main() {
       );
 
       final result = await service.cleanupAlreadyReserved(
+        hadWork: false,
         sessionId: "s5",
         purpose: SessionCleanupPurpose.deletion,
         deleteWorktree: true,
@@ -780,6 +782,7 @@ Future<CleanupResult> _cleanup({
     baseCommit: null,
   );
   return service.cleanupAlreadyReserved(
+    hadWork: false,
     sessionId: sessionId,
     purpose: purpose,
     deleteWorktree: deleteWorktree,
@@ -809,13 +812,13 @@ class _FakeSessionRepository() implements SessionRepository {
   }) async => recordedBranches.add((worktreePath: worktreePath, branchName: branchName));
 
   @override
-  Future<bool> hasOtherActiveSessionsSharing({
+  Future<Set<String>> getOtherActiveSessionIdsSharing({
     required String sessionId,
     required String projectId,
     required String worktreePath,
   }) async {
     hasSharingCallCount++;
-    return hasSharingResult;
+    return hasSharingResult ? const {"sharer"} : const {};
   }
 
   @override

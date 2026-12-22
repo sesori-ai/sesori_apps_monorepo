@@ -67,8 +67,13 @@ class SessionLifecycleService({
   /// archives anyway.
   required final Duration _stopDeadline,
 }) {
+  /// Whether deleting [sessionId] now would interrupt a turn, a sub-agent or a
+  /// background command.
+  Future<bool> hasWork({required String sessionId}) => _sessionRepository.sessionHasWork(sessionId: sessionId);
+
   /// Runs cleanup inside a session-family operation already reserved by the
-  /// archive or deletion workflow, named by [purpose].
+  /// archive or deletion workflow, named by [purpose]. With [hadWork] it only
+  /// checks and hands the removal back, to run once that work has ended.
   ///
   /// Worktree removal is git-only, so this path deliberately skips the
   /// routability requirement: deleting a session must still work when its
@@ -78,38 +83,114 @@ class SessionLifecycleService({
     required SessionCleanupPurpose purpose,
     required bool deleteWorktree,
     required bool force,
+    required bool hadWork,
   }) async {
     final storedSession = await _sessionRepository.requireStoredSession(
       sessionId: sessionId,
       operation: SessionOperation.cleanupSession,
     );
     final worktreePath = storedSession.worktreePath;
-    if (worktreePath == null) {
-      return CleanupSuccess();
-    }
+    if (!deleteWorktree || worktreePath == null) return CleanupSuccess(hadWork: hadWork, pendingWorktree: null);
+    return await _worktreeService.holdPath(
+      worktreePath: worktreePath,
+      body: () async {
+        if (await _cleanupRejection(storedSession: storedSession, force: force) case final rejection?) {
+          return CleanupRejected(rejection: rejection);
+        }
+        if (!hadWork) {
+          if (purpose == SessionCleanupPurpose.archive) {
+            await _keepWorktreeHead(storedSession: storedSession, worktreePath: worktreePath);
+          }
+          await _removeWorktree(storedSession: storedSession, worktreePath: worktreePath, force: force);
+          return CleanupSuccess(hadWork: false, pendingWorktree: null);
+        }
+        return CleanupSuccess(
+          hadWork: true,
+          pendingWorktree: WorktreeRemoval(
+            session: storedSession,
+            worktreePath: worktreePath,
+            force: force,
+            knownSharers: await _sharers(storedSession: storedSession, worktreePath: worktreePath),
+          ),
+        );
+      },
+    );
+  }
 
-    if (deleteWorktree) {
-      if (await _cleanupRejection(storedSession: storedSession, force: force) case final rejection?) {
-        return CleanupRejected(rejection: rejection);
+  /// Removes the worktree of a session deleted while it worked. Checks again
+  /// first, because the stopped work may have changed the worktree: what the
+  /// user was not warned about is kept.
+  Future<void> removeDeletedWorktree({required WorktreeRemoval removal}) => _worktreeService.holdPath(
+    worktreePath: removal.worktreePath,
+    body: () async {
+      if (await _hasNewSharer(removal: removal)) return;
+      if (await _cleanupRejection(storedSession: removal.session, force: removal.force) case final rejection?) {
+        Log.w(
+          "[delete] kept worktree ${removal.worktreePath} of deleted session ${removal.session.id}: "
+          "it changed while the session was stopped (${rejection.issues.join(", ")})",
+        );
+        return;
       }
-      if (purpose == SessionCleanupPurpose.archive) {
-        await _keepWorktreeHead(storedSession: storedSession, worktreePath: worktreePath);
+      await _removeWorktree(
+        storedSession: removal.session,
+        worktreePath: removal.worktreePath,
+        force: removal.force,
+      );
+    },
+  );
+
+  /// Removes what the deleted session's work wrote back to its worktree folder
+  /// after [removeDeletedWorktree]. The user was never warned about it, so it
+  /// goes only when the deletion was forced.
+  Future<void> removeDeletedWorktreeLeftover({required WorktreeRemoval removal}) => _worktreeService.holdPath(
+    worktreePath: removal.worktreePath,
+    body: () async {
+      if (!_worktreeService.worktreePathExists(worktreePath: removal.worktreePath)) return;
+      if (await _hasNewSharer(removal: removal)) return;
+      if (!removal.force ||
+          !await _worktreeService.removeLeftoverFolder(
+            projectId: removal.session.projectId,
+            worktreePath: removal.worktreePath,
+          )) {
+        Log.w("[delete] kept the folder ${removal.worktreePath} left by deleted session ${removal.session.id}");
       }
-      final removed = await _worktreeService.removeWorktree(
-        pluginId: storedSession.pluginId,
+    },
+  );
+
+  Future<bool> _hasNewSharer({required WorktreeRemoval removal}) async {
+    final sharers = await _sharers(storedSession: removal.session, worktreePath: removal.worktreePath);
+    if (removal.knownSharers.containsAll(sharers)) return false;
+    Log.w(
+      "[delete] kept worktree ${removal.worktreePath} of deleted session ${removal.session.id}: "
+      "another session uses it now",
+    );
+    return true;
+  }
+
+  Future<Set<String>> _sharers({required StoredSession storedSession, required String worktreePath}) =>
+      _sessionRepository.getOtherActiveSessionIdsSharing(
+        sessionId: storedSession.id,
         projectId: storedSession.projectId,
         worktreePath: worktreePath,
-        force: force,
       );
-      if (!removed && _filesystemRepository.classifyPath(path: worktreePath) != FilesystemEntityKind.notFound) {
-        throw SessionCleanupFailedException(
-          sessionId: sessionId,
-          operation: SessionCleanupOperation.removeWorktree,
-        );
-      }
-    }
 
-    return CleanupSuccess();
+  Future<void> _removeWorktree({
+    required StoredSession storedSession,
+    required String worktreePath,
+    required bool force,
+  }) async {
+    final removed = await _worktreeService.removeWorktree(
+      pluginId: storedSession.pluginId,
+      projectId: storedSession.projectId,
+      worktreePath: worktreePath,
+      force: force,
+    );
+    if (!removed && _filesystemRepository.classifyPath(path: worktreePath) != FilesystemEntityKind.notFound) {
+      throw SessionCleanupFailedException(
+        sessionId: storedSession.id,
+        operation: SessionCleanupOperation.removeWorktree,
+      );
+    }
   }
 
   /// Keeps where an archived session's worktree stands before it is removed,
@@ -172,12 +253,8 @@ class SessionLifecycleService({
 
     // Shared-worktree cleanup is forceable so the user can resolve a stalemate
     // when multiple sessions point at the same worktree.
-    final hasSharing = await _sessionRepository.hasOtherActiveSessionsSharing(
-      sessionId: storedSession.id,
-      projectId: storedSession.projectId,
-      worktreePath: worktreePath,
-    );
-    if (hasSharing) {
+    final sharers = await _sharers(storedSession: storedSession, worktreePath: worktreePath);
+    if (sharers.isNotEmpty) {
       return const SessionCleanupRejection(issues: [CleanupIssue.sharedWorktree()]);
     }
 
@@ -396,6 +473,7 @@ class SessionLifecycleService({
       purpose: SessionCleanupPurpose.archive,
       deleteWorktree: deleteWorktree,
       force: force,
+      hadWork: false,
     );
     if (cleanupResult case CleanupRejected(:final rejection)) {
       throw SessionArchiveConflictException(rejection: rejection);

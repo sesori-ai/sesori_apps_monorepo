@@ -1399,6 +1399,7 @@ SessionDeletionService _deletionService({
       filesystemApi: const FilesystemApi(),
       uploadsRoot: p.join(uploadsParent, "page-images"),
     ),
+    workEndDeadline: const Duration(seconds: 45),
     commandOutputRepository: PromptUploadRepository(
       filesystemApi: const FilesystemApi(),
       uploadsRoot: p.join(uploadsParent, "command-output"),

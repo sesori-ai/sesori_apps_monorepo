@@ -168,8 +168,8 @@ void main() {
       await insertSession();
       await dispatcher.deleteSession(
         sessionId: "s1",
-        cleanup: () async => CleanupSuccess(),
-        onDeleted: (_) async {},
+        cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+        onDeleted: ({required deleted, required cleanup}) async {},
       );
       final mutations = <LocalSessionMutation>[];
       final subscription = dispatcher.mutations.listen(mutations.add);
@@ -196,7 +196,7 @@ void main() {
           await cleanupGate.future;
           throw StateError("cleanup failed");
         },
-        onDeleted: (_) async {},
+        onDeleted: ({required deleted, required cleanup}) async {},
       );
       await cleanupStarted.future;
 
@@ -223,7 +223,7 @@ void main() {
       final deletion = gatedDispatcher.deleteSession(
         sessionId: "s1",
         cleanup: () => throw StateError("cleanup failed"),
-        onDeleted: (_) async {},
+        onDeleted: ({required deleted, required cleanup}) async {},
       );
       await gatedRepository.lookupStarted.future;
 
@@ -261,8 +261,8 @@ void main() {
 
       await dispatcher.deleteSession(
         sessionId: "s1",
-        cleanup: () async => CleanupSuccess(),
-        onDeleted: (_) async {},
+        cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+        onDeleted: ({required deleted, required cleanup}) async {},
       );
       await dispatcher.dispose();
       await events;
@@ -271,8 +271,8 @@ void main() {
       expect(
         () => dispatcher.deleteSession(
           sessionId: "after-dispose",
-          cleanup: () async => CleanupSuccess(),
-          onDeleted: (_) async {},
+          cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+          onDeleted: ({required deleted, required cleanup}) async {},
         ),
         throwsStateError,
       );

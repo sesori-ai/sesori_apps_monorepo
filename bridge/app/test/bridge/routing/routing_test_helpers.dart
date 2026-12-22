@@ -217,8 +217,13 @@ class FakeSessionDao() {
   }
 }
 
-DeletedSessionSubtree _deletedSession(String sessionId) =>
-    (session: _deletedSessionInfo(sessionId), sessionIds: [sessionId], projectId: "project-1", worktreePath: null);
+DeletedSessionSubtree _deletedSession(String sessionId) => (
+  session: _deletedSessionInfo(sessionId),
+  sessionIds: [sessionId],
+  projectId: "project-1",
+  worktreePath: null,
+  workEnded: Future.value(),
+);
 
 Session _deletedSessionInfo(String sessionId) => Session(
   approvalOverride: null,
@@ -746,11 +751,11 @@ class FakeSessionRepository({
   }
 
   @override
-  Future<bool> hasOtherActiveSessionsSharing({
+  Future<Set<String>> getOtherActiveSessionIdsSharing({
     required String sessionId,
     required String projectId,
     required String worktreePath,
-  }) async => false;
+  }) async => const {};
 
   @override
   Future<bool> hasOtherSessionsNamingWorktree({

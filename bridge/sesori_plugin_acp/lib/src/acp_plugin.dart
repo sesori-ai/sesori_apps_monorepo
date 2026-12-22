@@ -117,7 +117,7 @@ abstract class AcpPlugin({
   /// when the harness does not take it (its descriptor's
   /// `injectsSesoriTools` is false).
   required final SesoriMcpAccess? _sesoriMcp,
-}) extends BridgeDerivedProjectsPluginApi {
+}) extends BridgeDerivedProjectsPluginApi implements DeletedSessionWorkPluginApi {
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;
@@ -245,6 +245,9 @@ abstract class AcpPlugin({
   /// The deliberate process end under way, if any. The next connection waits
   /// for it, so two processes never hold the same sessions.
   Future<void>? _endingProcess;
+
+  /// The retirements under way, by deleted session.
+  final Map<String, Future<void>> _retiringSessions = {};
 
   /// Session creations in flight, which no session's own state shows yet.
   int _pendingCreations = 0;
@@ -3144,20 +3147,27 @@ abstract class AcpPlugin({
     await cancelling;
     // A sub-agent is loaded under its root, so only its running work counts.
     if (client == null || !(resident || hadActiveChildren)) return;
+    final retiring = _retireDeletedSession(
+      client: client,
+      sessionId: sessionId,
+      settlement: settlement,
+      resident: resident,
+      hadActiveChildren: hadActiveChildren,
+    );
+    _retiringSessions[sessionId] = retiring;
     unawaited(
-      _retireDeletedSession(
-        client: client,
-        sessionId: sessionId,
-        settlement: settlement,
-        resident: resident,
-        hadActiveChildren: hadActiveChildren,
-      ),
+      retiring.whenComplete(() {
+        _retiringSessions.remove(sessionId);
+      }),
     );
   }
 
+  @override
+  Future<void> deletedSessionWorkEnded({required String sessionId}) async => await _retiringSessions[sessionId];
+
   /// Closes a deleted session on the agent. When the agent can't show that the
   /// session's work stopped, its process ends once no other session is loaded
-  /// in it. Never throws.
+  /// in it. Completes once that work has ended. Never throws.
   Future<void> _retireDeletedSession({
     required AcpStdioClient client,
     required String sessionId,
@@ -3170,8 +3180,8 @@ abstract class AcpPlugin({
         ? await _closeDeletedSession(client: client, sessionId: sessionId)
         : _DeletedSessionClose.notConfirmed;
     if (closed == _DeletedSessionClose.closed) await _waitForSettlement(settlement: settlement);
-    // The process ended meanwhile, so there is nothing left to end.
-    if (!identical(_client, client)) return;
+    // The process is ending or gone already, so there is nothing left to end.
+    if (!identical(_client, client)) return await _waitForProcessEnd(client: client);
     final mayStillWork = switch (closed) {
       _DeletedSessionClose.unknownSession => false,
       _DeletedSessionClose.unanswered => true,
@@ -3187,6 +3197,15 @@ abstract class AcpPlugin({
     }
     // This may also have been the last session that kept the process.
     _syncWorkState();
+    if (mayStillWork) await _waitForProcessEnd(client: client);
+  }
+
+  Future<void> _waitForProcessEnd({required AcpStdioClient client}) async {
+    try {
+      await client.processExit;
+    } on Object catch (error, stackTrace) {
+      Log.w("[$id] could not observe the agent process end", error, stackTrace);
+    }
   }
 
   Future<void> _waitForSettlement({required Future<void>? settlement}) async =>

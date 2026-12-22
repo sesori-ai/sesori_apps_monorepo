@@ -51,6 +51,23 @@ class SessionForkService({
     required ForkPoint point,
     required bool recreateFromBase,
   }) async {
+    final worktreePath = (await _sessionRepository.requireStoredSession(
+      sessionId: sessionId,
+      operation: SessionOperation.forkSession,
+    )).worktreePath;
+    Future<Session> create() =>
+        _createForkInDirectory(sessionId: sessionId, point: point, recreateFromBase: recreateFromBase);
+    if (worktreePath == null) return await create();
+    // Until the fork is stored, a deletion can't see that it shares the
+    // worktree, so it must not remove it meanwhile.
+    return await _worktrees.holdPath(worktreePath: worktreePath, body: create);
+  }
+
+  Future<Session> _createForkInDirectory({
+    required String sessionId,
+    required ForkPoint point,
+    required bool recreateFromBase,
+  }) async {
     final origin = await _views.get(sessionId: sessionId);
     final boundary = await _chatHistory.forkBoundary(
       sessionId: sessionId,

@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:sesori_bridge/src/services/worktree_service.dart";
 
 class DeletionWorktreeServiceFake({final List<String>? operationLog}) implements WorktreeService {
@@ -18,6 +20,19 @@ class DeletionWorktreeServiceFake({final List<String>? operationLog}) implements
   Object? keepError;
   final keptHeads = <String>[];
   final releasedHeads = <String>[];
+  final leftoverRemovals = <String>[];
+
+  @override
+  Future<T> holdPath<T>({required String worktreePath, required Future<T> Function() body}) => body();
+
+  @override
+  bool worktreePathExists({required String worktreePath}) => Directory(worktreePath).existsSync();
+
+  @override
+  Future<bool> removeLeftoverFolder({required String projectId, required String worktreePath}) async {
+    leftoverRemovals.add(worktreePath);
+    return true;
+  }
 
   @override
   Future<WorktreeSafetyResult> checkWorktreeSafety({required String worktreePath, required String? baseCommit}) async {

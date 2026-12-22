@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BackgroundCommandStopPluginApi,
         BridgeDerivedProjectsPluginApi,
         BridgePluginApi,
+        DeletedSessionWorkPluginApi,
         Log,
         McpManagementPluginApi,
         NativeProjectsPluginApi,
@@ -132,12 +133,14 @@ typedef ScheduledRunSessionLink = ({String taskId, SessionApprovalMode approvalO
 
 /// The deleted root as clients see it, plus every session id removed with it.
 /// [projectId] and [worktreePath] are the deleted root's stored keys, for
-/// cleanup that must wait until its row is gone.
+/// cleanup that must wait until its row is gone. [workEnded] completes, without
+/// a time limit, once the harness can no longer work for the deleted session.
 typedef DeletedSessionSubtree = ({
   Session session,
   List<String> sessionIds,
   String projectId,
   String? worktreePath,
+  Future<void> workEnded,
 });
 
 /// One page of root sessions. `runningIds` holds every session that runs now,
@@ -1606,6 +1609,7 @@ class SessionRepository({
     // row they can never remove. The tombstone below keeps a surviving backend
     // session from being re-imported.
     var backendDeleteAttempted = false;
+    var workEnded = Future<void>.value();
     try {
       await _useBoundSessionPlugin(
         binding: binding,
@@ -1616,6 +1620,9 @@ class SessionRepository({
             await plugin.deleteSession(binding.backendSessionId);
           } on PluginOperationException catch (error) {
             if (!error.isNotFound) rethrow;
+          }
+          if (plugin case final DeletedSessionWorkPluginApi api) {
+            workEnded = api.deletedSessionWorkEnded(sessionId: binding.backendSessionId);
           }
         },
       );
@@ -1642,6 +1649,7 @@ class SessionRepository({
       sessionIds: sessionIds,
       projectId: binding.projectId,
       worktreePath: binding.worktreePath,
+      workEnded: workEnded,
     );
   }
 
@@ -2360,7 +2368,8 @@ class SessionRepository({
     return selected;
   }
 
-  Future<bool> hasOtherActiveSessionsSharing({
+  /// The live sessions other than [sessionId] that use [worktreePath].
+  Future<Set<String>> getOtherActiveSessionIdsSharing({
     required String sessionId,
     required String projectId,
     required String worktreePath,
@@ -2370,7 +2379,7 @@ class SessionRepository({
       projectId: projectId,
       worktreePath: worktreePath,
     );
-    return sessions.isNotEmpty;
+    return {for (final session in sessions) session.sessionId};
   }
 
   /// Whether a session other than [sessionId], archived or not, still names

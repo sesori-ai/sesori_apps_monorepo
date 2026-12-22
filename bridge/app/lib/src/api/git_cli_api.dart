@@ -465,6 +465,9 @@ class GitCliApi({
       arguments: ["worktree", "remove", if (force) "--force", "--", worktreePath],
     );
     final removed = result.exitCode == 0;
+    if (!removed) {
+      Log.w("[GitCli] could not remove worktree $worktreePath: ${result.stderr.toString().trim()}");
+    }
 
     // Git worktree remove may leave the directory behind if it contains
     // untracked files or build artifacts. Only clean up when the git command
