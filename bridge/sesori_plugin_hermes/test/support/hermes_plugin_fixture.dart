@@ -81,7 +81,7 @@ HermesPlugin buildHermesPlugin({
           commandExecutor: gateway,
           environment: const {},
         ),
-        gatewayApi: HermesGatewayApi(),
+        gatewayApi: HermesGatewayApi(pingInterval: const Duration(seconds: 60)),
         pluginId: "hermes",
       ),
       startedSessions: HermesStartedSessionRepository(store: startedSessions ?? MemoryHostJsonStore()),

@@ -8,6 +8,7 @@ import "package:test/test.dart";
 import "support/fake_hermes_gateway.dart";
 
 void main() {
+  const pingInterval = Duration(milliseconds: 200);
   late FakeHermesGateway gateway;
   late HermesGatewayRepository repository;
 
@@ -21,7 +22,7 @@ void main() {
         commandExecutor: gateway,
         environment: const {},
       ),
-      gatewayApi: HermesGatewayApi(),
+      gatewayApi: HermesGatewayApi(pingInterval: pingInterval),
       pluginId: "hermes",
     );
   });
@@ -45,6 +46,40 @@ void main() {
     }
     fail("the stop succeeded");
   }
+
+  Future<void> resumed(int times) async {
+    for (var i = 0; i < 1000 && gateway.sent("session.resume").length < times; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(gateway.sent("session.resume"), hasLength(times));
+  }
+
+  test("a turn is followed on after its open connection goes silent or gets no more events", () async {
+    addMine();
+    gateway.silentResumes = 1;
+    var ended = false;
+    final following = repository.turnEnded(sessionId: "mine").whenComplete(() => ended = true);
+    await resumed(2);
+    gateway.endEvents();
+    await resumed(3);
+    expect(ended, isFalse);
+
+    gateway.endTurn("mine");
+    await following.timeout(const Duration(seconds: 5));
+  });
+
+  test("a long turn on a gateway that answers pings stays on one connection", () async {
+    addMine();
+    var ended = false;
+    final following = repository.turnEnded(sessionId: "mine").whenComplete(() => ended = true);
+    await Future<void>.delayed(pingInterval * 8);
+    expect(ended, isFalse);
+    expect(gateway.sent("session.resume"), hasLength(1));
+
+    gateway.endTurn("mine");
+    await following.timeout(const Duration(seconds: 5));
+    expect(gateway.attaches, 1);
+  });
 
   test("stops the named turn, waits until it ended and touches no other session", () async {
     addMine().stopsUntilIdle = 2;

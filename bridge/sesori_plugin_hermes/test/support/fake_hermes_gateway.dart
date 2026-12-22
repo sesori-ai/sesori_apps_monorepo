@@ -40,15 +40,23 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
 
   void _publishInfo(String id) {
     final session = sessions[id];
+    _publish(
+      type: "session.info",
+      payload: {"running": session?.state == "running", "execution_generation": session?.generation},
+    );
+  }
+
+  /// Ends the events of every open connection, which stays open, as Hermes does
+  /// for a client that fell behind.
+  void endEvents() => _publish(type: "session.replay_gap", payload: const {"latest_seq": 9});
+
+  void _publish({required String type, required Map<String, Object?> payload}) {
     for (final socket in _sockets) {
       socket.add(
         jsonEncode({
           "jsonrpc": "2.0",
           "method": "event",
-          "params": {
-            "type": "session.info",
-            "payload": {"running": session?.state == "running", "execution_generation": session?.generation},
-          },
+          "params": {"type": type, "payload": payload},
         }),
       );
     }
@@ -70,6 +78,10 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
   /// Sent instead of the answer to `session.resume`.
   String? resumeFrame;
   int attaches = 0;
+
+  /// How many connections stay open but read nothing more, pings included,
+  /// once their `session.resume` was answered.
+  int silentResumes = 0;
 
   /// What no log or error may contain.
   List<String> get secrets => [ticket, "127.0.0.1", "${_server.port}", "/api/ws", "PRIVATE"];
@@ -125,6 +137,10 @@ class FakeHermesGateway._({required final HttpServer _server}) implements Comman
         continue;
       }
       socket.add(jsonEncode({"jsonrpc": "2.0", "id": message["id"], ..._answer(message: message)}));
+      if (message["method"] == "session.resume" && silentResumes > 0) {
+        silentResumes--;
+        await Completer<void>().future;
+      }
       if (message["method"] == "session.interrupt") {
         final params = message["params"] as Map<String, dynamic>;
         if (params["session_id"] case final String id when sessions[id]?.state == "idle") _publishInfo(id);

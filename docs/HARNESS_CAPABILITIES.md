@@ -1003,8 +1003,10 @@ happens to a turn Sesori started:
   session is busy, a message sent to it waits and goes out once after the turn, and
   the history is read again at its end, so the answer appears in an open chat too (verified live on `1.0.8` through the
   full bridge and the phone app). Stop does not reach such a turn yet: it only drops the waiting messages.
-  Sesori does not show such a turn's output while it runs. If the gateway stops answering for about a minute while the
-  turn runs, Sesori takes the turn for over. A Hermes without `gateway attach` shows the session as interrupted, as before.
+  Sesori does not show such a turn's output while it runs. Sesori pings that connection every 60 seconds, so a
+  gateway that froze is noticed within two minutes and dialled again. A working gateway answered within 1.1 s, and within
+  9.1 s with 11 busy sessions on a loaded computer. If the gateway stops answering for a few minutes while the turn runs,
+  Sesori takes the turn for over. A Hermes without `gateway attach` shows the session as interrupted, as before.
 - A permission request such a turn has open, or opens later, is refused after Hermes's own timeout, 300 seconds by
   default, and the command does not run. Sesori shows the session as busy and does not show the request. A Hermes set to approve commands automatically runs them without asking.
 

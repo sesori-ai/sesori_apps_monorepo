@@ -24,7 +24,11 @@ class const HermesGatewayRefusal({
 
 /// The Hermes gateway: one process per profile that runs the turns of every
 /// Hermes client on this computer, the user's own included.
-class HermesGatewayApi() {
+class HermesGatewayApi({
+  /// How often an open connection is pinged. It closes when a ping stays
+  /// unanswered for as long, as on a gateway that froze.
+  required final Duration _pingInterval,
+}) {
   static const String _protocol = "hermes-gateway-v1";
   static const Duration _connectTimeout = Duration(seconds: 5);
 
@@ -38,6 +42,7 @@ class HermesGatewayApi() {
         protocols: protocols,
         customClient: httpClient,
       ).timeout(_connectTimeout);
+      socket.pingInterval = _pingInterval;
       final connection = HermesGatewayConnection(socket: socket);
       if (socket.protocol == _protocol) return connection;
       await connection.close();
@@ -61,6 +66,7 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
 
   /// The latest turn an event showed as over.
   int? _endedGeneration;
+  bool _eventsEnded = false;
 
   Future<HermesActiveSessionsDto> listActiveSessions() => _request(
     method: "session.active_list",
@@ -98,13 +104,13 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
   );
 
   /// Completes with true once turn [executionGeneration] of the resumed session
-  /// is over, and with false when the connection closes first.
+  /// is over, and with false when the connection closes or its events end first.
   Future<bool> turnEnded({required int executionGeneration}) async {
     try {
       while (true) {
         // The event may have come ahead of the answer to `session.resume`.
         if (_endedGeneration case final ended? when ended >= executionGeneration) return true;
-        if (await _nextFrame() == null) return false;
+        if (_eventsEnded || await _nextFrame() == null) return false;
       }
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(
@@ -122,6 +128,7 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
       final text = _frames.current;
       if (text is! String) continue;
       final frame = HermesGatewayFrameDto.fromJson(jsonDecodeMap(text));
+      if (frame.params?.type == HermesGatewayEventType.sessionReplayGap) _eventsEnded = true;
       if (frame.params case HermesGatewayEventDto(
         type: HermesGatewayEventType.sessionInfo,
         :final Map<String, dynamic> payload,

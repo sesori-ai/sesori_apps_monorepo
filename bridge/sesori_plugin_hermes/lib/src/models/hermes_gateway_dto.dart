@@ -39,6 +39,11 @@ enum HermesActiveSessionStatus() {
 enum HermesGatewayEventType() {
   @JsonValue("session.info")
   sessionInfo,
+
+  /// The connection fell behind and gets no more events of its session, though
+  /// it stays open.
+  @JsonValue("session.replay_gap")
+  sessionReplayGap,
   unrecognized,
 }
 

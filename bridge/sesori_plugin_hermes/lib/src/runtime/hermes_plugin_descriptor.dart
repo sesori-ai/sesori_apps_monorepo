@@ -47,6 +47,10 @@ class const HermesPluginDescriptor({
 }) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 10);
+
+  /// A busy gateway answers pings late: up to 9.1 s, measured on Hermes 1.0.8
+  /// with 11 busy sessions on a loaded computer.
+  static const Duration _gatewayPingInterval = Duration(seconds: 60);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
 
   /// Oldest Hermes Agent release with the ACP behavior this plugin requires.
@@ -577,7 +581,7 @@ class const HermesPluginDescriptor({
       gatewayTurnService: HermesGatewayTurnService(
         gateway: HermesGatewayRepository(
           acpApi: acpApi,
-          gatewayApi: HermesGatewayApi(),
+          gatewayApi: HermesGatewayApi(pingInterval: _gatewayPingInterval),
           pluginId: HermesPluginIdentity.id,
         ),
         startedSessions: HermesStartedSessionRepository(

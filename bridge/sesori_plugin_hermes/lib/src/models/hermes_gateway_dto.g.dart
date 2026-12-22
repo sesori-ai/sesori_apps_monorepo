@@ -77,6 +77,7 @@ Map<String, dynamic> _$HermesGatewayEventDtoToJson(
 
 const _$HermesGatewayEventTypeEnumMap = {
   HermesGatewayEventType.sessionInfo: 'session.info',
+  HermesGatewayEventType.sessionReplayGap: 'session.replay_gap',
   HermesGatewayEventType.unrecognized: 'unrecognized',
 };
 
