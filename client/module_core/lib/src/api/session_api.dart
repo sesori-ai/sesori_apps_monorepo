@@ -251,6 +251,15 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Sends a prompt the bridge lists as not sent again.
+  Future<ApiResponse<void>> retryQueuedPrompt({required String sessionId, required String promptId}) {
+    return _client.post(
+      "/session/prompt/retry",
+      fromJson: SuccessEmptyResponse.fromJson,
+      body: RetryQueuedPromptRequest(sessionId: sessionId, promptId: promptId),
+    );
+  }
+
   /// The text part leads and is only omitted for attachment-only prompts, so
   /// text-only payloads stay byte-identical to what older clients sent.
   static List<PromptPart> _buildParts({

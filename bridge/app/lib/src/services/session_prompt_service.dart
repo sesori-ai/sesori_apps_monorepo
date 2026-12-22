@@ -135,8 +135,45 @@ class SessionPromptService({
     }
   }
 
-  Future<void> _resendWaitingPrompt({required WaitingPrompt prompt}) async {
+  /// Sends a prompt listed as not sent because the user asks for it. Returns
+  /// whether it is sent now or was already, as for a repeat of a lost answer.
+  Future<bool> retryQueuedPrompt({required String sessionId, required String promptId}) => _dispatcher.dispatch(
+    sessionId: sessionId,
+    operation: SessionOperation.sendPrompt,
+    body: () async {
+      await _archivedSessionValidator.requireNotArchived(sessionId: sessionId);
+      final prompt = await _waitingPrompts.takeNotSent(sessionId: sessionId, promptId: promptId);
+      if (prompt == null) {
+        return await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId);
+      }
+      await _sendKeptPrompt(prompt: prompt);
+      return true;
+    },
+  );
+
+  Future<void> _sendKeptPrompt({required WaitingPrompt prompt}) {
     final WaitingPrompt(:sessionId, :promptId, :request) = prompt;
+    return _sendPrompt(
+      sessionId: sessionId,
+      promptId: promptId,
+      parts: request.parts,
+      variant: request.variant,
+      fastMode: request.fastMode,
+      agent: request.agent,
+      model: request.model,
+      send: _promptOrCommand(
+        command: request.command,
+        commandSource: request.commandSource,
+        mark: null,
+        runContext: null,
+      ),
+      byUser: true,
+      isResend: true,
+    );
+  }
+
+  Future<void> _resendWaitingPrompt({required WaitingPrompt prompt}) async {
+    final WaitingPrompt(:sessionId, :promptId) = prompt;
     try {
       await _dispatcher.dispatch(
         sessionId: sessionId,
@@ -144,23 +181,7 @@ class SessionPromptService({
         body: () async {
           if (!await _waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
           Log.i("Sending prompt $promptId of session $sessionId again: a bridge stop dropped it unsent");
-          await _sendPrompt(
-            sessionId: sessionId,
-            promptId: promptId,
-            parts: request.parts,
-            variant: request.variant,
-            fastMode: request.fastMode,
-            agent: request.agent,
-            model: request.model,
-            send: _promptOrCommand(
-              command: request.command,
-              commandSource: request.commandSource,
-              mark: null,
-              runContext: null,
-            ),
-            byUser: true,
-            isResend: true,
-          );
+          await _sendKeptPrompt(prompt: prompt);
         },
       );
     } on Object catch (error, stackTrace) {

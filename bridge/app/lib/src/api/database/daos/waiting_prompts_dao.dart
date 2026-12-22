@@ -15,6 +15,10 @@ class WaitingPromptsDao({required AppDatabase database})
   Future<List<WaitingPromptDto>> getAll() =>
       (select(waitingPromptsTable)..orderBy([(table) => OrderingTerm(expression: table.rowId)])).get();
 
+  Future<WaitingPromptDto?> getRow({required String sessionId, required String promptId}) => (select(
+    waitingPromptsTable,
+  )..where((table) => table.sessionId.equals(sessionId) & table.promptId.equals(promptId))).getSingleOrNull();
+
   Future<void> insertRow({required WaitingPromptDto row}) => into(waitingPromptsTable).insert(row);
 
   Future<void> setState({

@@ -121,6 +121,21 @@ class WaitingPromptService({
     return true;
   }
 
+  /// The prompt the user asks to send again, or null when it is not one that
+  /// could not be sent. As in [takeUnsent], it is uncertain from here on.
+  Future<WaitingPrompt?> takeNotSent({required String sessionId, required String promptId}) async {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt?.listedAs != QueuedPromptDispatchState.notSent) return null;
+    if (_shuttingDown) throw StateError("Not sending prompt $promptId again while the bridge stops");
+    return await _writes.use(
+      operation: () async {
+        const state = WaitingPromptState.handedOver;
+        await _repository.setState(sessionId: sessionId, promptId: promptId, state: state);
+        return await _repository.get(sessionId: sessionId, promptId: promptId);
+      },
+    );
+  }
+
   /// Its harness refused the prompt: a first send stays with the client, one
   /// sent again stays here.
   void refused({required String sessionId, required String promptId}) {

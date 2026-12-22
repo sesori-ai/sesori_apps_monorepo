@@ -86,3 +86,16 @@ Map<String, dynamic> _$CancelQueuedPromptRequestToJson(
   'sessionId': instance.sessionId,
   'promptId': instance.promptId,
 };
+
+_RetryQueuedPromptRequest _$RetryQueuedPromptRequestFromJson(Map json) =>
+    _RetryQueuedPromptRequest(
+      sessionId: json['sessionId'] as String,
+      promptId: json['promptId'] as String,
+    );
+
+Map<String, dynamic> _$RetryQueuedPromptRequestToJson(
+  _RetryQueuedPromptRequest instance,
+) => <String, dynamic>{
+  'sessionId': instance.sessionId,
+  'promptId': instance.promptId,
+};

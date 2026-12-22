@@ -17,6 +17,9 @@ class _InMemoryWaitingPromptRepository() implements WaitingPromptRepository {
   final Map<(String, String), WaitingPrompt> _prompts = {};
 
   @override
+  Future<WaitingPrompt?> get({required String sessionId, required String promptId}) async => null;
+
+  @override
   Future<List<WaitingPrompt>> getAll() async => _prompts.values.toList();
 
   @override

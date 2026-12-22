@@ -41,6 +41,9 @@ sealed class const QueuedMessageBubblePresentation() {
     required VoidCallback? onRemove,
   }) = FailedMessageBubblePresentation;
 
+  /// The user removed it and the bridge has not answered yet.
+  const factory removing() = RemovingMessageBubblePresentation;
+
   /// A message that has arrived: [message] takes the bubble's place, under the
   /// line it had while it waited, if any, on its way out, and fades its outline.
   const factory delivered({required Widget Function({required Duration? outlineFade}) message}) =
@@ -69,6 +72,8 @@ final class const FailedMessageBubblePresentation({
   required final VoidCallback? onRetry,
   required final VoidCallback? onRemove,
 }) extends QueuedMessageBubblePresentation;
+
+final class const RemovingMessageBubblePresentation() extends QueuedMessageBubblePresentation;
 
 final class const DeliveredMessageBubblePresentation({
   required final Widget Function({required Duration? outlineFade}) message,
@@ -121,6 +126,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
     ReadOnlyPendingMessageBubblePresentation() => true,
     UnavailableCommandBubblePresentation() ||
     FailedMessageBubblePresentation() ||
+    RemovingMessageBubblePresentation() ||
     DeliveredMessageBubblePresentation() => false,
   };
 
@@ -130,6 +136,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
     ReadOnlyPendingMessageBubblePresentation(:final sentAt) => sentAt,
     UnavailableCommandBubblePresentation() ||
     FailedMessageBubblePresentation() ||
+    RemovingMessageBubblePresentation() ||
     DeliveredMessageBubblePresentation() => null,
   };
 
@@ -323,6 +330,12 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
           ),
           if (reason != null) _FailureReason(reason: reason, textAlign: leading ? TextAlign.start : TextAlign.end),
         ],
+      ),
+      RemovingMessageBubblePresentation() => _status(
+        prego: prego,
+        icon: Icon(TablerRegular.x, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+        label: loc.sessionDetailRemovingMessage,
+        color: prego.colors.textTertiary,
       ),
       DeliveredMessageBubblePresentation() => null,
     };

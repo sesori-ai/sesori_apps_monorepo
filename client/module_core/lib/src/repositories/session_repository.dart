@@ -541,4 +541,8 @@ class SessionRepository({
   Future<ApiResponse<void>> cancelQueuedPrompt({required String sessionId, required String promptId}) {
     return _api.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
   }
+
+  Future<ApiResponse<void>> retryQueuedPrompt({required String sessionId, required String promptId}) {
+    return _api.retryQueuedPrompt(sessionId: sessionId, promptId: promptId);
+  }
 }

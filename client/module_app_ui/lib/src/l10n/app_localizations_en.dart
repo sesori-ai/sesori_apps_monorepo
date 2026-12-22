@@ -2581,6 +2581,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cancellation was not confirmed. The message may already have been sent.';
 
   @override
+  String get sessionDetailQueueRemovalFailed => 'Couldn’t remove the message. Try again.';
+
+  @override
+  String get sessionDetailRemovingMessage => 'Removing…';
+
+  @override
   String get sessionDetailSendingMessage => 'Sending';
 
   @override

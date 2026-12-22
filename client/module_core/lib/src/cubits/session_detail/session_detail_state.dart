@@ -149,6 +149,8 @@ sealed class SessionDetailState with _$SessionDetailState {
     // from [queuedMessages], which only stages sends the bridge has not
     // accepted yet.
     @Default([]) List<QueuedSessionPrompt> bridgeQueuedPrompts,
+    // Those of them the user is removing, until the bridge answers.
+    @Default({}) Set<String> removingBridgePromptIds,
     // Memory-only, bounded previews retained from this surface's submissions.
     required Map<String, List<ComposerAttachment>> bridgePromptAttachments,
     // Accepted sends whose bridge-side representation has not arrived yet.

@@ -85,3 +85,15 @@ sealed class CancelQueuedPromptRequest with _$CancelQueuedPromptRequest {
 
   factory fromJson(Map<String, dynamic> json) => _$CancelQueuedPromptRequestFromJson(json);
 }
+
+/// Request body for `POST /session/prompt/retry`, which sends a prompt listed
+/// as [QueuedPromptDispatchState.notSent] again.
+@Freezed(fromJson: true, toJson: true)
+sealed class RetryQueuedPromptRequest with _$RetryQueuedPromptRequest {
+  const factory({
+    required String sessionId,
+    required String promptId,
+  }) = _RetryQueuedPromptRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$RetryQueuedPromptRequestFromJson(json);
+}

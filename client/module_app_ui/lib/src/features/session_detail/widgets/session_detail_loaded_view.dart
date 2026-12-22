@@ -395,12 +395,18 @@ class SessionDetailLoadedView extends StatelessWidget {
           : context.read<SessionDetailCubit>().retryLaunchFollowUp,
       onRemoveLaunchFollowUp: readOnly ? null : context.read<SessionDetailCubit>().removeLaunchFollowUp,
       bridgeQueuedPrompts: state.bridgeQueuedPrompts,
+      removingBridgePromptIds: state.removingBridgePromptIds,
       bridgePromptAttachments: state.bridgePromptAttachments,
       awaitingBridgeSubmissions: state.awaitingBridgeSubmissions,
       onCancelBridgeQueuedPrompt: readOnly || !state.interaction.canInteract
           ? null
           : (promptId) => unawaited(
               context.read<SessionDetailCubit>().cancelBridgeQueuedPrompt(promptId: promptId),
+            ),
+      onRetryBridgeQueuedPrompt: readOnly || !state.interaction.canInteract
+          ? null
+          : (promptId) => unawaited(
+              context.read<SessionDetailCubit>().retryBridgeQueuedPrompt(promptId: promptId),
             ),
       isLoadingOlderMessages: state.isLoadingOlderMessages,
       isRefreshing: state.isRefreshing,
