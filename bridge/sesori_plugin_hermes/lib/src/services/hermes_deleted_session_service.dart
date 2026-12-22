@@ -1,0 +1,51 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+
+import "../api/hermes_started_session_storage.dart";
+import "../repositories/hermes_gateway_repository.dart";
+
+/// Ends the turn a deleted session may still run on the shared gateway, which
+/// outlives Sesori's own Hermes process. Only for sessions Sesori started: any
+/// other one may be running the user's own work.
+class HermesDeletedSessionService({
+  required final HermesGatewayRepository _gateway,
+  required final HermesStartedSessionStorage _startedSessions,
+
+  /// False when this Hermes has no `hermes gateway attach`.
+  required final bool _canAttach,
+}) {
+  /// Never throws: the session exists either way, and without its record it
+  /// only gets no targeted stop later.
+  Future<void> recordStarted({required String sessionId}) async {
+    try {
+      await _startedSessions.add(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      Log.w("[hermes] could not record $sessionId as started by Sesori", error, stackTrace);
+    }
+  }
+
+  /// Whether [sessionId] is shown to run no turn any more. Never throws.
+  Future<bool> stopTurn({required String sessionId}) async {
+    if (!_canAttach) return false;
+    try {
+      if (!await _startedSessions.contains(sessionId: sessionId)) {
+        Log.i("[hermes] no record that Sesori started deleted session $sessionId; its gateway turn is left alone");
+        return false;
+      }
+      final stop = await _gateway.stopTurn(sessionId: sessionId);
+      Log.i("[hermes] deleted session $sessionId runs no gateway turn (${stop.name})");
+      return true;
+    } on Object catch (error, stackTrace) {
+      Log.e("[hermes] could not stop deleted session $sessionId on the gateway", error, stackTrace);
+      return false;
+    }
+  }
+
+  /// Never throws.
+  Future<void> forget({required String sessionId}) async {
+    try {
+      await _startedSessions.remove(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      Log.w("[hermes] could not drop the record of deleted session $sessionId", error, stackTrace);
+    }
+  }
+}
