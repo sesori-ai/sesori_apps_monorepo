@@ -30,13 +30,7 @@ class _KeptPrompt({
   bool stoppedByClient = false;
 
   /// Whether it waits here until the user sends it again or removes it.
-  bool get waitsForUser => switch (listedAs) {
-    QueuedPromptDispatchState.notSent || QueuedPromptDispatchState.maybeSent => true,
-    QueuedPromptDispatchState.unknown ||
-    QueuedPromptDispatchState.queued ||
-    QueuedPromptDispatchState.dispatched ||
-    null => false,
-  };
+  bool get waitsForUser => listedAs?.waitsForUser ?? false;
 }
 
 class _PromptHold({

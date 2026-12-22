@@ -4354,6 +4354,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t send'**
   String get sessionDetailSendFailed;
 
+  /// Status under a message Sesori can't tell was sent or not, as the bridge ended meanwhile; Retry and Remove buttons follow it.
+  ///
+  /// In en, this message translates to:
+  /// **'May not have been sent'**
+  String get sessionDetailMayNotHaveBeenSent;
+
   /// Reason under a message sent while a new session was starting, refused because an agent, model or command it uses is no longer available; only Remove follows it.
   ///
   /// In en, this message translates to:

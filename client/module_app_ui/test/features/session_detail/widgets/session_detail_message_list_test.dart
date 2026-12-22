@@ -1506,33 +1506,38 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets("the bridge could not send offers Retry and Remove", (tester) async {
-      final harness = await pumpChat(tester);
-      harness.updateBridgeQueue(
-        prompts: [listed(state: QueuedPromptDispatchState.notSent)],
-        attachments: const {},
-      );
-      await tester.pumpAndSettle();
-      expect(queuedLine, findsNothing);
-      expect(find.text("Cancel"), findsNothing);
-      expect(find.text("Couldn’t send"), findsOneWidget);
+    for (final (state, label) in [
+      (QueuedPromptDispatchState.notSent, "Couldn’t send"),
+      (QueuedPromptDispatchState.maybeSent, "May not have been sent"),
+    ]) {
+      testWidgets("the bridge lists as ${state.name} says so, with Retry and Remove", (tester) async {
+        final harness = await pumpChat(tester);
+        harness.updateBridgeQueue(
+          prompts: [listed(state: state)],
+          attachments: const {},
+        );
+        await tester.pumpAndSettle();
+        expect(queuedLine, findsNothing);
+        expect(find.text("Cancel"), findsNothing);
+        expect(find.text(label), findsOneWidget);
 
-      await tester.tap(find.text("Retry"));
-      expect(harness.retriedBridgePromptIds, ["prm_sent"]);
-      await tester.tap(find.text("Remove"));
-      expect(harness.cancelledBridgePromptIds, ["prm_sent"]);
+        await tester.tap(find.text("Retry"));
+        expect(harness.retriedBridgePromptIds, ["prm_sent"]);
+        await tester.tap(find.text("Remove"));
+        expect(harness.cancelledBridgePromptIds, ["prm_sent"]);
 
-      harness.removingBridgePromptIds = {"prm_sent"};
-      harness.updateBridgeQueue(
-        prompts: [listed(state: QueuedPromptDispatchState.notSent)],
-        attachments: const {},
-      );
-      await tester.pumpAndSettle();
-      expect(find.text("Removing…"), findsOneWidget);
-      expect(find.text("Couldn’t send"), findsNothing);
-      expect(find.text("Retry"), findsNothing);
-      expect(find.text("Remove"), findsNothing);
-    });
+        harness.removingBridgePromptIds = {"prm_sent"};
+        harness.updateBridgeQueue(
+          prompts: [listed(state: state)],
+          attachments: const {},
+        );
+        await tester.pumpAndSettle();
+        expect(find.text("Removing…"), findsOneWidget);
+        expect(find.text(label), findsNothing);
+        expect(find.text("Retry"), findsNothing);
+        expect(find.text("Remove"), findsNothing);
+      });
+    }
 
     testWidgets("one queued behind another here waits too, and goes on to Sending with no gap", (tester) async {
       final harness = await pumpChat(tester);
@@ -3355,7 +3360,12 @@ void main() {
                 isCommand: false,
                 attachmentCount: 0,
                 localAttachments: const [],
-                presentation: QueuedMessageBubblePresentation.failed(reason: reason, onRetry: () {}, onRemove: null),
+                presentation: QueuedMessageBubblePresentation.failed(
+                  mayHaveBeenSent: false,
+                  reason: reason,
+                  onRetry: () {},
+                  onRemove: null,
+                ),
                 shape: const PromptTurnShape.bubble(),
               ),
             ),
@@ -3415,6 +3425,7 @@ void main() {
       await pumpNarrowBubble(
         tester,
         presentation: QueuedMessageBubblePresentation.failed(
+          mayHaveBeenSent: false,
           reason: null,
           onRetry: () => retries++,
           onRemove: () => removals++,

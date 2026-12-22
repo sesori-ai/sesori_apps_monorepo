@@ -2598,6 +2598,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailSendFailed => 'Couldn’t send';
 
   @override
+  String get sessionDetailMayNotHaveBeenSent => 'May not have been sent';
+
+  @override
   String get sessionDetailSendFailedOptionsChanged =>
       'An option this message uses is no longer available. Remove it and send it again.';
 

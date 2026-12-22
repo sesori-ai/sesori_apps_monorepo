@@ -1769,7 +1769,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   // The launch's first message keeps the room its bubble had.
                   reservesLine: entryId == _launchSlotRowId,
                 ),
-                QueuedPromptDispatchState.notSent => QueuedMessageBubblePresentation.failed(
+                QueuedPromptDispatchState.notSent ||
+                QueuedPromptDispatchState.maybeSent => QueuedMessageBubblePresentation.failed(
+                  mayHaveBeenSent: prompt.dispatchState == QueuedPromptDispatchState.maybeSent,
                   reason: null,
                   onRetry: onRetry == null ? null : () => onRetry(prompt.id),
                   onRemove: onCancel == null ? null : () => onCancel(prompt.id),
@@ -1836,6 +1838,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 reservesLine: false,
               ),
               _TransientStage.failed => QueuedMessageBubblePresentation.failed(
+                mayHaveBeenSent: false,
                 reason: switch (widget.localSend) {
                   LocalSendFailed(failure: RejectedPromptSend(:final reason)) => reason,
                   LocalSendFailed(failure: ModelUnavailablePromptSend()) =>

@@ -2585,9 +2585,9 @@ class SessionDetailCubit(
   /// dispatch already transferred ownership; queue events remain authoritative.
   Future<void> cancelBridgeQueuedPrompt({required String promptId}) async {
     if (_refuseWhenInteractionBlocked(action: "cancel a bridge-queued prompt")) return;
-    final wasNotSent = switch (state) {
+    final waitedForUser = switch (state) {
       SessionDetailLoaded(:final bridgeQueuedPrompts) => bridgeQueuedPrompts.any(
-        (prompt) => prompt.id == promptId && prompt.dispatchState == QueuedPromptDispatchState.notSent,
+        (prompt) => prompt.id == promptId && prompt.dispatchState.waitsForUser,
       ),
       _ => false,
     };
@@ -2599,7 +2599,7 @@ class SessionDetailCubit(
       if (result case ErrorResponse(:final error)) {
         logw("Queued prompt cancellation was not confirmed for $_sessionId/$promptId", error);
         _noticeStream.add(
-          wasNotSent ? const SessionDetailQueueRemovalFailed() : const SessionDetailQueueCancellationFailed(),
+          waitedForUser ? const SessionDetailQueueRemovalFailed() : const SessionDetailQueueCancellationFailed(),
         );
         return;
       }
@@ -2632,15 +2632,18 @@ class SessionDetailCubit(
     }
   }
 
-  /// Sends a prompt the bridge could not send again. It reads as sending until
-  /// the bridge's queue says more, and as not sent again when that fails.
+  /// Sends a prompt that waits at the bridge for the user again. It reads as
+  /// sending until the bridge's queue says more, and as before when that fails.
   Future<void> retryBridgeQueuedPrompt({required String promptId}) async {
     if (_refuseWhenInteractionBlocked(action: "retry a bridge-queued prompt")) return;
-    if (!_setBridgePromptState(
-      promptId: promptId,
-      from: QueuedPromptDispatchState.notSent,
-      to: QueuedPromptDispatchState.dispatched,
-    )) {
+    bool resendFrom(QueuedPromptDispatchState from) =>
+        _setBridgePromptState(promptId: promptId, from: from, to: QueuedPromptDispatchState.dispatched);
+    final QueuedPromptDispatchState before;
+    if (resendFrom(QueuedPromptDispatchState.notSent)) {
+      before = QueuedPromptDispatchState.notSent;
+    } else if (resendFrom(QueuedPromptDispatchState.maybeSent)) {
+      before = QueuedPromptDispatchState.maybeSent;
+    } else {
       return;
     }
     final result = await _sessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: promptId);
@@ -2650,7 +2653,7 @@ class SessionDetailCubit(
       _setBridgePromptState(
         promptId: promptId,
         from: QueuedPromptDispatchState.dispatched,
-        to: QueuedPromptDispatchState.notSent,
+        to: before,
       );
     }
   }

@@ -21,7 +21,13 @@ enum QueuedPromptDispatchState() {
   /// As [notSent], but the bridge ended while the harness was being given it,
   /// so nobody knows whether the harness has it.
   // COMPATIBILITY 2026-12-22 (v2.0.0): Older apps parse maybeSent as unknown: a waiting prompt they can cancel.
-  maybeSent,
+  maybeSent;
+
+  /// Whether it stays as it is until the user sends it again or removes it.
+  bool get waitsForUser => switch (this) {
+    notSent || maybeSent => true,
+    unknown || queued || dispatched => false,
+  };
 }
 
 /// An accepted prompt retained until its user message becomes visible.

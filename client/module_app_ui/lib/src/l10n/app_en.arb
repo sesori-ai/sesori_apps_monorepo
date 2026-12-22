@@ -1991,6 +1991,10 @@
   "@sessionDetailSendFailed": {
     "description": "Status under a message whose send failed; Retry and Remove buttons follow it."
   },
+  "sessionDetailMayNotHaveBeenSent": "May not have been sent",
+  "@sessionDetailMayNotHaveBeenSent": {
+    "description": "Status under a message Sesori can't tell was sent or not, as the bridge ended meanwhile; Retry and Remove buttons follow it."
+  },
   "sessionDetailSendFailedOptionsChanged": "An option this message uses is no longer available. Remove it and send it again.",
   "@sessionDetailSendFailedOptionsChanged": {
     "description": "Reason under a message sent while a new session was starting, refused because an agent, model or command it uses is no longer available; only Remove follows it."
