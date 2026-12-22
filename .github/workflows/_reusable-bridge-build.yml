@@ -96,9 +96,10 @@ jobs:
         uses: ./.ci-workflow/.github/actions/resolve-flutter-dart-version
 
       - name: Setup Dart
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: ${{ steps.dart-version.outputs.version }}
+          cache: false
 
       - name: Cache pub dependencies
         uses: actions/cache@v6
