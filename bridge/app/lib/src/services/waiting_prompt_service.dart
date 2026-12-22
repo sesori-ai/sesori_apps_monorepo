@@ -14,6 +14,13 @@ import "session_mutation_dispatcher.dart";
 /// A session's whole queue after a prompt [WaitingPromptService] lists changed.
 typedef KeptPromptChange = ({String sessionId, List<QueuedSessionPrompt> prompts});
 
+/// A prompt could not be stored, so it was not sent. Its text leaves [cause]
+/// out: a database error quotes the row, and so what the user wrote.
+class PromptNotKeptException({required final String promptId, required final Object cause}) implements Exception {
+  @override
+  String toString() => "Could not keep prompt $promptId (${cause.runtimeType})";
+}
+
 /// A kept prompt as clients list it.
 class _KeptPrompt({
   required final String sessionId,
@@ -99,8 +106,7 @@ class WaitingPromptService({
     try {
       await _writes.use(operation: () => _repository.add(prompt: prompt));
     } on Object catch (error, stackTrace) {
-      // A database error quotes the row, and so what the user wrote.
-      Error.throwWithStackTrace(StateError("Could not keep prompt $promptId (${error.runtimeType})"), stackTrace);
+      Error.throwWithStackTrace(PromptNotKeptException(promptId: promptId, cause: error), stackTrace);
     }
     _keep(prompt: prompt, listedAs: null);
   }

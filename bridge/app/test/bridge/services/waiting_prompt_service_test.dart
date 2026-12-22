@@ -186,11 +186,13 @@ void main() {
     await expectLater(
       bridge.send(id: "p1", text: "private words", picture: true),
       throwsA(
-        isA<StateError>().having(
-          (error) => "$error",
-          "text",
-          allOf(isNot(contains("private words")), isNot(contains(_picture))),
-        ),
+        isA<PromptNotKeptException>()
+            .having(
+              (error) => "$error",
+              "text",
+              allOf(isNot(contains("private words")), isNot(contains(_picture))),
+            )
+            .having((error) => "${error.cause}", "cause", contains("disk full")),
       ),
     );
     expect(bridge.plugin.sent, isEmpty);
