@@ -182,6 +182,17 @@ void main() {
       expect(streamed.map((delta) => delta.delta).join(), reply);
     });
 
+    test("two prompts without a reply between them stay two", () {
+      final messages = _replay(
+        frames: [
+          _userChunk(text: "Run the tests"),
+          _userChunk(text: "Then commit"),
+        ],
+      );
+
+      expect(messages.map(_textOf), ["Run the tests", "Then commit"]);
+    });
+
     test("a user prompt that repeats the row stays the user's prompt", () {
       final messages = _replay(frames: [_userChunk(text: failedTurnBoundary)]);
 

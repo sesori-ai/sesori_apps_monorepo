@@ -86,6 +86,9 @@ _GrokEventMetaDto _$GrokEventMetaDtoFromJson(Map json) => _GrokEventMetaDto(
   agentTimestampMs: (json['agentTimestampMs'] as num?)?.toInt(),
 );
 
+_GrokUserChunkMetaDto _$GrokUserChunkMetaDtoFromJson(Map json) =>
+    _GrokUserChunkMetaDto(promptIndex: (json['promptIndex'] as num?)?.toInt());
+
 _GrokToolCallMetaDto _$GrokToolCallMetaDtoFromJson(Map json) => _GrokToolCallMetaDto(
   tool: json['x.ai/tool'] == null
       ? null

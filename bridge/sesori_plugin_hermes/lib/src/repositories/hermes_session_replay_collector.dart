@@ -21,6 +21,11 @@ class HermesSessionReplayCollector({
   void consumeNotification({required AcpNotification notification}) {
     final text = _compactionSummaryText(notification: notification);
     if (text == null) {
+      // Hermes replays each stored user message as one chunk without a
+      // `messageId` (`acp_adapter/server.py`), so none continues another.
+      if (notification.params["update"] case {"sessionUpdate": "user_message_chunk"}) {
+        standardCollector.startUserMessage();
+      }
       standardCollector.consumeNotification(notification: notification);
       return;
     }

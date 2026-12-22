@@ -162,6 +162,15 @@ sealed class GrokEventMetaDto with _$GrokEventMetaDto {
   factory fromJson(Map<String, dynamic> json) => _$GrokEventMetaDtoFromJson(json);
 }
 
+/// Grok's `_meta` on a replayed `user_message_chunk`: which of the session's
+/// prompts the chunk belongs to. Grok sends no `messageId`.
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokUserChunkMetaDto with _$GrokUserChunkMetaDto {
+  const factory({required int? promptIndex}) = _GrokUserChunkMetaDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokUserChunkMetaDtoFromJson(json);
+}
+
 /// Grok's `_meta` on a standard `tool_call`: the tool identity behind the
 /// generic title.
 @Freezed(fromJson: true, toJson: false)

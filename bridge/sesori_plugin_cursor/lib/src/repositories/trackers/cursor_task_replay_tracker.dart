@@ -13,6 +13,14 @@ final class CursorTaskReplayTracker({
   final Map<String, _CursorReplayTask> _tasksByToolCallId = {};
   @override
   void consumeNotification({required AcpNotification notification}) {
+    // Cursor replays a prompt without a `messageId`: its whole text in one
+    // chunk, then its pictures. So a text chunk never continues another.
+    if (notification.params["update"] case {
+      "sessionUpdate": "user_message_chunk",
+      "content": {"type": "text"},
+    }) {
+      standardCollector.startUserMessage();
+    }
     standardCollector.consumeNotification(notification: notification);
     if (notification.method != AcpMethods.sessionUpdate) return;
     if (notification.params["sessionId"] != sessionId) return;

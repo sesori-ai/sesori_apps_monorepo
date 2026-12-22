@@ -98,12 +98,19 @@ class AcpReplayCollector({
   final Map<String, int> _draftIdOccurrences = {};
   int _seq = 0;
   bool _hasUserDraft = false;
+  bool _startsUserMessage = false;
   _PendingAssistantContent? _pendingAssistantContent;
 
   @override
   void consumeNotification({required AcpNotification notification}) {
     if (notification.method == AcpMethods.sessionUpdate) consume(notification.params);
   }
+
+  /// Makes the next user chunk start a message of its own.
+  ///
+  /// For an agent that replays user chunks without a `messageId`: a turn that
+  /// was cut off can replay as nothing, so two prompts arrive back to back.
+  void startUserMessage() => _startsUserMessage = true;
 
   void consume(Map<String, dynamic> rawParams) {
     final params = sessionUpdateNormalizer?.call(params: rawParams) ?? rawParams;
@@ -234,7 +241,12 @@ class AcpReplayCollector({
     required Map<String, dynamic> update,
     required PluginMessageTime? time,
   }) {
-    final draft = _user(messageId: _chunkMessageId(update));
+    final messageId = _chunkMessageId(update);
+    final overrideId = messageId == null ? null : messageIdOverride?.call(acpMessageId: messageId);
+    final draft = _startsUserMessage
+        ? _newDraft(role: "user", messageId: messageId, overrideId: overrideId, contentTracker: null)
+        : _ensureRole("user", messageId: messageId, overrideId: overrideId);
+    _startsUserMessage = false;
     _retainTime(draft: draft, time: time);
     final blocks = _contentMapper.mapScoped(
       content: _stripUserImageUris(update["content"]),
@@ -606,12 +618,6 @@ class AcpReplayCollector({
   }
 
   _Draft _assistant({String? messageId}) => _ensureRole("assistant", messageId: messageId, overrideId: null);
-  _Draft _user({String? messageId}) => _ensureRole(
-    "user",
-    messageId: messageId,
-    overrideId: messageId == null ? null : messageIdOverride?.call(acpMessageId: messageId),
-  );
-
   // Tool calls carry no messageId (they are not ContentChunks). Each gets its
   // own message, the shape the live mapper streams, even after stamped
   // content chunks, so a replayed tool call matches the row captured live.

@@ -13,11 +13,13 @@ class GrokSessionReplayCollector({
   required final GrokSessionReplayContext context,
 }) implements AcpSessionReplayCollector {
   final Map<String, _GrokReplayTile> _tilesByChild = {};
+  int? _promptIndex;
   _GrokReplayCompaction? _runningAuto;
   ({int? freedTokens, int? completedAtMs})? _pendingManual;
 
   @override
   void consumeNotification({required AcpNotification notification}) {
+    _separatePrompts(notification: notification);
     standardCollector.consumeNotification(notification: notification);
     if (notification.method != GrokSessionProtocol.updateMethod &&
         notification.method != GrokSessionProtocol.notificationMethod) {
@@ -98,6 +100,28 @@ class GrokSessionReplayCollector({
       case GrokSubagentProgress() || GrokSubagentUpdateUnknown():
         break;
     }
+  }
+
+  /// Grok leaves the unfinished work of a killed turn out of its replay, so the
+  /// next prompt can follow that turn's prompt directly.
+  void _separatePrompts({required AcpNotification notification}) {
+    final update = notification.params["update"];
+    if (notification.method != AcpMethods.sessionUpdate ||
+        update is! Map<String, dynamic> ||
+        update["sessionUpdate"] != "user_message_chunk") {
+      return;
+    }
+    final meta = update["_meta"];
+    if (meta is! Map<String, dynamic>) return;
+    final int? promptIndex;
+    try {
+      promptIndex = GrokUserChunkMetaDto.fromJson(meta).promptIndex;
+    } on Object catch (error, stackTrace) {
+      Log.w("[grok] ignored a malformed prompt index on a replayed user chunk", error, stackTrace);
+      return;
+    }
+    if (promptIndex != _promptIndex) standardCollector.startUserMessage();
+    _promptIndex = promptIndex;
   }
 
   @override
