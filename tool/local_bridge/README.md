@@ -21,11 +21,15 @@ Then, from this folder:
 
 ```bash
 ./up.sh /private/tmp/my-test ../../bridge/app/build/cli/bundle/bin/bridge /private/tmp/sesori-relay/relay-bin
-./drv.py 9943 GET /projects
-python3 -c 'from drv import *; print(create(9943, "/private/tmp/my-test/work", "SAY hello"))'
+./drv.py /private/tmp/my-test GET /projects
+python3 -c 'from drv import *; print(create("/private/tmp/my-test", "/private/tmp/my-test/work", "SAY hello"))'
 ./restart.sh /private/tmp/my-test KILL      # or TERM; same data afterwards
 ./down.sh /private/tmp/my-test ~/my-logs    # the second argument keeps the logs
 ```
+
+Never send requests to a bridge you didn't start. `up.sh` stops when a port is taken, and `drv.py` stops before sending
+anything when the process on the sandbox's debug port isn't the sandbox's own. In a script, use `set -e` and `drv.py`,
+not `curl` with a port, so a failed start ends the script.
 
 Always run `down.sh`, also after a failed `up.sh`: it stops the processes and deletes the sandbox with its keychain.
 If `up.sh` already failed while creating the sandbox, `down.sh` refuses; run `./sandbox.sh destroy <dir>` instead.
@@ -55,7 +59,7 @@ sample "$pid" 1 -file /private/tmp/springboard.txt > /dev/null; grep -c "UNSUser
 Start a session whose first answer the test expects, and copy the `id` it prints:
 
 ```bash
-python3 -c 'from drv import *; print(create(9943, "/private/tmp/my-test/work", "SAY Ready for the phone")[1]["id"])'
+python3 -c 'from drv import *; print(create("/private/tmp/my-test", "/private/tmp/my-test/work", "SAY Ready for the phone")[1]["id"])'
 ```
 
 Then, from `client/app`:
@@ -66,6 +70,8 @@ flutter test integration_test/local_bridge_sim_test.dart -d <simulator-udid> \
   --dart-define=SESORI_AUTH_BASE_URL=http://127.0.0.1:9940 --dart-define=SESORI_RELAY_URL=ws://127.0.0.1:9941 \
   --dart-define=SESORI_TEST_PROJECT=/private/tmp/my-test/work --dart-define=SESORI_TEST_SESSION=<id>
 ```
+
+Always pass both address settings. Without them the test uses the live servers.
 
 It signs in, opens the session, sends a prompt and waits for the answer. The app still contacts Google for Firebase,
 as every debug build does. Notifications, voice and settings stored on the login server don't work here.
