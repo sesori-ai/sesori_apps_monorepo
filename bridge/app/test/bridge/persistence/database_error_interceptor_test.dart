@@ -1,8 +1,9 @@
 import "dart:io";
 
 import "package:drift/drift.dart" hide isNull;
-import "package:drift/native.dart" show SqliteException;
+import "package:drift/native.dart" show NativeDatabase, SqliteException;
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/database/database_error_interceptor.dart";
 import "package:sesori_bridge/src/api/database/history/chat_history_database.dart";
 import "package:test/test.dart";
 
@@ -45,5 +46,47 @@ void main() {
         );
       });
     }
+
+    for (final MapEntry(key: name, value: run) in statements.entries) {
+      test("a $name after $databaseName is closed does not quote its values", () async {
+        final db = open();
+        await db.customStatement("CREATE TABLE notes (body TEXT)");
+        await db.close();
+        await expectLater(run(db), throwsA(predicate((error) => !"$error".contains(_userText))));
+      });
+    }
   }
+
+  for (final inTransaction in [true, false]) {
+    test("a failed statement while opening does not quote its values (in a transaction: $inTransaction)", () async {
+      final db = _FailsWhileOpening(
+        NativeDatabase.createInBackground(
+          File("${directory.path}/opening.db"),
+        ).interceptWith(DatabaseErrorInterceptor()),
+        inTransaction: inTransaction,
+      );
+      addTearDown(db.close);
+      await expectLater(
+        db.customSelect("SELECT 1").get(),
+        throwsA(isA<SqliteException>().having((error) => "$error", "text", isNot(contains(_userText)))),
+      );
+    });
+  }
+}
+
+class _FailsWhileOpening(super.e, {required final bool _inTransaction}) extends GeneratedDatabase {
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables => const [];
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (_) async {
+      await customStatement("CREATE TABLE notes (body TEXT CHECK (length(body) < 5))");
+      Future<void> insert() => customStatement("INSERT INTO notes VALUES (?)", [_userText]);
+      await (_inTransaction ? transaction(insert) : insert());
+    },
+  );
 }
