@@ -469,7 +469,10 @@ class SesoriAgentService({
           return;
         case SessionNoticeOutcome.dropped:
           if (attempt + 1 >= openingNoticeRetries) {
-            Log.w("Gave up on the opening notice of agent ${agent.id}; startup or resume_agent sends it");
+            Log.w(
+              "Gave up on the opening notice of agent ${agent.id}; its harness becoming ready, startup or "
+              "resume_agent sends it",
+            );
             return;
           }
           await Future<void>.delayed(openingNoticeRetryDelay * (1 << attempt));

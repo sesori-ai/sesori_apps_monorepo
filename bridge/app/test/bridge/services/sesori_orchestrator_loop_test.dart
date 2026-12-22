@@ -1,10 +1,12 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/listeners/sesori_delivery_listener.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -20,7 +22,10 @@ import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
@@ -31,7 +36,7 @@ import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show PluginBusyPromptHandling, PluginPromptDeferredException;
+    show PluginBusyPromptHandling, PluginOperationException, PluginPromptDeferredException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -343,6 +348,70 @@ void main() {
     expect(prompts.sent.single.sessionId, "coder");
     expect((await conversation()).single.sentAt, isNotNull);
   });
+
+  group("messages to a harness that could not start", () {
+    late BehaviorSubject<List<String>> ready;
+
+    /// Starts the listener on what is ready now, as the bridge's start does.
+    void startDeliveries() {
+      final listener = SesoriDeliveryListener(
+        readyPluginIds: ready.stream,
+        agents: _NoOpeningNotices(),
+        messages: messages,
+        work: _NoWorkChanges(),
+        inbox: _NoAnswers(),
+        legacyTasks: _NoAdoptedDuties(),
+      )..start();
+      addTearDown(listener.dispose);
+    }
+
+    setUp(() async {
+      ready = BehaviorSubject.seeded([_steering]);
+      addTearDown(ready.close);
+      await setUpProfile(sesoriPlugin: _steering, coderPlugin: _stopping);
+      prompts.signedOut.add("coder");
+    });
+
+    test("go out once, together, when it can start again", () async {
+      startDeliveries();
+      await messageCoder(text: "Fix the login bug.");
+      await messageCoder(text: "Then run the tests.");
+      expect(prompts.sent, isEmpty);
+      expect([for (final message in await conversation()) message.sentAt], [null, null]);
+
+      prompts.signedOut.clear();
+      ready.add([_steering, _stopping]);
+      await pumpEventQueue();
+
+      final sent = prompts.sent.single;
+      expect(sent.sessionId, "coder");
+      expect(parseSessionNotice(text: sent.text)?.summary, contains("Fix the login bug."));
+      expect(parseSessionNotice(text: sent.text)?.summary, contains("Then run the tests."));
+      expect([for (final message in await conversation()) message.sentAt != null], [true, true]);
+    });
+
+    test("go out once when it turns ready during the startup delivery and then flips", () async {
+      await messageCoder(text: "Fix the login bug.");
+      prompts.signedOut.clear();
+      // Every run below waits for this turn, so they all overlap.
+      sessions.quietness["coder"] = SessionQuietness.working;
+
+      startDeliveries();
+      for (var flip = 0; flip < 3; flip++) {
+        ready.add([_steering, _stopping]);
+        ready.add([_steering]);
+      }
+      ready.add([_steering, _stopping]);
+      await pumpEventQueue();
+      expect(prompts.sent, isEmpty);
+
+      await endTurn(sessionId: "coder");
+      await endTurn(sessionId: "coder");
+
+      expect(prompts.sent.single.sessionId, "coder");
+      expect((await conversation()).single.sentAt, isNotNull);
+    });
+  });
 }
 
 const _steering = "fake-steer";
@@ -401,6 +470,9 @@ final class _Prompts() implements SessionPromptService {
   int deferNext = 0;
   int attempts = 0;
 
+  /// Sessions whose harness cannot start, so every send is refused.
+  final Set<String> signedOut = {};
+
   @override
   Future<T> sendWithDefaults<T>({
     required String sessionId,
@@ -423,6 +495,9 @@ final class _Prompts() implements SessionPromptService {
     required String? runContext,
   }) async {
     attempts++;
+    if (signedOut.contains(sessionId)) {
+      throw const PluginOperationException(operation: "sendPrompt", statusCode: 503, message: "signed out");
+    }
     if (deferring.contains(sessionId)) throw const PluginPromptDeferredException(operation: "sendPrompt");
     if (deferNext > 0) {
       deferNext--;
@@ -496,6 +571,38 @@ final class _Mutations() implements SessionMutationDispatcher {
 final class _Aborts() implements SessionAbortService {
   @override
   Stream<String> get abortStartedSessions => const Stream.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoOpeningNotices() implements SesoriAgentService {
+  @override
+  Future<void> resumeOpeningNotices({required String? agentId}) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoWorkChanges() implements WorkListService {
+  @override
+  Future<void> resumePending({required String? agentId}) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoAnswers() implements InboxService {
+  @override
+  Future<void> resumePending() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoAdoptedDuties() implements LegacyTaskAdoptionService {
+  @override
+  Future<void> resumePending() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

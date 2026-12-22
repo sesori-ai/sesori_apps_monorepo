@@ -77,6 +77,7 @@ import "listeners/running_turn_listener.dart";
 import "listeners/scheduled_task_timer_listener.dart";
 import "listeners/secret_expiry_listener.dart";
 import "listeners/secret_run_answer_listener.dart";
+import "listeners/sesori_delivery_listener.dart";
 import "listeners/sesori_skill_bundle_listener.dart";
 import "listeners/session_binding_commit_listener.dart";
 import "listeners/session_continuation_listener.dart";
@@ -1811,8 +1812,15 @@ class Orchestrator({
       agentPageRepository: agentPageRepository,
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
+      sesoriDeliveryListener: SesoriDeliveryListener(
+        readyPluginIds: _pluginLifecycleService.readyPluginIds,
+        agents: sesoriAgentService,
+        messages: sesoriMessageService,
+        work: workListService,
+        inbox: inboxService,
+        legacyTasks: legacyTaskAdoptionService,
+      ),
       sesoriAgentService: sesoriAgentService,
-      sesoriMessageService: sesoriMessageService,
       workListService: workListService,
       legacyTaskAdoptionService: legacyTaskAdoptionService,
       wakeUpAdoptionService: wakeUpAdoptionService,
@@ -1999,8 +2007,8 @@ class OrchestratorSession._({
   required final AgentPageRepository _agentPageRepository,
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
+  required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
-  required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
   required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
   required final WakeUpAdoptionService _wakeUpAdoptionService,
@@ -2293,7 +2301,7 @@ class OrchestratorSession._({
     // clients.
     _interruptedTurnListener.start();
     _agentQuestionGuardListener.start();
-    // Before _recoverSesori, whose resumePending emits the decisions a
+    // Before _recoverSesori, whose deliveries emit the decisions a
     // restart left unclaimed.
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
@@ -2321,7 +2329,7 @@ class OrchestratorSession._({
   /// duties that fired before one-offs deleted themselves, then delivers every
   /// opening notice, message, work-list change, inbox answer and reassignment request that
   /// waited across the restart, so a recovered orchestrator gets what was
-  /// sent to it.
+  /// sent to it. What a harness refuses goes out once it is ready again.
   Future<void> _recoverSesori() async {
     try {
       await _sesoriSetupService.ensureOrchestrators();
@@ -2338,15 +2346,7 @@ class OrchestratorSession._({
     } on Object catch (error, stackTrace) {
       Log.w("Could not delete the one-off duties that already fired", error, stackTrace);
     }
-    await Future.wait([
-      // An agent's messages wait while its opening notice does, and follow
-      // it once it is sent; everyone else's go out right away.
-      _sesoriAgentService.resumeOpeningNotices(agentId: null),
-      _sesoriMessageService.resumePending(agentId: null),
-      _workListService.resumePending(agentId: null),
-      _inboxService.resumePending(),
-      _legacyTaskAdoptionService.resumePending(),
-    ]);
+    _sesoriDeliveryListener.start();
   }
 
   /// Starts the groups in order, so one that fails to start leaves the
@@ -2613,6 +2613,7 @@ class OrchestratorSession._({
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
+      attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),
     ]);
     Log.v("[shutdown] event producers cancelled (+${teardownSw.elapsedMilliseconds}ms)");
