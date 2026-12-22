@@ -13,12 +13,14 @@ class StartupFailureReporter({
   void report({required Object error, required StackTrace stackTrace}) {
     if (!_isFirebaseReady()) return;
     unawaited(
-      _crashlytics().recordError(error, stackTrace, reason: "Startup before first frame").catchError((
-        Object error,
-        StackTrace stackTrace,
-      ) {
-        logw("Failed to report the startup failure", error, stackTrace);
-      }),
+      _crashlytics()
+          .recordError(describeErrorForCrashReport(error: error), stackTrace, reason: "Startup before first frame")
+          .catchError((
+            Object error,
+            StackTrace stackTrace,
+          ) {
+            logw("Failed to report the startup failure", error, stackTrace);
+          }),
     );
   }
 }

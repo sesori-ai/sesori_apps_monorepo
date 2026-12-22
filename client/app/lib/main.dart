@@ -56,11 +56,15 @@ void _configureFirebaseSdk({
       );
     }
     FlutterError.onError = (details) {
-      unawaited(crashlytics.recordFlutterFatalError(details));
+      unawaited(
+        crashlytics.recordFlutterFatalError(
+          details.copyWith(exception: describeErrorForCrashReport(error: details.exception)),
+        ),
+      );
     };
     // Pass uncaught asynchronous errors outside the Flutter framework to Crashlytics.
     PlatformDispatcher.instance.onError = (error, stack) {
-      crashlytics.recordError(error, stack, fatal: true);
+      crashlytics.recordError(describeErrorForCrashReport(error: error), stack, fatal: true);
       return true;
     };
   }

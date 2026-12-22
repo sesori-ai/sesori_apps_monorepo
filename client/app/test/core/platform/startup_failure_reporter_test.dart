@@ -23,7 +23,7 @@ void main() {
       stackTrace: stackTrace,
     );
 
-    verify(() => crashlytics.recordError(error, stackTrace, reason: "Startup before first frame")).called(1);
+    verify(() => crashlytics.recordError("$error", stackTrace, reason: "Startup before first frame")).called(1);
   });
 
   test("does not touch Crashlytics when Firebase is not ready", () {
