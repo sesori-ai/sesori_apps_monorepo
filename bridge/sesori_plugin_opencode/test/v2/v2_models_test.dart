@@ -6,6 +6,7 @@
 import "package:opencode_plugin/src/v2/models/openapi/form_multiselect_field.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/form_string_field.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/model_capabilities.g.dart";
+import "package:opencode_plugin/src/v2/models/openapi/model_realtime.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/permission_reply.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/permission_source.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/provider_info.g.dart";
@@ -105,6 +106,22 @@ Map<String, dynamic> _compactionAck({required Object payload}) => <String, dynam
 };
 
 void main() {
+  test("converts a list of enums from and to wire strings", () {
+    const json = <String, dynamic>{
+      "protocol": "openai",
+      "transports": <String>["webrtc", "websocket", "carrier-pigeon"],
+    };
+
+    final realtime = ModelRealtime.fromJson(json);
+
+    expect(realtime.transports, [
+      ModelRealtimeTransportsItem.webrtc,
+      ModelRealtimeTransportsItem.websocket,
+      ModelRealtimeTransportsItem.unknown,
+    ]);
+    expect(realtime.toJson()["transports"], ["webrtc", "websocket", "unknown"]);
+  });
+
   test("retains free-form object compaction payloads", () {
     const payload = <String, dynamic>{
       "budget": 100,

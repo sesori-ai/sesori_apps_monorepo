@@ -663,6 +663,13 @@ class Codegen({
   }
 }
 
+/// Whether [sch] is an inline string enum that gets a generated Dart enum.
+/// Single-value enums are constants and stay plain strings.
+bool _isInlineEnum(Map<String, dynamic> sch) {
+  final values = sch['enum'];
+  return sch['type'] == 'string' && values is List && values.length > 1;
+}
+
 String _schemaNameFromRef(String ref) {
   const prefix = '#/components/schemas/';
   if (!ref.startsWith(prefix)) {
@@ -2141,6 +2148,13 @@ class ModelWriter({
           return '$safeName: ($jsonValue as List<dynamic>).map((e) => $itemClass.fromJson(e as Map<String, dynamic>)).toList()';
         }
         final innerDart = _dartTypeForInline(items, context: '${context}Item');
+        if (_isInlineEnum(items)) {
+          // A cast would fail on first read: the JSON holds wire strings.
+          if (isNullable) {
+            return '$safeName: (json[$keyExpr] as List<dynamic>?)?.map((e) => $innerDart.fromJson(e as String)).toList()';
+          }
+          return '$safeName: ($jsonValue as List<dynamic>).map((e) => $innerDart.fromJson(e as String)).toList()';
+        }
         if (isNullable) {
           return '$safeName: (json[$keyExpr] as List<dynamic>?)?.cast<$innerDart>()';
         }
@@ -2285,10 +2299,12 @@ class ModelWriter({
       if (items is Map<String, dynamic>) {
         final itemProps = items['properties'];
         final isModelItem =
-            items[r'$ref'] is String || (items['type'] == 'object' && itemProps is Map && itemProps.isNotEmpty);
+            items[r'$ref'] is String ||
+            (items['type'] == 'object' && itemProps is Map && itemProps.isNotEmpty) ||
+            _isInlineEnum(items);
         if (isModelItem) {
-          // List of generated model objects ($ref or synthesized
-          // inline class). `jsonEncode` cannot encode Dart class
+          // List of generated models ($ref, synthesized inline class
+          // or inline enum). `jsonEncode` cannot encode Dart class
           // instances directly — map each element through its
           // `toJson()` so the encoder sees plain maps.
           return '$keyExpr: $entryOp$safeName$callOp.map((e) => e.toJson()).toList()';

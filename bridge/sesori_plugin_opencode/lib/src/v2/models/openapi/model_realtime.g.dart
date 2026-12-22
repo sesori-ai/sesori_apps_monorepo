@@ -17,7 +17,7 @@ class ModelRealtime {
   factory ModelRealtime.fromJson(Map<String, dynamic> json) {
     return ModelRealtime(
       protocol: json["protocol"] as String,
-      transports: (json["transports"] as List<dynamic>?)?.cast<ModelRealtimeTransportsItem>(),
+      transports: (json["transports"] as List<dynamic>?)?.map((e) => ModelRealtimeTransportsItem.fromJson(e as String)).toList(),
       auth: json["auth"] == null ? null : ModelRealtimeAuth.fromJson(json["auth"] as String),
     );
   }
@@ -25,7 +25,7 @@ class ModelRealtime {
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       "protocol": protocol,
-      "transports": ?transports,
+      "transports": ?transports?.map((e) => e.toJson()).toList(),
       "auth": ?auth?.toJson(),
     };
   }
