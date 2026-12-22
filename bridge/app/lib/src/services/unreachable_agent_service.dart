@@ -1,5 +1,7 @@
+import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show SesoriMessageDirection, SesoriNoticeAgentMessage;
+import "package:sesori_shared/sesori_shared.dart"
+    show SesoriMessageDirection, SesoriNoticeAgentMessage, SesoriNoticeWorkChanged;
 
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -8,6 +10,7 @@ import "../repositories/models/session_quietness.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_message_repository.dart";
 import "../repositories/session_repository.dart";
+import "../repositories/work_list_repository.dart";
 import "plugin_lifecycle_service.dart";
 import "session_notice_service.dart";
 
@@ -15,11 +18,13 @@ import "session_notice_service.dart";
 /// once per blocked stretch, which begins with the first notice the agent's
 /// harness refused or has not confirmed and ends with the next one that
 /// reaches the agent. That Sesori was told is stored, so a restart or a short
-/// return of the harness does not tell it again; the rest lives in memory, so
-/// a restart begins the wait anew.
+/// return of the harness does not tell it again while anything it was told
+/// about still waits; the rest lives in memory, so a restart begins the wait
+/// anew.
 class UnreachableAgentService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
+  required final WorkListRepository _work,
   required final SessionRepository _sessions,
   required final PluginLifecycleService _plugins,
   required final SessionNoticeService _notices,
@@ -29,20 +34,53 @@ class UnreachableAgentService({
   /// The blocked stretch of each agent's session.
   final Map<String, _BlockedStretch> _stretches = {};
 
-  /// Notes [blocked]. True when it begins a stretch, so [tell] is due once
-  /// [tellAfter] passes. Sesori itself blocked begins none.
+  /// Notes [blocked]. True when [tell] is due once [tellAfter] passes, unless
+  /// it already is. Sesori itself blocked begins no stretch.
   bool noteBlocked({required SessionNoticeBlocked blocked}) {
     final SessionNoticeBlocked(:sessionId, :notice, :byOldProcess) = blocked;
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return false;
-    final known = _stretches[sessionId];
-    final stretch = known ?? (_stretches[sessionId] = _BlockedStretch());
+    final stretch = _stretches[sessionId] ??= _BlockedStretch(since: clock.now());
     stretch.byOldProcess = byOldProcess;
-    // Messages are read from their outbox instead.
-    if (notice.detail is! SesoriNoticeAgentMessage) {
+    if (notice is DutySessionNotice) {
+      stretch.dutyItemIds.add(notice.itemId);
+    } else if (notice.detail is! SesoriNoticeAgentMessage && notice.detail is! SesoriNoticeWorkChanged) {
+      // What messages and changes wait is read from their stores instead.
       final name = notice is NamedSessionNotice ? notice.waitingAs : null;
-      stretch.waiting.add(name ?? "a notice from Sesori");
+      stretch.waiting.putIfAbsent(name ?? "a notice from Sesori", clock.now);
     }
-    return known == null;
+    return !stretch.isTelling;
+  }
+
+  /// What waits for the agent of [sessionId], blocked in [stretch], by name.
+  /// Nothing reached the agent since that began, so it has not heard of any
+  /// duty item added since either, such as one whose notice waits behind.
+  Future<List<_Waiting>> _waiting({required String sessionId, required _BlockedStretch stretch}) async {
+    final changes = await _work.changesOf(sessionId: sessionId);
+    final changedItemIds = {for (final change in changes) change.itemId};
+    return [
+      for (final message in await _messages.unsent(
+        agentSessionId: sessionId,
+        direction: SesoriMessageDirection.toAgent,
+      ))
+        (name: "${message.id} (message from Sesori)", since: message.createdAt),
+      for (final change in changes) (name: "${change.itemId} (${change.text})", since: change.createdAt),
+      for (final item in await _work.itemsOf(sessionId: sessionId))
+        if (item.outputAddedAt ?? item.createdAt case final since
+            when item.dutyId != null &&
+                !item.isCompleted &&
+                !changedItemIds.contains(item.id) &&
+                (stretch.dutyItemIds.contains(item.id) || since.isAfter(stretch.since)))
+          (name: "${item.id} (duty item “${item.name}”)", since: since),
+      for (final MapEntry(key: name, value: since) in stretch.waiting.entries) (name: name, since: since),
+    ];
+  }
+
+  /// Whether Sesori was told about [stretch]: anything that waited then still
+  /// does. Otherwise all of that is done or deleted, and this is a new outage.
+  Future<bool> _isTold({required String sessionId, required _BlockedStretch stretch}) async {
+    final toldAt = await _agents.toldUnreachableAt(sessionId: sessionId);
+    if (toldAt == null) return false;
+    return (await _waiting(sessionId: sessionId, stretch: stretch)).any((waiting) => !waiting.since.isAfter(toldAt));
   }
 
   /// Ends the stretch of [sessionId]: a notice reached its agent. Never throws.
@@ -69,9 +107,10 @@ class UnreachableAgentService({
   /// Never throws.
   Future<bool> tell({required String sessionId}) async {
     final stretch = _stretches[sessionId];
-    if (stretch == null) return false;
+    if (stretch == null || stretch.isTelling) return false;
+    stretch.isTelling = true;
     try {
-      if (await _agents.isToldUnreachable(sessionId: sessionId)) return false;
+      if (await _isTold(sessionId: sessionId, stretch: stretch)) return false;
       final agent = await _agents.agentForSession(sessionId: sessionId);
       final orchestrator = agent == null ? null : await _agents.orchestratorOf(profileId: agent.profileId);
       if (agent == null || orchestrator == null) {
@@ -116,6 +155,8 @@ class UnreachableAgentService({
         stackTrace,
       );
       return true;
+    } finally {
+      stretch.isTelling = false;
     }
   }
 
@@ -125,12 +166,7 @@ class UnreachableAgentService({
     final agent = await _agents.agentForSession(sessionId: sessionId);
     if (agent == null || agent.pause != null || !identical(_stretches[sessionId], stretch)) return null;
     final items = [
-      for (final message in await _messages.unsent(
-        agentSessionId: sessionId,
-        direction: SesoriMessageDirection.toAgent,
-      ))
-        "${message.id} (message from Sesori)",
-      ...stretch.waiting,
+      for (final waiting in await _waiting(sessionId: sessionId, stretch: stretch)) waiting.name,
     ].join(", ");
     if (items.isEmpty) return null;
     final SesoriAgent(:id, :name) = agent;
@@ -188,6 +224,9 @@ class UnreachableAgentService({
 /// Why a harness can't start, and what becomes of what waits once it can.
 typedef _StartProblem = ({String reason, _WhatNext next});
 
+/// One thing that waits for an agent, and since when.
+typedef _Waiting = ({String name, DateTime since});
+
 enum _WhatNext() {
   goesOutByItself,
   needsMessage,
@@ -195,10 +234,16 @@ enum _WhatNext() {
 
 /// The time since a notice to an agent was first blocked, with none reaching
 /// it.
-final class _BlockedStretch() {
-  /// What was blocked besides messages, by name.
-  final Set<String> waiting = {};
+final class _BlockedStretch({required final DateTime since}) {
+  /// The work items of blocked duty notices.
+  final Set<String> dutyItemIds = {};
+
+  /// What was blocked and is stored nowhere, by name, and since when.
+  final Map<String, DateTime> waiting = {};
 
   /// Whether an earlier bridge's harness process refused the last notice.
   bool byOldProcess = false;
+
+  /// Whether a [UnreachableAgentService.tell] about it runs.
+  bool isTelling = false;
 }

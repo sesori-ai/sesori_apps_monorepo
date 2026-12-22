@@ -1840,6 +1840,7 @@ class Orchestrator({
         service: UnreachableAgentService(
           agents: _sesoriAgents,
           messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+          work: workListRepository,
           sessions: sessionRepository,
           plugins: _pluginLifecycleService,
           notices: sessionNoticeService,

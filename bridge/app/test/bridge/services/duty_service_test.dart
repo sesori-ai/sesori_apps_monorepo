@@ -546,7 +546,7 @@ void main() {
       );
       expect(
         sent.notice,
-        isA<NamedSessionNotice>().having((notice) => notice.waitingAs, "name", "${duty.id} (duty “Daily audit”)"),
+        isA<DutySessionNotice>().having((notice) => notice.itemId, "itemId", items.single.id),
       );
       expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
 

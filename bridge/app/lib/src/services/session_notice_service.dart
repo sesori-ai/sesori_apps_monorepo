@@ -61,14 +61,15 @@ class SessionNoticeService({
   /// holds back others for at most [_holdLimit] from its turn on
   /// ([_Place.isOverdue]). Only three do so for longer: an agent's opening
   /// notice until its harness took it, one whose harness failed, until a turn
-  /// ends well, and one refused because of a process an earlier bridge left,
-  /// until that is gone.
+  /// ends well or a retry reaches the agent, and one refused because of a
+  /// process an earlier bridge left, until that is gone.
   final Map<String, List<_Place>> _lines = {};
 
   final StreamController<SessionNoticeReach> _reaches = StreamController.broadcast();
 
   /// Each notice that reached its session's agent, and each its harness
   /// refused or has not confirmed. One that only waits for a turn is neither.
+  /// After a failure, a turn that ends well also counts as reaching the agent.
   Stream<SessionNoticeReach> get noticeReaches => _reaches.stream;
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -232,14 +233,20 @@ class SessionNoticeService({
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
                 );
                 await idle.future;
-              // Only once a turn the agent replied in ends without an error:
-              // a harness that stays broken would fail it again at every idle,
+              // Only once a turn the agent replied in ends without an error,
+              // or once for each notice that joins the line behind it: a
+              // harness that stays broken would fail it again at every idle,
               // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
                 Log.i(
-                  "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
+                  "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
+                  "well or a later notice",
                 );
-                await cleanIdle.future;
+                final retry = place.retry = Completer<void>();
+                await Future.any([cleanIdle.future, retry.future]);
+                place.retry = null;
+                // The harness works, also when the notice is no longer needed.
+                if (cleanIdle.isCompleted) _reaches.add(SessionNoticeReached(sessionId: sessionId));
             }
           case _Waiting(atMost: null):
             await idle.future;
@@ -496,9 +503,15 @@ class SessionNoticeService({
 
   /// Puts [place] last in [sessionId]'s line, or keeps its place there, while
   /// a notice before it holds it back. Its own limit starts at its turn.
+  /// Joining gives a holder whose harness failed one more try: nothing else
+  /// tells when that harness is repaired.
   void _waitBehind({required String sessionId, required _Place place}) {
     final line = _lines.putIfAbsent(sessionId, () => []);
-    if (!line.contains(place)) line.add(place);
+    if (!line.contains(place)) {
+      final retry = _holderOf(line: line)?.retry;
+      line.add(place);
+      if (retry != null && !retry.isCompleted) retry.complete();
+    }
     place.holdAgain();
   }
 
@@ -641,6 +654,10 @@ final class _Place({required final bool isOpeningNotice, required final void Fun
 
   /// Set from its turn on, until it holds others back anew.
   Timer? holdLimit;
+
+  /// Set while it waits after its harness failed: completing it makes it try
+  /// again before a turn ends well.
+  Completer<void>? retry;
 
   /// Makes later notices wait for it again, until a new limit starts.
   void holdAgain() {

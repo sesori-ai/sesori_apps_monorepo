@@ -430,6 +430,10 @@ own, because there a session given one breaks the profile's own servers
   then later notices of that session wait behind it, for one minute at most; the bridge then logs the missing
   confirmation and lets them go ahead. The unconfirmed one is not sent again while the bridge runs, unless the harness
   reports it dropped or failed, and then it goes ahead of every notice still waiting; a bridge restart sends it again.
+  One that failed (Claude Code, Pi or an ACP harness ended or could not start before the agent read it) goes out again
+  once a turn of the agent ends well, and once for each notice that joins the line behind it, never on a timer. So
+  after a repair, one message from Sesori releases everything that waits, each once and in the line's order; waiting messages
+  share one notice, so the new one goes out with the first.
   A later notice about work-list changes, answers, To-do questions or adopted duties leaves out what the unconfirmed
   one carries. An agent's opening notice holds the others back the same way, for the same minute.
   Known limit: with two notices about the same list unconfirmed, a third change waiting and then a Stop or failure that
@@ -447,14 +451,17 @@ own, because there a session given one breaks the profile's own servers
   and the mark may send it once more.
 - When nothing reached an agent for 10 minutes since its harness refused a notice, or took one without confirming it,
   its orchestrator gets one plain notice, "Sesori can't reach <agent>". It names what waits by id and kind (a message
-  from Sesori, a duty with its name, a PR report with its number), never the text. When the harness can't start (signed
+  from Sesori, a work item its duty added or the change to it, a PR report with its number), never a message's text.
+  Messages, work-list changes and duty items are read when the notice goes out, so one completed, deleted or sent
+  meanwhile is not named. A PR report queued behind a failed notice is not named. When the harness can't start (signed
   out, not installed, outdated, turned off, failed, or an old process still running) it gives that reason and says not
   to resend. After a failed start it also asks for one short message once the cause is fixed: that harness stays ready,
   so only the next message tries it again, and carries the waiting ones. Otherwise it says the notice is not confirmed and to check on the agent before sending again. A notice
   that only waits for a turn does not count, and an unconfirmed one is told only once the agent's turn is over.
   Nothing is told about a paused, retired or moved agent, or when the orchestrator itself is blocked. That Sesori was
-  told is kept on the roster row (`unreachable_told_at`, schema v61) until a notice reaches the agent or it moves, so
-  a restart does not tell it again; the 10 minutes are in memory and start over. A told notice that is dropped is
+  told is kept on the roster row (`unreachable_told_at`, schema v61) until a notice reaches the agent, a turn of
+  it ends well after a failure, or it moves. A restart does not tell it again while anything it was told about still
+  waits; once all of that is done or deleted, the next outage is told; the 10 minutes are in memory and start over. A told notice that is dropped is
   tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
 - The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
   duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.

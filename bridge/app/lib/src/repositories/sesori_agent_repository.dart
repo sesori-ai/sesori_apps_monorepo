@@ -260,10 +260,13 @@ class SesoriAgentRepository._({
   Future<void> markOpeningNoticeSent({required String agentId, required String sessionId}) =>
       _dao.clearPendingOpeningNotice(id: agentId, sessionId: sessionId);
 
-  /// Whether Sesori was told that the agent in [sessionId] can't be reached,
-  /// and nothing has reached it since.
-  Future<bool> isToldUnreachable({required String sessionId}) async =>
-      (await _dao.getBySession(sessionId: sessionId))?.unreachableToldAt != null;
+  /// When Sesori was told that the agent in [sessionId] can't be reached; null
+  /// when it was not, or something has reached the agent since.
+  Future<DateTime?> toldUnreachableAt({required String sessionId}) async =>
+      switch ((await _dao.getBySession(sessionId: sessionId))?.unreachableToldAt) {
+        final toldAt? => DateTime.fromMillisecondsSinceEpoch(toldAt),
+        null => null,
+      };
 
   /// Records whether Sesori knows that the agent in [sessionId] can't be
   /// reached.
