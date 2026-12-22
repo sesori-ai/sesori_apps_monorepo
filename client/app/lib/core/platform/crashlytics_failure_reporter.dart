@@ -1,5 +1,6 @@
 import "package:firebase_crashlytics/firebase_crashlytics.dart";
 import "package:injectable/injectable.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../di/firebase_register_module.dart";
@@ -28,7 +29,7 @@ class CrashlyticsFailureReporter(final FirebaseCrashlytics _crashlytics) impleme
   }) async {
     if (fatal) {
       await _crashlytics.recordError(
-        error,
+        describeErrorForCrashReport(error: error),
         stackTrace,
         reason: reason,
         information: information.toList(),
@@ -45,7 +46,7 @@ class CrashlyticsFailureReporter(final FirebaseCrashlytics _crashlytics) impleme
     }
     _reportedNonFatalIds.add(uniqueIdentifier);
     await _crashlytics.recordError(
-      error,
+      describeErrorForCrashReport(error: error),
       stackTrace,
       reason: reason,
       information: information.toList(),

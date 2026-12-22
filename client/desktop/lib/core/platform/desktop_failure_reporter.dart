@@ -113,7 +113,7 @@ class DesktopFailureReporter.forTesting({
     }
     try {
       await _crashlytics.recordError(
-        exception: error.toString(),
+        exception: describeErrorForCrashReport(error: error),
         reason: reason,
         information: informationShape.join("\n"),
         stackTrace: stackTrace,

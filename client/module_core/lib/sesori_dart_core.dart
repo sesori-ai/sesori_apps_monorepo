@@ -224,6 +224,7 @@ export "src/cubits/weekly_allowance/weekly_allowance_cubit.dart";
 export "src/di/cubit_composition.dart";
 export "src/di/injection.dart";
 export "src/errors/remote_failure_reason.dart";
+export "src/foundation/crash_report_error.dart";
 export "src/foundation/image/composer_jpeg_builder.dart";
 export "src/foundation/io/file_attachment_thumbnail_storage.dart";
 export "src/foundation/io/host_file_client.dart";

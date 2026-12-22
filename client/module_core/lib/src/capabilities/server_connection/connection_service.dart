@@ -703,7 +703,8 @@ class ConnectionService(
           uniqueIdentifier: "sse_parse_failure:$typeValue",
           fatal: false,
           reason: "Unknown or malformed SSE event type: $typeValue",
-          information: properties.entries.map((e) => "${e.key}: ${e.value.toString()}").toList(),
+          // Names only: the values can hold what the user or an agent wrote.
+          information: properties.keys.toList(),
         );
         return;
       }

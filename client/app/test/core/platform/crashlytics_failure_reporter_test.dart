@@ -40,6 +40,29 @@ void main() {
       verify(() => mockCrashlytics.log('test')).called(1);
     });
 
+    for (final fatal in [true, false]) {
+      test('recordFailure leaves out the data the error quotes (fatal: $fatal)', () async {
+        await reporter.recordFailure(
+          error: const FormatException('Unexpected character', 'what the user wrote', 2),
+          stackTrace: StackTrace.current,
+          uniqueIdentifier: 'quoting-error',
+          fatal: fatal,
+          reason: null,
+          information: const [],
+        );
+
+        verify(
+          () => mockCrashlytics.recordError(
+            'FormatException(offset: 2)',
+            any<StackTrace?>(),
+            reason: null,
+            information: [],
+            fatal: fatal,
+          ),
+        ).called(1);
+      });
+    }
+
     test('recordFailure non-fatal records to Crashlytics', () async {
       await reporter.recordFailure(
         error: Exception('test error'),
