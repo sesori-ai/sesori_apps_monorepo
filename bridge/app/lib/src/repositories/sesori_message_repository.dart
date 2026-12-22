@@ -8,6 +8,7 @@ import "../api/database/daos/sesori_tool_record_dao.dart";
 import "../api/database/database.dart";
 import "models/sesori_message.dart";
 import "models/sesori_tool_group_ids.dart";
+import "models/undelivered_messages.dart";
 import "random_hex_id.dart";
 
 /// The messages between each agent and its orchestrator, kept as records of
@@ -15,6 +16,10 @@ import "random_hex_id.dart";
 /// newest [maxMessages] sent messages, and every message still waiting.
 class SesoriMessageRepository({required final SesoriToolRecordDao _dao, required final Clock _clock}) {
   static const int maxMessages = 200;
+
+  /// How long a message may wait before it counts as undelivered: a few
+  /// seconds are normal while its recipient works.
+  static const Duration _undeliveredAfter = Duration(minutes: 1);
 
   /// The records' group in `sesori_tool_session_records`: the tools'.
   static final String _groupId = SesoriToolGroupIds.messages.value;
@@ -77,6 +82,21 @@ class SesoriMessageRepository({required final SesoriToolRecordDao _dao, required
     for (final message in await messagesOf(agentSessionId: agentSessionId))
       if (message.direction == direction && message.sentAt == null) message,
   ];
+
+  /// The [unsent] messages that have waited longer than a minute, or null when
+  /// there are none.
+  Future<UndeliveredMessages?> undelivered({
+    required String agentSessionId,
+    required SesoriMessageDirection direction,
+  }) async {
+    final unsentMessages = await unsent(agentSessionId: agentSessionId, direction: direction);
+    final now = _now();
+    final overdue = [
+      for (final message in unsentMessages)
+        if (now.difference(message.createdAt) > _undeliveredAfter) message,
+    ];
+    return overdue.isEmpty ? null : UndeliveredMessages(count: overdue.length, oldestAt: overdue.first.createdAt);
+  }
 
   /// The directions each agent session has unsent messages in.
   Future<Map<String, Set<SesoriMessageDirection>>> unsentDirectionsBySession() async {

@@ -21,6 +21,7 @@ import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
+import "../repositories/models/undelivered_messages.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/prompt_upload_repository.dart";
@@ -616,10 +617,16 @@ class SesoriAgentService({
     Log.i("Late release of the harness process of agent ${agent.id}: ${outcome.name}");
   }
 
-  /// The agents of the caller's profile, oldest first.
-  Future<List<SesoriAgent>> listAgents({required SesoriToolCaller caller}) async {
+  /// The agents of the caller's profile, oldest first, each with the messages
+  /// to it still undelivered.
+  Future<List<({SesoriAgent agent, UndeliveredMessages? undelivered})>> listAgents({
+    required SesoriToolCaller caller,
+  }) async {
     final orchestrator = await _orchestrator(caller: caller);
-    return await _agentsOf(profileId: orchestrator.profileId);
+    return [
+      for (final agent in await _agentsOf(profileId: orchestrator.profileId))
+        (agent: agent, undelivered: await _messages.undeliveredToAgent(agent: agent)),
+    ];
   }
 
   /// The agents of [profileId], retired ones included, oldest first, as the

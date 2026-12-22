@@ -13,6 +13,7 @@ import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_account_choice.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
+import "../messages/undelivered_messages_formatter.dart";
 import "agent_tool.dart";
 import "sesori_playbook.dart";
 
@@ -25,6 +26,7 @@ class AgentToolGroup({
   required final AgentWorktreeService _worktrees,
 }) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+  static const UndeliveredMessagesFormatter _undelivered = UndeliveredMessagesFormatter();
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.agents;
@@ -143,7 +145,12 @@ class AgentToolGroup({
       case AgentTool.listAgents:
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";
-        return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
+        return [
+          for (final (:agent, :undelivered) in agents) ...[
+            _agentLine(agent: agent),
+            if (undelivered != null) "  ${_undelivered.format(undelivered: undelivered, recipientName: agent.name)}",
+          ],
+        ].join("\n");
       case AgentTool.updateAgent:
         final args = _arguments.parse(json: arguments, fromJson: UpdateAgentArguments.fromJson);
         final name = optionalToolText(value: args.name);

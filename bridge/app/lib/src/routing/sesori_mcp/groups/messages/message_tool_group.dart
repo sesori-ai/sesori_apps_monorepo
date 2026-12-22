@@ -14,6 +14,7 @@ import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../work/work_list_refusal_formatter.dart";
 import "message_tool.dart";
+import "undelivered_messages_formatter.dart";
 
 /// Messages between a profile's orchestrator and its agents.
 class MessageToolGroup({required final SesoriMessageService _messages}) implements SesoriToolGroup {
@@ -23,6 +24,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     kindFields: {},
   );
   static const WorkListRefusalFormatter _workRefusals = WorkListRefusalFormatter();
+  static const UndeliveredMessagesFormatter _undelivered = UndeliveredMessagesFormatter();
 
   /// How much of a message to an agent its result repeats for the app's line,
   /// at most: [_fitted] shortens it further when the encoded detail line
@@ -182,7 +184,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
             null => null,
           },
         );
-        return sentResult(
+        final result = sentResult(
           agentId: sent.agent.id,
           agentName: sent.agent.name,
           text: text,
@@ -192,13 +194,21 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           },
           messageId: sent.messageId,
         );
+        return switch (sent.undelivered) {
+          final undelivered? =>
+            "$result ${_undelivered.format(undelivered: undelivered, recipientName: sent.agent.name)}",
+          null => result,
+        };
       case MessageTool.messageSesori:
         final args = _arguments.parse(json: arguments, fromJson: MessageSesoriArguments.fromJson);
-        await _messages.messageSesori(
+        final undelivered = await _messages.messageSesori(
           caller: caller,
           text: requiredToolText(value: args.text, field: "text"),
         );
-        return "Your message to Sesori is on its way.";
+        const sending = "Your message to Sesori is on its way.";
+        return undelivered == null
+            ? sending
+            : "$sending ${_undelivered.format(undelivered: undelivered, recipientName: "Sesori")}";
     }
   }
 

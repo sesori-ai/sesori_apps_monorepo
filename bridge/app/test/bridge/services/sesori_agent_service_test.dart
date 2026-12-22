@@ -519,6 +519,32 @@ void main() {
     );
   });
 
+  test("list_agents names the messages to an agent that have waited longer than a minute", () async {
+    final agent = await createAgent(name: "SEO");
+    final line = "- SEO (id: ${agent.id})\n  harness: fake\n  running";
+    Future<void> storeUnsent({required SesoriMessageDirection direction, required DateTime at}) =>
+        SesoriMessageRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: Clock.fixed(at),
+        ).add(agentSessionId: agent.sessionId, direction: direction, text: "Check CI.");
+
+    await storeUnsent(direction: SesoriMessageDirection.toSesori, at: DateTime.utc(2025, 12, 8, 9));
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      line,
+      reason: "that one is to Sesori",
+    );
+
+    await storeUnsent(direction: SesoriMessageDirection.toAgent, at: DateTime.utc(2025, 12, 8, 10));
+    await storeUnsent(direction: SesoriMessageDirection.toAgent, at: DateTime.utc(2025, 12, 8, 11));
+    await storeUnsent(direction: SesoriMessageDirection.toAgent, at: DateTime.now());
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      "$line\n  2 earlier messages to SEO are not confirmed as read yet, the oldest from 2025-12-08T10:00:00Z. "
+      "Don't send them again: they stay in line until they are read.",
+    );
+  });
+
   test("create_agent works in its folder's catalog project", () async {
     projects.outcomes["/work/site"] = const OpenProjectSuccess(
       project: Project(id: "/work/site-id", name: null, path: "/work/site", time: null, voiceGlossaryKey: null),
