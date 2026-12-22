@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:hermes_plugin/hermes_plugin.dart' show HermesBinary;
 import 'package:sesori_bridge/src/foundation/process_runner.dart';
 import 'package:sesori_bridge/src/server/api/system_process_api.dart';
 import 'package:sesori_bridge/src/server/api/windows_job_object_api.dart';
@@ -593,6 +594,65 @@ void main() {
 
         expect(await _waitUntilGone(pid: grandchildPid), isTrue, reason: 'sleep $grandchildPid survived its parent');
       });
+
+      // A stop, restart or idle suspension of the Hermes plugin ends its process
+      // this way. The user's own Hermes turns run on the gateway it leaves alone.
+      test("stopping Hermes ends its commands and leaves its shared gateway with its work running", () async {
+        if (Platform.isWindows) {
+          return;
+        }
+
+        final realService = BridgeHostProcessService(
+          processStarter: Process.start,
+          processRepository: ProcessRepository(
+            api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),
+            windowsJobObjectApi: WindowsJobObjectApi(),
+            currentUser: null,
+          ),
+          clock: const ServerClock(),
+          currentUser: null,
+          isWindows: false,
+        );
+        // Stands in for `hermes acp` with a tool command and the gateway it
+        // started, which runs a command of the user's.
+        final spawned = await realService.spawn(
+          includeParentEnvironment: true,
+          executable: '/bin/sh',
+          arguments: const [
+            '-c',
+            r"""
+sleep 60 & command=$!
+/bin/sh -c 'sleep 60 & echo $!; wait' hermes gateway run --quiet --idle-exit & gateway=$!
+echo $command $gateway
+wait""",
+          ],
+          environment: null,
+          workingDirectory: null,
+          runInShell: false,
+          lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: HermesBinary.sharedHelperArguments),
+        );
+        unawaited(spawned.stderr.drain<void>());
+        final lines = await spawned.stdout
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .take(2)
+            .map((line) => [for (final pid in line.split(' ')) int.parse(pid)])
+            .toList();
+        final [command, gateway] = lines.singleWhere((pids) => pids.length == 2);
+        final [userCommand] = lines.singleWhere((pids) => pids.length == 1);
+        addTearDown(() {
+          for (final pid in [command, gateway, userCommand]) {
+            Process.killPid(pid, ProcessSignal.sigkill);
+          }
+        });
+
+        await realService.signalGraceful(pid: spawned.pid);
+        await spawned.exitCode.timeout(const Duration(seconds: 5));
+
+        expect(await _waitUntilGone(pid: command), isTrue, reason: 'the tool command survived');
+        expect(await _isRunning(pid: gateway), isTrue, reason: 'the gateway was ended');
+        expect(await _isRunning(pid: userCommand), isTrue, reason: "the gateway's own work was ended");
+      });
     });
   });
 }
@@ -615,13 +675,17 @@ ProcessIdentity _identity({
 
 Future<bool> _waitUntilGone({required int pid}) async {
   for (var attempt = 0; attempt < 50; attempt++) {
-    final result = await Process.run('ps', <String>['-p', '$pid', '-o', 'stat=']);
-    final state = result.stdout.toString().trim();
-    // An exited orphan can linger briefly as a zombie until init reaps it.
-    if (result.exitCode != 0 || state.isEmpty || state.startsWith('Z')) return true;
+    if (!await _isRunning(pid: pid)) return true;
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
   return false;
+}
+
+Future<bool> _isRunning({required int pid}) async {
+  final result = await Process.run('ps', <String>['-p', '$pid', '-o', 'stat=']);
+  final state = result.stdout.toString().trim();
+  // An exited orphan can linger briefly as a zombie until init reaps it.
+  return result.exitCode == 0 && state.isNotEmpty && !state.startsWith('Z');
 }
 
 SignalResult _signalResult({required int pid, required ShutdownSignal signal}) {

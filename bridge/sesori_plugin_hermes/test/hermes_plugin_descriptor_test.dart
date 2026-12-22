@@ -625,6 +625,16 @@ void main() {
 
       await plugin.shutdown(budget: null);
       expect(processes.gracefulSignals, [101, 100]);
+      // Stopping a Hermes process leaves its shared gateway running: the user's
+      // own turns run there too.
+      for (final index in [2, 3]) {
+        expect(
+          processes.lifetimes[index],
+          isA<ProcessEndsWithBridge>().having((it) => it.sharedHelperArguments, "sharedHelperArguments", {
+            "--idle-exit",
+          }),
+        );
+      }
     });
 
     for (final (version, canAttach) in [("0.23.0", false), (HermesPluginDescriptor.gatewayAttachMinVersion, true)]) {
@@ -868,6 +878,7 @@ class _ProbeProcessService({
   final List<List<String>> spawnedArguments = <List<String>>[];
   final List<Map<String, String>?> spawnedEnvironments = <Map<String, String>?>[];
   final List<int> gracefulSignals = <int>[];
+  final List<ProcessLifetime> lifetimes = <ProcessLifetime>[];
 
   @override
   Future<SpawnedProcess> spawn({
@@ -882,6 +893,7 @@ class _ProbeProcessService({
     spawnedExecutables.add(executable);
     spawnedArguments.add(List<String>.from(arguments));
     spawnedEnvironments.add(environment);
+    lifetimes.add(lifetime);
     final error = spawnError;
     if (error != null) {
       throw error;
