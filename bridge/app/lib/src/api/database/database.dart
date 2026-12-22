@@ -90,6 +90,8 @@ class AppDatabase(super.e) extends _$AppDatabase {
   @override
   int get schemaVersion => 61;
 
+  /// Never bind what a user wrote in a migration: if the database closes midway,
+  /// the error still quotes the values, and it ends up in logs.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async => await m.createAll(),
