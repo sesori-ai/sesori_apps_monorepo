@@ -149,7 +149,10 @@ defaults and queued client sends coherent.
   list's label clears while the user is looking. An older bridge sends no interruption and an older app ignores it.
 - A Hermes turn that outlived a bridge crash or kill (see [the shared gateway](../HARNESS_CAPABILITIES.md#the-shared-hermes-gateway))
   is a running turn after the restart: the session is busy with Stop and shows no Interrupted line or Continue, a new
-  message waits and goes out once when it ends, and its answer then appears, in an open chat and in one opened later. If the turn is really gone, the
+  message waits and goes out once when it ends, and its answer then appears, in an open chat and in one opened later.
+  Stop ends exactly that turn and drops the waiting messages. When Hermes does not confirm the stop, a "Session not
+  stopped" dialog says the harness is still working on a turn from before Sesori restarted, and the turn and the waiting
+  messages stay. An older app shows its general "couldn't safely stop" text there. If the turn is really gone, the
   Interrupted line and Continue appear as usual.
 - The prompt after a Stop is answered on every harness, including a Stop pressed while the session was idle. Hermes
   refuses the next prompt when a cancel reaches its idle session, so the bridge sends Hermes no cancel then.

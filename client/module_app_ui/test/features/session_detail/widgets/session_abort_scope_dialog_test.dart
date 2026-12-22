@@ -83,4 +83,23 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets("an unconfirmed stop says the harness goes on", (tester) async {
+    final cubit = _MockSessionDetailCubit();
+    when(() => cubit.state).thenReturn(const SessionDetailState.loading(launchHandoff: null, seededComposer: null));
+    when(
+      () => cubit.abort(subAgents: SessionAbortSubAgentPolicy.confirm),
+    ).thenAnswer((_) async => _refusal(SessionAbortRefusalReason.turnStopUnconfirmed));
+
+    await _pumpStopButton(tester, cubit);
+
+    expect(find.text("Session not stopped"), findsOneWidget);
+    expect(
+      find.text(
+        "This harness is still working on a turn from before Sesori restarted, and it didn’t confirm the stop. "
+        "Try again, or wait for it to finish.",
+      ),
+      findsOneWidget,
+    );
+  });
 }

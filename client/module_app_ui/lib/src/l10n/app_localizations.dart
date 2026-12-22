@@ -3532,6 +3532,12 @@ abstract class AppLocalizations {
   /// **'Stop the parent session; this harness cannot stop sub-agents individually.'**
   String get sessionDetailStopNotAcceptedSubAgentMessage;
 
+  /// No description provided for @sessionDetailStopNotAcceptedUnconfirmedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is still working on a turn from before Sesori restarted, and it didn’t confirm the stop. Try again, or wait for it to finish.'**
+  String sessionDetailStopNotAcceptedUnconfirmedMessage(String harness);
+
   /// No description provided for @sessionDetailStopScopeTitle.
   ///
   /// In en, this message translates to:

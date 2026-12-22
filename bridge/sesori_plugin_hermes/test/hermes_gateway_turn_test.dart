@@ -229,6 +229,13 @@ void main() {
 
     Iterable<Map<String, dynamic>> prompts() => fake.written.where((frame) => frame["method"] == "session/prompt");
 
+    Future<PluginAbortResult> stop() => plugin.abortSession(
+      sessionId: "mine",
+      subAgents: PluginAbortSubAgentPolicy.confirm,
+      useAtomicStop: false,
+      knownSubAgentSessionIds: const {},
+    );
+
     test("keeps its session busy, and the message behind it goes out once when it ends", () async {
       await restart();
       expect(await plugin.getSessionStatuses(), {"mine": const PluginSessionStatus.busy()});
@@ -273,6 +280,36 @@ void main() {
 
       gateway.endTurn("mine");
       await eventually(isIdle);
+    });
+
+    test("a stop ends it and drops the message behind it", () async {
+      await restart();
+      await send("next");
+      await followed();
+
+      expect(await stop(), isA<PluginAbortAccepted>());
+      await eventually(isIdle);
+      expect(gateway.sessions["mine"]?.state, "idle");
+      expect(gateway.sessions["user"]?.state, "running");
+      expect(prompts(), isEmpty);
+      // Hermes refuses the next prompt of an idle session that got a cancel.
+      expect(fake.written.where((frame) => frame["method"] == "session/cancel"), isEmpty);
+    });
+
+    test("an unconfirmed stop is refused and keeps everything", () async {
+      await restart();
+      await send("next");
+      await followed();
+      gateway.refusal = "brand_new_reason";
+
+      final result = await IOOverrides.runZoned(stop, stderr: () => logs);
+      expect(
+        result,
+        isA<PluginAbortNotPerformed>().having((r) => r.reason, "reason", PluginAbortRefusalReason.turnStopUnconfirmed),
+      );
+      expect(await isIdle(), isFalse);
+      expect(await plugin.getQueuedPrompts(sessionId: "mine"), hasLength(1));
+      expectNoSecretsLogged();
     });
 
     test("that is gone leaves its session idle", () async {

@@ -66,6 +66,11 @@ enum SessionAbortRefusalReason() {
   @JsonValue("subAgentStopUnsupported")
   subAgentStopUnsupported,
 
+  /// The harness still works on a turn from before Sesori restarted and did
+  /// not confirm that it stopped. Queued messages are kept.
+  @JsonValue("turnStopUnconfirmed")
+  turnStopUnconfirmed,
+
   @JsonValue("unknown")
   unknownEnumValue,
 }
@@ -73,16 +78,18 @@ enum SessionAbortRefusalReason() {
 SessionAbortRefusalReason _abortRefusalReasonFromJson(String value) => switch (value) {
   "residentWorkCompletionUnknown" => SessionAbortRefusalReason.residentWorkCompletionUnknown,
   "subAgentStopUnsupported" => SessionAbortRefusalReason.subAgentStopUnsupported,
+  "turnStopUnconfirmed" => SessionAbortRefusalReason.turnStopUnconfirmed,
   _ => SessionAbortRefusalReason.unknownEnumValue,
 };
 
 String _abortRefusalReasonToJson(SessionAbortRefusalReason value) => switch (value) {
   SessionAbortRefusalReason.residentWorkCompletionUnknown => "residentWorkCompletionUnknown",
   SessionAbortRefusalReason.subAgentStopUnsupported => "subAgentStopUnsupported",
+  SessionAbortRefusalReason.turnStopUnconfirmed => "turnStopUnconfirmed",
   SessionAbortRefusalReason.unknownEnumValue => "unknown",
 };
 
-/// Typed 409 body. Only [SessionAbortNotPerformedRefusal] proves no abort side effect.
+/// Typed 409 body. Only [SessionAbortNotPerformedRefusal] proves that the bridge dropped nothing.
 @Freezed(unionKey: "kind", fallbackUnion: "unknown", copyWith: false, fromJson: true, toJson: true)
 sealed class SessionAbortRefusal with _$SessionAbortRefusal {
   const factory notPerformed({

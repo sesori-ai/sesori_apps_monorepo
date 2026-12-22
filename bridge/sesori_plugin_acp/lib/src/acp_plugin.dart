@@ -2263,6 +2263,8 @@ abstract class AcpPlugin({
     state.runsOutsideProcess = true;
     state.tail = state.tail.then((_) async {
       await ended;
+      // A stop under way decides first whether the prompts behind still go out.
+      await state.outsideStop;
       state.runsOutsideProcess = false;
       if (_disposed) return;
       _finishTurn(sessionId: sessionId, state: state, turn: null, failed: false, refused: false);
@@ -2805,7 +2807,15 @@ abstract class AcpPlugin({
     required bool userStop,
   }) async {
     if (scopedStopCapability == AcpScopedStopCapability.unsupported) {
-      final runsOutside = _turnStates[sessionId]?.runsOutsideProcess ?? false;
+      final state = _turnStates[sessionId];
+      final runsOutside = state != null && state.runsOutsideProcess;
+      if (runsOutside) {
+        final stop = stopTurnOutsideProcess(sessionId: sessionId);
+        state.outsideStop = stop;
+        if (!await stop) {
+          return const PluginAbortNotPerformed(reason: PluginAbortRefusalReason.turnStopUnconfirmed);
+        }
+      }
       if (userStop) _markUserStop(sessionId: sessionId);
       // The process runs no turn of its own then, so there is none to cancel.
       await _abortSession(sessionId: sessionId, sendSessionCancel: !runsOutside);
@@ -3133,7 +3143,14 @@ abstract class AcpPlugin({
         ]);
       } else {
         await Future.wait([
-          for (final sessionId in activeSessionIds) _abortSession(sessionId: sessionId, sendSessionCancel: true),
+          for (final sessionId in activeSessionIds)
+            _abortSessionScope(
+              sessionId: sessionId,
+              subAgents: PluginAbortSubAgentPolicy.stop,
+              useAtomicStop: false,
+              knownSubAgentSessionIds: const {},
+              userStop: false,
+            ),
         ]);
         childSessionTracker.cancelAll().forEach(_eventBuffer.add);
       }
@@ -3206,8 +3223,9 @@ abstract class AcpPlugin({
   Future<void> deletedSessionWorkEnded({required String sessionId}) async => await _retiringSessions[sessionId];
 
   /// Ends [sessionId]'s turn that runs outside the agent process, for a harness
-  /// whose turns outlive it. Asked for a deleted session whose work the process
-  /// can't show as ended. True when no turn runs any more. Must never throw.
+  /// whose turns outlive it. Asked to stop such a turn, and for a deleted
+  /// session whose work the process can't show as ended. True when no turn runs
+  /// any more. Must never throw.
   Future<bool> stopTurnOutsideProcess({required String sessionId}) async => false;
 
   /// Closes a deleted session on the agent. When the agent can't show that the
@@ -3830,6 +3848,9 @@ class _SessionTurnState() {
 
   /// Whether the turn at the head of the chain runs outside the agent process.
   bool runsOutsideProcess = false;
+
+  /// The latest stop of that turn; true once no turn runs any more.
+  Future<bool>? outsideStop;
 
   /// Existing-session prompts accepted but not yet dispatched to ACP.
   final List<_QueuedAcpPrompt> queue = [];

@@ -27,6 +27,9 @@ void main() {
     );
     expect(subAgentRefusal.toJson(), {"kind": "notPerformed", "reason": "subAgentStopUnsupported"});
     expect(SessionAbortRefusal.fromJson(subAgentRefusal.toJson()), subAgentRefusal);
+    const unconfirmedRefusal = SessionAbortRefusal.notPerformed(reason: SessionAbortRefusalReason.turnStopUnconfirmed);
+    expect(unconfirmedRefusal.toJson(), {"kind": "notPerformed", "reason": "turnStopUnconfirmed"});
+    expect(SessionAbortRefusal.fromJson(unconfirmedRefusal.toJson()), unconfirmedRefusal);
     expect(
       SessionAbortRefusal.fromJson(const {"kind": "notPerformed", "reason": "future"}),
       const SessionAbortRefusal.notPerformed(reason: SessionAbortRefusalReason.unknownEnumValue),
