@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
+// Source: anomalyco/opencode@v2.6.6 (bd15a6c20e7fc1af357e209f5627f184e644c40c)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -20,6 +20,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
     required this.time,
     required this.agent,
     required this.model,
+    required this.credentialID,
     required this.content,
     required this.snapshot,
     required this.finish,
@@ -38,6 +39,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
       time: SessionMessageAssistantTime.fromJson(json["time"] as Map<String, dynamic>),
       agent: json["agent"] as String,
       model: ModelRef.fromJson(json["model"] as Map<String, dynamic>),
+      credentialID: json["credentialID"] as String?,
       content: (json["content"] as List<dynamic>).map((e) => SessionMessageAssistantContent.fromJson(e as Map<String, dynamic>)).toList(),
       snapshot: json["snapshot"] == null ? null : SessionMessageAssistantSnapshot.fromJson(json["snapshot"] as Map<String, dynamic>),
       finish: json["finish"] == null ? null : SessionMessageAssistantFinish.fromJson(json["finish"] as String),
@@ -59,6 +61,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
       "type": "assistant",
       "agent": agent,
       "model": model.toJson(),
+      "credentialID": ?credentialID,
       "content": content.map((e) => e.toJson()).toList(),
       "snapshot": ?snapshot?.toJson(),
       "finish": ?finish?.toJson(),
@@ -79,6 +82,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
     SessionMessageAssistantTime? time,
     String? agent,
     ModelRef? model,
+    String? credentialID,
     List<SessionMessageAssistantContent>? content,
     SessionMessageAssistantSnapshot? snapshot,
     SessionMessageAssistantFinish? finish,
@@ -95,6 +99,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
       time: time ?? this.time,
       agent: agent ?? this.agent,
       model: model ?? this.model,
+      credentialID: credentialID ?? this.credentialID,
       content: content ?? this.content,
       snapshot: snapshot ?? this.snapshot,
       finish: finish ?? this.finish,
@@ -116,6 +121,7 @@ class SessionMessageAssistant implements SessionMessageInfo {
           other.time == time &&
           other.agent == agent &&
           other.model == model &&
+          other.credentialID == credentialID &&
           const DeepCollectionEquality().equals(other.content, content) &&
           other.snapshot == snapshot &&
           other.finish == finish &&
@@ -127,13 +133,14 @@ class SessionMessageAssistant implements SessionMessageInfo {
           other.retry == retry);
 
   @override
-  int get hashCode => Object.hash(id, const DeepCollectionEquality().hash(metadata), time, agent, model, const DeepCollectionEquality().hash(content), snapshot, finish, rawFinish, native, cost, tokens, error, retry);
+  int get hashCode => Object.hash(id, const DeepCollectionEquality().hash(metadata), time, agent, model, credentialID, const DeepCollectionEquality().hash(content), snapshot, finish, rawFinish, native, cost, tokens, error, retry);
 
   final String id;
   final Map<String, dynamic>? metadata;
   final SessionMessageAssistantTime time;
   final String agent;
   final ModelRef model;
+  final String? credentialID;
   final List<SessionMessageAssistantContent> content;
   final SessionMessageAssistantSnapshot? snapshot;
   final SessionMessageAssistantFinish? finish;
