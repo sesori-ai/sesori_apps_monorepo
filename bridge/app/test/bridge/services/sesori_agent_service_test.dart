@@ -540,7 +540,8 @@ void main() {
     await storeUnsent(direction: SesoriMessageDirection.toAgent, at: DateTime.now());
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      "$line\n  2 earlier messages to SEO are not delivered yet, the oldest from 2025-12-08T10:00:00Z.",
+      "$line\n  2 earlier messages to SEO are not confirmed as read yet, the oldest from 2025-12-08T10:00:00Z. "
+      "Don't send them again: they stay in line until they are read.",
     );
   });
 

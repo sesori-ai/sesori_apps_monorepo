@@ -634,14 +634,16 @@ void main() {
       now = waiting.first.createdAt.add(const Duration(minutes: 1));
       expect(
         await send("Three."),
-        "$sending 1 earlier message to $recipient is not delivered yet, from ${stamp(waiting.first)}.",
+        "$sending 1 earlier message to $recipient is not confirmed as read yet, from ${stamp(waiting.first)}. "
+        "Don't send it again: it stays in line until it is read.",
       );
 
       now = now.add(const Duration(minutes: 5));
       notices.mode = ScriptedNoticeMode.send;
       expect(
         await send("Four."),
-        "$sending 3 earlier messages to $recipient are not delivered yet, the oldest from ${stamp(waiting.first)}.",
+        "$sending 3 earlier messages to $recipient are not confirmed as read yet, the oldest from ${stamp(waiting.first)}. "
+        "Don't send them again: they stay in line until they are read.",
       );
 
       // That one took the others along.
