@@ -484,8 +484,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   `__omp_worker_daemon_broker` and the tiny and mnemopi shared workers before) is
   spared with everything under it, whichever `omp` spawned it: it serves terminal
   sessions too, keeps named `bash` services running until `omp ps stop`, and exits on
-  its own once idle. On Windows `omp` starts outside the job object and its stop
-  force-kills each non-helper process from a `Win32_Process` snapshot instead of
+  its own once idle. Hermes's shared gateway (the process with `--idle-exit`) is spared
+  the same way: the user's own Hermes turns run in it. On Windows both harnesses start
+  outside the job object and their stop force-kills each non-helper process from a
+  `Win32_Process` snapshot instead of
   `taskkill /T`; the `bridge-windows-tests` job of the hourly release proves the tool command
   ends and the helper survives. Short commands keep
   root-only signals, so the detached OpenCode 2 service survives. Failure signals:

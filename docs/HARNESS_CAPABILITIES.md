@@ -986,6 +986,28 @@ The turn runs on, and Sesori logs why, when the delete can't stop it:
 A turn that runs on can also write its removed worktree folder back, for example with `mkdir -p <folder>/build`
 (verified live); Sesori does not remove it a second time.
 
+Sesori never ends the gateway itself, whoever started it, because the user's own turns run there too. Every other
+process its Hermes process started still ends with it; a gateway nobody uses exits on its own after ten minutes. What
+happens to a turn Sesori started:
+
+- An orderly bridge stop or restart cancels it first, on every platform: the turn ends, its running command is
+  interrupted and an open permission request is refused (verified live).
+- After a crash, a kill or a cancel that gets no answer in time, it runs on to its end. It already did where launchd
+  owned the gateway; now also on Linux and Windows. A message sent to the session meanwhile waits for the old turn, and
+  both answers appear (verified live).
+- A permission request such a turn has open, or opens later, is refused after Hermes's own timeout, 300 seconds by
+  default, and the command does not run. If a message is sent to the session before that, the request appears again and
+  the answer reaches Hermes; opening the session alone does not show it (verified live). A Hermes set to approve
+  commands automatically runs them without asking.
+
+Limits:
+
+- Linux and Windows were not run live.
+- On Windows, Hermes starts outside the bridge's job object, as Oh My Pi does, so after a bridge crash Windows no
+  longer ends its processes (read from the source).
+- When Hermes's files are replaced while the gateway runs, the gateway keeps the old version loaded until it exits
+  (read from the source).
+
 ## Stop on archive
 
 Archiving a running root session first runs the bridge's Stop with `stop` (the turn and its running sub-agents),

@@ -513,7 +513,7 @@ class const HermesPluginDescriptor({
     final processFactory = hostProcessAcpFactory(
       processes: host.processes,
       environment: host.environment,
-      sharedHelperArguments: const <String>{},
+      sharedHelperArguments: HermesBinary.sharedHelperArguments,
     );
     final commandExecutor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
