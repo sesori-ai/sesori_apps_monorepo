@@ -78,7 +78,6 @@ class BridgeProcessRepository.forTesting({
   static const Duration defaultGracefulShutdownTimeout = Duration(seconds: 60);
   static const Duration defaultGracefulTreeStopTimeout = Duration(seconds: 5);
   static const Duration defaultForcedExitTimeout = Duration(seconds: 5);
-  static const Duration _treeStopPollInterval = Duration(milliseconds: 100);
 
   final StreamController<BridgeProcessExit> _exits = StreamController<BridgeProcessExit>.broadcast(sync: true);
   _ActiveBridgeProcess? _active;
@@ -278,12 +277,8 @@ class BridgeProcessRepository.forTesting({
   /// Returns whether the whole tree ended.
   Future<bool> _endTreeGracefully({required int pid}) async {
     if (!_processApi.sendGracefulTreeSignal(pid: pid)) return false;
-    final Stopwatch waited = Stopwatch()..start();
-    while (waited.elapsed < _gracefulTreeStopTimeout) {
-      await Future<void>.delayed(_treeStopPollInterval);
-      if (!_processApi.isProcessGroupRunning(pid: pid)) return true;
-    }
-    return false;
+    await Future<void>.delayed(_gracefulTreeStopTimeout);
+    return !_processApi.isProcessGroupRunning(pid: pid);
   }
 
   Future<void> _observeExit({required _ActiveBridgeProcess active}) async {
