@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../api/hermes_acp_api.dart";
 import "../api/hermes_gateway_api.dart";
 import "../models/hermes_gateway_dto.dart";
 
@@ -14,13 +15,20 @@ enum HermesTurnStop() {
 }
 
 /// Stops one session's turn on the shared gateway and nothing else in it.
-class HermesGatewayRepository({required final HermesGatewayApi _api}) {
+class HermesGatewayRepository({
+  required final HermesAcpApi _acpApi,
+  required final HermesGatewayApi _gatewayApi,
+
+  /// Prefix of its log lines, from the plugin's composer.
+  required final String _pluginId,
+}) {
+  static const Duration _attachTimeout = Duration(seconds: 30);
   static const Duration _stopTimeout = Duration(seconds: 15);
   static const Duration _recheckInterval = Duration(milliseconds: 200);
 
   /// Completes once no turn runs in [sessionId]; throws when that can't be shown.
   Future<HermesTurnStop> stopTurn({required String sessionId}) async {
-    final attach = await _api.attach();
+    final attach = await _acpApi.attachGateway(timeout: _attachTimeout);
     switch (attach.state) {
       case HermesGatewayState.absent:
         return HermesTurnStop.noGateway;
@@ -38,7 +46,7 @@ class HermesGatewayRepository({required final HermesGatewayApi _api}) {
     if (url == null || protocols == null) {
       throw const HermesGatewayException(message: "the attach reply has no address or protocols", cause: null);
     }
-    final connection = await _api.connect(url: url, protocols: protocols);
+    final connection = await _gatewayApi.connect(url: url, protocols: protocols);
     try {
       return await _stopTurn(connection: connection, sessionId: sessionId).timeout(_stopTimeout);
     } finally {
@@ -70,7 +78,7 @@ class HermesGatewayRepository({required final HermesGatewayApi _api}) {
         await connection.detachSession(sessionId: sessionId, subscriptionId: session.subscriptionId);
       } on HermesGatewayException catch (error, stackTrace) {
         // The turn is over, and closing the connection detaches it as well.
-        Log.w("[hermes] could not detach from deleted session $sessionId", error, stackTrace);
+        Log.w("[$_pluginId] could not detach from deleted session $sessionId", error, stackTrace);
       }
       return HermesTurnStop.notRunning;
     }

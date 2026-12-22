@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:hermes_plugin/src/api/hermes_acp_api.dart";
 import "package:hermes_plugin/src/api/hermes_gateway_api.dart";
 import "package:hermes_plugin/src/repositories/hermes_gateway_repository.dart";
 import "package:test/test.dart";
@@ -14,7 +15,14 @@ void main() {
     gateway = await FakeHermesGateway.start();
     gateway.sessions["user"] = FakeGatewaySession(generation: 3, state: "running");
     repository = HermesGatewayRepository(
-      api: HermesGatewayApi(binaryPath: "/fixture/hermes", commandExecutor: gateway, environment: const {}),
+      acpApi: HermesAcpApi(
+        binaryPath: "/fixture/hermes",
+        processFactory: (_) async => throw StateError("no agent process expected"),
+        commandExecutor: gateway,
+        environment: const {},
+      ),
+      gatewayApi: HermesGatewayApi(),
+      pluginId: "hermes",
     );
   });
 

@@ -2,7 +2,6 @@ import "dart:async";
 import "dart:convert";
 import "dart:io" as io;
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandExecutor;
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../models/hermes_gateway_dto.dart";
@@ -25,37 +24,9 @@ class const HermesGatewayRefusal({
 
 /// The Hermes gateway: one process per profile that runs the turns of every
 /// Hermes client on this computer, the user's own included.
-class HermesGatewayApi({
-  required final String _binaryPath,
-  required final CommandExecutor _commandExecutor,
-  required final Map<String, String> _environment,
-}) {
+class HermesGatewayApi() {
   static const String _protocol = "hermes-gateway-v1";
-  static const Duration _attachTimeout = Duration(seconds: 30);
   static const Duration _connectTimeout = Duration(seconds: 5);
-
-  /// Finds the running gateway; without `--start` it never starts one. A
-  /// refusal is part of the reply, so the exit code adds nothing.
-  Future<HermesGatewayAttachDto> attach() async {
-    final result = await _commandExecutor.run(
-      executable: _binaryPath,
-      arguments: const ["gateway", "attach", "--json"],
-      workingDirectory: null,
-      environment: _environment,
-      timeout: _attachTimeout,
-    );
-    try {
-      return HermesGatewayAttachDto.fromJson(jsonDecodeMap(result.stdout));
-    } on Object catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        HermesGatewayException(
-          message: "unreadable attach reply (exit code ${result.exitCode}, ${error.runtimeType})",
-          cause: error,
-        ),
-        stackTrace,
-      );
-    }
-  }
 
   /// Dials the gateway once with the single-use ticket in [protocols].
   Future<HermesGatewayConnection> connect({required String url, required List<String> protocols}) async {
