@@ -7,12 +7,16 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/hermes_acp_api.dart";
+import "../api/hermes_gateway_api.dart";
 import "../api/hermes_profile_api.dart";
 import "../hermes_binary.dart";
 import "../hermes_event_mapper.dart";
 import "../hermes_identity.dart";
 import "../hermes_plugin_impl.dart";
 import "../repositories/hermes_catalog_repository.dart";
+import "../repositories/hermes_gateway_repository.dart";
+import "../repositories/hermes_started_session_repository.dart";
+import "../services/hermes_deleted_session_service.dart";
 import "../services/hermes_sesori_tools_gate.dart";
 import "../services/hermes_session_options_service.dart";
 
@@ -63,6 +67,12 @@ class const HermesPluginDescriptor({
   /// [minVersion] reaches this release.
   static const String sessionMcpKeepsProfileServersVersion = "1.0.8";
 
+  /// Oldest Hermes Agent release with `hermes gateway attach`, which reaches one
+  /// session's turn on the shared gateway. 0.22.1 and 0.22.3 to 0.23.0 run turns
+  /// there without it; older ones run them in `hermes acp` itself.
+  static const String gatewayAttachMinVersion = "0.23.1";
+
+  static final SemanticVersion _gatewayAttachMinHermesVersion = SemanticVersion.parse(value: gatewayAttachMinVersion);
   static final SemanticVersion _minHermesVersion = SemanticVersion.parse(value: minVersion);
   static final SemanticVersion _sesoriToolsMinHermesVersion = SemanticVersion.parse(value: sesoriToolsMinVersion);
   static final SemanticVersion _sessionMcpKeepsProfileServersHermesVersion = SemanticVersion.parse(
@@ -453,11 +463,23 @@ class const HermesPluginDescriptor({
     if (host.startAborted.isAborted) {
       throw const PluginStartAbortedException();
     }
+    final hermesVersion = switch (runtime) {
+      _HermesRuntimeReady(:final version) => version,
+      _HermesRuntimeMissing() ||
+      _HermesRuntimePreAcpInstall() ||
+      _HermesRuntimeOutdated() ||
+      _HermesRuntimeUnknown() ||
+      _HermesRuntimeUnrecognized() => null,
+    };
+    final canAttach = hermesVersion != null && hermesVersion.compareTo(_gatewayAttachMinHermesVersion) >= 0;
+    if (!canAttach) {
+      Log.i(
+        "[hermes] Hermes Agent is older than $gatewayAttachMinVersion or unverified, so a deleted session's turn "
+        "can't be stopped on its shared gateway",
+      );
+    }
     final sesoriToolsSupport = HermesSesoriToolsSupport.forVersion(
-      version: switch (runtime) {
-        _HermesRuntimeReady(:final version) => version,
-        _ => null,
-      },
+      version: hermesVersion,
       minVersion: _sesoriToolsMinHermesVersion,
       fixedVersion: _sessionMcpKeepsProfileServersHermesVersion,
     );
@@ -514,13 +536,14 @@ class const HermesPluginDescriptor({
       childSessions: childSessionTracker,
       clock: host.clock,
     );
+    final acpApi = HermesAcpApi(
+      binaryPath: binaryPath,
+      processFactory: processFactory,
+      commandExecutor: commandExecutor,
+      environment: host.environment,
+    );
     final catalogRepository = HermesCatalogRepository(
-      api: HermesAcpApi(
-        binaryPath: binaryPath,
-        processFactory: processFactory,
-        commandExecutor: commandExecutor,
-        environment: host.environment,
-      ),
+      api: acpApi,
     );
     final sessionOptionsService = HermesSessionOptionsService(
       repository: catalogRepository,
@@ -551,6 +574,18 @@ class const HermesPluginDescriptor({
           ? null
           : HermesSesoriMcpAccess(access: host.sesoriMcp, gate: sesoriToolsGate),
       sesoriToolsGate: sesoriToolsGate,
+      deletedSessionService: HermesDeletedSessionService(
+        gateway: HermesGatewayRepository(
+          acpApi: acpApi,
+          gatewayApi: HermesGatewayApi(),
+          pluginId: HermesPluginIdentity.id,
+        ),
+        startedSessions: HermesStartedSessionRepository(
+          store: host.store.scope(directoryName: HermesStartedSessionRepository.directoryName),
+        ),
+        pluginId: HermesPluginIdentity.id,
+        canAttach: canAttach,
+      ),
     );
     // Eagerly spawns the agent and runs the ACP handshake (bounded), so the
     // first mobile request is fast and the status reflects reality; a

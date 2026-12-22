@@ -56,6 +56,16 @@ class _PolicyPlugin({
     required String? agent,
   }) async => await validationHold?.future;
 
+  /// Answers the stop of a turn outside the process, null when there is none.
+  Future<bool> Function()? outsideStop;
+  final List<String> outsideStops = [];
+
+  @override
+  Future<bool> stopDeletedSessionOutsideProcess({required String sessionId}) async {
+    outsideStops.add(sessionId);
+    return await outsideStop?.call() ?? false;
+  }
+
   @override
   bool get supportsFormElicitation => forms;
 
@@ -750,6 +760,50 @@ void main() {
         await fake.exitCode.timeout(const Duration(seconds: 1));
         expect(frames(AcpMethods.sessionCancel), hasLength(1));
         expect(frames(AcpMethods.sessionClose), hasLength(1));
+      });
+
+      group("for a harness whose turns outlive its process", () {
+        test("a close that ended the turn asks for no stop outside the process", () async {
+          final session = await setUpDelete(close: true);
+          await plugin.deleteSession(session.id);
+          final workEnded = plugin.deletedSessionWorkEnded(sessionId: session.id);
+          respond(await waitForFrameCount(AcpMethods.sessionClose, 1), const {});
+          await workEnded;
+          expect(plugin.outsideStops, isEmpty);
+        });
+
+        for (final stopped in [true, false]) {
+          test("a refused close asks for it, and the process ends unless it worked: $stopped", () async {
+            final session = await setUpDelete(close: true);
+            plugin.outsideStop = () async => stopped;
+            await send(session.id, "stuck turn");
+            await waitForFrameCount(AcpMethods.sessionPrompt, 1);
+
+            await plugin.deleteSession(session.id);
+            final workEnded = plugin.deletedSessionWorkEnded(sessionId: session.id);
+            refuse(await waitForFrameCount(AcpMethods.sessionClose, 1), code: -32603);
+            await workEnded.timeout(const Duration(seconds: 1));
+
+            expect(plugin.outsideStops, [session.id]);
+            expect(plugin.client, stopped ? isNotNull : isNull);
+          });
+        }
+
+        test("a second delete neither repeats the stop nor ends the wait for it", () async {
+          await setUpDelete(close: true);
+          final hold = Completer<bool>();
+          plugin.outsideStop = () => hold.future;
+
+          await plugin.deleteSession("from an earlier run");
+          await plugin.deleteSession("from an earlier run");
+          var ended = false;
+          final workEnded = plugin.deletedSessionWorkEnded(sessionId: "from an earlier run").then((_) => ended = true);
+          await pump();
+          expect(ended, isFalse);
+          hold.complete(true);
+          await workEnded;
+          expect(plugin.outsideStops, ["from an earlier run"]);
+        });
       });
 
       for (final close in [true, false]) {

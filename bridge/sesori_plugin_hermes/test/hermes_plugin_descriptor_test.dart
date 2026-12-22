@@ -4,8 +4,11 @@ import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:hermes_plugin/hermes_plugin.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
+
+import "support/memory_host_json_store.dart";
 
 /// No Hermes profile: the descriptor tests never read a real `~/.hermes`.
 Map<String, String> _noProfileEnvironment() => const {"HOME": "/nonexistent/hermes-descriptor-test-home"};
@@ -624,6 +627,41 @@ void main() {
       expect(processes.gracefulSignals, [101, 100]);
     });
 
+    for (final (version, canAttach) in [("0.23.0", false), (HermesPluginDescriptor.gatewayAttachMinVersion, true)]) {
+      test("start says once whether Hermes $version can stop a deleted session's turn: $canAttach", () async {
+        final processes = _ProbeProcessService(
+          spawnError: null,
+          processSequence: [
+            for (final output in ["hermes-acp v$version\n", "Model: DeepSeek-V4-Flash\nProvider: OpenCode Go\n"])
+              _ProbeProcess(
+                pid: 1,
+                stdoutBytes: utf8.encode(output),
+                stderrBytes: const [],
+                exitCode: Future<int>.value(0),
+              ),
+          ],
+          servesAcp: true,
+        );
+        final logs = BufferingStdout();
+        final previousLevel = Log.level;
+        Log.level = LogLevel.info;
+        addTearDown(() => Log.level = previousLevel);
+        await IOOverrides.runZoned(() async {
+          final plugin = await _descriptor.start(
+            _StartPluginHost(
+              processes: processes,
+              config: config,
+              provisionedRuntimePath: "/resolved/hermes",
+              environment: _emptyHome(),
+              sesoriMcp: _RecordingSesoriMcp(),
+            ),
+          );
+          await plugin.shutdown(budget: null);
+        }, stderr: () => logs);
+        expect("can't be stopped on its shared gateway".allMatches(logs.text), hasLength(canAttach ? 0 : 1));
+      });
+    }
+
     group("Sesori's tools", () {
       Future<BridgePlugin> startHermes({
         required String version,
@@ -802,6 +840,9 @@ class _StartPluginHost({
     sesoriMcp.reads += 1;
     return sesoriMcp;
   }
+
+  @override
+  final MemoryHostJsonStore store = MemoryHostJsonStore();
 
   @override
   ServerClock get clock => const ServerClock();
