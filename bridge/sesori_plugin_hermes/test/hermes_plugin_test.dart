@@ -392,6 +392,18 @@ void main() {
       );
     });
 
+    test("a close refused as not_found means Hermes does not know the session", () {
+      AcpRpcException refusal({required Object? data}) => AcpRpcException(
+        method: AcpRpcException.responseMethod,
+        code: -32603,
+        message: "Internal error",
+        data: data,
+      );
+      expect(plugin.isUnknownSessionRefusal(error: refusal(data: const {"details": "not_found"})), isTrue);
+      expect(plugin.isUnknownSessionRefusal(error: refusal(data: const {"details": "boom"})), isFalse);
+      expect(plugin.isUnknownSessionRefusal(error: refusal(data: null)), isFalse);
+    });
+
     test("a selected catalog model is applied before session creation completes", () async {
       await connect();
 

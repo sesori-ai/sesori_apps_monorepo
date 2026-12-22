@@ -70,9 +70,16 @@ notification, a handoff link or a sub-agent row, belongs to an archived session 
 - Deletion never depends on a reachable backend: with the plugin uninstalled, disabled or unstartable, worktree cleanup
   is Git only, the backend delete is logged and skipped, and the plugin tombstone keeps a surviving backend session from
   re-import. A reachable backend that fails the delete preserves the session for retry.
-- For a backend that advertises session close, deleting an active session first cancels its turn and pending input,
-  waits within a bounded deadline for it to settle, then closes it before local plugin state goes. A timeout or close
-  failure stays observable and leaves local state retryable.
+- Deleting an ACP session returns at once and never fails on the harness's account: it cancels the turn and pending input
+  and forgets the session. In the background it waits up to 5 s for the turn to end, then sends `session/close` where
+  the harness offers it (up to 15 s). A refusal other than "unknown session" is logged with its details. When the turn,
+  a sub-agent of a session that was not closed, or an unanswered close shows that work may go on, the harness process
+  ends, but only once no other session is loaded in it: an idle session can still own a background command that ACP
+  does not report. Ending the process also ends the commands it started, background ones included, unless they detached
+  from its process tree. Hermes runs its turns in a separate gateway process, and whether one can outlive the ACP
+  process is not confirmed. The wait has no limit of its own and is logged when it starts and ends. Until then the deleted
+  session's updates are dropped and its permission and question requests are answered with cancel. A prompt sent while
+  the process ends runs on the next one.
 - Once deletion cleanup starts, the bridge suppresses session-created and session-updated events for the session and
   its persisted descendants, for the bridge lifetime after success; a failed deletion lifts it.
 - `deleteSessionFolder: true` also removes the session's own scratch folder after the rows are gone, only when it is a
@@ -120,7 +127,7 @@ notification, a handoff link or a sub-agent row, belongs to an archived session 
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Headless bridge | Representative | Release-target bridge host | A session archives, stays readable and refuses a later prompt and side question while its side chats still list; archiving or deleting an orchestrator's session answers 403 with the Sesori message and leaves it intact. |
-| L2 Routine | Automated; headless bridge | Representative | Release-target bridge host | Bridge tests: lifecycle (stop before the flip, archive despite a failed or silent stop, running left when cleanup is refused, Sesori refusal), delete and archive handlers (403, 409 issues, 422 `deleteBranch`, scratch folder rules), `git_cli_api_test` commits on no branch with a real repository, kept HEAD ref surviving `gc --prune=now`, archived activity and pending requests, PR watches ending on archive and delete. Headless: deletion purges history, side chats and the archive record with a simulated purge failure recovered at startup; export and purge as a pair with honest completeness; a close-capable ACP session orders cancel, settle and close. |
+| L2 Routine | Automated; headless bridge | Representative | Release-target bridge host | Bridge tests: lifecycle (stop before the flip, archive despite a failed or silent stop, running left when cleanup is refused, Sesori refusal), delete and archive handlers (403, 409 issues, 422 `deleteBranch`, scratch folder rules), `git_cli_api_test` commits on no branch with a real repository, kept HEAD ref surviving `gc --prune=now`, archived activity and pending requests, PR watches ending on archive and delete. Headless: deletion purges history, side chats and the archive record with a simulated purge failure recovered at startup; export and purge as a pair with honest completeness; a close-capable ACP session orders cancel, settle and close; a stalled turn is deleted at once and its harness process ends only after the last other loaded session is gone; a deleted session whose close failed or is unanswered stays deleted after a restart. |
 | L3 Release | Headless bridge; client end to end | Every supporting production plugin | Release-target bridge host; headless iOS simulator | Through the routes as a v1.16 app calls them: archive and delete with and without a dedicated worktree, a dirty-worktree refusal forced through, a shared-worktree refusal, branch kept, a project-less session's folder removed on delete and kept for a live fork. On the simulator, a 1.x session page open while the bridge archives it turns read-only in place with its pills and notice; an archived session's page opened from a handoff link is read-only from its first frame. |
 | L4 Extended | Relay integration; live plugin | Every supporting production plugin | Release-target bridge host | Archive or delete with a live turn, pending requests or a stopped plugin; competing archive, delete, takeover and mutation on one family; a second client observing the archive; bridge restart between export and flip; Antigravity, Copilot and Grok tombstones surviving restart and explicit re-import. |
 | L5 Full | Headless bridge; packaged or external | Every supporting production plugin | Release-target bridge host | Unreadable or version-mismatched audit records, failed export, startup reconciliation, missing worktrees, dirty or diverged repositories; a released v1.16 app archiving, deleting and seeing the Sesori refusal against the current bridge. |

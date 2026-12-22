@@ -161,8 +161,8 @@ class AcpBridgePlugin({
   /// during [shutdown] is suppressed via [_stopping] so it never reports a
   /// crash over a clean stop.
   void _armExitWatch() {
-    final exit = _plugin.client?.processExit;
-    if (exit == null) {
+    final client = _plugin.client;
+    if (client == null) {
       return;
     }
     // Drop any prior watch (e.g. from the previous, now-exited client) before
@@ -172,8 +172,9 @@ class AcpBridgePlugin({
         Log.w("[${_plugin.id}] failed to cancel prior exit subscription", e, st);
       }),
     );
-    _exitSubscription = exit.asStream().listen((code) {
-      if (_stopping) {
+    _exitSubscription = client.processExit.asStream().listen((code) {
+      // The plugin ended a client it no longer holds on purpose.
+      if (_stopping || !identical(_plugin.client, client)) {
         return;
       }
       Log.w("[${_plugin.id}] agent process exited (code $code); resetting connection and marking degraded");
