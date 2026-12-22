@@ -15,6 +15,7 @@ import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_turn_usage_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
 import "package:opencode_plugin/src/v2/services/opencode_v2_service.dart";
@@ -50,6 +51,7 @@ OpenCodeV2Service _service({required Future<http.Response> Function(http.Request
     tracker: OpenCodeV2ActivityTracker(),
     compactions: OpenCodeV2CompactionTracker(),
     commandEchoes: OpenCodeV2CommandEchoTracker(),
+    turnUsage: OpenCodeV2TurnUsageTracker(),
     mapper: const V2EventMapper(
       modelMapper: V2ModelMapper(pluginId: "fixture"),
       messageMapper: V2MessageMapper(),

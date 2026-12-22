@@ -23,6 +23,7 @@ import "mappers/claude_side_answer_mapper.dart";
 import "mappers/claude_weekly_allowance_mapper.dart";
 import "models/claude_mcp_authentication_context.dart";
 import "models/claude_rewind_point.dart";
+import "trackers/claude_turn_usage_tracker.dart";
 
 sealed class const ClaudeTurnOutcome();
 
@@ -59,6 +60,11 @@ final class const ClaudeSessionProcessMessage({
   required final bool interrupted,
   required final String? promptId,
 }) extends ClaudeSessionProcessEvent;
+
+/// The tokens a finished turn used, whether it completed, failed or was
+/// interrupted.
+final class const ClaudeSessionProcessTurnUsage({required super.sessionId, required final PluginTurnUsage usage})
+    extends ClaudeSessionProcessEvent;
 
 final class const ClaudeSessionProcessExited({required super.sessionId, required final bool interrupted})
     extends ClaudeSessionProcessEvent;
@@ -109,6 +115,7 @@ final class _PendingTurn({
 final class _ResidentProcess({
   required final ClaudeStreamClient client,
   required final bool resumed,
+  required final ClaudeTurnUsageTracker usage,
   required var String? appliedModel,
   required var ClaudeEffortLevel? appliedEffort,
   required var ClaudePermissionMode? appliedPermissionMode,
@@ -891,6 +898,7 @@ final class ClaudeSessionProcessRepository({
     final process = _ResidentProcess(
       client: client,
       resumed: launch is! ClaudeNewSession,
+      usage: ClaudeTurnUsageTracker(resumed: launch is! ClaudeNewSession),
       appliedModel: model,
       appliedEffort: effort,
       appliedPermissionMode: permissionMode,
@@ -933,6 +941,11 @@ final class ClaudeSessionProcessRepository({
       }
       final promptId = _trackTurnMessage(process: process, message: message);
       if (!_events.isClosed) {
+        if (message is ClaudeResultMessage) {
+          if (process.usage.settle(result: message) case final usage?) {
+            _events.add(ClaudeSessionProcessTurnUsage(sessionId: sessionId, usage: usage));
+          }
+        }
         _events.add(
           ClaudeSessionProcessMessage(
             sessionId: sessionId,

@@ -361,7 +361,7 @@ class CodexEventMapper({
     // Everything else is dropped intentionally:
     //   - mcpServer/startupStatus/updated — MCP tool availability is read on
     //     demand; no client reacts to the notice.
-    //   - thread/tokenUsage/updated — no Session field for token usage.
+    //   - thread/tokenUsage/updated — CodexTurnUsageTracker counts it per turn.
     //   - thread/archived | unarchived — the bridge DB is authoritative for
     //     archive state.
     //   - thread/closed — a lifecycle detail, not a user-facing delete.

@@ -1282,6 +1282,10 @@ final class ClaudePlugin({
       _addMapped(_eventDispatcher.cancelTasks(sessionId: event.sessionId));
       return;
     }
+    if (event case ClaudeSessionProcessTurnUsage(:final usage)) {
+      _eventBuffer.add(BridgeSseTurnUsage(usage: usage));
+      return;
+    }
     if (event case ClaudeSessionProcessMessage(:final message, :final interrupted, :final promptId)) {
       // Between an acknowledged interrupt and the interrupted turn's result the
       // CLI can still stream that turn's output; a full stop tears the process

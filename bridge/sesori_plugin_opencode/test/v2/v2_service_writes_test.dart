@@ -13,6 +13,7 @@ import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_turn_usage_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
 import "package:opencode_plugin/src/v2/services/opencode_v2_service.dart";
@@ -68,6 +69,7 @@ void main() {
       tracker: tracker,
       compactions: OpenCodeV2CompactionTracker(),
       commandEchoes: commandEchoes,
+      turnUsage: OpenCodeV2TurnUsageTracker(),
       mapper: const V2EventMapper(modelMapper: models, messageMapper: V2MessageMapper()),
       modelMapper: models,
       formAnswerMapper: const V2FormAnswerMapper(),
