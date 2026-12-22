@@ -172,6 +172,47 @@ void main() {
     expect(repository.calls, ["providers"]);
   });
 
+  test("a prompt right after OpenCode started waits for the folder to load, then goes out once", () async {
+    repository.loadingReads = 2;
+    await service.sendPrompt(
+      sessionId: root.id,
+      promptId: "fixture-prompt",
+      parts: parts,
+      agent: "Build",
+      model: (providerID: "p", modelID: "m"),
+      variant: null,
+    );
+    expect(repository.loadingReads, 0);
+    expect(repository.calls, ["providers", "agent:Build", "model", "prompt"]);
+  });
+
+  test("a prompt naming only an agent, and a command, wait for the folder to load", () async {
+    repository.loadingReads = 1;
+    await service.sendPrompt(
+      sessionId: root.id,
+      promptId: "fixture-prompt",
+      parts: parts,
+      agent: "Build",
+      model: null,
+      variant: null,
+    );
+    expect(repository.loadingReads, 0);
+    repository.commands = [const PluginCommand(name: "review", provider: null)];
+    repository.loadingReads = 1;
+    await service.sendCommand(
+      sessionId: root.id,
+      promptId: "fixture-prompt",
+      command: "review",
+      arguments: "",
+      userVisibleArguments: null,
+      agent: null,
+      model: null,
+      variant: null,
+    );
+    expect(repository.loadingReads, 0);
+    expect(repository.calls, ["agent:Build", "prompt", "commands", "command:review"]);
+  });
+
   test("a folder OpenCode is still opening, with no models yet, is asked again before the model is checked", () async {
     repository.providerLists.addAll([
       const PluginProvidersResult(
@@ -515,6 +556,16 @@ class WritableRepository() implements OpenCodeV2Repository {
   Future<PluginAgentModel?> getSessionModel({required String sessionId}) async {
     calls.add("current-model");
     return const PluginAgentModel(providerID: "p", modelID: "m", variant: null);
+  }
+
+  /// How often the folder still reads back as loading.
+  int loadingReads = 0;
+
+  @override
+  Future<bool> isFolderLoaded({required String directory}) async {
+    if (loadingReads == 0) return true;
+    loadingReads--;
+    return false;
   }
 
   @override

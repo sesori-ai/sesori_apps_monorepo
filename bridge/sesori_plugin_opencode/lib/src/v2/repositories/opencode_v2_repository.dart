@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
 
@@ -358,6 +360,12 @@ class OpenCodeV2Repository({
   /// providers, agents and commands asynchronously. Only the model routes wait
   /// for that, so they are read first: the provider route answers at once and
   /// lists no providers for a folder that is still loading.
+  /// Whether OpenCode finished loading [directory]. Its plugins add the
+  /// folder's agents, models, commands and skills one after another, and it
+  /// lists the plugins, built-in ones included, only once all of them ran.
+  Future<bool> isFolderLoaded({required String directory}) async =>
+      (await _api.listPluginIds(directory: directory)).isNotEmpty;
+
   Future<PluginProvidersResult> getProviders({required String directory}) async {
     final models = await _api.listModels(directory: directory);
     final defaultModel = await _api.getDefaultModel(directory: directory);

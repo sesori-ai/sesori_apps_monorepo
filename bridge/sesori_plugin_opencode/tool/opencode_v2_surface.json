@@ -49,6 +49,7 @@
     "provider.list",
     "command.list",
     "skill.list",
+    "plugin.list",
     "worktree.remove"
   ],
   "extraSchemas": [

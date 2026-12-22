@@ -427,6 +427,9 @@ class OpenCodeV2Api({
   Future<List<AgentInfo>> listAgents({required String directory}) =>
       _getList(path: "/api/agent", directory: directory, fromJson: AgentInfo.fromJson);
 
+  Future<List<String>> listPluginIds({required String directory}) =>
+      _getList(path: "/api/plugin", directory: directory, fromJson: (plugin) => plugin["id"] as String);
+
   Future<List<ModelInfo>> listModels({required String directory}) =>
       _getList(path: "/api/model", directory: directory, fromJson: ModelInfo.fromJson);
 

@@ -304,7 +304,7 @@ class OpenCodeV2Service({
 
   Future<PluginSessionOptionsDiscoveryResult> getSessionOptions({required String projectId}) async {
     // Providers go first because reading them waits for OpenCode to load the
-    // folder; until then its agents and commands read back empty.
+    // folder; until then its agents and commands read back incomplete.
     final directory = await _realPath(directory: projectId);
     final providers = await _loadedProviders(directory: directory);
     final (agents, commands) = await shared.wait2(
@@ -381,6 +381,7 @@ class OpenCodeV2Service({
     required PluginSessionVariant? variant,
   }) async {
     final directory = await _directory(sessionId: sessionId);
+    await _folderLoad(directory: directory);
     final kind = await _commandKind(directory: directory, command: command);
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
     await _sesoriTools?.attach(directory: directory);
@@ -455,7 +456,11 @@ class OpenCodeV2Service({
         message: "OpenCode has no current model for the selected variant.",
       );
     }
-    if (selection != null) await _validateModel(directory: directory, model: selection);
+    if (selection != null) {
+      await _validateModel(directory: directory, model: selection);
+    } else {
+      await _folderLoad(directory: directory);
+    }
     if (agent != null) await _repository.switchAgent(sessionId: sessionId, directory: directory, agent: agent);
     if (selection != null) await _repository.switchModel(sessionId: sessionId, model: selection);
   }
@@ -476,16 +481,27 @@ class OpenCodeV2Service({
     }
   }
 
-  /// The providers of [directory] once OpenCode lists its models. A folder it
-  /// has not opened yet lists no models at all for a few seconds while a
-  /// provider from its config loads, so an empty list is asked again.
+  /// The providers of [directory] once OpenCode has loaded it and lists its
+  /// models. An empty list is asked again, since a gateway's models can arrive
+  /// after the load.
   Future<PluginProvidersResult> _loadedProviders({required String directory}) async {
-    // ponytail: about 5 s at most (20 tries 250 ms apart); a folder still empty then counts as offering nothing.
+    await _folderLoad(directory: directory);
     for (var attempt = 1; ; attempt++) {
       final providers = await _repository.getProviders(directory: directory);
       if (attempt == _folderLoadAttempts || providers.providers.any((provider) => provider.models.isNotEmpty)) {
         return providers;
       }
+      await Future<void>.delayed(_folderLoadRetryDelay);
+    }
+  }
+
+  /// Waits until OpenCode has loaded [directory]. Until then, as right after
+  /// OpenCode started, its models, agents, commands and skills read back
+  /// incomplete, so one that is only not loaded yet would look withdrawn.
+  Future<void> _folderLoad({required String directory}) async {
+    // ponytail: about 5 s at most (20 tries 250 ms apart); a folder still loading then is judged by what it lists.
+    for (var attempt = 1; attempt < _folderLoadAttempts; attempt++) {
+      if (await _repository.isFolderLoaded(directory: directory)) return;
       await Future<void>.delayed(_folderLoadRetryDelay);
     }
   }

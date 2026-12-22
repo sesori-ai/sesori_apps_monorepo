@@ -1046,7 +1046,10 @@ defaults and queued client sends coherent.
   options and classifies the failure as stale only when the requested selection
   is absent or unavailable. V2 validates explicit agent/model/variant selections
   and rechecks the native command catalog before dispatch; omitted selections
-  preserve native defaults. The client force-refreshes the
+  preserve native defaults. Right after OpenCode v2 starts, it lists a folder's
+  models, agents and commands only in part, so the check first waits, about 5
+  seconds at most, until OpenCode lists the folder's plugins, which it does once
+  they all loaded. The client force-refreshes the
   options, replaces only unsupported queued selections without changing FIFO
   order or prompt ids, warns the user, and retries once. If a refreshed catalog
   no longer includes a rejected command, that command remains in its FIFO

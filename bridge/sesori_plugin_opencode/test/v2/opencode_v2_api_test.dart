@@ -294,6 +294,7 @@ void main() {
 
   for (final entry in <({String path, Future<Object> Function(OpenCodeV2Api) invoke})>[
     (path: "/api/agent", invoke: (api) => api.listAgents(directory: "/fixture/project")),
+    (path: "/api/plugin", invoke: (api) => api.listPluginIds(directory: "/fixture/project")),
     (path: "/api/model", invoke: (api) => api.listModels(directory: "/fixture/project")),
     (path: "/api/provider", invoke: (api) => api.listProviders(directory: "/fixture/project")),
     (path: "/api/command", invoke: (api) => api.listCommands(directory: "/fixture/project")),
