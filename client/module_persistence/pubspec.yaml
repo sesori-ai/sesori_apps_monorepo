@@ -17,7 +17,7 @@ dependencies:
   sqlite3: ^3.9.3
 
 dev_dependencies:
-  build_runner: ^2.16.2
+  build_runner: ^2.16.2+1
   drift_dev: 2.36.0
   injectable_generator: ^3.1.4
   mocktail: ^1.0.5

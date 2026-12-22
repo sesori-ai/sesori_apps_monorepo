@@ -12,21 +12,21 @@ dependencies:
   clock: ^1.1.3
   flutter:
     sdk: flutter
-  flutter_bloc: ^9.1.3
+  flutter_bloc: ^9.1.4
   flutter_localizations:
     sdk: flutter
   flutter_markdown_plus: ^1.1.0
   flutter_svg: ^2.6.0
   go_router: ^18.2.1
   intl: any
-  liquid_glass_widgets: 1.29.0
+  liquid_glass_widgets: 1.31.0
   markdown: ^7.4.0
   material_ui: ^1.14.0
   mermaid_flutter: ^0.8.0
   pasteboard: ^0.6.2
   path: any
-  path_provider: ^2.1.6
-  pdfrx: ^3.7.0
+  path_provider: ^2.1.7
+  pdfrx: ^3.7.1
   re_highlight: ^0.0.3
   record: ^7.2.0
   rxdart: ^0.28.0
