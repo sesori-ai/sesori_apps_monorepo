@@ -78,7 +78,7 @@ class LeftBehindProcessService({
   /// signal, so a reused pid is never hit.
   Future<bool> _end({required HarnessProcessRecord record, required ProcessIdentity process}) async {
     Log.w("Ending pid ${record.pid} (${record.executable}): the bridge that started it is gone");
-    final tree = [...await _descendantsOf(record: record), process];
+    final tree = [...await _descendantsOf(record: record, process: process), process];
     for (final member in tree) {
       if (await _isRunning(process: member)) await _processRepository.sendGracefulSignal(pid: member.pid);
     }
@@ -94,15 +94,23 @@ class LeftBehindProcessService({
     return false;
   }
 
-  Future<List<ProcessIdentity>> _descendantsOf({required HarnessProcessRecord record}) async {
-    final pids = await _check(
+  /// Listed before and after reading the identities, with [process] still
+  /// running at the end: a pid another process took over in between is not a
+  /// descendant both times.
+  Future<List<ProcessIdentity>> _descendantsOf({
+    required HarnessProcessRecord record,
+    required ProcessIdentity process,
+  }) async {
+    Future<List<int>> list() => _check(
       read: () => _processRepository.listDescendants(
         pid: record.pid,
         sharedHelperArguments: record.sharedHelperArguments.toSet(),
       ),
     );
-    final identities = await Future.wait(pids.map((pid) => _inspect(pid: pid)));
-    return identities.nonNulls.toList();
+    final identities = await Future.wait((await list()).map((pid) => _inspect(pid: pid)));
+    final stillDescendants = (await list()).toSet();
+    if (!await _isRunning(process: process)) return const [];
+    return identities.nonNulls.where((identity) => stillDescendants.contains(identity.pid)).toList();
   }
 
   /// The [processes] still running after at most [polls] checks.

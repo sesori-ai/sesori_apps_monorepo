@@ -235,7 +235,9 @@ class SystemProcessApi({
     );
     if (result.exitCode != 0) {
       final stderr = result.stderr.toString().trim();
-      if (stderr.isEmpty) {
+      // A negative code means a signal ended `ps`, such as Ctrl-C in the
+      // bridge's terminal, which says nothing about [pid].
+      if (stderr.isEmpty && result.exitCode > 0) {
         return null;
       }
       throw ProcessException(command, args, stderr, result.exitCode);

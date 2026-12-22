@@ -242,6 +242,19 @@ void main() {
     expect((await records.readAll()).single.pid, harness);
   });
 
+  test("a process that took over the pid of a listed command survives", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    final unrelated = await startBridge();
+    processes = _ReusedPidProcessRepository(reused: unrelated.pid, inner: processes);
+
+    await startNextBridge();
+
+    expect(await _isRunning(pid: harness), isFalse);
+    expect(await _isRunning(pid: unrelated.pid), isTrue);
+  });
+
   test("a shared helper keeps running with what runs below it", () async {
     final bridge = await startBridge();
     final (:harness, :children) = await startHarness(
@@ -374,15 +387,36 @@ class _MarkerlessProcessRepository({
 /// Fails the first [_failures] process table reads.
 class _FailingProcessRepository({
   required int failures,
-  required final ProcessRepository _inner,
-}) implements ProcessRepository {
+  required super.inner,
+}) extends _DelegatingProcessRepository {
   int _failures = failures;
 
   @override
   Future<ProcessIdentity?> inspectProcess({required int pid}) async {
     if (_failures-- > 0) throw const ProcessException("ps", [], "not now", 1);
-    return await _inner.inspectProcess(pid: pid);
+    return await super.inspectProcess(pid: pid);
   }
+}
+
+/// Lists [_reused] as a descendant once, as if a command had just had that pid.
+class _ReusedPidProcessRepository({
+  required final int _reused,
+  required super.inner,
+}) extends _DelegatingProcessRepository {
+  bool _listed = false;
+
+  @override
+  Future<List<int>> listDescendants({required int pid, required Set<String> sharedHelperArguments}) async {
+    final descendants = await super.listDescendants(pid: pid, sharedHelperArguments: sharedHelperArguments);
+    if (_listed) return descendants;
+    _listed = true;
+    return [_reused, ...descendants];
+  }
+}
+
+class _DelegatingProcessRepository({required final ProcessRepository _inner}) implements ProcessRepository {
+  @override
+  Future<ProcessIdentity?> inspectProcess({required int pid}) => _inner.inspectProcess(pid: pid);
 
   @override
   Future<List<int>> listDescendants({required int pid, required Set<String> sharedHelperArguments}) =>
