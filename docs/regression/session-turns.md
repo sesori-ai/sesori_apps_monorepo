@@ -1047,9 +1047,13 @@ defaults and queued client sends coherent.
   is absent or unavailable. V2 validates explicit agent/model/variant selections
   and rechecks the native command catalog before dispatch; omitted selections
   preserve native defaults. Right after OpenCode v2 starts, it lists a folder's
-  models, agents and commands only in part, so the check first waits, about 5
-  seconds at most, until OpenCode lists the folder's plugins, which it does once
-  those on disk have loaded. The client force-refreshes the
+  models, agents and commands only in part, until it lists the folder's plugins,
+  which it does once those on disk have loaded. Nothing is judged or corrected
+  by such a partial list: options discovery waits for the load, and so does a
+  choice the list lacks before it counts as withdrawn. The picked agent, model
+  and effort go out unchanged. After about 15 seconds the send is refused with
+  "OpenCode is still starting. Try again in a moment." instead; the app keeps
+  the message with that reason and Retry. The client force-refreshes the
   options, replaces only unsupported queued selections without changing FIFO
   order or prompt ids, warns the user, and retries once. If a refreshed catalog
   no longer includes a rejected command, that command remains in its FIFO

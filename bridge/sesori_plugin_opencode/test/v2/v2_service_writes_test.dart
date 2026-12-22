@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:fake_async/fake_async.dart";
 import "package:opencode_plugin/src/v2/mappers/v2_form_answer_mapper.dart";
 import "package:opencode_plugin/src/v2/mappers/v2_form_answer_validator.dart";
 import "package:opencode_plugin/src/v2/models/openapi/form_info.g.dart";
@@ -169,34 +170,74 @@ void main() {
       ),
       throwsA(isA<PluginStaleOptionsException>()),
     );
-    expect(repository.calls, ["providers"]);
+    expect(repository.calls, ["providers", "providers"]);
   });
 
-  test("a prompt right after OpenCode started waits for the folder to load, then goes out once", () async {
-    repository.loadingReads = 2;
-    await service.sendPrompt(
-      sessionId: root.id,
-      promptId: "fixture-prompt",
-      parts: parts,
-      agent: "Build",
-      model: (providerID: "p", modelID: "m"),
-      variant: null,
-    );
+  Future<void> send({required String? agent, required ({String providerID, String modelID})? model, String? variant}) =>
+      service.sendPrompt(
+        sessionId: root.id,
+        promptId: "fixture-prompt",
+        parts: parts,
+        agent: agent,
+        model: model,
+        variant: variant == null ? null : PluginSessionVariant(id: variant),
+      );
+
+  test("a loading folder keeps the picked agent, model and effort, and the prompt goes out once", () async {
+    repository.loadingReads = 3;
+    await send(agent: "Custom", model: (providerID: "p", modelID: "m"), variant: "high");
     expect(repository.loadingReads, 0);
-    expect(repository.calls, ["providers", "agent:Build", "model", "prompt"]);
+    expect(repository.calls, ["providers", "providers", "agent:Custom", "model", "prompt"]);
+    expect(repository.selectedModel, const PluginAgentModel(providerID: "p", modelID: "m", variant: "high"));
   });
 
-  test("a prompt or new session naming only an agent, and a command, wait for the folder to load", () async {
+  test("an agent alone that is not loaded yet is switched to once the folder loaded", () async {
     repository.loadingReads = 1;
-    await service.sendPrompt(
-      sessionId: root.id,
-      promptId: "fixture-prompt",
-      parts: parts,
-      agent: "Build",
+    await send(agent: "Custom", model: null);
+    expect(repository.calls, ["agent:Custom", "prompt"]);
+    repository.calls.clear();
+    repository.loadingReads = 1;
+    await service.createSession(
+      directory: directory,
+      parentSessionId: null,
+      parts: [],
+      agent: "Custom",
       model: null,
       variant: null,
     );
-    expect(repository.loadingReads, 0);
+    expect(repository.calls, ["create"]);
+  });
+
+  test("a choice a loaded folder lists needs no load check; a withdrawn one is refused after it", () async {
+    await send(agent: "Build", model: (providerID: "p", modelID: "m"));
+    expect(repository.folderReads, 0);
+    repository.calls.clear();
+    await expectLater(
+      send(agent: "Build", model: (providerID: "p", modelID: "gone")),
+      throwsA(isA<PluginStaleOptionsException>()),
+    );
+    expect(repository.folderReads, 1);
+    expect(repository.calls, isNot(contains("prompt")));
+  });
+
+  test("a folder that never loads refuses as still starting, never as stale, and changes nothing", () {
+    fakeAsync((async) {
+      repository.loadingReads = 1000;
+      final refusals = <Object>[];
+      for (final action in [
+        () => send(agent: "Custom", model: null),
+        () => send(agent: null, model: (providerID: "p", modelID: "m"), variant: "high"),
+      ]) {
+        unawaited(action().then<void>((_) => fail("expected a refusal"), onError: refusals.add));
+      }
+      async.elapse(const Duration(seconds: 20));
+      expect(refusals, hasLength(2));
+      expect(refusals, everyElement(isA<PluginRefusalException>()));
+      expect(repository.calls.toSet(), {"providers"});
+    });
+  });
+
+  test("a command waits for the folder to load", () async {
     repository.commands = [const PluginCommand(name: "review", provider: null)];
     repository.loadingReads = 1;
     await service.sendCommand(
@@ -210,17 +251,7 @@ void main() {
       variant: null,
     );
     expect(repository.loadingReads, 0);
-    repository.loadingReads = 1;
-    await service.createSession(
-      directory: directory,
-      parentSessionId: null,
-      parts: [],
-      agent: "Build",
-      model: null,
-      variant: null,
-    );
-    expect(repository.loadingReads, 0);
-    expect(repository.calls, ["agent:Build", "prompt", "commands", "command:review", "create"]);
+    expect(repository.calls, ["commands", "command:review"]);
   });
 
   test("a folder OpenCode is still opening, with no models yet, is asked again before the model is checked", () async {
@@ -538,6 +569,7 @@ class WritableRepository() implements OpenCodeV2Repository {
     required String? agent,
     required PluginAgentModel? model,
   }) async {
+    _requireListedAgent(agent: agent);
     calls.add("create");
     createdDirectory = directory;
     selectedModel = model;
@@ -568,11 +600,19 @@ class WritableRepository() implements OpenCodeV2Repository {
     return const PluginAgentModel(providerID: "p", modelID: "m", variant: null);
   }
 
-  /// How often the folder still reads back as loading.
+  /// How often the folder still reads back as loading. Until then it lists
+  /// neither the `Custom` agent nor the model `m`.
   int loadingReads = 0;
+  int folderReads = 0;
+
+  void _requireListedAgent({required String? agent}) {
+    if (agent != "Custom" || loadingReads == 0) return;
+    throw const PluginStaleOptionsException(operation: "resolveAgent", message: "Fixture");
+  }
 
   @override
   Future<bool> isFolderLoaded({required String directory}) async {
+    folderReads++;
     if (loadingReads == 0) return true;
     loadingReads--;
     return false;
@@ -582,7 +622,7 @@ class WritableRepository() implements OpenCodeV2Repository {
   Future<PluginProvidersResult> getProviders({required String directory}) async {
     calls.add("providers");
     if (providerLists.isNotEmpty) return providerLists.removeAt(0);
-    return const PluginProvidersResult(
+    return PluginProvidersResult(
       providers: [
         PluginProvider(
           id: "p",
@@ -590,7 +630,8 @@ class WritableRepository() implements OpenCodeV2Repository {
           authType: PluginProviderAuthType.apiKey,
           defaultModelID: "m",
           models: [
-            PluginModel(id: "m", name: "Model", variants: ["high"], fastMode: null),
+            const PluginModel(id: "other", name: "Other", variants: ["low"], fastMode: null),
+            if (loadingReads == 0) const PluginModel(id: "m", name: "Model", variants: ["high"], fastMode: null),
           ],
         ),
       ],
@@ -599,6 +640,7 @@ class WritableRepository() implements OpenCodeV2Repository {
 
   @override
   Future<void> switchAgent({required String sessionId, required String directory, required String agent}) async {
+    _requireListedAgent(agent: agent);
     calls.add("agent:$agent");
   }
 

@@ -42,8 +42,13 @@ class OpenCodeV2Service({
 }) {
   static const compactionCommandName = "compact";
   static const _anthropicProviderId = "anthropic";
-  static const _folderLoadAttempts = 20;
-  static const _folderLoadRetryDelay = Duration(milliseconds: 250);
+  static const _folderReadDelay = Duration(milliseconds: 250);
+
+  /// About 15 s, which leaves a send time to answer within the app's 30 s.
+  static const _folderLoadReads = 60;
+
+  /// About 5 s.
+  static const _emptyModelsReads = 20;
 
   PluginWorkState get workState => _tracker.workState;
 
@@ -206,8 +211,12 @@ class OpenCodeV2Service({
   Future<PluginProject> getProject({required String projectId}) async =>
       (await _repository.getProject(directory: await _listingPath(directory: projectId)))
           .copyWith(directory: projectId);
-  Future<List<PluginAgent>> getAgents({required String projectId}) async =>
-      await _repository.getAgents(directory: await _realPath(directory: projectId));
+  Future<List<PluginAgent>> getAgents({required String projectId}) async {
+    final directory = await _realPath(directory: projectId);
+    await _folderLoad(directory: directory);
+    return await _repository.getAgents(directory: directory);
+  }
+
   Future<PluginProvidersResult> getProviders({required String projectId}) async {
     final directory = await _realPath(directory: projectId);
     await _folderLoad(directory: directory);
@@ -291,6 +300,7 @@ class OpenCodeV2Service({
 
   Future<List<PluginCommand>> getCommands({required String? projectId}) async {
     final directory = projectId == null ? null : await _realPath(directory: projectId);
+    if (directory != null) await _folderLoad(directory: directory);
     final (commands, skills) = await shared.wait2(
       _repository.getCommands(directory: directory),
       _repository.getSkills(directory: directory),
@@ -344,9 +354,11 @@ class OpenCodeV2Service({
     final selection = model == null
         ? null
         : PluginAgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id);
-    if (agent != null || selection != null) await _folderLoad(directory: location);
     if (selection != null) await _validateModel(directory: location, model: selection);
-    final session = await _repository.createSession(directory: location, title: null, agent: agent, model: selection);
+    final session = await _judgedOnceLoaded(
+      directory: location,
+      check: () => _repository.createSession(directory: location, title: null, agent: agent, model: selection),
+    );
     if (parts.isNotEmpty) {
       await sendPrompt(
         sessionId: session.id,
@@ -385,7 +397,7 @@ class OpenCodeV2Service({
     required PluginSessionVariant? variant,
   }) async {
     final directory = await _directory(sessionId: sessionId);
-    // Before the command is looked up, as [_select] waits for the rest.
+    // A command loaded later can win over the one the lookup finds now.
     await _folderLoad(directory: directory);
     final kind = await _commandKind(directory: directory, command: command);
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
@@ -450,7 +462,8 @@ class OpenCodeV2Service({
   }) async {
     if (agent == null && model == null && variant == null) return;
     final directory = await _directory(sessionId: sessionId);
-    await _folderLoad(directory: directory);
+    // A variant alone goes to the current model, which can be the folder's default.
+    if (model == null && variant != null) await _folderLoad(directory: directory);
     final selection = model != null
         ? PluginAgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id)
         : variant == null
@@ -463,47 +476,73 @@ class OpenCodeV2Service({
       );
     }
     if (selection != null) await _validateModel(directory: directory, model: selection);
-    if (agent != null) await _repository.switchAgent(sessionId: sessionId, directory: directory, agent: agent);
+    if (agent != null) {
+      await _judgedOnceLoaded(
+        directory: directory,
+        check: () => _repository.switchAgent(sessionId: sessionId, directory: directory, agent: agent),
+      );
+    }
     if (selection != null) await _repository.switchModel(sessionId: sessionId, model: selection);
   }
 
-  Future<void> _validateModel({required String directory, required PluginAgentModel model}) async {
-    final providers = await _listedProviders(directory: directory);
-    final candidate = providers.providers
-        .where((provider) => provider.id == model.providerID)
-        .firstOrNull
-        ?.models
-        .where((candidate) => candidate.id == model.modelID && candidate.isAvailable)
-        .firstOrNull;
-    if (candidate == null || (model.variant != null && !candidate.variants.contains(model.variant))) {
-      throw const PluginStaleOptionsException(
-        operation: "selectModel",
-        message: "OpenCode no longer offers the selected model or variant.",
-      );
+  Future<void> _validateModel({required String directory, required PluginAgentModel model}) => _judgedOnceLoaded(
+    directory: directory,
+    check: () async {
+      final providers = await _listedProviders(directory: directory);
+      final candidate = providers.providers
+          .where((provider) => provider.id == model.providerID)
+          .firstOrNull
+          ?.models
+          .where((candidate) => candidate.id == model.modelID && candidate.isAvailable)
+          .firstOrNull;
+      if (candidate == null || (model.variant != null && !candidate.variants.contains(model.variant))) {
+        throw const PluginStaleOptionsException(
+          operation: "selectModel",
+          message: "OpenCode no longer offers the selected model or variant.",
+        );
+      }
+    },
+  );
+
+  /// Runs [check], which refuses a choice OpenCode does not list before it
+  /// changes anything. Only a refusal costs more: the choice may just not be
+  /// loaded yet, so it is checked again once [directory] has loaded.
+  Future<T> _judgedOnceLoaded<T>({required String directory, required Future<T> Function() check}) async {
+    try {
+      return await check();
+    } on PluginStaleOptionsException {
+      await _folderLoad(directory: directory);
+      return await check();
     }
   }
 
-  /// The providers of [directory], which OpenCode has loaded, once it lists
-  /// their models. An empty list is asked again, since a gateway's models can
-  /// arrive after the load.
+  /// The providers of [directory] once OpenCode lists any of their models. An
+  /// empty list is asked again even in a loaded folder, since a gateway's
+  /// models can arrive after the load.
   Future<PluginProvidersResult> _listedProviders({required String directory}) async {
-    for (var attempt = 1; ; attempt++) {
+    for (var read = 1; ; read++) {
       final providers = await _repository.getProviders(directory: directory);
-      if (attempt == _folderLoadAttempts || providers.providers.any((provider) => provider.models.isNotEmpty)) {
+      if (read == _emptyModelsReads || providers.providers.any((provider) => provider.models.isNotEmpty)) {
         return providers;
       }
-      await Future<void>.delayed(_folderLoadRetryDelay);
+      await Future<void>.delayed(_folderReadDelay);
     }
   }
 
   /// Waits until OpenCode has loaded [directory]. Until then, as right after
   /// OpenCode started, its models, agents, commands and skills read back
-  /// incomplete, so one that is only not loaded yet would look withdrawn.
+  /// incomplete, so nothing may be called withdrawn or corrected by them. A
+  /// folder that takes too long is refused as still starting instead.
   Future<void> _folderLoad({required String directory}) async {
-    // ponytail: about 5 s at most (20 tries 250 ms apart); a folder still loading then is judged by what it lists.
-    for (var attempt = 1; attempt < _folderLoadAttempts; attempt++) {
-      if (await _repository.isFolderLoaded(directory: directory)) return;
-      await Future<void>.delayed(_folderLoadRetryDelay);
+    for (var read = 1; !await _repository.isFolderLoaded(directory: directory); read++) {
+      if (read == _folderLoadReads) {
+        throw const PluginRefusalException(
+          operation: "loadFolder",
+          userFacingReason: "OpenCode is still starting. Try again in a moment.",
+          cause: null,
+        );
+      }
+      await Future<void>.delayed(_folderReadDelay);
     }
   }
 
