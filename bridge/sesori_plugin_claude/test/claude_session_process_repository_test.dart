@@ -774,6 +774,44 @@ void main() {
       );
     });
 
+    // Claude Code 2.1.354 picks up two notices written almost together as one
+    // turn and echoes neither, so only `started` tells the second one was read.
+    test("a notice picked up with the one opening the turn counts as read before that turn ends", () async {
+      await _ensure(repository, createNew: true);
+      final process = harness.processes.single;
+      ClaudeTurnDispatch notice({required String promptId}) => repository.sendTurn(
+        isSynthetic: true,
+        sessionId: testSessionId,
+        echoAtOnce: false,
+        parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
+        promptId: promptId,
+      );
+      final first = notice(promptId: "prompt-1");
+      final second = notice(promptId: "prompt-2");
+      await _waitForUserFrames(process, 2);
+      expect(await first.reachesAgent, PluginSesoriPromptReach.read);
+
+      PluginSesoriPromptReach? reached;
+      unawaited(second.reachesAgent.then((reach) => reached = reach));
+      Map<String, Object?> lifecycle({required String state}) => {
+        "type": "command_lifecycle",
+        "session_id": testSessionId,
+        "uuid": "lifecycle-$state",
+        "command_uuid": second.messageId,
+        "state": state,
+      };
+      process.emit(lifecycle(state: "queued"));
+      await pump();
+      expect(reached, isNull);
+      process.emit(lifecycle(state: "started"));
+      await pump();
+      expect(reached, PluginSesoriPromptReach.read);
+
+      process.emit(_result());
+      expect(await first.outcome, isA<ClaudeTurnCompleted>());
+      expect(await second.outcome, isA<ClaudeTurnCompleted>());
+    });
+
     test("drops the CLI's echo of a synthetic prompt a running turn absorbed", () async {
       await _ensure(repository, createNew: true);
       final process = harness.processes.single;

@@ -215,6 +215,7 @@ final class ClaudeEventDispatcher({
           ClaudeControlResponseMessage() ||
           ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
+          ClaudeCommandStartedMessage() ||
           ClaudeUnknownMessage() => const [],
         };
       }
@@ -234,6 +235,7 @@ final class ClaudeEventDispatcher({
         ClaudeControlResponseMessage() ||
         ClaudeRateLimitEventMessage() ||
         ClaudeIgnoredMessage() ||
+        ClaudeCommandStartedMessage() ||
         ClaudeUnknownMessage() => const [],
       };
     }

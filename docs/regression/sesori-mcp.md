@@ -432,6 +432,8 @@ own, because there a session given one breaks the profile's own servers
   reports it dropped or failed, and then it goes ahead of every notice still waiting; a bridge restart sends it again.
   A later notice about work-list changes, answers, To-do questions or adopted duties leaves out what the unconfirmed
   one carries. An agent's opening notice holds the others back the same way, for the same minute.
+  Known limit: with two notices about the same list unconfirmed, a third change waiting and then a Stop or failure that
+  drops both, the third change goes out with the first notice, before the second.
 - `message_agent` with `work_item` checks the text with its closing line first, then adds the item to the agent's list
   (the `add_work_item` limits and refusal texts; the agent gets no separate work-change notice), then stores the message
   ending "Added to your work list: “<name>” (id: …)". A refused text or item stores neither. The result adds "Added
