@@ -220,6 +220,11 @@ class const BridgeRuntimeRunner._() {
       )
       ..addPhase(
         phase: BridgeShutdownPhase.signal,
+        // Before the interrupts below too, to keep the prompts they drop.
+        action: () => runtime?.waitingPromptService.beginShutdown(),
+      )
+      ..addPhase(
+        phase: BridgeShutdownPhase.signal,
         // Cancel in-flight agent work (budgeted, best-effort) so the drain
         // phase is not held open by agent-coupled requests — an in-flight
         // turn, a resume-load, a lazy agent respawn — while the agent process

@@ -12,6 +12,7 @@ import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
 import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
+import "converters/send_prompt_request_converter.dart";
 import "converters/session_ids_converter.dart";
 import "converters/todo_approval_converter.dart";
 import "converters/todo_notification_converter.dart";
@@ -44,6 +45,7 @@ import "tables/session_running_turns_table.dart";
 import "tables/session_table.dart";
 import "tables/session_wake_ups_table.dart";
 import "tables/side_chat_exchanges_table.dart";
+import "tables/waiting_prompts_table.dart";
 
 part "database.g.dart";
 
@@ -77,6 +79,7 @@ part "database.g.dart";
     SesoriAgentWorktreesTable,
     HarnessAccountsTable,
     PersistentSecretsTable,
+    WaitingPromptsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -84,7 +87,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 59;
+  int get schemaVersion => 60;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -622,6 +625,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from58To59: (m, schema) async {
         // No page filed before v59 is one of the first run's one-tap pages.
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.opening);
+      },
+      from59To60: (m, schema) async {
+        await m.createTable(schema.waitingPrompts);
       },
     ),
     beforeOpen: (details) async {

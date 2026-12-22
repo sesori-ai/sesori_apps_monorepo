@@ -42,6 +42,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
 import "../../helpers/fakes/fake_account_sign_in.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
@@ -1348,6 +1349,10 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   }
 
   @override
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -1366,6 +1371,7 @@ SessionDeletionService _deletionService({
       mutations: const UnusedContinuationMutations(),
       views: const PassThroughSessionViews(),
       abortService: SessionAbortService(
+        waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
         sessionRepository: sessionRepository,
         dispatcher: operationDispatcher,
         continuations: const EmptySessionContinuations(),

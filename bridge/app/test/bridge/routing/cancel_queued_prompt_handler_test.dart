@@ -15,6 +15,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -47,6 +48,7 @@ void main() {
       );
       final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
       final service = SessionPromptService(
+        waitingPrompts: createTestWaitingPromptService(sessions: repository),
         leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: const EmptySessionContinuations(),

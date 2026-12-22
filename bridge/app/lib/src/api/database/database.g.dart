@@ -15075,6 +15075,400 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
   }
 }
 
+mixin $WaitingPromptsTableTableToColumns implements Insertable<WaitingPromptDto> {
+  String get sessionId;
+  String get promptId;
+  int get createdAt;
+  WaitingPromptState get state;
+  SendPromptRequest get requestJson;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['prompt_id'] = Variable<String>(promptId);
+    map['created_at'] = Variable<int>(createdAt);
+    {
+      map['state'] = Variable<String>(
+        $WaitingPromptsTableTable.$converterstate.toSql(state),
+      );
+    }
+    {
+      map['request_json'] = Variable<String>(
+        $WaitingPromptsTableTable.$converterrequestJson.toSql(requestJson),
+      );
+    }
+    return map;
+  }
+}
+
+class $WaitingPromptsTableTable extends WaitingPromptsTable
+    with TableInfo<$WaitingPromptsTableTable, WaitingPromptDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WaitingPromptsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions_table (session_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _promptIdMeta = const VerificationMeta(
+    'promptId',
+  );
+  @override
+  late final GeneratedColumn<String> promptId = GeneratedColumn<String>(
+    'prompt_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<WaitingPromptState, String> state =
+      GeneratedColumn<String>(
+        'state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<WaitingPromptState>(
+        $WaitingPromptsTableTable.$converterstate,
+      );
+  @override
+  late final GeneratedColumnWithTypeConverter<SendPromptRequest, String> requestJson =
+      GeneratedColumn<String>(
+        'request_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<SendPromptRequest>(
+        $WaitingPromptsTableTable.$converterrequestJson,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    promptId,
+    createdAt,
+    state,
+    requestJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'waiting_prompts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WaitingPromptDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('prompt_id')) {
+      context.handle(
+        _promptIdMeta,
+        promptId.isAcceptableOrUnknown(data['prompt_id']!, _promptIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_promptIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId, promptId};
+  @override
+  WaitingPromptDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WaitingPromptDto(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      promptId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prompt_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      state: $WaitingPromptsTableTable.$converterstate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state'],
+        )!,
+      ),
+      requestJson: $WaitingPromptsTableTable.$converterrequestJson.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}request_json'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $WaitingPromptsTableTable createAlias(String alias) {
+    return $WaitingPromptsTableTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<WaitingPromptState, String, String> $converterstate =
+      const EnumNameConverter<WaitingPromptState>(
+        WaitingPromptState.values,
+      );
+  static TypeConverter<SendPromptRequest, String> $converterrequestJson = const SendPromptRequestConverter();
+}
+
+class WaitingPromptDto extends DataClass with $WaitingPromptsTableTableToColumns {
+  @override
+  final String sessionId;
+  @override
+  final String promptId;
+  @override
+  final int createdAt;
+  @override
+  final WaitingPromptState state;
+  @override
+  final SendPromptRequest requestJson;
+  const WaitingPromptDto({
+    required this.sessionId,
+    required this.promptId,
+    required this.createdAt,
+    required this.state,
+    required this.requestJson,
+  });
+  WaitingPromptsTableCompanion toCompanion(bool nullToAbsent) {
+    return WaitingPromptsTableCompanion(
+      sessionId: Value(sessionId),
+      promptId: Value(promptId),
+      createdAt: Value(createdAt),
+      state: Value(state),
+      requestJson: Value(requestJson),
+    );
+  }
+
+  factory WaitingPromptDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WaitingPromptDto(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      promptId: serializer.fromJson<String>(json['promptId']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      state: $WaitingPromptsTableTable.$converterstate.fromJson(
+        serializer.fromJson<String>(json['state']),
+      ),
+      requestJson: serializer.fromJson<SendPromptRequest>(json['requestJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'promptId': serializer.toJson<String>(promptId),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'state': serializer.toJson<String>(
+        $WaitingPromptsTableTable.$converterstate.toJson(state),
+      ),
+      'requestJson': serializer.toJson<SendPromptRequest>(requestJson),
+    };
+  }
+
+  WaitingPromptDto copyWith({
+    String? sessionId,
+    String? promptId,
+    int? createdAt,
+    WaitingPromptState? state,
+    SendPromptRequest? requestJson,
+  }) => WaitingPromptDto(
+    sessionId: sessionId ?? this.sessionId,
+    promptId: promptId ?? this.promptId,
+    createdAt: createdAt ?? this.createdAt,
+    state: state ?? this.state,
+    requestJson: requestJson ?? this.requestJson,
+  );
+  WaitingPromptDto copyWithCompanion(WaitingPromptsTableCompanion data) {
+    return WaitingPromptDto(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      promptId: data.promptId.present ? data.promptId.value : this.promptId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      state: data.state.present ? data.state.value : this.state,
+      requestJson: data.requestJson.present ? data.requestJson.value : this.requestJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WaitingPromptDto(')
+          ..write('sessionId: $sessionId, ')
+          ..write('promptId: $promptId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('state: $state, ')
+          ..write('requestJson: $requestJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sessionId, promptId, createdAt, state, requestJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WaitingPromptDto &&
+          other.sessionId == this.sessionId &&
+          other.promptId == this.promptId &&
+          other.createdAt == this.createdAt &&
+          other.state == this.state &&
+          other.requestJson == this.requestJson);
+}
+
+class WaitingPromptsTableCompanion extends UpdateCompanion<WaitingPromptDto> {
+  final Value<String> sessionId;
+  final Value<String> promptId;
+  final Value<int> createdAt;
+  final Value<WaitingPromptState> state;
+  final Value<SendPromptRequest> requestJson;
+  final Value<int> rowid;
+  const WaitingPromptsTableCompanion({
+    this.sessionId = const Value.absent(),
+    this.promptId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.state = const Value.absent(),
+    this.requestJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WaitingPromptsTableCompanion.insert({
+    required String sessionId,
+    required String promptId,
+    required int createdAt,
+    required WaitingPromptState state,
+    required SendPromptRequest requestJson,
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       promptId = Value(promptId),
+       createdAt = Value(createdAt),
+       state = Value(state),
+       requestJson = Value(requestJson);
+  static Insertable<WaitingPromptDto> custom({
+    Expression<String>? sessionId,
+    Expression<String>? promptId,
+    Expression<int>? createdAt,
+    Expression<String>? state,
+    Expression<String>? requestJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (promptId != null) 'prompt_id': promptId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (state != null) 'state': state,
+      if (requestJson != null) 'request_json': requestJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WaitingPromptsTableCompanion copyWith({
+    Value<String>? sessionId,
+    Value<String>? promptId,
+    Value<int>? createdAt,
+    Value<WaitingPromptState>? state,
+    Value<SendPromptRequest>? requestJson,
+    Value<int>? rowid,
+  }) {
+    return WaitingPromptsTableCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      promptId: promptId ?? this.promptId,
+      createdAt: createdAt ?? this.createdAt,
+      state: state ?? this.state,
+      requestJson: requestJson ?? this.requestJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (promptId.present) {
+      map['prompt_id'] = Variable<String>(promptId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(
+        $WaitingPromptsTableTable.$converterstate.toSql(state.value),
+      );
+    }
+    if (requestJson.present) {
+      map['request_json'] = Variable<String>(
+        $WaitingPromptsTableTable.$converterrequestJson.toSql(
+          requestJson.value,
+        ),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WaitingPromptsTableCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('promptId: $promptId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('state: $state, ')
+          ..write('requestJson: $requestJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15109,6 +15503,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SesoriDutiesTableTable sesoriDutiesTable = $SesoriDutiesTableTable(this);
   late final $SesoriAgentWorktreesTableTable sesoriAgentWorktreesTable = $SesoriAgentWorktreesTableTable(this);
   late final $PersistentSecretsTableTable persistentSecretsTable = $PersistentSecretsTableTable(this);
+  late final $WaitingPromptsTableTable waitingPromptsTable = $WaitingPromptsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -15227,6 +15622,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sesoriDutiesTable,
     sesoriAgentWorktreesTable,
     persistentSecretsTable,
+    waitingPromptsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -15436,6 +15832,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('sesori_agent_worktrees', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions_table',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('waiting_prompts', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -17495,6 +17898,32 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$WaitingPromptsTableTable, List<WaitingPromptDto>> _waitingPromptsTableRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.waitingPromptsTable,
+    aliasName: 'sessions_table__session_id__waiting_prompts__session_id',
+  );
+
+  $$WaitingPromptsTableTableProcessedTableManager get waitingPromptsTableRefs {
+    final manager =
+        $$WaitingPromptsTableTableTableManager(
+          $_db,
+          $_db.waitingPromptsTable,
+        ).filter(
+          (f) => f.sessionId.sessionId.sqlEquals(
+            $_itemColumn<String>('session_id')!,
+          ),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _waitingPromptsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $SessionTableTable> {
@@ -17971,6 +18400,30 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
           }) => $$SesoriAgentsTableTableFilterComposer(
             $db: $db,
             $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> waitingPromptsTableRefs(
+    Expression<bool> Function($$WaitingPromptsTableTableFilterComposer f) f,
+  ) {
+    final $$WaitingPromptsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.waitingPromptsTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WaitingPromptsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.waitingPromptsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -18672,6 +19125,30 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     );
     return f(composer);
   }
+
+  Expression<T> waitingPromptsTableRefs<T extends Object>(
+    Expression<T> Function($$WaitingPromptsTableTableAnnotationComposer a) f,
+  ) {
+    final $$WaitingPromptsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.waitingPromptsTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WaitingPromptsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.waitingPromptsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionTableTableTableManager
@@ -18703,6 +19180,7 @@ class $$SessionTableTableTableManager
             bool sessionWakeUpsTableRefs,
             bool sesoriToolSessionRecordsTableRefs,
             bool sesoriAgentsTableRefs,
+            bool waitingPromptsTableRefs,
           })
         > {
   $$SessionTableTableTableManager(_$AppDatabase db, $SessionTableTable table)
@@ -18862,6 +19340,7 @@ class $$SessionTableTableTableManager
                 sessionWakeUpsTableRefs = false,
                 sesoriToolSessionRecordsTableRefs = false,
                 sesoriAgentsTableRefs = false,
+                waitingPromptsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -18876,6 +19355,7 @@ class $$SessionTableTableTableManager
                     if (sessionWakeUpsTableRefs) db.sessionWakeUpsTable,
                     if (sesoriToolSessionRecordsTableRefs) db.sesoriToolSessionRecordsTable,
                     if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
+                    if (waitingPromptsTableRefs) db.waitingPromptsTable,
                   ],
                   addJoins:
                       <
@@ -19118,6 +19598,24 @@ class $$SessionTableTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (waitingPromptsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionDto,
+                          $SessionTableTable,
+                          WaitingPromptDto,
+                          $WaitingPromptsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTableTableReferences._waitingPromptsTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).waitingPromptsTableRefs,
+                          currentColumn: 'session_id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -19154,6 +19652,7 @@ typedef $$SessionTableTableProcessedTableManager =
         bool sessionWakeUpsTableRefs,
         bool sesoriToolSessionRecordsTableRefs,
         bool sesoriAgentsTableRefs,
+        bool waitingPromptsTableRefs,
       })
     >;
 typedef $$DeletedSessionsTableTableCreateCompanionBuilder = DeletedSessionsTableCompanion Function({
@@ -27459,6 +27958,321 @@ typedef $$PersistentSecretsTableTableProcessedTableManager =
       PersistentSecretDto,
       PrefetchHooks Function()
     >;
+typedef $$WaitingPromptsTableTableCreateCompanionBuilder = WaitingPromptsTableCompanion Function({
+  required String sessionId,
+  required String promptId,
+  required int createdAt,
+  required WaitingPromptState state,
+  required SendPromptRequest requestJson,
+  Value<int> rowid,
+});
+typedef $$WaitingPromptsTableTableUpdateCompanionBuilder = WaitingPromptsTableCompanion Function({
+  Value<String> sessionId,
+  Value<String> promptId,
+  Value<int> createdAt,
+  Value<WaitingPromptState> state,
+  Value<SendPromptRequest> requestJson,
+  Value<int> rowid,
+});
+
+final class $$WaitingPromptsTableTableReferences
+    extends BaseReferences<_$AppDatabase, $WaitingPromptsTableTable, WaitingPromptDto> {
+  $$WaitingPromptsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias('waiting_prompts__session_id__sessions_table__session_id');
+
+  $$SessionTableTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionTableTableTableManager(
+      $_db,
+      $_db.sessionTable,
+    ).filter((f) => f.sessionId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WaitingPromptsTableTableFilterComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+  $$WaitingPromptsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get promptId => $composableBuilder(
+    column: $table.promptId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<WaitingPromptState, WaitingPromptState, String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SendPromptRequest, SendPromptRequest, String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  $$SessionTableTableFilterComposer get sessionId {
+    final $$SessionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WaitingPromptsTableTableOrderingComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+  $$WaitingPromptsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get promptId => $composableBuilder(
+    column: $table.promptId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionTableTableOrderingComposer get sessionId {
+    final $$SessionTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WaitingPromptsTableTableAnnotationComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+  $$WaitingPromptsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get promptId => $composableBuilder(column: $table.promptId, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<WaitingPromptState, String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SendPromptRequest, String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => column,
+  );
+
+  $$SessionTableTableAnnotationComposer get sessionId {
+    final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WaitingPromptsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WaitingPromptsTableTable,
+          WaitingPromptDto,
+          $$WaitingPromptsTableTableFilterComposer,
+          $$WaitingPromptsTableTableOrderingComposer,
+          $$WaitingPromptsTableTableAnnotationComposer,
+          $$WaitingPromptsTableTableCreateCompanionBuilder,
+          $$WaitingPromptsTableTableUpdateCompanionBuilder,
+          (WaitingPromptDto, $$WaitingPromptsTableTableReferences),
+          WaitingPromptDto,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$WaitingPromptsTableTableTableManager(
+    _$AppDatabase db,
+    $WaitingPromptsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$WaitingPromptsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$WaitingPromptsTableTableOrderingComposer(
+            $db: db,
+            $table: table,
+          ),
+          createComputedFieldComposer: () => $$WaitingPromptsTableTableAnnotationComposer(
+            $db: db,
+            $table: table,
+          ),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<String> promptId = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<WaitingPromptState> state = const Value.absent(),
+                Value<SendPromptRequest> requestJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WaitingPromptsTableCompanion(
+                sessionId: sessionId,
+                promptId: promptId,
+                createdAt: createdAt,
+                state: state,
+                requestJson: requestJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required String promptId,
+                required int createdAt,
+                required WaitingPromptState state,
+                required SendPromptRequest requestJson,
+                Value<int> rowid = const Value.absent(),
+              }) => WaitingPromptsTableCompanion.insert(
+                sessionId: sessionId,
+                promptId: promptId,
+                createdAt: createdAt,
+                state: state,
+                requestJson: requestJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WaitingPromptsTableTable, WaitingPromptDto>(
+                    table,
+                  ),
+                  $$WaitingPromptsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$WaitingPromptsTableTableReferences._sessionIdTable(db),
+                        referencedColumn: $$WaitingPromptsTableTableReferences._sessionIdTable(db).sessionId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WaitingPromptsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WaitingPromptsTableTable,
+      WaitingPromptDto,
+      $$WaitingPromptsTableTableFilterComposer,
+      $$WaitingPromptsTableTableOrderingComposer,
+      $$WaitingPromptsTableTableAnnotationComposer,
+      $$WaitingPromptsTableTableCreateCompanionBuilder,
+      $$WaitingPromptsTableTableUpdateCompanionBuilder,
+      (WaitingPromptDto, $$WaitingPromptsTableTableReferences),
+      WaitingPromptDto,
+      PrefetchHooks Function({bool sessionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -27544,4 +28358,6 @@ class $AppDatabaseManager {
     _db,
     _db.persistentSecretsTable,
   );
+  $$WaitingPromptsTableTableTableManager get waitingPromptsTable =>
+      $$WaitingPromptsTableTableTableManager(_db, _db.waitingPromptsTable);
 }

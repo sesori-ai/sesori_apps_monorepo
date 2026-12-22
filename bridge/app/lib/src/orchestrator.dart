@@ -36,6 +36,7 @@ import "api/database/daos/session_interruption_dao.dart";
 import "api/database/daos/session_options_cache_dao.dart";
 import "api/database/daos/session_wake_up_dao.dart";
 import "api/database/daos/side_chat_dao.dart";
+import "api/database/daos/waiting_prompts_dao.dart";
 import "api/database/database.dart";
 import "api/database/history/chat_history_database.dart";
 import "api/disk_space_api.dart";
@@ -171,6 +172,7 @@ import "repositories/trackers/sesori_message_hold_tracker.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/trackers/wake_up_in_flight_tracker.dart";
 import "repositories/voice_summary_repository.dart";
+import "repositories/waiting_prompt_repository.dart";
 import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -406,6 +408,7 @@ import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/user_notification_service.dart";
 import "services/voice_summary_service.dart";
+import "services/waiting_prompt_service.dart";
 import "services/wake_up_adoption_service.dart";
 import "services/wake_up_command_description_builder.dart";
 import "services/work_list_service.dart";
@@ -430,6 +433,7 @@ typedef OrchestratorComposition = ({
   SessionViewTracker sessionViewTracker,
   ChatHistoryService chatHistoryService,
   RunningTurnListener runningTurnListener,
+  WaitingPromptService waitingPromptService,
 });
 
 /// Factory that creates [OrchestratorSession] instances with all runtime
@@ -890,7 +894,14 @@ class Orchestrator({
       markdown: const SessionTranscriptMarkdownBuilder(),
       clock: clock,
     );
+    final waitingPromptService = WaitingPromptService(
+      repository: WaitingPromptRepository(dao: WaitingPromptsDao(database: _database)),
+      sessions: sessionRepository,
+      chatHistory: chatHistoryService,
+      mutations: sessionMutationDispatcher,
+    );
     final sessionPromptService = SessionPromptService(
+      waitingPrompts: waitingPromptService,
       continuations: sessionContinuations,
       views: sessionViews,
       mutations: sessionMutationDispatcher,
@@ -915,6 +926,7 @@ class Orchestrator({
       dispatcher: sessionOperationDispatcher,
     );
     final sessionAbortService = SessionAbortService(
+      waitingPrompts: waitingPromptService,
       continuations: sessionContinuations,
       views: sessionViews,
       mutations: sessionMutationDispatcher,
@@ -967,6 +979,7 @@ class Orchestrator({
       harnessAccountService: harnessAccountService,
     );
     final sessionEventService = SessionEventService(
+      waitingPrompts: waitingPromptService,
       sessionViews: sessionViews,
       sessionRepository: sessionRepository,
       sessionPromptService: sessionPromptService,
@@ -1811,6 +1824,7 @@ class Orchestrator({
       agentApprovalRepository: agentApprovalRepository,
       agentPageRepository: agentPageRepository,
       runningTurnListener: runningTurnListener,
+      waitingPromptService: waitingPromptService,
       interruptedTurnListener: interruptedTurnListener,
       sesoriDeliveryListener: SesoriDeliveryListener(
         readyPluginIds: _pluginLifecycleService.readyPluginIds,
@@ -1910,6 +1924,7 @@ class Orchestrator({
       sessionViewTracker: sessionViewTracker,
       chatHistoryService: chatHistoryService,
       runningTurnListener: runningTurnListener,
+      waitingPromptService: waitingPromptService,
     );
   }
 
@@ -2006,6 +2021,7 @@ class OrchestratorSession._({
   required final AgentApprovalRepository _agentApprovalRepository,
   required final AgentPageRepository _agentPageRepository,
   required final RunningTurnListener _runningTurnListener,
+  required final WaitingPromptService _waitingPromptService,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
@@ -2424,6 +2440,9 @@ class OrchestratorSession._({
   }) async {
     final activePhoneIncarnations = <int, Object>{};
 
+    // Before any client's request, so a new prompt goes out after the older ones.
+    await _sessionPromptService.recoverWaitingPrompts();
+
     Log.d("registering bridge with auth server...");
     await _startupRetryService.run(operation: _bridgeRegistrationService.ensureRegistered);
     Log.d("bridge registered");
@@ -2521,13 +2540,15 @@ class OrchestratorSession._({
     _sessionSendService.sendingChanges
         .listen((_) => unawaited(_buildAndEnqueueProjectsSummaryInOrder()))
         .addTo(_subscriptions);
-    _sessionSendService.queuedRequests
-        .listen(
-          (queue) => _enqueueWireEvent(
-            _mapper.buildQueuedPromptsEvent(sessionId: queue.sessionId, prompts: queue.prompts),
-          ),
-        )
-        .addTo(_subscriptions);
+    for (final queues in [_sessionSendService.queuedRequests, _waitingPromptService.queueChanges]) {
+      queues
+          .listen(
+            (queue) => _enqueueWireEvent(
+              _mapper.buildQueuedPromptsEvent(sessionId: queue.sessionId, prompts: queue.prompts),
+            ),
+          )
+          .addTo(_subscriptions);
+    }
     _sessionUnseenService.unseenChanges
         .listen((change) {
           _enqueueWireEvent(
@@ -2660,6 +2681,7 @@ class OrchestratorSession._({
     _sessionOperationDispatcher.beginShutdown();
     await attempt(_sessionOperationDispatcher.dispose);
     Log.v("[shutdown] session operations drained (+${teardownSw.elapsedMilliseconds}ms)");
+    await attempt(_waitingPromptService.dispose);
     await attempt(_sessionMutationDispatcher.dispose);
     await attempt(_sessionMutationListener.dispose);
     await attempt(_sessionEventDispatcher.dispose);

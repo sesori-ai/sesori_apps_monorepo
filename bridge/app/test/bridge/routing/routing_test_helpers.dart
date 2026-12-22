@@ -48,6 +48,7 @@ import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -67,6 +68,7 @@ SessionPromptService buildTestSessionPromptService(
   addTearDown(database.close);
   final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
   final service = SessionPromptService(
+    waitingPrompts: createTestWaitingPromptService(sessions: repository),
     leftBehindProcesses: leftBehind,
     sesoriAgents: const FakeSesoriAgents(),
     continuations: const EmptySessionContinuations(),
@@ -931,6 +933,9 @@ class FakeSessionRepository({
   void holdRequest({required String sessionId, required QueuedSessionPrompt request}) {}
 
   @override
+  void listKeptPrompts({required String sessionId, required List<QueuedSessionPrompt> prompts}) {}
+
+  @override
   void releaseRequest({required String sessionId}) {}
 
   @override
@@ -1011,7 +1016,7 @@ class FakeSessionRepository({
   Future<void> notifySessionArchived({required String sessionId}) async {}
 
   @override
-  Future<void> sendCommand({
+  Future<PromptAcceptance> sendCommand({
     required String promptId,
     required String sessionId,
     required String command,
@@ -1040,6 +1045,7 @@ class FakeSessionRepository({
         null => null,
       },
     );
+    return const PromptAcceptance(reachesAgent: null);
   }
 
   @override

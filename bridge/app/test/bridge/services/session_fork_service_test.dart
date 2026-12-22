@@ -28,6 +28,7 @@ import "package:test/test.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
@@ -125,6 +126,7 @@ void main() {
 
   SessionPromptService promptService() {
     final prompts = SessionPromptService(
+      waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
       leftBehindProcesses: FakeLeftBehindProcesses(),
       sesoriAgents: const FakeSesoriAgents(),
       continuations: RecordingSessionContinuations(),

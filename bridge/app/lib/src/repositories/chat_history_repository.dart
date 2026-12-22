@@ -1635,6 +1635,9 @@ class ChatHistoryRepository({
     return const ToolOutputMissing();
   }
 
+  Future<bool> hasUserPrompt({required String sessionId, required String promptId}) =>
+      _chatHistoryDao.hasUserPrompt(sessionId: sessionId, promptId: promptId);
+
   Future<bool> hasArchive({required String sessionId}) => _archivedSessionStorage.exists(sessionId: sessionId);
 
   Future<Set<String>> getArchivedSessionIds() => _archivedSessionStorage.listArchivedSessionIds();

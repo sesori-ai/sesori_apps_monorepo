@@ -109,6 +109,13 @@ defaults and queued client sends coherent.
   another turn runs therefore returns in sub-seconds, and session-lane
   operations queued behind a send (abort, permission and question replies)
   are never blocked for the duration of a turn.
+- An accepted prompt survives a bridge stop, pictures included. The bridge stores it before it calls the harness and
+  lets go of it once the harness has it. After a normal stop or an update, the next bridge sends every prompt the
+  harness reported as never taken again by itself, in order and once. After a kill nobody can say whether the harness
+  took one still waiting, so it is not sent again: it stays listed as `notSent`, unless the chat already shows it. A
+  prompt behind a `notSent` one of its session becomes `notSent` too, while new prompts are never blocked. Cancel,
+  Stop, archiving and deleting the session remove the stored prompt with its pictures. Claude Code and Pi are covered;
+  Codex and OpenCode hold prompts themselves. An edit and a new session's first prompt are not stored.
 - A user Stop ends the turn with a small grey "Stopped" line in the compaction row's quiet style, never a red row
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record
   stopped (Claude Code's interrupt record by its uuid, with the CLI's "No response requested." filler hidden; Codex's

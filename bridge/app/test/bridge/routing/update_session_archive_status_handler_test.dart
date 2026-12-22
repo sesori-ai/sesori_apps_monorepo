@@ -20,6 +20,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
@@ -61,6 +62,7 @@ void main() {
           mutations: const UnusedContinuationMutations(),
           views: const PassThroughSessionViews(),
           abortService: SessionAbortService(
+            waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
             sessionRepository: sessionRepository,
             dispatcher: operationDispatcher,
             continuations: const EmptySessionContinuations(),

@@ -199,6 +199,7 @@ class SessionRepository({
   final Map<String, _BusyObservation> _busyObservations = <String, _BusyObservation>{};
   final PromptStampTracker _stamps = PromptStampTracker();
   final Map<String, QueuedSessionPrompt> _heldRequests = <String, QueuedSessionPrompt>{};
+  final Map<String, List<QueuedSessionPrompt>> _keptPrompts = {};
   int _lastProjectionTimestamp = 0;
 
   Stream<SessionBindingsCommitted> get bindingCommits => _bindingCommitsController.stream;
@@ -683,7 +684,7 @@ class SessionRepository({
   ///
   /// [commandSource] is the command's source as the client's picker listed
   /// it; null from clients that predate it.
-  Future<void> sendCommand({
+  Future<PromptAcceptance> sendCommand({
     required String sessionId,
     required String promptId,
     required String command,
@@ -697,10 +698,10 @@ class SessionRepository({
     required PromptModel? model,
   }) async {
     try {
-      await _useSessionPlugin(
+      return await _useSessionPlugin(
         sessionId: sessionId,
         operation: SessionOperation.sendCommand,
-        body: (plugin, binding) {
+        body: (plugin, binding) async {
           // Only for a plugin that declares it names runs, so a client that
           // showed a bubble while sending never sees the turn turn into a card.
           // Recorded before the plugin call: its echo can arrive before the
@@ -718,7 +719,7 @@ class SessionRepository({
               ),
             );
           }
-          return plugin.sendCommand(
+          await plugin.sendCommand(
             accountId: binding.accountId,
             sessionId: binding.backendSessionId,
             promptId: promptId,
@@ -730,6 +731,16 @@ class SessionRepository({
             fastMode: fastMode,
             agent: agent,
             model: _toPluginModel(model),
+          );
+          return PromptAcceptance(
+            reachesAgent: switch (origin) {
+              PluginPromptOrigin.user => plugin.sesoriPromptReachesAgent(
+                sessionId: binding.backendSessionId,
+                promptId: promptId,
+              ),
+              // Its sender takes a command it sent as delivered.
+              PluginPromptOrigin.sesori => null,
+            },
           );
         },
       );
@@ -820,20 +831,24 @@ class SessionRepository({
   /// out: it is not the user's message, and Stop must never return it to the
   /// composer.
   ///
-  /// A request [holdRequest] keeps is listed too, when [prompts] lacks it.
+  /// The prompts [listKeptPrompts] names go first, since the bridge accepted
+  /// them before what the harness still lists. A request [holdRequest] keeps
+  /// is listed too, when [prompts] lacks it.
   List<QueuedSessionPrompt> stampQueuedPrompts({
     required String sessionId,
     required List<QueuedSessionPrompt> prompts,
   }) => [
+    ...?_keptPrompts[sessionId],
     for (final prompt in prompts)
-      ...switch (_stamps.stampFor(sessionId: sessionId, promptId: prompt.id)) {
-        PromptStampCommand(:final invocation) when prompt.command != null && prompt.commandSource == null => [
-          prompt.copyWith(commandSource: invocation.source),
-        ],
-        PromptStampHandoff(:final handoff) => [prompt.copyWith(handoff: handoff)],
-        PromptStampNotice() => const [],
-        PromptStampCommand() || null => [prompt],
-      },
+      if (_keptPrompts[sessionId]?.every((kept) => kept.id != prompt.id) ?? true)
+        ...switch (_stamps.stampFor(sessionId: sessionId, promptId: prompt.id)) {
+          PromptStampCommand(:final invocation) when prompt.command != null && prompt.commandSource == null => [
+            prompt.copyWith(commandSource: invocation.source),
+          ],
+          PromptStampHandoff(:final handoff) => [prompt.copyWith(handoff: handoff)],
+          PromptStampNotice() => const [],
+          PromptStampCommand() || null => [prompt],
+        },
     if (_heldRequests[sessionId] case final held? when prompts.every((prompt) => prompt.id != held.id)) held,
   ];
 
@@ -842,6 +857,10 @@ class SessionRepository({
   /// bridge has marked the message that takes its place.
   void holdRequest({required String sessionId, required QueuedSessionPrompt request}) =>
       _heldRequests[sessionId] = request;
+
+  /// Lists [prompts], which the bridge keeps itself, until the next call.
+  void listKeptPrompts({required String sessionId, required List<QueuedSessionPrompt> prompts}) =>
+      _keptPrompts[sessionId] = prompts;
 
   /// Stops listing the request [holdRequest] kept for [sessionId].
   void releaseRequest({required String sessionId}) => _heldRequests.remove(sessionId);
@@ -882,13 +901,7 @@ class SessionRepository({
           // Asked at once: a harness that fails fast settles its answer, and
           // forgets it, while the bridge still records the send.
           return PromptAcceptance(
-            reachesAgent: switch (origin) {
-              PluginPromptOrigin.sesori => plugin.sesoriPromptReachesAgent(
-                sessionId: binding.backendSessionId,
-                promptId: promptId,
-              ),
-              PluginPromptOrigin.user => null,
-            },
+            reachesAgent: plugin.sesoriPromptReachesAgent(sessionId: binding.backendSessionId, promptId: promptId),
           );
         },
       );

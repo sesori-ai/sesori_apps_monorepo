@@ -109,6 +109,7 @@ import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
@@ -222,6 +223,7 @@ void main() {
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     final prompts = SessionPromptService(
+      waitingPrompts: createTestWaitingPromptService(sessions: sessions),
       leftBehindProcesses: FakeLeftBehindProcesses(),
       continuations: RecordingSessionContinuations(),
       mutations: const UnusedContinuationMutations(),

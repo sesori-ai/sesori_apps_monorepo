@@ -353,6 +353,21 @@ void main() {
       });
     }
 
+    test("a user's prompt answers whether it reached the agent too", () async {
+      harness.holdInitialize = Completer<void>();
+      await harness.enqueue("waiting", promptId: "prompt-1", createNew: true);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-1");
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "control_request");
+
+      await harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      harness.holdInitialize?.complete();
+      await harness.waitForIdle();
+
+      expect(_userFrames(process), isEmpty);
+      expect(await reached, PluginSesoriPromptReach.dropped);
+    });
+
     test("a Sesori prompt the interrupt left queued counts as reached, so it is not sent twice", () async {
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;

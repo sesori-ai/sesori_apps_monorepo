@@ -18,6 +18,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
@@ -279,6 +280,7 @@ class _Fixture() {
       mutations: const UnusedContinuationMutations(),
       views: const PassThroughSessionViews(),
       abortService: SessionAbortService(
+        waitingPrompts: createTestWaitingPromptService(sessions: repository),
         sessionRepository: repository,
         dispatcher: operations,
         continuations: const EmptySessionContinuations(),

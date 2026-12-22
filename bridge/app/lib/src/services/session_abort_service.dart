@@ -11,6 +11,7 @@ import "../repositories/session_repository.dart";
 import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_view_service.dart";
+import "waiting_prompt_service.dart";
 
 class SessionAbortService({
   required final SessionRepository _sessionRepository,
@@ -18,6 +19,7 @@ class SessionAbortService({
   required final SessionContinuationRepository _continuations,
   required final SessionViewService _views,
   required final SessionMutationDispatcher _mutations,
+  required final WaitingPromptService _waitingPrompts,
 }) {
   final StreamController<String> _abortStartedSessionsController = StreamController<String>.broadcast(sync: true);
 
@@ -66,11 +68,20 @@ class SessionAbortService({
         Log.w("Could not publish quota cancellation before Stop for session $sessionId", error, stackTrace);
       }
     }
-    return await _sessionRepository.abortSession(
-      sessionId: sessionId,
-      subAgents: subAgents,
-      useAtomicStop: useAtomicStop,
-    );
+    final fromClient = source == SessionStopSource.clientRequest;
+    if (fromClient) _waitingPrompts.beginClientStop(sessionId: sessionId);
+    var performed = false;
+    try {
+      final result = await _sessionRepository.abortSession(
+        sessionId: sessionId,
+        subAgents: subAgents,
+        useAtomicStop: useAtomicStop,
+      );
+      performed = result is SessionAborted;
+      return result;
+    } finally {
+      if (fromClient) _waitingPrompts.endClientStop(sessionId: sessionId, performed: performed);
+    }
   }
 
   Future<void> dispose() async {

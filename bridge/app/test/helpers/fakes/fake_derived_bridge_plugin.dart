@@ -31,5 +31,9 @@ class FakeDerivedBridgePlugin({
   }) => throw UnimplementedError();
 
   @override
+  Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
+      null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

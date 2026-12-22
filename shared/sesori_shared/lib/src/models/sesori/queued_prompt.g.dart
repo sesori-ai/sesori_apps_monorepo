@@ -49,6 +49,7 @@ const _$QueuedPromptDispatchStateEnumMap = {
   QueuedPromptDispatchState.unknown: 'unknown',
   QueuedPromptDispatchState.queued: 'queued',
   QueuedPromptDispatchState.dispatched: 'dispatched',
+  QueuedPromptDispatchState.notSent: 'notSent',
 };
 
 const _$CommandSourceEnumMap = {

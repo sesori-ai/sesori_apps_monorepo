@@ -139,9 +139,9 @@ final class _SessionTurnState() {
 
   final List<_QueuedPrompt> queue = [];
 
-  /// Sesori prompts by id until it is known whether the agent reads them;
-  /// they leave [queue] at their echo, which the bridge makes at once.
-  final Map<String, _QueuedPrompt> unsettledSesoriPrompts = {};
+  /// Queued prompts by id until it is known whether the agent reads them;
+  /// Sesori's leave [queue] at their echo, which the bridge makes at once.
+  final Map<String, _QueuedPrompt> unsettledPrompts = {};
   PluginQuotaInterruption? quotaCandidate;
 }
 
@@ -335,9 +335,9 @@ final class ClaudeSessionService({
   /// [PluginSesoriPromptReach.failed] once its process failed to start or
   /// resume, or exited before the CLI read it; [PluginSesoriPromptReach.read]
   /// once the CLI read it or it ended any other way. Null when that is already
-  /// settled or the prompt is not Sesori's.
+  /// settled.
   Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
-      _turns[sessionId]?.unsettledSesoriPrompts[promptId]?.reachesAgent.future;
+      _turns[sessionId]?.unsettledPrompts[promptId]?.reachesAgent.future;
 
   /// Removes [promptId]'s queued entry once its user message became visible.
   ///
@@ -394,10 +394,8 @@ final class ClaudeSessionService({
       createdAt: _clock.now().millisecondsSinceEpoch,
     );
     state.queue.add(entry);
-    if (isSynthetic) {
-      state.unsettledSesoriPrompts[promptId] = entry;
-      unawaited(entry.reachesAgent.future.whenComplete(() => state.unsettledSesoriPrompts.remove(promptId)));
-    }
+    state.unsettledPrompts[promptId] = entry;
+    unawaited(entry.reachesAgent.future.whenComplete(() => state.unsettledPrompts.remove(promptId)));
     // The queue goes out ahead of busy, so a client never shows the session
     // working before the prompt that started it.
     _emitQueueUpdate(sessionId: sessionId, state: state);

@@ -1,0 +1,326 @@
+import "dart:async";
+
+import "package:clock/clock.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSesoriPromptReach;
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../repositories/models/waiting_prompt.dart";
+import "../repositories/session_repository.dart";
+import "../repositories/waiting_prompt_repository.dart";
+import "chat_history_service.dart";
+import "session_mutation_dispatcher.dart";
+
+/// A session's whole queue after a prompt [WaitingPromptService] lists changed.
+typedef KeptPromptChange = ({String sessionId, List<QueuedSessionPrompt> prompts});
+
+/// A kept prompt as clients list it.
+class _KeptPrompt({
+  required final String sessionId,
+  required final QueuedSessionPrompt display,
+
+  /// How the bridge itself lists it, or null while its harness does.
+  required var QueuedPromptDispatchState? listedAs,
+}) {
+  /// Its agent read it. Kept until the harness stops listing it too, since one just written may still be lost.
+  bool read = false;
+
+  /// Whether a client's Stop, which puts it back into that client's composer
+  /// when dropped, came after it.
+  bool stoppedByClient = false;
+}
+
+/// Keeps every user prompt the bridge accepted until its harness has it, so a
+/// bridge stop neither loses one nor sends one twice.
+///
+/// A prompt is stored before its harness is called. It goes when the chat
+/// shows it, when its harness read it and stopped listing it, or when the user
+/// cancels it, stops the turn, or archives or deletes the session. After a
+/// bridge stop only a prompt its harness reported as never taken is sent again
+/// by itself, in order. Any other one may have been taken: it stays listed as
+/// [QueuedPromptDispatchState.notSent] until the user cancels it.
+class WaitingPromptService({
+  required final WaitingPromptRepository _repository,
+  required final SessionRepository _sessions,
+  required final ChatHistoryService _chatHistory,
+  required final SessionMutationDispatcher _mutations,
+}) {
+  /// By session, in the order the bridge accepted them. Without the requests,
+  /// whose attachments can be large.
+  final Map<String, List<_KeptPrompt>> _kept = {};
+
+  /// One lane, so a prompt's writes land in the order they happened.
+  final ParallelLock _writes = ParallelLock(maxParallelOperations: 1);
+  final StreamController<KeptPromptChange> _queueChanges = StreamController.broadcast(sync: true);
+  StreamSubscription<LocalSessionMutation>? _removals;
+  bool _shuttingDown = false;
+
+  Stream<KeptPromptChange> get queueChanges => _queueChanges.stream;
+
+  /// Reads what an earlier bridge left. Returns what is safe to send again, oldest first.
+  Future<List<WaitingPrompt>> start() async {
+    _removals = _mutations.mutations.listen((mutation) {
+      final sessionId = mutation.session.id;
+      if (mutation.removes(sessionId: sessionId)) _removeSession(sessionId: sessionId);
+    });
+    final unsent = <WaitingPrompt>[];
+    for (final prompt in await _repository.getAll()) {
+      final WaitingPrompt(:sessionId, :promptId) = prompt;
+      final QueuedPromptDispatchState listedAs;
+      switch (prompt.state) {
+        case WaitingPromptState.unsent:
+          listedAs = QueuedPromptDispatchState.queued;
+          unsent.add(prompt);
+        case WaitingPromptState.handedOver
+            when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
+          unawaited(_remove(sessionId: sessionId, promptId: promptId));
+          continue;
+        case WaitingPromptState.handedOver || WaitingPromptState.notSent:
+          listedAs = QueuedPromptDispatchState.notSent;
+      }
+      _keep(prompt: prompt, listedAs: listedAs);
+      _syncListing(sessionId: sessionId);
+    }
+    return unsent;
+  }
+
+  bool holds({required String sessionId, required String promptId}) =>
+      _find(sessionId: sessionId, promptId: promptId) != null;
+
+  /// Stores the prompt [request] before its harness is called. A bridge that
+  /// ends before [follow] leaves it uncertain rather than lost.
+  Future<void> add({required String promptId, required SendPromptRequest request}) async {
+    final prompt = WaitingPrompt(
+      promptId: promptId,
+      createdAt: clock.now().millisecondsSinceEpoch,
+      state: WaitingPromptState.handedOver,
+      request: request,
+    );
+    try {
+      await _writes.use(operation: () => _repository.add(prompt: prompt));
+    } on Object catch (error, stackTrace) {
+      // A database error quotes the row, and so what the user wrote.
+      Error.throwWithStackTrace(StateError("Could not keep prompt $promptId (${error.runtimeType})"), stackTrace);
+    }
+    _keep(prompt: prompt, listedAs: null);
+  }
+
+  /// Whether an unsent prompt may go out by itself now. It is uncertain from
+  /// here on, so a bridge that ends meanwhile never sends it twice. It may not
+  /// when it is gone, the bridge is stopping, or an earlier one of its session
+  /// could not be sent: to keep the order, it waits for the user too.
+  Future<bool> takeUnsent({required String sessionId, required String promptId}) async {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt == null || _shuttingDown) return false;
+    final isBlocked = [...?_kept[sessionId]]
+        .takeWhile((earlier) => !identical(earlier, prompt))
+        .any((earlier) => earlier.listedAs == QueuedPromptDispatchState.notSent);
+    if (isBlocked) {
+      _markNotSent(prompt: prompt);
+      return false;
+    }
+    const state = WaitingPromptState.handedOver;
+    await _writes.use(
+      operation: () => _repository.setState(sessionId: sessionId, promptId: promptId, state: state),
+    );
+    return true;
+  }
+
+  /// Its harness refused the prompt: a first send stays with the client, one
+  /// sent again stays here.
+  void refused({required String sessionId, required String promptId}) {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt == null) return;
+    if (prompt.listedAs == null) return unawaited(_remove(sessionId: sessionId, promptId: promptId));
+    _markNotSent(prompt: prompt);
+  }
+
+  /// Its harness accepted the prompt. No [reachesAgent] means it keeps it itself.
+  void follow({
+    required String sessionId,
+    required String promptId,
+    required Future<PluginSesoriPromptReach>? reachesAgent,
+  }) {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt == null) return;
+    if (reachesAgent == null) return unawaited(_remove(sessionId: sessionId, promptId: promptId));
+    _list(prompt: prompt, as: null);
+    unawaited(reachesAgent.then((reach) => _settle(prompt: prompt, reach: reach)));
+  }
+
+  void _settle({required _KeptPrompt prompt, required PluginSesoriPromptReach reach}) {
+    final _KeptPrompt(:sessionId, display: QueuedSessionPrompt(id: promptId)) = prompt;
+    if (!identical(_find(sessionId: sessionId, promptId: promptId), prompt)) return;
+    switch (reach) {
+      // An interrupted harness can say so for one it still held, which its
+      // exit then loses: only the chat showing it proves it during a stop.
+      case PluginSesoriPromptReach.read when _shuttingDown:
+        return;
+      case PluginSesoriPromptReach.read:
+        prompt.read = true;
+        unawaited(removeRead(sessionId: sessionId));
+      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed when _shuttingDown:
+        _setState(prompt: prompt, state: WaitingPromptState.unsent);
+        _list(prompt: prompt, as: QueuedPromptDispatchState.queued);
+      case PluginSesoriPromptReach.dropped when prompt.stoppedByClient:
+        unawaited(_remove(sessionId: sessionId, promptId: promptId));
+      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed:
+        _markNotSent(prompt: prompt);
+    }
+  }
+
+  /// The chat shows [message], so its harness has the prompt it came from.
+  void observeMessage({required Message message}) {
+    if (message case MessageUser(:final sessionID, :final promptId?)) {
+      unawaited(_remove(sessionId: sessionID, promptId: promptId));
+    }
+  }
+
+  /// Lets go of the prompts [sessionId]'s harness read and no longer lists.
+  Future<void> removeRead({required String sessionId}) async {
+    if (_shuttingDown || !(_kept[sessionId]?.any((prompt) => prompt.read) ?? false)) return;
+    try {
+      final listed = {for (final prompt in await _sessions.getQueuedPrompts(sessionId: sessionId)) prompt.id};
+      if (_shuttingDown) return;
+      for (final prompt in [...?_kept[sessionId]]) {
+        if (prompt.read && !listed.contains(prompt.display.id)) {
+          unawaited(_remove(sessionId: sessionId, promptId: prompt.display.id));
+        }
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not check the read prompts of session $sessionId", error, stackTrace);
+    }
+  }
+
+  /// The user cancelled the prompt, and its harness [removedByHarness] or did
+  /// not. Returns whether it won't be sent: a harness may already run one that
+  /// only it still lists.
+  Future<bool> cancel({required String sessionId, required String promptId, required bool removedByHarness}) async {
+    final isListedHere = _find(sessionId: sessionId, promptId: promptId)?.listedAs != null;
+    if (!removedByHarness && !isListedHere) return false;
+    await _remove(sessionId: sessionId, promptId: promptId);
+    return true;
+  }
+
+  void beginClientStop({required String sessionId}) {
+    for (final prompt in [...?_kept[sessionId]]) {
+      prompt.stoppedByClient = true;
+    }
+  }
+
+  /// Ends what [beginClientStop] began. A [performed] Stop gave the prompts
+  /// listed here back to its client; an unperformed one left all of them.
+  void endClientStop({required String sessionId, required bool performed}) {
+    for (final prompt in [...?_kept[sessionId]]) {
+      if (!performed) {
+        prompt.stoppedByClient = false;
+      } else if (prompt.listedAs != null) {
+        unawaited(_remove(sessionId: sessionId, promptId: prompt.display.id));
+      }
+    }
+  }
+
+  /// Runs before the shutdown interrupts, so the next bridge sends what they drop.
+  void beginShutdown() => _shuttingDown = true;
+
+  Future<void> dispose() async {
+    await _removals?.cancel();
+    await _writes.idle;
+    await _queueChanges.close();
+  }
+
+  _KeptPrompt? _find({required String sessionId, required String promptId}) =>
+      _kept[sessionId]?.where((prompt) => prompt.display.id == promptId).firstOrNull;
+
+  void _keep({required WaitingPrompt prompt, required QueuedPromptDispatchState? listedAs}) {
+    final SendPromptRequest(:sessionId, :parts, :command, :commandSource) = prompt.request;
+    final text = [
+      for (final part in parts)
+        if (part case PromptPartText(:final text) when text.trim().isNotEmpty) text,
+    ].join("\n\n");
+    (_kept[sessionId] ??= []).add(
+      _KeptPrompt(
+        sessionId: sessionId,
+        display: QueuedSessionPrompt(
+          id: prompt.promptId,
+          text: text.isEmpty ? null : text,
+          command: command,
+          commandSource: commandSource,
+          handoff: null,
+          attachmentCount: parts.where((part) => part is! PromptPartText).length,
+          createdAt: prompt.createdAt,
+        ),
+        listedAs: listedAs,
+      ),
+    );
+  }
+
+  void _markNotSent({required _KeptPrompt prompt}) {
+    _setState(prompt: prompt, state: WaitingPromptState.notSent);
+    _list(prompt: prompt, as: QueuedPromptDispatchState.notSent);
+  }
+
+  void _setState({required _KeptPrompt prompt, required WaitingPromptState state}) => unawaited(
+    _write(
+      sessionId: prompt.sessionId,
+      write: () => _repository.setState(sessionId: prompt.sessionId, promptId: prompt.display.id, state: state),
+    ),
+  );
+
+  void _list({required _KeptPrompt prompt, required QueuedPromptDispatchState? as}) {
+    if (prompt.listedAs == as) return;
+    prompt.listedAs = as;
+    _syncListing(sessionId: prompt.sessionId);
+    unawaited(_announceQueue(sessionId: prompt.sessionId));
+  }
+
+  Future<void> _remove({required String sessionId, required String promptId}) {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt != null) {
+      _kept[sessionId]?.remove(prompt);
+      _list(prompt: prompt, as: null);
+    }
+    return _write(
+      sessionId: sessionId,
+      write: () => _repository.remove(sessionId: sessionId, promptId: promptId),
+    );
+  }
+
+  void _removeSession({required String sessionId}) {
+    _kept.remove(sessionId);
+    _syncListing(sessionId: sessionId);
+    unawaited(
+      _write(
+        sessionId: sessionId,
+        write: () => _repository.removeSession(sessionId: sessionId),
+      ),
+    );
+  }
+
+  void _syncListing({required String sessionId}) => _sessions.listKeptPrompts(
+    sessionId: sessionId,
+    prompts: [
+      for (final prompt in _kept[sessionId] ?? const <_KeptPrompt>[])
+        if (prompt.listedAs case final listedAs?) prompt.display.copyWith(dispatchState: listedAs),
+    ],
+  );
+
+  /// Best effort: a client reads the whole queue again when it opens the chat.
+  Future<void> _announceQueue({required String sessionId}) async {
+    try {
+      final prompts = await _sessions.getQueuedPrompts(sessionId: sessionId);
+      if (!_queueChanges.isClosed) _queueChanges.add((sessionId: sessionId, prompts: prompts));
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not announce the queue of session $sessionId", error, stackTrace);
+    }
+  }
+
+  Future<void> _write({required String sessionId, required Future<void> Function() write}) async {
+    try {
+      await _writes.use(operation: write);
+    } on Object catch (error, stackTrace) {
+      // The next start then finds the row as it was, uncertain at worst.
+      Log.w("Could not update a kept prompt of session $sessionId", error, stackTrace);
+    }
+  }
+}
