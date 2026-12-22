@@ -186,7 +186,7 @@ void main() {
     expect(repository.calls, ["providers", "agent:Build", "model", "prompt"]);
   });
 
-  test("a prompt naming only an agent, and a command, wait for the folder to load", () async {
+  test("a prompt or new session naming only an agent, and a command, wait for the folder to load", () async {
     repository.loadingReads = 1;
     await service.sendPrompt(
       sessionId: root.id,
@@ -210,7 +210,17 @@ void main() {
       variant: null,
     );
     expect(repository.loadingReads, 0);
-    expect(repository.calls, ["agent:Build", "prompt", "commands", "command:review"]);
+    repository.loadingReads = 1;
+    await service.createSession(
+      directory: directory,
+      parentSessionId: null,
+      parts: [],
+      agent: "Build",
+      model: null,
+      variant: null,
+    );
+    expect(repository.loadingReads, 0);
+    expect(repository.calls, ["agent:Build", "prompt", "commands", "command:review", "create"]);
   });
 
   test("a folder OpenCode is still opening, with no models yet, is asked again before the model is checked", () async {

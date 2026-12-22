@@ -208,8 +208,12 @@ class OpenCodeV2Service({
           .copyWith(directory: projectId);
   Future<List<PluginAgent>> getAgents({required String projectId}) async =>
       await _repository.getAgents(directory: await _realPath(directory: projectId));
-  Future<PluginProvidersResult> getProviders({required String projectId}) async =>
-      await _loadedProviders(directory: await _realPath(directory: projectId));
+  Future<PluginProvidersResult> getProviders({required String projectId}) async {
+    final directory = await _realPath(directory: projectId);
+    await _folderLoad(directory: directory);
+    return await _listedProviders(directory: directory);
+  }
+
   Future<List<PluginSession>> getChildSessions({required String sessionId}) =>
       _repository.getChildSessions(sessionId: sessionId);
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
@@ -303,10 +307,9 @@ class OpenCodeV2Service({
   }
 
   Future<PluginSessionOptionsDiscoveryResult> getSessionOptions({required String projectId}) async {
-    // Providers go first because reading them waits for OpenCode to load the
-    // folder; until then its agents and commands read back incomplete.
     final directory = await _realPath(directory: projectId);
-    final providers = await _loadedProviders(directory: directory);
+    await _folderLoad(directory: directory);
+    final providers = await _listedProviders(directory: directory);
     final (agents, commands) = await shared.wait2(
       _repository.getAgents(directory: directory),
       getCommands(projectId: projectId),
@@ -341,6 +344,7 @@ class OpenCodeV2Service({
     final selection = model == null
         ? null
         : PluginAgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id);
+    if (agent != null || selection != null) await _folderLoad(directory: location);
     if (selection != null) await _validateModel(directory: location, model: selection);
     final session = await _repository.createSession(directory: location, title: null, agent: agent, model: selection);
     if (parts.isNotEmpty) {
@@ -381,6 +385,7 @@ class OpenCodeV2Service({
     required PluginSessionVariant? variant,
   }) async {
     final directory = await _directory(sessionId: sessionId);
+    // Before the command is looked up, as [_select] waits for the rest.
     await _folderLoad(directory: directory);
     final kind = await _commandKind(directory: directory, command: command);
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
@@ -445,6 +450,7 @@ class OpenCodeV2Service({
   }) async {
     if (agent == null && model == null && variant == null) return;
     final directory = await _directory(sessionId: sessionId);
+    await _folderLoad(directory: directory);
     final selection = model != null
         ? PluginAgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id)
         : variant == null
@@ -456,17 +462,13 @@ class OpenCodeV2Service({
         message: "OpenCode has no current model for the selected variant.",
       );
     }
-    if (selection != null) {
-      await _validateModel(directory: directory, model: selection);
-    } else {
-      await _folderLoad(directory: directory);
-    }
+    if (selection != null) await _validateModel(directory: directory, model: selection);
     if (agent != null) await _repository.switchAgent(sessionId: sessionId, directory: directory, agent: agent);
     if (selection != null) await _repository.switchModel(sessionId: sessionId, model: selection);
   }
 
   Future<void> _validateModel({required String directory, required PluginAgentModel model}) async {
-    final providers = await _loadedProviders(directory: directory);
+    final providers = await _listedProviders(directory: directory);
     final candidate = providers.providers
         .where((provider) => provider.id == model.providerID)
         .firstOrNull
@@ -481,11 +483,10 @@ class OpenCodeV2Service({
     }
   }
 
-  /// The providers of [directory] once OpenCode has loaded it and lists its
-  /// models. An empty list is asked again, since a gateway's models can arrive
-  /// after the load.
-  Future<PluginProvidersResult> _loadedProviders({required String directory}) async {
-    await _folderLoad(directory: directory);
+  /// The providers of [directory], which OpenCode has loaded, once it lists
+  /// their models. An empty list is asked again, since a gateway's models can
+  /// arrive after the load.
+  Future<PluginProvidersResult> _listedProviders({required String directory}) async {
     for (var attempt = 1; ; attempt++) {
       final providers = await _repository.getProviders(directory: directory);
       if (attempt == _folderLoadAttempts || providers.providers.any((provider) => provider.models.isNotEmpty)) {

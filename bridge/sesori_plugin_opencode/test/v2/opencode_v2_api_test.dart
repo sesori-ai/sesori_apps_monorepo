@@ -292,9 +292,32 @@ void main() {
     expect(await api.getDefaultModel(directory: "/fixture/project"), isNull);
   });
 
+  test("a folder counts as loaded once it lists a plugin, even one that failed without an id", () async {
+    for (final (plugins, listed) in [
+      (<Object>[], false),
+      (
+        <Object>[
+          {
+            "source": {"type": "local"},
+            "state": {"status": "failed", "error": "Fixture"},
+          },
+        ],
+        true,
+      ),
+    ]) {
+      final api = makeApi(
+        handler: (request) async {
+          expect(request.url.path, "/api/plugin");
+          expect(request.url.queryParameters, <String, String>{"location[directory]": "/fixture/project"});
+          return http.Response(jsonEncode(<String, dynamic>{"location": v2LocationFixture, "data": plugins}), 200);
+        },
+      );
+      expect(await api.listsPlugins(directory: "/fixture/project"), listed);
+    }
+  });
+
   for (final entry in <({String path, Future<Object> Function(OpenCodeV2Api) invoke})>[
     (path: "/api/agent", invoke: (api) => api.listAgents(directory: "/fixture/project")),
-    (path: "/api/plugin", invoke: (api) => api.listPluginIds(directory: "/fixture/project")),
     (path: "/api/model", invoke: (api) => api.listModels(directory: "/fixture/project")),
     (path: "/api/provider", invoke: (api) => api.listProviders(directory: "/fixture/project")),
     (path: "/api/command", invoke: (api) => api.listCommands(directory: "/fixture/project")),
