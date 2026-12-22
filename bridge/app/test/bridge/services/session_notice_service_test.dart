@@ -487,6 +487,41 @@ void main() {
       expect([for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary], ["First", "Second"]);
     });
 
+    test("holds later notices for a minute at most, however long the turn runs", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        prompts.deferrals = 1;
+        void deliver({required String summary}) => unawaited(
+          service.deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+            onSent: null,
+          ),
+        );
+        List<String?> sentSummaries() => [
+          for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary,
+        ];
+        deliver(summary: "deferred");
+        async.elapse(Duration.zero);
+        for (var index = 0; index < 3; index++) {
+          deliver(summary: "later $index");
+        }
+        async.elapse(const Duration(seconds: 59));
+        expect(sentSummaries(), isEmpty);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(sentSummaries(), ["later 0", "later 1", "later 2"]);
+
+        sessions.quietness = SessionQuietness.quiet;
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(sentSummaries(), ["later 0", "later 1", "later 2", "deferred"]);
+        operations.dispose();
+      });
+    });
+
     test("lets a user's Stop past a send the harness holds while it steers", () async {
       final held = Completer<void>();
       prompts
