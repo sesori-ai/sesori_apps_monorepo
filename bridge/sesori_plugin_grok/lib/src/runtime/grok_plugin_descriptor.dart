@@ -27,7 +27,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
   static const String minVersion = "1.0.5";
 
   /// Latest stable Grok Build release targeted by this plugin.
-  static const String targetVersion = "1.0.112";
+  static const String targetVersion = "1.0.116";
 
   static final SemanticVersion _minimumVersion = SemanticVersion.parse(value: minVersion);
 

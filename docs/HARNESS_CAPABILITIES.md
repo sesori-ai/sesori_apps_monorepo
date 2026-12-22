@@ -917,6 +917,16 @@ at once, and the bridge lists none of its pending requests.
 | Claude Code, Codex, Pi, every ACP harness | ✅ Nothing else could answer them once the session is read-only. |
 | OpenCode | ⬜ Not implemented: they stay pending in OpenCode's server, which OpenCode's own clients can share, until something answers them there. |
 
+## Commands the harness runs without asking
+
+A session that asks for approval shows every request the harness sends. A
+harness can still run some commands under its own built-in rules without
+sending one, so there is nothing for Sesori to show.
+
+| Harness | Status |
+|---|---|
+| Grok | Its fixed list of read-only shell commands, plus bare `mkdir` and `touch`, runs without a request in every permission mode, also outside the project (Grok's bundled permissions guide). Verified live on 2026-12-22 on `1.0.116`: over raw ACP `touch` and `mkdir` sent no `session/request_permission`, while `cp`, `echo x > file` and `curl` did; through the bridge, in a session that asks, `curl` and `python3` were shown and their rejection held. An `ask` rule in the user's Grok config makes Grok ask for these too (from the guide, not run). |
+
 ## Requests the harness withdrew
 
 A harness can stop waiting for an approval or question without Sesori
@@ -1918,11 +1928,11 @@ sends none. In both modes `wait_agent` renders as a "Waiting for N sub-agents" t
 this mapping keep their generic `Spawn_agent` card, because their child was
 never registered.
 
-⁴ Copilot CLI (plugin targets 1.0.128) runs custom agents as subagents. When
+⁴ Copilot CLI (plugin targets 1.0.129) runs custom agents as subagents. When
 probed on 1.0.80, inside the supported range (minimum 1.0.78), its Agent Client
 Protocol server exposed no subagent lifecycle, no child session, and only the
 turn-wide `session/cancel`. Copilot's changelog says ACP clients receive
-subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.128 pin and maps
+subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.129 pin and maps
 no Copilot sub-agent data, so these cells stay 🚫 until a probe confirms usable
 sub-agent identity, lifecycle and per-child stop.
 
