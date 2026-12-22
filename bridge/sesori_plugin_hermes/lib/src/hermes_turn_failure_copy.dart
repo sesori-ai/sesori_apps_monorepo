@@ -279,7 +279,14 @@ const Map<String, String> _turnFailureTemplates = {
       "No reply: Hermes couldn't save this conversation, so it stopped rather than lose your messages. Possible "
       "causes: the drive is out of room, or another Hermes process is holding the database. Close other Hermes "
       "windows, run `hermes {profile_arg}doctor` to check storage, then send your message again.",
+  // 1.0.8 (read on 2026-12-22): replaces the retry-only causes above once a tool may have run.
+  "persistence_tool_round_busy": "No reply: session storage was busy. $_toolRoundCheck",
+  "persistence_tool_round": "No reply: Hermes couldn't save this tool round. $_toolRoundCheck",
 };
+
+/// `explainer.persistence.tool_round_check` (1.0.8, read on 2026-12-22): Hermes
+/// also appends it to the other `persistence_*` copies once a tool may have run.
+const String _toolRoundCheck = "Some tools may have run. Check what happened before repeating any action.";
 
 /// Whether [text] is launch_credentials_unavailable in any language with the
 /// refused key named (`launch_credentials_copy`): the translated copy, one
@@ -323,8 +330,8 @@ const Set<String> _trailingDetailFields = {"summary", "detail"};
 
 /// Each template as a pattern: its fixed text must match exactly, from the
 /// start, with an optional "⚠️ " lead. A placeholder matches any text on its
-/// line, and Hermes may append guidance paragraphs after the copy
-/// (`agent/turn_recovery.py`). A reply that only quotes the copy starts with
+/// line, and Hermes may append [_toolRoundCheck] and guidance paragraphs after
+/// the copy (`agent/turn_recovery.py`). A reply that only quotes the copy starts with
 /// other text, so it never matches. Backticks are optional, so a notice still
 /// matches after [withoutInlineCodeMarkers] has unwrapped its code spans.
 final List<RegExp> _turnFailurePatterns = [
@@ -336,6 +343,7 @@ final List<RegExp> _turnFailurePatterns = [
         onMatch: (field) => _trailingDetailFields.contains(field[1]) ? r"[\s\S]*" : r"[^\n]*?",
         onNonMatch: (fixed) => RegExp.escape(fixed).replaceAll("`", "`?"),
       )}"
+      "(?: ${RegExp.escape(_toolRoundCheck)})?"
       r"(?:\n\n[\s\S]*)?$",
     ),
 ];

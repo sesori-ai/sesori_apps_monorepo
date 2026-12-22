@@ -50,7 +50,7 @@ void main() {
       );
       expect(_descriptor.mcpScopes, isEmpty);
       expect(HermesPluginDescriptor.minVersion, "0.20.0");
-      expect(HermesPluginDescriptor.targetVersion, "1.0.6");
+      expect(HermesPluginDescriptor.targetVersion, "1.0.8");
     });
 
     test("declares only the binary option and no install capability", () {
@@ -685,6 +685,20 @@ void main() {
 
         _writeConfig(home: home, yaml: "mcp_servers: {}\n");
         expect(api.carriesSesoriTools, isTrue, reason: "removing it opens the gate again");
+      });
+
+      test("a profile with its own MCP servers gets them only from the release that keeps those working", () async {
+        final (:home, :environment) = _emptyHomeAt();
+        _writeConfig(home: home, yaml: "mcp_servers:\n  github:\n    url: https://example.invalid/mcp\n");
+
+        for (final (version, carries) in [("1.0.7", false), ("1.0.8", true)]) {
+          final plugin = await startHermes(
+            version: version,
+            environment: environment,
+            sesoriMcp: _RecordingSesoriMcp(),
+          );
+          expect((plugin.api as SesoriToolsPluginApi).carriesSesoriTools, carries, reason: "Hermes $version");
+        }
       });
 
       /// Runs the setup check, as the bridge does for every enabled plugin at

@@ -70,16 +70,17 @@ notification, a handoff link or a sub-agent row, belongs to an archived session 
 - Deletion never depends on a reachable backend: with the plugin uninstalled, disabled or unstartable, worktree cleanup
   is Git only, the backend delete is logged and skipped, and the plugin tombstone keeps a surviving backend session from
   re-import. A reachable backend that fails the delete preserves the session for retry.
-- Deleting an ACP session returns at once and never fails on the harness's account: it cancels the turn and pending input
-  and forgets the session. In the background it waits up to 5 s for the turn to end, then sends `session/close` where
-  the harness offers it (up to 15 s). A refusal other than "unknown session" is logged with its details. When the turn,
-  a sub-agent of a session that was not closed, or an unanswered close shows that work may go on, the harness process
-  ends, but only once no other session is loaded in it: an idle session can still own a background command that ACP
-  does not report. Ending the process also ends the commands it started, background ones included, unless they detached
-  from its process tree. Hermes runs its turns in a separate gateway process, and whether one can outlive the ACP
-  process is not confirmed. The wait has no limit of its own and is logged when it starts and ends. Until then the deleted
-  session's updates are dropped and its permission and question requests are answered with cancel. A prompt sent while
-  the process ends runs on the next one.
+- Deleting an ACP session returns at once and never fails on the harness's account: it cancels the turn and pending
+  input and forgets the session. In the background it waits up to 5 s for the turn to end, then sends `session/close`
+  where the harness offers it (up to 15 s). A refusal other than "unknown session" is logged with its details. When the
+  turn, a sub-agent of a session that was not closed, or an unanswered close shows that work may go on, the harness
+  process ends, but only once no other session is loaded in it: an idle session can still own a background command that
+  ACP does not report. Ending the process also ends the commands it started, background ones included, unless they
+  detached from its process tree. Two known Hermes limits: a turn goes on after an unanswered close when its gateway was
+  already running outside Sesori (Sesori never ends that gateway), and possibly after a `not_found` close (see [session
+  deletion](../HARNESS_CAPABILITIES.md#session-deletion)). The wait has no limit of its own and is logged when it starts
+  and ends. Until then the deleted session's updates are dropped and its permission and question requests are answered
+  with cancel. A prompt sent while the process ends runs on the next one.
 - Once deletion cleanup starts, the bridge suppresses session-created and session-updated events for the session and
   its persisted descendants, for the bridge lifetime after success; a failed deletion lifts it.
 - `deleteSessionFolder: true` also removes the session's own scratch folder after the rows are gone, only when it is a

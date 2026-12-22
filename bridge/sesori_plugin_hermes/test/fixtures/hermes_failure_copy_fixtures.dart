@@ -171,6 +171,17 @@ const Map<String, String> failureNotices = {
       "⚠️ No reply: Hermes couldn't save this conversation, so it stopped rather than lose your messages. Possible "
       "causes: the drive is out of room, or another Hermes process is holding the database. Close other Hermes "
       "windows, run `hermes -p work doctor` to check storage, then send your message again.",
+  "session storage unsaved after a tool round (1.0.8)":
+      "⚠️ No reply: Hermes couldn't save this conversation, so it stopped rather than lose your messages. Possible "
+      "causes: the drive is out of room, or another Hermes process is holding the database. Close other Hermes "
+      "windows, run `hermes doctor` to check storage, then send your message again. Some tools may have run. Check "
+      "what happened before repeating any action.",
+  "session storage busy after a tool round (1.0.8)":
+      "⚠️ No reply: session storage was busy. Some tools may have run. Check what happened before repeating any "
+      "action.",
+  "tool round unsaved (1.0.8)":
+      "⚠️ No reply: Hermes couldn't save this tool round. Some tools may have run. Check what happened before "
+      "repeating any action.",
 };
 
 /// The row Hermes 0.23.1 replays for a turn its model's safety filter refused.

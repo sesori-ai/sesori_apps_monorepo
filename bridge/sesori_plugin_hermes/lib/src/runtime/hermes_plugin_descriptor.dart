@@ -49,28 +49,25 @@ class const HermesPluginDescriptor({
   static const String minVersion = "0.20.0";
 
   /// Latest stable Hermes Agent release targeted by this plugin.
-  static const String targetVersion = "1.0.6";
+  static const String targetVersion = "1.0.8";
 
   /// Oldest Hermes Agent release that scopes each ACP session's MCP servers
   /// to that session (0.22.1) and rebinds them when a load sends a changed
   /// entry (0.22.3), so every session reaches Sesori with its own token.
   static const String sesoriToolsMinVersion = "0.22.3";
 
-  /// First Hermes Agent release containing NousResearch/hermes-agent#166305,
+  /// First Hermes Agent release containing NousResearch/hermes-agent#172734,
   /// the fix for #143502: before it, an ACP session that gets any MCP server
   /// loses the profile's own MCP servers ("not connected"), so Sesori's server
-  /// goes only to a profile without servers of its own. Null until a release
-  /// ships the fix; the harness refresh sets it
-  /// (`.agents/skills/update-backend-runtimes/references/harnesses.md`).
-  static const String? sessionMcpKeepsProfileServersVersion = null;
+  /// goes only to a profile without servers of its own. The check goes once
+  /// [minVersion] reaches this release.
+  static const String sessionMcpKeepsProfileServersVersion = "1.0.8";
 
   static final SemanticVersion _minHermesVersion = SemanticVersion.parse(value: minVersion);
   static final SemanticVersion _sesoriToolsMinHermesVersion = SemanticVersion.parse(value: sesoriToolsMinVersion);
-  static final SemanticVersion? _sessionMcpKeepsProfileServersHermesVersion =
-      switch (sessionMcpKeepsProfileServersVersion) {
-        final String version => SemanticVersion.parse(value: version),
-        null => null,
-      };
+  static final SemanticVersion _sessionMcpKeepsProfileServersHermesVersion = SemanticVersion.parse(
+    value: sessionMcpKeepsProfileServersVersion,
+  );
 
   /// CLI option naming the Hermes CLI binary (path or PATH name). Declared
   /// as the bare local name; the bridge's [PluginCliOptionsMapper] namespaces

@@ -29,10 +29,10 @@ void main() {
 
   group("HermesSesoriToolsSupport.forVersion", () {
     final min = SemanticVersion.parse(value: "0.22.3");
-    HermesSesoriToolsSupport support(String? version, {String? fixed}) => HermesSesoriToolsSupport.forVersion(
+    HermesSesoriToolsSupport support(String? version, {String fixed = "1.0.1"}) => HermesSesoriToolsSupport.forVersion(
       version: version == null ? null : SemanticVersion.parse(value: version),
       minVersion: min,
-      fixedVersion: fixed == null ? null : SemanticVersion.parse(value: fixed),
+      fixedVersion: SemanticVersion.parse(value: fixed),
     );
 
     test("below the minimum, or unverified, allows nothing", () {
@@ -40,15 +40,14 @@ void main() {
       expect(support(null), HermesSesoriToolsSupport.none);
     });
 
-    test("from the minimum, until a fixed release is known, needs a profile without servers", () {
+    test("from the minimum, before the first release with the upstream fix, needs a profile without servers", () {
       expect(support("0.22.3"), HermesSesoriToolsSupport.withoutOwnMcpServers);
       expect(support("1.0.0"), HermesSesoriToolsSupport.withoutOwnMcpServers);
     });
 
-    test("once the first release with the upstream fix is set, it and newer skip the profile check", () {
-      expect(support("1.0.0", fixed: "1.0.1"), HermesSesoriToolsSupport.withoutOwnMcpServers);
-      expect(support("1.0.1", fixed: "1.0.1"), HermesSesoriToolsSupport.full);
-      expect(support("1.2.0", fixed: "1.0.1"), HermesSesoriToolsSupport.full);
+    test("the first release with the upstream fix and newer skip the profile check", () {
+      expect(support("1.0.1"), HermesSesoriToolsSupport.full);
+      expect(support("1.2.0"), HermesSesoriToolsSupport.full);
       expect(support("0.22.2", fixed: "0.22.0"), HermesSesoriToolsSupport.none);
     });
   });
