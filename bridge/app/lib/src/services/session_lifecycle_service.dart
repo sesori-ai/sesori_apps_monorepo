@@ -27,6 +27,9 @@ enum SessionCleanupOperation() {
 enum SessionCleanupPurpose() {
   archive,
   deletion,
+
+  /// The session still has work, so its files go only once that has ended.
+  deletionAfterWork,
 }
 
 class SessionCleanupFailedException({
@@ -72,8 +75,9 @@ class SessionLifecycleService({
   Future<bool> hasWork({required String sessionId}) => _sessionRepository.sessionHasWork(sessionId: sessionId);
 
   /// Runs cleanup inside a session-family operation already reserved by the
-  /// archive or deletion workflow, named by [purpose]. With [hadWork] it only
-  /// checks and hands the removal back, to run once that work has ended.
+  /// archive or deletion workflow, named by [purpose]. For
+  /// [SessionCleanupPurpose.deletionAfterWork] it only checks and hands the
+  /// removal back.
   ///
   /// Worktree removal is git-only, so this path deliberately skips the
   /// routability requirement: deleting a session must still work when its
@@ -83,36 +87,41 @@ class SessionLifecycleService({
     required SessionCleanupPurpose purpose,
     required bool deleteWorktree,
     required bool force,
-    required bool hadWork,
   }) async {
     final storedSession = await _sessionRepository.requireStoredSession(
       sessionId: sessionId,
       operation: SessionOperation.cleanupSession,
     );
     final worktreePath = storedSession.worktreePath;
-    if (!deleteWorktree || worktreePath == null) return CleanupSuccess(hadWork: hadWork, pendingWorktree: null);
+    if (!deleteWorktree || worktreePath == null) {
+      return switch (purpose) {
+        SessionCleanupPurpose.archive || SessionCleanupPurpose.deletion => CleanupDone(),
+        SessionCleanupPurpose.deletionAfterWork => CleanupAfterWork(worktree: null),
+      };
+    }
     return await _worktreeService.holdPath(
       worktreePath: worktreePath,
       body: () async {
         if (await _cleanupRejection(storedSession: storedSession, force: force) case final rejection?) {
           return CleanupRejected(rejection: rejection);
         }
-        if (!hadWork) {
-          if (purpose == SessionCleanupPurpose.archive) {
+        switch (purpose) {
+          case SessionCleanupPurpose.archive:
             await _keepWorktreeHead(storedSession: storedSession, worktreePath: worktreePath);
-          }
-          await _removeWorktree(storedSession: storedSession, worktreePath: worktreePath, force: force);
-          return CleanupSuccess(hadWork: false, pendingWorktree: null);
+          case SessionCleanupPurpose.deletion:
+            break;
+          case SessionCleanupPurpose.deletionAfterWork:
+            return CleanupAfterWork(
+              worktree: WorktreeRemoval(
+                session: storedSession,
+                worktreePath: worktreePath,
+                force: force,
+                knownSharers: await _sharers(storedSession: storedSession, worktreePath: worktreePath),
+              ),
+            );
         }
-        return CleanupSuccess(
-          hadWork: true,
-          pendingWorktree: WorktreeRemoval(
-            session: storedSession,
-            worktreePath: worktreePath,
-            force: force,
-            knownSharers: await _sharers(storedSession: storedSession, worktreePath: worktreePath),
-          ),
-        );
+        await _removeWorktree(storedSession: storedSession, worktreePath: worktreePath, force: force);
+        return CleanupDone();
       },
     );
   }
@@ -473,10 +482,14 @@ class SessionLifecycleService({
       purpose: SessionCleanupPurpose.archive,
       deleteWorktree: deleteWorktree,
       force: force,
-      hadWork: false,
     );
-    if (cleanupResult case CleanupRejected(:final rejection)) {
-      throw SessionArchiveConflictException(rejection: rejection);
+    switch (cleanupResult) {
+      case CleanupDone():
+        return;
+      case CleanupRejected(:final rejection):
+        throw SessionArchiveConflictException(rejection: rejection);
+      case CleanupAfterWork():
+        throw StateError("An archive never leaves its worktree for later");
     }
   }
 

@@ -47,13 +47,13 @@ class SessionDeletionService({
         // Again under the session's lock: Sesori may have taken the session
         // over while this delete waited for it.
         _sessionLifecycleService.requireNotSesoriSession(sessionId: sessionId);
+        final afterWork =
+            (deleteWorktree || deleteSessionFolder) && await _sessionLifecycleService.hasWork(sessionId: sessionId);
         return await _sessionLifecycleService.cleanupAlreadyReserved(
           sessionId: sessionId,
-          purpose: SessionCleanupPurpose.deletion,
+          purpose: afterWork ? SessionCleanupPurpose.deletionAfterWork : SessionCleanupPurpose.deletion,
           deleteWorktree: deleteWorktree,
           force: force,
-          hadWork:
-              (deleteWorktree || deleteSessionFolder) && await _sessionLifecycleService.hasWork(sessionId: sessionId),
         );
       },
       onDeleted: ({required deleted, required cleanup}) async {
@@ -79,16 +79,17 @@ class SessionDeletionService({
         unawaited(
           _deleteSessionCopies(repository: _commandOutputRepository, files: "command output", sessionIds: sessionIds),
         );
-        if (cleanup.hadWork) {
-          unawaited(
-            _removeFilesOnceWorkEnded(
-              deleted: deleted,
-              worktree: cleanup.pendingWorktree,
-              deleteSessionFolder: deleteSessionFolder,
-            ),
-          );
-        } else if (deleteSessionFolder) {
-          unawaited(_deleteSessionFolder(deleted: deleted));
+        switch (cleanup) {
+          case CleanupDone():
+            if (deleteSessionFolder) unawaited(_deleteSessionFolder(deleted: deleted));
+          case CleanupAfterWork(:final worktree):
+            unawaited(
+              _removeFilesOnceWorkEnded(
+                deleted: deleted,
+                worktree: worktree,
+                deleteSessionFolder: deleteSessionFolder,
+              ),
+            );
         }
       },
     );

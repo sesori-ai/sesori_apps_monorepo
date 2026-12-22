@@ -4,15 +4,17 @@ import "../repositories/models/stored_session.dart";
 
 sealed class CleanupResult();
 
-final class CleanupSuccess({
-  /// Whether the session still had work, so the files the user asked to remove
-  /// go only after that work was stopped.
-  required final bool hadWork,
+sealed class CleanupSuccess() extends CleanupResult;
 
-  /// The worktree still to remove, or null when none was asked for or it is
-  /// gone already.
-  required final WorktreeRemoval? pendingWorktree,
-}) extends CleanupResult;
+/// The worktree is gone if the user asked to remove it. Nothing has to wait.
+final class CleanupDone() extends CleanupSuccess;
+
+/// The session still had work, so the files the user asked to remove go only
+/// once that work has ended.
+final class CleanupAfterWork({
+  /// Null when only the session folder is left to remove.
+  required final WorktreeRemoval? worktree,
+}) extends CleanupSuccess;
 
 final class CleanupRejected({required final SessionCleanupRejection rejection}) extends CleanupResult;
 

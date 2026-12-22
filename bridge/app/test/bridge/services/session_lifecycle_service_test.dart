@@ -94,7 +94,6 @@ void main() {
     test("missing root binding is an explicit not-found failure", () async {
       await expectLater(
         service.cleanupAlreadyReserved(
-          hadWork: false,
           sessionId: "missing",
           purpose: SessionCleanupPurpose.deletion,
           deleteWorktree: true,
@@ -324,7 +323,6 @@ void main() {
       );
 
       final result = await service.cleanupAlreadyReserved(
-        hadWork: false,
         sessionId: "s5",
         purpose: SessionCleanupPurpose.deletion,
         deleteWorktree: true,
@@ -782,7 +780,6 @@ Future<CleanupResult> _cleanup({
     baseCommit: null,
   );
   return service.cleanupAlreadyReserved(
-    hadWork: false,
     sessionId: sessionId,
     purpose: purpose,
     deleteWorktree: deleteWorktree,

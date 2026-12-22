@@ -168,7 +168,7 @@ void main() {
       await insertSession();
       await dispatcher.deleteSession(
         sessionId: "s1",
-        cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+        cleanup: () async => CleanupDone(),
         onDeleted: ({required deleted, required cleanup}) async {},
       );
       final mutations = <LocalSessionMutation>[];
@@ -261,7 +261,7 @@ void main() {
 
       await dispatcher.deleteSession(
         sessionId: "s1",
-        cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+        cleanup: () async => CleanupDone(),
         onDeleted: ({required deleted, required cleanup}) async {},
       );
       await dispatcher.dispose();
@@ -271,7 +271,7 @@ void main() {
       expect(
         () => dispatcher.deleteSession(
           sessionId: "after-dispose",
-          cleanup: () async => CleanupSuccess(hadWork: false, pendingWorktree: null),
+          cleanup: () async => CleanupDone(),
           onDeleted: ({required deleted, required cleanup}) async {},
         ),
         throwsStateError,
