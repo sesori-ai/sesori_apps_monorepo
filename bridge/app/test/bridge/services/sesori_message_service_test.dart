@@ -40,6 +40,7 @@ void main() {
   late MessageToolGroup group;
   late SesoriAgent seo;
   late SesoriAgent otherAgent;
+  late DateTime now;
 
   Future<SesoriToolResult> call({
     required String tool,
@@ -94,7 +95,7 @@ void main() {
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
-    var now = DateTime.utc(2026, 12, 8, 9);
+    now = DateTime.utc(2026, 12, 8, 9);
     final ticking = Clock(() => now = now.add(const Duration(seconds: 1)));
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
@@ -600,6 +601,54 @@ void main() {
     expect(notices.sent, hasLength(2));
     expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
   });
+
+  for (final (:tool, :sessionId, :recipient) in [
+    (tool: "message_agent", sessionId: "orchestrator-a", recipient: "SEO"),
+    (tool: "message_sesori", sessionId: "seo", recipient: "Sesori"),
+  ]) {
+    test("$tool names the earlier messages that have waited longer than a minute", () async {
+      Future<String> send(String text) async {
+        final result = await call(
+          tool: tool,
+          sessionId: sessionId,
+          arguments: {if (tool == "message_agent") "agent_id": seo.id, "text": text},
+        );
+        expect(result, isA<SesoriToolSuccess>(), reason: result.text);
+        return parseSesoriToolDetail(output: result.text)?.text ?? result.text;
+      }
+
+      final sending = "Your message to $recipient is on its way.";
+      // Delivered, so it never counts.
+      await send("Zero.");
+      notices.mode = ScriptedNoticeMode.drop;
+      now = DateTime.utc(2026, 12, 8, 10);
+      expect(await send("One."), sending);
+      expect(await send("Two."), sending, reason: "the first has waited only seconds");
+
+      final waiting = [
+        for (final message in await conversationOf(agent: seo))
+          if (message.sentAt == null) message,
+      ];
+      String stamp(SesoriMessage message) => message.createdAt.toIso8601String().replaceFirst(".000Z", "Z");
+      // The first has now waited over a minute, the second not yet.
+      now = waiting.first.createdAt.add(const Duration(minutes: 1));
+      expect(
+        await send("Three."),
+        "$sending 1 earlier message to $recipient is not delivered yet, from ${stamp(waiting.first)}.",
+      );
+
+      now = now.add(const Duration(minutes: 5));
+      notices.mode = ScriptedNoticeMode.send;
+      expect(
+        await send("Four."),
+        "$sending 3 earlier messages to $recipient are not delivered yet, the oldest from ${stamp(waiting.first)}.",
+      );
+
+      // That one took the others along.
+      now = now.add(const Duration(minutes: 5));
+      expect(await send("Five."), sending);
+    });
+  }
 
   test("a message that waited while its agent moved session is marked sent there, and not sent again", () async {
     final turnEnds = Completer<void>();

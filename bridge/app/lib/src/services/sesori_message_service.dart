@@ -8,6 +8,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_message.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/undelivered_messages.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_message_repository.dart";
@@ -75,14 +76,15 @@ class SesoriMessageService({
   /// Sends [text] from the calling orchestrator to its agent [agentId], and
   /// hands over [workItem] when given: it lands on the agent's list first, so
   /// the work cannot be lost, and the message closes by naming it. Returns
-  /// the agent, the item and the stored message's id. A paused agent takes no message: that refuses
+  /// the agent, the item, the stored message's id and the earlier messages to
+  /// the agent still undelivered. A paused agent takes no message: that refuses
   /// with [SesoriAgentPausedException] before anything is stored.
   ///
   /// The text, closing line included, is checked before anything is stored,
   /// and an invalid draft refuses with [WorkListRefusedException], so a
   /// refused call stores neither. A store failing after the item landed can
   /// leave it there for a retry to duplicate, which is accepted.
-  Future<({SesoriAgent agent, WorkItem? item, String messageId})> messageAgent({
+  Future<({SesoriAgent agent, WorkItem? item, String messageId, UndeliveredMessages? undelivered})> messageAgent({
     required SesoriToolCaller caller,
     required String agentId,
     required String text,
@@ -97,13 +99,14 @@ class SesoriMessageService({
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.unknownAgent);
     }
     if (agent.pause case final pause?) throw SesoriAgentPausedException(agent: agent, pause: pause);
+    final undelivered = await undeliveredToAgent(agent: agent);
     if (workItem == null) {
       final message = await _store(
         agent: agent,
         direction: SesoriMessageDirection.toAgent,
         text: _checked(text: text),
       );
-      return (agent: agent, item: null, messageId: message.id);
+      return (agent: agent, item: null, messageId: message.id, undelivered: undelivered);
     }
     // The item's id is not known yet, so the check counts the closing line
     // without it; the few characters of the id may go past the limit.
@@ -116,20 +119,30 @@ class SesoriMessageService({
       direction: SesoriMessageDirection.toAgent,
       text: withHandOverLine(text: text, name: item.name, itemId: item.id),
     );
-    return (agent: agent, item: item, messageId: message.id);
+    return (agent: agent, item: item, messageId: message.id, undelivered: undelivered);
   }
 
+  /// The messages from Sesori that [agent] should have by now but does not.
+  Future<UndeliveredMessages?> undeliveredToAgent({required SesoriAgent agent}) =>
+      _messages.undelivered(agentSessionId: agent.sessionId, direction: SesoriMessageDirection.toAgent);
+
   /// Sends [text] from the calling agent to its profile's orchestrator.
-  Future<void> messageSesori({required SesoriToolCaller caller, required String text}) async {
+  /// Returns the agent's earlier messages to it still undelivered.
+  Future<UndeliveredMessages?> messageSesori({required SesoriToolCaller caller, required String text}) async {
     final agent = await _member(caller: caller);
     if (agent.role != SesoriAgentRole.agent) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.agentOnly);
     }
+    final undelivered = await _messages.undelivered(
+      agentSessionId: agent.sessionId,
+      direction: SesoriMessageDirection.toSesori,
+    );
     await _store(
       agent: agent,
       direction: SesoriMessageDirection.toSesori,
       text: _checked(text: text),
     );
+    return undelivered;
   }
 
   /// Sends [text], the bridge's own word on a page or To-do filed for the
