@@ -1,28 +1,18 @@
 import "dart:convert";
 
 import "package:path/path.dart" as p;
-import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
-import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
-import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
-import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/send_prompt_handler.dart";
-import "package:sesori_bridge/src/services/archived_session_validator.dart";
-import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_left_behind_processes.dart";
-import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
-import "../../helpers/sesori_roster_test_support.dart";
-import "../../helpers/session_continuation_test_support.dart";
-import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
@@ -45,7 +35,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       handler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(sessionRepository, leftBehind: leftBehind),
+        sessionPromptService: buildTestSessionPromptService(sessionRepository, leftBehind: leftBehind),
       );
       for (final sessionId in ["s1", "s42", "s7", "s8", "s10", "s-update-fails", "s9"]) {
         await _insertStoredSession(
@@ -391,7 +381,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       final localHandler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(localRepository, leftBehind: leftBehind),
+        sessionPromptService: buildTestSessionPromptService(localRepository, leftBehind: leftBehind),
       );
 
       await expectLater(
@@ -442,7 +432,7 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       );
       final localHandler = SendPromptHandler(
-        sessionPromptService: _buildPromptService(localRepository, leftBehind: leftBehind),
+        sessionPromptService: buildTestSessionPromptService(localRepository, leftBehind: leftBehind),
       );
 
       await expectLater(
@@ -478,7 +468,7 @@ void main() {
         database: db,
         unseenCalculator: const SessionUnseenCalculator(),
       );
-      final promptService = _buildPromptService(throwingRepository, leftBehind: leftBehind);
+      final promptService = buildTestSessionPromptService(throwingRepository, leftBehind: leftBehind);
       final changes = <SessionPromptDefaultsChange>[];
       final subscription = promptService.promptDefaultsChanges.listen(changes.add);
       addTearDown(subscription.cancel);
@@ -751,33 +741,6 @@ void main() {
       expect(parsed.refusalReason, SendPromptRefusalReason.sessionOpenElsewhere);
     });
   });
-}
-
-SessionPromptService _buildPromptService(
-  SessionRepository repository, {
-  required FakeLeftBehindProcesses leftBehind,
-}) {
-  final database = createTestDatabase();
-  addTearDown(database.close);
-  final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
-  final service = SessionPromptService(
-    leftBehindProcesses: leftBehind,
-    sesoriAgents: const FakeSesoriAgents(),
-    continuations: const EmptySessionContinuations(),
-    mutations: const UnusedContinuationMutations(),
-    views: const PassThroughSessionViews(),
-    sessionRepository: repository,
-    acceptedPromptsRepository: AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: database)),
-    dispatcher: dispatcher,
-    archivedSessionValidator: ArchivedSessionValidator(sessionRepository: repository),
-    sessionOptionsService: FakeSessionOptionsService(),
-    promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
-    chatHistory: createTestChatHistory().service,
-    scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: database)),
-  );
-  addTearDown(dispatcher.dispose);
-  addTearDown(service.dispose);
-  return service;
 }
 
 Future<void> _insertStoredSession({

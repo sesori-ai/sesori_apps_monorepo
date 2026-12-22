@@ -1659,10 +1659,7 @@ class Orchestrator({
         GetQueuedPromptsHandler(sessionRepository: sessionRepository),
         CancelQueuedPromptHandler(sessionPromptService: sessionPromptService),
         AbortSessionHandler(sessionAbortService: sessionAbortService),
-        StartSessionProcessHandler(
-          sessionRepository: sessionRepository,
-          leftBehindProcesses: _leftBehindProcesses,
-        ),
+        StartSessionProcessHandler(sessionPromptService: sessionPromptService),
         GetSideChatsHandler(sideChatRepository: sideChatRepository),
         AskSideQuestionHandler(sideQuestionService: sideQuestionService),
         MergeSideChatHandler(sideChatMergeService: sideChatMergeService),

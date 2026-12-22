@@ -46,13 +46,16 @@ void main() {
         projectId: "/repo",
         parentSessionId: null,
       );
+      leftBehind = FakeLeftBehindProcesses();
       handler = StartSessionProcessHandler(
-        leftBehindProcesses: leftBehind = FakeLeftBehindProcesses(),
-        sessionRepository: singlePluginSessionRepository(
-          plugin: plugin,
-          sessionDao: db.sessionDao,
-          projectsDao: db.projectsDao,
-          unseenCalculator: const SessionUnseenCalculator(),
+        sessionPromptService: buildTestSessionPromptService(
+          singlePluginSessionRepository(
+            plugin: plugin,
+            sessionDao: db.sessionDao,
+            projectsDao: db.projectsDao,
+            unseenCalculator: const SessionUnseenCalculator(),
+          ),
+          leftBehind: leftBehind,
         ),
       );
     });

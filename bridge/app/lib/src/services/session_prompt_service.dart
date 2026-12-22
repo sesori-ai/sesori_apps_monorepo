@@ -423,6 +423,24 @@ class SessionPromptService({
     return const PromptAcceptance(reachesAgent: null);
   };
 
+  /// Starts the harness process of [sessionId] without running a turn. Throws a
+  /// [PluginRefusalException] while one left by an earlier bridge still runs.
+  Future<void> startSessionProcess({required String sessionId}) async {
+    await _requireNoLeftBehindHarness(sessionId: sessionId);
+    await _sessionRepository.startSessionProcess(sessionId: sessionId);
+  }
+
+  /// Throws a [PluginRefusalException] while a harness process an earlier
+  /// bridge left in the session's folder still runs.
+  Future<void> _requireNoLeftBehindHarness({required String sessionId}) async {
+    final session = await _sessionRepository.getStoredSession(sessionId: sessionId);
+    if (session == null) return;
+    await _leftBehindProcesses.requireEnded(
+      pluginId: session.pluginId,
+      directory: session.worktreePath ?? session.directory,
+    );
+  }
+
   /// Sends through [send], turning the plugin's typed rejections into
   /// bridge-owned ones. When the plugin rejects the selection as stale, the
   /// rejected cache row is gone before the typed failure reaches the client
@@ -435,15 +453,9 @@ class SessionPromptService({
     required Future<T> Function() send,
   }) async {
     try {
-      final session = await _sessionRepository.getStoredSession(sessionId: sessionId);
-      if (session != null) {
-        // Before the plugin accepts the prompt, so a refused one stays with
-        // the client, which offers to retry it.
-        await _leftBehindProcesses.requireEnded(
-          pluginId: session.pluginId,
-          directory: session.worktreePath ?? session.directory,
-        );
-      }
+      // Before the plugin accepts the prompt, so a refused one stays with the
+      // client, which offers to retry it.
+      await _requireNoLeftBehindHarness(sessionId: sessionId);
       return await send();
     } on PluginStaleOptionsException catch (error, stackTrace) {
       await _invalidateStaleOptionsCache(sessionId: sessionId);

@@ -42,7 +42,8 @@ class LeftBehindProcessService({
   /// be repeated fit into it.
   static const Duration _deadline = Duration(seconds: 20);
 
-  /// Bounds what one prompt waits for, both waits and a repeated check included.
+  /// Bounds what one prompt waits for. Ending a harness and its commands by
+  /// force can take longer: the prompt is refused then, and a retry joins.
   static const Duration _sendDeadline = Duration(seconds: 8);
 
   /// The records of dead bridges whose process is not known to have ended.

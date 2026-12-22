@@ -1,8 +1,11 @@
 import "dart:async";
 
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
+import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/external_action_repository.dart";
 import "package:sesori_bridge/src/repositories/form_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/deliverable_prompt_part_mapper.dart";
@@ -22,6 +25,7 @@ import "package:sesori_bridge/src/repositories/models/session_readiness.dart";
 import "package:sesori_bridge/src/repositories/models/side_question_ask_result.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/pending_interaction_support.dart";
+import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_repository.dart";
@@ -32,21 +36,55 @@ import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/pending_interaction_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_unseen_service.dart";
 import "package:sesori_bridge/src/services/session_view_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
-import "package:sesori_shared/sesori_shared.dart" hide PermissionReply;
 import "package:sesori_shared/sesori_shared.dart" as shared show PermissionReply;
+import "package:sesori_shared/sesori_shared.dart" hide PermissionReply;
+import "package:test/test.dart" show addTearDown;
 
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_left_behind_processes.dart";
+import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
+import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 
 export "../../helpers/fakes/fake_bridge_plugin.dart";
 export "../../helpers/fakes/fake_repository_fakes.dart";
+
+/// Builds a real [SessionPromptService] on [repository] for handler tests.
+SessionPromptService buildTestSessionPromptService(
+  SessionRepository repository, {
+  required FakeLeftBehindProcesses leftBehind,
+}) {
+  final database = createTestDatabase();
+  addTearDown(database.close);
+  final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
+  final service = SessionPromptService(
+    leftBehindProcesses: leftBehind,
+    sesoriAgents: const FakeSesoriAgents(),
+    continuations: const EmptySessionContinuations(),
+    mutations: const UnusedContinuationMutations(),
+    views: const PassThroughSessionViews(),
+    sessionRepository: repository,
+    acceptedPromptsRepository: AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: database)),
+    dispatcher: dispatcher,
+    archivedSessionValidator: ArchivedSessionValidator(sessionRepository: repository),
+    sessionOptionsService: FakeSessionOptionsService(),
+    promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
+    chatHistory: createTestChatHistory().service,
+    scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: database)),
+  );
+  addTearDown(dispatcher.dispose);
+  addTearDown(service.dispose);
+  return service;
+}
 
 /// Builds a real [SessionUnseenService] backed by [db] for handler/router tests.
 SessionUnseenService buildTestSessionUnseenService(AppDatabase db, BridgePluginApi plugin) {
