@@ -986,7 +986,8 @@ void main() {
       pullRequests.state = PullRequestWatchState.open;
       expect(
         (await blockOn(pr: "https://github.com/Sesori-AI/X/pull/2")).text,
-        "Blocked “Release the fix”: Waiting on the PR (waiting on PR sesori-ai/x#2: waiting).",
+        "Blocked “Release the fix”: Waiting on the PR (waiting on PR sesori-ai/x#2: waiting). This does not hold the "
+        "pull request: it can still be marked ready or merged until the item has an open subtask.",
       );
       expect(
         (await stored(sessionId: "seo", itemId: itemId)).state,
@@ -995,6 +996,14 @@ void main() {
           "until",
           const WorkUnblock.links(links: [WorkLink.pullRequest(repo: "sesori-ai/x", number: 2, resolution: null)]),
         ),
+      );
+
+      await succeeded(tool: "unblock_work_item", sessionId: "seo", arguments: {"item_id": itemId});
+      await succeeded(tool: "add_subtask", sessionId: "seo", arguments: {"item_id": itemId, "text": "Release it"});
+      expect(
+        (await blockOn(pr: "Sesori-AI/X#2")).text,
+        "Blocked “Release the fix”: Waiting on the PR (waiting on PR sesori-ai/x#2: waiting).",
+        reason: "an open subtask holds the PR",
       );
     });
 

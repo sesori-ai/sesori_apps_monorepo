@@ -146,6 +146,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
           waitingOn: [for (final link in args.waitingOn ?? const <WorkLinkArgument>[]) _linkRequest(link: link)],
         );
         return "Blocked “${blocked.item.name}”: ${_blockLine(item: blocked.item)}."
+            "${_unheldPullRequestNote(item: blocked.item)}"
             "${_told(caller: caller, owner: blocked.owner)}";
       case WorkTool.unblockWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: UnblockWorkItemArguments.fromJson);
@@ -275,6 +276,17 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   String _blockLine({required WorkItem item}) => switch (item.state) {
     WorkItemBlocked(:final block) => _linkText.blockPreview(block: block),
     WorkItemOpen() || WorkItemCompleted() => "not blocked",
+  };
+
+  /// Says that [item] only waits for its pull request, since nobody would
+  /// notice otherwise that the PR can still be marked ready or merged.
+  static String _unheldPullRequestNote({required WorkItem item}) => switch (item.state) {
+    WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links)))
+        when links.any((link) => link is WorkLinkPullRequest) &&
+            item.subtasks.every((subtask) => subtask.completedAt != null) =>
+      " This does not hold the pull request: it can still be marked ready or merged until the item has an open "
+          "subtask.",
+    WorkItemBlocked() || WorkItemOpen() || WorkItemCompleted() => "",
   };
 
   /// [item] in full, with the answers of [settledPages] under the links

@@ -138,8 +138,10 @@ and the label, for any member's list: `mark_pr_ready` refuses and names the item
 under "Automatic readiness blocked by:". An item with no open subtasks only waits for the PR and holds nothing.
 Finish or complete the item, or unblock it to unlink the PR, then call `mark_pr_ready` again. To hold a PR until a
 date or an event, block an item that has an open subtask on both the PR and what it waits for (a `time`, another
-`work_item`): with the PR alone, the item opens as soon as the PR is approved. Once it opens you are told; finish its
-subtasks, then call `mark_pr_ready`.
+`work_item`): with the PR alone, the item opens as soon as the PR is approved. The hold ends the moment the item opens,
+even with open subtasks: new activity on the PR can then mark it ready or merge it before you act. Once it opens you are
+told; finish its subtasks, then call `mark_pr_ready`. A work item does not remove a ready label the PR already has: also
+call `unmark_pr_ready` then.
 
 On a PR Codex reviews (it posted its review summary), the merge also waits for Codex: until its summary says it
 finished reviewing the head commit, and then 3 more minutes after its last comment, because its inline comments can
