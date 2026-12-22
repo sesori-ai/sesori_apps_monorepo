@@ -462,7 +462,8 @@ own, because there a session given one breaks the profile's own servers
   `watch_pr` watch from a session of the item owner's profile (Sesori's included) and resolves when the PR monitor
   sees its current head approved (by every required reviewer the settings name, else by anyone), merged or closed,
   once per head (again after a withdrawn approval is given back), matched case-insensitively; a PR nobody in the
-  profile watches, or one already approved, merged or closed, is refused with how it settled. Completing a blocked item drops its block; a merge carries a blocked item
+  profile watches, or one already merged or closed, is refused with how it settled. An already approved PR is refused
+  only when nothing else is waited on: beside another wait it counts as resolved and still holds that PR back. Completing a blocked item drops its block; a merge carries a blocked item
   over with its block. When every link resolved the item opens and its owner, the orchestrator included, is told with
   each link's outcome in its own line, not as an edit ("Unblocked: “<item>” (<id>) — <waits and how each ended>"); a
   link resolved as `rejected` or `cantDo` keeps the block on Sesori and still tells the owner ("Still blocked: …;

@@ -497,6 +497,10 @@ class WorkListService({
         if (current.isCompleted) throw const WorkListRefusedException(reason: WorkListRefusal.itemCompleted);
         final now = _now();
         final links = [for (final request in waitingOn) await _link(owner: target.owner, request: request, now: now)];
+        // An approved PR can't be the only wait, but beside another one it still holds that PR back.
+        if (links.isNotEmpty && links.every((link) => link.resolution != null)) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.linkedPullRequestApproved);
+        }
         final item = await _save(
           owner: target.owner,
           item: current.copyWith(
@@ -847,7 +851,7 @@ class WorkListService({
     return "Still blocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: refusals)}; Sesori decides";
   }
 
-  /// Checks [request] for a block on [owner]'s list and makes its link.
+  /// Checks [request] for a block on [owner]'s list and makes its link, already resolved for an approved PR.
   Future<WorkLink> _link({required SesoriAgent owner, required WorkLinkRequest request, required DateTime now}) async {
     switch (request) {
       case WorkLinkRequestTime(:final at):
@@ -898,15 +902,17 @@ class WorkListService({
           target: target,
         );
         final refusal = switch (state) {
-          PullRequestWatchState.open => null,
+          PullRequestWatchState.open || PullRequestWatchState.approved => null,
           PullRequestWatchState.none => WorkListRefusal.pullRequestNotWatched,
-          PullRequestWatchState.approved => WorkListRefusal.linkedPullRequestApproved,
           PullRequestWatchState.merged => WorkListRefusal.linkedPullRequestMerged,
           PullRequestWatchState.closed => WorkListRefusal.linkedPullRequestClosed,
         };
         if (refusal != null) throw WorkListRefusedException(reason: refusal);
+        final resolution = state == PullRequestWatchState.approved
+            ? WorkLinkResolution(outcome: WorkLinkOutcome.approved, resolvedAt: now, detail: null)
+            : null;
         // Lowercased, as the events that resolve it name it.
-        return WorkLinkPullRequest(repo: target.repositoryKey, number: target.number, resolution: null);
+        return WorkLinkPullRequest(repo: target.repositoryKey, number: target.number, resolution: resolution);
     }
   }
 

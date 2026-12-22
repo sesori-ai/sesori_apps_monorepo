@@ -141,7 +141,7 @@ class PullRequestWatchService({
       operation: () async {
         if (runtime.watches[sessionId] case final existing?) {
           return PullRequestAlreadyWatched(
-            status: _status(runtime: runtime, watch: existing),
+            status: await _status(runtime: runtime, watch: existing),
           );
         }
         final PullRequestSnapshot fetched;
@@ -232,17 +232,20 @@ class PullRequestWatchService({
 
   /// [sessionId]'s watch of [target] as `pr_watch_status` shows it, or null
   /// when it watches none.
-  PullRequestWatchDetail? statusOfWatch({required String sessionId, required PullRequestTarget target}) {
+  Future<PullRequestWatchDetail?> statusOfWatch({
+    required String sessionId,
+    required PullRequestTarget target,
+  }) async {
     if (_runtimes[target.registryKey] case final runtime?) {
-      if (runtime.watches[sessionId] case final watch?) return _status(runtime: runtime, watch: watch);
+      if (runtime.watches[sessionId] case final watch?) return await _status(runtime: runtime, watch: watch);
     }
     return null;
   }
 
-  PullRequestWatchStatuses statusOf({required String sessionId}) => PullRequestWatchStatuses(
+  Future<PullRequestWatchStatuses> statusOf({required String sessionId}) async => PullRequestWatchStatuses(
     watches: [
-      for (final runtime in _runtimes.values)
-        if (runtime.watches[sessionId] case final watch?) _status(runtime: runtime, watch: watch),
+      for (final runtime in [..._runtimes.values])
+        if (runtime.watches[sessionId] case final watch?) await _status(runtime: runtime, watch: watch),
     ],
     watchedPullRequests: _runtimes.values.where((runtime) => runtime.watches.isNotEmpty).length,
     config: _config,
@@ -1551,7 +1554,9 @@ class PullRequestWatchService({
     opening: watch.resumed ? PullRequestReportOpening.resumed : PullRequestReportOpening.ongoing,
   );
 
-  PullRequestWatchDetail _status({required _PullRequestRuntime runtime, required _Watch watch}) {
+  /// Reads the linked work afresh, since a work-list edit changes nothing the poll would see.
+  Future<PullRequestWatchDetail> _status({required _PullRequestRuntime runtime, required _Watch watch}) async {
+    final linkedWork = await _linkedWork.openWorkLinking(target: runtime.target);
     final snapshot = runtime.snapshot;
     return PullRequestWatchDetail(
       target: runtime.target,
@@ -1560,6 +1565,8 @@ class PullRequestWatchService({
       sinceLastReport: _clock.now().difference(watch.stored.lastReportAt),
       consecutiveFailures: runtime.consecutiveFailures,
       ready: snapshot == null ? null : _readiness.hasReadyLabel(snapshot: snapshot),
+      unmarkHolds: _merges.isHeld(state: runtime.merge, snapshot: snapshot),
+      linkedWork: linkedWork,
       autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
       requiredReviewers: _requiredReviewers(runtime: runtime),
     );

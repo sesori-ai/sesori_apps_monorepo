@@ -121,7 +121,7 @@ class PullRequestMergeService({
     // A label removed from outside, or a PR that just became eligible, is
     // labelled again by the next quiet report.
     if (!observedReady &&
-        !_isHeld(state: current, snapshot: next) &&
+        !isHeld(state: current, snapshot: next) &&
         (wasReady || (_readiness.assess(snapshot: next).eligible && !_readiness.assess(snapshot: previous).eligible))) {
       return _step(snapshot: next, state: current, need: PullRequestReportNeed.afterQuiet);
     }
@@ -198,7 +198,7 @@ class PullRequestMergeService({
     }
     if (state.restoreAfterReport ||
         state.resetPending ||
-        _isHeld(state: state, snapshot: snapshot) ||
+        isHeld(state: state, snapshot: snapshot) ||
         snapshot.state != PullRequestState.open ||
         _readiness.hasReadyLabel(snapshot: snapshot) ||
         !_readiness.assess(snapshot: snapshot).eligible) {
@@ -212,7 +212,7 @@ class PullRequestMergeService({
   PullRequestMergeStep afterReport({required PullRequestSnapshot snapshot, required PullRequestMergeState state}) {
     final restore =
         state.restoreAfterReport &&
-        !_isHeld(state: state, snapshot: snapshot) &&
+        !isHeld(state: state, snapshot: snapshot) &&
         snapshot.state == PullRequestState.open &&
         !_readiness.hasReadyLabel(snapshot: snapshot) &&
         _readiness.assess(snapshot: snapshot).eligible;
@@ -426,9 +426,10 @@ class PullRequestMergeService({
   }
 
   /// Whether `unmark_pr_ready` holds readiness off for [snapshot]'s head.
-  bool _isHeld({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) => switch (state.hold) {
+  /// A null [snapshot] is one not polled yet, so its head may still be the held one.
+  bool isHeld({required PullRequestMergeState state, required PullRequestSnapshot? snapshot}) => switch (state.hold) {
     PullRequestReadinessHoldUnbound() => true,
-    PullRequestReadinessHoldAtHead(:final sha) => sha == snapshot.headSha,
+    PullRequestReadinessHoldAtHead(:final sha) => snapshot == null || sha == snapshot.headSha,
     null => false,
   };
 

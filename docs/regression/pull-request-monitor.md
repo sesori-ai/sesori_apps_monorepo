@@ -104,7 +104,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   GitHub at the unmark, ends for good at the first new head, and is stored with each watch, so it survives a bridge
   restart. The tool's answer says so, also when the PR had no label; on a PR nobody watches it says that nothing holds it.
   To hold a PR across new commits, until a date or an event, an agent blocks a work item (next point) on both the PR and
-  what it waits for.
+  what it waits for, also when the PR is approved already. `pr_watch_status` names every hold on a PR: the unmark, and
+  each blocked work item with its owner, read afresh from the work lists.
 - Linked work holds the merge: a blocked work item on any member's list whose block has a `pull_request` link to the
   PR (resolved or not) and that still has an open subtask holds both the ready label and the merge. `mark_pr_ready`
   refuses, on a watched PR or not, and names each item (title and id) with its owner (name and id), saying to finish

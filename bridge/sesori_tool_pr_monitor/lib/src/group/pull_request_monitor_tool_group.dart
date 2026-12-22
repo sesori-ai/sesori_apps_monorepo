@@ -82,7 +82,7 @@ class PullRequestMonitorToolGroup({
       ),
       PullRequestMonitorTool.prWatchStatus => Future.value(
         SesoriToolSuccess(
-          text: _statusText(statuses: _watches.statusOf(sessionId: sessionId)),
+          text: _statusText(statuses: await _watches.statusOf(sessionId: sessionId)),
         ),
       ),
       PullRequestMonitorTool.getPrReport => _withTarget(
@@ -191,7 +191,7 @@ class PullRequestMonitorToolGroup({
     final text = [
       "Already watching ${target.displayKey} in this session, so auto_merge: $enabled applies to that watch:",
       change.text,
-      ?switch (_watches.statusOfWatch(sessionId: sessionId, target: target)) {
+      ?switch (await _watches.statusOfWatch(sessionId: sessionId, target: target)) {
         final status? => _statusLine(status: status),
         null => null,
       },
@@ -491,7 +491,8 @@ class PullRequestMonitorToolGroup({
     // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
     // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
     // Turning it on still goes through GitHub.
-    if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
+    final existing = await _watches.statusOfWatch(sessionId: sessionId, target: target);
+    if (requested != null && existing != null) {
       return await _changeExistingAutoMerge(
         askingSessionId: caller.sessionId,
         sessionId: sessionId,
@@ -500,10 +501,10 @@ class PullRequestMonitorToolGroup({
       );
     }
     // An existing watch answers from memory too, so a reviewer-only change needs no GitHub call.
-    if (_watches.statusOfWatch(sessionId: sessionId, target: target) case final status?) {
+    if (existing != null) {
       return _watchResult(
         target: target,
-        result: PullRequestAlreadyWatched(status: status),
+        result: PullRequestAlreadyWatched(status: existing),
       );
     }
     final result = await _watches.watch(
@@ -627,6 +628,8 @@ class PullRequestMonitorToolGroup({
       true => "ready: yes",
       false => "ready: no",
     },
+    if (status.unmarkHolds) "held by unmark_pr_ready until a new commit or mark_pr_ready",
+    for (final work in status.linkedWork) "held by work item “${work.itemName}” (${work.itemId}) of ${work.ownerName}",
     "required approvals: ${status.requiredReviewers.isEmpty ? "none" : status.requiredReviewers.join(", ")}",
     "auto-merge: ${_reports.autoMergeStateText(autoMerge: status.autoMerge)}",
   ].join(", ");

@@ -321,6 +321,17 @@ void main() {
 
     expect(result.text, startsWith('sesori/example#42 did not carry the "agent-ready" label; nothing to remove. '));
     expect(result.text, contains("Sesori won't mark it ready by itself until a new commit is pushed"));
+
+    linkedWork.linkedWork = const [
+      PullRequestLinkedWork(itemId: "work-1", itemName: "Wait for Monday", ownerId: "agent-1", ownerName: "Ada"),
+    ];
+    expect(
+      (await call(tool: "pr_watch_status", session: "root")).text,
+      contains(
+        "ready: no, held by unmark_pr_ready until a new commit or mark_pr_ready, "
+        "held by work item “Wait for Monday” (work-1) of Ada, ",
+      ),
+    );
   });
 
   test("mark_pr_ready refuses while a linked work item is open, naming the item and its owner", () async {

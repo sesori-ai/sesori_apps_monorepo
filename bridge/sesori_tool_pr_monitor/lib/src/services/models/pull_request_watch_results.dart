@@ -74,6 +74,12 @@ final class const PullRequestWatchDetail({
   /// after a restart.
   required final bool? ready,
 
+  /// Whether `unmark_pr_ready` holds automatic readiness off at the PR's head.
+  required final bool unmarkHolds,
+
+  /// The blocked work items that hold the PR's ready label and merge.
+  required final List<PullRequestLinkedWork> linkedWork,
+
   /// Whether auto-merge applies to the PR, and which choice decides it.
   required final PullRequestEffectiveAutoMerge autoMerge,
 

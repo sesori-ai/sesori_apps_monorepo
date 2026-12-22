@@ -964,7 +964,8 @@ void main() {
       for (final (state, text) in [
         (
           PullRequestWatchState.approved,
-          "waiting_on names a PR whose current head is already approved, so there is nothing to wait for; go ahead.",
+          "waiting_on names only a PR whose current head is already approved, so there is nothing to wait for; go "
+              "ahead. To hold that PR back for something else, name that in waiting_on too, such as a time.",
         ),
         (
           PullRequestWatchState.merged,
@@ -995,6 +996,32 @@ void main() {
           const WorkUnblock.links(links: [WorkLink.pullRequest(repo: "sesori-ai/x", number: 2, resolution: null)]),
         ),
       );
+    });
+
+    test("an approved PR beside a time is held until the time comes", () async {
+      final itemId = await adds(sessionId: "seo", name: "Release the fix");
+      pullRequests
+        ..watchedBy = {"seo"}
+        ..state = PullRequestWatchState.approved;
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Goes out on the 9th",
+          "waiting_on": [
+            {"kind": "pull_request", "pr": "Sesori-AI/X#2"},
+            {"kind": "time", "at": "2026-12-09T11:00:00+02:00"},
+          ],
+        },
+      );
+      await service.resolveDueTimes();
+      expect((await stored(sessionId: "seo", itemId: itemId)).state, isA<WorkItemBlocked>());
+
+      now = DateTime.utc(2026, 12, 9, 9);
+      await service.resolveDueTimes();
+      await pumpEventQueue();
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
     });
 
     test("a settled PR from the monitor ends the wait on it and tells the owner", () async {
