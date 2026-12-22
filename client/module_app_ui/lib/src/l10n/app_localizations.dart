@@ -4324,6 +4324,18 @@ abstract class AppLocalizations {
   /// **'Cancellation was not confirmed. The message may already have been sent.'**
   String get sessionDetailQueueCancellationFailed;
 
+  /// No description provided for @sessionDetailQueueRemovalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove the message. Try again.'**
+  String get sessionDetailQueueRemovalFailed;
+
+  /// No description provided for @sessionDetailRemovingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing…'**
+  String get sessionDetailRemovingMessage;
+
   /// No description provided for @sessionDetailSendingMessage.
   ///
   /// In en, this message translates to:

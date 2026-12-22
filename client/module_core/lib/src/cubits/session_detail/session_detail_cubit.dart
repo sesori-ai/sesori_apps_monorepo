@@ -2585,13 +2585,22 @@ class SessionDetailCubit(
   /// dispatch already transferred ownership; queue events remain authoritative.
   Future<void> cancelBridgeQueuedPrompt({required String promptId}) async {
     if (_refuseWhenInteractionBlocked(action: "cancel a bridge-queued prompt")) return;
+    final wasNotSent = switch (state) {
+      SessionDetailLoaded(:final bridgeQueuedPrompts) => bridgeQueuedPrompts.any(
+        (prompt) => prompt.id == promptId && prompt.dispatchState == QueuedPromptDispatchState.notSent,
+      ),
+      _ => false,
+    };
     if (!_cancellingBridgePromptIds.add(promptId)) return;
+    _showRemovingBridgePrompts();
     try {
       final result = await _sessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: promptId);
       if (isClosed) return;
       if (result case ErrorResponse(:final error)) {
         logw("Queued prompt cancellation was not confirmed for $_sessionId/$promptId", error);
-        _noticeStream.add(const SessionDetailQueueCancellationFailed());
+        _noticeStream.add(
+          wasNotSent ? const SessionDetailQueueRemovalFailed() : const SessionDetailQueueCancellationFailed(),
+        );
         return;
       }
       _settlePrompt(promptId: promptId);
@@ -2613,6 +2622,13 @@ class SessionDetailCubit(
       );
     } finally {
       _cancellingBridgePromptIds.remove(promptId);
+      if (!isClosed) _showRemovingBridgePrompts();
+    }
+  }
+
+  void _showRemovingBridgePrompts() {
+    if (state case final SessionDetailLoaded current) {
+      emit(current.copyWith(removingBridgePromptIds: {..._cancellingBridgePromptIds}));
     }
   }
 
@@ -4812,6 +4828,7 @@ class SessionDetailCubit(
       pendingPermissions: _mapPendingPermissions(snapshot.pendingPermissions),
       editsAutoAccepted: snapshot.editsAutoAccepted,
       bridgeQueuedPrompts: snapshot.bridgeQueuedPrompts,
+      removingBridgePromptIds: {..._cancellingBridgePromptIds},
       bridgePromptAttachments: queue.bridgePromptAttachments,
       sessionTitle: snapshot.canonicalSessionTitle,
       session: session,

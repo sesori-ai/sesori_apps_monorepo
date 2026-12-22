@@ -90,6 +90,9 @@ class const SessionDetailMessageList({
   required final Map<String, List<ComposerAttachment>> bridgePromptAttachments,
   final void Function(String promptId)? onCancelBridgeQueuedPrompt,
   required final void Function(String promptId)? onRetryBridgeQueuedPrompt,
+
+  /// Bridge-queued prompts the user is removing, until the bridge answers.
+  required final Set<String> removingBridgePromptIds,
   required final Map<String, String> streamingText,
   required final List<Session> children,
   required final Map<String, SessionStatus> childStatuses,
@@ -1758,6 +1761,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               attachmentCount: prompt.attachmentCount,
               localAttachments: widget.bridgePromptAttachments[prompt.id] ?? const [],
               presentation: switch (prompt.dispatchState) {
+                _ when widget.removingBridgePromptIds.contains(prompt.id) =>
+                  const QueuedMessageBubblePresentation.removing(),
                 QueuedPromptDispatchState.dispatched => QueuedMessageBubblePresentation.sending(
                   harnessName: widget.harnessName,
                   sendingSince: _promptSentAt[entryId],

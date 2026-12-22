@@ -475,6 +475,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         PregoPopupAlertsNotificationsVariant.warning,
         const Duration(seconds: 3),
       ),
+      SessionDetailQueueRemovalFailed() => (
+        context.loc.sessionDetailQueueRemovalFailed,
+        null,
+        PregoPopupAlertsNotificationsVariant.warning,
+        const Duration(seconds: 3),
+      ),
       SessionDetailPromptOptionsUpdated() => (
         context.loc.sessionDetailPromptOptionsUpdated,
         null,
@@ -1257,6 +1263,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       launchHandoff: launchView.launchHandoff,
       messages: const [],
       bridgeQueuedPrompts: const [],
+      removingBridgePromptIds: const {},
       awaitingBridgeSubmissions: launchView.awaitingBridgeSubmissions,
       // The launch view's shapes, so the first message keeps its card or bubble from its first frame.
       promptTurnShapes: launchView.promptTurnShapes,

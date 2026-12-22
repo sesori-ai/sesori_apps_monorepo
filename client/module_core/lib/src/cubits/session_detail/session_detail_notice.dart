@@ -4,6 +4,9 @@ sealed class const SessionDetailNotice();
 /// Cancellation was refused or could not be confirmed by the bridge.
 final class const SessionDetailQueueCancellationFailed() extends SessionDetailNotice;
 
+/// The bridge did not confirm removing a message it could not send.
+final class const SessionDetailQueueRemovalFailed() extends SessionDetailNotice;
+
 /// A send used stale agent/model/variant data; fresh options were applied and
 /// the queued submission is being retried automatically.
 final class const SessionDetailPromptOptionsUpdated() extends SessionDetailNotice;

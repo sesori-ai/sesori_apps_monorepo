@@ -74,6 +74,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   Map<String, List<ComposerAttachment>> _bridgePromptAttachments = const {};
   final List<String> cancelledBridgePromptIds = [];
   final List<String> retriedBridgePromptIds = [];
+  Set<String> removingBridgePromptIds = const {};
   late String? _retryErrorMessage;
   bool _isBusy = false;
   bool _mainAgentRunning = false;
@@ -340,6 +341,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           bridgeQueuedPrompts: _bridgeQueuedPrompts,
           bridgePromptAttachments: _bridgePromptAttachments,
           onRetryBridgeQueuedPrompt: retriedBridgePromptIds.add,
+          removingBridgePromptIds: removingBridgePromptIds,
           onCancelBridgeQueuedPrompt: (promptId) {
             cancelledBridgePromptIds.add(promptId);
             setState(
@@ -1519,6 +1521,17 @@ void main() {
       expect(harness.retriedBridgePromptIds, ["prm_sent"]);
       await tester.tap(find.text("Remove"));
       expect(harness.cancelledBridgePromptIds, ["prm_sent"]);
+
+      harness.removingBridgePromptIds = {"prm_sent"};
+      harness.updateBridgeQueue(
+        prompts: [listed(state: QueuedPromptDispatchState.notSent)],
+        attachments: const {},
+      );
+      await tester.pumpAndSettle();
+      expect(find.text("Removing…"), findsOneWidget);
+      expect(find.text("Couldn’t send"), findsNothing);
+      expect(find.text("Retry"), findsNothing);
+      expect(find.text("Remove"), findsNothing);
     });
 
     testWidgets("one queued behind another here waits too, and goes on to Sending with no gap", (tester) async {

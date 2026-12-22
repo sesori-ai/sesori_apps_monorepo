@@ -2801,6 +2801,28 @@ void main() {
       verifyNever(() => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId));
     });
 
+    test("Remove shows at once, and an unconfirmed one brings a message that was not sent back", () async {
+      final notSent = _queuedPrompt.copyWith(dispatchState: QueuedPromptDispatchState.notSent);
+      final response = Completer<ApiResponse<void>>();
+      when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
+          .thenAnswer((_) => response.future);
+      final cubit = await createLoadedCubit(snapshotQueue: [notSent]);
+      final notices = <SessionDetailNotice>[];
+      final subscription = cubit.noticeStream.listen(notices.add);
+      addTearDown(subscription.cancel);
+      SessionDetailLoaded loaded() => cubit.state as SessionDetailLoaded;
+
+      final removal = cubit.cancelBridgeQueuedPrompt(promptId: "prm_1");
+      expect(loaded().removingBridgePromptIds, {"prm_1"});
+
+      response.complete(ApiResponse.error(ApiError.dartHttpClient(Exception("offline"))));
+      await removal;
+      await Future<void>.delayed(Duration.zero);
+      expect(loaded().removingBridgePromptIds, isEmpty);
+      expect(loaded().bridgeQueuedPrompts, [notSent]);
+      expect(notices.single, isA<SessionDetailQueueRemovalFailed>());
+    });
+
     test("Retry reads as sending, sends once, and is not sent again when it fails", () async {
       final notSent = _queuedPrompt.copyWith(dispatchState: QueuedPromptDispatchState.notSent);
       final response = Completer<ApiResponse<void>>();
