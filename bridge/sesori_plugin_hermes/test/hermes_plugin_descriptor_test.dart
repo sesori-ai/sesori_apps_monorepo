@@ -630,7 +630,9 @@ void main() {
       for (final index in [2, 3]) {
         expect(
           processes.lifetimes[index],
-          isA<ProcessEndsWithBridge>().having((it) => it.sharedHelperArguments, "sharedHelperArguments", {"--idle-exit"}),
+          isA<ProcessEndsWithBridge>().having((it) => it.sharedHelperArguments, "sharedHelperArguments", {
+            "--idle-exit",
+          }),
         );
       }
     });
