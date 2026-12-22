@@ -264,9 +264,9 @@ sealed class BridgePluginApi() {
   /// The default is empty for plugins without retained prompt presentation.
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
 
-  /// Whether the [PluginPromptOrigin.sesori] prompt [promptId], which
-  /// [sendPrompt] just accepted on [sessionId], reaches the agent. Null, the
-  /// default, when every accepted prompt does.
+  /// Whether the prompt [promptId], which [sendPrompt] or [sendCommand] just
+  /// accepted on [sessionId], reaches the agent. Null, the
+  /// default, when the harness itself holds every accepted prompt.
   ///
   /// Otherwise it completes with [PluginSesoriPromptReach.dropped] once a
   /// Stop dropped the prompt before the agent read it, with

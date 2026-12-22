@@ -15,6 +15,7 @@ import "../orchestrator.dart";
 import "../routing/routed_request_dispatcher.dart";
 import "../services/catalog_import_service.dart";
 import "../services/chat_history_service.dart";
+import "../services/waiting_prompt_service.dart";
 import "bridge_shutdown_coordinator.dart";
 
 class BridgeRuntime({
@@ -31,6 +32,7 @@ class BridgeRuntime({
   ChatHistoryService get chatHistoryService => _composition.chatHistoryService;
   PluginCatalogHydrationListener get catalogHydrationListener => _composition.catalogHydrationListener;
   RunningTurnListener get runningTurnListener => _composition.runningTurnListener;
+  WaitingPromptService get waitingPromptService => _composition.waitingPromptService;
 
   Future<void> ensureScratchProject() {
     return _composition.scratchRepository.ensureScratchProject();

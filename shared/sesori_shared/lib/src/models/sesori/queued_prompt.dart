@@ -13,6 +13,11 @@ enum QueuedPromptDispatchState() {
   unknown,
   queued,
   dispatched,
+
+  /// It could not be sent, or a bridge stop left it unknown whether the
+  /// harness took it. The bridge keeps it until the user cancels it.
+  // COMPATIBILITY 2026-12-22 (v2.0.0): Older apps parse notSent as unknown: a waiting prompt they can cancel.
+  notSent,
 }
 
 /// An accepted prompt retained until its user message becomes visible.

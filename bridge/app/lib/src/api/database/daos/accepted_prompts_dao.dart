@@ -18,8 +18,9 @@ class AcceptedPromptsDao({required AppDatabase database})
     return row != null;
   }
 
+  /// A prompt sent again from the waiting ones is already recorded.
   Future<void> insertRow({required AcceptedPromptsTableData row}) async {
-    await into(acceptedPromptsTable).insert(row);
+    await into(acceptedPromptsTable).insert(row, mode: InsertMode.insertOrIgnore);
   }
 
   Future<void> deleteAcceptedBefore({required int cutoff}) async {

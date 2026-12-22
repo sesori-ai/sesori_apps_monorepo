@@ -54,6 +54,7 @@ import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 
 import "benchmark_plugin_runtime.dart";
 import "benchmark_relay_fixture.dart";
+import "no_waiting_prompts.dart";
 
 const _defaultProjectCount = 2000;
 const _defaultSessionCount = 50000;
@@ -209,6 +210,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
       );
       final failureReporter = _BenchmarkFailureReporter();
       final eventService = SessionEventService(
+        waitingPrompts: NoWaitingPrompts(),
         sessionViews: SessionViewService(
           sessions: sessionRepository,
           scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: database)),

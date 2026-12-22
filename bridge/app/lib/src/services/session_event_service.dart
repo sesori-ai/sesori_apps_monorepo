@@ -11,6 +11,7 @@ import "../repositories/trackers/session_event_tracker.dart";
 import "../runtime/plugin_runtime.dart";
 import "session_prompt_service.dart";
 import "session_view_service.dart";
+import "waiting_prompt_service.dart";
 
 typedef SourcedBridgeEvent = ({
   String pluginId,
@@ -24,6 +25,7 @@ typedef _ProjectedSession = ({StoredSession binding, bool inserted});
 class SessionEventService({
   required final SessionRepository _sessionRepository,
   required final SessionPromptService _sessionPromptService,
+  required final WaitingPromptService _waitingPrompts,
   required final SessionViewService _sessionViews,
   required final PluginRuntime _pluginRuntime,
   required final SessionEventMapper _eventMapper,
@@ -242,8 +244,10 @@ class SessionEventService({
         _sessionRepository.markSessionIdle(sessionId: sessionID);
         return payload;
       case NormalizedMessageEvent(:final message):
+        _waitingPrompts.observeMessage(message: message);
         return NormalizedMessageEvent(message: _sessionRepository.stampLiveMessage(message: message));
       case NormalizedQueuedPromptsEvent(:final sessionId, :final prompts):
+        unawaited(_waitingPrompts.removeRead(sessionId: sessionId));
         return NormalizedQueuedPromptsEvent(
           sessionId: sessionId,
           prompts: _sessionRepository.stampQueuedPrompts(sessionId: sessionId, prompts: prompts),

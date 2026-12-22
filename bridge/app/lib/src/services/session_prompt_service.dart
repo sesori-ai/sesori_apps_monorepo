@@ -17,6 +17,7 @@ import "../repositories/models/prompt_acceptance.dart";
 import "../repositories/models/session_compaction_result.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
+import "../repositories/models/waiting_prompt.dart";
 import "../repositories/random_hex_id.dart";
 import "../repositories/scheduled_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
@@ -35,6 +36,7 @@ import "session_options_service.dart";
 import "session_prompt_refused_exception.dart";
 import "session_view_service.dart";
 import "stale_session_prompt_options_exception.dart";
+import "waiting_prompt_service.dart";
 
 class const SessionPromptDefaultsChange({
   required final String sessionId,
@@ -66,6 +68,7 @@ final class const _PromptSendRewind({required final String beforeMessageId}) ext
 class SessionPromptService({
   required final SessionRepository _sessionRepository,
   required final AcceptedPromptsRepository _acceptedPromptsRepository,
+  required final WaitingPromptService _waitingPrompts,
   required final SessionOperationDispatcher _dispatcher,
   required final ArchivedSessionValidator _archivedSessionValidator,
   required final SessionOptionsService _sessionOptionsService,
@@ -114,8 +117,55 @@ class SessionPromptService({
         model: model,
         send: send,
         byUser: true,
+        isResend: false,
       ),
     );
+  }
+
+  /// Sends again, in order, the prompts an earlier bridge stop left unsent.
+  /// Returns once each is ahead of any prompt its session accepts later.
+  Future<void> recoverWaitingPrompts() async {
+    try {
+      for (final prompt in await _waitingPrompts.start()) {
+        unawaited(_resendWaitingPrompt(prompt: prompt));
+      }
+    } on Object catch (error, stackTrace) {
+      // Its text can quote a row, and so what the user wrote.
+      Log.w("Could not read the prompts an earlier bridge left (${error.runtimeType})", null, stackTrace);
+    }
+  }
+
+  Future<void> _resendWaitingPrompt({required WaitingPrompt prompt}) async {
+    final WaitingPrompt(:sessionId, :promptId, :request) = prompt;
+    try {
+      await _dispatcher.dispatch(
+        sessionId: sessionId,
+        operation: SessionOperation.sendPrompt,
+        body: () async {
+          if (!await _waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
+          Log.i("Sending prompt $promptId of session $sessionId again: a bridge stop dropped it unsent");
+          await _sendPrompt(
+            sessionId: sessionId,
+            promptId: promptId,
+            parts: request.parts,
+            variant: request.variant,
+            fastMode: request.fastMode,
+            agent: request.agent,
+            model: request.model,
+            send: _promptOrCommand(
+              command: request.command,
+              commandSource: request.commandSource,
+              mark: null,
+              runContext: null,
+            ),
+            byUser: true,
+            isResend: true,
+          );
+        },
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not send prompt $promptId of session $sessionId again", error, stackTrace);
+    }
   }
 
   /// Edits [messageId], a prompt that opens a turn: removes it and every
@@ -151,6 +201,7 @@ class SessionPromptService({
             model: model,
             send: _PromptSendRewind(beforeMessageId: messageId),
             byUser: true,
+            isResend: false,
           );
         } on StaleSessionPromptOptionsException catch (error) {
           throw SessionBranchRefusedException(
@@ -277,6 +328,7 @@ class SessionPromptService({
       runContext: runContext,
     ),
     byUser: false,
+    isResend: false,
   );
 
   static _PromptSend _promptOrCommand({
@@ -303,6 +355,8 @@ class SessionPromptService({
     // A person's own prompt, which hands a scheduled run's session back to
     // the user, so its completions push again.
     required bool byUser,
+    // An accepted prompt that an earlier bridge stop left unsent.
+    required bool isResend,
   }) async {
     // Inside the dispatched body, so this cannot race a concurrent archive on
     // the same family lane.
@@ -311,7 +365,10 @@ class SessionPromptService({
     // possibly hours later, when the plugin's own dedup may be gone (idle
     // reap, bridge restart). The lane keeps this check and the record below
     // atomic, and the repeat succeeds as the first send did.
-    if (await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId)) {
+    // A prompt still waiting here answers the same.
+    if (!isResend &&
+        (_waitingPrompts.holds(sessionId: sessionId, promptId: promptId) ||
+            await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId))) {
       Log.i("Ignoring repeated prompt $promptId for session $sessionId: it was already accepted");
       return const PromptAcceptance(reachesAgent: null);
     }
@@ -349,7 +406,7 @@ class SessionPromptService({
         // awaiting it here never holds the phone's relay request open for
         // the duration of the command's agent run. A command sends only its
         // text, so it saves no files.
-        await _sessionRepository.sendCommand(
+        return await _sessionRepository.sendCommand(
           sessionId: sessionId,
           promptId: promptId,
           command: command,
@@ -362,7 +419,6 @@ class SessionPromptService({
           model: model,
           commandSource: commandSource,
         );
-        return const PromptAcceptance(reachesAgent: null);
       },
       _PromptSendRewind(:final beforeMessageId) => _withoutReach(
         edit: await _checkedRewind(
@@ -384,19 +440,51 @@ class SessionPromptService({
         Log.w("Could not publish quota cancellation before prompt for session $sessionId", error, stackTrace);
       }
     }
-    final acceptance = await _sendMappingRejections(
-      sessionId: sessionId,
-      agent: agent,
-      model: model,
-      variant: variant,
-      send: sendToPlugin,
-    );
+    // An edit isn't kept: sent again, it would remove messages once more.
+    final keeps = origin == PluginPromptOrigin.user && send is! _PromptSendRewind;
+    if (keeps && !isResend) {
+      final (command, commandSource) = switch (send) {
+        _PromptSendCommand(:final command, :final commandSource) => (command, commandSource),
+        _PromptSendPrompt() || _PromptSendRewind() => (null, null),
+      };
+      await _waitingPrompts.add(
+        promptId: promptId,
+        request: SendPromptRequest(
+          sessionId: sessionId,
+          parts: parts,
+          agent: agent,
+          model: model,
+          command: command,
+          commandSource: commandSource,
+          variant: variant,
+          fastMode: fastMode,
+          promptId: promptId,
+        ),
+      );
+    }
+    final PromptAcceptance acceptance;
+    try {
+      acceptance = await _sendMappingRejections(
+        sessionId: sessionId,
+        agent: agent,
+        model: model,
+        variant: variant,
+        send: sendToPlugin,
+      );
+    } on Object {
+      if (keeps) _waitingPrompts.refused(sessionId: sessionId, promptId: promptId);
+      rethrow;
+    }
     try {
       await _acceptedPromptsRepository.recordAccepted(sessionId: sessionId, promptId: promptId);
     } catch (error, stackTrace) {
       // The plugin already owns the prompt; failing the send would only make
       // the client retry it.
       Log.w("Failed to record accepted prompt $promptId for session $sessionId", error, stackTrace);
+    }
+    // After the record, which answers a repeat once the prompt is let go here.
+    if (keeps) {
+      _waitingPrompts.follow(sessionId: sessionId, promptId: promptId, reachesAgent: acceptance.reachesAgent);
     }
     if (byUser) {
       try {
@@ -754,7 +842,8 @@ class SessionPromptService({
       operation: SessionOperation.cancelQueuedPrompt,
       body: () async {
         await _archivedSessionValidator.requireNotArchived(sessionId: sessionId);
-        return await _sessionRepository.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
+        final removed = await _sessionRepository.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
+        return await _waitingPrompts.cancel(sessionId: sessionId, promptId: promptId, removedByHarness: removed);
       },
     );
   }

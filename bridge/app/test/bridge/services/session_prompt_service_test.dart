@@ -37,6 +37,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
@@ -76,6 +77,7 @@ void main() {
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       optionsService = FakeSessionOptionsService();
       service = SessionPromptService(
+        waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
         leftBehindProcesses: leftBehind = FakeLeftBehindProcesses(),
         sesoriAgents: FakeSesoriAgents(roles: agentRoles),
         continuations: continuations = RecordingSessionContinuations(),
@@ -751,6 +753,7 @@ void main() {
 
     test("suppresses completion immediately while backend actions retain arrival order", () async {
       final abortService = SessionAbortService(
+        waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),
@@ -859,6 +862,7 @@ void main() {
     test("an accepted send acknowledges the session's interruption; a rejected one does not", () async {
       final mutations = RecordingInterruptionMutations();
       final acknowledging = SessionPromptService(
+        waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
         leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),
@@ -1152,6 +1156,7 @@ void main() {
       );
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       service = SessionPromptService(
+        waitingPrompts: createTestWaitingPromptService(sessions: sessionRepository),
         leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),

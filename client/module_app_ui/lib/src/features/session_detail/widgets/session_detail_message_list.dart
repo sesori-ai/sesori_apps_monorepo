@@ -1762,7 +1762,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   // The launch's first message keeps the room its bubble had.
                   reservesLine: entryId == _launchSlotRowId,
                 ),
-                QueuedPromptDispatchState.queued || QueuedPromptDispatchState.unknown =>
+                QueuedPromptDispatchState.queued ||
+                QueuedPromptDispatchState.notSent ||
+                QueuedPromptDispatchState.unknown =>
                   onCancel == null
                       ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                       : QueuedMessageBubblePresentation.pending(

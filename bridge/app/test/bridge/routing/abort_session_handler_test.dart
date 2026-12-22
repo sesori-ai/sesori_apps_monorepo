@@ -6,6 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "routing_test_helpers.dart";
@@ -22,6 +23,7 @@ void main() {
       final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
       addTearDown(dispatcher.dispose);
       sessionAbortService = SessionAbortService(
+        waitingPrompts: createTestWaitingPromptService(sessions: repository),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),

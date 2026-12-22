@@ -6374,12 +6374,13 @@ void main() {
     when(() => cubit.state).thenReturn(state);
     whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
     when(() => cubit.cancelBridgeQueuedPrompt(promptId: "queued")).thenAnswer((_) async {});
+    when(() => cubit.cancelBridgeQueuedPrompt(promptId: "notSent")).thenAnswer((_) async {});
     when(() => cubit.cancelBridgeQueuedPrompt(promptId: "unknown")).thenAnswer((_) async {});
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(QueuedMessageBubble), findsNWidgets(3));
-    expect(find.text("Cancel"), findsNWidgets(2));
-    expect(find.text("Queued"), findsNWidgets(2));
+    expect(find.byType(QueuedMessageBubble), findsNWidgets(4));
+    expect(find.text("Cancel"), findsNWidgets(3));
+    expect(find.text("Queued"), findsNWidgets(3));
     // A dispatched row takes a slow send's line, without a cancel action.
     await tester.pump(const Duration(seconds: 2));
     expect(find.text("Sending to Claude Code…"), findsOneWidget);
@@ -6390,7 +6391,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (final id in ["queued", "unknown"]) {
+    for (final id in ["queued", "notSent", "unknown"]) {
       await tester.tap(
         find.descendant(
           of: find.byKey(ValueKey("session-detail-prompt-$id")),

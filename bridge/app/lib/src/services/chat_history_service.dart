@@ -413,6 +413,12 @@ class ChatHistoryService({
   /// its running turn ends.
   void expectReimportAfterTurn({required String sessionId}) => _importsAwaitingTurnEnd.add(sessionId);
 
+  /// Whether the stored chat shows the user message sent as [promptId].
+  Future<bool> hasUserPrompt({required String sessionId, required String promptId}) => _enqueueRead(
+    sessionId: sessionId,
+    read: () => _chatHistoryRepository.hasUserPrompt(sessionId: sessionId, promptId: promptId),
+  );
+
   /// Re-reads the session in the background when an import waited for the
   /// turn that just ended, or is still fetching, and announces it on
   /// [historyRefreshes].
