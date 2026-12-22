@@ -245,7 +245,8 @@ defaults and queued client sends coherent.
   Retry and Remove; later local sends wait behind it. When the harness refused
   the send with a reason its plugin wrote for the user (a 409
   `SendPromptErrorResponse` with code `refused`, such as Codex's model provider
-  mismatch), the reason fades in with the failure as a second line under
+  mismatch, or a process left by a crashed bridge that
+  [could not be ended](plugin-setup-and-lifecycle.md)), the reason fades in with the failure as a second line under
   "Couldn’t send", the prompt row easing its height; a long reason stops at
   four lines and tapping it shows the rest. Other failures, and older bridges'
   plain-text answers, show no reason. The failed state and its reason live only
@@ -854,7 +855,9 @@ defaults and queued client sends coherent.
   archived session drops it. Once a notice is deferred, later notices to that session
   wait behind it and go out in the order they came, agent messages included across
   a restart, but for a minute at most once it is its turn: then they go ahead of it. Only an agent's
-  opening notice, and a notice whose harness failed before the agent read it, hold the others back for longer; a one-off wake-up is removed only once it was really sent. A user's Stop
+  opening notice, a notice whose harness failed before the agent read it, and one refused because a process an earlier
+  bridge left in the folder still runs, hold the others back for longer. The refused one goes out once the
+  running attempt to end that process succeeds, and otherwise tries again every minute and at an idle; other refusals drop a notice. A one-off wake-up is removed only once it was really sent. A user's Stop
   never waits behind a notice whose steering the harness holds. A send-to-session
   into a busy target keeps the source listed as sending until the target's turn ends,
   then delivers, unless the target was paused, retired or moved meanwhile. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which

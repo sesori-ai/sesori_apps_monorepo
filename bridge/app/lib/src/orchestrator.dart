@@ -313,6 +313,7 @@ import "runtime/plugin_runtime.dart";
 import "server/host/bridge_pull_request_linked_work_repository_impl.dart";
 import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
+import "server/services/left_behind_process_service.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
@@ -441,6 +442,7 @@ class Orchestrator({
   required final PluginRuntime _pluginRuntime,
   required final BridgeSettingsRepository _bridgeSettingsRepository,
   required final SleepPreventionService _sleepPreventionService,
+  required final LeftBehindProcessService _leftBehindProcesses,
   required final ServerClock _clock,
   required final AppDatabase _database,
   required final ChatHistoryDatabase _chatHistoryDatabase,
@@ -902,6 +904,7 @@ class Orchestrator({
       chatHistory: chatHistoryService,
       scheduledTasks: scheduledTaskRepository,
       sesoriAgents: _sesoriAgents,
+      leftBehindProcesses: _leftBehindProcesses,
     );
     final sessionForkService = SessionForkService(
       sessionRepository: sessionRepository,
@@ -1018,6 +1021,7 @@ class Orchestrator({
       compaction: ScheduledTaskCompactionService(
         repository: scheduledTaskRepository,
         sessions: sessionRepository,
+        prompts: sessionPromptService,
         operations: sessionOperationDispatcher,
         activity: scheduledTaskActivity,
         clock: clock,
@@ -1656,7 +1660,7 @@ class Orchestrator({
         GetQueuedPromptsHandler(sessionRepository: sessionRepository),
         CancelQueuedPromptHandler(sessionPromptService: sessionPromptService),
         AbortSessionHandler(sessionAbortService: sessionAbortService),
-        StartSessionProcessHandler(sessionRepository: sessionRepository),
+        StartSessionProcessHandler(sessionPromptService: sessionPromptService),
         GetSideChatsHandler(sideChatRepository: sideChatRepository),
         AskSideQuestionHandler(sideQuestionService: sideQuestionService),
         MergeSideChatHandler(sideChatMergeService: sideChatMergeService),

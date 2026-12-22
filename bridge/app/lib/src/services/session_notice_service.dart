@@ -23,11 +23,13 @@ import "../repositories/scheduled_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
+import "../server/models/left_behind_harness_exception.dart";
 import "plugin_lifecycle_service.dart";
 import "session_abort_service.dart";
 import "session_event_dispatcher.dart";
 import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
+import "session_prompt_refused_exception.dart";
 import "session_prompt_service.dart";
 
 /// Sends Sesori's own messages into a session: how a request shown there
@@ -57,9 +59,10 @@ class SessionNoticeService({
   /// first one alone at a time, so a later notice never overtakes a deferred
   /// one (as by steering into the turn the deferred one waits out). A place
   /// holds back others for at most [_holdLimit] from its turn on
-  /// ([_Place.isOverdue]). Only two do so for longer: an agent's opening notice
-  /// until its harness took it, and one whose harness failed, until a turn ends
-  /// well.
+  /// ([_Place.isOverdue]). Only three do so for longer: an agent's opening
+  /// notice until its harness took it, one whose harness failed, until a turn
+  /// ends well, and one refused because of a process an earlier bridge left,
+  /// until that is gone.
   final Map<String, List<_Place>> _lines = {};
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -406,6 +409,23 @@ class SessionNoticeService({
       Log.i("Session $sessionId's harness deferred a notice until its turn ends");
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
+    } on SessionPromptRefusedException catch (error) {
+      final cause = error.cause;
+      if (cause is! LeftBehindHarnessException) rethrow;
+      // Nobody taps Retry on a notice. Every later one would be refused too,
+      // so they wait behind it without a limit. It goes out once the attempt
+      // to end the process succeeds. After a failed one nothing signals the
+      // end of a process this bridge did not start, so it also tries again
+      // each minute, which makes a new attempt.
+      Log.i("Session $sessionId's old harness process still runs; a notice tries again once it ends or in a minute");
+      unawaited(
+        cause.ended.then((ended) {
+          if (ended) place.wake();
+        }),
+      );
+      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+      place.holdAgain();
+      return const _Waiting(atMost: _heldRecheck);
     }
     if (accepted == null) {
       Log.i("A Stop of session $sessionId overtook a notice's send; it tries again at the idle");

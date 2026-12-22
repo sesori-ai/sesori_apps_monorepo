@@ -30,6 +30,7 @@ void main() {
 
     BridgeHostProcessService service({bool isWindows = false}) {
       return BridgeHostProcessService(
+        pluginId: 'agent',
         processStarter: starter.call,
         processRepository: processRepository,
         harnessProcessRepository: harnessProcesses,
@@ -589,6 +590,7 @@ void main() {
         }
 
         final realService = BridgeHostProcessService(
+          pluginId: 'agent',
           processStarter: Process.start,
           processRepository: ProcessRepository(
             api: SystemProcessApi(
@@ -636,6 +638,7 @@ void main() {
         }
 
         final realService = BridgeHostProcessService(
+          pluginId: 'agent',
           processStarter: Process.start,
           processRepository: ProcessRepository(
             api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),
@@ -677,6 +680,7 @@ void main() {
         }
 
         final realService = BridgeHostProcessService(
+          pluginId: 'agent',
           processStarter: Process.start,
           processRepository: ProcessRepository(
             api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),

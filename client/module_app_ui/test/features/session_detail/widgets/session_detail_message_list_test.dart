@@ -3267,6 +3267,8 @@ void main() {
 
     expect(find.text("Couldn’t send"), findsOneWidget);
     expect(find.text(reason), findsOneWidget);
+    expect(find.text("first"), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
     // It reads as part of the message: no wider than a bubble's text, and ending
     // where the status line ends rather than running across the pane.
     final row = tester.getSize(find.byType(UserMessageBubble).last);

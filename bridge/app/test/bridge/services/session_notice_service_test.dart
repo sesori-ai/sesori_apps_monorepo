@@ -10,12 +10,14 @@ import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
@@ -25,6 +27,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSseSessionIdle,
         PluginBusyPromptHandling,
         PluginPromptDeferredException,
+        PluginRefusalException,
         PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -711,6 +714,110 @@ void main() {
     });
   });
 
+  group("a notice refused because an earlier bridge's harness process still runs", () {
+    SessionPromptRefusedException refusal({Future<bool>? ended}) => SessionPromptRefusedException(
+      cause: LeftBehindHarnessException(userFacingReason: "Still running.", ended: ended ?? Future.value(false)),
+      causeStackTrace: StackTrace.empty,
+    );
+    List<String?> sentSummaries() => [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary];
+
+    test("tries again each minute and goes out once, before a later one, recorded only then", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.failures.addAll([refusal(), refusal(), refusal()]);
+        final recorded = <String>[];
+        void deliver({required String summary}) => unawaited(
+          service.deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+            onSent: () async => recorded.add(summary),
+          ),
+        );
+        deliver(summary: "first");
+        async.elapse(const Duration(seconds: 1));
+        deliver(summary: "second");
+        async.elapse(const Duration(seconds: 58));
+        expect(prompts.attempts, 1);
+
+        async.elapse(const Duration(minutes: 2));
+        expect(prompts.attempts, 3, reason: "the second never tries ahead of the first");
+        expect(recorded, isEmpty);
+
+        async.elapse(const Duration(hours: 1));
+        expect(sentSummaries(), ["first", "second"]);
+        expect(recorded, ["first", "second"]);
+        operations.dispose();
+      });
+    });
+
+    test("goes out as soon as the attempt to end the process succeeds", () async {
+      final ended = Completer<bool>();
+      prompts.failures.add(refusal(ended: ended.future));
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.sent, isEmpty);
+
+      ended.complete(true);
+      expect(await delivery, SessionNoticeOutcome.sent);
+      expect(prompts.attempts, 2);
+    });
+
+    test("tries again at an idle", () async {
+      prompts.failures.add(refusal());
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(prompts.sent, isEmpty);
+
+      events.idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.sent);
+    });
+
+    test("keeps an agent's opening notice first", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        agents.openingSessionIds.add("s1");
+        prompts.failures.addAll([refusal(), refusal()]);
+        unawaited(_derived(service: service, sessionId: "s1"));
+        async.elapse(Duration.zero);
+        unawaited(
+          service.deliverDraft(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.afterTurn,
+            build: () async => const SessionNoticeSend(
+              notice: SessionNotice(summary: "opening", guidance: "Fixture", reference: null, detail: null),
+            ),
+            onSent: () async => agents.openingSessionIds.remove("s1"),
+            isOpeningNotice: true,
+          ),
+        );
+        async.elapse(const Duration(hours: 1));
+        expect(sentSummaries(), ["opening", _notice.summary]);
+        operations.dispose();
+      });
+    });
+
+    test("is told apart from any other refusal, which drops the notice", () async {
+      prompts.failures.add(
+        const SessionPromptRefusedException(
+          cause: PluginRefusalException(operation: "sendPrompt", userFacingReason: "No credits left.", cause: null),
+          causeStackTrace: StackTrace.empty,
+        ),
+      );
+      var recorded = false;
+      final outcome = await service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => _notice,
+        onSent: () async => recorded = true,
+      );
+
+      expect(outcome, SessionNoticeOutcome.dropped);
+      expect(recorded, isFalse);
+      expect(prompts.attempts, 1);
+    });
+  });
+
   test("a quiet session gets the notice at once, as a bridge notice prompt", () async {
     expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.sent);
 
@@ -1310,6 +1417,9 @@ final class _Prompts() implements SessionPromptService {
   /// Thrown by every send while set.
   Object? failure;
 
+  /// Thrown by the next sends, one each.
+  final List<Object> failures = [];
+
   /// How many sends the harness defers next.
   int deferrals = 0;
 
@@ -1345,6 +1455,7 @@ final class _Prompts() implements SessionPromptService {
   }) async {
     attempts++;
     if (failure case final failure?) throw failure;
+    if (failures.isNotEmpty) throw failures.removeAt(0);
     if (hold case final hold?) {
       this.hold = null;
       await hold.future;

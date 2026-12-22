@@ -26,6 +26,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -124,6 +125,7 @@ void main() {
 
   SessionPromptService promptService() {
     final prompts = SessionPromptService(
+      leftBehindProcesses: FakeLeftBehindProcesses(),
       sesoriAgents: const FakeSesoriAgents(),
       continuations: RecordingSessionContinuations(),
       mutations: const UnusedContinuationMutations(),

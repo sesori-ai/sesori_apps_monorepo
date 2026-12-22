@@ -14,10 +14,12 @@ import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/stale_session_prompt_options_exception.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
@@ -33,6 +35,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -58,6 +61,7 @@ void main() {
     late SessionPromptService service;
     late RecordingSessionContinuations continuations;
     late Map<String, SesoriAgentRole> agentRoles;
+    late FakeLeftBehindProcesses leftBehind;
 
     setUp(() async {
       db = createTestDatabase();
@@ -72,6 +76,7 @@ void main() {
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       optionsService = FakeSessionOptionsService();
       service = SessionPromptService(
+        leftBehindProcesses: leftBehind = FakeLeftBehindProcesses(),
         sesoriAgents: FakeSesoriAgents(roles: agentRoles),
         continuations: continuations = RecordingSessionContinuations(),
         mutations: const UnusedContinuationMutations(),
@@ -130,6 +135,41 @@ void main() {
       expect(plugin.lastSendCommand, equals("review"));
       expect(plugin.lastSendCommandArguments, equals("extra args"));
       expect(plugin.lastSendCommandUserVisibleArguments, equals("extra args"));
+    });
+
+    test("sends nothing while the process of an earlier bridge still runs", () async {
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
+
+      await expectLater(
+        sendCommand(),
+        throwsA(
+          isA<SessionPromptRefusedException>().having(
+            (error) => error.cause,
+            "cause",
+            isA<LeftBehindHarnessException>(),
+          ),
+        ),
+      );
+      expect(plugin.lastSendCommand, isNull);
+
+      leftBehind.refusal = null;
+      await sendCommand();
+      expect(plugin.lastSendCommand, "review", reason: "a retry with the same prompt id is not a duplicate");
+      expect(leftBehind.checked, [
+        (pluginId: "fake", directory: "/repo"),
+        (pluginId: "fake", directory: "/repo"),
+      ]);
+    });
+
+    test("compacts nothing while the process of an earlier bridge still runs", () async {
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
+
+      await expectLater(service.compactSession(sessionId: "s1"), throwsA(isA<LeftBehindHarnessException>()));
+      expect(plugin.compactSessionCalls, isEmpty);
+
+      leftBehind.refusal = null;
+      await service.compactSession(sessionId: "s1");
+      expect(plugin.compactSessionCalls.single.sessionId, "backend-s1");
     });
 
     test("records and publishes a repeated backend report once", () async {
@@ -819,6 +859,7 @@ void main() {
     test("an accepted send acknowledges the session's interruption; a rejected one does not", () async {
       final mutations = RecordingInterruptionMutations();
       final acknowledging = SessionPromptService(
+        leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),
         mutations: mutations,
@@ -1111,6 +1152,7 @@ void main() {
       );
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       service = SessionPromptService(
+        leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),
         mutations: const UnusedContinuationMutations(),

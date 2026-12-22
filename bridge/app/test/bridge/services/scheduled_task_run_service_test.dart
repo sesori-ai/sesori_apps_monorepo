@@ -19,6 +19,7 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool.dart";
+import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/scheduled_command_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_activity_tracker.dart";
 import "package:sesori_bridge/src/services/scheduled_task_compaction_service.dart";
@@ -30,6 +31,7 @@ import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/stale_session_prompt_options_exception.dart";
 import "package:sesori_bridge/src/services/yolo_settings_service.dart";
@@ -117,7 +119,7 @@ void main() {
     sessions = _Sessions(database: db)..projectPathResult = "/repo";
     options = FakeSessionOptionsService();
     creation = _FakeSessionCreation(database: db);
-    prompts = _FakePrompts();
+    prompts = _FakePrompts(sessions: sessions);
     operations = _FakeOperations();
     yolo = _FakeYoloSettings();
     lifecycle = _FakeLifecycle();
@@ -132,6 +134,7 @@ void main() {
       compaction: ScheduledTaskCompactionService(
         repository: repository,
         sessions: sessions,
+        prompts: prompts,
         operations: operations,
         activity: activity,
         clock: clock,
@@ -883,6 +886,43 @@ void main() {
       expect(sessions.compacted, isEmpty);
     });
 
+    group("while an earlier bridge's harness process still runs", () {
+      setUp(() => sessions.compactionResult = SessionCompactionResult.accepted);
+
+      test("a quiet session's compaction is not recorded, and a later pass compacts it", () async {
+        final task = await firstRun();
+        prompts.leftBehind = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
+
+        await runDueAt(const Duration(minutes: 30));
+        expect(operations.calls.last, ("ses_1", SessionOperation.compactSession));
+        expect(sessions.compacted, isEmpty);
+        expect((await repository.latestStartedRun(taskId: task.id))?.compactRequestedAt, isNull);
+
+        prompts.leftBehind = null;
+        await runDueAt(const Duration(minutes: 31));
+        expect(sessions.compacted, ["ses_1"]);
+        expect((await repository.latestStartedRun(taskId: task.id))?.compactRequestedAt, isNotNull);
+      });
+
+      test("a due run is not held for its compaction and meets the same refusal", () async {
+        final task = await firstRun();
+        prompts.leftBehind = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
+
+        await runDueAt(const Duration(days: 1));
+
+        expect(sessions.compacted, isEmpty);
+        expect((await outcomes(task.id)).first, _failed(reason: TaskRunFailureReason.startFailed));
+        expect((await repository.get(taskId: task.id))?.targetSessionId, "ses_1");
+
+        // The next day's run compacts first again and then goes out.
+        prompts.leftBehind = null;
+        await runDueAt(const Duration(days: 2));
+        await runDueAt(const Duration(days: 2, minutes: 1));
+        expect(sessions.compacted, ["ses_1"]);
+        expect(prompts.sends.single.sessionId, "ses_1");
+      });
+    });
+
     test("a harness that can't compact fires the due run straight away", () async {
       final task = await firstRun();
 
@@ -1326,10 +1366,13 @@ typedef _Send = ({
   String? runContext,
 });
 
-class _FakePrompts() implements SessionPromptService {
+class _FakePrompts({required final _Sessions _sessions}) implements SessionPromptService {
   final List<_Send> sends = [];
   final List<(String, String)> correctionScopes = [];
   Object? error;
+
+  /// Refuses compactions and sends, as while an earlier bridge's process runs.
+  LeftBehindHarnessException? leftBehind;
 
   /// Runs as each send goes out.
   void Function()? onSend;
@@ -1356,6 +1399,12 @@ class _FakePrompts() implements SessionPromptService {
   }
 
   @override
+  Future<SessionCompactionResult> compactSession({required String sessionId}) async {
+    if (leftBehind case final refusal?) throw refusal;
+    return await _sessions.compactSession(sessionId: sessionId, promptId: "compact");
+  }
+
+  @override
   Future<PromptAcceptance> sendPromptAlreadyReserved({
     required String sessionId,
     required String promptId,
@@ -1370,6 +1419,9 @@ class _FakePrompts() implements SessionPromptService {
     required String? runContext,
   }) async {
     if (error case final error?) throw error;
+    if (leftBehind case final refusal?) {
+      throw SessionPromptRefusedException(cause: refusal, causeStackTrace: StackTrace.empty);
+    }
     onSend?.call();
     sends.add((
       sessionId: sessionId,

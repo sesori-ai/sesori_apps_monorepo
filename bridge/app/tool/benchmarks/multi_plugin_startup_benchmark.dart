@@ -111,7 +111,7 @@ Future<_StartupSample> _runFixture({required int selectedCount}) async {
     processRepository: _FakeProcessRepository(),
     clock: const ServerClock(),
     environment: const <String, String>{},
-    processes: const _UnusedHostProcessService(),
+    processesOf: ({required pluginId}) => const _UnusedHostProcessService(),
     resolveIdleTimeoutMins: ({required pluginId}) => 10,
     settingsChanges: const Stream<Object?>.empty(),
     sesoriMcpUrl: Uri.parse("http://127.0.0.1:1/mcp"),

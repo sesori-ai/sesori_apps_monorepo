@@ -34,6 +34,7 @@ import "package:test/test.dart";
 
 import "../helpers/fake_control_channel_client.dart";
 import "../helpers/fake_host_update_check_service.dart";
+import "../helpers/fake_left_behind_processes.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
@@ -2331,6 +2332,7 @@ class const _OrchestratorHarness({
     final failureReporter = FakeFailureReporter();
     final testChatHistory = createTestChatHistory();
     final composition = Orchestrator(
+      leftBehindProcesses: FakeLeftBehindProcesses(),
       sleepPreventionService: createTestSleepPreventionService(
         bridgeSettingsRepository: null,
         wakeLockRepository: null,

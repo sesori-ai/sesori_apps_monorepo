@@ -83,6 +83,7 @@ void main() {
       compaction: ScheduledTaskCompactionService(
         repository: repository,
         sessions: sessions,
+        prompts: _UnusedPrompts(),
         operations: operations,
         activity: ScheduledTaskActivityTracker(clock: clock),
         clock: clock,

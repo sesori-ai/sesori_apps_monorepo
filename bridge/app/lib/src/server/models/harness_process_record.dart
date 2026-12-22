@@ -20,6 +20,11 @@ sealed class const HarnessProcessRecords._() with _$HarnessProcessRecords {
 sealed class const HarnessProcessRecord._() with _$HarnessProcessRecord {
   const factory({
     required int pid,
+
+    /// The harness that runs in it, or null for one a sign-in or setup check
+    /// started, which holds no session.
+    required String? pluginId,
+    required String? workingDirectory,
     required String startMarker,
 
     /// The name of the launched program. Its arguments are never stored, since
