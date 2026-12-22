@@ -385,10 +385,10 @@ defaults and queued client sends coherent.
   and model, effort, or permission-mode changes wait for a turn boundary
   instead of changing the active turn.
 - Claude Code joins prompts that still wait as a turn ends into one and answers them together. Each prompt still shows
-  exactly once, in order, with its own id and prompt id, both live and after the session is read again from Claude's
-  transcript. The same text sent twice shows twice. The transcript names the joined prompts but not where each one ends:
-  if they cannot be told apart, such as text after a picture from an attached file, a re-read shows one message with all
-  of the text. Failure signal: the first prompt's text also appears in the next one, or a joined prompt stays queued.
+  exactly once, in order, with its own id and prompt id. The same text sent twice shows twice. The transcript names the
+  joined prompts but not where each one ends, so a session read again from it shows them apart only when that is certain,
+  as with plain text prompts. Otherwise, such as when one has text and a picture, it shows one message with all of their
+  content. Failure signal: the first prompt's text also appears in the next one, or a joined prompt stays queued.
   Verified live on Claude Code 2.1.354.
 - A Claude session stays busy while any background sub-agent or workflow the
   CLI reported (`task_started`) is still running, even after the launching

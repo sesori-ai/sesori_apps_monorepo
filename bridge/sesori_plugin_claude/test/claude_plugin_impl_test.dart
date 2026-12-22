@@ -877,7 +877,7 @@ void main() {
         expect(result.reopened, result.live);
       });
 
-      test("three prompts, one with a picture, show once each", () async {
+      test("three prompts, one with a picture, show once each live and as one message reopened", () async {
         final result = await join(
           prompts: const [
             [PluginPromptPart.text(text: "a3")],
@@ -892,7 +892,8 @@ void main() {
           "${result.sentIds[2]}: c3",
         ]);
         expect(result.promptIds, ["prompt-0", "prompt-1", "prompt-2"]);
-        expect(result.reopened, result.live);
+        // The picture could also be a prompt of its own with "c3" as its note.
+        expect(result.reopened, ["${result.sentIds[2]}: a3\n, b3, file, c3"]);
       });
 
       test("the same text sent twice shows twice, each under its own id", () async {
@@ -930,6 +931,18 @@ void main() {
 
         expect(result.live, ["${result.sentIds[0]}: a1, file, a2", "${result.sentIds[1]}: b1"]);
         expect(result.reopened, ["${result.sentIds[1]}: a1, file, a2\n, b1"]);
+      });
+
+      test("a reopened record is not split at an attachment's note instead of the next picture", () async {
+        final result = await join(
+          prompts: const [
+            [PluginPromptPart.text(text: "a1"), image, PluginPromptPart.text(text: "a note")],
+            [image],
+          ],
+        );
+
+        expect(result.live, ["${result.sentIds[0]}: a1, file, a note", "${result.sentIds[1]}: file"]);
+        expect(result.reopened, ["${result.sentIds[1]}: a1, file, a note, file"]);
       });
 
       // Claude Code gives a waiting notice a turn of its own, beside the user's.

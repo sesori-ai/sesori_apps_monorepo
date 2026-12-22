@@ -833,26 +833,24 @@ List<ClaudeTranscriptRecord> _mapHistoryRecords(ClaudeTranscriptRecordDto dto) {
 /// The [count] prompts whose blocks the CLI joined into [content]; null when
 /// they cannot be told apart.
 ///
-/// Every prompt has at least one block, and a Sesori prompt puts its text
-/// first. Where one text follows another prompt's text, the CLI adds a line
-/// break to the earlier one (seen on 2.1.354), which is removed again here.
+/// Where one prompt's text follows another's, the CLI adds a line break to the
+/// earlier one (seen on 2.1.354), which is removed again here. So any block can
+/// start a prompt except a text after a text without that break. Only when there
+/// are exactly [count] such blocks is each of them certain to start one.
 List<List<Object?>>? _joinedContents({required Object? content, required int count}) {
   if (content is! List<Object?>) return null;
   final prompts = <List<Object?>>[];
   for (final block in content) {
     final previous = prompts.lastOrNull?.last;
-    final joined = _textOf(block: previous);
-    final followsText = joined != null && _textOf(block: block) != null;
-    final startsPrompt =
-        previous == null ||
-        content.length == count ||
-        (_textOf(block: block) != null && (joined == null || joined.endsWith("\n")));
-    if (!startsPrompt) {
-      prompts.last.add(block);
-      continue;
-    }
-    if (followsText && joined.endsWith("\n") && previous is Map<String, Object?>) {
-      prompts.last.last = {...previous, "text": joined.substring(0, joined.length - 1)};
+    final previousText = _textOf(block: previous);
+    if (previousText != null && _textOf(block: block) != null) {
+      if (!previousText.endsWith("\n")) {
+        prompts.last.add(block);
+        continue;
+      }
+      if (previous is Map<String, Object?>) {
+        prompts.last.last = {...previous, "text": previousText.substring(0, previousText.length - 1)};
+      }
     }
     prompts.add([block]);
   }
