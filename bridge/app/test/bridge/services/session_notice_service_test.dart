@@ -615,6 +615,74 @@ void main() {
       expect(prompts.sent, hasLength(1));
     });
 
+    group("whose send a user's Stop overtook", () {
+      late Completer<void> held;
+      late int recorded;
+
+      /// A delivery whose send the harness still holds after the Stop ran.
+      Future<({Future<SessionNoticeOutcome> delivery})> overtaken() async {
+        prompts.hold = held = Completer<void>();
+        recorded = 0;
+        final delivery = service.deliver(
+          sessionId: "s1",
+          timing: SessionNoticeTiming.derived,
+          build: () => _notice,
+          onSent: () async => recorded++,
+        );
+        await pumpEventQueue();
+        aborts.started(sessionId: "s1");
+        await operations.dispatch(sessionId: "s1", operation: SessionOperation.abortSession, body: () async {});
+        expect(held.isCompleted, isFalse, reason: "the Stop does not wait for the send");
+        return (delivery: delivery);
+      }
+
+      for (final (kind, reaches) in [
+        ("without saying whether its agent reads it", <Future<PluginSesoriPromptReach>>[]),
+        ("and its agent reads it", [Future.value(PluginSesoriPromptReach.read)]),
+      ]) {
+        test("is sent once when the harness takes it after all $kind", () async {
+          prompts.reaches.addAll(reaches);
+          final (:delivery) = await overtaken();
+
+          events.idle(sessionId: "s1");
+          await pumpEventQueue();
+          expect(prompts.attempts, 1, reason: "the first send has no answer yet");
+          expect(recorded, 0);
+
+          held.complete();
+          expect(await delivery, SessionNoticeOutcome.sent);
+          expect(prompts.attempts, 1);
+          expect(recorded, 1);
+        });
+      }
+
+      test("goes out again once when the harness took it and the Stop dropped it", () async {
+        prompts.reaches.add(Future.value(PluginSesoriPromptReach.dropped));
+        final (:delivery) = await overtaken();
+        held.complete();
+        await pumpEventQueue();
+        expect(prompts.attempts, 1, reason: "it waits for the idle the Stop ends with");
+        expect(recorded, 0);
+
+        events.idle(sessionId: "s1");
+        expect(await delivery, SessionNoticeOutcome.sent);
+        expect(prompts.attempts, 2);
+        expect(recorded, 1);
+      });
+
+      test("goes out again once when the harness refuses it, even after the Stop's idle", () async {
+        final (:delivery) = await overtaken();
+        events.idle(sessionId: "s1");
+        await pumpEventQueue();
+        held.completeError(StateError("the turn was stopped"));
+
+        expect(await delivery, SessionNoticeOutcome.sent);
+        expect(prompts.attempts, 2);
+        expect(prompts.sent, hasLength(1));
+        expect(recorded, 1);
+      });
+    });
+
     test("lets a user's Stop that came while the notice was built past it, unsent", () async {
       final building = Completer<void>();
       // A send would be held for good, as a harness that never answers.
