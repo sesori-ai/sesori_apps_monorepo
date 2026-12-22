@@ -368,6 +368,10 @@ defaults and queued client sends coherent.
   to idle, and prompts and Sesori notices sent after it settle and arrive as usual.
 - Claude Code: two Sesori notices sent almost together to an idle session, or right after a bridge restart, start one turn
   that reads both. A third notice sent while that turn runs reaches it, and does not wait for its end.
+- A notice that waits for the turn's end, such as the one after a bridge restart, never holds back later notices that may
+  go into the running turn: they reach the agent during it, and the waiting one goes out once it ends.
+- Claude Code: a notice counts as read once Claude Code reports it started. A hard kill of the bridge within about 0.1 s
+  after that report can lose the notice; a Stop or an orderly shutdown keeps it.
 - A plain Claude prompt sent while its resident process is working is written
   immediately with `priority: next`. Claude absorbs it at the next tool
   boundary when possible, within the active agent turn; otherwise Claude keeps
@@ -849,7 +853,8 @@ defaults and queued client sends coherent.
   message still pending at a bridge restart is sent again after it, once; a deleted or
   archived session drops it. Once a notice is deferred, later notices to that session
   wait behind it and go out in the order they came, agent messages included across
-  a restart; a one-off wake-up is removed only once it was really sent. A user's Stop
+  a restart, but for a minute at most once it is its turn: then they go ahead of it. Only an agent's
+  opening notice, and a notice whose harness failed before the agent read it, hold the others back for longer; a one-off wake-up is removed only once it was really sent. A user's Stop
   never waits behind a notice whose steering the harness holds. A send-to-session
   into a busy target keeps the source listed as sending until the target's turn ends,
   then delivers, unless the target was paused, retired or moved meanwhile. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which

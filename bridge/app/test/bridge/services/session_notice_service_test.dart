@@ -135,6 +135,29 @@ void main() {
       expect(prompts.sent, hasLength(2));
     });
 
+    test("that a Stop dropped wakes a later one a minute after the drop, without another idle", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        final reaches = Completer<PluginSesoriPromptReach>();
+        prompts.reaches.add(reaches.future);
+        void deliver() => unawaited(
+          service.deliver(sessionId: "s1", timing: SessionNoticeTiming.derived, build: () => _notice, onSent: null),
+        );
+        deliver();
+        async.elapse(const Duration(seconds: 1));
+        deliver();
+        async.elapse(const Duration(seconds: 29));
+        reaches.complete(PluginSesoriPromptReach.dropped);
+        async.elapse(const Duration(seconds: 59));
+        expect(prompts.sent, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(prompts.sent, hasLength(2));
+        operations.dispose();
+      });
+    });
+
     test("that is never confirmed holds back a later one for a minute, and is not sent again", () {
       fakeAsync((async) {
         buildInFakeZone();
@@ -339,6 +362,47 @@ void main() {
       expect(recorded, 0, reason: "the outbox sends it again after the restart");
     });
 
+    test("keeps later notices behind it until a turn ends well, however long that takes", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+        unawaited(deliver(onSent: () {}));
+        async.elapse(Duration.zero);
+        unawaited(deliver(onSent: () {}));
+        async.elapse(const Duration(hours: 1));
+        expect(prompts.sent, hasLength(1));
+
+        events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(3));
+        operations.dispose();
+      });
+    });
+
+    test("sent again but never confirmed holds back a later one for a minute", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.reaches
+          ..add(Future.value(PluginSesoriPromptReach.failed))
+          ..add(Completer<PluginSesoriPromptReach>().future);
+        unawaited(deliver(onSent: () {}));
+        async.elapse(const Duration(minutes: 2));
+        unawaited(deliver(onSent: () {}));
+        async.elapse(Duration.zero);
+        events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        async.elapse(const Duration(seconds: 59));
+        expect(prompts.sent, hasLength(2));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(prompts.sent, hasLength(3));
+        operations.dispose();
+      });
+    });
+
     test("counts a turn that ends well once, however many idles it reports", () async {
       prompts.reaches
         ..add(Future.value(PluginSesoriPromptReach.failed))
@@ -485,6 +549,41 @@ void main() {
       expect(await first, SessionNoticeOutcome.sent);
       expect(await second, SessionNoticeOutcome.sent);
       expect([for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary], ["First", "Second"]);
+    });
+
+    test("holds later notices for a minute at most, however long the turn runs", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        prompts.deferrals = 1;
+        void deliver({required String summary}) => unawaited(
+          service.deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+            onSent: null,
+          ),
+        );
+        List<String?> sentSummaries() => [
+          for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary,
+        ];
+        deliver(summary: "deferred");
+        async.elapse(Duration.zero);
+        for (var index = 0; index < 3; index++) {
+          deliver(summary: "later $index");
+        }
+        async.elapse(const Duration(seconds: 59));
+        expect(sentSummaries(), isEmpty);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(sentSummaries(), ["later 0", "later 1", "later 2"]);
+
+        sessions.quietness = SessionQuietness.quiet;
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(sentSummaries(), ["later 0", "later 1", "later 2", "deferred"]);
+        operations.dispose();
+      });
     });
 
     test("lets a user's Stop past a send the harness holds while it steers", () async {
@@ -927,6 +1026,25 @@ void main() {
       });
     }
 
+    test("notices held for longer than a minute still go out in the order they came", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        // As while a moved agent's summary runs.
+        agents.openingSessionIds.add("s1");
+        async.elapse(const Duration(seconds: 50));
+        unawaited(deliver(summary: "first", timing: SessionNoticeTiming.derived));
+        async.elapse(const Duration(seconds: 10));
+        unawaited(deliver(summary: "second", timing: SessionNoticeTiming.derived));
+        async.elapse(const Duration(seconds: 55));
+        unawaited(deliverOpening());
+        async.elapse(Duration.zero);
+        sessions.quietness = SessionQuietness.working;
+        async.elapse(const Duration(minutes: 2));
+        expect(sentSummaries(), ["the opening", "first", "second"]);
+        operations.dispose();
+      });
+    });
+
     test("the held notices go out after the opening in the order they came", () async {
       agents.openingSessionIds.add("s1");
       final held = [for (final (:kind, :timing) in kinds) deliver(summary: kind, timing: timing)];
@@ -995,6 +1113,76 @@ void main() {
     events.idle(sessionId: "s1");
     expect(await delivery, SessionNoticeOutcome.sent);
     expect(prompts.sent, hasLength(1));
+  });
+
+  test("a notice that puts itself off does not hold back later ones while the session is quiet", () async {
+    sessions.quietness = SessionQuietness.working;
+    final reaches = Completer<PluginSesoriPromptReach>();
+    prompts.reaches.add(reaches.future);
+    final outcomes = <String>[];
+    void deliver({required String name, required Future<SessionNoticeDraft> Function() build}) => unawaited(
+      service
+          .deliverDraft(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: build,
+            onSent: null,
+            isOpeningNotice: false,
+          )
+          .then((_) => outcomes.add(name)),
+    );
+    deliver(
+      name: "first",
+      build: () async => const SessionNoticeSend(notice: _notice),
+    );
+    await pumpEventQueue();
+    deliver(
+      name: "put off",
+      build: () async => const SessionNoticeWait(atMost: Duration(minutes: 1)),
+    );
+    await pumpEventQueue();
+    deliver(
+      name: "later",
+      build: () async => const SessionNoticeSend(notice: _notice),
+    );
+    await pumpEventQueue();
+    expect(prompts.sent, hasLength(1), reason: "both wait behind the unconfirmed one");
+
+    sessions.quietness = SessionQuietness.quiet;
+    reaches.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later"]);
+  });
+
+  // As after a bridge restart: the restart notice comes while the harness still
+  // holds the first one, and the turn that one opened goes on for long.
+  test("an after-turn notice queued behind an unconfirmed one does not hold back later ones for the turn", () async {
+    sessions.quietness = SessionQuietness.working;
+    final reaches = Completer<PluginSesoriPromptReach>();
+    prompts.reaches.add(reaches.future);
+    final outcomes = <String>[];
+    void deliver({required String name, required SessionNoticeTiming timing}) => unawaited(
+      service
+          .deliver(sessionId: "s1", timing: timing, build: () => _notice, onSent: () async {})
+          .then((_) => outcomes.add(name)),
+    );
+    deliver(name: "first", timing: SessionNoticeTiming.derived);
+    await pumpEventQueue();
+    deliver(name: "restart", timing: SessionNoticeTiming.afterTurn);
+    await pumpEventQueue();
+    deliver(name: "later", timing: SessionNoticeTiming.derived);
+    await pumpEventQueue();
+    expect(prompts.sent, hasLength(1), reason: "both wait behind the unconfirmed one");
+
+    reaches.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later"], reason: "the later one goes into the running turn");
+
+    sessions.quietness = SessionQuietness.quiet;
+    events.idle(sessionId: "s1");
+    await pumpEventQueue();
+    expect(outcomes, ["first", "later", "restart"]);
+    expect(prompts.sent, hasLength(3));
   });
 
   test("the build runs only once the session is quiet, right before the send, and onSent right after", () async {
