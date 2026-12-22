@@ -926,6 +926,7 @@ sending one, so there is nothing for Sesori to show.
 | Harness | Status |
 |---|---|
 | Grok | Its fixed list of read-only shell commands, plus bare `mkdir` and `touch`, runs without a request in every permission mode, also outside the project (Grok's bundled permissions guide). Verified live on 2026-12-22 on `1.0.116`: over raw ACP `touch` and `mkdir` sent no `session/request_permission`, while `cp`, `echo x > file` and `curl` did; through the bridge, in a session that asks, `curl` and `python3` were shown and their rejection held. An `ask` rule in the user's Grok config makes Grok ask for these too (from the guide, not run). |
+| Hermes | In its default `approvals.mode: smart`, a model reviews each command Hermes flags as dangerous, and one it approves runs without a request. Verified live on 2026-12-22 on `1.0.8` through a sandbox bridge: in the default mode, two `rm -rf` commands on a test folder ran without a request, and Hermes logged a model approval check for each; with `approvals.mode: manual` in the Hermes config, the same command was shown both times, allowing once ran it and rejecting held. From the source, not run: the model can also deny a command or pass it on to the user, and `1.0.6` has the same default and the same review code. |
 
 ## Requests the harness withdrew
 
