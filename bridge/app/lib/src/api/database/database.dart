@@ -19,6 +19,7 @@ import "daos/catalog_hydrations_dao.dart";
 import "daos/projects_dao.dart";
 import "daos/session_dao.dart";
 import "database.steps.dart";
+import "database_error_interceptor.dart";
 import "tables/accepted_prompts_table.dart";
 import "tables/agent_pages_table.dart";
 import "tables/catalog_hydrations_table.dart";
@@ -657,7 +658,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
         file,
         setup: (database) => database.execute("PRAGMA journal_mode = WAL"),
         readPool: _readPoolSize,
-      ),
+      ).interceptWith(DatabaseErrorInterceptor()),
     );
   }
 }

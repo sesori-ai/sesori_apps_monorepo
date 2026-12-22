@@ -5,6 +5,7 @@ import "package:drift/native.dart";
 import "package:path/path.dart" as path;
 
 import "../../../foundation/data_directory_hardening.dart";
+import "../database_error_interceptor.dart";
 import "chat_history_dao.dart";
 import "tables/history_messages_table.dart";
 import "tables/history_parts_table.dart";
@@ -54,7 +55,7 @@ class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
           database.execute("PRAGMA auto_vacuum = INCREMENTAL");
           database.execute("PRAGMA journal_mode = WAL");
         },
-      ),
+      ).interceptWith(DatabaseErrorInterceptor()),
     );
   }
 }
