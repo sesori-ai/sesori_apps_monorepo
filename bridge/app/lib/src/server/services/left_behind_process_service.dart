@@ -1,0 +1,141 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+
+import "../models/harness_process_record.dart";
+import "../repositories/harness_process_repository.dart";
+import "../repositories/process_repository.dart";
+
+/// Ends harness processes whose bridge died without stopping them (a crash or
+/// `kill -9`), so none keeps working next to the one this bridge starts.
+class LeftBehindProcessService({
+  required final HarnessProcessRepository _harnessProcessRepository,
+  required final ProcessRepository _processRepository,
+  required final ServerClock _clock,
+}) {
+  static const Duration _exitPollInterval = Duration(milliseconds: 100);
+  static const int _gracefulExitPolls = 30;
+  static const int _forcedExitPolls = 20;
+
+  /// A single failed look at the process table must not leave a process behind.
+  static const int _checkAttempts = 3;
+  static const Duration _checkRetryDelay = Duration(seconds: 1);
+  static const Duration _checkTimeout = Duration(seconds: 3);
+
+  /// Bounds the whole pass, whatever the process table does.
+  static const Duration _deadline = Duration(seconds: 20);
+
+  /// Call before any plugin starts. Never throws and never waits longer than
+  /// [_deadline].
+  Future<void> endLeftBehindProcesses() async {
+    try {
+      await _endAll().timeout(_deadline);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not finish ending the harness processes an earlier bridge left behind", error, stackTrace);
+    }
+  }
+
+  Future<void> _endAll() async {
+    final records = await _harnessProcessRepository.readAll();
+    if (records.isEmpty) return;
+    final settled = await Future.wait([
+      for (final record in records) _settle(record: record).then((settled) => settled ? record : null),
+    ]);
+    await _harnessProcessRepository.remove(records: settled.nonNulls.toSet());
+  }
+
+  /// Whether [record] is done with: its process is gone, or was never provably
+  /// ours. Otherwise the record stays for the next start.
+  Future<bool> _settle({required HarnessProcessRecord record}) async {
+    try {
+      final process = await _inspect(pid: record.pid);
+      if (process == null) return true;
+      if (!record.matches(identity: process)) {
+        Log.i("Leaving pid ${record.pid} alone: it is not the ${record.executable} an earlier bridge started");
+        return true;
+      }
+      if (await _isBridgeRunning(record: record)) {
+        Log.i("Leaving pid ${record.pid} alone: its bridge, pid ${record.bridgePid}, is still running");
+        return false;
+      }
+      return await _end(record: record, process: process);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not end pid ${record.pid} (${record.executable}), left by an earlier bridge", error, stackTrace);
+      return false;
+    }
+  }
+
+  /// A start marker can read differently for the same process after a clock or
+  /// time zone change, so a bridge at that pid with the recorded command line
+  /// also counts as running.
+  Future<bool> _isBridgeRunning({required HarnessProcessRecord record}) async {
+    final bridge = await _inspect(pid: record.bridgePid);
+    return bridge != null &&
+        (bridge.startMarker == record.bridgeStartMarker || bridge.commandLine == record.bridgeCommandLine);
+  }
+
+  /// Ends [process] and what it runs, except its shared helpers. The tree is
+  /// captured before the first signal, because a command whose parent exits
+  /// can no longer be found through it. Each is checked again right before a
+  /// signal, so a reused pid is never hit.
+  Future<bool> _end({required HarnessProcessRecord record, required ProcessIdentity process}) async {
+    Log.w("Ending pid ${record.pid} (${record.executable}): the bridge that started it is gone");
+    final tree = [...await _descendantsOf(record: record), process];
+    for (final member in tree) {
+      if (await _isRunning(process: member)) await _processRepository.sendGracefulSignal(pid: member.pid);
+    }
+    var running = await _awaitExit(processes: tree, polls: _gracefulExitPolls);
+    if (running.isEmpty) return true;
+
+    for (final member in running) {
+      if (await _isRunning(process: member)) await _processRepository.sendForceSignal(pid: member.pid);
+    }
+    running = await _awaitExit(processes: running, polls: _forcedExitPolls);
+    if (running.isEmpty) return true;
+    Log.e("Pids ${running.map((member) => member.pid).join(", ")}, left by an earlier bridge, did not end");
+    return false;
+  }
+
+  Future<List<ProcessIdentity>> _descendantsOf({required HarnessProcessRecord record}) async {
+    final pids = await _check(
+      read: () => _processRepository.listDescendants(
+        pid: record.pid,
+        sharedHelperArguments: record.sharedHelperArguments.toSet(),
+      ),
+    );
+    final identities = await Future.wait(pids.map((pid) => _inspect(pid: pid)));
+    return identities.nonNulls.toList();
+  }
+
+  /// The [processes] still running after at most [polls] checks.
+  Future<List<ProcessIdentity>> _awaitExit({required List<ProcessIdentity> processes, required int polls}) async {
+    var running = processes;
+    for (var poll = 0; poll < polls && running.isNotEmpty; poll++) {
+      await _clock.delay(duration: _exitPollInterval);
+      final checks = await Future.wait(running.map((process) => _isRunning(process: process)));
+      running = [
+        for (final (index, isRunning) in checks.indexed)
+          if (isRunning) running[index],
+      ];
+    }
+    return running;
+  }
+
+  Future<bool> _isRunning({required ProcessIdentity process}) async {
+    final live = await _inspect(pid: process.pid);
+    return live != null && process.startMarker != null && live.startMarker == process.startMarker;
+  }
+
+  Future<ProcessIdentity?> _inspect({required int pid}) =>
+      _check(read: () => _processRepository.inspectProcess(pid: pid));
+
+  Future<T> _check<T>({required Future<T> Function() read}) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await read().timeout(_checkTimeout);
+      } on Object catch (error, stackTrace) {
+        if (attempt == _checkAttempts) rethrow;
+        Log.w("Reading the process table failed (attempt $attempt)", error, stackTrace);
+        await _clock.delay(duration: _checkRetryDelay);
+      }
+    }
+  }
+}

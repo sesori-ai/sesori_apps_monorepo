@@ -14,6 +14,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         SignalResult,
         SpawnedProcess;
 
+import "../models/harness_process_record.dart";
+import "../repositories/harness_process_repository.dart";
 import "../repositories/process_repository.dart";
 
 /// Spawn seam for [BridgeHostProcessService]; production passes
@@ -31,6 +33,8 @@ typedef HostProcessStarter = Future<io.Process> Function(
 class BridgeHostProcessService({
   required final HostProcessStarter _processStarter,
   required final ProcessRepository _processRepository,
+  required final HarnessProcessRepository _harnessProcessRepository,
+  required final ProcessIdentity _currentBridge,
   required final ServerClock _clock,
   required final ProcessUser? _currentUser,
   required final bool _isWindows,
@@ -89,14 +93,69 @@ class BridgeHostProcessService({
       capturedAt: _clock.now(),
     );
 
+    final inspectedIdentity = await _inspectSpawned(pid: process.pid);
+    if (lifetime case ProcessEndsWithBridge(:final sharedHelperArguments) when !_isWindows) {
+      await _recordHarnessProcess(
+        process: process,
+        startMarker: inspectedIdentity?.startMarker,
+        executable: executable,
+        arguments: arguments,
+        sharedHelperArguments: sharedHelperArguments,
+      );
+    }
+
     return _HostSpawnedProcess(
       process: process,
-      identity: await _resolveSpawnedIdentity(
+      identity: _resolveSpawnedIdentity(
         spawnIdentity: spawnIdentity,
+        inspectedIdentity: inspectedIdentity,
         spawnedExecutable: executable,
         arguments: arguments,
       ),
     );
+  }
+
+  /// Remembers a POSIX child on disk until it exits, so the next bridge can end
+  /// it when this one is killed. [spawn] returns only after the write, so
+  /// nothing sends work to a child that is not recorded yet. A child that
+  /// cannot be recorded still runs: that only matters if the bridge is also
+  /// killed, while failing the spawn would stop the user's work now.
+  Future<void> _recordHarnessProcess({
+    required io.Process process,
+    required String? startMarker,
+    required String executable,
+    required List<String> arguments,
+    required Set<String> sharedHelperArguments,
+  }) async {
+    final bridgeStartMarker = _currentBridge.startMarker;
+    if (startMarker == null || bridgeStartMarker == null) {
+      Log.w("Pid ${process.pid} ($executable) has no start marker, so a killed bridge would leave it running");
+      return;
+    }
+    final record = HarnessProcessRecord(
+      pid: process.pid,
+      startMarker: startMarker,
+      executable: executable,
+      lastArgument: arguments.lastOrNull,
+      sharedHelperArguments: sharedHelperArguments.toList(),
+      bridgePid: _currentBridge.pid,
+      bridgeStartMarker: bridgeStartMarker,
+      bridgeCommandLine: _currentBridge.commandLine,
+    );
+    try {
+      await _harnessProcessRepository.add(record: record);
+      unawaited(process.exitCode.whenComplete(() => _forgetHarnessProcess(record: record)));
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not record pid ${process.pid}; a killed bridge would leave it running", error, stackTrace);
+    }
+  }
+
+  Future<void> _forgetHarnessProcess({required HarnessProcessRecord record}) async {
+    try {
+      await _harnessProcessRepository.remove(records: {record});
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not drop the record of pid ${record.pid}; the next bridge start does", error, stackTrace);
+    }
   }
 
   /// Windows only. Starts the process inside the bridge's job object, so it
@@ -190,23 +249,25 @@ class BridgeHostProcessService({
     }
   }
 
-  Future<ProcessIdentity> _resolveSpawnedIdentity({
-    required ProcessIdentity spawnIdentity,
-    required String spawnedExecutable,
-    required List<String> arguments,
-  }) async {
-    final ProcessIdentity? inspectedIdentity;
+  Future<ProcessIdentity?> _inspectSpawned({required int pid}) async {
     try {
-      inspectedIdentity = await _processRepository.inspectProcess(pid: spawnIdentity.pid);
+      return await _processRepository.inspectProcess(pid: pid);
     } on Object catch (error, stackTrace) {
       // The child is already running and only the returned handle lets the
       // caller stop it, so nothing thrown by the process-table read — Errors
       // included — may fail the spawn. Fall back to the partial spawn-time
       // identity.
-      Log.w("Post-spawn identity inspection failed for pid ${spawnIdentity.pid}", error, stackTrace);
-      return spawnIdentity;
+      Log.w("Post-spawn identity inspection failed for pid $pid", error, stackTrace);
+      return null;
     }
+  }
 
+  ProcessIdentity _resolveSpawnedIdentity({
+    required ProcessIdentity spawnIdentity,
+    required ProcessIdentity? inspectedIdentity,
+    required String spawnedExecutable,
+    required List<String> arguments,
+  }) {
     if (inspectedIdentity != null &&
         _matchesSpawnedIdentity(
           spawnIdentity: spawnIdentity,

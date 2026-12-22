@@ -4,9 +4,11 @@ import 'dart:io';
 
 import 'package:hermes_plugin/hermes_plugin.dart' show HermesBinary;
 import 'package:sesori_bridge/src/foundation/process_runner.dart';
+import 'package:sesori_bridge/src/server/api/runtime_file_api.dart';
 import 'package:sesori_bridge/src/server/api/system_process_api.dart';
 import 'package:sesori_bridge/src/server/api/windows_job_object_api.dart';
 import 'package:sesori_bridge/src/server/host/bridge_host_process_service.dart';
+import 'package:sesori_bridge/src/server/repositories/harness_process_repository.dart';
 import 'package:sesori_bridge/src/server/repositories/process_repository.dart';
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show HostProcessCommandExecutor;
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart';
@@ -18,8 +20,10 @@ void main() {
   group('BridgeHostProcessService', () {
     late _RecordingStarter starter;
     late _FakeProcessRepository processRepository;
+    late HarnessProcessRepository harnessProcesses;
 
     setUp(() {
+      harnessProcesses = _temporaryHarnessProcesses();
       starter = _RecordingStarter();
       processRepository = _FakeProcessRepository();
     });
@@ -28,6 +32,13 @@ void main() {
       return BridgeHostProcessService(
         processStarter: starter.call,
         processRepository: processRepository,
+        harnessProcessRepository: harnessProcesses,
+        currentBridge: _identity(
+          pid: 1000,
+          startMarker: 'bridge-start',
+          executablePath: 'sesori-bridge',
+          commandLine: 'sesori-bridge',
+        ),
         clock: _FakeServerClock(),
         currentUser: ProcessUser.fromRawUser('alex'),
         isWindows: isWindows,
@@ -175,6 +186,64 @@ void main() {
 
       expect(spawned.identity, same(inspected));
       expect(spawned.identity.startMarker, 'Mon Jun  1 09:00:00 2026');
+    });
+
+    test('spawn returns only once the child is recorded, and its exit drops the record', () async {
+      final process = _FakeProcess(pidValue: 7001);
+      starter.process = process;
+      processRepository.inspectResults[7001] = [
+        _identity(pid: 7001, startMarker: 'start-1', executablePath: 'node', commandLine: 'node agent --stdio'),
+      ];
+
+      await spawnAgent();
+
+      final record = (await harnessProcesses.readAll()).single;
+      expect((record.pid, record.startMarker, record.lastArgument), (7001, 'start-1', '--stdio'));
+      expect((record.bridgePid, record.bridgeStartMarker), (1000, 'bridge-start'));
+
+      process.exitCodeCompleter.complete(0);
+      await pumpEventQueue();
+      // Changes run in order, so this one waits for the drop.
+      await harnessProcesses.remove(records: const {});
+      expect(await harnessProcesses.readAll(), isEmpty);
+    });
+
+    test('children spawned at the same moment are all recorded', () async {
+      final host = service();
+      for (var child = 7001; child <= 7010; child++) {
+        processRepository.inspectResults[child] = [
+          _identity(pid: child, startMarker: 'start-1', executablePath: 'agent', commandLine: 'agent'),
+        ];
+      }
+
+      await Future.wait([
+        for (var child = 7001; child <= 7010; child++)
+          () {
+            starter.process = _FakeProcess(pidValue: child);
+            return host.spawn(
+              includeParentEnvironment: true,
+              executable: 'agent',
+              arguments: const [],
+              environment: null,
+              workingDirectory: null,
+              runInShell: false,
+              lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: <String>{}),
+            );
+          }(),
+      ]);
+
+      expect({for (final record in await harnessProcesses.readAll()) record.pid}, hasLength(10));
+    });
+
+    test('a child that may outlive the bridge is not recorded', () async {
+      starter.process = _FakeProcess(pidValue: 7001);
+      processRepository.inspectResults[7001] = [
+        _identity(pid: 7001, startMarker: 'start-1', executablePath: 'agent', commandLine: 'agent'),
+      ];
+
+      await spawnAgent(lifetime: const ProcessLifetime.mayOutliveBridge());
+
+      expect(await harnessProcesses.readAll(), isEmpty);
     });
 
     test('spawn falls back to the partial spawn-time identity when the child is already gone', () async {
@@ -529,6 +598,8 @@ void main() {
             windowsJobObjectApi: WindowsJobObjectApi(),
             currentUser: null,
           ),
+          harnessProcessRepository: harnessProcesses,
+          currentBridge: _testBridge,
           clock: const ServerClock(),
           currentUser: null,
           isWindows: Platform.isWindows,
@@ -570,6 +641,8 @@ void main() {
             windowsJobObjectApi: WindowsJobObjectApi(),
             currentUser: null,
           ),
+          harnessProcessRepository: harnessProcesses,
+          currentBridge: _testBridge,
           clock: const ServerClock(),
           currentUser: null,
           isWindows: false,
@@ -609,6 +682,8 @@ void main() {
             windowsJobObjectApi: WindowsJobObjectApi(),
             currentUser: null,
           ),
+          harnessProcessRepository: harnessProcesses,
+          currentBridge: _testBridge,
           clock: const ServerClock(),
           currentUser: null,
           isWindows: false,
@@ -656,6 +731,24 @@ wait""",
     });
   });
 }
+
+HarnessProcessRepository _temporaryHarnessProcesses() {
+  final directory = Directory.systemTemp.createTempSync('harness-processes-');
+  final records = HarnessProcessRepository(fileApi: RuntimeFileApi(runtimeDirectory: directory.path));
+  addTearDown(() async {
+    // Changes run in order, so this one waits for those still being written.
+    await records.remove(records: const {});
+    directory.deleteSync(recursive: true);
+  });
+  return records;
+}
+
+final ProcessIdentity _testBridge = _identity(
+  pid: pid,
+  startMarker: 'this test',
+  executablePath: 'sesori-bridge',
+  commandLine: 'sesori-bridge',
+);
 
 ProcessIdentity _identity({
   required int pid,

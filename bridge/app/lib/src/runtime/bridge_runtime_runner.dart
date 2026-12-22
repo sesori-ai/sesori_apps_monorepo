@@ -107,12 +107,14 @@ import "../server/host/bridge_host_json_store.dart";
 import "../server/host/bridge_host_process_service.dart";
 import "../server/host/plugin_state_directory.dart";
 import "../server/repositories/bridge_instance_repository.dart";
+import "../server/repositories/harness_process_repository.dart";
 import "../server/repositories/process_repository.dart";
 import "../server/repositories/startup_mutex_repository.dart";
 import "../server/repositories/system_settings_repository.dart";
 import "../server/repositories/terminal_prompt_repository.dart";
 import "../server/services/bridge_instance_service.dart";
 import "../server/services/full_disk_access_prompt_service.dart";
+import "../server/services/left_behind_process_service.dart";
 import "../services/app_client_onboarding_service.dart";
 import "../services/bridge_startup_retry_service.dart";
 import "../services/cli_host_update_check_adapter.dart";
@@ -709,9 +711,16 @@ class const BridgeRuntimeRunner._() {
       );
       final ownerSessionId = _buildOwnerSessionId(currentBridgeIdentity: currentBridgeIdentity);
 
+      // Next to the sessions the harness processes work on, so a bridge with
+      // another data folder never sees them.
+      final harnessProcessRepository = HarnessProcessRepository(
+        fileApi: RuntimeFileApi(runtimeDirectory: options.dataDirectory),
+      );
       final hostProcessService = BridgeHostProcessService(
         processStarter: io.Process.start,
         processRepository: processRepository,
+        harnessProcessRepository: harnessProcessRepository,
+        currentBridge: currentBridgeIdentity,
         clock: serverClock,
         currentUser: currentUser,
         isWindows: io.Platform.isWindows,
@@ -857,6 +866,13 @@ class const BridgeRuntimeRunner._() {
           })
           .addTo(subscriptions);
       await generationFactory.enforceBridgeOwnership();
+      // After a replaced bridge is gone and before any plugin starts, so no
+      // session is resumed next to the process that still works on it.
+      await LeftBehindProcessService(
+        harnessProcessRepository: harnessProcessRepository,
+        processRepository: processRepository,
+        clock: serverClock,
+      ).endLeftBehindProcesses();
       if (startAbortController.isAborted) {
         Log.i("Bridge startup aborted as requested.");
         return 0;
