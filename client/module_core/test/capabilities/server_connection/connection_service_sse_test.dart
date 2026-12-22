@@ -233,7 +233,7 @@ void main() {
       });
     }
 
-    test("still reports a malformed payload for a known event type", () async {
+    test("reports a malformed payload for a known event type without its values", () async {
       final previousLogLevel = logLevel;
       setLogLevel(LogLevel.none);
       addTearDown(() => setLogLevel(previousLogLevel));
@@ -258,7 +258,10 @@ void main() {
       sseController.add(
         RelaySseEvent(
           data: jsonEncode({
-            "payload": {"type": "plugin.management.changed", "properties": <String, Object?>{}},
+            "payload": {
+              "type": "plugin.management.changed",
+              "properties": {"note": "what the user wrote"},
+            },
           }),
         ),
       );
@@ -271,7 +274,7 @@ void main() {
           uniqueIdentifier: "sse_parse_failure:plugin.management.changed",
           fatal: false,
           reason: "Unknown or malformed SSE event type: plugin.management.changed",
-          information: any(named: "information"),
+          information: ["note"],
         ),
       ).called(1);
     });
