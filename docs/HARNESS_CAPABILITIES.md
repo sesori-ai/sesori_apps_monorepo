@@ -952,6 +952,15 @@ cannot be waiting on the user; this covers requests abandoned silently.
 | Cursor | 🚫 `2026.11.11-b912975` has no request withdrawal or permission timeout. Source only, not run live: its ACP client (and the `2026.11.13-eacade1`, `2026.11.17-f532c45`, `2026.11.19-f005e9d`, `2026.11.22-e9042b2`, `2026.12.01-2cce722`, `2026.12.02-8b70b6c` and `2026.12.04-3564be9` bundles) has no `$/cancel_request`, and a cancelled prompt leaves the request open. Sesori's own Stop retires the card, and any card still pending closes when the turn ends (shared ACP turn-end rule). |
 | Antigravity | 🚫 `1.5.2` has no request withdrawal or permission timeout. Source only, not run live: a cancelled turn drops its pending request without a message (`1.5.2` source says ACP withdraws a request only by cancelling the turn; not re-checked on 1.5.29). Sesori's own Stop retires the card, and any card still pending closes when the turn ends (shared ACP turn-end rule). |
 
+## Session deletion
+
+How deletion works for every ACP harness is in
+[session archiving and deletion](regression/session-archiving-and-deletion.md). Known limits:
+
+| Harness | Limit |
+|---|---|
+| Hermes | Turns run in a gateway process that can serve several clients. Verified live on 2026-12-22 on `1.0.8`: when `session/close` got no answer, ending the ACP process also ended the turn if that process had started the gateway, but not if the gateway was already running outside Sesori. Only the gateway's own `session.interrupt`, which is not part of ACP, stopped just that turn. From the source, not run: after losing its gateway connection, the ACP process drops a session the gateway refuses to re-attach for any reason, and then answers `session/close` with `not_found` although the turn may still run. Sesori takes `not_found` as nothing left to stop. A deleted session's own background command also keeps running after a normal close (verified live). |
+
 ## Stop on archive
 
 Archiving a running root session first runs the bridge's Stop with `stop` (the turn and its running sub-agents),
