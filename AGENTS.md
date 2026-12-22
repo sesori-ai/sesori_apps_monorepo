@@ -305,6 +305,8 @@ eagerly "just in case."
   `client/`, `shared/` and `tool/`. After `dart pub get`, run `tool/dart_format.sh <directory>...` from the
   repository root to format, or add `--check` to check as CI does. The script
   owns the generated-file exclusions.
+- To check bridge behavior live without an account or a live server, use
+  `tool/local_bridge/` (see its README).
 - Instruction, documentation, plan, agent, and skill changes need only their own
   relevant validation. Do not run Dart/Flutter suites for non-code changes.
 - Add tests only when they provide meaningful confidence; do not create tests
