@@ -169,9 +169,8 @@ class SessionNoticeService({
         // A user's Stop never waits behind this attempt's send, which a
         // harness may hold while it steers. Watched from before the lane is
         // reserved: a Stop from then on releases the lane, nothing goes into
-        // the stopping turn, and the notice tries again at the idle the Stop
-        // ends with. A send the harness still took meanwhile may then reach
-        // the agent twice, which the at-least-once contract allows.
+        // the stopping turn. A send already on its way may still be taken: its
+        // answer, awaited off the lane, decides whether the notice goes out again.
         final stopped = Completer<bool>();
         final stops = _aborts.abortStartedSessions.listen((stoppedId) {
           if (stoppedId == sessionId && !stopped.isCompleted) stopped.complete(false);
@@ -381,10 +380,11 @@ class SessionNoticeService({
       return const _Waiting(atMost: null);
     }
     final promptId = SessionPromptService.generatePromptId();
+    final Future<PromptAcceptance> send;
     // Null when a Stop overtook the send.
     final PromptAcceptance? accepted;
     try {
-      final send = _prompts.sendWithDefaults(
+      send = _prompts.sendWithDefaults(
         sessionId: sessionId,
         defaults: session.promptDefaults,
         send: (settings) => _prompts.sendPromptAlreadyReserved(
@@ -427,21 +427,39 @@ class SessionNoticeService({
       place.holdAgain();
       return const _Waiting(atMost: _heldRecheck);
     }
+    final Future<PluginSesoriPromptReach>? reachesAgent;
     if (accepted == null) {
-      Log.i("A Stop of session $sessionId overtook a notice's send; it tries again at the idle");
-      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
-      return const _Waiting(atMost: null);
+      Log.i("A Stop of session $sessionId overtook a notice's send; its answer says whether to send it again");
+      reachesAgent = _reachOfOvertaken(sessionId: sessionId, send: send);
+    } else {
+      reachesAgent = accepted.reachesAgent;
     }
     // A harness that holds the notice for the running turn can still drop
     // it unread when a Stop cancels what that turn holds, or fail before its
     // agent read it; it is recorded only once read, and sent again otherwise.
-    if (accepted.reachesAgent case final reachesAgent?) {
+    if (reachesAgent != null) {
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       if (isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
       return _Unconfirmed(reachesAgent: reachesAgent);
     }
     await _recordSent(sessionId: sessionId, onSent: onSent);
     return const _Sent();
+  }
+
+  /// What became of a [send] a Stop overtook. One the harness took counts as
+  /// read when it gives no answer on that, as without a Stop; one it did not
+  /// take goes out again.
+  Future<PluginSesoriPromptReach> _reachOfOvertaken({
+    required String sessionId,
+    required Future<PromptAcceptance> send,
+  }) async {
+    try {
+      return await (await send).reachesAgent ?? PluginSesoriPromptReach.read;
+    } on Object catch (error) {
+      // Only the error's type: its text could hold what the notice carried.
+      Log.i("Session $sessionId's harness did not take a notice a Stop overtook: ${error.runtimeType}");
+      return PluginSesoriPromptReach.dropped;
+    }
   }
 
   /// Runs [onSent] on the lane; a failure only means a later delivery may

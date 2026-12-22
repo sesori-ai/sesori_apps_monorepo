@@ -858,7 +858,8 @@ defaults and queued client sends coherent.
   opening notice, a notice whose harness failed before the agent read it, and one refused because a process an earlier
   bridge left in the folder still runs, hold the others back for longer. The refused one goes out once the
   running attempt to end that process succeeds, and otherwise tries again every minute and at an idle; other refusals drop a notice. A one-off wake-up is removed only once it was really sent. A user's Stop
-  never waits behind a notice whose steering the harness holds. A send-to-session
+  never waits behind a notice whose steering the harness holds. When the harness still takes that notice after the Stop,
+  it is not sent again; it goes out again, once, only when the harness refused or dropped it. A send-to-session
   into a busy target keeps the source listed as sending until the target's turn ends,
   then delivers, unless the target was paused, retired or moved meanwhile. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
   advertises no steering over ACP) always use it. OMP instead steers a prompt follow-up into its running prompt turn
