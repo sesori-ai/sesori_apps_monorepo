@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:clock/clock.dart";
 import "package:drift/drift.dart" show Value;
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
@@ -2207,6 +2208,8 @@ void main() {
     });
 
     test("the native walk sends at most one progress event per 250 ms", () async {
+      final startedAt = DateTime.utc(2026);
+      var now = startedAt;
       final projectPath = "${directory.path}/walk";
       final roots = [
         for (var index = 0; index < 200; index++) _pluginSession(id: "root-$index", directory: projectPath),
@@ -2218,30 +2221,24 @@ void main() {
           for (final root in roots)
             root.id: [_pluginSession(id: "${root.id}-child", parentId: root.id, directory: projectPath)],
         },
-        getChildSessionsDelay: const Duration(milliseconds: 2),
+        onGetChildSessions: () => now = now.add(const Duration(milliseconds: 10)),
       );
-      final stopwatch = Stopwatch()..start();
       final enumeratedAt = <Duration>[];
 
-      await for (final status in _repository(database: database, plugin: plugin).importCatalog(
-        keepsStoredModel: _keepsNoStoredModel,
-        pluginId: plugin.id,
-        control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
-      )) {
-        if (status is CatalogImportEnumerating) enumeratedAt.add(stopwatch.elapsed);
-      }
+      await withClock(Clock(() => now), () async {
+        await for (final status in _repository(database: database, plugin: plugin).importCatalog(
+          keepsStoredModel: _keepsNoStoredModel,
+          pluginId: plugin.id,
+          control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
+        )) {
+          if (status is CatalogImportEnumerating) enumeratedAt.add(now.difference(startedAt));
+        }
+      });
 
-      // The start, the project list and the closing count are not throttled;
-      // every event between them is at least 250 ms after the one before,
-      // less a little delivery jitter.
+      // The start, the project list and the closing count are not throttled.
+      // Finding the 200 children takes 2 s of this clock.
       final walk = enumeratedAt.sublist(2, enumeratedAt.length - 1);
-      final walkStartedAt = enumeratedAt[1];
-      expect(walk.length, lessThanOrEqualTo(stopwatch.elapsed.inMilliseconds ~/ 250 + 1));
-      for (final (index, at) in walk.indexed) {
-        final previous = index == 0 ? walkStartedAt : walk[index - 1];
-        expect(at - previous, greaterThanOrEqualTo(const Duration(milliseconds: 240)));
-      }
-      expect(walk, isNotEmpty, reason: "a walk longer than 250 ms still reports progress");
+      expect(walk, [for (var event = 1; event <= 8; event++) Duration(milliseconds: 250 * event)]);
     });
 
     group("a live catalog snapshot", () {
@@ -3236,7 +3233,7 @@ class _NativeImportPlugin({
   required final Map<String, List<PluginSession>> childrenByParent,
   final Completer<void>? getProjectsGate,
   final Future<void> Function(String projectId)? onGetSessions,
-  final Duration? getChildSessionsDelay,
+  final void Function()? onGetChildSessions,
   final Future<PluginCatalogSnapshotResult> Function()? onReadCatalogSnapshot,
 }) implements NativeProjectsPluginApi {
   final Completer<void> getProjectsStarted = Completer<void>();
@@ -3274,7 +3271,7 @@ class _NativeImportPlugin({
   @override
   Future<List<PluginSession>> getChildSessions(String sessionId) async {
     getChildSessionsCalls++;
-    if (getChildSessionsDelay case final delay?) await Future<void>.delayed(delay);
+    onGetChildSessions?.call();
     return childrenByParent[sessionId] ?? const [];
   }
 

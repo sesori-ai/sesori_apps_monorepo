@@ -3,6 +3,7 @@ import "dart:collection";
 import "dart:io" show Directory, FileSystemException, Platform;
 import "dart:math";
 
+import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show normalizeProjectDirectory, resolveUserHomeDirectory;
@@ -280,7 +281,7 @@ class CatalogImportRepository({
             // The walk calls the backend once per parent, so unthrottled it
             // would send about one progress event per session. The project
             // count is fixed by now; only the session count can change.
-            final sinceProgress = Stopwatch()..start();
+            final sinceProgress = clock.stopwatch()..start();
             var progressedSessions = observedSessions.length;
             bool progressDue() {
               if (observedSessions.length == progressedSessions || sinceProgress.elapsed < _walkProgressInterval) {
