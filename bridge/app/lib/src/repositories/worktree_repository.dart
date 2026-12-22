@@ -20,6 +20,24 @@ class WorktreeRepository({
   required final GitCliApi _gitApi,
   required final PluginRuntime _runtime,
 }) {
+  /// The last operation holding each worktree path.
+  final Map<String, Future<void>> _heldPaths = {};
+
+  /// Runs [body] while no other caller of this holds [worktreePath], so a
+  /// worktree is never removed while a session is being started in it.
+  Future<T> holdPath<T>({required String worktreePath, required Future<T> Function() body}) async {
+    final previous = _heldPaths[worktreePath];
+    final released = Completer<void>();
+    _heldPaths[worktreePath] = released.future;
+    try {
+      await previous;
+      return await body();
+    } finally {
+      released.complete();
+      if (identical(_heldPaths[worktreePath], released.future)) unawaited(_heldPaths.remove(worktreePath));
+    }
+  }
+
   Future<bool> isGitInitialized({required String projectPath}) {
     return _gitApi.isGitInitialized(projectPath: projectPath);
   }
@@ -273,6 +291,11 @@ class WorktreeRepository({
 
     return removed;
   }
+
+  /// Deletes what a stopped turn wrote back to [worktreePath] after git removed
+  /// the worktree there.
+  Future<void> deleteLeftoverFolder({required String worktreePath}) =>
+      _filesystemApi.deleteDirectoryRecursivelyAsync(path: worktreePath);
 
   /// Removes the agent worktree at [worktreePath] without force, so git
   /// refuses a dirty one. A worktree whose folder is gone loses only its own

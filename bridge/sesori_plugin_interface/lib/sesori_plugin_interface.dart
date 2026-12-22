@@ -4,6 +4,7 @@ export "src/bridge_plugin.dart";
 export "src/bridge_sse_event.dart";
 export "src/buffered_stream.dart";
 export "src/console.dart";
+export "src/deleted_session_work_plugin_api.dart";
 export "src/form_interaction_plugin_api.dart";
 export "src/host/bridge_host_info.dart";
 export "src/host/host_json_store.dart";

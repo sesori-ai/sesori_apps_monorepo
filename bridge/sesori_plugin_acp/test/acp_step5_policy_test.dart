@@ -727,8 +727,11 @@ void main() {
         final deleting = plugin.deleteSession(session.id);
         await waitForFrameCount(AcpMethods.sessionCancel, 1);
         respond(prompt, {"stopReason": "cancelled"});
-        respond(await waitForFrameCount(AcpMethods.sessionClose, 1), const {});
+        final close = await waitForFrameCount(AcpMethods.sessionClose, 1);
         await deleting;
+        final workEnded = plugin.deletedSessionWorkEnded(sessionId: session.id);
+        respond(close, const {});
+        await workEnded.timeout(const Duration(seconds: 1));
 
         await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(plugin.client, isNotNull);
@@ -767,6 +770,8 @@ void main() {
           addTearDown(() => Log.level = previousLevel);
 
           await IOOverrides.runZoned(() => plugin.deleteSession(stuck.id), stderr: () => logs);
+          var workEnded = false;
+          unawaited(plugin.deletedSessionWorkEnded(sessionId: stuck.id).then((_) => workEnded = true));
           await Future<void>.delayed(const Duration(milliseconds: 100));
           expect(plugin.currentWorkState, PluginWorkState.idle);
           expect(plugin.client, same(client));
@@ -793,6 +798,9 @@ void main() {
           expect(answerTo(id: 92), cancelled);
           expect(events, isEmpty);
 
+          // The leftover turn may still write files until its process ends.
+          expect(workEnded, isFalse);
+
           // The other session goes on in the same process.
           await send(other.id, "is it up?");
           respond(await waitForFrameCount(AcpMethods.sessionPrompt, 3), {"stopReason": "end_turn"});
@@ -803,6 +811,7 @@ void main() {
           await process.exitCode.timeout(const Duration(seconds: 1));
           await pump();
           expect(logs.text, contains("agent process ended after the deletion"));
+          expect(workEnded, isTrue);
         });
       }
 

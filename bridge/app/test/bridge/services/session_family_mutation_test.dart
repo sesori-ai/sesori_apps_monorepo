@@ -302,6 +302,7 @@ class _Fixture() {
       promptUploadRepository: _NoPromptUploadRepository(),
       transcriptRepository: _NoPromptUploadRepository(),
       pageImageRepository: _NoPromptUploadRepository(),
+      workEndDeadline: const Duration(seconds: 45),
       commandOutputRepository: _NoPromptUploadRepository(),
     );
   }
@@ -434,7 +435,13 @@ class _FamilyRepository() implements SessionRepository {
         if (record.rootId == sessionId || record.id == sessionId) record.id,
     ];
     _sessions.removeWhere((_, record) => record.rootId == sessionId || record.id == sessionId);
-    return (session: snapshot.session, sessionIds: removed, projectId: snapshot.session.projectID, worktreePath: null);
+    return (
+      session: snapshot.session,
+      sessionIds: removed,
+      projectId: snapshot.session.projectID,
+      worktreePath: null,
+      workEnded: Future<void>.value(),
+    );
   }
 
   @override
@@ -460,11 +467,11 @@ class _FamilyRepository() implements SessionRepository {
   ];
 
   @override
-  Future<bool> hasOtherActiveSessionsSharing({
+  Future<Set<String>> getOtherActiveSessionIdsSharing({
     required String sessionId,
     required String projectId,
     required String worktreePath,
-  }) async => false;
+  }) async => const {};
 
   @override
   Future<void> archiveStoredSession({required String sessionId, required int archivedAt}) async {
@@ -551,6 +558,9 @@ class _SessionRecord({
 }
 
 class _FamilyWorktreeService() implements WorktreeService {
+  @override
+  Future<T> holdPath<T>({required String worktreePath, required Future<T> Function() body}) => body();
+
   WorktreeSafetyResult safetyResult = WorktreeSafe();
 
   @override

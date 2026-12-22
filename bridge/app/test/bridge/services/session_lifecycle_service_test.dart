@@ -809,13 +809,13 @@ class _FakeSessionRepository() implements SessionRepository {
   }) async => recordedBranches.add((worktreePath: worktreePath, branchName: branchName));
 
   @override
-  Future<bool> hasOtherActiveSessionsSharing({
+  Future<Set<String>> getOtherActiveSessionIdsSharing({
     required String sessionId,
     required String projectId,
     required String worktreePath,
   }) async {
     hasSharingCallCount++;
-    return hasSharingResult;
+    return hasSharingResult ? const {"sharer"} : const {};
   }
 
   @override

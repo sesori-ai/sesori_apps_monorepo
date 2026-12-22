@@ -267,10 +267,13 @@ class WorktreeService({required final WorktreeRepository _worktreeRepository}) {
         await _worktreeRepository.keptWorktreeHead(projectPath: projectPath, worktreePath: worktreePath) != null) {
       return const _WorktreeCandidateTaken();
     }
-    final created = await _worktreeRepository.createWorktree(
-      projectPath: projectPath,
+    final created = await holdPath(
       worktreePath: worktreePath,
-      startPoint: startPoint,
+      body: () => _worktreeRepository.createWorktree(
+        projectPath: projectPath,
+        worktreePath: worktreePath,
+        startPoint: startPoint,
+      ),
     );
     if (!created) return const _WorktreeCandidateFailed();
     return _WorktreeCandidateCreated(
@@ -368,6 +371,24 @@ class WorktreeService({required final WorktreeRepository _worktreeRepository}) {
       projectPath: await _worktreeRepository.resolveProjectPath(projectId: projectId),
       worktreePath: worktreePath,
     );
+  }
+
+  /// See [WorktreeRepository.holdPath].
+  Future<T> holdPath<T>({required String worktreePath, required Future<T> Function() body}) =>
+      _worktreeRepository.holdPath(worktreePath: worktreePath, body: body);
+
+  /// Deletes the folder at [worktreePath] that a turn wrote back after git
+  /// removed the worktree. Returns whether it is gone: a folder that is a
+  /// worktree again, or not one the bridge owns, stays.
+  Future<bool> removeLeftoverFolder({required String projectId, required String worktreePath}) async {
+    if (!_worktreeRepository.worktreePathExists(worktreePath: worktreePath)) return true;
+    final projectPath = await _worktreeRepository.resolveProjectPath(projectId: projectId);
+    if (!_worktreeRepository.isValidWorktreePath(projectPath: projectPath, worktreePath: worktreePath) ||
+        await _worktreeRepository.worktreeExists(projectPath: projectPath, worktreePath: worktreePath)) {
+      return false;
+    }
+    await _worktreeRepository.deleteLeftoverFolder(worktreePath: worktreePath);
+    return true;
   }
 
   Future<bool> removeWorktree({

@@ -1,5 +1,7 @@
+import "dart:async";
 import "dart:io";
 
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
@@ -892,6 +894,95 @@ void main() {
       );
 
       expect(result, isFalse);
+    });
+  });
+
+  group("WorktreeService with real git", () {
+    late String project;
+    late String worktree;
+    late WorktreeService service;
+
+    void git(List<String> arguments, {required String directory}) {
+      final result = Process.runSync(
+        "git",
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...arguments],
+        workingDirectory: directory,
+      );
+      if (result.exitCode != 0) throw StateError("git ${arguments.join(" ")}: ${result.stderr}");
+    }
+
+    setUp(() async {
+      final root = Directory.systemTemp.createTempSync("worktree_service_");
+      project = p.join(root.path, "project");
+      worktree = p.join(root.path, "worktrees", "project", "one");
+      Directory(project).createSync();
+      git(["init", "-q", "-b", "main"], directory: project);
+      git(["commit", "-q", "--allow-empty", "-m", "first"], directory: project);
+      git(["worktree", "add", "-q", "--detach", worktree], directory: project);
+      final db = createTestDatabase();
+      await db.projectsDao.insertProjectsIfMissing(projectIds: [project]);
+      addTearDown(() async {
+        await db.close();
+        root.deleteSync(recursive: true);
+      });
+      service = WorktreeService(
+        worktreeRepository: singlePluginWorktreeRepository(
+          worktreesDirectory: p.join(root.path, "worktrees"),
+          projectsDao: db.projectsDao,
+          gitApi: GitCliApi(
+            streamingProcessRunner: const StreamingProcessRunner(),
+            processRunner: ProcessRunner(),
+            gitPathExists: ({required String gitPath}) =>
+                FileSystemEntity.typeSync(gitPath) != FileSystemEntityType.notFound,
+          ),
+          plugin: _FakeBridgePluginApi(),
+        ),
+      );
+    });
+
+    test("a second check sees commits made since the first", () async {
+      Future<WorktreeSafetyResult> check() => service.checkWorktreeSafety(worktreePath: worktree, baseCommit: null);
+      expect(await check(), isA<WorktreeSafe>());
+
+      git(["commit", "-q", "--allow-empty", "-m", "late"], directory: worktree);
+
+      expect(
+        await check(),
+        isA<WorktreeUnsafe>().having((result) => result.issues, "issues", [isA<CommitsOnNoBranch>()]),
+      );
+    });
+
+    test("removeLeftoverFolder deletes written-back files but not a worktree", () async {
+      expect(await service.removeLeftoverFolder(projectId: project, worktreePath: worktree), isFalse);
+      expect(Directory(worktree).existsSync(), isTrue);
+
+      git(["worktree", "remove", worktree], directory: project);
+      Directory(worktree).createSync(recursive: true);
+      File(p.join(worktree, "late.txt")).writeAsStringSync("late");
+
+      expect(await service.removeLeftoverFolder(projectId: project, worktreePath: worktree), isTrue);
+      expect(Directory(worktree).existsSync(), isFalse);
+    });
+
+    test("holdPath runs one caller at a time per path, also after a failure", () async {
+      final order = <String>[];
+      final gate = Completer<void>();
+      final first = service.holdPath(
+        worktreePath: worktree,
+        body: () async {
+          await gate.future;
+          order.add("first");
+          throw StateError("failed");
+        },
+      );
+      final second = service.holdPath(worktreePath: worktree, body: () async => order.add("second"));
+      await service.holdPath(worktreePath: "$worktree-other", body: () async => order.add("other"));
+
+      gate.complete();
+      await expectLater(first, throwsStateError);
+      await second;
+
+      expect(order, ["other", "first", "second"]);
     });
   });
 }

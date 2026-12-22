@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
@@ -7,6 +8,7 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/scratch_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -131,6 +133,7 @@ void main() {
           transcriptRepository: transcriptRepository,
           pageImageRepository: pageImageRepository,
           commandOutputRepository: commandOutputRepository,
+          workEndDeadline: const Duration(milliseconds: 50),
         ),
       );
     });
@@ -178,6 +181,22 @@ void main() {
         expect(await db.sessionDao.getSession(sessionId: "s1"), isNull);
         expect(folder.existsSync(), isFalse);
         expect(Directory(scratchRoot).existsSync(), isTrue);
+      });
+
+      test("goes only after a running turn ended", () async {
+        final workEnded = Completer<void>();
+        plugin
+          ..runningSessionId = "s1"
+          ..workEnded = workEnded.future;
+
+        await delete(deleteSessionFolder: true);
+        expect(await db.sessionDao.getSession(sessionId: "s1"), isNull);
+        expect(folder.existsSync(), isTrue);
+
+        workEnded.complete();
+        await pumpEventQueue();
+        await Future.wait(scratchRepository.deletions);
+        expect(folder.existsSync(), isFalse);
       });
 
       test("is kept when the request does not ask for it", () async {
@@ -426,6 +445,138 @@ void main() {
       expect(plugin.lastDeleteSessionId, isNull);
       expect(await db.sessionDao.getSession(sessionId: "s2-failed"), isNotNull);
       expect(operationLog, equals(["checkSafety", "removeWorktree"]));
+
+      // The session takes work again, and a second delete goes through.
+      expect(
+        await sessionOperationDispatcher.dispatch(
+          sessionId: "s2-failed",
+          operation: SessionOperation.sendPrompt,
+          body: () async => "sent",
+        ),
+        "sent",
+      );
+      worktreeService.removeResult = true;
+      await handler.handle(
+        request: makeRequest("DELETE", "/session/delete"),
+        body: const DeleteSessionRequest(
+          sessionId: "s2-failed",
+          deleteWorktree: true,
+          deleteBranch: false,
+          force: false,
+        ),
+      );
+      expect(await db.sessionDao.getSession(sessionId: "s2-failed"), isNull);
+    });
+
+    group("with a running turn", () {
+      late Directory worktree;
+      late Completer<void> workEnded;
+
+      setUp(() async {
+        worktree = Directory.systemTemp.createTempSync("delete_running_");
+        workEnded = Completer();
+        plugin
+          ..runningSessionId = "s1"
+          ..workEnded = workEnded.future;
+        await _insertSession(db: db, sessionId: "s1", projectId: "/repo", worktreePath: worktree.path);
+      });
+
+      tearDown(() {
+        if (worktree.existsSync()) worktree.deleteSync(recursive: true);
+      });
+
+      Future<void> delete({required bool force}) async {
+        await handler.handle(
+          request: makeRequest("DELETE", "/session/delete"),
+          body: DeleteSessionRequest(sessionId: "s1", deleteWorktree: true, deleteBranch: false, force: force),
+        );
+        expect(await db.sessionDao.getSession(sessionId: "s1"), isNull);
+      }
+
+      Future<void> passDeadline() => Future<void>.delayed(const Duration(milliseconds: 100));
+
+      test("the worktree goes only after the turn ended, and the delete does not wait for it", () async {
+        await delete(force: false);
+        expect(operationLog, ["checkSafety", "pluginDelete", "releaseHead"]);
+
+        workEnded.complete();
+        await pumpEventQueue();
+
+        expect(operationLog, ["checkSafety", "pluginDelete", "releaseHead", "checkSafety", "removeWorktree"]);
+        expect(worktreeService.lastRemoveWorktreePath, worktree.path);
+        expect(worktreeService.lastRemoveForce, isFalse);
+      });
+
+      test("a refused cleanup leaves the session and its turn alone", () async {
+        worktreeService.safetyResult = WorktreeUnsafe(issues: [UnstagedChanges()]);
+
+        await expectLater(
+          delete(force: false),
+          throwsA(isA<RelayResponse>().having((response) => response.status, "status", 409)),
+        );
+
+        expect(operationLog, ["checkSafety"]);
+        expect(await db.sessionDao.getSession(sessionId: "s1"), isNotNull);
+      });
+
+      for (final force in [false, true]) {
+        test("a stuck turn does not keep the worktree; force=$force", () async {
+          await delete(force: force);
+          await passDeadline();
+          expect(worktreeService.removeCallCount, 1);
+          expect(worktreeService.leftoverRemovals, isEmpty);
+
+          // The fake leaves the folder in place, like a turn that wrote files
+          // back after the removal.
+          workEnded.complete();
+          await pumpEventQueue();
+
+          // The user was never warned about those files, so only a forced
+          // delete drops them.
+          expect(worktreeService.leftoverRemovals, force ? [worktree.path] : isEmpty);
+        });
+      }
+
+      for (final (name, issue) in [
+        ("unstagedChanges", UnstagedChanges()),
+        ("commitsOnNoBranch", CommitsOnNoBranch()),
+      ]) {
+        test("$name made while the turn ended keeps the worktree", () async {
+          final logs = captureLogOutput();
+          await delete(force: false);
+          worktreeService.safetyResult = WorktreeUnsafe(issues: [issue]);
+
+          workEnded.complete();
+          await pumpEventQueue();
+
+          expect(worktreeService.removeCallCount, 0);
+          expect(logs.text, allOf(contains(worktree.path), contains(name)));
+        });
+      }
+
+      test("a session that took the worktree meanwhile keeps it, even with force", () async {
+        final logs = captureLogOutput();
+        await delete(force: true);
+        await _insertSession(db: db, sessionId: "s2", projectId: "/repo", worktreePath: worktree.path);
+
+        workEnded.complete();
+        await pumpEventQueue();
+
+        expect(worktreeService.removeCallCount, 0);
+        expect(logs.text, allOf(contains(worktree.path), contains("another session uses it now")));
+      });
+
+      test("a failed removal is logged with the path and does not fail the delete", () async {
+        final logs = captureLogOutput();
+        worktreeService.removeResult = false;
+        await delete(force: false);
+
+        workEnded.complete();
+        await pumpEventQueue();
+
+        expect(worktreeService.removeCallCount, 1);
+        expect(logs.text, allOf(contains(worktree.path), contains("session cleanup failed")));
+      });
     });
 
     test("legacy deleteBranch=true is rejected before deletion", () async {
@@ -793,7 +944,25 @@ class _RecordingPromptUploadRepository({required final PromptUploadRepository _d
   Future<void> moveBack({required Map<String, String> moved}) => _delegate.moveBack(moved: moved);
 }
 
-class _TrackingFakeBridgePlugin({required final List<String> operationLog}) extends FakeBridgePlugin {
+class _TrackingFakeBridgePlugin({required final List<String> operationLog})
+    extends FakeBridgePlugin
+    implements DeletedSessionWorkPluginApi {
+  /// The session whose turn runs until it is deleted.
+  String? runningSessionId;
+  Future<void> workEnded = Future.value();
+
+  @override
+  List<PluginProjectActivitySummary> getActiveSessionsSummary() => [
+    if (runningSessionId case final id?)
+      PluginProjectActivitySummary(
+        id: "/repo",
+        activeSessions: [PluginActiveSession(id: id, mainAgentRunning: true)],
+      ),
+  ];
+
+  @override
+  Future<void> deletedSessionWorkEnded({required String sessionId}) => workEnded;
+
   @override
   Future<void> deleteSession(String sessionId) async {
     operationLog.add("pluginDelete");

@@ -942,6 +942,9 @@ class Orchestrator({
       transcriptRepository: transcriptRepository,
       pageImageRepository: pageImageRepository,
       commandOutputRepository: commandOutputRepository,
+      // Above what an ACP harness gets to cancel a turn, close the session and
+      // end its process.
+      workEndDeadline: const Duration(seconds: 45),
     );
     final sessionCreationService = SessionCreationService(
       sessionMetadataRepository: SessionMetadataRepository(

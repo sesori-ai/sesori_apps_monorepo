@@ -246,12 +246,12 @@ class SessionMutationDispatcher({
   }
 
   /// Runs [cleanup] and the delete under the family lock, then hands the
-  /// deleted subtree to [onDeleted] while that lock is still held, so
-  /// store-spanning cleanup sees exactly what was removed.
+  /// deleted subtree and [cleanup]'s result to [onDeleted] while that lock is
+  /// still held, so store-spanning cleanup sees exactly what was removed.
   Future<CleanupResult> deleteSession({
     required String sessionId,
     required Future<CleanupResult> Function() cleanup,
-    required Future<void> Function(DeletedSessionSubtree deleted) onDeleted,
+    required Future<void> Function({required DeletedSessionSubtree deleted, required CleanupSuccess cleanup}) onDeleted,
   }) {
     if (_disposed) throw StateError("SessionMutationDispatcher is disposed");
     return _sessionOperationDispatcher.dispatch(
@@ -269,14 +269,19 @@ class SessionMutationDispatcher({
               newlySuppressedSessionIds.add(subtreeSessionId);
             }
           }
-          final cleanupResult = await cleanup();
-          if (cleanupResult is CleanupRejected) return cleanupResult;
+          final CleanupSuccess cleanupSuccess;
+          switch (await cleanup()) {
+            case final CleanupRejected rejected:
+              return rejected;
+            case final CleanupSuccess success:
+              cleanupSuccess = success;
+          }
           final deleted = await _sessionRepository.deleteSession(sessionId: sessionId);
           _sessionIdsSuppressedFromEvents.addAll(deleted.sessionIds);
           deletionCommitted = true;
-          await onDeleted(deleted);
+          await onDeleted(deleted: deleted, cleanup: cleanupSuccess);
           _mutationsController.add(LocalSessionMutation.deleted(session: deleted.session));
-          return cleanupResult;
+          return cleanupSuccess;
         } finally {
           if (!deletionCommitted) {
             _sessionIdsSuppressedFromEvents.removeAll(newlySuppressedSessionIds);

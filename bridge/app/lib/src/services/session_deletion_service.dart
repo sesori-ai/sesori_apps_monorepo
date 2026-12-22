@@ -20,7 +20,18 @@ class SessionDeletionService({
   required final PromptUploadRepository _transcriptRepository,
   required final PromptUploadRepository _pageImageRepository,
   required final PromptUploadRepository _commandOutputRepository,
+
+  /// How long file removal waits for a deleted session's stopped work to end
+  /// before it goes ahead anyway.
+  required final Duration _workEndDeadline,
 }) {
+  /// Deletes the session. Without work in it, its worktree goes first, so a
+  /// failed removal fails the delete and leaves the session usable. A session
+  /// with work is stopped and deleted first and its files go afterwards in the
+  /// background, because that work could write them back.
+  ///
+  /// The session's lock is held from the check for work to the deletion, so no
+  /// prompt can start a turn in between.
   Future<CleanupResult> deleteSession({
     required String sessionId,
     required bool deleteWorktree,
@@ -32,18 +43,20 @@ class SessionDeletionService({
     // SessionRepository, which owns no history dependency.
     return await _sessionMutationDispatcher.deleteSession(
       sessionId: sessionId,
-      cleanup: () {
+      cleanup: () async {
         // Again under the session's lock: Sesori may have taken the session
         // over while this delete waited for it.
         _sessionLifecycleService.requireNotSesoriSession(sessionId: sessionId);
-        return _sessionLifecycleService.cleanupAlreadyReserved(
+        final afterWork =
+            (deleteWorktree || deleteSessionFolder) && await _sessionLifecycleService.hasWork(sessionId: sessionId);
+        return await _sessionLifecycleService.cleanupAlreadyReserved(
           sessionId: sessionId,
-          purpose: SessionCleanupPurpose.deletion,
+          purpose: afterWork ? SessionCleanupPurpose.deletionAfterWork : SessionCleanupPurpose.deletion,
           deleteWorktree: deleteWorktree,
           force: force,
         );
       },
-      onDeleted: (deleted) async {
+      onDeleted: ({required deleted, required cleanup}) async {
         await _sessionLifecycleService.releaseDeletedWorktreeHead(
           sessionId: deleted.session.id,
           projectId: deleted.projectId,
@@ -66,8 +79,17 @@ class SessionDeletionService({
         unawaited(
           _deleteSessionCopies(repository: _commandOutputRepository, files: "command output", sessionIds: sessionIds),
         );
-        if (deleteSessionFolder) {
-          unawaited(_deleteSessionFolder(deleted: deleted));
+        switch (cleanup) {
+          case CleanupDone():
+            if (deleteSessionFolder) unawaited(_deleteSessionFolder(deleted: deleted));
+          case CleanupAfterWork(:final worktree):
+            unawaited(
+              _removeFilesOnceWorkEnded(
+                deleted: deleted,
+                worktree: worktree,
+                deleteSessionFolder: deleteSessionFolder,
+              ),
+            );
         }
       },
     );
@@ -101,6 +123,44 @@ class SessionDeletionService({
       await repository.deleteSessions(sessionIds: sessionIds);
     } on Object catch (error, stackTrace) {
       Log.w("Failed to delete the $files of deleted sessions ${sessionIds.join(", ")}", error, stackTrace);
+    }
+  }
+
+  /// Best-effort, as the session is already gone. Work still going at the
+  /// deadline can write files back, so they are removed once more after it
+  /// ended.
+  Future<void> _removeFilesOnceWorkEnded({
+    required DeletedSessionSubtree deleted,
+    required WorktreeRemoval? worktree,
+    required bool deleteSessionFolder,
+  }) async {
+    if (worktree == null && !deleteSessionFolder) return;
+    final ended = await deleted.workEnded.then((_) => true).timeout(_workEndDeadline, onTimeout: () => false);
+    if (worktree != null) {
+      await _removeWorktree(removal: worktree, remove: _sessionLifecycleService.removeDeletedWorktree);
+    }
+    if (deleteSessionFolder) await _deleteSessionFolder(deleted: deleted);
+    if (ended) return;
+    Log.w("Deleted session ${deleted.session.id} may still be working; its files are checked again once it ended");
+    await deleted.workEnded;
+    if (worktree != null) {
+      await _removeWorktree(removal: worktree, remove: _sessionLifecycleService.removeDeletedWorktreeLeftover);
+    }
+    if (deleteSessionFolder) await _deleteSessionFolder(deleted: deleted);
+  }
+
+  Future<void> _removeWorktree({
+    required WorktreeRemoval removal,
+    required Future<void> Function({required WorktreeRemoval removal}) remove,
+  }) async {
+    try {
+      await remove(removal: removal);
+    } on Object catch (error, stackTrace) {
+      Log.w(
+        "Failed to remove the worktree ${removal.worktreePath} of deleted session ${removal.session.id}",
+        error,
+        stackTrace,
+      );
     }
   }
 
