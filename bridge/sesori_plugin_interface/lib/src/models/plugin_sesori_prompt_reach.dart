@@ -14,4 +14,9 @@ enum PluginSesoriPromptReach() {
   /// after a turn ends without an error, so a harness that stays broken is
   /// not retried in a loop.
   failed,
+
+  /// The harness failed or stopped while it was being given the prompt, so
+  /// nobody knows whether it has it. Only for a prompt whose
+  /// `PluginPromptHold` the plugin took.
+  uncertain,
 }

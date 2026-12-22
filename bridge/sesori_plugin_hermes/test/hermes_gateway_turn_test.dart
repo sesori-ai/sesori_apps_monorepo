@@ -312,6 +312,24 @@ void main() {
       expectNoSecretsLogged();
     });
 
+    test("reports the message behind it as never sent when the plugin closes, run after run", () async {
+      await restart();
+      for (var run = 0; run < 2; run++) {
+        final hold = RecordingPromptHold();
+        plugin.takePromptHold(promptId: "prompt-1", hold: hold);
+        await send("next");
+        final reach = plugin.sesoriPromptReachesAgent(sessionId: "mine", promptId: "prompt-1");
+        await followed();
+        await endRun();
+        expect(await reach, PluginSesoriPromptReach.failed);
+        // So the bridge knows Hermes has none of it, and sends it in the next run.
+        expect(hold.handOvers, 0);
+        expect(prompts(), isEmpty);
+        startRun();
+        await connect();
+      }
+    });
+
     test("that is gone leaves its session idle", () async {
       await connect();
       await create("mine");

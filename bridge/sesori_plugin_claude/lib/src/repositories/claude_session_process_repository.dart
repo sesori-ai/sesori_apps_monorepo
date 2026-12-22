@@ -76,6 +76,7 @@ final class _PendingTurn({
   required final DateTime dispatchedAt,
   required final String? promptId,
   required final List<Map<String, Object?>>? replayContent,
+  required final bool isKeptByBridge,
   required bool started,
 }) {
   final Completer<ClaudeTurnOutcome> outcome = Completer<ClaudeTurnOutcome>();
@@ -89,6 +90,11 @@ final class _PendingTurn({
   void settleReach({required PluginSesoriPromptReach reach}) {
     if (!reachesAgent.isCompleted) reachesAgent.complete(reach);
   }
+
+  /// Settles a frame the CLI never said it read, nor that it dropped. The
+  /// bridge sends one it keeps again only when it knows the CLI has none of it.
+  void settleUnanswered({required PluginSesoriPromptReach reach}) =>
+      settleReach(reach: isKeptByBridge ? PluginSesoriPromptReach.uncertain : reach);
 
   /// Settles the turn. While an interrupt is out, whether it cancelled this
   /// frame is left to its answer, which can arrive after the turn's end.
@@ -551,6 +557,7 @@ final class ClaudeSessionProcessRepository({
     required String? promptId,
     required bool echoAtOnce,
     required bool isSynthetic,
+    required bool isKeptByBridge,
   }) {
     final process = _resident[sessionId];
     if (process == null) throw StateError("Claude session is not resident: $sessionId");
@@ -568,6 +575,7 @@ final class ClaudeSessionProcessRepository({
       dispatchedAt: DateTime.now(),
       promptId: promptId,
       replayContent: promptId == null ? null : content,
+      isKeptByBridge: isKeptByBridge,
       started: !turnWasActive && process.pendingTurns.every((pending) => pending.settled),
     );
     process.pendingTurns.addLast(pending);
@@ -714,11 +722,15 @@ final class ClaudeSessionProcessRepository({
       // A frame the CLI still holds (`still_queued`) is read after the
       // interrupted turn.
       for (final pending in waiting) {
-        pending.settleReach(
-          reach: cancelled != null && !cancelled.contains(pending.messageId)
-              ? PluginSesoriPromptReach.read
-              : PluginSesoriPromptReach.dropped,
-        );
+        if (cancelled == null) {
+          pending.settleUnanswered(reach: PluginSesoriPromptReach.dropped);
+        } else {
+          pending.settleReach(
+            reach: cancelled.contains(pending.messageId)
+                ? PluginSesoriPromptReach.dropped
+                : PluginSesoriPromptReach.read,
+          );
+        }
       }
     }
     if (!awaitTurnEnd) return;
@@ -1123,7 +1135,7 @@ final class ClaudeSessionProcessRepository({
     for (final pending in process.pendingTurns) {
       // The process ended before the CLI read the frame. While an interrupt
       // is out, its answer settles that instead.
-      if (!process.interrupted) pending.settleReach(reach: PluginSesoriPromptReach.failed);
+      if (!process.interrupted) pending.settleUnanswered(reach: PluginSesoriPromptReach.failed);
       pending.settle(outcome: outcome, interrupting: process.interrupted);
     }
     process.pendingTurns.clear();

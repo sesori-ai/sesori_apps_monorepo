@@ -4,6 +4,7 @@ import "dart:io";
 import "package:acp_plugin/acp_plugin.dart";
 import "package:acp_plugin/acp_testing.dart";
 import "package:omp_plugin/omp_plugin.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -962,6 +963,62 @@ void main() {
       expect(await plugin.getQueuedPrompts(sessionId: session.id), isEmpty);
       expect(frames(AcpMethods.sessionPrompt), hasLength(1));
       expect(events.whereType<BridgeSseSessionIdle>().single.sessionID, session.id);
+    });
+
+    group("a follow-up the bridge keeps until OMP has it", () {
+      late RecordingPromptHold hold;
+      late String sessionId;
+      late Map<String, dynamic> firstPrompt;
+      late Map<String, dynamic> steering;
+      late Future<PluginSesoriPromptReach>? reach;
+
+      Future<void> steer() async {
+        await connect(meta: steeringMeta);
+        sessionId = (await create("session")).id;
+        await sendFollowUp(sessionId, "prompt-1", "keep searching");
+        firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
+        hold = RecordingPromptHold();
+        plugin.takePromptHold(promptId: "prompt-2", hold: hold);
+        await sendFollowUp(sessionId, "prompt-2", "also");
+        reach = plugin.sesoriPromptReachesAgent(sessionId: sessionId, promptId: "prompt-2");
+        steering = await waitForFrame(steeringMethod);
+        expect(hold.handOvers, 1);
+      }
+
+      test("is taken back when OMP does not admit it, and handed over again as the next turn", () async {
+        await steer();
+        respond(steering, {"outcome": "promptRequired", "queue": "steering"});
+        await settle();
+        expect(hold.takeBacks, 1);
+        respond(firstPrompt, {"stopReason": "end_turn"});
+        await waitForFrame(AcpMethods.sessionPrompt, count: 2);
+        expect(hold.handOvers, 2);
+        expect(await reach, PluginSesoriPromptReach.read);
+      });
+
+      test("is uncertain and not sent again when OMP exits without an answer", () async {
+        await steer();
+        fake.exit(1);
+        expect(await reach, PluginSesoriPromptReach.uncertain);
+        await settle();
+        expect(await plugin.getQueuedPrompts(sessionId: sessionId), isEmpty);
+        expect(frames(AcpMethods.sessionPrompt), hasLength(1));
+        expect(hold.takeBacks, 0);
+      });
+
+      test("is uncertain when a stop lands before OMP says it took it", () async {
+        await steer();
+        await plugin.abortSession(
+          sessionId: sessionId,
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        respond(steering, {"outcome": "injected", "queue": "steering"});
+        respond(firstPrompt, {"stopReason": "cancelled"});
+        expect(await reach, PluginSesoriPromptReach.uncertain);
+        expect(frames(AcpMethods.sessionPrompt), hasLength(1));
+      });
     });
 
     group("a Sesori notice", () {

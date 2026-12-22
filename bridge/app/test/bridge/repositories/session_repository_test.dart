@@ -447,6 +447,7 @@ void main() {
         lastAgentModel: null,
       );
       await repository.sendCommand(
+        hold: null,
         origin: PluginPromptOrigin.user,
         sessionId: "s1",
         promptId: "sent",
@@ -497,6 +498,7 @@ void main() {
         lastAgentModel: null,
       );
       await repository.sendCommand(
+        hold: null,
         origin: PluginPromptOrigin.user,
         sessionId: "s1",
         promptId: "sent",
@@ -519,6 +521,7 @@ void main() {
         plugin.sendCommandError = error;
         await expectLater(
           repository.sendCommand(
+            hold: null,
             origin: PluginPromptOrigin.user,
             sessionId: "s1",
             promptId: promptId,
@@ -585,6 +588,7 @@ void main() {
         lastAgentModel: null,
       );
       await repository.sendPrompt(
+        hold: null,
         origin: PluginPromptOrigin.user,
         sessionId: "s1",
         promptId: "notice",
@@ -668,6 +672,7 @@ void main() {
       );
       const sent = MessageHandoff.sent(targetSessionId: "target", targetTitle: "Target");
       Future<void> sendPrompt({required String promptId}) => repository.sendPrompt(
+        hold: null,
         origin: PluginPromptOrigin.user,
         sessionId: "s1",
         promptId: promptId,
@@ -1280,6 +1285,7 @@ void main() {
 
       for (final variant in cases) {
         await repository.sendPrompt(
+          hold: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -1294,6 +1300,7 @@ void main() {
         expect(plugin.lastSendPromptSessionId, equals("backend-s1"));
 
         await repository.sendCommand(
+          hold: null,
           origin: PluginPromptOrigin.user,
           commandSource: null,
           fastMode: false,
@@ -1323,6 +1330,7 @@ void main() {
 
       await expectLater(
         repository.sendPrompt(
+          hold: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -1351,6 +1359,7 @@ void main() {
       );
       await expectLater(
         repository.sendPrompt(
+          hold: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -2372,6 +2381,7 @@ void main() {
 
       // The worktree session primes with its worktree path...
       await repository.sendPrompt(
+        hold: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2389,6 +2399,7 @@ void main() {
       expect(plugin.primedDirectories.last, (sessionId: "p1", directory: parent));
 
       await repository.sendCommand(
+        hold: null,
         origin: PluginPromptOrigin.user,
         commandSource: null,
         fastMode: false,
@@ -2408,6 +2419,7 @@ void main() {
       final sendsBefore = plugin.sendPromptCalls;
       await expectLater(
         repository.sendPrompt(
+          hold: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -2703,6 +2715,7 @@ void main() {
 
       final guardedOperations = <Future<void> Function()>[
         () => repository.sendCommand(
+          hold: null,
           origin: PluginPromptOrigin.user,
           commandSource: null,
           fastMode: false,
@@ -2716,6 +2729,7 @@ void main() {
           model: null,
         ),
         () => repository.sendPrompt(
+          hold: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",

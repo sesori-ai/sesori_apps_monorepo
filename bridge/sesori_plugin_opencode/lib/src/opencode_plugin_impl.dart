@@ -620,6 +620,10 @@ class OpenCodePlugin._({
   @override
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
 
+  /// It hands each prompt over within the send itself.
+  @override
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) => false;
+
   /// Every prompt it accepts reaches the agent.
   @override
   Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>

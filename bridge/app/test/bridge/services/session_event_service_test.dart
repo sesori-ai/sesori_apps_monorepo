@@ -136,6 +136,7 @@ void main() {
     test("names a sent command on its user turn and queued prompt, through terminal handoffs too", () async {
       await _insertRoot(database: database, pluginId: plugin.id, sessionId: "s1", backendSessionId: "backend-s1");
       await repository.sendCommand(
+        hold: null,
         origin: PluginPromptOrigin.user,
         sessionId: "s1",
         promptId: "p1",

@@ -4,6 +4,7 @@ import "dart:io";
 
 import "package:claude_plugin/claude_plugin.dart";
 import "package:claude_plugin/src/repositories/mappers/claude_quota_interruption_mapper.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -352,6 +353,71 @@ void main() {
         expect(await reached, PluginSesoriPromptReach.dropped);
       });
     }
+
+    test("a prompt the bridge keeps goes out only once the bridge allows it", () async {
+      final hold = RecordingPromptHold();
+      final gate = hold.handOverGate = Completer<void>();
+      harness.service.takePromptHold(promptId: "prompt-1", hold: hold);
+      await harness.enqueue("first", promptId: "prompt-1");
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-1");
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "control_request");
+      await pumpEventQueue();
+      expect(hold.handOvers, 1);
+      expect(_userFrames(process), isEmpty);
+
+      gate.complete();
+      await waitForFrame(process, "user");
+      process.emit(_result());
+      await harness.waitForIdle();
+      expect(await reached, PluginSesoriPromptReach.read);
+      expect(hold.handOvers, 1);
+    });
+
+    test("a prompt the bridge does not let out is dropped, and the next one goes out", () async {
+      harness.service.takePromptHold(promptId: "prompt-1", hold: RecordingPromptHold()..allows = false);
+      await harness.enqueue("first", promptId: "prompt-1");
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-1");
+      expect(await reached, PluginSesoriPromptReach.dropped);
+      expect(harness.service.queuedPrompts(sessionId: testSessionId), isEmpty);
+
+      unawaited(harness.enqueue("second"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      expect(_userFrames(process), hasLength(1));
+      process.emit(_result());
+      await harness.waitForIdle();
+    });
+
+    test("a prompt the bridge keeps is uncertain when the CLI ends without saying it read it", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      harness.service.takePromptHold(promptId: "prompt-2", hold: RecordingPromptHold());
+      await harness.enqueue("second", promptId: "prompt-2");
+      await _waitForUserFrames(process, 2);
+      final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-2");
+      process.exit(1);
+      await harness.waitForIdle();
+      expect(await reached, PluginSesoriPromptReach.uncertain);
+    });
+
+    test("a command behind the running turn is not handed over while it waits", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      final hold = RecordingPromptHold();
+      harness.service.takePromptHold(promptId: "prompt-2", hold: hold);
+      await harness.enqueue("/compact", promptId: "prompt-2", command: "compact");
+      await pumpEventQueue();
+      expect(hold.handOvers, 0);
+
+      process.emit(_result());
+      await _waitForUserFrames(process, 2);
+      expect(hold.handOvers, 1);
+      process.emit(_result());
+      await harness.waitForIdle();
+    });
 
     test("a user's prompt answers whether it reached the agent too", () async {
       harness.holdInitialize = Completer<void>();

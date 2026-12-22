@@ -21,6 +21,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginCompactionResult,
         PluginOperationException,
         PluginProjectActivitySummary,
+        PluginPromptHold,
         PluginPromptOrigin,
         PluginQuotaReportingSupport,
         PluginRefusalException,
@@ -696,6 +697,9 @@ class SessionRepository({
     required bool fastMode,
     required String? agent,
     required PromptModel? model,
+
+    /// Set for a prompt the bridge keeps until its harness has it.
+    required PluginPromptHold? hold,
   }) async {
     try {
       return await _useSessionPlugin(
@@ -719,6 +723,7 @@ class SessionRepository({
               ),
             );
           }
+          await _passHold(plugin: plugin, promptId: promptId, hold: hold, operation: SessionOperation.sendCommand);
           await plugin.sendCommand(
             accountId: binding.accountId,
             sessionId: binding.backendSessionId,
@@ -862,6 +867,18 @@ class SessionRepository({
   void listKeptPrompts({required String sessionId, required List<QueuedSessionPrompt> prompts}) =>
       _keptPrompts[sessionId] = prompts;
 
+  /// Gives [plugin] the [hold] of the prompt it gets next. The harness of a
+  /// plugin that takes none has the prompt from here on.
+  Future<void> _passHold({
+    required BridgePluginApi plugin,
+    required String promptId,
+    required PluginPromptHold? hold,
+    required SessionOperation operation,
+  }) async {
+    if (hold == null || plugin.takePromptHold(promptId: promptId, hold: hold) || await hold.handOver()) return;
+    throw PluginOperationException(operation: operation.name, message: "the bridge could not record the hand-over");
+  }
+
   /// Stops listing the request [holdRequest] kept for [sessionId].
   void releaseRequest({required String sessionId}) => _heldRequests.remove(sessionId);
 
@@ -878,6 +895,9 @@ class SessionRepository({
     required String? agent,
     required PromptModel? model,
     required BridgePromptMark? mark,
+
+    /// Set for a prompt the bridge keeps until its harness has it.
+    required PluginPromptHold? hold,
   }) async {
     try {
       return await _useSessionPlugin(
@@ -887,6 +907,7 @@ class SessionRepository({
           // Recorded before the plugin call: its echo can arrive before the
           // call returns. A definitely refused send forgets it again.
           if (mark != null) _stamps.record(sessionId: sessionId, promptId: promptId, stamp: mark);
+          await _passHold(plugin: plugin, promptId: promptId, hold: hold, operation: SessionOperation.sendPrompt);
           await plugin.sendPrompt(
             accountId: binding.accountId,
             sessionId: binding.backendSessionId,

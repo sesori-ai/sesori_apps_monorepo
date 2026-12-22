@@ -128,12 +128,12 @@ void main() {
     await bridge.send(id: "p1", text: "first");
     await killAndRestart();
     expect(bridge.plugin.sent, isEmpty);
-    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.maybeSent});
 
     // Nor after the restart that follows.
     await stopAndRestart();
     expect(bridge.plugin.sent, isEmpty);
-    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.maybeSent});
   });
 
   test("a kill while the prompts of a normal stop are sent again never sends one twice", () async {
@@ -154,7 +154,7 @@ void main() {
     // The second would overtake the first, so it waits for the user as well.
     expect(bridge.plugin.sent, isEmpty);
     expect(await bridge.queue(), {
-      "p1": QueuedPromptDispatchState.notSent,
+      "p1": QueuedPromptDispatchState.maybeSent,
       "p2": QueuedPromptDispatchState.notSent,
     });
 
@@ -336,7 +336,7 @@ void main() {
     await killAndRestart();
     await bridge.send(id: "p1", text: "first");
     expect(bridge.plugin.sent, isEmpty);
-    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.maybeSent});
 
     // Delivered.
     bridge.waiting.observeMessage(message: _userMessage(promptId: "p1"));
@@ -352,7 +352,7 @@ void main() {
     expect(bridge.plugin.sent, isEmpty);
   });
 
-  test("Retry sends a prompt that could not be sent, with its picture, once", () async {
+  test("Retry sends a prompt that may not have been sent, with its picture, once", () async {
     await bridge.send(id: "p1", text: "look", picture: true);
     await bridge.send(id: "p2", text: "", command: "compact");
     await killAndRestart();
@@ -360,8 +360,8 @@ void main() {
     expect(await bridge.retry(id: "p1"), isTrue);
     expect(bridge.plugin.sent, ["p1"]);
     expect(bridge.plugin.sentParts["p1"], hasLength(2));
-    expect((await bridge.queue())["p1"], isNot(QueuedPromptDispatchState.notSent));
-    expect((await bridge.queue())["p2"], QueuedPromptDispatchState.notSent);
+    expect((await bridge.queue())["p1"], QueuedPromptDispatchState.queued);
+    expect((await bridge.queue())["p2"], QueuedPromptDispatchState.maybeSent);
     expect(await rows(), {"p1": "handedOver", "p2": "handedOver"});
 
     // The app repeats it when its answer was lost.
@@ -394,6 +394,138 @@ void main() {
     await bridge.send(id: "p2", text: "second", sessionId: "s2");
     await stopAndRestart();
     expect(bridge.plugin.sent, ["p2"]);
+  });
+
+  group("a plugin that says where its prompts are", () {
+    Future<void> kill() async {
+      bridge.plugin.isDead = true;
+      bridge = _Bridge(db: db, history: history, usesHolds: true);
+      await bridge.recover();
+    }
+
+    /// A shutdown the plugin reports nothing in, as behind an earlier turn nobody confirmed ended.
+    Future<void> stopSilently() async {
+      bridge.waiting.beginShutdown();
+      await bridge.stop();
+      bridge = _Bridge(db: db, history: history, usesHolds: true);
+      await bridge.recover();
+    }
+
+    setUp(() async {
+      bridge = _Bridge(db: db, history: history, usesHolds: true);
+      await bridge.send(id: "p1", text: "first");
+      await bridge.send(id: "p2", text: "", command: "compact");
+      await bridge.send(id: "p3", text: "look", picture: true);
+      expect((await rows()).values.toSet(), {"unsent"});
+    });
+
+    test("killed before it hands any over: all are sent again, in order", () async {
+      await kill();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+      await kill();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+    });
+
+    test("killed once it may hand one over: that one waits for the user, and so do the later ones", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await kill();
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await bridge.queue(), {
+        "p1": QueuedPromptDispatchState.maybeSent,
+        "p2": QueuedPromptDispatchState.notSent,
+        "p3": QueuedPromptDispatchState.notSent,
+      });
+    });
+
+    test("killed after it handed one over: the chat shows that one, and the later ones are sent", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await history.service.captureMessage(
+        sessionId: "s1",
+        message: _userMessage(promptId: "p1"),
+      );
+      await kill();
+      expect(bridge.plugin.sent, ["p2", "p3"]);
+    });
+
+    test("one whose hand-over can't be recorded is not handed over, and keeps showing", () async {
+      await db.customStatement(
+        "CREATE TRIGGER refuse BEFORE UPDATE ON waiting_prompts BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      expect(await bridge.plugin.handOver(id: "p1"), isFalse);
+      bridge.plugin.settle(id: "p1", reach: PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      expect((await bridge.queue())["p1"], QueuedPromptDispatchState.notSent);
+      expect((await rows())["p1"], "unsent");
+    });
+
+    test("two stops without a report send them again, once per bridge", () async {
+      await stopSilently();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+      await stopSilently();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+    });
+
+    test("a stopping bridge lets none out, and leaves one already going out to the user", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      bridge.waiting.beginShutdown();
+      expect(await bridge.plugin.handOver(id: "p2"), isFalse);
+      bridge.plugin.settle(id: "p1", reach: PluginSesoriPromptReach.uncertain);
+      bridge.plugin.settleAll(reach: PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      expect(await rows(), {"p1": "handedOver", "p2": "unsent", "p3": "unsent"});
+    });
+
+    test("one the harness failed on halfway waits for the user, unless an app's Stop took it back", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      bridge.plugin.settle(id: "p1", reach: PluginSesoriPromptReach.uncertain);
+      await pumpEventQueue();
+      expect((await bridge.queue())["p1"], QueuedPromptDispatchState.maybeSent);
+      expect((await rows())["p1"], "handedOver");
+
+      expect(await bridge.plugin.handOver(id: "p2"), isTrue);
+      await bridge.stopTurn(source: SessionStopSource.clientRequest);
+      bridge.plugin.settle(id: "p2", reach: PluginSesoriPromptReach.uncertain);
+      await pumpEventQueue();
+      expect((await rows()).keys, ["p3"]);
+    });
+
+    test("one the harness gave back is sent again after a kill", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await bridge.plugin.takeBack(id: "p1");
+      await kill();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+    });
+
+    test("one the user removed is not handed over", () async {
+      expect(await bridge.prompts.cancelQueuedPrompt(sessionId: "s1", promptId: "p1"), isTrue);
+      expect(await bridge.plugin.handOver(id: "p1"), isFalse);
+    });
+
+    test("killed after a Retry that was not handed over yet: the next bridge sends it", () async {
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await kill();
+      expect(await bridge.retry(id: "p1"), isTrue);
+      expect(bridge.plugin.sent, ["p1"]);
+      expect((await rows())["p1"], "unsent");
+      await kill();
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+
+    test("a harness that can't be given one while the bridge stops leaves it to the next", () async {
+      bridge.plugin.isDead = true;
+      bridge = _Bridge(db: db, history: history, usesHolds: true);
+      final refusal = Completer<void>();
+      bridge.plugin
+        ..sendGate = refusal
+        ..sendPromptErrorAfterGate = StateError("stopping");
+      await bridge.recover();
+      bridge.waiting.beginShutdown();
+      refusal.complete();
+      await pumpEventQueue();
+      expect((await rows()).values.toSet(), {"unsent"});
+      await kill();
+      expect(bridge.plugin.sent, ["p1", "p2", "p3"]);
+    });
   });
 
   test("neither the text nor the picture reaches the log", () async {
@@ -438,8 +570,12 @@ Message _userMessage({required String promptId}) => Message.user(
 );
 
 /// One run of the bridge's prompt services over a database that outlives it.
-class _Bridge({required final AppDatabase _db, required final TestChatHistory _history}) {
-  final _HoldingPlugin plugin = _HoldingPlugin();
+class _Bridge({
+  required final AppDatabase _db,
+  required final TestChatHistory _history,
+  final bool _usesHolds = false,
+}) {
+  late final _HoldingPlugin plugin = _HoldingPlugin()..usesHolds = _usesHolds;
   final _Mutations mutations = _Mutations();
   late final SessionRepository _sessions = singlePluginSessionRepository(
     plugin: plugin,
@@ -544,8 +680,29 @@ class _HoldingPlugin() extends FakeBridgePlugin {
   bool reportsReach = true;
   bool isDead = false;
 
+  /// Whether it tells the bridge where its prompts are.
+  bool usesHolds = false;
+  final Map<String, PluginPromptHold> _holds = {};
+
+  /// Hands the prompt to the harness as a plugin with holds does: only once allowed.
+  Future<bool> handOver({required String id}) async => await _holds[id]?.handOver() ?? true;
+
+  Future<void> takeBack({required String id}) async => await _holds[id]?.takeBack();
+
+  @override
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) {
+    if (usesHolds) _holds[promptId] = hold;
+    return usesHolds;
+  }
+
   /// Holds each call of [sendPrompt] while set.
   Completer<void>? sendGate;
+  Object? sendPromptErrorAfterGate;
+
+  void settle({required String id, required PluginSesoriPromptReach reach}) {
+    queuedPrompts.removeWhere((prompt) => prompt.id == id);
+    _reaches.remove(id)?.complete(reach);
+  }
 
   /// Answers every open prompt with [reach].
   void settleAll({required PluginSesoriPromptReach reach, bool keepsListing = false}) {
@@ -577,6 +734,7 @@ class _HoldingPlugin() extends FakeBridgePlugin {
     _take(promptId: promptId);
     sentParts[promptId] = parts;
     await sendGate?.future;
+    if (sendPromptErrorAfterGate case final error?) throw error;
   }
 
   @override

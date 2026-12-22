@@ -10,6 +10,7 @@ import "models/plugin_pending_permission.dart";
 import "models/plugin_pending_question.dart";
 import "models/plugin_project.dart";
 import "models/plugin_project_activity_summary.dart";
+import "models/plugin_prompt_hold.dart";
 import "models/plugin_prompt_origin.dart";
 import "models/plugin_prompt_part.dart";
 import "models/plugin_provider.dart";
@@ -263,6 +264,15 @@ sealed class BridgePluginApi() {
   /// in dispatch order. Each entry reports its current dispatch ownership.
   /// The default is empty for plugins without retained prompt presentation.
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
+
+  /// Gives the plugin the [hold] of the user's prompt [promptId], right before
+  /// [sendPrompt] or [sendCommand] gets it. Returns whether the plugin takes
+  /// it. The default does not, for a plugin that hands every prompt to its
+  /// harness at once: the harness then has it from that call on.
+  ///
+  /// A plugin that takes it also lets the bridge show a prompt that failed
+  /// before the harness got it: it publishes no user message for that one.
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) => false;
 
   /// Whether the prompt [promptId], which [sendPrompt] or [sendCommand] just
   /// accepted on [sessionId], reaches the agent. Null, the
