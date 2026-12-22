@@ -161,7 +161,7 @@ class DesktopReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("needs.tag.result == 'success'", release)
         self.assertNotIn("build-desktop-macos", release)
         internal = (root / "release-all-platforms.yml").read_text().split("\n  finalize:\n", 1)[1]
-        self.assertIn("needs: [preflight, next-build-number, ios, android, bridge, bridge-macos-tests, bridge-windows-tests]", internal)
+        self.assertIn("needs: [preflight, next-build-number, ios, android, bridge, bridge-windows-tests]", internal)
 
     def test_npm_downloads_only_bridge_assets_from_the_shared_release(self):
         root = Path(__file__).resolve().parents[1]

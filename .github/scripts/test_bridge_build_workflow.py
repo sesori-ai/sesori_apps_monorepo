@@ -50,6 +50,17 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         self.assertIn("-C build/cli/bundle .", self.workflow)
         self.assertIn('Compress-Archive -Path "bridge/app/build/cli/bundle/*"', self.workflow)
 
+    def test_internal_releases_run_the_macos_tests_before_signing(self):
+        tests = [i for i, step in enumerate(self.steps) if "_native_test.dart" in step]
+        self.assertEqual(len(tests), 2)
+        for i in tests:
+            self.assertIn("if: inputs.macos_native_tests && matrix.asset_name == 'sesori-bridge-macos-arm64'\n", self.steps[i])
+            self.assertNotIn("continue-on-error", self.steps[i])
+        signing = next(i for i, step in enumerate(self.steps) if "name: Import signing certificate" in step)
+        self.assertLess(max(tests), signing)
+        release = WORKFLOW.with_name("release-all-platforms.yml").read_text()
+        self.assertRegex(release, r"_reusable-bridge-build\.yml\n    with:\n(      .*\n)*      macos_native_tests: true\n")
+
     def test_macos_cli_is_signed_for_the_keychain_and_probed_before_upload(self):
         signing = next(step for step in self.steps if "name: Sign macOS bundle" in step)
         self.assertIn("--identifier sesori-bridge --options runtime", signing)
