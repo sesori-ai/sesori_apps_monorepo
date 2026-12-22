@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSesoriPromptReach;
 
 import "opening_notice_gate.dart";
 
@@ -31,6 +32,11 @@ class ScriptedSessionNotices() implements SessionNoticeService {
 
   /// The notices started and not yet built.
   int waiting = 0;
+
+  /// The harness's answer on each next notice sent, as on one it took into a
+  /// running turn and left unconfirmed past the limit: later notices go ahead
+  /// meanwhile. A notice past the list is confirmed at once.
+  final List<Future<PluginSesoriPromptReach>> reaches = [];
 
   Future<void> _lane = Future.value();
 
@@ -73,13 +79,31 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     final done = Completer<void>();
     _lane = done.future;
     await previous;
+    final Future<PluginSesoriPromptReach> unconfirmed;
     try {
-      final outcome = await _deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
-      outcomes.add(outcome);
-      if (outcome == SessionNoticeOutcome.sent) _openingGate.sent();
-      return outcome;
+      final reach = reaches.isEmpty ? null : reaches.removeAt(0);
+      final outcome = await _deliver(
+        sessionId: sessionId,
+        timing: timing,
+        build: build,
+        onSent: reach == null ? onSent : null,
+      );
+      if (reach == null || outcome != SessionNoticeOutcome.sent) {
+        outcomes.add(outcome);
+        if (outcome == SessionNoticeOutcome.sent) _openingGate.sent();
+        return outcome;
+      }
+      unconfirmed = reach;
     } finally {
       done.complete();
+    }
+    switch (await unconfirmed) {
+      case PluginSesoriPromptReach.read:
+        await onSent?.call();
+        outcomes.add(SessionNoticeOutcome.sent);
+        return SessionNoticeOutcome.sent;
+      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed:
+        return await _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
     }
   }
 

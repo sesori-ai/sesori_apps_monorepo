@@ -55,7 +55,9 @@ class SessionNoticeService({
   /// Per session, the deliveries whose send a harness deferred, oldest first,
   /// and every delivery that came after one: they go out in this order, the
   /// first one alone at a time, so a later notice never overtakes a deferred
-  /// one (as by steering into the turn the deferred one waits out).
+  /// one (as by steering into the turn the deferred one waits out). One its
+  /// harness took and has not confirmed keeps its place, but from
+  /// [_confirmationLimit] on it holds back no other ([_Place.isOverdue]).
   final Map<String, List<_Place>> _lines = {};
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
@@ -67,7 +69,9 @@ class SessionNoticeService({
   /// nothing ([SessionNoticeOutcome.nothingToSend]). [onSent], when given,
   /// runs on the lane once the send succeeded, to record what it carried. A
   /// crash between the send and [onSent] sends that notice again, so an outbox that builds
-  /// from what is unrecorded delivers at least once.
+  /// from what is unrecorded delivers at least once. Such an outbox keeps
+  /// what a delivery built its notice of out of its other deliveries until
+  /// that one ends: a later one may go out while it is still unconfirmed.
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
     required SessionNoticeTiming timing,
@@ -89,9 +93,9 @@ class SessionNoticeService({
   /// once its [SessionNoticeWait.atMost] passes.
   ///
   /// An agent hears who it is before anything else: while its opening notice
-  /// waits, every other notice to its session waits too, and goes out at the
-  /// first idle after it. [isOpeningNotice] marks that opening notice, which
-  /// passes.
+  /// waits, every other notice to its session waits too, and goes out after
+  /// it. [isOpeningNotice] marks that opening notice, which passes, unless
+  /// another delivery already has it.
   Future<SessionNoticeOutcome> deliverDraft({
     required String sessionId,
     required SessionNoticeTiming timing,
@@ -114,6 +118,7 @@ class SessionNoticeService({
     // it up, so a harness that reports one turn's end twice counts it once.
     var replied = false;
     final place = _Place(
+      isOpeningNotice: isOpeningNotice,
       wake: () {
         if (!idle.isCompleted) idle.complete();
       },
@@ -155,10 +160,6 @@ class SessionNoticeService({
         if (!cleanIdle.isCompleted) cleanIdle.complete();
         if (!answered.isCompleted) answered.complete();
       });
-      final afterTurn = switch (timing) {
-        SessionNoticeTiming.afterTurn => true,
-        SessionNoticeTiming.derived => (await _tasks.marksOfSessions(sessionIds: {sessionId})).containsKey(sessionId),
-      };
       while (true) {
         // A user's Stop never waits behind this attempt's send, which a
         // harness may hold while it steers. Watched from before the lane is
@@ -177,7 +178,7 @@ class SessionNoticeService({
             operation: SessionOperation.deliverNotice,
             body: () => _sendIfReady(
               sessionId: sessionId,
-              afterTurn: afterTurn,
+              timing: timing,
               build: build,
               onSent: onSent,
               isOpeningNotice: isOpeningNotice,
@@ -202,7 +203,19 @@ class SessionNoticeService({
           case _Unconfirmed(:final reachesAgent):
             idle = Completer<void>();
             cleanIdle = Completer<void>();
-            switch (await reachesAgent) {
+            final overdue = Timer(
+              _confirmationLimit,
+              () => unawaited(_markOverdue(sessionId: sessionId, place: place)),
+            );
+            final PluginSesoriPromptReach reach;
+            try {
+              reach = await reachesAgent;
+            } finally {
+              overdue.cancel();
+            }
+            // Not read, it goes out again ahead of every notice after it.
+            if (reach != PluginSesoriPromptReach.read) place.isOverdue = false;
+            switch (reach) {
               case PluginSesoriPromptReach.read:
                 await _operations.dispatch(
                   sessionId: sessionId,
@@ -247,25 +260,45 @@ class SessionNoticeService({
     }
   }
 
-  /// Takes [place] out of [sessionId]'s line, and lets the next delivery in
-  /// it try at once when [place] was first.
-  void _leaveLine({required String sessionId, required _Place place}) {
+  /// The place that holds back every later one in [line], if any.
+  static _Place? _holderOf({required List<_Place> line}) => line.where((place) => !place.isOverdue).firstOrNull;
+
+  /// Takes [place] out of [sessionId]'s line.
+  void _leaveLine({required String sessionId, required _Place place}) =>
+      _changeLine(sessionId: sessionId, place: place, change: (line) => line.remove(place));
+
+  /// Runs [change] on [sessionId]'s line, and lets the next delivery in it try
+  /// at once when [place] held it back until then.
+  void _changeLine({
+    required String sessionId,
+    required _Place place,
+    required void Function(List<_Place> line) change,
+  }) {
     final line = _lines[sessionId];
     if (line == null) return;
-    final wasFirst = identical(line.firstOrNull, place);
-    line.remove(place);
-    if (line.isEmpty) {
-      _lines.remove(sessionId);
-    } else if (wasFirst) {
-      line.first.wake();
-    }
+    final held = identical(_holderOf(line: line), place);
+    change(line);
+    if (line.isEmpty) _lines.remove(sessionId);
+    if (held) _holderOf(line: line)?.wake();
+  }
+
+  /// Lets later notices go ahead of [place], whose harness took it but has not
+  /// said whether the agent read it. [place]'s own delivery keeps waiting for
+  /// that answer: sent again now, the agent could act on it twice.
+  Future<void> _markOverdue({required String sessionId, required _Place place}) async {
+    _changeLine(sessionId: sessionId, place: place, change: (_) => place.isOverdue = true);
+    final quietness = await _sessions.getSessionQuietness(sessionId: sessionId);
+    Log.w(
+      "Session $sessionId's harness took a notice but has not confirmed that the agent read it after "
+      "${_confirmationLimit.inSeconds} s (session: ${quietness.name}); later notices no longer wait for it",
+    );
   }
 
   /// Runs on the session's lane, so no other prompt starts between the check
   /// and the send. A session that turned busy since its idle waits again.
   Future<_Attempt> _sendIfReady({
     required String sessionId,
-    required bool afterTurn,
+    required SessionNoticeTiming timing,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required bool isOpeningNotice,
@@ -275,20 +308,32 @@ class SessionNoticeService({
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return const _Skipped();
     // A paused agent starts no turn, so a notice such as a pull request
-    // update waits for its resume. Every notice but an agent's opening one
-    // waits for that to go out, the idle after it sending them in order.
+    // update waits for its resume.
     // ponytail: rechecks once a minute and is lost on a bridge restart, like every wait here.
-    if (await _agents.isPausedSession(sessionId: sessionId) ||
-        (!isOpeningNotice && await _agents.awaitsOpeningNotice(sessionId: sessionId))) {
+    if (await _agents.isPausedSession(sessionId: sessionId)) return const _Waiting(atMost: _heldRecheck);
+    final opening = _lines[sessionId]?.where((other) => other.isOpeningNotice).firstOrNull;
+    if (isOpeningNotice) {
+      // Another delivery's harness took it or put it off, and that one goes on.
+      if (opening != null && !identical(opening, place)) return const _NothingToSend();
+    } else if (!(opening?.isOverdue ?? false) && await _agents.awaitsOpeningNotice(sessionId: sessionId)) {
+      // Every other notice waits for an agent's opening one, in the order
+      // they came, unless its harness leaves that unconfirmed for too long.
+      _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: false);
       return const _Waiting(atMost: _heldRecheck);
     }
     // Behind a deferred notice, in the order they came; an agent's opening
     // notice still goes first.
     final line = isOpeningNotice ? null : _lines[sessionId];
-    if (line != null && !identical(line.first, place)) {
+    if (line != null && line.takeWhile((ahead) => !identical(ahead, place)).any((ahead) => !ahead.isOverdue)) {
       if (!line.contains(place)) line.add(place);
       return const _Waiting(atMost: null);
     }
+    // Looked up here, not before the lane, so that notices reach the line in
+    // the order they came whatever their timing.
+    final afterTurn = switch (timing) {
+      SessionNoticeTiming.afterTurn => true,
+      SessionNoticeTiming.derived => (await _tasks.marksOfSessions(sessionIds: {sessionId})).containsKey(sessionId),
+    };
     switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
       case SessionQuietness.awaitingUser:
         return const _AwaitingUser();
@@ -396,6 +441,12 @@ class SessionNoticeService({
 
   static const _heldRecheck = Duration(minutes: 1);
 
+  /// How long a notice its harness took may hold back later ones unconfirmed.
+  /// A harness usually confirms at the agent's next tool call. One long tool
+  /// call can take longer, which is harmless: the harness holds both notices
+  /// then, in order.
+  static const _confirmationLimit = Duration(minutes: 1);
+
   /// The session [sessionId], or null when it is deleted, archived or the
   /// session of a retired agent, which no notice may start a turn in.
   Future<Session?> _promptableSession({required String sessionId}) async {
@@ -493,4 +544,8 @@ final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 final class const _AwaitingUser() extends _Attempt;
 
 /// A delivery's place in its session's line; [wake] makes it try again now.
-final class _Place({required final void Function() wake});
+final class _Place({required final bool isOpeningNotice, required final void Function() wake}) {
+  /// Whether its harness has left it unconfirmed past
+  /// [SessionNoticeService._confirmationLimit].
+  bool isOverdue = false;
+}

@@ -47,6 +47,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show buildSessionNotice, parseSesoriToolDetail, parseSessionNotice;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -1980,6 +1981,96 @@ void main() {
         notices.sent[1].notice.guidance,
         contains("To-do “Renew the domain” (id: $later): Done, the user finished it. Their note: “Paid”"),
       );
+    });
+
+    test(
+      "answers its harness has not confirmed are not told again with the next one, until they are dropped",
+      () async {
+        final page = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+        final todo = await fileTodo(title: "Sign the contract");
+        final laterPage = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+        final laterTodo = await fileTodo(title: "Renew the domain");
+        Future<void> settle({required String pageId, required String todoId}) async {
+          final turnEnds = Completer<void>();
+          notices.turnEnds = turnEnds.future;
+          await submit(pageId: pageId);
+          await service.settleTodo(todoId: todoId, outcome: const TodoOutcomeDone(note: null));
+          await pumpEventQueue();
+          turnEnds.complete();
+          await pumpEventQueue();
+        }
+
+        final reaches = Completer<PluginSesoriPromptReach>();
+        notices.reaches.add(reaches.future);
+        await settle(pageId: page, todoId: todo);
+        await settle(pageId: laterPage, todoId: laterTodo);
+        final first = SesoriNotice.pagesAnswered(pageIds: [page], todoIds: [todo]);
+        final second = SesoriNotice.pagesAnswered(pageIds: [laterPage], todoIds: [laterTodo]);
+        expect([for (final sent in notices.sent) sent.notice.detail], [first, second]);
+
+        reaches.complete(PluginSesoriPromptReach.dropped);
+        await pumpEventQueue();
+        expect([for (final sent in notices.sent) sent.notice.detail], [first, second, first]);
+        await service.resumePending();
+        expect(notices.sent, hasLength(3));
+      },
+    );
+
+    test("a refine request its harness has not confirmed is not told again with another one, until dropped", () async {
+      final todo = await fileTodo(title: "Set up the store account");
+      final other = await fileTodo(title: "Renew the domain");
+      final reaches = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(reaches.future);
+      await service.askTodo(todoId: todo, question: "Which account?");
+      await pumpEventQueue();
+      await service.askTodo(todoId: other, question: "Which domain?");
+      await pumpEventQueue();
+      List<String?> questions() => [
+        for (final sent in notices.sent)
+          switch (sent.notice.detail) {
+            SesoriNoticeTodoQuestion(:final question) => question,
+            _ => null,
+          },
+      ];
+      expect(questions(), ["Which account?", "Which domain?"]);
+
+      reaches.complete(PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      expect(questions(), ["Which account?", "Which domain?", "Which account?"]);
+      await service.resumePending();
+      expect(notices.sent, hasLength(3));
+    });
+
+    test("a newer refine request still goes out while its harness has not confirmed the one it replaced", () async {
+      final todo = await fileTodo(title: "Set up the store account");
+      final reaches = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(reaches.future);
+      await service.askTodo(todoId: todo, question: "Which account?");
+      await pumpEventQueue();
+      await service.askTodo(todoId: todo, question: "Where is the console?");
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
+      expect(notices.sent.last.notice.guidance, contains("question_revision 2"));
+
+      // The replaced one is not worth another try.
+      reaches.complete(PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
+    });
+
+    test("an unconfirmed refine request does not hold back the others waiting at startup", () async {
+      final todo = await fileTodo(title: "Set up the store account");
+      final other = await fileTodo(title: "Renew the domain");
+      notices.mode = ScriptedNoticeMode.drop;
+      await service.askTodo(todoId: todo, question: "Which account?");
+      await service.askTodo(todoId: other, question: "Which domain?");
+      await pumpEventQueue();
+
+      notices.mode = ScriptedNoticeMode.send;
+      notices.reaches.add(Completer<PluginSesoriPromptReach>().future);
+      unawaited(service.resumePending());
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
     });
 
     test("a To-do rejected or sent back without a note tells Sesori there is none", () async {

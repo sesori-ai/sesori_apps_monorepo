@@ -426,6 +426,12 @@ own, because there a session given one breaks the profile's own servers
   directions together, the newest 200 sent plus every one still waiting, in the `messages` tool records keyed on the
   agent's session) and then delivered as one notice per conversation and direction carrying every unsent message,
   oldest first. A busy recipient gets it mid-turn where the harness steers, otherwise after the turn.
+- A message the harness took into a running turn counts as sent only once the harness confirms the agent read it. Until
+  then later notices of that session wait behind it, for one minute at most; the bridge then logs the missing
+  confirmation and lets them go ahead. The unconfirmed one is not sent again while the bridge runs, unless the harness
+  reports it dropped or failed, and then it goes ahead of every notice still waiting; a bridge restart sends it again.
+  A later notice about work-list changes, answers, To-do questions or adopted duties leaves out what the unconfirmed
+  one carries. An agent's opening notice holds the others back the same way, for the same minute.
 - `message_agent` with `work_item` checks the text with its closing line first, then adds the item to the agent's list
   (the `add_work_item` limits and refusal texts; the agent gets no separate work-change notice), then stores the message
   ending "Added to your work list: “<name>” (id: …)". A refused text or item stores neither. The result adds "Added

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
@@ -14,6 +16,7 @@ import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/scheduled_task_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
@@ -479,6 +482,31 @@ void main() {
       expect(madeSince, contains("It asked before acting on the older app; as a duty it now runs without asking."));
     },
   );
+
+  test("duties its harness has not confirmed are not told again with the next one, until they are dropped", () async {
+    Future<String> adopted({required String name}) async {
+      await addTask(
+        name: name,
+        approvalMode: TaskApprovalMode.approveAll,
+        createdAt: setUpAt.add(const Duration(minutes: 1)),
+      );
+      await service.adoptPending();
+      unawaited(service.resumePending());
+      await pumpEventQueue();
+      return (await duties.ofProfile(profileId: profileId)).firstWhere((duty) => duty.name == name).id;
+    }
+
+    final reaches = Completer<PluginSesoriPromptReach>();
+    notices.reaches.add(reaches.future);
+    final first = SesoriNotice.reassignDuties(dutyIds: [await adopted(name: "First")]);
+    final second = SesoriNotice.reassignDuties(dutyIds: [await adopted(name: "Second")]);
+    expect([for (final sent in notices.sent) sent.notice.detail], [first, second]);
+
+    reaches.complete(PluginSesoriPromptReach.dropped);
+    await pumpEventQueue();
+    expect([for (final sent in notices.sent) sent.notice.detail], [first, second, first]);
+    expect(await duties.needingReassignment(), isEmpty);
+  });
 
   test("a notice for tasks made since lists only them, without the advice for tasks from before", () async {
     await addTask(

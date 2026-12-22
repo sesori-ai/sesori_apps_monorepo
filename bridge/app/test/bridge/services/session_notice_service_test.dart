@@ -74,6 +74,26 @@ void main() {
     );
   });
 
+  /// Builds [service] in the fake zone, so its lane, events and timers run on
+  /// the fake clock.
+  void buildInFakeZone() {
+    events = _Events();
+    mutations = _Mutations();
+    aborts = _Aborts();
+    operations = SessionOperationDispatcher(sessionRepository: sessions);
+    service = SessionNoticeService(
+      sessions: sessions,
+      operations: operations,
+      prompts: prompts,
+      events: events,
+      plugins: plugins,
+      tasks: tasks,
+      agents: agents,
+      mutations: mutations,
+      aborts: aborts,
+    );
+  }
+
   // Claude takes a notice into the running turn, where a Stop's interrupt
   // (`cancel_queued`) can still drop it before the agent read it.
   group("a notice the harness takes into the running turn", () {
@@ -114,6 +134,100 @@ void main() {
       await pumpEventQueue();
       expect(prompts.sent, hasLength(2));
     });
+
+    test("that is never confirmed holds back a later one for a minute, and is not sent again", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        prompts.reaches.add(Completer<PluginSesoriPromptReach>().future);
+        var recorded = 0;
+        void deliver() => unawaited(
+          service.deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () => _notice,
+            onSent: () async => recorded++,
+          ),
+        );
+        deliver();
+        async.elapse(Duration.zero);
+        deliver();
+        async.elapse(const Duration(seconds: 59));
+        expect(prompts.sent, hasLength(1), reason: "the later one waits for its turn");
+
+        async.elapse(const Duration(seconds: 1));
+        expect(prompts.sent, hasLength(2));
+        expect(recorded, 1, reason: "the unconfirmed one stays unrecorded, so a restart still delivers it");
+
+        events.idle(sessionId: "s1");
+        async.elapse(const Duration(hours: 6));
+        expect(prompts.sent, hasLength(2), reason: "the agent may have read it");
+        operations.dispose();
+      });
+    });
+
+    test("that a Stop dropped after the minute still goes out again at the idle, once", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        sessions.quietness = SessionQuietness.working;
+        final reaches = Completer<PluginSesoriPromptReach>();
+        prompts.reaches.add(reaches.future);
+        unawaited(_derived(service: service, sessionId: "s1"));
+        async.elapse(const Duration(minutes: 5));
+        expect(prompts.sent, hasLength(1));
+
+        reaches.complete(PluginSesoriPromptReach.dropped);
+        async.elapse(Duration.zero);
+        sessions.quietness = SessionQuietness.quiet;
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(2));
+
+        events.idle(sessionId: "s1");
+        async.elapse(Duration.zero);
+        expect(prompts.sent, hasLength(2));
+        operations.dispose();
+      });
+    });
+
+    for (final overdue in [1, 2]) {
+      test("keeps its place when a Stop drops it with a later one, after $overdue went unconfirmed a minute", () {
+        fakeAsync((async) {
+          buildInFakeZone();
+          sessions.quietness = SessionQuietness.working;
+          final summaries = ["first", "second", "third"].take(overdue + 1).toList();
+          final reaches = [for (final _ in summaries) Completer<PluginSesoriPromptReach>()];
+          prompts.reaches.addAll([for (final reach in reaches) reach.future]);
+          for (final summary in summaries) {
+            unawaited(
+              service.deliver(
+                sessionId: "s1",
+                timing: SessionNoticeTiming.derived,
+                build: () => SessionNotice(summary: summary, guidance: "", reference: null, detail: null),
+                onSent: null,
+              ),
+            );
+          }
+          async.elapse(Duration(minutes: overdue));
+          expect(prompts.sent, hasLength(overdue + 1));
+
+          for (final reach in reaches.reversed) {
+            reach.complete(PluginSesoriPromptReach.dropped);
+            async.elapse(Duration.zero);
+          }
+          expect(prompts.sent, hasLength(overdue + 1), reason: "they wait for the idle the Stop ends with");
+
+          sessions.quietness = SessionQuietness.quiet;
+          events.idle(sessionId: "s1");
+          async.elapse(const Duration(hours: 1));
+          expect(
+            [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary],
+            [...summaries, ...summaries],
+          );
+          operations.dispose();
+        });
+      });
+    }
 
     test("that the agent read is recorded once and never sent again", () async {
       sessions.quietness = SessionQuietness.working;
@@ -478,22 +592,7 @@ void main() {
 
     test("costs nothing while its session stays busy for hours: no timer, no second try", () {
       fakeAsync((async) {
-        // Built in the fake zone, so its lane and events run on the fake clock.
-        events = _Events();
-        mutations = _Mutations();
-        aborts = _Aborts();
-        final operations = SessionOperationDispatcher(sessionRepository: sessions);
-        service = SessionNoticeService(
-          sessions: sessions,
-          operations: operations,
-          prompts: prompts,
-          events: events,
-          plugins: plugins,
-          tasks: tasks,
-          agents: agents,
-          mutations: mutations,
-          aborts: aborts,
-        );
+        buildInFakeZone();
         prompts.deferrals = 1;
         var done = false;
         unawaited(_derived(service: service, sessionId: "s1").then((_) => done = true));
@@ -775,6 +874,56 @@ void main() {
         events.idle(sessionId: "s1");
         expect(await held, SessionNoticeOutcome.sent);
         expect(sentSummaries(), ["the opening", kind]);
+      });
+    }
+
+    test("an opening never confirmed holds the others back for a minute, and is not sent again", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        agents.openingSessionIds.add("s1");
+        prompts.reaches.add(Completer<PluginSesoriPromptReach>().future);
+        unawaited(deliverOpening());
+        async.elapse(const Duration(seconds: 50));
+        unawaited(deliver(summary: "first", timing: SessionNoticeTiming.derived));
+        async.elapse(const Duration(seconds: 9));
+        expect(sentSummaries(), ["the opening"]);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(sentSummaries(), ["the opening", "first"]);
+        unawaited(deliver(summary: "second", timing: SessionNoticeTiming.derived));
+        // As when the agent is resumed, or its startup pass runs.
+        unawaited(deliverOpening());
+        events.idle(sessionId: "s1");
+        async.elapse(const Duration(hours: 1));
+        expect(sentSummaries(), ["the opening", "first", "second"]);
+        expect(agents.openingSessionIds, {"s1"}, reason: "unconfirmed, so a restart still delivers it");
+        operations.dispose();
+      });
+    });
+
+    for (final reach in [PluginSesoriPromptReach.dropped, PluginSesoriPromptReach.failed]) {
+      test("an opening ${reach.name} after a minute goes out again before any later notice", () {
+        fakeAsync((async) {
+          buildInFakeZone();
+          agents.openingSessionIds.add("s1");
+          final reaches = Completer<PluginSesoriPromptReach>();
+          prompts.reaches.add(reaches.future);
+          unawaited(deliverOpening());
+          async.elapse(const Duration(minutes: 2));
+
+          reaches.complete(reach);
+          async.elapse(Duration.zero);
+          unawaited(deliver(summary: "later", timing: SessionNoticeTiming.derived));
+          async.elapse(const Duration(minutes: 5));
+          expect(sentSummaries(), ["the opening"]);
+
+          events
+            ..reply(sessionId: "s1")
+            ..idle(sessionId: "s1");
+          async.elapse(const Duration(minutes: 5));
+          expect(sentSummaries(), ["the opening", "the opening", "later"]);
+          operations.dispose();
+        });
       });
     }
 
