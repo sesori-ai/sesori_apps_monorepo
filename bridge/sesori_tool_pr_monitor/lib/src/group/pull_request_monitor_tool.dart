@@ -131,9 +131,10 @@ enum PullRequestMonitorTool({
     wireName: "unmark_pr_ready",
     readOnly: false,
     description:
-        "Withdraw a PR's ready label, for example when new work turns up after you marked it ready. On a watched "
-        "PR, Sesori adds no label by itself until a new commit is pushed or mark_pr_ready is called, also across "
-        "bridge restarts.",
+        "Hold a PR back from being marked ready, and remove its ready label if it has one. On a watched PR, Sesori "
+        "adds no label by itself until a new commit is pushed or mark_pr_ready is called, also across bridge "
+        "restarts. To hold it across new commits, use block_work_item on an item with an open subtask, waiting on both "
+        "the PR and what it waits for, such as a time.",
     inputSchema: _prOnlySchema,
   ),
   setPrAutoMerge(

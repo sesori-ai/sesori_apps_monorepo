@@ -141,7 +141,7 @@ void main() {
     await h.poll();
     await h.poll(after: const Duration(minutes: 2));
     expect(h.host.sent, isEmpty);
-    expect(h.service.statusOf(sessionId: "s1").watches.single.ciHold, isTrue);
+    expect((await h.service.statusOf(sessionId: "s1")).watches.single.ciHold, isTrue);
 
     await h.poll(after: const Duration(minutes: 30));
     expect(h.host.sent.single.guidance, contains("- CI: running for 30m+ (in_progress: build)"));
@@ -165,7 +165,7 @@ void main() {
       "mergedAt": h.now.millisecondsSinceEpoch,
       "autoMerged": false,
     });
-    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+    expect((await h.service.statusOf(sessionId: "s1")).watches, isEmpty);
   });
 
   test("each poll stores the status the app sees and announces every session whose watch changed", () async {
@@ -218,7 +218,7 @@ void main() {
     await h.poll(after: const Duration(minutes: 1));
     expect(h.host.sent.single.guidance, contains("- Monitor stopped: PR merged"));
     expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": mergedAt, "autoMerged": false});
-    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+    expect((await h.service.statusOf(sessionId: "s1")).watches, isEmpty);
   });
 
   test("a merge that get_pr_report sees first is stored as merged", () async {
@@ -230,7 +230,7 @@ void main() {
       "mergedAt": h.now.millisecondsSinceEpoch,
       "autoMerged": false,
     });
-    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+    expect((await h.service.statusOf(sessionId: "s1")).watches, isEmpty);
   });
 
   test("a reported merged watch stays listed without polling, across restarts and days", () async {
@@ -351,7 +351,7 @@ void main() {
     await h.watch(sessionId: "s1");
     h.service = h.build();
     await h.service.resume();
-    expect(h.service.statusOf(sessionId: "s1").watches, hasLength(1));
+    expect((await h.service.statusOf(sessionId: "s1")).watches, hasLength(1));
     await h.poll();
     await h.poll(after: const Duration(minutes: 3));
     expect(h.host.sent, isEmpty);
@@ -380,7 +380,7 @@ void main() {
     await h.poll();
 
     expect(h.store.sessionRecords["s1"], isEmpty);
-    expect(h.service.statusOf(sessionId: "s2").watches, isEmpty);
+    expect((await h.service.statusOf(sessionId: "s2")).watches, isEmpty);
     expect(h.snapshots.fetches, hasLength(fetches), reason: "a PR nobody watches is not polled");
   });
 
@@ -391,7 +391,7 @@ void main() {
       await h.poll();
     }
     expect(h.host.sent, isEmpty);
-    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 9);
+    expect((await h.service.statusOf(sessionId: "s1")).watches.single.consecutiveFailures, 9);
 
     await h.poll();
     expect(h.host.sent.single.summary, "PR monitor: sesori/example#42 — GitHub unreachable, still watching");
@@ -403,7 +403,7 @@ void main() {
     }
     expect(h.host.sent, hasLength(1), reason: "one notice per streak");
     expect(h.store.sessionRecords["s1"], isNotEmpty);
-    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 30);
+    expect((await h.service.statusOf(sessionId: "s1")).watches.single.consecutiveFailures, 30);
   });
 
   test("polls that fail offline count no failure and tell nobody; reports resume once back online", () async {
@@ -421,7 +421,7 @@ void main() {
       await h.poll();
     }
     expect(h.host.sent, isEmpty);
-    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 0);
+    expect((await h.service.statusOf(sessionId: "s1")).watches.single.consecutiveFailures, 0);
 
     h.snapshots.enqueue(_withComment);
     await h.poll();
@@ -439,7 +439,7 @@ void main() {
 
     h.snapshots.enqueue(_withComment);
     await h.poll();
-    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 0);
+    expect((await h.service.statusOf(sessionId: "s1")).watches.single.consecutiveFailures, 0);
     await h.poll(after: const Duration(minutes: 2));
     expect(h.host.sent, hasLength(2));
     expect(h.host.sent.last.guidance, contains("1 new relevant since last flush"));
@@ -488,7 +488,7 @@ void main() {
       h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
       await h.poll();
       expect(
-        h.service.statusOf(sessionId: "s1").watches.single.activityBuffered,
+        (await h.service.statusOf(sessionId: "s1")).watches.single.activityBuffered,
         isFalse,
         reason: "the merge report is queued, not held behind the reminder",
       );
@@ -497,7 +497,7 @@ void main() {
       await pumpEventQueue();
       expect(h.host.outcomes, [SesoriToolNoticeOutcome.claimLost, SesoriToolNoticeOutcome.sent]);
       expect(h.host.sent.single.guidance, contains("- Monitor stopped: PR merged"));
-      expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+      expect((await h.service.statusOf(sessionId: "s1")).watches, isEmpty);
     },
   );
 
@@ -912,7 +912,7 @@ void main() {
         isA<PullRequestAutoMergeSet>().having((result) => result.effective, "effective", isTrue),
       );
       expect(
-        h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+        (await h.service.statusOf(sessionId: "s1")).watches.single.autoMerge,
         const PullRequestOtherWatchAutoMerge(source: PullRequestAutoMergeSource.requested),
         reason: "s1's status shows that s2's watch keeps it on",
       );
@@ -1222,7 +1222,7 @@ void main() {
         ),
       );
       expect(h.actions.calls, ["add label", "merge head-1"]);
-      expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
+      expect((await h.service.statusOf(sessionId: "s1")).watches.single.ready, isTrue);
     });
 
     group("an open linked work item", () {
@@ -1411,7 +1411,9 @@ void main() {
       h.actions.carriesReadyLabel = false;
       expect(
         await h.service.setReady(sessionId: "s1", target: target, ready: false),
-        isA<PullRequestUnmarkedReady>().having((change) => change.wasCarried, "wasCarried", isFalse),
+        isA<PullRequestUnmarkedReady>()
+            .having((change) => change.wasCarried, "wasCarried", isFalse)
+            .having((change) => change.holdsReadiness, "holdsReadiness", isFalse),
       );
       expect(h.actions.calls, ["add label", "remove label"]);
       expect(h.snapshots.fetches, [target]);
@@ -1529,7 +1531,7 @@ void main() {
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       await h.service.setReady(sessionId: "s1", target: target, ready: true);
       expect(h.actions.calls, ["remove label", "add label"]);
-      expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
+      expect((await h.service.statusOf(sessionId: "s1")).watches.single.ready, isTrue);
     });
   });
 
@@ -1562,7 +1564,7 @@ void main() {
       ),
     );
 
-    PullRequestMonitorConfig config() => h.service.statusOf(sessionId: "s1").config;
+    Future<PullRequestMonitorConfig> config() async => (await h.service.statusOf(sessionId: "s1")).config;
 
     test("narrowing and timings apply at once with no card, and are loaded after a restart", () async {
       expect(
@@ -1579,7 +1581,7 @@ void main() {
       h.service = h.build();
       await h.service.resume();
       expect(
-        config(),
+        await config(),
         PullRequestMonitorConfig.defaults.copyWith(
           quietMinutes: 5,
           idleReminderMinutes: null,
@@ -1619,11 +1621,11 @@ void main() {
       h.host.asked.last.answer.complete(SesoriToolApprovalOutcome.rejected);
       await pumpEventQueue();
       expect(h.host.sent.last.summary, "PR monitor: reply token command declined");
-      expect(config().replyTokenCommand, isEmpty);
+      expect((await config()).replyTokenCommand, isEmpty);
 
       h.host.approvesEverything = true;
       expect(await setCommand(), isA<PullRequestConfigApplied>());
-      expect(config().replyTokenCommand, ["mint", "{owner}"]);
+      expect((await config()).replyTokenCommand, ["mint", "{owner}"]);
     });
 
     test("ignored checks default to cla and a new list applies from the next poll", () async {
@@ -1646,11 +1648,11 @@ void main() {
       await h.service.setRequiredReviewers(sessionId: "s1", target: target, reviewers: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastRequiredReviewers, ["review-app[bot]"]);
-      expect(h.service.statusOfWatch(sessionId: "s1", target: target)?.requiredReviewers, ["review-app[bot]"]);
+      expect((await h.service.statusOfWatch(sessionId: "s1", target: target))?.requiredReviewers, ["review-app[bot]"]);
 
       h.service = h.build();
       await h.service.resume();
-      expect(h.service.statusOfWatch(sessionId: "s1", target: target)?.requiredReviewers, ["review-app[bot]"]);
+      expect((await h.service.statusOfWatch(sessionId: "s1", target: target))?.requiredReviewers, ["review-app[bot]"]);
     });
 
     test("a watch started with its own required reviewers judges its first poll by them", () async {
@@ -1688,8 +1690,8 @@ void main() {
           ciWait: 60,
         );
         expect(result, isA<PullRequestConfigAwaitingApproval>());
-        expect(config().ciWaitMinutes, 60, reason: "timings do not wait for the answer");
-        expect(config().autoMergeFor(repositoryKey: "sesori/example"), isFalse);
+        expect((await config()).ciWaitMinutes, 60, reason: "timings do not wait for the answer");
+        expect((await config()).autoMergeFor(repositoryKey: "sesori/example"), isFalse);
         final asked = h.host.asked.single;
         expect(asked.sessionId, "s2-subagent", reason: "the calling session's approval settings decide");
         expect(asked.title, "Sesori: PR monitor auto-merge");
@@ -1701,11 +1703,11 @@ void main() {
 
         expect(h.host.sent.single.sessionId, "s2");
         expect(h.host.sent.single.summary, "PR monitor: auto-merge by default for sesori/example allowed");
-        expect(config().autoMergeFor(repositoryKey: "sesori/example"), isTrue);
-        expect(config().quietMinutes, 10, reason: "Allow applies on top of later changes");
-        expect(config().replyLogins, ["review-app[bot]"], reason: "reply logins are not auto-merge settings");
+        expect((await config()).autoMergeFor(repositoryKey: "sesori/example"), isTrue);
+        expect((await config()).quietMinutes, 10, reason: "Allow applies on top of later changes");
+        expect((await config()).replyLogins, ["review-app[bot]"], reason: "reply logins are not auto-merge settings");
         expect(
-          h.service.statusOf(sessionId: "s1").watches.single.autoMerge.enabled,
+          (await h.service.statusOf(sessionId: "s1")).watches.single.autoMerge.enabled,
           isFalse,
           reason: "a watch keeps its choice",
         );
@@ -1718,7 +1720,7 @@ void main() {
 
     test("overlapping changes keep each other", () async {
       await Future.wait([configure(quiet: 5), configure(ciWait: 60)]);
-      expect(config(), PullRequestMonitorConfig.defaults.copyWith(quietMinutes: 5, ciWaitMinutes: 60));
+      expect(await config(), PullRequestMonitorConfig.defaults.copyWith(quietMinutes: 5, ciWaitMinutes: 60));
     });
 
     test("an Allow is dropped when the auto-merge settings changed while the card was open", () async {
@@ -1734,7 +1736,7 @@ void main() {
       await pumpEventQueue();
 
       expect(h.host.sent.single.summary, "PR monitor: auto-merge by default for every repository not applied");
-      expect(config(), PullRequestMonitorConfig.defaults);
+      expect(await config(), PullRequestMonitorConfig.defaults);
     });
 
     test("an Allow is dropped when the auto-merge settings changed while the card was being sent", () async {
@@ -1750,7 +1752,7 @@ void main() {
       await pumpEventQueue();
 
       expect(h.host.sent.single.summary, "PR monitor: auto-merge by default for every repository not applied");
-      expect(config(), PullRequestMonitorConfig.defaults);
+      expect(await config(), PullRequestMonitorConfig.defaults);
     });
 
     test("a declined request changes nothing and tells the session", () async {
@@ -1759,7 +1761,7 @@ void main() {
       await pumpEventQueue();
 
       expect(h.host.sent.single.summary, "PR monitor: auto-merge by default for every repository declined");
-      expect(config(), PullRequestMonitorConfig.defaults);
+      expect(await config(), PullRequestMonitorConfig.defaults);
       expect(h.store.records, isEmpty);
     });
 
@@ -1896,7 +1898,7 @@ void main() {
       await h.service.resume();
 
       expect(
-        h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+        (await h.service.statusOf(sessionId: "s1")).watches.single.autoMerge,
         isA<PullRequestOwnAutoMerge>().having((a) => a.source, "source", PullRequestAutoMergeSource.unrecorded),
       );
     });
@@ -1981,7 +1983,7 @@ void main() {
 
       h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
       await h.poll();
-      expect(h.service.statusOf(sessionId: "s1").watches, isEmpty, reason: "the merge report was sent");
+      expect((await h.service.statusOf(sessionId: "s1")).watches, isEmpty, reason: "the merge report was sent");
       expect(await stateIn(sessionIds: {"s1"}), PullRequestWatchState.merged, reason: "the merged watch stays stored");
       expect(await stateIn(sessionIds: {"s2"}), PullRequestWatchState.none);
     });

@@ -130,12 +130,16 @@ Claim the handoff only after it confirms success. With auto-merge on it also mak
 current head, whose commit message is only the PR title. Never run your own merge after "Auto-merge succeeded".
 `unmark_pr_ready` removes the label now and holds automatic readiness off, across bridge restarts, until a new commit
 is pushed or you call `mark_pr_ready`. To hold a PR, use `unmark_pr_ready` or a linked work item (below); a PR comment
-saying "hold" holds nothing.
+saying "hold" holds nothing. For a PR that must wait for a date or an event, use the work item: it also holds across
+new commits, approvals and CI runs.
 
 An open work item that links the PR (a `pull_request` link in its block) and still has open subtasks holds the merge
 and the label, for any member's list: `mark_pr_ready` refuses and names the item and its owner, and reports show it
 under "Automatic readiness blocked by:". An item with no open subtasks only waits for the PR and holds nothing.
-Finish or complete the item, or unblock it to unlink the PR, then call `mark_pr_ready` again.
+Finish or complete the item, or unblock it to unlink the PR, then call `mark_pr_ready` again. To hold a PR until a
+date or an event, block an item that has an open subtask on both the PR and what it waits for (a `time`, another
+`work_item`): with the PR alone, the item opens as soon as the PR is approved. Once it opens you are told; finish its
+subtasks, then call `mark_pr_ready`.
 
 On a PR Codex reviews (it posted its review summary), the merge also waits for Codex: until its summary says it
 finished reviewing the head commit, and then 3 more minutes after its last comment, because its inline comments can

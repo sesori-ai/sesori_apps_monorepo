@@ -52,7 +52,8 @@ class const WorkListRefusalFormatter() {
         "waiting_on names a PR no session of your profile watches, so nothing would see it settle; watch it with "
             "watch_pr first.",
       WorkListRefusal.linkedPullRequestApproved =>
-        "waiting_on names a PR whose current head is already approved, so there is nothing to wait for; go ahead.",
+        "waiting_on names only a PR whose current head is already approved, so there is nothing to wait for; go ahead. "
+            "To hold that PR back for something else, name that in waiting_on too, such as a time.",
       WorkListRefusal.linkedPullRequestMerged =>
         "waiting_on names a PR that is already merged, so there is nothing to wait for; go ahead.",
       WorkListRefusal.linkedPullRequestClosed =>

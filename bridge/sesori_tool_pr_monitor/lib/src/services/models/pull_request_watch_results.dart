@@ -74,6 +74,12 @@ final class const PullRequestWatchDetail({
   /// after a restart.
   required final bool? ready,
 
+  /// Whether `unmark_pr_ready` holds automatic readiness off at the PR's head.
+  required final bool unmarkHolds,
+
+  /// The blocked work items that hold the PR's ready label and merge.
+  required final List<PullRequestLinkedWork> linkedWork,
+
   /// Whether auto-merge applies to the PR, and which choice decides it.
   required final PullRequestEffectiveAutoMerge autoMerge,
 
@@ -97,7 +103,10 @@ sealed class const PullRequestReadyChange();
 final class const PullRequestMarkedReady({required final PullRequestMergeAttempt? mergeAttempt})
     extends PullRequestReadyChange;
 
-final class const PullRequestUnmarkedReady({required final bool wasCarried}) extends PullRequestReadyChange;
+/// [wasCarried] is whether the label was there. [holdsReadiness] is whether automatic readiness is now held at
+/// the current commit, which only a watched PR has.
+final class const PullRequestUnmarkedReady({required final bool wasCarried, required final bool holdsReadiness})
+    extends PullRequestReadyChange;
 
 /// `mark_pr_ready` refused: [linkedWork], never empty, holds the merge, so
 /// nothing changed.
