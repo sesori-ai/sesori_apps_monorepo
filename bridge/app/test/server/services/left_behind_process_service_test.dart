@@ -199,7 +199,7 @@ void main() {
     await killBridge(bridge);
     await _changeRecord(
       records: records,
-      change: (record) => record.copyWith(executable: "/usr/local/bin/claude", lastArgument: "--resume=1"),
+      change: (record) => record.copyWith(program: "claude"),
     );
 
     await startNextBridge();
@@ -297,44 +297,37 @@ wait""",
     await startNextBridge();
   });
 
-  test("a harness that replaced its command line with its name is still recognised", () {
-    const record = HarnessProcessRecord(
-      pid: 7,
-      startMarker: "start",
-      executable: "/usr/local/bin/pi",
-      lastArgument: "rpc",
-      sharedHelperArguments: [],
-      bridgePid: 1,
-      bridgeStartMarker: "start",
-      bridgeExecutable: "sesori-bridge",
-    );
-    ProcessIdentity live({required String executable, required String commandLine}) => ProcessIdentity(
-      pid: 7,
-      startMarker: "start",
-      executablePath: executable,
-      commandLine: commandLine,
-      ownerUser: null,
-      capturedAt: DateTime.utc(2026),
-    );
+  test("the launched program is recognised however its launcher shows it", () {
+    bool matches({required String program, required String commandLine}) =>
+        HarnessProcessRecord(
+          pid: 7,
+          startMarker: "start",
+          program: program,
+          sharedHelperArguments: const [],
+          bridgePid: 1,
+          bridgeStartMarker: "start",
+          bridgeExecutable: "sesori-bridge",
+        ).matches(
+          identity: ProcessIdentity(
+            pid: 7,
+            startMarker: "start",
+            executablePath: null,
+            commandLine: commandLine,
+            ownerUser: null,
+            capturedAt: DateTime.utc(2026),
+          ),
+        );
 
+    // A native binary, Pi's title, a script launcher, Hermes's inline Python.
+    expect(matches(program: "claude", commandLine: "/Users/me/.local/bin/claude -p --resume=1"), isTrue);
+    expect(matches(program: "pi", commandLine: "pi"), isTrue);
+    expect(matches(program: "copilot", commandLine: "node /opt/homebrew/bin/copilot --acp"), isTrue);
     expect(
-      record.matches(
-        identity: live(executable: "pi", commandLine: "pi"),
-      ),
+      matches(program: "hermes", commandLine: "/x/python3 -I -c sys.path.insert(0, '/Users/me/.hermes/hermes-agent')"),
       isTrue,
     );
-    expect(
-      record.matches(
-        identity: live(executable: "node", commandLine: "node /x/pi.js --mode rpc"),
-      ),
-      isTrue,
-    );
-    expect(
-      record.matches(
-        identity: live(executable: "node", commandLine: "node server.js"),
-      ),
-      isFalse,
-    );
+    expect(matches(program: "claude", commandLine: "node server.js"), isFalse);
+    expect(matches(program: "pi", commandLine: "node /x/pipeline.js --api"), isFalse);
   });
 }
 

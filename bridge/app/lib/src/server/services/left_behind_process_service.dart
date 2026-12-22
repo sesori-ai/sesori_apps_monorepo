@@ -49,7 +49,7 @@ class LeftBehindProcessService({
       final process = await _inspect(pid: record.pid);
       if (process == null) return true;
       if (!record.matches(identity: process)) {
-        Log.i("Leaving pid ${record.pid} alone: it is not the ${record.executable} an earlier bridge started");
+        Log.i("Leaving pid ${record.pid} alone: it is not the ${record.program} an earlier bridge started");
         return true;
       }
       if (await _isBridgeRunning(record: record)) {
@@ -58,7 +58,7 @@ class LeftBehindProcessService({
       }
       return await _end(record: record, process: process);
     } on Object catch (error, stackTrace) {
-      Log.w("Could not end pid ${record.pid} (${record.executable}), left by an earlier bridge", error, stackTrace);
+      Log.w("Could not end pid ${record.pid} (${record.program}), left by an earlier bridge", error, stackTrace);
       return false;
     }
   }
@@ -77,7 +77,7 @@ class LeftBehindProcessService({
   /// can no longer be found through it. Each is checked again right before a
   /// signal, so a reused pid is never hit.
   Future<bool> _end({required HarnessProcessRecord record, required ProcessIdentity process}) async {
-    Log.w("Ending pid ${record.pid} (${record.executable}): the bridge that started it is gone");
+    Log.w("Ending pid ${record.pid} (${record.program}): the bridge that started it is gone");
     final tree = [...await _descendantsOf(record: record, process: process), process];
     for (final member in tree) {
       if (await _isRunning(process: member)) await _processRepository.sendGracefulSignal(pid: member.pid);

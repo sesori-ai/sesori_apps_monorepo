@@ -1,5 +1,4 @@
 import "package:freezed_annotation/freezed_annotation.dart";
-import "package:path/path.dart" as path;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 part "harness_process_record.freezed.dart";
@@ -22,12 +21,12 @@ sealed class const HarnessProcessRecord._() with _$HarnessProcessRecord {
   const factory({
     required int pid,
     required String startMarker,
-    required String executable,
 
-    /// Only the last argument: it is enough to recognise the launch, and the
-    /// others can hold prompts or settings that do not belong on disk. For
-    /// every harness it is a fixed word, an id, an address or a path.
-    required String? lastArgument,
+    /// The name of the launched program. Its arguments are never stored, since
+    /// they can hold prompts, settings or keys.
+    required String program,
+
+    /// The harness's fixed markers of its shared helpers.
     required List<String> sharedHelperArguments,
     required int bridgePid,
     required String bridgeStartMarker,
@@ -39,17 +38,10 @@ sealed class const HarnessProcessRecord._() with _$HarnessProcessRecord {
   factory fromJson(Map<String, dynamic> json) => _$HarnessProcessRecordFromJson(json);
 
   /// Whether [identity] is the recorded process: same pid, same OS start
-  /// marker and still the program the bridge launched.
+  /// marker, and a command line that still names the launched program, as its
+  /// own name (Pi replaces everything else with it) or in a script's path.
   bool matches({required ProcessIdentity identity}) =>
-      identity.pid == pid && identity.startMarker == startMarker && _runsRecordedProgram(identity: identity);
-
-  /// A launcher script shows as `node <script> <args>`, and a harness can
-  /// replace its whole command line with its name (Pi shows as `pi`), so
-  /// either the launch's last argument or the program's name has to be there.
-  bool _runsRecordedProgram({required ProcessIdentity identity}) {
-    final liveExecutable = identity.executablePath;
-    if (liveExecutable != null && path.basename(liveExecutable) == path.basename(executable)) return true;
-    final argument = lastArgument;
-    return argument != null && argument.isNotEmpty && identity.commandLine.endsWith(" $argument");
-  }
+      identity.pid == pid &&
+      identity.startMarker == startMarker &&
+      RegExp("(^|\\W)${RegExp.escape(program)}(\\W|\$)").hasMatch(identity.commandLine);
 }

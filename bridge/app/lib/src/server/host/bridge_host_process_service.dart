@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io" as io;
 
+import "package:path/path.dart" as path;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         HostProcessService,
@@ -99,7 +100,6 @@ class BridgeHostProcessService({
         process: process,
         startMarker: inspectedIdentity?.startMarker,
         executable: executable,
-        arguments: arguments,
         sharedHelperArguments: sharedHelperArguments,
       );
     }
@@ -124,7 +124,6 @@ class BridgeHostProcessService({
     required io.Process process,
     required String? startMarker,
     required String executable,
-    required List<String> arguments,
     required Set<String> sharedHelperArguments,
   }) async {
     final bridgeStartMarker = _currentBridge.startMarker;
@@ -135,8 +134,7 @@ class BridgeHostProcessService({
     final record = HarnessProcessRecord(
       pid: process.pid,
       startMarker: startMarker,
-      executable: executable,
-      lastArgument: arguments.lastOrNull,
+      program: path.basename(executable),
       sharedHelperArguments: sharedHelperArguments.toList(),
       bridgePid: _currentBridge.pid,
       bridgeStartMarker: bridgeStartMarker,

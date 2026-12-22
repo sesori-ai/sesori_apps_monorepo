@@ -198,9 +198,9 @@ void main() {
       await spawnAgent();
 
       final record = (await harnessProcesses.readAll()).single;
-      expect((record.pid, record.startMarker, record.lastArgument), (7001, 'start-1', '--stdio'));
+      expect((record.pid, record.startMarker, record.program), (7001, 'start-1', 'agent'));
       expect((record.bridgePid, record.bridgeStartMarker), (1000, 'bridge-start'));
-      expect(record.toString(), isNot(contains('hunter2')));
+      expect(record.toString(), allOf(isNot(contains('hunter2')), isNot(contains('--stdio'))));
 
       process.exitCodeCompleter.complete(0);
       await pumpEventQueue();
