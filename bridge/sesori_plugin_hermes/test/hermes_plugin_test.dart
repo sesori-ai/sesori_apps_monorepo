@@ -14,7 +14,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
-/// The `initialize` result Hermes actually advertises (verified 2026-08-20
+/// The `initialize` result Hermes advertises before 1.0.8 (verified 2026-08-20
 /// against Hermes Agent 0.20.4): load/list/resume/fork session capabilities,
 /// image prompt support, and no `closeSession`. The base must therefore
 /// never call `session/close`. Auth mirrors `build_auth_methods()`: the
@@ -388,7 +388,7 @@ void main() {
       expect(
         fake.written.where((frame) => frame["method"] == "session/close"),
         isEmpty,
-        reason: "Hermes does not advertise closeSession, so deletion must be local-only",
+        reason: "Hermes before 1.0.8 does not advertise closeSession, so deletion must be local-only",
       );
     });
 

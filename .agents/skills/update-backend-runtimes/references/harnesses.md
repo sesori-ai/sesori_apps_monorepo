@@ -445,19 +445,14 @@ concrete problem can justify a documented temporary hold with a resolution path.
   Patch release notes can be a roll-up that defers details to the next minor;
   then diff the two tags' source, starting with `acp_adapter/` and the strings
   Sesori matches.
-- **Sesori's tools:** Hermes gets Sesori's MCP server only when its active profile
-  has no MCP servers of its own, because a session given `mcpServers` breaks the
-  profile's own servers
-  ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)).
-  On each refresh, check whether the target release contains the fix
-  ([hermes-agent#166305](https://github.com/NousResearch/hermes-agent/pull/166305), the
-  competing [#154438](https://github.com/NousResearch/hermes-agent/pull/154438) and
-  [#167455](https://github.com/NousResearch/hermes-agent/pull/167455), or any later PR
-  that closes #143502; none is in 1.0.2, checked 2026-12-11). If it does, verify live that a session given
-  Sesori's server still calls a `config.yaml` server's tool and an enabled Agent
-  Plugin's `mcp.json` server's tool, then set
-  `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` to the first release
-  with the fix, so that release and newer skip the own-servers check.
+- **Sesori's tools:** Hermes 1.0.8 and newer always gets Sesori's MCP server
+  (`HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion`). From 0.22.3 to
+  1.0.7 it gets the server only when its active profile has no MCP servers of its
+  own, because a session given `mcpServers` breaks the profile's own servers
+  ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502),
+  fixed by [hermes-agent#172734](https://github.com/NousResearch/hermes-agent/pull/172734)).
+  Remove that check only when `minVersion` reaches 1.0.8. A sandbox install needs
+  `hermes pm install --extra mcp` for any MCP check.
 
 ## Pi
 

@@ -20,15 +20,15 @@ enum HermesSesoriToolsSupport() {
 
   /// What Hermes [version] allows, given the oldest release that scopes MCP
   /// servers per session ([minVersion]) and the first one with the upstream
-  /// fix ([fixedVersion], null while none has shipped). A null [version]
-  /// (unverified install) allows nothing.
+  /// fix ([fixedVersion]). A null [version] (unverified install) allows
+  /// nothing.
   static HermesSesoriToolsSupport forVersion({
     required SemanticVersion? version,
     required SemanticVersion minVersion,
-    required SemanticVersion? fixedVersion,
+    required SemanticVersion fixedVersion,
   }) {
     if (version == null || version.compareTo(minVersion) < 0) return none;
-    if (fixedVersion != null && version.compareTo(fixedVersion) >= 0) return full;
+    if (version.compareTo(fixedVersion) >= 0) return full;
     return withoutOwnMcpServers;
   }
 }
