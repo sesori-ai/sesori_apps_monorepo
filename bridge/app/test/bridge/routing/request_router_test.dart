@@ -142,14 +142,14 @@ void main() {
       expect((await pending.completion).body, "ok");
     });
 
-    test("maps plugin operation failures to their status", () async {
+    test("maps plugin operation failures to their status without their text", () async {
       final router = RequestRouter(
         handlers: [
           _TestHandler(
             method: HttpMethod.get,
             path: "/plugin-failure",
             handle: ({required request, required targetParams}) {
-              throw const PluginOperationException.notFound(operation: "test");
+              throw const PluginOperationException.notFound(operation: "test", message: "what the user wrote");
             },
           ),
         ],
@@ -158,17 +158,17 @@ void main() {
       final response = await _route(router, _request(method: "GET", path: "/plugin-failure"));
 
       expect(response.status, 404);
-      expect(response.body, contains("PluginOperationException"));
+      expect(response.body, "Upstream failure (PluginOperationException)");
     });
 
-    test("maps unexpected routing failures to 500", () async {
+    test("maps unexpected routing failures to 500 without their text", () async {
       final router = RequestRouter(
         handlers: [
           _TestHandler(
             method: HttpMethod.get,
             path: "/failure",
             handle: ({required request, required targetParams}) {
-              throw StateError("boom");
+              throw StateError("what the user wrote");
             },
           ),
         ],
@@ -177,7 +177,7 @@ void main() {
       final response = await _route(router, _request(method: "GET", path: "/failure"));
 
       expect(response.status, 500);
-      expect(response.body, contains("boom"));
+      expect(response.body, "Internal Server Error (StateError)");
     });
   });
 }

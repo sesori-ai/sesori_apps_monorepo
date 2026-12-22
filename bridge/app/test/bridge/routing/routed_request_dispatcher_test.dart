@@ -91,7 +91,7 @@ void main() {
       final response = await (dispatch as RoutedRequestAccepted).pendingRequest.completion;
 
       expect(response.status, 500);
-      expect(response.body, contains("route failed"));
+      expect(response.body, "Internal Server Error (StateError)");
       await drain;
     });
 

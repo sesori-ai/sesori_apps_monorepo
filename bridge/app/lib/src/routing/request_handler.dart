@@ -58,8 +58,13 @@ abstract class _BodyRequestHandlerBase<REQ, RES extends Object>({
     final REQ bodyParsed;
     try {
       bodyParsed = _fromJson(decoded);
-    } catch (err) {
-      return buildErrorResponse(request: request, status: 400, message: "Bad Request: invalid JSON body: $err");
+    } catch (error, stackTrace) {
+      Log.w("${request.method} ${request.path}: invalid JSON body", error, stackTrace);
+      return buildErrorResponse(
+        request: request,
+        status: 400,
+        message: "Bad Request: invalid JSON body (${error.runtimeType.toString()})",
+      );
     }
     final result = await handleParsed(request: request, body: bodyParsed, targetParams: targetParams);
     return buildOkJsonResponse(request: request, body: result);
@@ -226,7 +231,11 @@ abstract class const RequestHandlerBase({
       );
     } on PluginOperationException catch (error, stackTrace) {
       Log.w("${request.method} ${request.path}: upstream failure", error, stackTrace);
-      return buildErrorResponse(request: request, status: error.statusCode ?? 502, message: error.toString());
+      return buildErrorResponse(
+        request: request,
+        status: error.statusCode ?? 502,
+        message: "Upstream failure (${error.runtimeType.toString()})",
+      );
     } on RelayResponse catch (error, stackTrace) {
       if (error.status < 200 || error.status >= 300) return error;
       Log.w("${request.method} ${request.path}: handler threw success response", error, stackTrace);
@@ -237,7 +246,11 @@ abstract class const RequestHandlerBase({
       );
     } on Object catch (error, stackTrace) {
       Log.w("${request.method} ${request.path}: handler failed", error, stackTrace);
-      return buildErrorResponse(request: request, status: 500, message: "Internal Server Error: $error");
+      return buildErrorResponse(
+        request: request,
+        status: 500,
+        message: "Internal Server Error (${error.runtimeType.toString()})",
+      );
     }
   }
 

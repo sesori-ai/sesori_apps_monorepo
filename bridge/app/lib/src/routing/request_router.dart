@@ -75,7 +75,7 @@ class RequestRouter({
         id: request.id,
         status: error.statusCode ?? 502,
         headers: const {},
-        body: error.toString(),
+        body: "Upstream failure (${error.runtimeType.toString()})",
       );
     } on Object catch (error, stackTrace) {
       Log.w(
@@ -99,7 +99,7 @@ class RequestRouter({
       id: request.id,
       status: 500,
       headers: const {},
-      body: "request failed: $error",
+      body: "request failed (${error.runtimeType.toString()})",
     );
   }
 }
