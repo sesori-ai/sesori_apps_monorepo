@@ -93,7 +93,9 @@ the profile, and a task a v1.16 app makes later is adopted the same way.
   measured from the later of the session's last activity and the run's fire time.
 - After the run, a pass compacts once when the window has passed, the session is quiet, the user hasn't prompted in it
   since the run, and it isn't archived. Busy leaves the run for a later pass; accepted, unsupported and a failed send
-  each record `compactRequestedAt`.
+  each record `compactRequestedAt`. While a harness process an earlier bridge left in the folder still runs
+  ([Plugin setup](plugin-setup-and-lifecycle.md)), nothing is sent or recorded and a later pass tries again; a run due
+  then isn't held, and its prompt meets the same check.
 - A run due first compacts its quiet session before firing and is held while the session works, up to 10 minutes after
   the ask, then fires or is skipped as overlapping. A run a pass held counts as late, never missed.
 - After a bridge restart the window restarts; the bridge forgets that it held a run, so past the grace it follows its

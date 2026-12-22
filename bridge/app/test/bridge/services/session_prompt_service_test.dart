@@ -161,6 +161,17 @@ void main() {
       ]);
     });
 
+    test("compacts nothing while the process of an earlier bridge still runs", () async {
+      leftBehind.refusal = LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(false));
+
+      await expectLater(service.compactSession(sessionId: "s1"), throwsA(isA<LeftBehindHarnessException>()));
+      expect(plugin.compactSessionCalls, isEmpty);
+
+      leftBehind.refusal = null;
+      await service.compactSession(sessionId: "s1");
+      expect(plugin.compactSessionCalls.single.sessionId, "backend-s1");
+    });
+
     test("records and publishes a repeated backend report once", () async {
       final published = <SessionPromptDefaultsChange>[];
       final subscription = service.promptDefaultsChanges.listen(published.add);

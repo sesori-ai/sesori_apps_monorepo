@@ -1021,6 +1021,7 @@ class Orchestrator({
       compaction: ScheduledTaskCompactionService(
         repository: scheduledTaskRepository,
         sessions: sessionRepository,
+        prompts: sessionPromptService,
         operations: sessionOperationDispatcher,
         activity: scheduledTaskActivity,
         clock: clock,

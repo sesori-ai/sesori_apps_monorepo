@@ -511,7 +511,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   start time reads differently, so the process is left alone too. A corrupt list counts
   as empty and is replaced. Failure signals: after `kill -9` of the bridge mid-turn and a restart, `ps`
   shows two processes for one session, a message sent before the kill arrives twice, or a terminal harness session ends.
-- When such a process outlives even the forced stop, a prompt, command or process start of a
+- When such a process outlives even the forced stop, a prompt, command, process start or automatic compaction of a
   session of the same harness in the same folder tries once more to end it, waits at most 8 seconds,
   and is refused while it still runs: "Claude Code is still running in this folder from
   before Sesori restarted, and it couldn't be stopped. Try again in a moment. If it keeps happening,
@@ -521,7 +521,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   a retry joins it. When the process can't be checked at all, or is no longer the recorded one, its
   record is dropped and the prompt goes on. This covers Claude Code and Pi, which run one process per
   session in its folder. The other harnesses share one process that runs in the bridge's own folder,
-  so only the bridge log names one that did not end. The first prompt of a new session is not checked. Failure signals: a second process starts next to one that
+  so only the bridge log names one that did not end. The first prompt of a new session and side questions are not checked. Failure signals: a second process starts next to one that
   did not end, a refused message is lost, or a process Sesori did not start blocks a prompt.
 - Codex keeps its long-lived app-server connection active with a local in-memory RPC;
   idle keepalives never trigger remote model discovery, and stop when the plugin is disposed.

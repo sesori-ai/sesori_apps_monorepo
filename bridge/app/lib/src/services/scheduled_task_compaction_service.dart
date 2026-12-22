@@ -8,6 +8,7 @@ import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_quietness.dart";
 import "../repositories/scheduled_task_repository.dart";
 import "../repositories/session_repository.dart";
+import "../server/models/left_behind_harness_exception.dart";
 import "scheduled_task_activity_tracker.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_service.dart";
@@ -33,6 +34,7 @@ enum DueRunGate() {
 class ScheduledTaskCompactionService({
   required final ScheduledTaskRepository _repository,
   required final SessionRepository _sessions,
+  required final SessionPromptService _prompts,
   required final SessionOperationDispatcher _operations,
   required final ScheduledTaskActivityTracker _activity,
   required final Clock _clock,
@@ -130,7 +132,8 @@ class ScheduledTaskCompactionService({
   /// Asks the harness to compact [run]'s session on the session's lane, after
   /// checking again there that nothing reached the session first. Records the
   /// ask on every answer but busy, and on a failed send, so no later pass
-  /// asks again for this run. Null when it did not ask.
+  /// asks again for this run. Null when it did not ask, as while a harness
+  /// process an earlier bridge left still runs: a later pass tries again.
   Future<SessionCompactionResult?> _compact({
     required ScheduledTaskRecord task,
     required StartedRunState run,
@@ -148,10 +151,12 @@ class ScheduledTaskCompactionService({
       final askedAt = _clock.now();
       final SessionCompactionResult result;
       try {
-        result = await _sessions.compactSession(
-          sessionId: run.sessionId,
-          promptId: SessionPromptService.generatePromptId(),
+        result = await _prompts.compactSession(sessionId: run.sessionId);
+      } on LeftBehindHarnessException {
+        Log.i(
+          "Scheduled task ${task.id} left session ${run.sessionId} uncompacted: its old harness process still runs",
         );
+        return null;
       } on Object catch (error, stackTrace) {
         Log.w("Scheduled task ${task.id} could not compact session ${run.sessionId}; not retrying", error, stackTrace);
         await _repository.recordCompactRequested(runId: run.runId, at: askedAt);

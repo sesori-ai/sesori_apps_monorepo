@@ -14,6 +14,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/accepted_prompts_repository.dart";
 import "../repositories/models/deliverable_prompt_part.dart";
 import "../repositories/models/prompt_acceptance.dart";
+import "../repositories/models/session_compaction_result.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/random_hex_id.dart";
@@ -429,6 +430,14 @@ class SessionPromptService({
   Future<void> startSessionProcess({required String sessionId}) async {
     await _requireNoLeftBehindHarness(sessionId: sessionId);
     await _sessionRepository.startSessionProcess(sessionId: sessionId);
+  }
+
+  /// Asks the harness of [sessionId] to compact its context, which starts its
+  /// process when none runs. Throws a [LeftBehindHarnessException] while one left
+  /// by an earlier bridge still runs.
+  Future<SessionCompactionResult> compactSession({required String sessionId}) async {
+    await _requireNoLeftBehindHarness(sessionId: sessionId);
+    return await _sessionRepository.compactSession(sessionId: sessionId, promptId: generatePromptId());
   }
 
   /// Throws a [LeftBehindHarnessException] while a harness process an earlier
