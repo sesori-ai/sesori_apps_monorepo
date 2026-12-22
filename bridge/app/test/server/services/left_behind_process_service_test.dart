@@ -57,6 +57,7 @@ void main() {
     Set<String> sharedHelperArguments = const {},
   }) async {
     final host = BridgeHostProcessService(
+      pluginId: "agent",
       processStarter: Process.start,
       processRepository: processes,
       harnessProcessRepository: records,
@@ -69,7 +70,7 @@ void main() {
       executable: executable ?? "/bin/sh",
       arguments: executable == null ? ["-c", script, "test-harness"] : const [],
       environment: null,
-      workingDirectory: null,
+      workingDirectory: directory.path,
       runInShell: false,
       includeParentEnvironment: true,
       lifetime: ProcessLifetime.endsWithBridge(sharedHelperArguments: sharedHelperArguments),
@@ -88,11 +89,14 @@ void main() {
     return (harness: harness.pid, children: children);
   }
 
-  Future<void> startNextBridge() => LeftBehindProcessService(
+  LeftBehindProcessService nextBridge() => LeftBehindProcessService(
+    harnessNames: const {"agent": "Test Agent"},
     harnessProcessRepository: records,
     processRepository: processes,
     clock: _FastClock(),
-  ).endLeftBehindProcesses();
+  );
+
+  Future<void> startNextBridge() => nextBridge().endLeftBehindProcesses();
 
   test("a killed bridge's harness ends with the command it was running", () async {
     final bridge = await startBridge();
@@ -296,6 +300,95 @@ void main() {
     expect(await _isRunning(pid: unrelated.pid), isTrue);
   });
 
+  test("a harness that can't be ended is refused in its folder until it is gone", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    processes = _UnstoppableProcessRepository(inner: processes);
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+
+    await expectLater(
+      leftBehind.requireEnded(pluginId: "agent", directory: directory.path),
+      throwsA(
+        isA<PluginRefusalException>().having(
+          (refusal) => refusal.userFacingReason,
+          "userFacingReason",
+          "Test Agent is still running in this folder from before Sesori restarted, and it couldn't be stopped. "
+              "Try again in a moment. If it keeps happening, restart the computer Sesori runs on.",
+        ),
+      ),
+    );
+    await leftBehind.requireEnded(pluginId: "agent", directory: "/another/folder");
+    await leftBehind.requireEnded(pluginId: "another-agent", directory: directory.path);
+    expect((await records.readAll()).single.pid, harness);
+
+    Process.killPid(harness, ProcessSignal.sigkill);
+    await _waitUntil(() async => !await _isRunning(pid: harness));
+    await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+    expect(await records.readAll(), isEmpty);
+  });
+
+  test("a prompt waits for the start's cleanup of its harness, which signals only once", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(
+      bridge: bridge,
+      script: "trap '' TERM; while :; do sleep 0.2; done",
+      childCount: 0,
+    );
+    await killBridge(bridge);
+    final signals = _SignalCountingProcessRepository(inner: processes);
+    processes = signals;
+    final leftBehind = nextBridge();
+    final cleanup = leftBehind.endLeftBehindProcesses();
+    await _waitUntil(() async => signals.graceful.contains(harness));
+
+    await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+
+    expect(await _isRunning(pid: harness), isFalse);
+    await cleanup;
+    expect(signals.graceful.where((pid) => pid == harness), hasLength(1));
+    expect(signals.forced.where((pid) => pid == harness), hasLength(1));
+  });
+
+  test("a harness that could not be checked at start is ended before the next prompt", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    processes = _FailingProcessRepository(failures: 3, inner: processes);
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+
+    await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+
+    expect(await _isRunning(pid: harness), isFalse);
+    expect(await records.readAll(), isEmpty);
+  });
+
+  test("a check that keeps failing locks nobody out", () async {
+    final bridge = await startBridge();
+    await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    await killBridge(bridge);
+    processes = _FailingProcessRepository(failures: 6, inner: processes);
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+
+    await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+
+    expect(await records.readAll(), isEmpty);
+  });
+
+  test("another bridge's running harness refuses nothing", () async {
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(bridge: bridge, script: "sleep 60; :", childCount: 0);
+    final leftBehind = nextBridge();
+    await leftBehind.endLeftBehindProcesses();
+
+    await leftBehind.requireEnded(pluginId: "agent", directory: directory.path);
+
+    expect(await _isRunning(pid: harness), isTrue);
+  });
+
   test("a shared helper keeps running with what runs below it", () async {
     final bridge = await startBridge();
     final (:harness, :children) = await startHarness(
@@ -350,6 +443,8 @@ wait""",
   test("the launched program is recognised however its launcher shows it", () {
     bool matches({required String program, required String commandLine}) =>
         HarnessProcessRecord(
+          pluginId: "agent",
+          workingDirectory: null,
           pid: 7,
           startMarker: "start",
           program: program,
@@ -471,6 +566,42 @@ class _ReusedPidProcessRepository({
     _listed = true;
     return [_reused, ...descendants];
   }
+}
+
+class _SignalCountingProcessRepository({required super.inner}) extends _DelegatingProcessRepository {
+  final List<int> graceful = [];
+  final List<int> forced = [];
+
+  @override
+  Future<SignalResult> sendGracefulSignal({required int pid}) {
+    graceful.add(pid);
+    return super.sendGracefulSignal(pid: pid);
+  }
+
+  @override
+  Future<SignalResult> sendForceSignal({required int pid}) {
+    forced.add(pid);
+    return super.sendForceSignal(pid: pid);
+  }
+}
+
+/// Delivers no signal, as if the process were stuck.
+class _UnstoppableProcessRepository({required super.inner}) extends _DelegatingProcessRepository {
+  @override
+  Future<SignalResult> sendGracefulSignal({required int pid}) async =>
+      _undelivered(pid: pid, requestedSignal: ShutdownSignal.graceful);
+
+  @override
+  Future<SignalResult> sendForceSignal({required int pid}) async =>
+      _undelivered(pid: pid, requestedSignal: ShutdownSignal.force);
+
+  SignalResult _undelivered({required int pid, required ShutdownSignal requestedSignal}) => SignalResult(
+    pid: pid,
+    requestedSignal: requestedSignal,
+    deliveredSignal: ProcessSignal.sigterm,
+    wasRequested: false,
+    attemptedAt: DateTime.utc(2026),
+  );
 }
 
 class _DelegatingProcessRepository({required final ProcessRepository _inner}) implements ProcessRepository {

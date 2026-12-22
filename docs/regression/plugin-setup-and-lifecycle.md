@@ -502,14 +502,27 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   gracefully, after 10 seconds by force. The harness process ends before its commands,
   because one that sees its command end first carries on its turn: it then takes in a
   message the resumed session gets again. What it leaves behind ends the same way, by
-  force after 2 seconds. Shared helpers and what runs below them are spared as above. It reads the process table up to three times when that fails, and the
-  whole pass takes at most 20 seconds. Anything else is left alone with one log line:
+  force after 2 seconds. Shared helpers and what runs below them are spared as above. It
+  reads the process table up to three times when that fails, and the bridge start waits at
+  most 20 seconds; what is left goes on in the background. Anything else is left alone with
+  one log line:
   a reused pid, a missing start time, a process of a bridge that still runs, and
   processes no bridge recorded, such as Claude Code in a terminal in the same folder. A
   bridge with another data folder never sees the records. After a time zone change the
   start time reads differently, so the process is left alone too. A corrupt list counts
   as empty and is replaced. Failure signals: after `kill -9` of the bridge mid-turn and a restart, `ps`
   shows two processes for one session, a message sent before the kill arrives twice, or a terminal harness session ends.
+- When such a process outlives even the forced stop, a prompt, command or process start of a
+  session of the same harness in the same folder tries once more to end it, for about 4 seconds and
+  8 at most, and is refused while it still runs: "Claude Code is still running in this folder from
+  before Sesori restarted, and it couldn't be stopped. Try again in a moment. If it keeps happening,
+  restart the computer Sesori runs on." Nothing reaches the harness, and the message stays with
+  Retry and Remove. Opening the session is not held up. When the process can't be checked, or is no
+  longer the recorded one, its record is dropped and the prompt goes on. This covers Claude Code and
+  Pi, which run one process per session in its folder. The other harnesses share one process that
+  runs in the bridge's own folder, so only the bridge log names one that did not end. The first
+  prompt of a new session is not checked. Failure signals: a second process starts next to one that
+  did not end, a refused message is lost, or a process Sesori did not start blocks a prompt.
 - Codex keeps its long-lived app-server connection active with a local in-memory RPC;
   idle keepalives never trigger remote model discovery, and stop when the plugin is disposed.
   Codex PATH installs newer than the managed target (0.162.1, and 0.169.0 under API-key

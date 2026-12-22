@@ -18,6 +18,7 @@ import "package:test/test.dart";
 void main() {
   test("stopping a child that shares helpers ends its tool command and leaves the helper running", () async {
     final host = BridgeHostProcessService(
+      pluginId: 'agent',
       processStarter: Process.start,
       processRepository: ProcessRepository(
         api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: true),

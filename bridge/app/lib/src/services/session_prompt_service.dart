@@ -22,6 +22,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
+import "../server/services/left_behind_process_service.dart";
 import "archived_session_validator.dart";
 import "chat_history_service.dart";
 import "prompt_part_delivery_service.dart";
@@ -73,6 +74,7 @@ class SessionPromptService({
   required final ChatHistoryService _chatHistory,
   required final ScheduledTaskRepository _scheduledTasks,
   required final SesoriAgentRepository _sesoriAgents,
+  required final LeftBehindProcessService _leftBehindProcesses,
 }) {
   final StreamController<SessionPromptDefaultsChange> _promptDefaultsChangesController =
       StreamController<SessionPromptDefaultsChange>.broadcast(sync: true);
@@ -433,6 +435,15 @@ class SessionPromptService({
     required Future<T> Function() send,
   }) async {
     try {
+      final session = await _sessionRepository.getStoredSession(sessionId: sessionId);
+      if (session != null) {
+        // Before the plugin accepts the prompt, so a refused one stays with
+        // the client, which offers to retry it.
+        await _leftBehindProcesses.requireEnded(
+          pluginId: session.pluginId,
+          directory: session.worktreePath ?? session.directory,
+        );
+      }
       return await send();
     } on PluginStaleOptionsException catch (error, stackTrace) {
       await _invalidateStaleOptionsCache(sessionId: sessionId);

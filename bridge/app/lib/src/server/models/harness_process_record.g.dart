@@ -24,6 +24,8 @@ Map<String, dynamic> _$HarnessProcessRecordsToJson(
 
 _HarnessProcessRecord _$HarnessProcessRecordFromJson(Map json) => _HarnessProcessRecord(
   pid: (json['pid'] as num).toInt(),
+  pluginId: json['pluginId'] as String?,
+  workingDirectory: json['workingDirectory'] as String?,
   startMarker: json['startMarker'] as String,
   program: json['program'] as String,
   sharedHelperArguments: (json['sharedHelperArguments'] as List<dynamic>).map((e) => e as String).toList(),
@@ -36,6 +38,8 @@ Map<String, dynamic> _$HarnessProcessRecordToJson(
   _HarnessProcessRecord instance,
 ) => <String, dynamic>{
   'pid': instance.pid,
+  'pluginId': ?instance.pluginId,
+  'workingDirectory': ?instance.workingDirectory,
   'startMarker': instance.startMarker,
   'program': instance.program,
   'sharedHelperArguments': instance.sharedHelperArguments,

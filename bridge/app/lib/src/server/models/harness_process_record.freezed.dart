@@ -163,7 +163,9 @@ as List<HarnessProcessRecord>,
 /// @nodoc
 mixin _$HarnessProcessRecord {
 
- int get pid; String get startMarker;/// The name of the launched program. Its arguments are never stored, since
+ int get pid;/// The harness that runs in it, or null for one a sign-in or setup check
+/// started, which holds no session.
+ String? get pluginId; String? get workingDirectory; String get startMarker;/// The name of the launched program. Its arguments are never stored, since
 /// they can hold prompts, settings or keys.
  String get program;/// The harness's fixed markers of its shared helpers.
  List<String> get sharedHelperArguments; int get bridgePid; String get bridgeStartMarker;/// Not its command line, which can hold a password option.
@@ -181,20 +183,20 @@ $HarnessProcessRecordCopyWith<HarnessProcessRecord> get copyWith => _$HarnessPro
 @override
 bool operator ==(Object other) {
   final _this = this as HarnessProcessRecord;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HarnessProcessRecord&&(identical(other.pid, _this.pid) || other.pid == _this.pid)&&(identical(other.startMarker, _this.startMarker) || other.startMarker == _this.startMarker)&&(identical(other.program, _this.program) || other.program == _this.program)&&const DeepCollectionEquality().equals(other.sharedHelperArguments, _this.sharedHelperArguments)&&(identical(other.bridgePid, _this.bridgePid) || other.bridgePid == _this.bridgePid)&&(identical(other.bridgeStartMarker, _this.bridgeStartMarker) || other.bridgeStartMarker == _this.bridgeStartMarker)&&(identical(other.bridgeExecutable, _this.bridgeExecutable) || other.bridgeExecutable == _this.bridgeExecutable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HarnessProcessRecord&&(identical(other.pid, _this.pid) || other.pid == _this.pid)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.workingDirectory, _this.workingDirectory) || other.workingDirectory == _this.workingDirectory)&&(identical(other.startMarker, _this.startMarker) || other.startMarker == _this.startMarker)&&(identical(other.program, _this.program) || other.program == _this.program)&&const DeepCollectionEquality().equals(other.sharedHelperArguments, _this.sharedHelperArguments)&&(identical(other.bridgePid, _this.bridgePid) || other.bridgePid == _this.bridgePid)&&(identical(other.bridgeStartMarker, _this.bridgeStartMarker) || other.bridgeStartMarker == _this.bridgeStartMarker)&&(identical(other.bridgeExecutable, _this.bridgeExecutable) || other.bridgeExecutable == _this.bridgeExecutable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HarnessProcessRecord;
-  return Object.hash(runtimeType,_this.pid,_this.startMarker,_this.program,const DeepCollectionEquality().hash(_this.sharedHelperArguments),_this.bridgePid,_this.bridgeStartMarker,_this.bridgeExecutable);
+  return Object.hash(runtimeType,_this.pid,_this.pluginId,_this.workingDirectory,_this.startMarker,_this.program,const DeepCollectionEquality().hash(_this.sharedHelperArguments),_this.bridgePid,_this.bridgeStartMarker,_this.bridgeExecutable);
 }
 
 @override
 String toString() {
   final _this = this as HarnessProcessRecord;
-  return 'HarnessProcessRecord(pid: ${_this.pid}, startMarker: ${_this.startMarker}, program: ${_this.program}, sharedHelperArguments: ${_this.sharedHelperArguments}, bridgePid: ${_this.bridgePid}, bridgeStartMarker: ${_this.bridgeStartMarker}, bridgeExecutable: ${_this.bridgeExecutable})';
+  return 'HarnessProcessRecord(pid: ${_this.pid}, pluginId: ${_this.pluginId}, workingDirectory: ${_this.workingDirectory}, startMarker: ${_this.startMarker}, program: ${_this.program}, sharedHelperArguments: ${_this.sharedHelperArguments}, bridgePid: ${_this.bridgePid}, bridgeStartMarker: ${_this.bridgeStartMarker}, bridgeExecutable: ${_this.bridgeExecutable})';
 }
 
 
@@ -205,7 +207,7 @@ abstract mixin class $HarnessProcessRecordCopyWith<$Res>  {
   factory $HarnessProcessRecordCopyWith(HarnessProcessRecord value, $Res Function(HarnessProcessRecord) _then) = _$HarnessProcessRecordCopyWithImpl;
 @useResult
 $Res call({
- int pid, String startMarker, String program, List<String> sharedHelperArguments, int bridgePid, String bridgeStartMarker, String? bridgeExecutable
+ int pid, String? pluginId, String? workingDirectory, String startMarker, String program, List<String> sharedHelperArguments, int bridgePid, String bridgeStartMarker, String? bridgeExecutable
 });
 
 
@@ -222,10 +224,12 @@ class _$HarnessProcessRecordCopyWithImpl<$Res>
 
 /// Create a copy of HarnessProcessRecord
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pid = null,Object? startMarker = null,Object? program = null,Object? sharedHelperArguments = null,Object? bridgePid = null,Object? bridgeStartMarker = null,Object? bridgeExecutable = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pid = null,Object? pluginId = freezed,Object? workingDirectory = freezed,Object? startMarker = null,Object? program = null,Object? sharedHelperArguments = null,Object? bridgePid = null,Object? bridgeStartMarker = null,Object? bridgeExecutable = freezed,}) {
   return _then(HarnessProcessRecord(
 pid: null == pid ? _self.pid : pid // ignore: cast_nullable_to_non_nullable
-as int,startMarker: null == startMarker ? _self.startMarker : startMarker // ignore: cast_nullable_to_non_nullable
+as int,pluginId: freezed == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String?,workingDirectory: freezed == workingDirectory ? _self.workingDirectory : workingDirectory // ignore: cast_nullable_to_non_nullable
+as String?,startMarker: null == startMarker ? _self.startMarker : startMarker // ignore: cast_nullable_to_non_nullable
 as String,program: null == program ? _self.program : program // ignore: cast_nullable_to_non_nullable
 as String,sharedHelperArguments: null == sharedHelperArguments ? _self.sharedHelperArguments : sharedHelperArguments // ignore: cast_nullable_to_non_nullable
 as List<String>,bridgePid: null == bridgePid ? _self.bridgePid : bridgePid // ignore: cast_nullable_to_non_nullable
@@ -243,10 +247,14 @@ as String?,
 @JsonSerializable()
 
 class _HarnessProcessRecord extends HarnessProcessRecord {
-  const _HarnessProcessRecord({required this.pid, required this.startMarker, required this.program, required  List<String> sharedHelperArguments, required this.bridgePid, required this.bridgeStartMarker, required this.bridgeExecutable}): _sharedHelperArguments = sharedHelperArguments,super._();
+  const _HarnessProcessRecord({required this.pid, required this.pluginId, required this.workingDirectory, required this.startMarker, required this.program, required  List<String> sharedHelperArguments, required this.bridgePid, required this.bridgeStartMarker, required this.bridgeExecutable}): _sharedHelperArguments = sharedHelperArguments,super._();
   factory _HarnessProcessRecord.fromJson(Map<String, dynamic> json) => _$HarnessProcessRecordFromJson(json);
 
 @override final  int pid;
+/// The harness that runs in it, or null for one a sign-in or setup check
+/// started, which holds no session.
+@override final  String? pluginId;
+@override final  String? workingDirectory;
 @override final  String startMarker;
 /// The name of the launched program. Its arguments are never stored, since
 /// they can hold prompts, settings or keys.
@@ -278,18 +286,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HarnessProcessRecord&&(identical(other.pid, pid) || other.pid == pid)&&(identical(other.startMarker, startMarker) || other.startMarker == startMarker)&&(identical(other.program, program) || other.program == program)&&const DeepCollectionEquality().equals(other.sharedHelperArguments, _sharedHelperArguments)&&(identical(other.bridgePid, bridgePid) || other.bridgePid == bridgePid)&&(identical(other.bridgeStartMarker, bridgeStartMarker) || other.bridgeStartMarker == bridgeStartMarker)&&(identical(other.bridgeExecutable, bridgeExecutable) || other.bridgeExecutable == bridgeExecutable));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HarnessProcessRecord&&(identical(other.pid, pid) || other.pid == pid)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.workingDirectory, workingDirectory) || other.workingDirectory == workingDirectory)&&(identical(other.startMarker, startMarker) || other.startMarker == startMarker)&&(identical(other.program, program) || other.program == program)&&const DeepCollectionEquality().equals(other.sharedHelperArguments, _sharedHelperArguments)&&(identical(other.bridgePid, bridgePid) || other.bridgePid == bridgePid)&&(identical(other.bridgeStartMarker, bridgeStartMarker) || other.bridgeStartMarker == bridgeStartMarker)&&(identical(other.bridgeExecutable, bridgeExecutable) || other.bridgeExecutable == bridgeExecutable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pid,startMarker,program,const DeepCollectionEquality().hash(_sharedHelperArguments),bridgePid,bridgeStartMarker,bridgeExecutable);
+    return Object.hash(runtimeType,pid,pluginId,workingDirectory,startMarker,program,const DeepCollectionEquality().hash(_sharedHelperArguments),bridgePid,bridgeStartMarker,bridgeExecutable);
 }
 
 @override
 String toString() {
-    return 'HarnessProcessRecord(pid: $pid, startMarker: $startMarker, program: $program, sharedHelperArguments: $sharedHelperArguments, bridgePid: $bridgePid, bridgeStartMarker: $bridgeStartMarker, bridgeExecutable: $bridgeExecutable)';
+    return 'HarnessProcessRecord(pid: $pid, pluginId: $pluginId, workingDirectory: $workingDirectory, startMarker: $startMarker, program: $program, sharedHelperArguments: $sharedHelperArguments, bridgePid: $bridgePid, bridgeStartMarker: $bridgeStartMarker, bridgeExecutable: $bridgeExecutable)';
 }
 
 
@@ -300,7 +308,7 @@ abstract mixin class _$HarnessProcessRecordCopyWith<$Res> implements $HarnessPro
   factory _$HarnessProcessRecordCopyWith(_HarnessProcessRecord value, $Res Function(_HarnessProcessRecord) _then) = __$HarnessProcessRecordCopyWithImpl;
 @override @useResult
 $Res call({
- int pid, String startMarker, String program, List<String> sharedHelperArguments, int bridgePid, String bridgeStartMarker, String? bridgeExecutable
+ int pid, String? pluginId, String? workingDirectory, String startMarker, String program, List<String> sharedHelperArguments, int bridgePid, String bridgeStartMarker, String? bridgeExecutable
 });
 
 
@@ -317,10 +325,12 @@ class __$HarnessProcessRecordCopyWithImpl<$Res>
 
 /// Create a copy of HarnessProcessRecord
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pid = null,Object? startMarker = null,Object? program = null,Object? sharedHelperArguments = null,Object? bridgePid = null,Object? bridgeStartMarker = null,Object? bridgeExecutable = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pid = null,Object? pluginId = freezed,Object? workingDirectory = freezed,Object? startMarker = null,Object? program = null,Object? sharedHelperArguments = null,Object? bridgePid = null,Object? bridgeStartMarker = null,Object? bridgeExecutable = freezed,}) {
   return _then(_HarnessProcessRecord(
 pid: null == pid ? _self.pid : pid // ignore: cast_nullable_to_non_nullable
-as int,startMarker: null == startMarker ? _self.startMarker : startMarker // ignore: cast_nullable_to_non_nullable
+as int,pluginId: freezed == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String?,workingDirectory: freezed == workingDirectory ? _self.workingDirectory : workingDirectory // ignore: cast_nullable_to_non_nullable
+as String?,startMarker: null == startMarker ? _self.startMarker : startMarker // ignore: cast_nullable_to_non_nullable
 as String,program: null == program ? _self.program : program // ignore: cast_nullable_to_non_nullable
 as String,sharedHelperArguments: null == sharedHelperArguments ? _self._sharedHelperArguments : sharedHelperArguments // ignore: cast_nullable_to_non_nullable
 as List<String>,bridgePid: null == bridgePid ? _self.bridgePid : bridgePid // ignore: cast_nullable_to_non_nullable

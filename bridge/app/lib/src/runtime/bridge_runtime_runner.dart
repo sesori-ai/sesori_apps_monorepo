@@ -716,7 +716,8 @@ class const BridgeRuntimeRunner._() {
       final harnessProcessRepository = HarnessProcessRepository(
         fileApi: RuntimeFileApi(runtimeDirectory: options.dataDirectory),
       );
-      final hostProcessService = BridgeHostProcessService(
+      BridgeHostProcessService hostProcessServiceOf({required String? pluginId}) => BridgeHostProcessService(
+        pluginId: pluginId,
         processStarter: io.Process.start,
         processRepository: processRepository,
         harnessProcessRepository: harnessProcessRepository,
@@ -773,7 +774,7 @@ class const BridgeRuntimeRunner._() {
         processRepository: processRepository,
         clock: serverClock,
         environment: environment,
-        processes: hostProcessService,
+        processesOf: hostProcessServiceOf,
         resolveIdleTimeoutMins: ({required pluginId}) =>
             bridgeSettingsRepository.currentSettings.plugins.idleTimeoutMinsFor(pluginId: pluginId),
         settingsChanges: bridgeSettingsRepository.settingsChanges,
@@ -787,7 +788,7 @@ class const BridgeRuntimeRunner._() {
       final activePluginRuntime = PluginRuntime(
         registrations: pluginRuntimeRegistrations,
         generationFactory: generationFactory,
-        setupProcesses: hostProcessService,
+        setupProcesses: hostProcessServiceOf(pluginId: null),
         environment: environment,
         clock: serverClock,
         shutdownBudget: _pluginShutdownBudget,
@@ -868,11 +869,13 @@ class const BridgeRuntimeRunner._() {
       await generationFactory.enforceBridgeOwnership();
       // After a replaced bridge is gone and before any plugin starts, so no
       // session is resumed next to the process that still works on it.
-      await LeftBehindProcessService(
+      final leftBehindProcesses = LeftBehindProcessService(
         harnessProcessRepository: harnessProcessRepository,
         processRepository: processRepository,
         clock: serverClock,
-      ).endLeftBehindProcesses();
+        harnessNames: {for (final plugin in registeredPlugins) plugin.id: plugin.displayName},
+      );
+      await leftBehindProcesses.endLeftBehindProcesses();
       if (startAbortController.isAborted) {
         Log.i("Bridge startup aborted as requested.");
         return 0;
@@ -992,6 +995,7 @@ class const BridgeRuntimeRunner._() {
         pluginRuntime: activePluginRuntime,
         bridgeSettingsRepository: bridgeSettingsRepository,
         sleepPreventionService: sleepPreventionService,
+        leftBehindProcesses: leftBehindProcesses,
         clock: serverClock,
         database: database,
         chatHistoryDatabase: chatHistoryDatabase,

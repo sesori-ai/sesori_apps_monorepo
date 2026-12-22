@@ -36,6 +36,10 @@ class BridgeHostProcessService({
   required final ProcessRepository _processRepository,
   required final HarnessProcessRepository _harnessProcessRepository,
   required final ProcessIdentity _currentBridge,
+
+  /// The plugin whose sessions the children run, or null for setup checks and
+  /// sign-ins.
+  required final String? _pluginId,
   required final ServerClock _clock,
   required final ProcessUser? _currentUser,
   required final bool _isWindows,
@@ -100,6 +104,7 @@ class BridgeHostProcessService({
         process: process,
         startMarker: inspectedIdentity?.startMarker,
         executable: executable,
+        workingDirectory: workingDirectory,
         sharedHelperArguments: sharedHelperArguments,
       );
     }
@@ -124,6 +129,7 @@ class BridgeHostProcessService({
     required io.Process process,
     required String? startMarker,
     required String executable,
+    required String? workingDirectory,
     required Set<String> sharedHelperArguments,
   }) async {
     final bridgeStartMarker = _currentBridge.startMarker;
@@ -133,6 +139,8 @@ class BridgeHostProcessService({
     }
     final record = HarnessProcessRecord(
       pid: process.pid,
+      pluginId: _pluginId,
+      workingDirectory: workingDirectory,
       startMarker: startMarker,
       program: path.basename(executable),
       sharedHelperArguments: sharedHelperArguments.toList(),

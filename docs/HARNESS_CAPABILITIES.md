@@ -765,6 +765,8 @@ tree (its parent exited earlier) or started after the snapshot is not reached, a
 only the process itself is signalled. After `kill -9` of the bridge on macOS or Linux, the next bridge start with the
 same data folder ends every harness process the dead bridge left, with what descends from it and except those shared
 helpers, before any plugin starts. A command whose harness process already exited on its own by then is not found.
+When one can't be ended, Claude Code and Pi refuse prompts to sessions in its folder until it is gone; for the
+others only the bridge log says so.
 Windows ends them through the job object at the kill itself; Oh My Pi and Hermes start outside it and are not covered.
 
 | Harness | Detail |

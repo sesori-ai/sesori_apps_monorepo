@@ -245,7 +245,8 @@ defaults and queued client sends coherent.
   Retry and Remove; later local sends wait behind it. When the harness refused
   the send with a reason its plugin wrote for the user (a 409
   `SendPromptErrorResponse` with code `refused`, such as Codex's model provider
-  mismatch), the reason fades in with the failure as a second line under
+  mismatch, or a process left by a crashed bridge that
+  [could not be ended](plugin-setup-and-lifecycle.md)), the reason fades in with the failure as a second line under
   "Couldn’t send", the prompt row easing its height; a long reason stops at
   four lines and tapping it shows the rest. Other failures, and older bridges'
   plain-text answers, show no reason. The failed state and its reason live only

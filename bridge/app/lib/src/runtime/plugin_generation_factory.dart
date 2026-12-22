@@ -57,9 +57,8 @@ class PluginGenerationFactory({
   required final ServerClock _clock,
   required Map<String, String> environment,
 
-  /// The bridge's one process service, shared by every generation so all
-  /// runtimes land in the same Windows job object.
-  required final HostProcessService _processes,
+  /// The process service of a plugin. All share one Windows job object.
+  required final HostProcessService Function({required String pluginId}) _processesOf,
 
   /// Resolves the currently configured idle timeout for a plugin, in minutes.
   /// Read live at each [PluginHost.pluginIdleTimeout] access so runtime
@@ -306,7 +305,7 @@ class PluginGenerationFactory({
         terminatedBridgeIdentities: resolution.terminatedBridges,
         processRepository: _processRepository,
       ),
-      processes: _processes,
+      processes: _processesOf(pluginId: descriptor.id),
       ports: const BridgeHostPortService(loopbackPortApi: LoopbackPortApi()),
       store: request.registration.store,
       sesoriMcp: BridgeSesoriMcpAccessImpl(

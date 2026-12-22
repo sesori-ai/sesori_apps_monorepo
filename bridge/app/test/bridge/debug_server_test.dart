@@ -23,6 +23,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/fake_host_update_check_service.dart";
+import "../helpers/fake_left_behind_processes.dart";
 import "../helpers/fakes/fake_bridge_plugin.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/secret_test_support.dart";
@@ -45,6 +46,7 @@ Future<_DebugServerHarness> _createDebugServerHarness({
   final lifecycleService = await createSinglePluginLifecycleService(plugin: plugin);
   final testChatHistory = createTestChatHistory();
   final composition = Orchestrator(
+    leftBehindProcesses: FakeLeftBehindProcesses(),
     sleepPreventionService: createTestSleepPreventionService(bridgeSettingsRepository: null, wakeLockRepository: null),
     connectionNotificationPolicies: const Stream.empty(),
     config: BridgeConfig(

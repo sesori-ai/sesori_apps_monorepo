@@ -13,6 +13,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
@@ -46,6 +47,7 @@ void main() {
       );
       final dispatcher = SessionOperationDispatcher(sessionRepository: repository);
       final service = SessionPromptService(
+        leftBehindProcesses: FakeLeftBehindProcesses(),
         sesoriAgents: const FakeSesoriAgents(),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
