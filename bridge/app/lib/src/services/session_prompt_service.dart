@@ -122,6 +122,58 @@ class SessionPromptService({
     );
   }
 
+  /// Stores the first message of the new session [sessionId], in the
+  /// transaction that stores the session, so neither is ever left without the
+  /// other. [sendFirstPrompt] then sends it.
+  Future<void> keepFirstPrompt({required String sessionId, required CreateSessionRequest request}) =>
+      _waitingPrompts.add(
+        promptId: _firstPromptId(sessionId: sessionId),
+        request: _firstPromptRequest(sessionId: sessionId, request: request),
+        listedAs: QueuedPromptDispatchState.queued,
+      );
+
+  /// Sends what [keepFirstPrompt] stored. Throws when the harness refuses it,
+  /// unless the bridge is stopping: the next one then sends it.
+  Future<void> sendFirstPrompt({required String sessionId, required CreateSessionRequest request}) =>
+      _dispatcher.dispatch(
+        sessionId: sessionId,
+        operation: SessionOperation.sendPrompt,
+        body: () async {
+          final promptId = _firstPromptId(sessionId: sessionId);
+          if (!_waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
+          try {
+            await _sendKeptPrompt(
+              promptId: promptId,
+              request: _firstPromptRequest(sessionId: sessionId, request: request),
+            );
+          } on Object catch (error, stackTrace) {
+            if (!_waitingPrompts.isShuttingDown) rethrow;
+            Log.w("The first prompt of session $sessionId waits for the next bridge start", error, stackTrace);
+          }
+        },
+      );
+
+  /// Names a session's first message, also to the bridge that finds it after a restart.
+  static String _firstPromptId({required String sessionId}) => "prm_first_$sessionId";
+
+  static SendPromptRequest _firstPromptRequest({required String sessionId, required CreateSessionRequest request}) =>
+      SendPromptRequest(
+        sessionId: sessionId,
+        parts: request.parts,
+        agent: request.agent,
+        model: request.model,
+        command: request.command,
+        commandSource: request.commandSource,
+        variant: request.variant,
+        fastMode: request.fastMode,
+        promptId: _firstPromptId(sessionId: sessionId),
+      );
+
+  /// Whether [promptId] is the first message its session was created with, and
+  /// the session has shown none since.
+  Future<bool> _isPendingFirstPrompt({required String sessionId, required String promptId}) async =>
+      promptId == _firstPromptId(sessionId: sessionId) && !await _chatHistory.hasStoredMessages(sessionId: sessionId);
+
   /// Sends again, in order, the prompts an earlier bridge stop left unsent.
   /// Returns once each is ahead of any prompt its session accepts later.
   Future<void> recoverWaitingPrompts() async {
@@ -146,15 +198,32 @@ class SessionPromptService({
       if (prompt == null) {
         return await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId);
       }
-      await _sendKeptPrompt(prompt: prompt);
+      await _resendKeptPrompt(prompt: prompt);
       return true;
     },
   );
 
-  Future<void> _sendKeptPrompt({required WaitingPrompt prompt}) {
+  Future<void> _resendKeptPrompt({required WaitingPrompt prompt}) async {
     final WaitingPrompt(:sessionId, :promptId, :request) = prompt;
+    // Several harnesses can't load a session without a turn once they
+    // restarted, so the first message gets a new one.
+    if (await _isPendingFirstPrompt(sessionId: sessionId, promptId: promptId)) {
+      await _replaceHarnessSession(
+        sessionId: sessionId,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        fastMode: request.fastMode,
+        agent: null,
+        model: null,
+      );
+    }
+    await _sendKeptPrompt(promptId: promptId, request: request);
+  }
+
+  Future<void> _sendKeptPrompt({required String promptId, required SendPromptRequest request}) {
     return _sendPrompt(
-      sessionId: sessionId,
+      sessionId: request.sessionId,
       promptId: promptId,
       parts: request.parts,
       variant: request.variant,
@@ -181,7 +250,7 @@ class SessionPromptService({
         body: () async {
           if (!_waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
           Log.i("Sending prompt $promptId of session $sessionId again: an earlier bridge never handed it over");
-          await _sendKeptPrompt(prompt: prompt);
+          await _resendKeptPrompt(prompt: prompt);
         },
       );
     } on Object catch (error, stackTrace) {
@@ -409,6 +478,7 @@ class SessionPromptService({
         origin: origin,
         parts: await _withFirstPromptContext(
           sessionId: sessionId,
+          promptId: promptId,
           parts: [
             if (runContext != null) DeliverablePromptPart.text(text: runContext),
             ...await _deliverableParts(sessionId: sessionId, parts: parts),
@@ -432,7 +502,11 @@ class SessionPromptService({
           sessionId: sessionId,
           promptId: promptId,
           command: command,
-          arguments: await _withFirstCommandContext(sessionId: sessionId, arguments: arguments ?? ''),
+          arguments: await _withFirstCommandContext(
+            sessionId: sessionId,
+            promptId: promptId,
+            arguments: arguments ?? '',
+          ),
           userVisibleArguments: arguments == null || arguments.trim().isEmpty ? null : arguments,
           origin: origin,
           variant: variant,
@@ -483,6 +557,7 @@ class SessionPromptService({
           fastMode: fastMode,
           promptId: promptId,
         ),
+        listedAs: null,
       );
     }
     final PromptAcceptance acceptance;
@@ -610,16 +685,24 @@ class SessionPromptService({
   /// first prompt is. A fork that kept nothing has had no first prompt yet.
   Future<List<DeliverablePromptPart>> _withFirstPromptContext({
     required String sessionId,
+    required String promptId,
     required List<DeliverablePromptPart> parts,
   }) async {
-    if (!await _chatHistory.isKnownEmpty(sessionId: sessionId)) return parts;
+    final opensConversation =
+        await _isPendingFirstPrompt(sessionId: sessionId, promptId: promptId) ||
+        await _chatHistory.isKnownEmpty(sessionId: sessionId);
+    if (!opensConversation) return parts;
     return [...await _worktreeContextParts(sessionId: sessionId), ...parts];
   }
 
   /// [arguments], led by the same context when a command opens the
   /// conversation, joined as session creation joins them.
-  Future<String> _withFirstCommandContext({required String sessionId, required String arguments}) async {
-    final context = await _withFirstPromptContext(sessionId: sessionId, parts: const []);
+  Future<String> _withFirstCommandContext({
+    required String sessionId,
+    required String promptId,
+    required String arguments,
+  }) async {
+    final context = await _withFirstPromptContext(sessionId: sessionId, promptId: promptId, parts: const []);
     if (context case [DeliverablePromptPartText(:final text)]) {
       final trimmedArguments = arguments.trim();
       return trimmedArguments.isEmpty ? text.trimRight() : "${text.trimRight()}\n\n$trimmedArguments";
@@ -671,7 +754,7 @@ class SessionPromptService({
       // it works on every harness.
       RewindRemovalFirstTurn(:final removedMessageIds) => (
         removedMessageIds: removedMessageIds,
-        edit: () => _replaceHarnessSession(
+        edit: () => _replaceFirstTurn(
           sessionId: sessionId,
           parts: parts,
           variant: variant,
@@ -735,10 +818,8 @@ class SessionPromptService({
     }
   }
 
-  /// Moves the session onto a new harness session whose first prompt is
-  /// [parts], then purges the history of the sub-agent sessions that went
-  /// with the old one.
-  Future<void> _replaceHarnessSession({
+  /// Moves the session onto a new harness session whose first prompt is [parts].
+  Future<void> _replaceFirstTurn({
     required String sessionId,
     required List<PromptPart> parts,
     required SessionVariant? variant,
@@ -747,13 +828,35 @@ class SessionPromptService({
     required PromptModel? model,
   }) async {
     final userParts = await _deliverableParts(sessionId: sessionId, parts: parts);
-    final removedSessionIds = await _sessionRepository.replaceBackendSession(
+    await _replaceHarnessSession(
       sessionId: sessionId,
       parts: [
         ...await _worktreeContextParts(sessionId: sessionId),
         ...userParts,
       ],
       userVisibleText: DeliverablePromptPart.userVisibleText(parts: userParts),
+      variant: variant,
+      fastMode: fastMode,
+      agent: agent,
+      model: model,
+    );
+  }
+
+  /// Moves the session onto a new harness session, then purges the history of
+  /// the sub-agent sessions that went with the old one.
+  Future<void> _replaceHarnessSession({
+    required String sessionId,
+    required List<DeliverablePromptPart> parts,
+    required String? userVisibleText,
+    required SessionVariant? variant,
+    required bool fastMode,
+    required String? agent,
+    required PromptModel? model,
+  }) async {
+    final removedSessionIds = await _sessionRepository.replaceBackendSession(
+      sessionId: sessionId,
+      parts: parts,
+      userVisibleText: userVisibleText,
       variant: variant,
       fastMode: fastMode,
       agent: agent,

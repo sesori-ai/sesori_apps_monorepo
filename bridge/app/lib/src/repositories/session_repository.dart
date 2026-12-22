@@ -990,7 +990,7 @@ class SessionRepository({
         directory: binding.directory,
         parentSessionId: null,
         parts: parts.map((part) => part.toPlugin()).toList(growable: false),
-        // Only the user edits a session's first message.
+        // Only the user's own first message is edited or sent again.
         origin: PluginPromptOrigin.user,
         userVisibleText: userVisibleText,
         variant: _toPluginVariant(variant),

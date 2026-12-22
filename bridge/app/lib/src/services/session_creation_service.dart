@@ -35,6 +35,7 @@ class SessionCreationService({
   required final PromptPartDeliveryService _promptPartDelivery,
   required final SessionDeletionService _sessionDeletionService,
   required final HarnessAccountService _harnessAccountService,
+  required final SessionPromptService _prompts,
 }) {
   final PendingOperations _lateMetadataWork = PendingOperations();
   bool _acceptingLateMetadata = true;
@@ -155,6 +156,11 @@ class SessionCreationService({
             ),
       fastMode: request.fastMode,
     );
+    // A person's first message goes as every later one does: the session is
+    // created without it, and the bridge keeps it until its harness has it. A
+    // scheduled run's goes with the creation.
+    final keepsFirstPrompt =
+        scheduledRun == null && register == null && (normalizedCommand != null || request.parts.isNotEmpty);
     final firstText = _nonBlankTexts(
       texts: request.parts.whereType<PromptPartText>().map((part) => part.text),
     ).firstOrNull;
@@ -167,7 +173,7 @@ class SessionCreationService({
     final reservedSessionId = await _sessionRepository.reserveSessionId();
     // A create with a command sends none of the user's parts (see
     // _buildPromptParts), so it saves nothing.
-    final userParts = normalizedCommand == null
+    final userParts = normalizedCommand == null && !keepsFirstPrompt
         ? await _promptPartDelivery.deliverableParts(
             sessionId: reservedSessionId,
             inlineImages: _sessionRepository.inlineImagesSupported(pluginId: request.pluginId),
@@ -211,6 +217,7 @@ class SessionCreationService({
     }
     // A scheduled run's prompt is the user's saved text, but Sesori sends it.
     final origin = scheduledRun == null ? PluginPromptOrigin.user : PluginPromptOrigin.sesori;
+    final sendsNoPrompt = normalizedCommand != null || keepsFirstPrompt;
     final created = await _sessionRepository.createSession(
       reservedSessionId: reservedSessionId,
       pluginId: request.pluginId,
@@ -224,11 +231,11 @@ class SessionCreationService({
         runContext: runContext,
       ),
       origin: origin,
-      userVisibleText: normalizedCommand == null ? userVisibleText : null,
-      variant: normalizedCommand == null || normalizedCommand.isEmpty ? request.variant : null,
+      userVisibleText: sendsNoPrompt ? null : userVisibleText,
+      variant: sendsNoPrompt ? null : request.variant,
       fastMode: request.fastMode,
-      agent: normalizedCommand == null || normalizedCommand.isEmpty ? request.agent : null,
-      model: normalizedCommand == null || normalizedCommand.isEmpty ? request.model : null,
+      agent: sendsNoPrompt ? null : request.agent,
+      model: sendsNoPrompt ? null : request.model,
       isDedicated: worktreeState.isDedicated,
       worktreePath: worktreeState.worktreePath,
       baseBranch: worktreeState.baseBranch,
@@ -237,32 +244,40 @@ class SessionCreationService({
       lastAgentModel: promptDefaults.model,
       accountId: accountId,
       scheduledRun: scheduledRun,
-      completeInTransaction: register,
+      completeInTransaction: keepsFirstPrompt
+          ? ({required sessionId}) => _prompts.keepFirstPrompt(sessionId: sessionId, request: request)
+          : register,
     );
     try {
-      await _maybeSendCommand(
-        session: created,
-        command: normalizedCommand,
-        arguments: _buildCommandArguments(
-          userArguments: firstText ?? '',
-          worktreeResult: worktreeResult,
-        ),
-        userVisibleArguments: firstText,
-        origin: origin,
-        variant: request.variant,
-        fastMode: request.fastMode,
-        agent: request.agent,
-        model: request.model,
-        commandSource: request.commandSource,
-      );
-    } on PluginStaleOptionsException {
-      // The harness ran nothing, so the session it just made would sit empty
-      // beside the corrected retry; it goes before the refusal is reported.
-      await _deleteRefusedSession(
-        sessionId: created.id,
-        // Only a project-less session got a folder of its own to remove.
-        deleteSessionFolder: _projectCatalogIdentityCalculator.isScratchRoot(path: request.projectId),
-      );
+      if (keepsFirstPrompt) {
+        await _prompts.sendFirstPrompt(sessionId: created.id, request: request);
+      } else {
+        await _maybeSendCommand(
+          session: created,
+          command: normalizedCommand,
+          arguments: _buildCommandArguments(
+            userArguments: firstText ?? '',
+            worktreeResult: worktreeResult,
+          ),
+          userVisibleArguments: firstText,
+          origin: origin,
+          variant: request.variant,
+          fastMode: request.fastMode,
+          agent: request.agent,
+          model: request.model,
+          commandSource: request.commandSource,
+        );
+      }
+    } on Object catch (error) {
+      // The client keeps a refused first message, so the session just made
+      // would sit empty beside the retry; it goes before the refusal is reported.
+      if (keepsFirstPrompt || error is PluginStaleOptionsException) {
+        await _deleteRefusedSession(
+          sessionId: created.id,
+          // Only a project-less session got a folder of its own to remove.
+          deleteSessionFolder: _projectCatalogIdentityCalculator.isScratchRoot(path: request.projectId),
+        );
+      }
       rethrow;
     }
     // Neither a scheduled run nor Sesori's own session may change the user's
@@ -284,7 +299,7 @@ class SessionCreationService({
   }
 
   Future<void> _deleteRefusedSession({required String sessionId, required bool deleteSessionFolder}) async {
-    Log.i("Deleting session $sessionId: its first command was refused as stale");
+    Log.i("Deleting session $sessionId: its first message was refused");
     try {
       await _sessionDeletionService.deleteSession(
         sessionId: sessionId,
@@ -293,7 +308,7 @@ class SessionCreationService({
         deleteSessionFolder: deleteSessionFolder,
       );
     } on Object catch (error, stackTrace) {
-      Log.w("Failed to delete session $sessionId after its command was refused as stale", error, stackTrace);
+      Log.w("Failed to delete session $sessionId after its first message was refused", error, stackTrace);
     }
   }
 

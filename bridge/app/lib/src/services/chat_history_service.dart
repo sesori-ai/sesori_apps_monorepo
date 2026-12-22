@@ -682,17 +682,24 @@ class ChatHistoryService({
   /// prompt. Read from the store alone, so a session the store has not caught
   /// up with is not known to be empty.
   Future<bool> isKnownEmpty({required String sessionId}) async {
-    final page = await _storedOnlyPage(
-      sessionId: sessionId,
-      window: const HistoryWindowNewest(limit: 1, before: null),
-      // Every send asks this, including wake-ups and task runs the bridge
-      // starts before it registers, and the page never leaves this method, so
-      // its references take a placeholder instead of the bridge id.
-      attachmentProjection: const StoredReferenceMessageAttachmentProjection(bridgeId: "history-emptiness-check"),
-      toolOutputDelivery: ToolOutputDelivery.onExpand,
-    );
+    final page = await _newestStored(sessionId: sessionId);
     return page.messages.isEmpty && !page.awaitingHarnessSync;
   }
+
+  /// Whether the store holds any message of [sessionId]. Its harness may hold
+  /// some the store has not caught up with.
+  Future<bool> hasStoredMessages({required String sessionId}) async =>
+      (await _newestStored(sessionId: sessionId)).messages.isNotEmpty;
+
+  Future<SessionMessagesPage> _newestStored({required String sessionId}) => _storedOnlyPage(
+    sessionId: sessionId,
+    window: const HistoryWindowNewest(limit: 1, before: null),
+    // Every send asks this, including wake-ups and task runs the bridge
+    // starts before it registers, and the page never leaves this service, so
+    // its references take a placeholder instead of the bridge id.
+    attachmentProjection: const StoredReferenceMessageAttachmentProjection(bridgeId: "history-emptiness-check"),
+    toolOutputDelivery: ToolOutputDelivery.onExpand,
+  );
 
   /// The prompts in the session's history whose whole text holds [query],
   /// ignoring case, oldest first, each with the words around its first match.

@@ -68,6 +68,8 @@ class WaitingPromptService({
   final StreamController<KeptPromptChange> _queueChanges = StreamController.broadcast(sync: true);
   bool _shuttingDown = false;
 
+  bool get isShuttingDown => _shuttingDown;
+
   Stream<KeptPromptChange> get queueChanges => _queueChanges.stream;
 
   /// Reads what an earlier bridge left. Returns what is safe to send again, oldest first.
@@ -98,16 +100,24 @@ class WaitingPromptService({
   bool holds({required String sessionId, required String promptId}) =>
       _find(sessionId: sessionId, promptId: promptId) != null;
 
-  /// Stores the prompt [request] before its harness is called.
-  Future<void> add({required String promptId, required SendPromptRequest request}) async {
+  /// Stores the prompt [request] before its harness is called. Outside the
+  /// write lane, since a new row has no earlier write to wait for and a new
+  /// session's first prompt is stored in the transaction that stores the session.
+  /// [listedAs] lists it here until its harness does.
+  Future<void> add({
+    required String promptId,
+    required SendPromptRequest request,
+    required QueuedPromptDispatchState? listedAs,
+  }) async {
     final prompt = WaitingPrompt(
       promptId: promptId,
       createdAt: clock.now().millisecondsSinceEpoch,
       state: WaitingPromptState.unsent,
       request: request,
     );
-    await _writes.use(operation: () => _repository.add(prompt: prompt));
-    _keep(prompt: prompt, listedAs: null);
+    await _repository.add(prompt: prompt);
+    _keep(prompt: prompt, listedAs: listedAs);
+    if (listedAs != null) _syncListing(sessionId: request.sessionId);
   }
 
   /// For the plugin that gets the prompt, or null when it is not kept here.

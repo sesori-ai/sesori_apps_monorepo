@@ -982,6 +982,7 @@ class Orchestrator({
       promptPartDelivery: promptPartDeliveryService,
       sessionDeletionService: sessionDeletionService,
       harnessAccountService: harnessAccountService,
+      prompts: sessionPromptService,
     );
     final sessionEventService = SessionEventService(
       waitingPrompts: waitingPromptService,
