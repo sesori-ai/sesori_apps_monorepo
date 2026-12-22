@@ -148,6 +148,27 @@ void main() {
       expect(signals, equals(<(int, ProcessSignal)>[(-100, ProcessSignal.sigkill)]));
     });
 
+    test("the graceful tree stop and the group check target the process group", () {
+      final List<(int, ProcessSignal)> signals = <(int, ProcessSignal)>[];
+      bool delivered = true;
+      final BridgeProcessApi api = BridgeProcessApi.forTesting(
+        isWindows: false,
+        processEnvironment: _FakeBridgeProcessEnvironment(),
+        startProcess: _unusedStarter,
+        runCommand: _unusedCommandRunner,
+        sendSignal: ({required int pid, required ProcessSignal signal}) {
+          signals.add((pid, signal));
+          return delivered;
+        },
+      );
+
+      expect(api.sendGracefulTreeSignal(pid: 100), isTrue);
+      expect(api.isProcessGroupRunning(pid: 100), isTrue);
+      delivered = false;
+      expect(api.isProcessGroupRunning(pid: 100), isFalse);
+      expect(signals.toSet(), {(-100, ProcessSignal.sigterm), (-100, ProcessSignal.sigcont)});
+    });
+
     test("POSIX process-tree kill reports rejected group delivery", () async {
       final BridgeProcessApi api = BridgeProcessApi.forTesting(
         isWindows: false,
@@ -187,6 +208,7 @@ void main() {
       expect(launchedExecutable, "taskkill");
       expect(launchedArguments, const ["/PID", "321", "/T", "/F"]);
       expect(api.sendGracefulSignal(pid: 321), isFalse);
+      expect(api.sendGracefulTreeSignal(pid: 321), isFalse);
     });
 
     test("all signal and kill entry points reject non-positive pids", () async {

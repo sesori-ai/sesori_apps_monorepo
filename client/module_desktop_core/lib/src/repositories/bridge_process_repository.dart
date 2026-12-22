@@ -47,13 +47,15 @@ final class const BridgeProcessAlreadyRunningException({required final int pid})
 /// stdio hand-off, and the atomic expected stop. The expected stop marks first,
 /// then asks the helper to shut down over the control channel. If that channel
 /// is absent it uses catchable SIGTERM on POSIX; if no graceful request can be
-/// delivered, or the full bridge teardown deadline expires, it force-kills the
-/// entire process tree without clearing the marker.
+/// delivered, or the full bridge teardown deadline expires, it asks the whole
+/// process tree to end, then force-kills what is left, without clearing the
+/// marker.
 @lazySingleton
 class BridgeProcessRepository.forTesting({
   required final BridgeProcessApi _processApi,
   required final ControlChannelServer _controlChannelServer,
   required final Duration _gracefulShutdownTimeout,
+  required final Duration _gracefulTreeStopTimeout,
   required final Duration _forcedExitTimeout,
 }) {
   new({
@@ -63,6 +65,7 @@ class BridgeProcessRepository.forTesting({
          processApi: processApi,
          controlChannelServer: controlChannelServer,
          gracefulShutdownTimeout: defaultGracefulShutdownTimeout,
+         gracefulTreeStopTimeout: defaultGracefulTreeStopTimeout,
          forcedExitTimeout: defaultForcedExitTimeout,
        );
 
@@ -73,6 +76,7 @@ class BridgeProcessRepository.forTesting({
   /// phase budgets (30s) + backstop slack (10s) + emergency disposal cap (6s).
   /// The desktop fallback therefore cannot pre-empt plugin/backend disposal.
   static const Duration defaultGracefulShutdownTimeout = Duration(seconds: 60);
+  static const Duration defaultGracefulTreeStopTimeout = Duration(seconds: 5);
   static const Duration defaultForcedExitTimeout = Duration(seconds: 5);
 
   final StreamController<BridgeProcessExit> _exits = StreamController<BridgeProcessExit>.broadcast(sync: true);
@@ -263,8 +267,18 @@ class BridgeProcessRepository.forTesting({
   }
 
   Future<void> _forceKillAndWait({required _ActiveBridgeProcess active}) async {
-    await _processApi.killProcessTree(pid: active.handle.pid).timeout(_forcedExitTimeout);
+    if (!await _endTreeGracefully(pid: active.handle.pid)) {
+      await _processApi.killProcessTree(pid: active.handle.pid).timeout(_forcedExitTimeout);
+    }
     await active.handle.exitCode.timeout(_forcedExitTimeout);
+  }
+
+  /// Gives the harnesses of a hung helper a moment to end their own commands.
+  /// Returns whether the whole tree ended.
+  Future<bool> _endTreeGracefully({required int pid}) async {
+    if (!_processApi.sendGracefulTreeSignal(pid: pid)) return false;
+    await Future<void>.delayed(_gracefulTreeStopTimeout);
+    return !_processApi.isProcessGroupRunning(pid: pid);
   }
 
   Future<void> _observeExit({required _ActiveBridgeProcess active}) async {

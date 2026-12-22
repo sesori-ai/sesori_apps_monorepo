@@ -21,6 +21,7 @@ void main() {
         processApi: processApi,
         controlChannelServer: controlServer,
         gracefulShutdownTimeout: const Duration(milliseconds: 20),
+        gracefulTreeStopTimeout: const Duration(milliseconds: 20),
         forcedExitTimeout: const Duration(milliseconds: 20),
       );
     });
@@ -211,6 +212,30 @@ void main() {
       expect((await exit).expected, isTrue);
     });
 
+    test("a hung helper's tree is asked to end before it is killed", () async {
+      await _spawn(repository);
+      processApi.onKill = () {
+        expect(processApi.gracefulTreeSignalPids, [123]);
+        fixture.exitCode.complete(-9);
+      };
+
+      await repository.stopExpected();
+
+      expect(processApi.killedTreePids, [123]);
+    });
+
+    test("a tree that ends cleanly is not killed", () async {
+      await _spawn(repository);
+      processApi.processGroupRunning = false;
+      fixture.exitCode.future.ignore();
+      Timer(const Duration(milliseconds: 60), () => fixture.exitCode.complete(0));
+
+      await repository.stopExpected();
+
+      expect(processApi.gracefulTreeSignalPids, [123]);
+      expect(processApi.killedTreePids, isEmpty);
+    });
+
     test("production grace strictly exceeds the bridge teardown maximum", () {
       const Duration bridgeMaximum = Duration(seconds: 46);
 
@@ -262,6 +287,9 @@ class _FakeBridgeProcessApi({required final BridgeProcessApiHandle handle}) impl
   bool gracefulSignalResult = true;
   void Function()? onGracefulSignal;
   void Function()? onKill;
+  final List<int> gracefulTreeSignalPids = <int>[];
+  bool gracefulTreeSignalResult = true;
+  bool processGroupRunning = true;
   Object? killError;
   Future<void>? killFuture;
 
@@ -278,6 +306,15 @@ class _FakeBridgeProcessApi({required final BridgeProcessApiHandle handle}) impl
     required String? workingDirectory,
     required Map<String, String>? environment,
   }) async => handle;
+
+  @override
+  bool sendGracefulTreeSignal({required int pid}) {
+    gracefulTreeSignalPids.add(pid);
+    return gracefulTreeSignalResult;
+  }
+
+  @override
+  bool isProcessGroupRunning({required int pid}) => processGroupRunning;
 
   @override
   bool sendGracefulSignal({required int pid}) {
