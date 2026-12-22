@@ -111,9 +111,7 @@ class WaitingPromptService({
       final messageIds = {
         for (final prompt in [...?_kept[sessionId]])
           if (prompt.listedAs == QueuedPromptDispatchState.maybeSent)
-            if (await _sessions.historyMessageId(sessionId: sessionId, promptId: prompt.display.id)
-                case final messageId?)
-              prompt.display.id: messageId,
+            prompt.display.id: ?await _sessions.historyMessageId(sessionId: sessionId, promptId: prompt.display.id),
       };
       if (messageIds.isEmpty) return;
       await _chatHistory.reimport(sessionId: sessionId);
