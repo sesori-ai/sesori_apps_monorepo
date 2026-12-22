@@ -32,8 +32,9 @@ class CodexTurnUsageTracker() {
   void observeUsage({required CodexTokenUsageUpdatedDto update}) {
     final CodexTokenUsageUpdatedDto(:threadId, :turnId, tokenUsage: CodexThreadTokenUsageDto(:total, :last)) = update;
     final thread = _threads.putIfAbsent(threadId, () => _ThreadUsage(counted: null, mayHaveHistory: true));
-    if (thread.runningTurnId != turnId) {
-      // A restored total, sent on resume. A revert restores a lower one.
+    if (thread.runningTurnId != turnId || total.inputTokens + total.outputTokens == 0) {
+      // A restored total, sent on resume. A revert restores a lower one, and a
+      // call that exceeds the context length restarts it at zero.
       thread.settle(total: total);
       return;
     }

@@ -122,6 +122,19 @@ void main() {
     expect(end("b"), (input: 200, read: 0, write: 0, output: 20));
   });
 
+  test("turns count again after a context length error restarted the total at zero", () {
+    tracker.recordNewThread(threadId: "t");
+    start("a");
+    report("a", _spent(input: 1000, output: 100));
+    expect(end("a"), (input: 1000, read: 0, write: 0, output: 100));
+    start("exceeded");
+    report("exceeded", _spent(input: 0, output: 0), last: _spent(input: 0, output: 0));
+    expect(end("exceeded"), isNull);
+    start("b");
+    report("b", _spent(input: 300, output: 30));
+    expect(end("b"), (input: 300, read: 0, write: 0, output: 30));
+  });
+
   test("a resumed thread's restored total is never counted", () {
     tracker.recordRestoredThread(threadId: "t");
     report("old", _spent(input: 500, output: 50));

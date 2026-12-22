@@ -458,6 +458,9 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Step 8.** Add the sync, the parser and the `/internal/` chart with the four parts. `/traction/` doesn't change.
 - **Step 10.** Open it once `daily_tokens` has 60 days. Swap the usage section as described under Server and warehouse,
   and delete the page's message code. The accounts headline stays, and messages stay on `/internal/`.
+- **Step 11.** After the first stable release that sends token counts, check that Claude Code turns show cache writes
+  above zero in the daily totals. Zero for every account would mean we misread them, because the tests only ever saw
+  an injected value. Use counts only, no user rows.
 
 ## Verification
 
