@@ -59,6 +59,15 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
   late final StreamIterator<Object?> _frames = StreamIterator(_socket);
   int _requests = 0;
 
+  /// The latest turn an event showed as over.
+  int? _endedGeneration;
+
+  Future<HermesActiveSessionsDto> listActiveSessions() => _request(
+    method: "session.active_list",
+    params: const {},
+    parse: HermesActiveSessionsDto.fromJson,
+  );
+
   Future<HermesGatewaySessionDto> resumeSession({required String sessionId}) => _request(
     method: "session.resume",
     params: {"session_id": sessionId},
@@ -88,7 +97,42 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
     parse: (_) {},
   );
 
+  /// Completes with true once turn [executionGeneration] of the resumed session
+  /// is over, and with false when the connection closes first.
+  Future<bool> turnEnded({required int executionGeneration}) async {
+    try {
+      while (true) {
+        // The event may have come ahead of the answer to `session.resume`.
+        if (_endedGeneration case final ended? when ended >= executionGeneration) return true;
+        if (await _nextFrame() == null) return false;
+      }
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        HermesGatewayException(message: "unreadable event (${error.runtimeType})", cause: error),
+        stackTrace,
+      );
+    }
+  }
+
   Future<void> close() => _socket.close();
+
+  /// The next text frame, or null once the connection is closed.
+  Future<HermesGatewayFrameDto?> _nextFrame() async {
+    while (await _frames.moveNext()) {
+      final text = _frames.current;
+      if (text is! String) continue;
+      final frame = HermesGatewayFrameDto.fromJson(jsonDecodeMap(text));
+      if (frame.params case HermesGatewayEventDto(
+        type: HermesGatewayEventType.sessionInfo,
+        :final Map<String, dynamic> payload,
+      )) {
+        final info = HermesSessionInfoDto.fromJson(payload);
+        if (info.running == false) _endedGeneration = info.executionGeneration ?? _endedGeneration;
+      }
+      return frame;
+    }
+    return null;
+  }
 
   Future<T> _request<T>({
     required String method,
@@ -98,10 +142,9 @@ class HermesGatewayConnection({required final io.WebSocket _socket}) {
     final id = "sesori-${++_requests}";
     try {
       _socket.add(jsonEncode({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
-      while (await _frames.moveNext()) {
-        final text = _frames.current;
-        if (text is! String) continue;
-        final frame = HermesGatewayFrameDto.fromJson(jsonDecodeMap(text));
+      while (true) {
+        final frame = await _nextFrame();
+        if (frame == null) break;
         if (frame.id != id) continue;
         if (frame.error case final error?) {
           final reason = error.data?.reason;

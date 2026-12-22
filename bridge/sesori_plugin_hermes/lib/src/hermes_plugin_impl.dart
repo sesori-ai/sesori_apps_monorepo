@@ -6,7 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "hermes_event_mapper.dart";
 import "hermes_identity.dart";
 import "repositories/hermes_session_replay_collector.dart";
-import "services/hermes_deleted_session_service.dart";
+import "services/hermes_gateway_turn_service.dart";
 import "services/hermes_sesori_tools_gate.dart";
 import "services/hermes_session_options_service.dart";
 
@@ -31,7 +31,7 @@ class HermesPlugin({
   required super.sesoriMcp,
   required final HermesSessionOptionsService _hermesSessionOptionsService,
   required final HermesSesoriToolsGate _sesoriToolsGate,
-  required final HermesDeletedSessionService _deletedSessionService,
+  required final HermesGatewayTurnService _gatewayTurnService,
 }) extends AcpPlugin implements SesoriToolsPluginApi {
   this
     : super(
@@ -139,7 +139,7 @@ class HermesPlugin({
       agent: agent,
       model: model,
     );
-    await _deletedSessionService.recordStarted(sessionId: session.id);
+    await _gatewayTurnService.recordStarted(sessionId: session.id);
     return session;
   }
 
@@ -150,14 +150,17 @@ class HermesPlugin({
     unawaited(
       deletedSessionWorkEnded(
         sessionId: sessionId,
-      ).whenComplete(() => _deletedSessionService.forget(sessionId: sessionId)),
+      ).whenComplete(() => _gatewayTurnService.forget(sessionId: sessionId)),
     );
   }
 
   /// Hermes runs every turn on its shared gateway, which outlives `hermes acp`.
   @override
-  Future<bool> stopDeletedSessionOutsideProcess({required String sessionId}) =>
-      _deletedSessionService.stopTurn(sessionId: sessionId);
+  Future<Map<String, Future<void>>> turnsRunningOutsideProcess() => _gatewayTurnService.followRunningTurns();
+
+  @override
+  Future<bool> stopTurnOutsideProcess({required String sessionId}) =>
+      _gatewayTurnService.stopTurn(sessionId: sessionId);
 
   static const int _rpcInternalError = -32603;
 

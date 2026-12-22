@@ -147,6 +147,10 @@ defaults and queued client sends coherent.
   saying why, including one on a Continue folding away; a tap on a detached reader's frozen view also returns to the
   newest rows. An open session view that receives a new unacknowledged interruption declares its view again, so the
   list's label clears while the user is looking. An older bridge sends no interruption and an older app ignores it.
+- A Hermes turn that outlived a bridge crash or kill (see [the shared gateway](../HARNESS_CAPABILITIES.md#the-shared-hermes-gateway))
+  is a running turn after the restart: the session is busy with Stop and shows no Interrupted line or Continue, a new
+  message waits and goes out once when it ends, and its answer then appears, in an open chat and in one opened later. If the turn is really gone, the
+  Interrupted line and Continue appear as usual.
 - The prompt after a Stop is answered on every harness, including a Stop pressed while the session was idle. Hermes
   refuses the next prompt when a cancel reaches its idle session, so the bridge sends Hermes no cancel then.
 - Every stop the bridge attempts logs one info line, "Stopping session <id> (source: <source>)", before the stop goes

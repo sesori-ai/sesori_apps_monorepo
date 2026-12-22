@@ -610,11 +610,13 @@ void main() {
         "/resolved/hermes",
         "/resolved/hermes",
         "/resolved/hermes",
+        "/resolved/hermes",
       ]);
       expect(processes.spawnedArguments, [
         const ["acp", "--version"],
         const ["status"],
         const ["acp"],
+        const ["gateway", "attach", "--json"],
         const ["acp"],
         const ["sessions", "delete", "catalog-session", "--yes"],
       ]);
@@ -627,7 +629,7 @@ void main() {
       expect(processes.gracefulSignals, [101, 100]);
       // Stopping a Hermes process leaves its shared gateway running: the user's
       // own turns run there too.
-      for (final index in [2, 3]) {
+      for (final index in [2, 4]) {
         expect(
           processes.lifetimes[index],
           isA<ProcessEndsWithBridge>().having((it) => it.sharedHelperArguments, "sharedHelperArguments", {

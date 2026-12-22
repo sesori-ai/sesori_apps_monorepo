@@ -235,6 +235,7 @@ abstract class AcpPlugin({
   /// Sessions with a `session/prompt` currently in flight, in dispatch order.
   /// Per-session serialization guarantees a session appears at most once.
   final List<String> _inFlightTurnSessions = [];
+  bool _disposed = false;
 
   /// Set while a deleted session may still be working in the agent process:
   /// [_syncWorkState] ends the process once no other session is loaded in it.
@@ -542,6 +543,12 @@ abstract class AcpPlugin({
   /// Bounded cold-connection recovery before the live process is advertised.
   Future<void> recoverSessionDirectories() => Future<void>.value();
 
+  /// Turns of Sesori's sessions that already run outside a newly started agent
+  /// process, for a harness whose turns outlive it: each session's future
+  /// completes, never with an error, once its turn is over. Asked before the
+  /// connection is advertised. Must never throw.
+  Future<Map<String, Future<void>>> turnsRunningOutsideProcess() async => const {};
+
   /// User-facing reason when [error], a rejected `session/load` or
   /// `session/resume` that re-activates a prior-run session before a turn,
   /// means the agent cannot reopen that session as stored. The turn then fails
@@ -809,6 +816,7 @@ abstract class AcpPlugin({
         final initResult = await _initialize(client);
         captureLiveInitializeResult(initResult);
         await recoverSessionDirectories();
+        (await turnsRunningOutsideProcess()).forEach(_followTurnOutsideProcess);
         _initResult = initResult;
         _syncWorkState();
         if (!_connected.isClosed) _connected.add(null);
@@ -2215,18 +2223,7 @@ abstract class AcpPlugin({
       // working before the prompt that started it.
       _emitQueueUpdate(sessionId: sessionId, state: state);
     }
-    state.pending++;
-    if (state.pending == 1) {
-      _workState.set(PluginWorkState.busy);
-      _sessionStatuses[sessionId] = const PluginSessionStatus.busy();
-      _eventBuffer.add(
-        BridgeSseSessionStatus(
-          sessionID: sessionId,
-          status: const PluginSessionStatus.busy(),
-        ),
-      );
-      _eventBuffer.add(const BridgeSseProjectUpdated());
-    }
+    _countPendingTurn(sessionId: sessionId, state: state);
     final expectedGeneration = state.generation;
     // Each link isolates its own failure (_runTurn never throws), so one
     // failed turn cannot poison the chain for the turns queued behind it.
@@ -2239,6 +2236,37 @@ abstract class AcpPlugin({
       ),
     );
     return state;
+  }
+
+  void _countPendingTurn({required String sessionId, required _SessionTurnState state}) {
+    state.pending++;
+    if (state.pending == 1) {
+      _workState.set(PluginWorkState.busy);
+      _sessionStatuses[sessionId] = const PluginSessionStatus.busy();
+      _eventBuffer.add(
+        BridgeSseSessionStatus(
+          sessionID: sessionId,
+          status: const PluginSessionStatus.busy(),
+        ),
+      );
+      _eventBuffer.add(const BridgeSseProjectUpdated());
+    }
+  }
+
+  /// Puts a turn this process does not run on [sessionId]'s chain until [ended]
+  /// completes: the session is busy and later prompts wait behind it.
+  void _followTurnOutsideProcess(String sessionId, Future<void> ended) {
+    final state = _turnStates.putIfAbsent(sessionId, _SessionTurnState.new);
+    // Followed since an earlier process of this run, or a turn of this one.
+    if (state.pending > 0) return;
+    _countPendingTurn(sessionId: sessionId, state: state);
+    state.runsOutsideProcess = true;
+    state.tail = state.tail.then((_) async {
+      await ended;
+      state.runsOutsideProcess = false;
+      if (_disposed) return;
+      _finishTurn(sessionId: sessionId, state: state, turn: null, failed: false, refused: false);
+    });
   }
 
   Future<bool> _waitForAutonomousTurn({
@@ -2633,10 +2661,11 @@ abstract class AcpPlugin({
   /// Settles one finished (or dropped) turn: removes the in-flight marker,
   /// decrements the session's pending count, emits idle when the last queued
   /// turn is done, and surfaces a session error for a failed/refused turn.
+  /// [turn] is null for one that ran outside the process.
   void _finishTurn({
     required String sessionId,
     required _SessionTurnState state,
-    required _AcpTurn turn,
+    required _AcpTurn? turn,
     required bool failed,
     required bool refused,
   }) {
@@ -2776,8 +2805,10 @@ abstract class AcpPlugin({
     required bool userStop,
   }) async {
     if (scopedStopCapability == AcpScopedStopCapability.unsupported) {
+      final runsOutside = _turnStates[sessionId]?.runsOutsideProcess ?? false;
       if (userStop) _markUserStop(sessionId: sessionId);
-      await _abortSession(sessionId: sessionId, sendSessionCancel: true);
+      // The process runs no turn of its own then, so there is none to cancel.
+      await _abortSession(sessionId: sessionId, sendSessionCancel: !runsOutside);
       return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
     }
     if (scopedStopCapability == AcpScopedStopCapability.rootSessionCancel) {
@@ -3162,7 +3193,7 @@ abstract class AcpPlugin({
             created: created,
             hadActiveChildren: hadActiveChildren,
           )
-        : _retiringSessions[sessionId] ?? stopDeletedSessionOutsideProcess(sessionId: sessionId);
+        : _retiringSessions[sessionId] ?? stopTurnOutsideProcess(sessionId: sessionId);
     _retiringSessions[sessionId] = retiring;
     unawaited(
       retiring.whenComplete(() {
@@ -3174,10 +3205,10 @@ abstract class AcpPlugin({
   @override
   Future<void> deletedSessionWorkEnded({required String sessionId}) async => await _retiringSessions[sessionId];
 
-  /// Ends a deleted session's turn that runs outside the agent process, for a
-  /// harness whose turns outlive it. Asked when the process can't show that the
-  /// session's work ended. True when no turn runs any more. Must never throw.
-  Future<bool> stopDeletedSessionOutsideProcess({required String sessionId}) async => false;
+  /// Ends [sessionId]'s turn that runs outside the agent process, for a harness
+  /// whose turns outlive it. Asked for a deleted session whose work the process
+  /// can't show as ended. True when no turn runs any more. Must never throw.
+  Future<bool> stopTurnOutsideProcess({required String sessionId}) async => false;
 
   /// Closes a deleted session on the agent. When the agent can't show that the
   /// session's work stopped, its process ends once no other session is loaded
@@ -3196,7 +3227,7 @@ abstract class AcpPlugin({
         : _DeletedSessionClose.notConfirmed;
     if (closed == _DeletedSessionClose.closed) await _waitForSettlement(settlement: settlement);
     final closeEndedTurn = closed == _DeletedSessionClose.closed && created;
-    final stoppedOutside = !closeEndedTurn && await stopDeletedSessionOutsideProcess(sessionId: sessionId);
+    final stoppedOutside = !closeEndedTurn && await stopTurnOutsideProcess(sessionId: sessionId);
     // The process is ending or gone already, so there is nothing left to end.
     if (!identical(_client, client)) return await _waitForProcessEnd(client: client);
     final mayStillWork = switch (closed) {
@@ -3344,6 +3375,12 @@ abstract class AcpPlugin({
   Future<List<PluginMessageWithParts>> replaySessionMessages({
     required String sessionId,
   }) async {
+    if (_turnStates[sessionId]?.runsOutsideProcess ?? false) {
+      throw const PluginSessionHistoryBusyException(
+        operation: "session/load history replay",
+        message: "a turn is running outside the process",
+      );
+    }
     // After a restart this replay can be the FIRST ACP call for a stored
     // worktree session (session-detail loads messages + detail in parallel,
     // and the messages handler hits the plugin directly), so its directory may
@@ -3705,6 +3742,7 @@ abstract class AcpPlugin({
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     // dispose() must not throw — every step below is isolated (see
     // [_teardownConnection]); the stream closes are best-effort too.
     if (_endingProcess case final ending?) await ending;
@@ -3789,6 +3827,9 @@ class _SessionTurnState() {
 
   /// Turns enqueued but not yet finished (including the running one).
   int pending = 0;
+
+  /// Whether the turn at the head of the chain runs outside the agent process.
+  bool runsOutsideProcess = false;
 
   /// Existing-session prompts accepted but not yet dispatched to ACP.
   final List<_QueuedAcpPrompt> queue = [];

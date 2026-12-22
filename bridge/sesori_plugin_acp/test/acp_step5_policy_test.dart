@@ -61,7 +61,7 @@ class _PolicyPlugin({
   final List<String> outsideStops = [];
 
   @override
-  Future<bool> stopDeletedSessionOutsideProcess({required String sessionId}) async {
+  Future<bool> stopTurnOutsideProcess({required String sessionId}) async {
     outsideStops.add(sessionId);
     return await outsideStop?.call() ?? false;
   }

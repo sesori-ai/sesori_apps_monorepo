@@ -8,7 +8,7 @@ import "package:hermes_plugin/src/hermes_event_mapper.dart";
 import "package:hermes_plugin/src/repositories/hermes_catalog_repository.dart";
 import "package:hermes_plugin/src/repositories/hermes_gateway_repository.dart";
 import "package:hermes_plugin/src/repositories/hermes_started_session_repository.dart";
-import "package:hermes_plugin/src/services/hermes_deleted_session_service.dart";
+import "package:hermes_plugin/src/services/hermes_gateway_turn_service.dart";
 import "package:hermes_plugin/src/services/hermes_sesori_tools_gate.dart";
 import "package:hermes_plugin/src/services/hermes_session_options_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
@@ -73,7 +73,7 @@ HermesPlugin buildHermesPlugin({
       support: HermesSesoriToolsSupport.none,
       profile: HermesProfileApi(environment: const {}),
     ),
-    deletedSessionService: HermesDeletedSessionService(
+    gatewayTurnService: HermesGatewayTurnService(
       gateway: HermesGatewayRepository(
         acpApi: HermesAcpApi(
           binaryPath: "/fixture/hermes",

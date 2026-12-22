@@ -14,7 +14,7 @@ enum HermesTurnStop() {
   notRunning,
 }
 
-/// Stops one session's turn on the shared gateway and nothing else in it.
+/// Reads, follows and stops single sessions' turns on the shared gateway.
 class HermesGatewayRepository({
   required final HermesAcpApi _acpApi,
   required final HermesGatewayApi _gatewayApi,
@@ -23,15 +23,72 @@ class HermesGatewayRepository({
   required final String _pluginId,
 }) {
   static const Duration _attachTimeout = Duration(seconds: 30);
+  static const Duration _listTimeout = Duration(seconds: 5);
   static const Duration _stopTimeout = Duration(seconds: 15);
   static const Duration _recheckInterval = Duration(milliseconds: 200);
 
   /// Completes once no turn runs in [sessionId]; throws when that can't be shown.
   Future<HermesTurnStop> stopTurn({required String sessionId}) async {
+    final connection = await _connect();
+    if (connection == null) return HermesTurnStop.noGateway;
+    try {
+      return await _stopTurn(connection: connection, sessionId: sessionId).timeout(_stopTimeout);
+    } finally {
+      await connection.close();
+    }
+  }
+
+  /// The sessions a turn may run in now, other clients' sessions included.
+  Future<List<String>> runningSessionIds() async {
+    final connection = await _connect();
+    if (connection == null) return const [];
+    try {
+      final active = await connection.listActiveSessions().timeout(_listTimeout);
+      return [
+        for (final session in active.sessions)
+          if (_mayRunTurn(status: session.status)) session.id,
+      ];
+    } finally {
+      await connection.close();
+    }
+  }
+
+  bool _mayRunTurn({required HermesActiveSessionStatus status}) {
+    switch (status) {
+      case HermesActiveSessionStatus.idle:
+        return false;
+      case HermesActiveSessionStatus.starting || HermesActiveSessionStatus.working || HermesActiveSessionStatus.waiting:
+        return true;
+      case HermesActiveSessionStatus.unrecognized:
+        // Following the session asks the gateway whether a turn runs in it.
+        Log.w("[$_pluginId] the gateway listed a session status Sesori does not know");
+        return true;
+    }
+  }
+
+  /// Completes once the turn that runs in [sessionId] is over; throws when it
+  /// can't be followed.
+  Future<void> turnEnded({required String sessionId}) async {
+    while (true) {
+      final connection = await _connect();
+      if (connection == null) return;
+      try {
+        final session = await connection.resumeSession(sessionId: sessionId).timeout(_listTimeout);
+        if (!session.running) return;
+        // A closed connection alone does not show that the turn is over.
+        if (await connection.turnEnded(executionGeneration: session.executionGeneration)) return;
+      } finally {
+        await connection.close();
+      }
+    }
+  }
+
+  /// Null when no gateway runs.
+  Future<HermesGatewayConnection?> _connect() async {
     final attach = await _acpApi.attachGateway(timeout: _attachTimeout);
     switch (attach.state) {
       case HermesGatewayState.absent:
-        return HermesTurnStop.noGateway;
+        return null;
       case HermesGatewayState.ready:
         break;
       case HermesGatewayState.incompatible ||
@@ -46,12 +103,7 @@ class HermesGatewayRepository({
     if (url == null || protocols == null) {
       throw const HermesGatewayException(message: "the attach reply has no address or protocols", cause: null);
     }
-    final connection = await _gatewayApi.connect(url: url, protocols: protocols);
-    try {
-      return await _stopTurn(connection: connection, sessionId: sessionId).timeout(_stopTimeout);
-    } finally {
-      await connection.close();
-    }
+    return await _gatewayApi.connect(url: url, protocols: protocols);
   }
 
   Future<HermesTurnStop> _stopTurn({required HermesGatewayConnection connection, required String sessionId}) async {
@@ -78,7 +130,7 @@ class HermesGatewayRepository({
         await connection.detachSession(sessionId: sessionId, subscriptionId: session.subscriptionId);
       } on HermesGatewayException catch (error, stackTrace) {
         // The turn is over, and closing the connection detaches it as well.
-        Log.w("[$_pluginId] could not detach from deleted session $sessionId", error, stackTrace);
+        Log.w("[$_pluginId] could not detach from session $sessionId", error, stackTrace);
       }
       return HermesTurnStop.notRunning;
     }

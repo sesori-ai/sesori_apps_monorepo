@@ -16,7 +16,7 @@ import "../hermes_plugin_impl.dart";
 import "../repositories/hermes_catalog_repository.dart";
 import "../repositories/hermes_gateway_repository.dart";
 import "../repositories/hermes_started_session_repository.dart";
-import "../services/hermes_deleted_session_service.dart";
+import "../services/hermes_gateway_turn_service.dart";
 import "../services/hermes_sesori_tools_gate.dart";
 import "../services/hermes_session_options_service.dart";
 
@@ -574,7 +574,7 @@ class const HermesPluginDescriptor({
           ? null
           : HermesSesoriMcpAccess(access: host.sesoriMcp, gate: sesoriToolsGate),
       sesoriToolsGate: sesoriToolsGate,
-      deletedSessionService: HermesDeletedSessionService(
+      gatewayTurnService: HermesGatewayTurnService(
         gateway: HermesGatewayRepository(
           acpApi: acpApi,
           gatewayApi: HermesGatewayApi(),

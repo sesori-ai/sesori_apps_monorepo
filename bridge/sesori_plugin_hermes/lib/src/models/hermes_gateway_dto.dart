@@ -25,6 +25,23 @@ enum HermesExecutionState() {
   unrecognized,
 }
 
+/// A listed session's `status`. Only `idle` runs no turn.
+enum HermesActiveSessionStatus() {
+  idle,
+  starting,
+  working,
+
+  /// The turn waits for an answer from the user.
+  waiting,
+  unrecognized,
+}
+
+enum HermesGatewayEventType() {
+  @JsonValue("session.info")
+  sessionInfo,
+  unrecognized,
+}
+
 /// Why the gateway refused a request, as far as a stop has to tell.
 enum HermesRefusalReason(final String? _wireName) {
   notFound("not_found"),
@@ -55,9 +72,55 @@ sealed class HermesGatewayFrameDto with _$HermesGatewayFrameDto {
     required String? id,
     required Map<String, dynamic>? result,
     required HermesGatewayErrorDto? error,
+
+    /// Of an event. A session's requests to its clients carry others.
+    required HermesGatewayEventDto? params,
   }) = _HermesGatewayFrameDto;
 
   factory fromJson(Map<String, dynamic> json) => _$HermesGatewayFrameDtoFromJson(json);
+}
+
+/// [payload] may carry a transcript, so it prints none of its fields.
+@Freezed(toStringOverride: false)
+sealed class HermesGatewayEventDto with _$HermesGatewayEventDto {
+  const factory({
+    @JsonKey(unknownEnumValue: HermesGatewayEventType.unrecognized) required HermesGatewayEventType? type,
+
+    /// Its shape depends on [type]; a [HermesSessionInfoDto] for `session.info`.
+    required Object? payload,
+  }) = _HermesGatewayEventDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesGatewayEventDtoFromJson(json);
+}
+
+/// The part of a `session.info` event that tells a turn's end. Some events of
+/// this type only carry other fields.
+@freezed
+sealed class HermesSessionInfoDto with _$HermesSessionInfoDto {
+  const factory({
+    required bool? running,
+    @JsonKey(name: "execution_generation") required int? executionGeneration,
+  }) = _HermesSessionInfoDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesSessionInfoDtoFromJson(json);
+}
+
+/// The answer to `session.active_list`.
+@freezed
+sealed class HermesActiveSessionsDto with _$HermesActiveSessionsDto {
+  const factory({required List<HermesActiveSessionDto> sessions}) = _HermesActiveSessionsDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesActiveSessionsDtoFromJson(json);
+}
+
+@freezed
+sealed class HermesActiveSessionDto with _$HermesActiveSessionDto {
+  const factory({
+    required String id,
+    @JsonKey(unknownEnumValue: HermesActiveSessionStatus.unrecognized) required HermesActiveSessionStatus status,
+  }) = _HermesActiveSessionDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesActiveSessionDtoFromJson(json);
 }
 
 @freezed
@@ -74,12 +137,13 @@ sealed class HermesGatewayErrorDataDto with _$HermesGatewayErrorDataDto {
   factory fromJson(Map<String, dynamic> json) => _$HermesGatewayErrorDataDtoFromJson(json);
 }
 
-/// The part of a `session.resume` snapshot a stop needs.
+/// The part of a `session.resume` snapshot that following or stopping a turn needs.
 @freezed
 sealed class HermesGatewaySessionDto with _$HermesGatewaySessionDto {
   const factory({
     @JsonKey(name: "session_id") required String sessionId,
     @JsonKey(name: "subscription_id") required String subscriptionId,
+    required bool running,
     @JsonKey(name: "execution_generation") required int executionGeneration,
 
     /// Null on a gateway that predates `hold_queue`, which must not be sent it.
