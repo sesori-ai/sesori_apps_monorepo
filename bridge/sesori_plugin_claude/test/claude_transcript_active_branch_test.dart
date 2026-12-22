@@ -152,6 +152,20 @@ void main() {
       );
     });
 
+    test("removes joined prompts from their first on, and refuses the later ones", () async {
+      final file = install(fixture: "linear", sessionId: _linear);
+      file.writeAsStringSync(
+        file.readAsStringSync().replaceAll('"uuid":"$two"', '"uuid":"$two","mergedSendUuids":["joined-1","joined-2"]'),
+      );
+
+      expect(
+        await before("joined-1", sessionId: _linear),
+        isA<ClaudeRewindEntry>().having((point) => point.entryUuid, "entry", afterOne),
+      );
+      expect(await before("joined-2", sessionId: _linear), _refused(ClaudeRewindRefusal.mergedIntoEarlier));
+      expect(await before(two, sessionId: _linear), _refused(ClaudeRewindRefusal.mergedIntoEarlier));
+    });
+
     test("refuses the first message, which has nothing before it", () async {
       install(fixture: "linear", sessionId: _linear);
 

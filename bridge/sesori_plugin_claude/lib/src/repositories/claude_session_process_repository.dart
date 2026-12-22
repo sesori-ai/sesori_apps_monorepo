@@ -871,7 +871,8 @@ final class ClaudeSessionProcessRepository({
       appliedPermissionMode: permissionMode,
       appliedFastMode: false,
     );
-    process.messages = client.messages.listen((message) {
+    process.messages = client.messages.listen((received) {
+      final message = _withoutMergedMessages(sessionId: sessionId, process: process, message: received);
       final current = _resident[sessionId];
       if ((current?.resumed ?? false) && current?.appliedModel == null && message is ClaudeAssistantMessage) {
         current?.appliedModel = message.model;
@@ -971,6 +972,46 @@ final class ClaudeSessionProcessRepository({
     return (echo: echo, promptId: promptId);
   }
 
+  /// [message], holding only what was sent under its uuid.
+  ///
+  /// The CLI joins prompts that wait together as a turn ends into one. It
+  /// echoes each on its own, except the last: that echo has the last one's uuid
+  /// and the content of all of them (seen on 2.1.354).
+  ClaudeStreamMessage _withoutMergedMessages({
+    required String sessionId,
+    required _ResidentProcess process,
+    required ClaudeStreamMessage message,
+  }) {
+    if (message is! ClaudeUserMessage) return message;
+    final sent = process.pendingTurns.where((pending) => pending.messageId == message.uuid).firstOrNull;
+    final content = sent?.replayContent;
+    if (sent == null || content == null || _samePromptContent(expected: content, actual: message.message["content"])) {
+      return message;
+    }
+    return _echoOf(
+      sessionId: sessionId,
+      pending: sent,
+      content: content,
+      timestamp: message.timestamp ?? sent.dispatchedAt,
+    );
+  }
+
+  /// The CLI's echo of [pending], with [content] as it was sent.
+  ClaudeStreamMessage _echoOf({
+    required String sessionId,
+    required _PendingTurn pending,
+    required List<Map<String, Object?>> content,
+    required DateTime timestamp,
+  }) => ClaudeStreamMessage.parse({
+    "type": "user",
+    "message": {"role": "user", "content": content},
+    "session_id": sessionId,
+    "parent_tool_use_id": null,
+    "uuid": pending.messageId,
+    "timestamp": timestamp.toUtc().toIso8601String(),
+    "isReplay": true,
+  });
+
   /// [pending]'s echo, made before the CLI's own, which is then dropped.
   ClaudeUserMessage? _earlyEcho({
     required String sessionId,
@@ -978,15 +1019,12 @@ final class ClaudeSessionProcessRepository({
     required _PendingTurn pending,
     required List<Map<String, Object?>> content,
   }) {
-    final echo = ClaudeStreamMessage.parse({
-      "type": "user",
-      "message": {"role": "user", "content": content},
-      "session_id": sessionId,
-      "parent_tool_use_id": null,
-      "uuid": pending.messageId,
-      "timestamp": pending.dispatchedAt.toUtc().toIso8601String(),
-      "isReplay": true,
-    });
+    final echo = _echoOf(
+      sessionId: sessionId,
+      pending: pending,
+      content: content,
+      timestamp: pending.dispatchedAt,
+    );
     if (echo is! ClaudeUserMessage) return null;
     pending
       ..replayObserved = true
@@ -1011,10 +1049,12 @@ final class ClaudeSessionProcessRepository({
         // Claude normally marks stdin echoes with `isReplay`, but attachment
         // echoes can omit it. Only the bridge writes image turns to stdin, so
         // an unmarked image echo still identifies them; unmarked text stays
-        // uncorrelated.
+        // uncorrelated. An echo under a uuid the bridge sent is that prompt's.
+        final sent = process.pendingTurns.where((pending) => pending.messageId == message.uuid).firstOrNull;
         for (final pending in process.pendingTurns) {
           final replayContent = pending.replayContent;
-          if (pending.replayObserved ||
+          if ((sent != null && !identical(pending, sent)) ||
+              pending.replayObserved ||
               replayContent == null ||
               (!message.isReplay && !_containsImageContent(replayContent)) ||
               !_samePromptContent(expected: replayContent, actual: message.message["content"])) {
