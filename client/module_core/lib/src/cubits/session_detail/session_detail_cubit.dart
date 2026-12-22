@@ -2616,6 +2616,48 @@ class SessionDetailCubit(
     }
   }
 
+  /// Sends a prompt the bridge could not send again. It reads as sending until
+  /// the bridge's queue says more, and as not sent again when that fails.
+  Future<void> retryBridgeQueuedPrompt({required String promptId}) async {
+    if (_refuseWhenInteractionBlocked(action: "retry a bridge-queued prompt")) return;
+    if (!_setBridgePromptState(
+      promptId: promptId,
+      from: QueuedPromptDispatchState.notSent,
+      to: QueuedPromptDispatchState.dispatched,
+    )) {
+      return;
+    }
+    final result = await _sessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: promptId);
+    if (isClosed) return;
+    if (result case ErrorResponse(:final error)) {
+      logw("Queued prompt retry was not confirmed for $_sessionId/$promptId", error);
+      _setBridgePromptState(
+        promptId: promptId,
+        from: QueuedPromptDispatchState.dispatched,
+        to: QueuedPromptDispatchState.notSent,
+      );
+    }
+  }
+
+  /// Returns whether [promptId] was listed as [from].
+  bool _setBridgePromptState({
+    required String promptId,
+    required QueuedPromptDispatchState from,
+    required QueuedPromptDispatchState to,
+  }) {
+    final current = state;
+    if (current is! SessionDetailLoaded) return false;
+    final prompts = current.bridgeQueuedPrompts;
+    final index = prompts.indexWhere((prompt) => prompt.id == promptId && prompt.dispatchState == from);
+    if (index < 0) return false;
+    emit(
+      current.copyWith(
+        bridgeQueuedPrompts: [...prompts]..[index] = prompts[index].copyWith(dispatchState: to),
+      ),
+    );
+    return true;
+  }
+
   void _onMessageRemoved(String messageId) {
     final current = state;
     if (current is! SessionDetailLoaded) return;

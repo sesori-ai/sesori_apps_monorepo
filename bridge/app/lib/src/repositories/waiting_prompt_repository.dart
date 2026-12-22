@@ -5,9 +5,17 @@ import "models/waiting_prompt.dart";
 class WaitingPromptRepository({required final WaitingPromptsDao _dao}) {
   /// Every kept prompt, in the order the bridge accepted them.
   Future<List<WaitingPrompt>> getAll() async => [
-    for (final WaitingPromptDto(:promptId, :createdAt, :state, requestJson: request) in await _dao.getAll())
-      WaitingPrompt(promptId: promptId, createdAt: createdAt, state: state, request: request),
+    for (final row in await _dao.getAll()) _fromRow(row: row),
   ];
+
+  Future<WaitingPrompt?> get({required String sessionId, required String promptId}) async =>
+      switch (await _dao.getRow(sessionId: sessionId, promptId: promptId)) {
+        final row? => _fromRow(row: row),
+        null => null,
+      };
+
+  WaitingPrompt _fromRow({required WaitingPromptDto row}) =>
+      WaitingPrompt(promptId: row.promptId, createdAt: row.createdAt, state: row.state, request: row.requestJson);
 
   Future<void> add({required WaitingPrompt prompt}) => _dao.insertRow(
     row: WaitingPromptDto(

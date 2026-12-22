@@ -2801,6 +2801,25 @@ void main() {
       verifyNever(() => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId));
     });
 
+    test("Retry reads as sending, sends once, and is not sent again when it fails", () async {
+      final notSent = _queuedPrompt.copyWith(dispatchState: QueuedPromptDispatchState.notSent);
+      final response = Completer<ApiResponse<void>>();
+      when(() => mockSessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
+          .thenAnswer((_) => response.future);
+      final cubit = await createLoadedCubit(snapshotQueue: [notSent]);
+      QueuedPromptDispatchState shown() =>
+          (cubit.state as SessionDetailLoaded).bridgeQueuedPrompts.single.dispatchState;
+
+      final retry = cubit.retryBridgeQueuedPrompt(promptId: "prm_1");
+      expect(shown(), QueuedPromptDispatchState.dispatched);
+      await cubit.retryBridgeQueuedPrompt(promptId: "prm_1");
+      verify(() => mockSessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: "prm_1")).called(1);
+
+      response.complete(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null)));
+      await retry;
+      expect(shown(), QueuedPromptDispatchState.notSent);
+    });
+
     test("repeated cancellation taps share one request without a false warning", () async {
       final response = Completer<ApiResponse<void>>();
       var requests = 0;

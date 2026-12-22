@@ -352,6 +352,41 @@ void main() {
     expect(bridge.plugin.sent, isEmpty);
   });
 
+  test("Retry sends a prompt that could not be sent, with its picture, once", () async {
+    await bridge.send(id: "p1", text: "look", picture: true);
+    await bridge.send(id: "p2", text: "", command: "compact");
+    await killAndRestart();
+
+    expect(await bridge.retry(id: "p1"), isTrue);
+    expect(bridge.plugin.sent, ["p1"]);
+    expect(bridge.plugin.sentParts["p1"], hasLength(2));
+    expect((await bridge.queue())["p1"], isNot(QueuedPromptDispatchState.notSent));
+    expect((await bridge.queue())["p2"], QueuedPromptDispatchState.notSent);
+    expect(await rows(), {"p1": "handedOver", "p2": "handedOver"});
+
+    // The app repeats it when its answer was lost.
+    expect(await bridge.retry(id: "p1"), isTrue);
+    expect(bridge.plugin.sent, ["p1"]);
+    expect(await bridge.retry(id: "p2"), isTrue);
+    expect(bridge.plugin.commands, ["compact"]);
+
+    // Uncertain again, so another kill still sends nothing by itself.
+    await killAndRestart();
+    expect(bridge.plugin.sent, isEmpty);
+  });
+
+  test("a Retry the harness refuses, or a prompt nobody knows, says so", () async {
+    await bridge.send(id: "p1", text: "first");
+    await killAndRestart();
+    bridge.plugin.sendPromptError = StateError("no harness");
+    await expectLater(bridge.retry(id: "p1"), throwsStateError);
+    expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+    bridge.plugin.sendPromptError = null;
+    expect(await bridge.retry(id: "p1"), isTrue);
+    expect(bridge.plugin.sent, ["p1"]);
+    expect(await bridge.retry(id: "unknown"), isFalse);
+  });
+
   test("another chat's prompts are sent again whatever happened in the first", () async {
     await bridge.send(id: "p1", text: "first");
     bridge.plugin.settleAll(reach: PluginSesoriPromptReach.failed);
@@ -480,6 +515,8 @@ class _Bridge({required final AppDatabase _db, required final TestChatHistory _h
       mark: null,
     );
   }
+
+  Future<bool> retry({required String id}) => prompts.retryQueuedPrompt(sessionId: "s1", promptId: id);
 
   Future<Map<String, QueuedPromptDispatchState>> queue() async => {
     for (final prompt in await _sessions.getQueuedPrompts(sessionId: "s1")) prompt.id: prompt.dispatchState,

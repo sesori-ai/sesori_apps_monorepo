@@ -114,7 +114,8 @@ defaults and queued client sends coherent.
   harness reported as never taken again by itself, in order and once. After a kill nobody can say whether the harness
   took one still waiting, so it is not sent again: it stays listed as `notSent`, unless the chat already shows it. A
   prompt behind a `notSent` one of its session becomes `notSent` too, while new prompts are never blocked. Cancel,
-  Stop, archiving and deleting the session remove the stored prompt with its pictures. Claude Code and Pi are covered;
+  Stop, archiving and deleting the session remove the stored prompt with its pictures. The app shows a `notSent` prompt
+  as "Couldn't send" with Retry and Remove; Retry sends the stored prompt once, and a failed Retry shows that again. Claude Code and Pi are covered;
   Codex and OpenCode hold prompts themselves. An edit and a new session's first prompt are not stored.
 - A user Stop ends the turn with a small grey "Stopped" line in the compaction row's quiet style, never a red row
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record

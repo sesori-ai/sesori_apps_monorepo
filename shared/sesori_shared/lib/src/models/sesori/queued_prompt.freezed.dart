@@ -515,4 +515,148 @@ as String,
 
 }
 
+
+/// @nodoc
+mixin _$RetryQueuedPromptRequest {
+
+ String get sessionId; String get promptId;
+/// Create a copy of RetryQueuedPromptRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RetryQueuedPromptRequestCopyWith<RetryQueuedPromptRequest> get copyWith => _$RetryQueuedPromptRequestCopyWithImpl<RetryQueuedPromptRequest>(this as RetryQueuedPromptRequest, _$identity);
+
+  /// Serializes this RetryQueuedPromptRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RetryQueuedPromptRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RetryQueuedPromptRequest&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.promptId, _this.promptId) || other.promptId == _this.promptId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RetryQueuedPromptRequest;
+  return Object.hash(runtimeType,_this.sessionId,_this.promptId);
+}
+
+@override
+String toString() {
+  final _this = this as RetryQueuedPromptRequest;
+  return 'RetryQueuedPromptRequest(sessionId: ${_this.sessionId}, promptId: ${_this.promptId})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RetryQueuedPromptRequestCopyWith<$Res>  {
+  factory $RetryQueuedPromptRequestCopyWith(RetryQueuedPromptRequest value, $Res Function(RetryQueuedPromptRequest) _then) = _$RetryQueuedPromptRequestCopyWithImpl;
+@useResult
+$Res call({
+ String sessionId, String promptId
+});
+
+
+
+
+}
+/// @nodoc
+class _$RetryQueuedPromptRequestCopyWithImpl<$Res>
+    implements $RetryQueuedPromptRequestCopyWith<$Res> {
+  _$RetryQueuedPromptRequestCopyWithImpl(this._self, this._then);
+
+  final RetryQueuedPromptRequest _self;
+  final $Res Function(RetryQueuedPromptRequest) _then;
+
+/// Create a copy of RetryQueuedPromptRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? sessionId = null,Object? promptId = null,}) {
+  return _then(RetryQueuedPromptRequest(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,promptId: null == promptId ? _self.promptId : promptId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _RetryQueuedPromptRequest implements RetryQueuedPromptRequest {
+  const _RetryQueuedPromptRequest({required this.sessionId, required this.promptId});
+  factory _RetryQueuedPromptRequest.fromJson(Map<String, dynamic> json) => _$RetryQueuedPromptRequestFromJson(json);
+
+@override final  String sessionId;
+@override final  String promptId;
+
+/// Create a copy of RetryQueuedPromptRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RetryQueuedPromptRequestCopyWith<_RetryQueuedPromptRequest> get copyWith => __$RetryQueuedPromptRequestCopyWithImpl<_RetryQueuedPromptRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RetryQueuedPromptRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RetryQueuedPromptRequest&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.promptId, promptId) || other.promptId == promptId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sessionId,promptId);
+}
+
+@override
+String toString() {
+    return 'RetryQueuedPromptRequest(sessionId: $sessionId, promptId: $promptId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RetryQueuedPromptRequestCopyWith<$Res> implements $RetryQueuedPromptRequestCopyWith<$Res> {
+  factory _$RetryQueuedPromptRequestCopyWith(_RetryQueuedPromptRequest value, $Res Function(_RetryQueuedPromptRequest) _then) = __$RetryQueuedPromptRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String sessionId, String promptId
+});
+
+
+
+
+}
+/// @nodoc
+class __$RetryQueuedPromptRequestCopyWithImpl<$Res>
+    implements _$RetryQueuedPromptRequestCopyWith<$Res> {
+  __$RetryQueuedPromptRequestCopyWithImpl(this._self, this._then);
+
+  final _RetryQueuedPromptRequest _self;
+  final $Res Function(_RetryQueuedPromptRequest) _then;
+
+/// Create a copy of RetryQueuedPromptRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? promptId = null,}) {
+  return _then(_RetryQueuedPromptRequest(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,promptId: null == promptId ? _self.promptId : promptId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
 // dart format on

@@ -89,6 +89,7 @@ class const SessionDetailMessageList({
   required final List<QueuedSessionPrompt> bridgeQueuedPrompts,
   required final Map<String, List<ComposerAttachment>> bridgePromptAttachments,
   final void Function(String promptId)? onCancelBridgeQueuedPrompt,
+  required final void Function(String promptId)? onRetryBridgeQueuedPrompt,
   required final Map<String, String> streamingText,
   required final List<Session> children,
   required final Map<String, SessionStatus> childStatuses,
@@ -1744,6 +1745,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         }
         final card = _handoffs.queuedCards[prompt.id];
         final onCancel = widget.onCancelBridgeQueuedPrompt;
+        final onRetry = widget.onRetryBridgeQueuedPrompt;
         return _revealable(
           createdAtMs: prompt.createdAt,
           child: _animatedPromptRow(
@@ -1762,9 +1764,12 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   // The launch's first message keeps the room its bubble had.
                   reservesLine: entryId == _launchSlotRowId,
                 ),
-                QueuedPromptDispatchState.queued ||
-                QueuedPromptDispatchState.notSent ||
-                QueuedPromptDispatchState.unknown =>
+                QueuedPromptDispatchState.notSent => QueuedMessageBubblePresentation.failed(
+                  reason: null,
+                  onRetry: onRetry == null ? null : () => onRetry(prompt.id),
+                  onRemove: onCancel == null ? null : () => onCancel(prompt.id),
+                ),
+                QueuedPromptDispatchState.queued || QueuedPromptDispatchState.unknown =>
                   onCancel == null
                       ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                       : QueuedMessageBubblePresentation.pending(

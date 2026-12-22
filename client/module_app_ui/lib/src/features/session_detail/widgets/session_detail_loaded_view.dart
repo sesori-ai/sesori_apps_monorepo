@@ -402,6 +402,11 @@ class SessionDetailLoadedView extends StatelessWidget {
           : (promptId) => unawaited(
               context.read<SessionDetailCubit>().cancelBridgeQueuedPrompt(promptId: promptId),
             ),
+      onRetryBridgeQueuedPrompt: readOnly || !state.interaction.canInteract
+          ? null
+          : (promptId) => unawaited(
+              context.read<SessionDetailCubit>().retryBridgeQueuedPrompt(promptId: promptId),
+            ),
       isLoadingOlderMessages: state.isLoadingOlderMessages,
       isRefreshing: state.isRefreshing,
       currentPromptId: currentPromptId,

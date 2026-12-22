@@ -273,6 +273,7 @@ import "routing/reply_to_form_handler.dart";
 import "routing/reply_to_permission_handler.dart";
 import "routing/reply_to_question_handler.dart";
 import "routing/request_router.dart";
+import "routing/retry_queued_prompt_handler.dart";
 import "routing/rewind_session_handler.dart";
 import "routing/routed_request.dart";
 import "routing/routed_request_dispatcher.dart";
@@ -1677,6 +1678,7 @@ class Orchestrator({
         SendToSessionHandler(sessionSendService: sessionSendService),
         GetQueuedPromptsHandler(sessionRepository: sessionRepository),
         CancelQueuedPromptHandler(sessionPromptService: sessionPromptService),
+        RetryQueuedPromptHandler(sessionPromptService: sessionPromptService),
         AbortSessionHandler(sessionAbortService: sessionAbortService),
         StartSessionProcessHandler(sessionPromptService: sessionPromptService),
         GetSideChatsHandler(sideChatRepository: sideChatRepository),
