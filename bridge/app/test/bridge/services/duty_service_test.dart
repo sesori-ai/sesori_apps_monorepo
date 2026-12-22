@@ -15,11 +15,14 @@ import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
@@ -27,6 +30,7 @@ import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
+import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
@@ -95,7 +99,9 @@ void main() {
 
   /// A fresh service over the same database, as after a restart.
   late DutyService Function() newService;
+  late WorkListService Function() newWorkList;
   late WorkListService workList;
+  late SesoriMessageService messages;
   late LearningService learning;
   late DutyService service;
   late SesoriAgent orchestrator;
@@ -159,7 +165,7 @@ void main() {
     notices = ScriptedSessionNotices();
     commands = RecordingScheduledCommands();
     checkIns = FakeCheckIns();
-    workList = WorkListService(
+    newWorkList = () => WorkListService(
       agents: agents,
       work: work,
       pages: QuestionPageRepository(
@@ -173,6 +179,17 @@ void main() {
       pullRequests: FakePullRequestWatchService(),
       notices: notices,
       clock: testClock,
+    );
+    workList = newWorkList();
+    messages = SesoriMessageService(
+      agents: agents,
+      messages: SesoriMessageRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: testClock,
+      ),
+      notices: notices,
+      work: workList,
+      holds: SesoriMessageHoldTracker(),
     );
     final learningRoot = Directory.systemTemp.createTempSync("duty_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
@@ -1389,6 +1406,146 @@ void main() {
     await agents.setPause(agentId: seo.id, pause: null);
     await workList.resumePending(agentId: seo.id);
     expect(notices.sent.single.notice.summary, contains("duty “Daily audit” added “Audit pricing”"));
+  });
+
+  group("a duty whose owner's harness refuses its notice", () {
+    const heldAudit = "Sesori changed SEO's work list:\n- duty “Daily audit” added “Audit pricing”";
+    List<String> summaries() => [for (final delivery in notices.sent) delivery.notice.summary];
+
+    Future<void> messageSeo({required String text}) async {
+      await messages.messageAgent(caller: _sesori, agentId: seo.id, text: text, workItem: null);
+      await pumpEventQueue();
+    }
+
+    /// What the delivery listener does at startup and when a harness becomes ready.
+    Future<void> harnessReady({required WorkListService work}) async {
+      await Future.wait([messages.resumePending(agentId: null), work.resumePending(agentId: null)]);
+      await pumpEventQueue();
+    }
+
+    Future<WorkItem> fireRefused() async {
+      await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+      notices.mode = ScriptedNoticeMode.drop;
+      await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 5));
+      expect(notices.sent, isEmpty);
+      return (await work.itemsOf(sessionId: "seo")).single;
+    }
+
+    test("tells it once when the harness is ready again, after the messages that waited with it", () async {
+      await fireRefused();
+      await messageSeo(text: "Check the EU plan too.");
+
+      notices.mode = ScriptedNoticeMode.send;
+      await harnessReady(work: workList);
+      expect(summaries(), ["Check the EU plan too.", heldAudit]);
+
+      await harnessReady(work: workList);
+      expect(notices.sent, hasLength(2));
+    });
+
+    test("tells it after a restart", () async {
+      await fireRefused();
+
+      notices.mode = ScriptedNoticeMode.send;
+      await harnessReady(work: newWorkList());
+      expect(summaries(), [heldAudit]);
+    });
+
+    test("tells it with the next message, which is what tries a failed start again", () async {
+      await fireRefused();
+      await messageSeo(text: "First.");
+
+      notices.mode = ScriptedNoticeMode.send;
+      await messageSeo(text: "Second.");
+      expect(summaries(), ["First.\n\n---\n\nSecond.", heldAudit]);
+    });
+
+    test("tells every refused fire in one notice", () async {
+      await fireRefused();
+      await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
+      await runDueAt(at: DateTime.utc(2026, 12, 10, 7, 0, 5));
+
+      notices.mode = ScriptedNoticeMode.send;
+      await harnessReady(work: workList);
+      const line = "- duty “Daily audit” added “Audit pricing”";
+      expect(summaries(), ["Sesori changed SEO's work list:\n$line\n$line\n$line"]);
+    });
+
+    test("tells it after the next fire that goes through", () async {
+      await fireRefused();
+
+      notices.mode = ScriptedNoticeMode.send;
+      await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
+      expect(summaries(), ["Duty “Daily audit” added “Audit pricing” (2 subtasks) to the work list.", heldAudit]);
+    });
+
+    test("tells a script's repeated output to one item once", () async {
+      autoApproval.yoloSessionIds.add("seo");
+      final duty = await service.createDuty(
+        caller: _seoCaller,
+        name: "Watch the site",
+        category: null,
+        projects: null,
+        owner: null,
+        cadence: const DutyCadenceRequestFixed(
+          cadence: DutyCadence.script(script: "./watch.sh", everyMinutes: 5),
+        ),
+        template: _audit,
+        secretId: null,
+        command: null,
+      );
+      notices.mode = ScriptedNoticeMode.drop;
+      for (var run = 0; run < 4; run++) {
+        now = now.add(const Duration(minutes: 5));
+        await service.fire(dutyId: duty.id, output: "down $run");
+        await pumpEventQueue();
+      }
+
+      notices.mode = ScriptedNoticeMode.send;
+      await harnessReady(work: workList);
+      expect(
+        summaries().single,
+        "Sesori changed SEO's work list:\n"
+        "- duty “Watch the site” added “Audit pricing”\n"
+        "- duty “Watch the site” added new output to “Audit pricing”",
+      );
+    });
+
+    test("tells nothing once the item is completed or deleted", () async {
+      final completed = await fireRefused();
+      await workList.completeItem(caller: _seoCaller, agentId: null, itemId: completed.id, note: null);
+      await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
+      final deleted = (await workList.openItemsOf(member: seo)).single;
+      await workList.deleteItem(caller: _seoCaller, agentId: null, itemId: deleted.id);
+
+      notices.mode = ScriptedNoticeMode.send;
+      await harnessReady(work: workList);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("tells Sesori of its own duty with the next message from an agent", () async {
+      await createDaily(owner: const DutyOwnerSesori());
+      notices.mode = ScriptedNoticeMode.drop;
+      await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 5));
+
+      notices.mode = ScriptedNoticeMode.send;
+      await messages.messageSesori(caller: _seoCaller, text: "Done.");
+      await pumpEventQueue();
+      expect(summaries(), ["Done.", "Your work list changed:\n- duty “Daily audit” added “Audit pricing”"]);
+    });
+  });
+
+  test("an item deleted while its notice waited for the owner's turn needs no notice", () async {
+    await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    final turnEnds = Completer<void>();
+    notices.turnEnds = turnEnds.future;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 5));
+    final item = (await work.itemsOf(sessionId: "seo")).single;
+    await workList.deleteItem(caller: _seoCaller, agentId: null, itemId: item.id);
+
+    turnEnds.complete();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
   });
 
   test("a duty due while its profile has no orchestrator stays due until one is back", () async {

@@ -824,7 +824,7 @@ void main() {
         notice.notice.summary,
         "Unblocked: “Announce the launch” ($itemId) — work item “Publish the post” ($postId): completed",
       );
-      expect(notice.notice.guidance, startsWith("Waits on your work list ended or changed as above"));
+      expect(notice.notice.guidance, startsWith("Your duties, or waits that ended or changed, made the changes above"));
     });
 
     test("a time wait ends on the timer pass once its time came", () async {

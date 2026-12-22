@@ -58,7 +58,9 @@ class const SesoriAgentPausedException({required final SesoriAgent agent, requir
 /// marks them sent only after the send, so delivery is at least once: a
 /// dropped send stays unsent for the next delivery or [resumePending]. A
 /// paused agent gets nothing until it is resumed, nor an agent whose opening
-/// notice still waits.
+/// notice still waits. After a send, the recipient also hears the work-list
+/// changes that wait for it: nothing else tells when a harness that failed to
+/// start works again.
 class SesoriMessageService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
@@ -233,18 +235,19 @@ class SesoriMessageService({
   }
 
   Future<void> _deliverOrThrow({required SesoriAgent agent, required SesoriMessageDirection direction}) async {
-    final String recipientSessionId;
+    final SesoriAgent recipient;
     switch (direction) {
       case SesoriMessageDirection.toAgent:
-        recipientSessionId = agent.sessionId;
+        recipient = agent;
       case SesoriMessageDirection.toSesori:
         final orchestrator = await _agents.orchestratorOf(profileId: agent.profileId);
         if (orchestrator == null) {
           Log.i("Messages from agent ${agent.id} wait: profile ${agent.profileId} has no orchestrator");
           return;
         }
-        recipientSessionId = orchestrator.sessionId;
+        recipient = orchestrator;
     }
+    final recipientSessionId = recipient.sessionId;
     var batch = const <SesoriMessage>[];
     final SessionNoticeOutcome outcome;
     try {
@@ -286,6 +289,7 @@ class SesoriMessageService({
       _sending.removeAll([for (final message in batch) message.id]);
     }
     Log.i("Messages ${direction.name} of agent ${agent.id}: ${outcome.name}");
+    if (outcome == SessionNoticeOutcome.sent) unawaited(_work.resumePending(agentId: recipient.id));
     // A batch built for a session its recipient left meanwhile, which did not
     // go out there, goes to the recipient's new session. Deliveries the move
     // started left it to this one (see [_sending]), so it reaches one session.
