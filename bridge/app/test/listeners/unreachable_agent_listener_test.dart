@@ -211,8 +211,8 @@ void main() {
         expect(sessionId, "orchestrator");
         expect(
           notice.guidance,
-          "SEO's (agent_id: ${seo.id}) last turn failed because Fake Code needs a sign-in. Tell the user. "
-          "Once they have signed in, message SEO to continue.",
+          "SEO's (agent_id: ${seo.id}) last turn failed because its sign-in or API key for Fake Code was refused. "
+          "Tell the user. Once that is fixed, message SEO to continue.",
         );
 
         turn(signInFails: true);
@@ -241,6 +241,52 @@ void main() {
       bridge.turn(signInFails: true);
       async.flushMicrotasks();
       expect(notices.sent, tellsOnce());
+    });
+  });
+
+  for (final whileSesoriIsBusy in [false, true]) {
+    test("tells a paused agent's missing sign-in only after its resume, paused while it waits: $whileSesoriIsBusy", () {
+      run((async, bridge) {
+        final sesorisTurn = Completer<void>();
+        void pause() {
+          unawaited(
+            agents.setPause(
+              agentId: seo.id,
+              pause: SesoriAgentPause(pausedAt: clock.now(), reason: "Later", pausedBy: SesoriAgentPauser.user),
+            ),
+          );
+          async.flushMicrotasks();
+        }
+
+        if (!whileSesoriIsBusy) pause();
+        notices.turnEnds = sesorisTurn.future;
+        bridge.turn(signInFails: true);
+        async.flushMicrotasks();
+        if (whileSesoriIsBusy) pause();
+        sesorisTurn.complete();
+        async.flushMicrotasks();
+        expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
+
+        unawaited(agents.setPause(agentId: seo.id, pause: null));
+        async.flushMicrotasks();
+        bridge.turn(signInFails: true);
+        async.flushMicrotasks();
+        expect(notices.sent, tellsOnce());
+      });
+    });
+  }
+
+  test("tells no missing sign-in of an agent retired while the notice waits", () {
+    run((async, bridge) {
+      final sesorisTurn = Completer<void>();
+      notices.turnEnds = sesorisTurn.future;
+      bridge.turn(signInFails: true);
+      async.flushMicrotasks();
+      unawaited(agents.retire(agentId: seo.id));
+      async.flushMicrotasks();
+      sesorisTurn.complete();
+      async.flushMicrotasks();
+      expect(notices.sent, isEmpty);
     });
   });
 

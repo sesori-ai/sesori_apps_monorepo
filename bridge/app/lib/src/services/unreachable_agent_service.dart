@@ -62,8 +62,8 @@ class UnreachableAgentService({
   }
 
   /// Tells Sesori that the turn of [sessionId] failed because its harness is
-  /// not signed in, unless it was told already. Nothing starts a new turn by
-  /// itself. Never throws.
+  /// not signed in, unless it was told already or the agent is paused or
+  /// retired. Nothing starts a new turn by itself. Never throws.
   Future<void> tellSignInFailed({required String sessionId}) async {
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return;
     final last = _signInFailures[sessionId];
@@ -73,22 +73,26 @@ class UnreachableAgentService({
       final agent = await _agents.agentForSession(sessionId: sessionId);
       final orchestrator = agent == null ? null : await _agents.orchestratorOf(profileId: agent.profileId);
       if (agent == null || orchestrator == null) return;
-      final SesoriAgent(:id, :name) = agent;
-      final harness = _plugins.displayName(pluginId: agent.pluginId);
       final outcome = await _notices.deliver(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.derived,
-        build: () async => SessionNotice(
-          summary: "$name needs a sign-in",
-          guidance:
-              "$name's (agent_id: $id) last turn failed because $harness needs a sign-in. Tell the user. Once they "
-              "have signed in, message $name to continue.",
-          reference: null,
-          detail: null,
-        ),
+        // As things are right before the send: Sesori's own turn may have run
+        // for long. A paused agent takes no message, so nothing is told.
+        build: () async => switch (await _agents.agentForSession(sessionId: sessionId)) {
+          SesoriAgent(:final id, :final name, :final pluginId, pause: null) => SessionNotice(
+            summary: "$name's sign-in or API key was refused",
+            guidance:
+                "$name's (agent_id: $id) last turn failed because its sign-in or API key for "
+                "${_plugins.displayName(pluginId: pluginId)} was refused. Tell the user. Once that is fixed, message "
+                "$name to continue.",
+            reference: null,
+            detail: null,
+          ),
+          _ => null,
+        },
         onSent: null,
       );
-      Log.i("Notice that agent $id needs a sign-in: ${outcome.name}");
+      Log.i("Notice that agent ${agent.id} needs a sign-in: ${outcome.name}");
       // The next failed turn tells it then.
       if (outcome != SessionNoticeOutcome.sent) _signInFailures.remove(sessionId);
     } on Object catch (error, stackTrace) {
