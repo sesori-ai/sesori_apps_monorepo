@@ -6497,6 +6497,25 @@ void main() {
       expect(pinnedIds, containsAll(["u4", "u5", "u6"]), reason: "the sweep must pass short and long prompts");
     });
 
+    testWidgets("an unsent message pushes the pin out instead of sliding under it", (tester) async {
+      final harness = await _pumpTurns(tester, messages: shortTurns);
+      harness.enqueueSubmission(
+        _textSubmission(
+          promptId: "unsent",
+          text: _multilineText(label: "Unsent", lines: 60),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const unsentRow = "session-detail-prompt-unsent";
+
+      await _scrollRowTo(tester, rowId: unsentRow, top: pinTop - PregoSpacing.xs + 20);
+      final pushed = pinOf(tester, "u19") ?? fail("u19 is not pinned");
+      expect(pushed.top + pushed.height, moreOrLessEquals(pinTop + 20 - transcriptStickyGap, epsilon: 0.01));
+
+      await _scrollRowTo(tester, rowId: unsentRow, top: pinTop - 300);
+      expect(pins(tester).stickyLayout.pinned, isEmpty);
+    });
+
     testWidgets("a long-press on the pin opens its own prompt's menu, not the reply's under it", (tester) async {
       final copied = <String?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

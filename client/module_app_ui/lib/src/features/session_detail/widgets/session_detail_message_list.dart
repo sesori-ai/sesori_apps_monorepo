@@ -382,6 +382,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// right below it until it shows as a message, which the row follows anyway.
   String? _wakingPromptRowId;
 
+  /// The first row of a message still on its way to the session.
+  String? _firstPendingPromptRowId;
+
   /// Whether no message has arrived since the session was last idle. A prompt
   /// that appears meanwhile still woke it, even when the session's busy status
   /// got here first, as it can for a prompt sent from another surface.
@@ -926,7 +929,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     // moved the rows has them out of place until the list does. Its pass, later
     // in this frame, places the pins.
     if (_rowContexts.values.any((rowContext) => _awaitsPlacing(rowContext: rowContext))) return;
-    final openers = _stickyOpeners();
+    final (:openers, :firstPending) = _stickyOpeners();
     final pinTop = widget.topInset + _kPinGap;
     // The message the pin names, else, before any has reached the pin line,
     // the next one below.
@@ -937,6 +940,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     if (pins is! RenderTranscriptStickyPrompts || !pins.hasSize) return;
     final layout = layOutTranscriptStickyPrompts(
       openers: openers,
+      firstPending: firstPending,
       previous: pins.stickyLayout,
       heights: pins.pinHeights,
       cutOpenerIds: pins.cutOpenerIds,
@@ -977,8 +981,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// Every rendered user message in order, with where its bubble is. A built
   /// message's row is its bubble and the bubble's vertical margin; the row is
   /// read rather than the bubble because the rows are laid out by now, while
-  /// a row's own content can still be waiting for its turn.
-  List<TranscriptStickyOpener> _stickyOpeners() {
+  /// a row's own content can still be waiting for its turn. `firstPending` is
+  /// the first message below them that the session does not hold yet.
+  ({List<TranscriptStickyOpener> openers, TranscriptStickyPlace? firstPending}) _stickyOpeners() {
     // Only rows laid out at least once: a row just built above the others,
     // such as a prompt that loaded, is still above them, not below.
     int? firstBuiltRow;
@@ -1000,7 +1005,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           : const TranscriptStickyBelow();
     }
 
-    return [
+    final openers = [
       // Above every rendered row, as the turn it opened runs into them.
       if (_unloadedPin case final pin?) (id: pin.messageId, place: const TranscriptStickyAbove()),
       for (final message in _userMessagesById.values)
@@ -1008,6 +1013,13 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           if (_rowIndexById[rowId] case final rowIndex?)
             (id: message.info.id, place: placeOf(rowId: rowId, rowIndex: rowIndex)),
     ];
+    return (
+      openers: openers,
+      firstPending: switch ((_firstPendingPromptRowId, _rowIndexById[_firstPendingPromptRowId])) {
+        (final rowId?, final rowIndex?) => placeOf(rowId: rowId, rowIndex: rowIndex),
+        _ => null,
+      },
+    );
   }
 
   void _onPinchPointerDown() => _pinchStartedFollowing = _follow.following;
@@ -1366,6 +1378,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       awaitingBridgeSubmissions: widget.awaitingBridgeSubmissions,
       launchFollowUps: widget.launchFollowUps,
     );
+    _firstPendingPromptRowId = pendingPromptRowIds.firstOrNull;
     final hasLaunchRow = widget.launchHandoff != null;
     // Live, like the prompt rows, even while the reader is detached.
     final newestMessageId = widget.messages.lastOrNull?.info.id;

@@ -6,6 +6,7 @@ void main() {
   TranscriptPinView viewOf({required TranscriptPinHeights heights, required double room}) =>
       layOutTranscriptStickyPrompts(
         openers: const [(id: "prompt", place: TranscriptStickyAbove())],
+        firstPending: null,
         previous: TranscriptStickyLayout.empty,
         heights: {"prompt": heights},
         cutOpenerIds: const {},
