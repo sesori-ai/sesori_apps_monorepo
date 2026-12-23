@@ -40,6 +40,9 @@ class const DesktopPageToolbar({
 }) extends StatelessWidget {
   static const double height = PregoTopNavigation.barHeight;
 
+  /// Keeps the content that fades out behind the bar off [child].
+  static Widget _haloed({required Widget child}) => PregoPageHalo(radius: PregoRadius.sm, child: child);
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -53,118 +56,133 @@ class const DesktopPageToolbar({
       style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
     );
     final tertiary = prego.colors.textTertiary;
-    return DesktopToolbarBand(
-      child: Row(
-        spacing: PregoSpacing.md,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (breadcrumb != null) ...[
-                      // A long project name gives way to the title rather than sharing the row with it,
-                      // and shrinks with it when the actions leave the row little room.
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 360),
-                          child: InkWell(
-                            mouseCursor: WidgetStateMouseCursor.clickable,
-                            key: const Key("desktop-page-breadcrumb"),
-                            onTap: breadcrumb.onPressed,
-                            borderRadius: BorderRadius.circular(PregoRadius.sm),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(TablerRegular.chevron_left, size: 16, color: prego.colors.textSecondary),
-                                Flexible(
-                                  child: PregoKeptSuffixText(
-                                    text: breadcrumb.label,
-                                    keptSuffix: keptSuffix,
-                                    style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textSecondary),
-                                  ),
+    // Outside the band, which takes every press, so the halos never hold back
+    // dragging the window.
+    return PregoPageHaloLayer(
+      child: DesktopToolbarBand(
+        child: Row(
+          spacing: PregoSpacing.md,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (breadcrumb != null) ...[
+                        // A long project name gives way to the title rather than sharing the row with it,
+                        // and shrinks with it when the actions leave the row little room.
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 360),
+                            child: _haloed(
+                              child: InkWell(
+                                mouseCursor: WidgetStateMouseCursor.clickable,
+                                key: const Key("desktop-page-breadcrumb"),
+                                onTap: breadcrumb.onPressed,
+                                borderRadius: BorderRadius.circular(PregoRadius.sm),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(TablerRegular.chevron_left, size: 16, color: prego.colors.textSecondary),
+                                    Flexible(
+                                      child: PregoKeptSuffixText(
+                                        text: breadcrumb.label,
+                                        keptSuffix: keptSuffix,
+                                        style: prego.textTheme.textMd.medium.copyWith(
+                                          color: prego.colors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      // One size and baseline with the title, so a text slash lines up where an icon would not.
-                      ExcludeSemantics(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.sm),
-                          child: Text("/", style: prego.textTheme.textMd.regular.copyWith(color: tertiary)),
+                        // One size and baseline with the title, so a text slash lines up where an icon would not.
+                        ExcludeSemantics(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.sm),
+                            child: Text("/", style: prego.textTheme.textMd.regular.copyWith(color: tertiary)),
+                          ),
                         ),
-                      ),
-                    ],
-                    if (status != null)
-                      SizedBox(
-                        width: DesktopSessionSignals.width,
-                        child: Center(child: status),
-                      ),
-                    if (titleDetail == null)
-                      Flexible(
-                        child: Semantics(header: true, label: title, excludeSemantics: true, child: titleText),
-                      )
-                    else
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final painter = TextPainter(
-                              text: TextSpan(
-                                text: title,
-                                style: withTextSpacingOverrides(
-                                  context: context,
-                                  style: titleText.style ?? const TextStyle(),
-                                ),
-                              ),
-                              maxLines: 1,
-                              textDirection: Directionality.of(context),
-                              textScaler: MediaQuery.textScalerOf(context),
-                            )..layout();
-                            final titleWidth = painter.width.ceilToDouble();
-                            painter.dispose();
-                            final room = constraints.maxWidth - titleWidth - PregoSpacing.md;
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                SizedBox(
-                                  width: titleWidth.clamp(0, constraints.maxWidth),
-                                  child: Semantics(
-                                    header: true,
-                                    label: title,
-                                    excludeSemantics: true,
-                                    child: titleText,
+                      ],
+                      if (status != null)
+                        SizedBox(
+                          width: DesktopSessionSignals.width,
+                          child: Center(child: _haloed(child: status)),
+                        ),
+                      if (titleDetail == null)
+                        Flexible(
+                          child: Semantics(
+                            header: true,
+                            label: title,
+                            excludeSemantics: true,
+                            child: _haloed(child: titleText),
+                          ),
+                        )
+                      else
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final painter = TextPainter(
+                                text: TextSpan(
+                                  text: title,
+                                  style: withTextSpacingOverrides(
+                                    context: context,
+                                    style: titleText.style ?? const TextStyle(),
                                   ),
                                 ),
-                                // Under a name's worth of room, a clipped fragment would say nothing.
-                                if (room >= 80) ...[
-                                  const SizedBox(width: PregoSpacing.md),
-                                  Flexible(
-                                    child: Text(
-                                      titleDetail,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: prego.textTheme.textXs.regular.copyWith(color: tertiary),
+                                maxLines: 1,
+                                textDirection: Directionality.of(context),
+                                textScaler: MediaQuery.textScalerOf(context),
+                              )..layout();
+                              final titleWidth = painter.width.ceilToDouble();
+                              painter.dispose();
+                              final room = constraints.maxWidth - titleWidth - PregoSpacing.md;
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  SizedBox(
+                                    width: titleWidth.clamp(0, constraints.maxWidth),
+                                    child: Semantics(
+                                      header: true,
+                                      label: title,
+                                      excludeSemantics: true,
+                                      child: _haloed(child: titleText),
                                     ),
                                   ),
+                                  // Under a name's worth of room, a clipped fragment would say nothing.
+                                  if (room >= 80) ...[
+                                    const SizedBox(width: PregoSpacing.md),
+                                    Flexible(
+                                      child: _haloed(
+                                        child: Text(
+                                          titleDetail,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: prego.textTheme.textXs.regular.copyWith(color: tertiary),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-                ?subtitle,
-              ],
+                    ],
+                  ),
+                  if (subtitle != null) _haloed(child: subtitle),
+                ],
+              ),
             ),
-          ),
-          ...actions,
-        ],
+            for (final action in actions) _haloed(child: action),
+          ],
+        ),
       ),
     );
   }

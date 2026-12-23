@@ -142,8 +142,14 @@ TranscriptStickyLayout layOutTranscriptStickyPrompts({
     );
   }
   final maxStartHeight = min(transcriptStickyMaxStartHeight, viewportBottom - pinTop);
-  bool showsEnd({required TranscriptStickyOpener opener}) =>
-      cutOpenerIds.contains(opener.id) || (heights[opener.id]?.full ?? 0) > maxStartHeight;
+  bool showsEnd({required TranscriptStickyOpener opener}) {
+    final pinHeights = heights[opener.id];
+    if (pinHeights == null) return cutOpenerIds.contains(opener.id);
+    // A pin that shows its message whole has no cut edge to fade, however
+    // little room the controls leave.
+    return pinHeights.full > pinHeights.compact &&
+        (cutOpenerIds.contains(opener.id) || pinHeights.full > maxStartHeight);
+  }
 
   final pinned = <TranscriptPinnedPrompt>[];
   for (final index in [current - 1, current]) {
