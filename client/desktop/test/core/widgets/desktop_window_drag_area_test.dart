@@ -128,6 +128,18 @@ void main() {
 
     await press(tester: tester, at: tester.getCenter(find.text("Toolbar title")), travel: const Offset(40, 0));
     verify(windowHost.startDragging).called(1);
+
+    // Held for a while first, the press still moves the window.
+    final held = await tester.startGesture(
+      tester.getCenter(find.text("Toolbar title")),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await held.moveBy(const Offset(40, 0));
+    await held.up();
+    await tester.pump(kDoubleTapMinTime);
+    verify(windowHost.startDragging).called(1);
+
     final area = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
     expect(area.selectedText, isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));

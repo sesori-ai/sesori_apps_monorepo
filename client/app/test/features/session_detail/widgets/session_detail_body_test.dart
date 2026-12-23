@@ -5,6 +5,7 @@ import "dart:ui" show PointerDeviceKind;
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart" show kSecondaryButton;
+import "package:flutter/rendering.dart" show OffsetLayer;
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart";
@@ -23,6 +24,7 @@ import "package:sesori_app_ui/src/features/session_detail/widgets/sent_bubble_la
 import "package:sesori_app_ui/src/features/session_detail/widgets/session_harness_unavailable_notice.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_motion.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_row_reporter.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_sticky_prompt_overlay.dart";
 import "package:sesori_app_ui/src/features/session_prompts/session_prompts_view.dart";
 import "package:sesori_app_ui/src/features/session_prompts/widgets/prompt_spine_row.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -728,8 +730,6 @@ void main() {
         findsOneWidget,
       );
     }
-    // Only the composer's runs on to the bottom edge.
-    expect(tester.widgetList<PregoPageHalo>(halos).where((halo) => halo.reachesLayerBottom), hasLength(1));
   });
 
   testWidgets("an empty newest page keeps older transcript paging reachable", (tester) async {
@@ -6778,6 +6778,19 @@ void main() {
     expect(find.text("Cancel"), findsNothing);
   });
 
+  testWidgets("a long-press in the composer opens its text menu, halo or not", (tester) async {
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    await enterTypingMode(tester);
+    await tester.enterText(find.byType(EditableText), "Draft");
+    await tester.pumpAndSettle();
+
+    await tester.longPressAt(tester.getTopLeft(find.byType(EditableText)) + const Offset(20, 8));
+    await tester.pumpAndSettle();
+    // iOS places the caret and offers "Select All"; Android selects the word and offers "Copy".
+    expect(find.textContaining(RegExp(r"^(Copy|Select All)$")), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+
   group("the transcript under a composer changing height", () {
     final panes = {
       "on a phone": (size: const Size(393, 852), pageChrome: null),
@@ -6824,6 +6837,30 @@ void main() {
       return (height: tester.getSize(controls).height, gap: tester.getTopLeft(controls).dy - newestRowBottom());
     }
 
+    /// How much of each area the test font's solid glyphs fill on screen.
+    Future<List<double>> darkShares({required WidgetTester tester, required List<Rect> areas}) async {
+      final layer = tester.binding.renderViews.single.debugLayer;
+      if (layer is! OffsetLayer) fail("the view has no layer");
+      final shares = await tester.runAsync(() async {
+        final image = await layer.toImage(Offset.zero & tester.view.physicalSize);
+        final pixels = await image.toByteData();
+        if (pixels == null) fail("the frame has no pixels");
+        final width = image.width;
+        image.dispose();
+        return [
+          for (final area in areas)
+            [
+                  for (var y = area.top.ceil(); y < area.bottom; y++)
+                    for (var x = area.left.ceil(); x < area.right; x++)
+                      if (pixels.getUint8((y * width + x) * 4) < 0x60) x,
+                ].length /
+                (area.width * area.height),
+        ];
+      });
+      if (shares == null) fail("the frame could not be read");
+      return shares;
+    }
+
     Future<StreamController<SessionDetailState>> pumpSession({
       required WidgetTester tester,
       required String draft,
@@ -6846,7 +6883,9 @@ void main() {
     }
 
     panes.forEach((pane, config) {
-      testWidgets("the edit banner and the pickers stand on one surface across the pane, $pane", (tester) async {
+      testWidgets("the transcript shows beside the pin and between the floating controls, $pane", (tester) async {
+        debugDisableShadows = false;
+        addTearDown(() => debugDisableShadows = true);
         final states = await pumpSession(
           tester: tester,
           draft: "",
@@ -6856,9 +6895,53 @@ void main() {
         );
         final current = cubit.state;
         if (current is! SessionDetailLoaded) fail("the session is not loaded");
-        final editing = current.copyWith(
+        final long = current.copyWith(
+          messages: [
+            for (var i = 0; i < 6; i++) ...[
+              transcript[i],
+              MessageWithParts(
+                info: Message.assistant(
+                  id: "a-$i",
+                  sessionID: "session-1",
+                  agent: null,
+                  modelID: null,
+                  providerID: null,
+                  time: null,
+                  notice: null,
+                ),
+                parts: [
+                  MessagePart.text(id: "q-$i", sessionID: "session-1", messageID: "a-$i", text: "word " * 400),
+                ],
+              ),
+            ],
+          ],
+        );
+        when(() => cubit.state).thenReturn(long);
+        states.add(long);
+        await tester.pumpAndSettle();
+        await tester.dragFrom(Offset(config.size.width / 2, 300), const Offset(0, 500));
+        await tester.pumpAndSettle();
+
+        final pin = tester.getRect(
+          find
+              .descendant(of: find.byType(TranscriptStickyPromptOverlay), matching: find.textContaining("Prompt"))
+              .first,
+        );
+        final column = tester.getRect(find.byType(SessionDetailMessageList)).center.dx;
+        final pickers = tester.getRect(
+          find.descendant(of: find.byType(AgentModelButtons), matching: find.byType(PregoPageHalo)).first,
+        );
+        final beside = [
+          Rect.fromLTRB(column - 150, pin.top, column, pin.bottom),
+          Rect.fromLTRB(pickers.right + 30, pickers.top, pickers.right + 230, pickers.bottom),
+        ];
+        for (final share in await darkShares(tester: tester, areas: beside)) {
+          expect(share, greaterThan(0.4));
+        }
+
+        final editing = long.copyWith(
           composerMode: const SessionComposerMode.editing(
-            messageId: "user-11",
+            messageId: "user-5",
             phase: SessionEditPhase.composing,
             leftOutCount: 0,
           ),
@@ -6866,18 +6949,9 @@ void main() {
         when(() => cubit.state).thenReturn(editing);
         states.add(editing);
         await tester.pumpAndSettle();
-
-        final backdrop = find.byType(PregoBottomControlsBackdrop);
-        final surface = tester.getRect(backdrop);
-        // The whole width, so no transcript shows beside the controls either.
-        expect(surface.width, config.size.width);
-        expect(surface.bottom, config.size.height);
-        for (final control in [find.byType(EditMessageBanner), find.byType(AgentModelButtons)]) {
-          expect(find.descendant(of: backdrop, matching: control), findsOneWidget);
-          expect(tester.getRect(control).top, greaterThanOrEqualTo(surface.top));
-        }
-        // At rest the transcript ends above the surface rather than under it.
-        expect(newestRowBottom(), lessThanOrEqualTo(surface.top));
+        final banner = find.byType(EditMessageBanner);
+        expect(find.descendant(of: banner, matching: find.byType(PregoPageHalo)), findsOneWidget);
+        debugDisableShadows = true;
       });
     });
 

@@ -34,7 +34,6 @@ class const SessionDetailNeedsYouCard({
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, PregoSpacing.md),
       child: PregoPageHalo(
         radius: radius,
-        reachesLayerBottom: false,
         child: SelectionContainer.disabled(
           child: MouseRegion(
             cursor: SystemMouseCursors.click,

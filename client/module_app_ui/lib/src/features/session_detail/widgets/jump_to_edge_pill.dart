@@ -30,34 +30,41 @@ class const JumpToEdgePill({
       left: 16,
       right: 16,
       child: Center(
-        child: Material(
-          elevation: 4,
-          borderRadius: BorderRadius.circular(PregoRadius.x3l),
-          color: prego.colors.bgSurface3,
-          child: SelectionContainer.disabled(
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              key: tapTargetKey,
-              borderRadius: BorderRadius.circular(PregoRadius.x3l),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(TablerRegular.arrow_down, size: PregoIconSize.sm, color: prego.colors.textPrimary),
-                    const SizedBox(width: 6),
-                    // Bounded so large text scales or a narrow pane ellipsize the
-                    // label instead of overflowing the pill.
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textPrimary),
+        // Its own halo, as the controls below it have.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(PregoRadius.x3l),
+            boxShadow: [pregoControlHaloShadow(color: Theme.of(context).scaffoldBackgroundColor)],
+          ),
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(PregoRadius.x3l),
+            color: prego.colors.bgSurface3,
+            child: SelectionContainer.disabled(
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                key: tapTargetKey,
+                borderRadius: BorderRadius.circular(PregoRadius.x3l),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(TablerRegular.arrow_down, size: PregoIconSize.sm, color: prego.colors.textPrimary),
+                      const SizedBox(width: 6),
+                      // Bounded so large text scales or a narrow pane ellipsize the
+                      // label instead of overflowing the pill.
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textPrimary),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

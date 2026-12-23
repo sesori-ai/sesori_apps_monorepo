@@ -1465,14 +1465,13 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           ? null
           : (ctx) => Builder(
               builder: (context) {
-                final controls = TranscriptBottomInset.of(context);
                 return JumpToEdgePill(
                   tapTargetKey: _kJumpToLatestKey,
                   label: loc.sessionDetailJumpToLatest,
                   onTap: () => _follow.animateToEdge(),
                   // Lift the pill clear of the floating composer overlaid
-                  // below and of the fade its surface spreads above it.
-                  bottomInset: controls > 0 ? controls + PregoBottomControlsBackdrop.fadeExtent : 0,
+                  // below.
+                  bottomInset: TranscriptBottomInset.of(context),
                 );
               },
             ),

@@ -62,7 +62,6 @@ class const SessionAutoContinuationNotice({
         padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.md),
         child: PregoPageHalo(
           radius: PregoRadius.x2l,
-          reachesLayerBottom: false,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: prego.colors.bgSecondary,

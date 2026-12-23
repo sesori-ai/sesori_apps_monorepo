@@ -1156,23 +1156,31 @@ defaults and queued client sends coherent.
 - Desktop Escape first releases an active text editor; otherwise it dismisses
   only the current popup route. It never turns Escape into ordinary page Back,
   and a closer surface-specific handler such as the image viewer wins.
-- Transcript content scrolling behind the top navigation dissolves into a strong
-  surface-colour fade. The floating composer controls (needs-you cards, notices,
-  the edit banner, the pickers row, tasks bar and composer) stand on one opaque
-  page-coloured surface spanning the pane's whole width, from the top of the
-  topmost control to the window bottom, and the transcript fades into it over the
-  16 px above it. So no transcript words show beside, between or behind them, in
-  Sesori's chat and on a session page alike, on a phone and on desktop. At rest the
-  newest row ends above that surface, and Jump to latest floats above its fade.
-  A tap, long-press or right-click on the surface never reaches the hidden
-  transcript, while a drag, wheel or trackpad scroll there, in the gutters
-  beside the composer included, still scrolls it; the fade above takes no
-  presses. On desktop the surface stops short of the scrollbar's track, so its
-  thumb stays visible down to the bottom. Each control also carries a
-  page-coloured halo painted in one shared layer above the surface and beneath
-  them all, so neighbouring halos merge, no halo covers another control, and the
-  composer's halo runs on to the window bottom. Titles and controls stay visually
-  separate and screenshot-readable without text collisions.
+- Product decision (user, 2026-12-09, repeated 2026-12-23): the transcript flows
+  end to end, from the top edge to the bottom edge, and no full-width band,
+  surface or scrim ever stands behind the pinned prompt or the composer
+  controls. Changing that needs the user's explicit yes; neither Sesori nor an
+  agent can approve it. #3110 and #3190 each added such a band, and both were
+  rejected. This holds in Sesori's chat and on a session page, on a phone and on
+  desktop:
+  - Behind the top navigation the transcript dissolves into a soft page-colour
+    fade no taller than the navigation itself, with nothing extra below it.
+  - Every floating bottom control (each picker, the tasks bar, the composer or
+    the voice entry, a needs-you card, a notice, the edit banner, Jump to
+    latest) has its own page-coloured halo in its own shape. The words between
+    and beside the controls stay visible: halos of neighbours don't add up to
+    one band. The halos are painted in one shared layer beneath all controls, so
+    none covers the control beside it.
+  - The edit banner, needs-you cards and notices are cards with an opaque
+    background of their own, so their text never collides with the transcript
+    under them.
+  - The bottom edge has a slight fade only, as high as the gap under the
+    composer, and never reaches up behind the controls. On desktop it stops
+    short of the scrollbar's track.
+  - A tap, long-press or right-click on a control or its halo's solid part never
+    reaches the transcript it hides, while a drag, wheel or trackpad scroll
+    there still scrolls it. In the gaps the transcript takes presses as usual.
+  - At rest the newest row ends above the topmost control, fully readable.
 - When the software keyboard opens, interactive content resizes above it while
   the page surface remains painted underneath it. Rounded or translucent iOS
   keyboards never reveal a black route or platform background around their edges.

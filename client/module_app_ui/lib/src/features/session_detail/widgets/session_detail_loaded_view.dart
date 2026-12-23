@@ -289,13 +289,12 @@ class SessionDetailLoadedView extends StatelessWidget {
       ),
       // Floating bottom controls: the needs-you cards docked above the
       // background-tasks bar and composer. Queued submissions are regular
-      // rows in the transcript above them. They stand on one surface of the
-      // page's background across the whole width, which the transcript fades
-      // into, so nothing passing under them shows between or behind them, the
-      // edit banner and the pickers row included. Every control's halo paints
-      // in one layer above it, beneath them all.
+      // rows in the transcript above them. The transcript runs on to the
+      // bottom of the screen behind them and shows between them: each has its
+      // own halo and nothing spans the page. A product decision, see
+      // docs/regression/session-turns.md.
       controls: hasBottomControls
-          ? PregoBottomControlsBackdrop(
+          ? _BottomEdgeFade(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: composerInset),
                 child: PregoPageHaloLayer(
@@ -524,4 +523,39 @@ bool hasActiveWork({
   required Map<String, SessionStatus> childStatuses,
 }) {
   return sessionStatus is! SessionStatusIdle || childStatuses.values.any((status) => isChildRunning(status: status));
+}
+
+/// Fades the transcript out over the strip below the composer, at the very
+/// bottom of the screen, so it never reaches up behind [child]'s controls. It
+/// leaves a desktop scrollbar's track clear.
+class const _BottomEdgeFade({required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).scaffoldBackgroundColor;
+    final track = PregoDesktopScrollBehavior.trackInsetOf(context: context);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned(
+          left: track.left,
+          right: track.right,
+          bottom: 0,
+          // The composer's own gap to the bottom edge.
+          height: MediaQuery.paddingOf(context).bottom + 8,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [color.withValues(alpha: 0), color],
+                ),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
 }
