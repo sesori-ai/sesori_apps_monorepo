@@ -68,7 +68,7 @@ ClaudeBridgePlugin _defaultBuildBridgePlugin({
 
 /// Descriptor and composition root for the local Claude Code CLI plugin.
 final class const ClaudePluginDescriptor({
-  final Duration _probeTimeout = const Duration(seconds: 10),
+  final Duration _probeTimeout = const Duration(seconds: 20),
   final Duration _statusDebounce = const Duration(seconds: 5),
   final ClaudeBridgePluginFactory? _buildBridgePlugin,
 }) extends BridgePluginDescriptor
@@ -249,7 +249,7 @@ final class const ClaudePluginDescriptor({
     );
     final CommandResult versionResult;
     try {
-      versionResult = await executor.runHarnessCheck(
+      versionResult = await executor.run(
         executable: executable,
         arguments: const ["--version"],
         workingDirectory: null,
@@ -314,7 +314,7 @@ final class const ClaudePluginDescriptor({
 
     final CommandResult authResult;
     try {
-      authResult = await executor.runHarnessCheck(
+      authResult = await executor.run(
         executable: executable,
         arguments: const ["auth", "status"],
         workingDirectory: null,

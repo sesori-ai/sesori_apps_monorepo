@@ -528,7 +528,7 @@ class const CodexPluginDescriptor({
 
     final CommandResult loginResult;
     try {
-      loginResult = await executor.runHarnessCheck(
+      loginResult = await executor.run(
         executable: executable,
         arguments: const ["login", "status"],
         workingDirectory: null,

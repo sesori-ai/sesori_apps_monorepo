@@ -43,7 +43,7 @@ final class const MusePluginDescriptor({
   factory production() => const MusePluginDescriptor(
     buildPlugin: _buildMusePlugin,
     connectBudget: Duration(seconds: 15),
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
   );
 
   static const String binOption = "bin";
@@ -234,7 +234,7 @@ final class const MusePluginDescriptor({
   }) async {
     final CommandResult result;
     try {
-      result = await _commandExecutor(processes: processes).runHarnessCheck(
+      result = await _commandExecutor(processes: processes).run(
         executable: binaryPath,
         arguments: const ["usage", "--json"],
         workingDirectory: null,

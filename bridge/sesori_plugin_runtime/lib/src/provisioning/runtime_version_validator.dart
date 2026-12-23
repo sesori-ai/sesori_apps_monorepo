@@ -38,7 +38,7 @@ final class RuntimeProbeFailed({required final Object innerError, required final
 class RuntimeVersionValidator({
   required final CommandExecutor _commandExecutor,
   required final RuntimeManifest _manifest,
-  final Duration _probeTimeout = const Duration(seconds: 10),
+  final Duration _probeTimeout = const Duration(seconds: 20),
   required IoHostExecutableLocator executableLocator,
 }) implements RuntimeCandidateValidator {
   final IoHostExecutableLocator _executableLocator = executableLocator;
@@ -63,7 +63,7 @@ class RuntimeVersionValidator({
     final command = "$executable ${arguments.join(" ")}";
     final CommandResult result;
     try {
-      result = await _commandExecutor.runHarnessCheck(
+      result = await _commandExecutor.run(
         executable: executable,
         arguments: arguments,
         workingDirectory: workingDirectory,

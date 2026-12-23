@@ -44,7 +44,7 @@ final class const CopilotPluginDescriptor({
   factory production() => const CopilotPluginDescriptor(
     buildPlugin: _buildCopilotPlugin,
     connectBudget: Duration(seconds: 15),
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
   );
 
   static const String binOption = "bin";

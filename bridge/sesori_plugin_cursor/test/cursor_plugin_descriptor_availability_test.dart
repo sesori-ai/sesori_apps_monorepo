@@ -398,8 +398,8 @@ void main() {
       );
 
       expect(result, isA<PluginSetupUnknown>());
-      // The authoritative PATH probe and its second try are force-killed without trying managed fallback.
-      expect(processes.forceSignals, equals(<int>[15, 15]));
+      // The authoritative PATH probe is force-killed without trying managed fallback.
+      expect(processes.forceSignals, equals(<int>[15]));
     });
 
     test("reports authentication required without starting a login flow", () async {

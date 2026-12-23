@@ -72,7 +72,7 @@ const Duration openCodeColdStartBudget = Duration(seconds: 15);
 /// Total budget for the pre-start `opencode --version` availability probe. A
 /// binary that hangs instead of promptly printing its version must not stall
 /// bridge startup, so the probe is treated as unavailable once this elapses.
-const Duration openCodeVersionProbeTimeout = Duration(seconds: 10);
+const Duration openCodeVersionProbeTimeout = Duration(seconds: 20);
 
 /// The default host OpenCode binds to (and the loopback fallback used when the
 /// bind host is a wildcard the bridge cannot connect to).

@@ -3,13 +3,7 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show
-        CommandResult,
-        HarnessCheckExecutor,
-        HostProcessCommandExecutor,
-        IoHostExecutableLocator,
-        SemanticVersion,
-        stripAnsi;
+    show CommandResult, HostProcessCommandExecutor, IoHostExecutableLocator, SemanticVersion, stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/grok_session_store_api.dart";
@@ -26,7 +20,7 @@ const int _setupProbeOutputLimit = 64 * 1024;
 /// authentication check.
 class const GrokPluginDescriptor() extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
-  static const Duration _versionProbeTimeout = Duration(seconds: 10);
+  static const Duration _versionProbeTimeout = Duration(seconds: 20);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
 
   /// Oldest Grok Build release supported by this plugin.
@@ -209,7 +203,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
     );
     final CommandResult result;
     try {
-      result = await executor.runHarnessCheck(
+      result = await executor.run(
         executable: executablePath,
         arguments: const ["models"],
         workingDirectory: null,
@@ -244,7 +238,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
     );
     final CommandResult result;
     try {
-      result = await executor.runHarnessCheck(
+      result = await executor.run(
         executable: executablePath,
         arguments: const ["--version"],
         workingDirectory: null,
@@ -253,7 +247,8 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
       );
     } on TimeoutException catch (error, stackTrace) {
       Log.w(
-        "[grok] version probe '$executablePath --version' did not exit in time",
+        "[grok] version probe '$executablePath --version' did not exit within "
+        "${_versionProbeTimeout.inSeconds}s",
         error,
         stackTrace,
       );

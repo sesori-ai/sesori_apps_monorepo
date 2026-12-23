@@ -71,7 +71,7 @@ final class const PiPluginDescriptor({
 }) extends BridgePluginDescriptor {
   factory production() => const PiPluginDescriptor(
     buildPlugin: _buildPiPlugin,
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
     statusDebounce: Duration(seconds: 5),
   );
 
@@ -277,7 +277,7 @@ final class const PiPluginDescriptor({
     final commandExecutor = _commandExecutor(processes: processes);
     final CommandResult result;
     try {
-      result = await commandExecutor.runHarnessCheck(
+      result = await commandExecutor.run(
         executable: binaryPath,
         arguments: const ["--list-models"],
         workingDirectory: null,

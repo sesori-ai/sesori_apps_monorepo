@@ -3,13 +3,7 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show
-        CommandResult,
-        HarnessCheckExecutor,
-        HostProcessCommandExecutor,
-        IoHostExecutableLocator,
-        SemanticVersion,
-        stripAnsi;
+    show CommandResult, HostProcessCommandExecutor, IoHostExecutableLocator, SemanticVersion, stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/hermes_acp_api.dart";
@@ -52,7 +46,7 @@ class const HermesPluginDescriptor({
   required final HermesProbedVersion _probed,
 }) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
-  static const Duration _versionProbeTimeout = Duration(seconds: 10);
+  static const Duration _versionProbeTimeout = Duration(seconds: 20);
 
   /// A busy gateway answers pings late: up to 9.1 s, measured on Hermes 1.0.8
   /// with 11 busy sessions on a loaded computer.
@@ -299,7 +293,7 @@ class const HermesPluginDescriptor({
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
     );
     try {
-      final result = await executor.runHarnessCheck(
+      final result = await executor.run(
         executable: executablePath,
         arguments: const ["status"],
         workingDirectory: null,
@@ -313,7 +307,7 @@ class const HermesPluginDescriptor({
       return result;
     } on TimeoutException catch (error, stackTrace) {
       Log.w(
-        "[hermes] status probe '$executablePath status' did not exit in time",
+        "[hermes] status probe '$executablePath status' did not exit within ${_versionProbeTimeout.inSeconds}s",
         error,
         stackTrace,
       );
@@ -353,7 +347,7 @@ class const HermesPluginDescriptor({
     );
     final CommandResult result;
     try {
-      result = await executor.runHarnessCheck(
+      result = await executor.run(
         executable: executablePath,
         arguments: const ["acp", "--version"],
         workingDirectory: null,
@@ -364,7 +358,8 @@ class const HermesPluginDescriptor({
       // The probe launched but never exited (executor force-killed it):
       // installed but not answering.
       Log.d(
-        "[hermes] availability probe '$executablePath acp --version' did not exit in time",
+        "[hermes] availability probe '$executablePath acp --version' did not exit within "
+        "${_versionProbeTimeout.inSeconds}s",
       );
       return const _HermesRuntimeUnknown();
     } on io.ProcessException catch (error, stackTrace) {

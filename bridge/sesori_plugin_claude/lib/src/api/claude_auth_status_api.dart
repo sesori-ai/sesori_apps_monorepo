@@ -9,12 +9,12 @@ final class ClaudeAuthStatusApi({
   required final CommandExecutor _executor,
   required final String _binaryPath,
   required final Map<String, String> _environment,
-  final Duration _timeout = const Duration(seconds: 10),
+  final Duration _timeout = const Duration(seconds: 20),
 }) {
   /// The status Claude Code reports when given [oauthToken] as
   /// `CLAUDE_CODE_OAUTH_TOKEN`.
   Future<ClaudeAuthStatusDto> withOAuthToken({required String oauthToken}) async {
-    final result = await _executor.runHarnessCheck(
+    final result = await _executor.run(
       executable: _binaryPath,
       arguments: const ["auth", "status"],
       workingDirectory: null,

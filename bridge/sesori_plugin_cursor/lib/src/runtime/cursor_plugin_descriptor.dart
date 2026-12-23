@@ -7,7 +7,6 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show
         BinaryDownloadClient,
         CommandResult,
-        HarnessCheckExecutor,
         HostProcessCommandExecutor,
         IoHostExecutableLocator,
         PlatformTarget,
@@ -76,7 +75,7 @@ CursorPlugin _defaultBuildPlugin({
 class const CursorPluginDescriptor({
   final CursorPluginFactory? _buildPlugin,
   final Duration _connectBudget = const Duration(seconds: 15),
-  final Duration _versionProbeTimeout = const Duration(seconds: 10),
+  final Duration _versionProbeTimeout = const Duration(seconds: 20),
 
   /// Test seam for existing-runtime resolution. Production builds a default in
   /// [ensureRuntime] from the host's process service.
@@ -396,7 +395,7 @@ class const CursorPluginDescriptor({
     );
     final CommandResult statusResult;
     try {
-      statusResult = await executor.runHarnessCheck(
+      statusResult = await executor.run(
         executable: executablePath,
         arguments: const ["status"],
         workingDirectory: null,

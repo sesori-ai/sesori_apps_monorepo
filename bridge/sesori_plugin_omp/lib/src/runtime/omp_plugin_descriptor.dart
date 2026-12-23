@@ -78,7 +78,7 @@ final class const OmpPluginDescriptor({
     buildPlugin: _buildOmpPlugin,
     buildRuntimeAssetService: _defaultRuntimeAssetService,
     connectBudget: Duration(seconds: 15),
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
   );
 
   static const String binOption = "bin";
@@ -268,7 +268,7 @@ final class const OmpPluginDescriptor({
     final commandExecutor = _commandExecutor(processes: processes);
     final CommandResult result;
     try {
-      result = await commandExecutor.runHarnessCheck(
+      result = await commandExecutor.run(
         executable: binaryPath,
         arguments: const ["models", "--json"],
         workingDirectory: null,

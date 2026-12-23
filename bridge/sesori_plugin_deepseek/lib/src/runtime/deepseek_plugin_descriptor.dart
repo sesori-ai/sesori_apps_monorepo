@@ -30,7 +30,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
   static const String minVersion = DeepSeekRuntimeManifest.minimumVersion;
   static const String targetVersion = DeepSeekRuntimeManifest.targetVersion;
   static const String binOption = "bin";
-  static const Duration _probeTimeout = Duration(seconds: 10);
+  static const Duration _probeTimeout = Duration(seconds: 20);
   static const Duration _connectBudget = Duration(seconds: 15);
   static const List<PluginOption> cliOptions = [
     PluginValueOption(
@@ -259,7 +259,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
     required Map<String, String> environment,
   }) async {
     try {
-      final result = await _executor(processes).runHarnessCheck(
+      final result = await _executor(processes).run(
         executable: binary,
         arguments: ["check", "--state-dir", stateDirectory],
         workingDirectory: null,
