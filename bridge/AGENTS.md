@@ -79,6 +79,7 @@ The managed runtime is pinned in `sesori_plugin_opencode/lib/src/runtime/open_co
 ## Testing
 
 - `dart test` from `app/`, `sesori_plugin_opencode/`, and `sesori_plugin_interface/`
+- Run the packages' tests one after another, as `make test` does, or use one checkout per parallel run: they share `.dart_tool/native_assets.yaml`, and a second run rewrites it under the first
 
 For Drift conflicts, preserve every schema version already merged to `main`.
 Move branch-local schema changes to the next version and generate a new

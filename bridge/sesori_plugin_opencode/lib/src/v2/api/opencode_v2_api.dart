@@ -427,6 +427,17 @@ class OpenCodeV2Api({
   Future<List<AgentInfo>> listAgents({required String directory}) =>
       _getList(path: "/api/agent", directory: directory, fromJson: AgentInfo.fromJson);
 
+  /// Whether OpenCode lists any plugin for [directory]. The entries stay
+  /// unread: one that failed to load can lack even its id.
+  Future<bool> listsPlugins({required String directory}) => _getData(
+    path: "/api/plugin",
+    directory: directory,
+    fromJson: (value) => switch (value) {
+      final List<Object?> plugins => plugins.isNotEmpty,
+      _ => throw const FormatException("Invalid JSON Array (not a List)"),
+    },
+  );
+
   Future<List<ModelInfo>> listModels({required String directory}) =>
       _getList(path: "/api/model", directory: directory, fromJson: ModelInfo.fromJson);
 

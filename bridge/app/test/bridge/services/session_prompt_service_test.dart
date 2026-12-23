@@ -29,6 +29,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptPart,
         PluginPromptPartFileData,
         PluginPromptPartText,
+        PluginRefusalException,
         PluginSesoriPromptReach,
         PluginSessionSelection,
         PluginStaleOptionsException;
@@ -1054,6 +1055,38 @@ void main() {
         );
 
         await expectLater(sendRefusingFirst(defaults: current), throwsA(same(staleRefusal)));
+      });
+
+      test("still starting, not stale, is rethrown without correcting the default effort or resending", () async {
+        optionsService.refreshOutcome = SessionOptionsAvailable(response: _catalog(modelAvailable: true));
+        const stillStarting = SessionPromptRefusedException(
+          cause: PluginRefusalException(
+            operation: "loadFolder",
+            userFacingReason: "OpenCode is still starting. Try again in a moment.",
+            cause: null,
+          ),
+          causeStackTrace: StackTrace.empty,
+        );
+        final sent = <PromptSettings>[];
+
+        await expectLater(
+          service.sendWithDefaults<void>(
+            sessionId: "s1",
+            defaults: const SessionPromptDefaults(
+              agent: "build",
+              model: AgentModel(providerID: "p", modelID: "m", variant: null),
+              fastMode: false,
+            ),
+            send: (settings) async {
+              sent.add(settings);
+              throw stillStarting;
+            },
+          ),
+          throwsA(same(stillStarting)),
+        );
+
+        expect(sent, hasLength(1));
+        expect(optionsService.explicitRefreshes, isEmpty);
       });
 
       test("is rethrown when the catalog can't be read", () async {

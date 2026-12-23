@@ -527,7 +527,6 @@ class _ServerFixture({required final HttpServer server, required final Map<Strin
         await request.response.flush();
         return;
       }
-      if (path == "/api/model" || path == "/api/model/default") folderLoaded = true;
       if (path == "/api/session" && request.method == "GET") {
         if (++snapshotReads == 1) snapshotEntered.complete();
         if (snapshotReads == 2) secondSnapshotEntered.complete();
@@ -638,8 +637,17 @@ class _ServerFixture({required final HttpServer server, required final Map<Strin
           "/api/agent" => {
             "data": [if (folderLoaded) native["agent"]],
           },
+          // OpenCode lists its plugins only once they all loaded, and the
+          // models of a folder it is still loading in part.
+          "/api/plugin" => {
+            "data": [
+              if (folderLoaded) {"id": "fixture.plugin"},
+            ],
+          },
           "/api/model" => {
-            "data": [native["model"]],
+            "data": [
+              if (folderLoaded) native["model"] else {...native["model"] as Map<String, dynamic>, "id": "other-model"},
+            ],
           },
           "/api/provider" => {
             "data": [if (folderLoaded) native["provider"]],
@@ -660,6 +668,7 @@ class _ServerFixture({required final HttpServer server, required final Map<Strin
           _ => {"data": <Object?>[]},
         };
         request.response.write(jsonEncode(body));
+        if (path == "/api/plugin") folderLoaded = true;
       }
       await request.response.close();
     } on IOException {
