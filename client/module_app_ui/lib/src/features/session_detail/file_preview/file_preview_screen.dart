@@ -23,6 +23,7 @@ import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
 import "../session_detail_presentation_scope.dart";
 import "../widgets/image_attachment_viewer.dart";
+import "../widgets/push_transient_route.dart";
 
 const _openDuration = Duration(milliseconds: 320);
 const _closeDuration = Duration(milliseconds: 240);
@@ -110,8 +111,7 @@ Future<void> _pushFilePreview({
       ),
     ),
   );
-  // ignore: no_slop_linter/avoid_raw_go_router, the preview carries an in-memory cubit that cannot be represented in a URL
-  return navigator.push<void>(route);
+  return pushTransientRoute(context: context, navigator: navigator, route: route);
 }
 
 /// Slides a preview up and back down. Once it shows an image, the page below

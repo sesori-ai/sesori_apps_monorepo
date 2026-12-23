@@ -350,6 +350,23 @@ void main() {
         expect(find.byType(FilePreviewScreen), findsNothing);
         expect(find.byType(ChatLink).hitTestable(), findsOneWidget);
       });
+
+      testWidgets("a system back right behind $name stays in the chat", (tester) async {
+        await openImage(
+          tester,
+          content: FilePreviewImageContent(bytes: _png, mime: "image/png"),
+        );
+
+        await dismiss(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+        // Unhandled, it would leave the chat.
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FilePreviewScreen), findsNothing);
+        expect(find.byType(ChatLink).hitTestable(), findsOneWidget);
+        expect(await tester.binding.handlePopRoute(), isFalse, reason: "the next back leaves the chat again");
+      });
     }
 
     testWidgets("offers the session's save and copy", (tester) async {
