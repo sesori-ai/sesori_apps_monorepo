@@ -331,13 +331,11 @@ class CodexEventMapper({
 
       case "error":
         final threadId = _optionalString(map: params, key: "threadId");
-        final signInFailed =
-            params["willRetry"] != true &&
-            switch (_asMap(value: params["error"])?["codexErrorInfo"]) {
-              // The login could not be renewed, or the provider refused the key.
-              "unauthorized" || {"httpConnectionFailed": {"httpStatusCode": HttpStatus.unauthorized}} => true,
-              _ => false,
-            };
+        final signInFailed = switch (_asMap(value: params["error"])?["codexErrorInfo"]) {
+          // The login could not be renewed, or the provider refused the key.
+          "unauthorized" || {"httpConnectionFailed": {"httpStatusCode": HttpStatus.unauthorized}} => true,
+          _ => false,
+        };
         return [
           BridgeSseSessionError(sessionID: threadId),
           if (threadId != null && signInFailed) BridgeSseSessionSignInFailed(sessionID: threadId),

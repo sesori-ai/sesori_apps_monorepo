@@ -2362,7 +2362,7 @@ void main() {
       expect(fake.serverResponseFor(99)["result"], {"decision": "decline"});
     });
 
-    test("terminal error sequence clears busy and emits the failure message", () async {
+    test("only the error codex gives up with clears busy and emits the failure message", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),
         const _Response(
@@ -2398,6 +2398,29 @@ void main() {
           .where((message) => message is PluginMessageError)
           .cast<PluginMessageError>()
           .first;
+      final events = <BridgeSseEvent>[];
+      final eventsSubscription = plugin.events.listen(events.add);
+      addTearDown(eventsSubscription.cancel);
+      // As codex 0.179.0 reports a dropped connection it reopens by itself.
+      fake.pushNotification("error", {
+        "threadId": "t-terminal",
+        "turnId": "u-terminal",
+        "error": {
+          "message": "Reconnecting... 1/5",
+          "codexErrorInfo": {
+            "responseStreamDisconnected": {"httpStatusCode": null},
+          },
+        },
+        "willRetry": true,
+      });
+      // Notifications are handled in order, so this one shows the error was.
+      final handled = plugin.events.firstWhere((event) => event is BridgeSseCommandCatalogUpdated);
+      fake.pushNotification("skills/changed", const {});
+      await handled.timeout(const Duration(seconds: 1));
+      expect(plugin.currentWorkState, PluginWorkState.busy);
+      expect(events.whereType<BridgeSseSessionError>(), isEmpty);
+      expect(events.whereType<BridgeSseSessionIdle>(), isEmpty);
+
       fake.pushNotification("error", {
         "threadId": "t-terminal",
         "turnId": "u-terminal",
