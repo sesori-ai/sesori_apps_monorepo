@@ -108,6 +108,9 @@ class CodexEventMapper({
     }
   }
 
+  /// The reasoning effort [threadId] last ran with, when known.
+  String? threadEffort({required String threadId}) => _threadEffort[threadId];
+
   /// Records the reasoning effort for [threadId]. Passing a null/empty
   /// [effort] clears it.
   void setThreadEffort({required String threadId, required String? effort}) {
