@@ -2638,6 +2638,25 @@ void main() {
       expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     });
 
+    testWidgets("taken-over tasks show the bridge's line, which says how many are off", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "tasks",
+              notice: const SesoriNotice.reassignDuties(dutyIds: ["d1", "d2"]),
+              parts: [text("tasks", "Sesori took over 2 scheduled tasks. 1 is off.")],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SesoriNoticeCard), findsOneWidget);
+      expect(find.text("Sesori took over 2 scheduled tasks. 1 is off."), findsOneWidget);
+    });
+
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
       final opened = <List<String>>[];
       final openedTodos = <String>[];

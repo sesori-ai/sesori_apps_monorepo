@@ -232,9 +232,10 @@ Widget? sesoriNoticeRow({
       body: loc.sesoriNoticeDutyOutputAddedBody(itemName),
       onTap: null,
     ),
-    SesoriNoticeReassignDuties(:final dutyIds) => card(
+    // The summary counts the tasks and says how many were switched off.
+    SesoriNoticeReassignDuties() => card(
       icon: TablerRegular.repeat,
-      title: loc.sesoriNoticeReassignDuties(dutyIds.length),
+      title: summary,
       body: null,
       onTap: null,
     ),

@@ -160,6 +160,9 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Known 1.x gap, declined on 2026-12-19 (not worth fixing before removal): a command wake-up still waiting for
   Allow is dropped if the bridge restarts, because approvals live only in memory. Duties need no approval, so this
   only affects outside sessions; it goes away with the `wake_ups` group above.
+- A 1.x session can still work after setup, for example on a wake-up of its own (outside sessions' wake-ups stay), and
+  ask for a permission. Only its notification leads to its page. With that missed or turned off, the session waits
+  unseen; turning on Settings' YOLO mode frees it. Settle this when that page or the YOLO setting goes.
 
 ## Client
 

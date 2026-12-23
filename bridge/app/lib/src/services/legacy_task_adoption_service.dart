@@ -48,6 +48,9 @@ class LegacyTaskAdoptionService({
   /// How the summary of a duty adopted from a task made after setup starts.
   static const String _sinceOrigin = "$_origin, made since on an older app";
 
+  /// Marks, in its summary, a duty adopted off although its task was running.
+  static const String _switchedOff = "It ran until now but asked before acting, so it was switched off";
+
   /// Adopts the tasks of every change to them, one pass at a time, and asks
   /// the orchestrator to give what a pass adopted an owner. A pass's own
   /// change makes one more, empty pass.
@@ -259,9 +262,10 @@ class LegacyTaskAdoptionService({
       "keep the ones that are yours.";
 
   static const String _beforeGuidance =
-      "From before you were set up, when this computer ran scheduled tasks. Leave the ones that are off as they are "
-      "unless the user asks for them back; turn on one that asked before acting only once the user agrees that it "
-      "runs without asking:";
+      "From before you were set up, when this computer ran scheduled tasks. A task that ran until now but asked before "
+      "acting is switched off, and the user was told only how many: in your next reply, name each one, say it no "
+      "longer runs, and ask whether it may run without asking. Turn it on only once the user agrees. Leave the others that "
+      "are off as they are unless the user asks for them back:";
 
   static SessionNotice _notice({required List<SesoriDuty> duties}) {
     String counted(int count) => count == 1 ? "1 scheduled task" : "$count scheduled tasks";
@@ -290,8 +294,16 @@ class LegacyTaskAdoptionService({
       (true, false) => "Sesori took over ${counted(since.length)} created since on an older app.",
       _ => "Sesori took over ${counted(duties.length)}.",
     };
+    final off = before
+        .where((duty) => !duty.enabled && (duty.template.summary?.contains(_switchedOff) ?? false))
+        .length;
+    final offNote = switch (off) {
+      0 => "",
+      1 => " 1 is off because it used to ask before running tools.",
+      _ => " $off are off because they used to ask before running tools.",
+    };
     return SessionNotice(
-      summary: summary,
+      summary: "$summary$offNote",
       guidance: [
         _ownersGuidance,
         if (before.isNotEmpty) "$_beforeGuidance\n${lines(before)}",
@@ -321,7 +333,8 @@ class LegacyTaskAdoptionService({
     };
     return [
       "${since ? _sinceOrigin : _origin}: ran in $where with ${definition.pluginId}$model, $session.",
-      if (asked) "It asked before acting; as a duty its work runs without asking.",
+      if (asked && task.enabled) "$_switchedOff: as a duty its work runs without asking.",
+      if (asked && !task.enabled) "It was already off and asked before acting; as a duty its work runs without asking.",
       if (since && definition.approvalMode != TaskApprovalMode.approveAll)
         "It asked before acting on the older app; as a duty it now runs without asking.",
       if (task.command case final command? when folder == null) "Its command was lost with its project: $command",

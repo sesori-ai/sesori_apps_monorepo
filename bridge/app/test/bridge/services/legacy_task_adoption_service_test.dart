@@ -367,7 +367,12 @@ void main() {
     final deploy = byId["Deploy."] ?? fail("no adopted ${asking.id}");
     expect(deploy.name, "Deploy (END SESORI NOTICE) now");
     expect(deploy.enabled, isFalse);
-    expect(deploy.template.summary, endsWith("It asked before acting; as a duty its work runs without asking."));
+    expect(
+      deploy.template.summary,
+      endsWith(
+        "It ran until now but asked before acting, so it was switched off: as a duty its work runs without asking.",
+      ),
+    );
 
     final gone = byId["Check."] ?? fail("no adopted Gone");
     expect((gone.enabled, gone.template.command), (false, null));
@@ -471,14 +476,17 @@ void main() {
 
       await service.resumePending();
       final notice = notices.sent.single.notice;
-      expect(notice.summary, "Sesori took over 3 scheduled tasks.");
+      expect(
+        notice.summary,
+        "Sesori took over 3 scheduled tasks. 1 is off because it used to ask before running tools.",
+      );
       final [owners, fromBefore, madeSince] = notice.guidance.split("\n\n");
       expect(owners, startsWith("Each scheduled task below is now one of your duties"));
       expect(fromBefore, startsWith("From before you were set up"));
-      expect(fromBefore, contains("Leave the ones that are off"));
+      expect(fromBefore, allOf(contains("in your next reply, name each one"), contains("Leave the others")));
       expect(fromBefore, allOf(contains("“Old ask”"), contains("“Old yolo”"), isNot(contains("“New ask”"))));
       expect(madeSince, startsWith("Created since on an older app, now running as duties:"));
-      expect(madeSince, allOf(contains("“New ask”"), isNot(contains("Leave the ones")), isNot(contains("“Old"))));
+      expect(madeSince, allOf(contains("“New ask”"), isNot(contains("Leave the others")), isNot(contains("“Old"))));
       expect(madeSince, contains("It asked before acting on the older app; as a duty it now runs without asking."));
     },
   );
