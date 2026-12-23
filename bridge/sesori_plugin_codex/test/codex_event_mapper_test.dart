@@ -1888,6 +1888,45 @@ void main() {
       expect(delta.delta, "hello ");
     });
 
+    for (final (Object error, willRetry, needsSignIn) in [
+      // Recorded from codex 0.179.0 with a refused key.
+      (
+        {
+          "httpConnectionFailed": {"httpStatusCode": 401},
+        },
+        false,
+        true,
+      ),
+      (
+        {
+          "responseStreamDisconnected": {"httpStatusCode": 401},
+        },
+        true,
+        false,
+      ),
+      ("unauthorized", false, true),
+      ("unauthorized", true, false),
+      ("badRequest", false, false),
+    ]) {
+      test("error $error, retried: $willRetry, needs a sign-in: $needsSignIn", () {
+        final events = mapper.mapParsed(
+          notification: CodexServerNotification(
+            method: "error",
+            params: {
+              "threadId": "t-1",
+              "turnId": "u-1",
+              "willRetry": willRetry,
+              "error": {"message": "boom", "codexErrorInfo": error},
+            },
+          ),
+        );
+        expect(events, [
+          isA<BridgeSseSessionError>(),
+          if (needsSignIn) isA<BridgeSseSessionSignInFailed>().having((event) => event.sessionID, "sessionID", "t-1"),
+        ]);
+      });
+    }
+
     test("error → SessionError", () {
       final events = mapper.mapParsed(
         notification: const CodexServerNotification(

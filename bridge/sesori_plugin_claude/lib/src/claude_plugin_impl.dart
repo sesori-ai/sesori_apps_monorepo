@@ -1347,6 +1347,9 @@ final class ClaudePlugin({
           when toolUseId == null || !_eventDispatcher.isKnownTask(toolUseId: toolUseId)) {
         unawaited(_emitRecordedTaskNotification(sessionId: event.sessionId, taskId: taskId, toolUseId: toolUseId));
       }
+      if (message case ClaudeAssistantMessage(error: ClaudeAssistantError.authenticationFailed)) {
+        _eventBuffer.add(BridgeSseSessionSignInFailed(sessionID: event.sessionId));
+      }
       // `claude auth status` still reports logged in when the stored OAuth
       // session can no longer refresh; only the turn reveals it.
       if (message

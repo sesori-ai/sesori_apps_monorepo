@@ -21,6 +21,10 @@ import "session_notice_service.dart";
 /// return of the harness does not tell it again while anything it was told
 /// about still waits; the rest lives in memory, so a restart begins the wait
 /// anew.
+///
+/// An agent whose turn failed for a missing sign-in is told about right away,
+/// and again only once a turn went without that failure or the bridge
+/// restarted.
 class UnreachableAgentService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
@@ -33,6 +37,70 @@ class UnreachableAgentService({
 
   /// The blocked stretch of each agent's session.
   final Map<String, _BlockedStretch> _stretches = {};
+
+  /// The agents' sessions whose sign-in failure Sesori was told about:
+  /// whether the latest turn failed that way too, and whether it ended.
+  final Map<String, ({bool failed, bool ended})> _signInFailures = {};
+
+  /// Notes that the turn of [sessionId] ended. Its sign-in failure may still
+  /// follow.
+  void noteTurnEnded({required String sessionId}) {
+    if (_signInFailures[sessionId] case final last?) _signInFailures[sessionId] = (failed: last.failed, ended: true);
+  }
+
+  /// Notes that [sessionId] works. In a new turn, when the one before had no
+  /// sign-in failure, the next failure is told again.
+  void noteTurnRuns({required String sessionId}) {
+    switch (_signInFailures[sessionId]) {
+      case (failed: false, ended: true):
+        _signInFailures.remove(sessionId);
+      case (failed: true, ended: true):
+        _signInFailures[sessionId] = (failed: false, ended: false);
+      case (failed: _, ended: false) || null:
+        break;
+    }
+  }
+
+  /// Tells Sesori that the turn of [sessionId] failed because its harness is
+  /// not signed in, unless it was told already. Nothing starts a new turn by
+  /// itself. Never throws.
+  Future<void> tellSignInFailed({required String sessionId}) async {
+    if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return;
+    final last = _signInFailures[sessionId];
+    _signInFailures[sessionId] = (failed: true, ended: last?.ended ?? false);
+    if (last != null) return;
+    try {
+      final agent = await _agents.agentForSession(sessionId: sessionId);
+      final orchestrator = agent == null ? null : await _agents.orchestratorOf(profileId: agent.profileId);
+      if (agent == null || orchestrator == null) return;
+      final SesoriAgent(:id, :name) = agent;
+      final harness = _plugins.displayName(pluginId: agent.pluginId);
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () async => SessionNotice(
+          summary: "$name needs a sign-in",
+          guidance:
+              "$name's (agent_id: $id) last turn failed because $harness needs a sign-in. Tell the user. Once they "
+              "have signed in, message $name to continue.",
+          reference: null,
+          detail: null,
+        ),
+        onSent: null,
+      );
+      Log.i("Notice that agent $id needs a sign-in: ${outcome.name}");
+      // The next failed turn tells it then.
+      if (outcome != SessionNoticeOutcome.sent) _signInFailures.remove(sessionId);
+    } on Object catch (error, stackTrace) {
+      _signInFailures.remove(sessionId);
+      // Only the error's type, as below.
+      Log.w(
+        "Could not tell Sesori that the agent of session $sessionId needs a sign-in: ${error.runtimeType}",
+        null,
+        stackTrace,
+      );
+    }
+  }
 
   /// Notes [blocked]. True when [tell] is due once [tellAfter] passes, unless
   /// it already is. Sesori itself blocked begins no stretch.

@@ -2597,6 +2597,32 @@ void main() {
     expect(sourced.event, isA<BridgeSseProjectUpdated>());
   });
 
+  test("a failed sign-in's event outlives the generation it stops", () async {
+    final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+    final runtime = _runtime(factory: factory);
+    addTearDown(runtime.dispose);
+    await runtime.startEager(pluginIds: const ["one"]);
+
+    final eventFuture = runtime.backendEvents.first;
+    factory.api.eventsController
+      ..add(const BridgeSseSessionSignInFailed(sessionID: "s1"))
+      ..addError(
+        const PluginAuthenticationRequiredException(
+          operation: "test",
+          actionHint: "Authenticate locally.",
+          recovery: PluginAuthenticationRecovery.login,
+        ),
+      );
+    final SourcedPluginRuntimeEvent(:pluginId, :generation, :allowDuringStop) = await eventFuture;
+    await _waitUntil(() => runtime.snapshot.single.setup is PluginSetupAuthenticationRequired);
+
+    expect(runtime.isCurrentGeneration(pluginId: pluginId, generation: generation), isFalse);
+    expect(
+      runtime.isCurrentEvent(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop),
+      isTrue,
+    );
+  });
+
   test("dormant catalog snapshot completes without starting a generation", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
     final descriptor = _FakeDescriptor(

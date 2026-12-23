@@ -1837,6 +1837,7 @@ class Orchestrator({
       interruptedTurnListener: interruptedTurnListener,
       unreachableAgentListener: UnreachableAgentListener(
         source: sessionNoticeService.noticeReaches,
+        events: sessionEventDispatcher.events,
         service: UnreachableAgentService(
           agents: _sesoriAgents,
           messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),

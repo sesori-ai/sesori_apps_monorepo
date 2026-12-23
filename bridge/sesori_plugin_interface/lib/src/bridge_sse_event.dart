@@ -68,6 +68,11 @@ class const BridgeSseSessionDeleted({required final Map<String, dynamic> info}) 
 
 class const BridgeSseSessionError({required final String? sessionID}) extends BridgeSseEvent;
 
+/// A turn failed because the harness, or the account the session runs on, is
+/// not signed in. It comes beside the turn's own error, and only from plugins
+/// whose harness says so explicitly. Not a client-facing SSE payload.
+class const BridgeSseSessionSignInFailed({required final String sessionID}) extends BridgeSseEvent;
+
 class const BridgeSseSessionCompacted({required final String sessionID}) extends BridgeSseEvent;
 
 /// Confirms that an accepted prompt completed without a queue or transcript representation.

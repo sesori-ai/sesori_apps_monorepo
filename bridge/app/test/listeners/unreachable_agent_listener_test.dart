@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/unreachable_agent_listener.dart";
 import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
+import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
@@ -15,8 +16,10 @@ import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgeSseSessionSignInFailed;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -194,6 +197,52 @@ void main() {
       });
     });
   }
+
+  for (final failsAfterIdle in [false, true]) {
+    test("tells a turn's missing sign-in once until a turn goes well, failing after idle: $failsAfterIdle", () {
+      run((async, bridge) {
+        void turn({required bool signInFails}) {
+          bridge.turn(signInFails: signInFails, failsAfterIdle: failsAfterIdle);
+          async.flushMicrotasks();
+        }
+
+        turn(signInFails: true);
+        final (:sessionId, :notice, timing: _) = notices.sent.single;
+        expect(sessionId, "orchestrator");
+        expect(
+          notice.guidance,
+          "SEO's (agent_id: ${seo.id}) last turn failed because Fake Code needs a sign-in. Tell the user. "
+          "Once they have signed in, message SEO to continue.",
+        );
+
+        turn(signInFails: true);
+        turn(signInFails: true);
+        expect(notices.sent, hasLength(1));
+
+        turn(signInFails: false);
+        turn(signInFails: true);
+        expect(notices.sent, hasLength(2));
+      });
+    });
+  }
+
+  test("tells the next missing sign-in when its notice was dropped, and none of Sesori's own", () {
+    run((async, bridge) {
+      bridge.turn(signInFails: true, sessionId: "orchestrator");
+      async.flushMicrotasks();
+      expect(notices.sent, isEmpty);
+
+      notices.mode = ScriptedNoticeMode.drop;
+      bridge.turn(signInFails: true);
+      async.flushMicrotasks();
+      expect(notices.outcomes, [SessionNoticeOutcome.dropped]);
+
+      notices.mode = ScriptedNoticeMode.send;
+      bridge.turn(signInFails: true);
+      async.flushMicrotasks();
+      expect(notices.sent, tellsOnce());
+    });
+  });
 
   test("says a harness that works did not confirm, once the agent's turn is over", () {
     run((async, bridge) {
@@ -507,8 +556,10 @@ class _Bridge({
   required final SessionNoticeService _notices,
 }) {
   final StreamController<SessionNoticeReach> _source = StreamController.broadcast(sync: true);
+  final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
   late final UnreachableAgentListener listener = UnreachableAgentListener(
     source: _source.stream,
+    events: _events.stream,
     service: UnreachableAgentService(
       agents: _agents,
       messages: _messages,
@@ -530,6 +581,30 @@ class _Bridge({
   }) => _source.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: byOldProcess));
 
   void reached() => _source.add(const SessionNoticeReached(sessionId: "seo"));
+
+  void event({required NormalizedBridgePayload event}) => _events.add((
+    pluginId: "fake",
+    generation: null,
+    event: event,
+    allowDuringStop: false,
+    terminalHandoffConsumed: null,
+  ));
+
+  /// One turn of [sessionId]. A harness may report its failure before or
+  /// after the idle that ends it.
+  void turn({required bool signInFails, bool failsAfterIdle = false, String sessionId = "seo"}) {
+    void status(SessionStatus status) => event(
+      event: NormalizedStatusEvent(sessionId: sessionId, status: status),
+    );
+    void fail() => event(
+      event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId)),
+    );
+    status(const SessionStatus.busy(since: null));
+    status(const SessionStatus.busy(since: null));
+    if (signInFails && !failsAfterIdle) fail();
+    status(const SessionStatus.idle());
+    if (signInFails && failsAfterIdle) fail();
+  }
 }
 
 final class _Sessions() implements SessionRepository {
