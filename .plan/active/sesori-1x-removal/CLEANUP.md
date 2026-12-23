@@ -163,6 +163,9 @@ Each entry: what it is, where it lives, and why it is still needed.
 - A 1.x session can still work after setup, for example on a wake-up of its own (outside sessions' wake-ups stay), and
   ask for a permission. Only its notification leads to its page. With that missed or turned off, the session waits
   unseen; turning on Settings' YOLO mode frees it. Settle this when that page or the YOLO setting goes.
+- Known 1.x gap, left unfixed: a running 1.x task whose project is gone and which ran a command first is taken over as
+  a duty that is switched off (`commandLost` in `LegacyTaskAdoptionService`). The chat line doesn't mention it, and the
+  notice's guidance only repeats the duty's summary, without telling Sesori to raise it. Goes away with that adoption.
 
 ## Client
 
@@ -416,6 +419,10 @@ Each entry: what it is, where it lives, and why it is still needed.
     `projectListRunning` and `projectListNewActivity` strings it still uses.
   - The `autoMerged` flag on a pull request watch: still on the wire, read by
     no 2.0 screen since the Pull requests list went (v1.16 apps show it).
+- Known 1.x gap, left unfixed: a new session's first message can be lost if the
+  bridge stops right as the session is created. The fix was closed unmerged
+  (#3585). Its branch `feat/keep-accepted-first-message` stays until 2.0 ships;
+  delete it then.
 
 ## Approved feature removals (phase 2)
 

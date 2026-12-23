@@ -1,5 +1,6 @@
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:sesori_shared/sesori_shared.dart" show splitSavedFileNotes;
 
 import "foundation/antigravity_identity.dart";
 import "models/antigravity_model_catalog.dart";
@@ -153,6 +154,21 @@ class AntigravityPlugin({
       api: AcpAgentApi(client: await requireConnectedClient()),
       protocolMapper: const AntigravityProtocolMapper(),
     ),
+  );
+
+  /// Antigravity replays a prompt as one user chunk per text block and leaves
+  /// its pictures out (verified 1.5.29). The bridge joins adjacent texts, so a
+  /// later text block of one prompt is always its own note about a saved file.
+  @override
+  Future<AcpSessionReplayCollector> createSessionReplayCollector({
+    required String sessionId,
+    required AcpReplayCollectorFactory collectorFactory,
+  }) async => AcpWholeUserChunkReplayCollector(
+    standardCollector: collectorFactory(toolPartSuppression: null),
+    continuesUserMessage: ({required text}) {
+      final split = splitSavedFileNotes(text: text);
+      return split.text.isEmpty && split.notes.isNotEmpty;
+    },
   );
 
   @override

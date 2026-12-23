@@ -611,6 +611,58 @@ void main() {
     expect(((replayed as PluginMessageAssistant).modelID, replayed.variant), ("gemini-3.7-flash", "low"));
   });
 
+  group("history Antigravity replays", () {
+    test("keeps the prompt after one killed before any output apart", () async {
+      final plugin = (await _harness(processes: [_Process()], sesoriMcp: null)).plugin;
+      expect(
+        await _replayedPrompts(
+          plugin: plugin,
+          updates: [
+            _chunk(role: "user", text: "Run the tests"),
+            _chunk(role: "user", text: "Then commit"),
+            _chunk(role: "agent", text: "done"),
+          ],
+        ),
+        ["Run the tests", "Then commit"],
+      );
+    });
+
+    test("keeps the prompt after one killed during a command apart", () async {
+      final plugin = (await _harness(processes: [_Process()], sesoriMcp: null)).plugin;
+      expect(
+        await _replayedPrompts(
+          plugin: plugin,
+          updates: [
+            _chunk(role: "user", text: "Run the tests"),
+            _replayedCommand,
+            _chunk(role: "user", text: "Then commit"),
+            _chunk(role: "agent", text: "done"),
+          ],
+        ),
+        ["Run the tests", "Then commit"],
+      );
+    });
+
+    // Antigravity 1.5.29 sends one chunk per text and leaves the picture out.
+    test("keeps a finished prompt with a picture and a saved file whole", () async {
+      final plugin = (await _harness(processes: [_Process()], sesoriMcp: null)).plugin;
+      expect(
+        await _replayedPrompts(
+          plugin: plugin,
+          updates: [
+            _chunk(role: "user", text: "Run the tests"),
+            _chunk(role: "user", text: "Look"),
+            _chunk(role: "user", text: 'Attached file "notes.csv": `/tmp/notes.csv`'),
+            _chunk(role: "agent", text: "done"),
+            _chunk(role: "user", text: "Thanks"),
+            _chunk(role: "agent", text: "done"),
+          ],
+        ),
+        ["Run the tests", 'LookAttached file "notes.csv": `/tmp/notes.csv`', "Thanks"],
+      );
+    });
+  });
+
   test("two sessions and long replay share native normalization without replay events leaking live", () async {
     final live = _Process();
     final replay = _Process();
@@ -815,3 +867,53 @@ void main() {
     await stock.dispose();
   });
 }
+
+/// Runs [updates] through the collector the plugin creates and returns the
+/// text of each user message.
+Future<List<String>> _replayedPrompts({
+  required AcpPlugin plugin,
+  required List<Map<String, dynamic>> updates,
+}) async {
+  final collector = await plugin.createSessionReplayCollector(
+    sessionId: "replayed",
+    collectorFactory: ({required toolPartSuppression}) => AcpReplayCollector(
+      sessionUpdateNormalizer: null,
+      shellCommandResolver: null,
+      toolNameResolver: null,
+      sesoriToolResolver: null,
+      sessionId: "replayed",
+      agentId: "agent",
+      initialUserMessage: null,
+      messageIdOverride: null,
+      messageTimeResolver: null,
+      haltClassifier: null,
+      toolPartReplacement: null,
+      toolPartSuppression: toolPartSuppression,
+    ),
+  );
+  for (final update in updates) {
+    collector.consumeNotification(
+      notification: AcpNotification(
+        method: "session/update",
+        params: {"sessionId": "replayed", "update": update},
+      ),
+    );
+  }
+  return [
+    for (final message in collector.buildWithAssistantSelection(modelId: null, providerId: null, variant: null))
+      if (message.info is PluginMessageUser)
+        message.parts.whereType<PluginMessagePartText>().map((part) => part.text).join(),
+  ];
+}
+
+Map<String, dynamic> _chunk({required String role, required String text}) => {
+  "sessionUpdate": "${role}_message_chunk",
+  "content": {"type": "text", "text": text},
+};
+
+const Map<String, dynamic> _replayedCommand = {
+  "sessionUpdate": "tool_call",
+  "toolCallId": "call-1",
+  "title": "npm test",
+  "status": "pending",
+};

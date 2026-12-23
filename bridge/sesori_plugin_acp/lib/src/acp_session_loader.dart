@@ -43,6 +43,35 @@ abstract interface class AcpSessionReplayCollector() {
   });
 }
 
+/// The standard replay for an agent that replays its user chunks without a
+/// `messageId` and each of them whole: a user chunk starts a message of its
+/// own unless [continuesUserMessage] says its text belongs to the one before.
+/// Otherwise a prompt whose turn was cut off before any output, which replays
+/// as nothing, joins the prompt after it.
+class AcpWholeUserChunkReplayCollector({
+  required final AcpReplayCollector standardCollector,
+  required final bool Function({required String text}) continuesUserMessage,
+}) implements AcpSessionReplayCollector {
+  @override
+  void consumeNotification({required AcpNotification notification}) {
+    if (notification.params["update"] case {"sessionUpdate": "user_message_chunk", "content": final content}) {
+      final continues = switch (content) {
+        {"type": "text", "text": final String text} => continuesUserMessage(text: text),
+        _ => true,
+      };
+      if (!continues) standardCollector.startUserMessage();
+    }
+    standardCollector.consumeNotification(notification: notification);
+  }
+
+  @override
+  List<PluginMessageWithParts> buildWithAssistantSelection({
+    required String? modelId,
+    required String? providerId,
+    required String? variant,
+  }) => standardCollector.buildWithAssistantSelection(modelId: modelId, providerId: providerId, variant: variant);
+}
+
 /// Accumulates the `session/update` notifications replayed by `session/load`
 /// into ordered [PluginMessageWithParts] for `getSessionMessages`.
 ///
