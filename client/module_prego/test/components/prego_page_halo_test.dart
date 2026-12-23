@@ -1,3 +1,5 @@
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -148,5 +150,83 @@ void main() {
     expect(taps, 1);
     await tester.dragFrom(const Offset(143, 120), const Offset(0, -60));
     expect(scroll.offset, greaterThan(0));
+  });
+
+  group("a halo leaves its own control's presses to the control:", () {
+    var clicks = 0;
+    setUp(() => clicks = 0);
+
+    Widget page({required Widget control}) => MaterialApp(
+      home: Material(
+        child: PregoPageHaloLayer(
+          child: Center(
+            child: PregoPageHalo(
+              radius: 8,
+              child: SizedBox(width: 200, child: control),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets("a slow click and a right-click on a button", (tester) async {
+      var rightClicks = 0;
+      await tester.pumpWidget(
+        page(
+          control: InkWell(
+            onTap: () => clicks++,
+            onSecondaryTap: () => rightClicks++,
+            child: const Text("Send"),
+          ),
+        ),
+      );
+
+      final press = await tester.startGesture(tester.getCenter(find.text("Send")));
+      await tester.pump(const Duration(seconds: 1));
+      await press.up();
+      expect(clicks, 1);
+      await tester.tap(find.text("Send"), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      expect(rightClicks, 1);
+    });
+
+    testWidgets("a long-press in a text field opens its menu", (tester) async {
+      final text = TextEditingController(text: "Draft");
+      addTearDown(text.dispose);
+      await tester.pumpWidget(page(control: TextField(controller: text)));
+
+      await tester.longPressAt(tester.getTopLeft(find.byType(EditableText)) + const Offset(20, 8));
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsOneWidget);
+    }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+
+    testWidgets("a right-click in a text field opens its menu", (tester) async {
+      final text = TextEditingController(text: "Draft");
+      addTearDown(text.dispose);
+      await tester.pumpWidget(page(control: TextField(controller: text)));
+
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(EditableText)) + const Offset(20, 8),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets("a long-press on a card's selectable text selects it", (tester) async {
+      SelectedContent? selected;
+      await tester.pumpWidget(
+        page(
+          control: SelectionArea(
+            onSelectionChanged: (content) => selected = content,
+            child: const Text("Selectable"),
+          ),
+        ),
+      );
+
+      await tester.longPressAt(tester.getTopLeft(find.text("Selectable")) + const Offset(20, 8));
+      await tester.pumpAndSettle();
+      expect(selected?.plainText, "Selectable");
+    }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
   });
 }

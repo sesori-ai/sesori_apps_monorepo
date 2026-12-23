@@ -110,7 +110,9 @@ class RenderPregoPageHaloLayer({required Color color}) extends RenderProxyBox {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (super.hitTest(result, position: position)) return true;
+    // A control's own press never reaches this layer, whose recognizers would
+    // win its long-press, right-click or slow click.
+    if (hitTestChildren(result, position: position)) return true;
     // Still false, so the content beneath scrolls as the halo is dragged.
     if (_haloHolds(position: position)) result.add(BoxHitTestEntry(this, position));
     return false;

@@ -6778,6 +6778,19 @@ void main() {
     expect(find.text("Cancel"), findsNothing);
   });
 
+  testWidgets("a long-press in the composer opens its text menu, halo or not", (tester) async {
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    await enterTypingMode(tester);
+    await tester.enterText(find.byType(EditableText), "Draft");
+    await tester.pumpAndSettle();
+
+    await tester.longPressAt(tester.getTopLeft(find.byType(EditableText)) + const Offset(20, 8));
+    await tester.pumpAndSettle();
+    // iOS places the caret and offers "Select All"; Android selects the word and offers "Copy".
+    expect(find.textContaining(RegExp("^(Copy|Select All)\$")), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+
   group("the transcript under a composer changing height", () {
     final panes = {
       "on a phone": (size: const Size(393, 852), pageChrome: null),
