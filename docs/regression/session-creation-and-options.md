@@ -127,6 +127,10 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 - The orchestrator's and agents' sessions always keep their stored model and effort: neither a model the harness
   reports during a turn (OpenCode does at each step), nor its own selection read when the chat opens or by a catalog
   rescan, nor a history re-import replaces it. Plain sessions keep taking what the harness reports.
+- Claude: a prompt, command or edited message with a model or command Claude no longer lists fails as stale before it
+  is queued, so the client keeps the text and asks. Listed older versions and a model the session's own replies came
+  from still go through, and nothing is refused before this bridge process has read Claude's list. A new session's
+  first prompt is not checked. Switching a running session away from an unlisted model and back is Claude's to refuse.
 - Claude: options are project-scoped (project, user and Claude's own `.claude/commands` and `.claude/skills`, by
   Claude's listing rules; plugins enabled only in project settings, parent folders' `.claude` and project-level
   `skillOverrides` are not applied). A probe runs in a temporary mirror holding only command and skill file copies,

@@ -32,6 +32,16 @@ final class ClaudeCatalogService({
   /// directory's catalog maps a live model name.
   ClaudeBackendCatalog? get latest => _latest;
 
+  /// Whether Claude no longer lists [modelId]. False until a list was read.
+  bool lacksModel({required String modelId}) => _latest?.lacksModel(modelId: modelId) ?? false;
+
+  /// Whether Claude no longer lists the command [name] in [directory]. False
+  /// until that directory's list was read, or while another one's has it: the
+  /// client lists a project's commands, and a session can run in its worktree.
+  bool lacksCommand({required String directory, required String name}) =>
+      _catalogs.containsKey(normalizeProjectDirectory(directory: directory)) &&
+      !_catalogs.values.any((catalog) => catalog.commands.any((command) => command.name == name));
+
   /// The catalog for [directory], or for the discovery directory when null.
   Future<ClaudeBackendCatalog> getCatalog({required String? directory, required bool refresh}) {
     final key = switch (directory) {
