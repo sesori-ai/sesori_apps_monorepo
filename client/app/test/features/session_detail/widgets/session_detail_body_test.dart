@@ -6788,7 +6788,7 @@ void main() {
     await tester.longPressAt(tester.getTopLeft(find.byType(EditableText)) + const Offset(20, 8));
     await tester.pumpAndSettle();
     // iOS places the caret and offers "Select All"; Android selects the word and offers "Copy".
-    expect(find.textContaining(RegExp("^(Copy|Select All)\$")), findsOneWidget);
+    expect(find.textContaining(RegExp(r"^(Copy|Select All)$")), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
 
   group("the transcript under a composer changing height", () {
