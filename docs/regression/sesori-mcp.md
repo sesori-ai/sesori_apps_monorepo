@@ -552,7 +552,9 @@ own, because there a session given one breaks the profile's own servers
   its following time, and a one-off is gone. A duty's work runs without asking,
   so a task from before setup that asked before acting is adopted off, while one a v1.16 app made after setup is
   adopted on and listed apart in the notice, marked when it asked before acting; one whose project is gone loses its command and is adopted off too.
-  The summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A task whose
+  The summary says why. The notice's line in the chat counts the running tasks this
+  switched off, and has Sesori name each in its next reply and ask whether it may
+  run without asking; it turns one on only once the user agrees. A task whose
   duty cannot be made is logged and stays a running scheduled task while the others are adopted; a failed adoption
   leaves every task a running scheduled task and setup goes on; every start adopts again, and so does every change to
   the tasks, so a task a v1.16 app makes after setup becomes a duty as soon as it is stored. A second adoption finds

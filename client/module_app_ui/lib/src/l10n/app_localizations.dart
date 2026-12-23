@@ -3190,12 +3190,6 @@ abstract class AppLocalizations {
   /// **'Added new output to “{itemName}”.'**
   String sesoriNoticeDutyOutputAddedBody(String itemName);
 
-  /// Title of the transcript card where the scheduled tasks the computer ran before Sesori were handed to Sesori.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Sesori took over 1 duty from before it was set up} other{Sesori took over {count} duties from before it was set up}}'**
-  String sesoriNoticeReassignDuties(int count);
-
   /// Title of the transcript card for a skill an agent learned.
   ///
   /// In en, this message translates to:

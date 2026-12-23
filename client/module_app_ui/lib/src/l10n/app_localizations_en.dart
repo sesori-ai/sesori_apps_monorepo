@@ -1793,17 +1793,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sesoriNoticeReassignDuties(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Sesori took over $count duties from before it was set up',
-      one: 'Sesori took over 1 duty from before it was set up',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String sesoriNoticeSkillLearned(String agentName) {
     return '$agentName learned a skill';
   }
