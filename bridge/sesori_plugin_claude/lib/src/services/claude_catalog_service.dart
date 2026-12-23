@@ -25,6 +25,9 @@ final class ClaudeCatalogService({
   final String _discoveryDirectory = normalizeProjectDirectory(directory: discoveryDirectory);
   final Map<String, ClaudeBackendCatalog> _catalogs = {};
   final Map<String, _CatalogFetch> _fetches = {};
+
+  /// Every command listed for any directory since the start.
+  final Set<String> _listedCommands = {};
   ClaudeBackendCatalog? _latest;
 
   /// The last catalog discovered in any directory, or null before the first
@@ -35,10 +38,12 @@ final class ClaudeCatalogService({
   /// Whether Claude no longer lists [modelId]. False until a list was read.
   bool lacksModel({required String modelId}) => _latest?.lacksModel(modelId: modelId) ?? false;
 
-  /// Whether Claude no longer lists the command [name] in [directory]. False
-  /// until that directory's list was read, or while another one's has it: the
-  /// client lists a project's commands, and a session can run in its worktree.
+  /// Whether Claude listed the command [name] since the start and no longer
+  /// does. False until [directory]'s list was read, or while another one's has
+  /// the command. A command that was never listed isn't gone: a session can run
+  /// in a worktree of a project whose list was not read yet.
   bool lacksCommand({required String directory, required String name}) =>
+      _listedCommands.contains(name) &&
       _catalogs.containsKey(normalizeProjectDirectory(directory: directory)) &&
       !_catalogs.values.any((catalog) => catalog.commands.any((command) => command.name == name));
 
@@ -138,6 +143,7 @@ final class ClaudeCatalogService({
         skillNames: await _catalogRepository.readSkillNames(directory: directory),
       );
       _catalogs[directory] = catalog;
+      _listedCommands.addAll(catalog.commands.map((command) => command.name));
       _latest = catalog;
       final modelCount = catalog.providers.providers.fold<int>(0, (count, provider) => count + provider.models.length);
       Log.d(
