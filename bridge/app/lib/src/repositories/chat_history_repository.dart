@@ -778,8 +778,11 @@ class ChatHistoryRepository({
   /// it matches by its previous neighbor and content alone (see
   /// [_interruptedTailPair]).
   ///
+  /// Unless [isTurnOver], a reply row without content may still fill, so it
+  /// stays; afterwards it goes once the replay holds its prompt.
+  ///
   /// Returns, for each stored row an imported row replaced under a different
-  /// id, that imported row's id.
+  /// id, that imported row's id, and for a removed one the row now in its place.
   ///
   /// Retained rows rejoin the imported transcript at their recorded message
   /// time while their relative order stays stable. Thus an older backend-only
@@ -798,6 +801,7 @@ class ChatHistoryRepository({
     required int backendActivityAt,
     required int syncedAt,
     required String? interruptedAfterMessageId,
+    required bool isTurnOver,
   }) async {
     final importedIds = {for (final message in messages) message.info.id};
     final storedRows = await _chatHistoryDao.getMessages(sessionId: sessionId, limit: null, before: null);
@@ -1070,7 +1074,7 @@ class ChatHistoryRepository({
       }
     }
 
-    for (final (:importedIndex, :storedIndex) in _unansweredPromptPairs(
+    for (final (:importedIndex, :storedIndex) in _turnPairs(
       messages: messages,
       importedFingerprints: importedSemanticFingerprints,
       storedRows: storedRows,
@@ -1211,13 +1215,29 @@ class ChatHistoryRepository({
     // holds its prompt; a rollback that removes the prompt removes the rest.
     bool replayHolds(HistoryMessagesTableData row) =>
         importedIds.contains(row.messageId) || semanticallyImportedStoredIds.contains(row.messageId);
+    // Removed empty reply -> the row an interruption recorded after it moves
+    // to: the kept row above it, or else the end of the replayed turn.
+    final emptyReplyAnchors = <String, String>{};
     var turnStart = 0;
     for (var index = 0; index <= storedRows.length; index++) {
       if (index < storedRows.length && !_isUserRow(row: storedRows[index])) continue;
       final turn = storedRows.sublist(turnStart, index);
       turnStart = index;
+      if (turn.isEmpty || !_isUserRow(row: turn.first) || !replayHolds(turn.first)) continue;
+      if (importedIndexByStoredId[turn.first.messageId] case final promptIndex? when isTurnOver) {
+        var anchorId = messages[_importedTurnEnd(messages: messages, promptIndex: promptIndex)].info.id;
+        for (final row in turn) {
+          if (replayHolds(row) || !isCurrent(row)) continue;
+          final fingerprint = storedFingerprintById[row.messageId];
+          if (fingerprint != null && _hasNoReplyContent(row: fingerprint)) {
+            emptyReplyAnchors[row.messageId] = anchorId;
+          } else {
+            anchorId = row.messageId;
+          }
+        }
+      }
       final stoppedIndex = turn.lastIndexWhere((row) => _isStoppedRow(row: row));
-      if (stoppedIndex < 0 || !_isUserRow(row: turn.first) || !replayHolds(turn.first)) continue;
+      if (stoppedIndex < 0) continue;
       keptStaleIds.addAll([
         for (final row in turn.sublist(1, stoppedIndex + 1))
           if (!replayHolds(row)) row.messageId,
@@ -1228,6 +1248,7 @@ class ChatHistoryRepository({
       for (final row in storedRows)
         if (!importedIds.contains(row.messageId) &&
             !semanticallyImportedStoredIds.contains(row.messageId) &&
+            !emptyReplyAnchors.containsKey(row.messageId) &&
             (isCurrent(row) || keptStaleIds.contains(row.messageId)))
           row,
     ];
@@ -1300,6 +1321,7 @@ class ChatHistoryRepository({
       syncedAt: syncedAt,
     );
     return {
+      ...emptyReplyAnchors,
       for (final MapEntry(key: storedId, value: importedIndex) in importedIndexByStoredId.entries)
         if (messages[importedIndex].info.id case final importedId when importedId != storedId) storedId: importedId,
     };
@@ -1799,7 +1821,15 @@ class ChatHistoryRepository({
   ///   stored one, under the stored kind; a stored copy that already holds it
   ///   keeps it. A different wording under the same message id is an update
   ///   from the backend and replaces it.
+  ///
+  /// A stopped notice the harness saved as a failure stays the stored one.
   MessageError? _reconciledNotice({required Message imported, required Message stored, required bool sameIdentity}) {
+    if ((imported, stored) case (
+      final MessageError imported && MessageError(kind: MessageErrorKind.failure),
+      MessageError(kind: MessageErrorKind.stopped, :final errorName, :final errorMessage),
+    )) {
+      return imported.copyWith(kind: MessageErrorKind.stopped, errorName: errorName, errorMessage: errorMessage);
+    }
     if ((imported, stored) case (final MessageError imported, final MessageError stored)
         when stored.errorMessage != imported.errorMessage) {
       final added = "\n\n${imported.errorMessage}";
@@ -1937,16 +1967,20 @@ class ChatHistoryRepository({
 
   String _exactIdentityAnchor({required String messageId}) => jsonEncode({"exactMessageId": messageId});
 
-  /// The replayed rows for the stored prompts without a captured reply. A
-  /// bridge stop ends the capture, while the harness still records what came
-  /// after the prompt (its own error, or the reply of a turn that ran on), so
-  /// the prompt's next neighbor differs and its full context can't match.
+  /// The replayed rows for the turns whose rows differ from the captured ones,
+  /// so that their full contexts can't match: a bridge stop ends the capture
+  /// while the harness still records the reply, and a harness can record its
+  /// own row for a turn the user stopped or one the bridge captured nothing of.
   ///
-  /// Such a prompt takes the first replayed user message after the row that
-  /// replaces the stored row before it, when their content is identical. Pairs
-  /// are one to one and in order, so equal prompts in a row each keep a row. A
-  /// prompt with a captured reply never pairs by order.
-  List<({int importedIndex, int storedIndex})> _unansweredPromptPairs({
+  /// A stored prompt pairs with a replayed one of identical content:
+  /// - with the prompt of the replayed turn holding one of its replies, or
+  /// - without a captured reply, with the first replayed user message after the
+  ///   row that replaces the stored row before it. A prompt with a captured
+  ///   reply never pairs by order.
+  ///
+  /// Pairs are one to one, so equal prompts in a row each keep a row. The
+  /// stopped row of a paired turn is the failure the replayed turn ends on.
+  List<({int importedIndex, int storedIndex})> _turnPairs({
     required List<MessageWithParts> messages,
     required List<_SemanticMessageFingerprints?> importedFingerprints,
     required List<HistoryMessagesTableData> storedRows,
@@ -1954,51 +1988,105 @@ class ChatHistoryRepository({
     required Map<String, int> storedContextIndexById,
     required Map<int, int> semanticPairs,
   }) {
-    final importedIndexById = {for (var index = 0; index < messages.length; index++) messages[index].info.id: index};
+    final storedIds = {for (final row in storedRows) row.messageId};
+    final takenIndexes = {
+      ...semanticPairs.keys,
+      for (var index = 0; index < messages.length; index++)
+        if (storedIds.contains(messages[index].info.id)) index,
+    };
     final importedIndexByStoredIndex = {
       for (final MapEntry(key: importedIndex, value: storedIndex) in semanticPairs.entries) storedIndex: importedIndex,
     };
-    final storedIds = {for (final row in storedRows) row.messageId};
-    // A reply that has only started is stored without parts.
-    final rows = [
+    final importedIndexById = {
+      for (var index = 0; index < messages.length; index++) messages[index].info.id: index,
+      for (final MapEntry(key: messageId, value: storedIndex) in storedContextIndexById.entries)
+        messageId: ?importedIndexByStoredIndex[storedIndex],
+    };
+    final pairs = <({int importedIndex, int storedIndex})>[];
+    void pair({required HistoryMessagesTableData row, required int importedIndex}) {
+      final storedIndex = storedContextIndexById[row.messageId];
+      if (storedIndex == null || !takenIndexes.add(importedIndex)) return;
+      pairs.add((importedIndex: importedIndex, storedIndex: storedIndex));
+      importedIndexById[row.messageId] = importedIndex;
+    }
+
+    void pairPrompt({required HistoryMessagesTableData row, required int importedIndex}) {
+      if (importedIndex == -1 || importedIndexById.containsKey(row.messageId)) return;
+      if ((importedFingerprints[importedIndex], storedFingerprintById[row.messageId])
+          case (final imported?, final stored?)
+          when imported.content == stored.content && _knownTimesAgree(imported: imported, stored: stored)) {
+        pair(row: row, importedIndex: importedIndex);
+      }
+    }
+
+    bool isPrompt(MessageWithParts message) => message.info is MessageUser;
+
+    HistoryMessagesTableData? prompt;
+    for (final row in storedRows) {
+      if (_isUserRow(row: row)) {
+        prompt = row;
+      } else if ((prompt, importedIndexById[row.messageId]) case (final prompt?, final replyIndex?)
+          when _isAgentReply(row: row)) {
+        pairPrompt(row: prompt, importedIndex: messages.lastIndexWhere(isPrompt, replyIndex));
+      }
+    }
+
+    final contentRows = [
       for (final row in storedRows)
         if (storedFingerprintById[row.messageId] case final fingerprint
-            when fingerprint == null || !_isEmptyReply(row: fingerprint))
+            when fingerprint == null || !_hasNoReplyContent(row: fingerprint))
           row,
     ];
-    final pairs = <({int importedIndex, int storedIndex})>[];
+    // A stopped row is no captured reply.
+    final rows = [
+      for (final row in contentRows)
+        if (!_isStoppedRow(row: row)) row,
+    ];
     // The imported index of the row before, -1 before the first row and null
     // when the replay doesn't hold it.
-    int? previousImportedIndex = -1;
+    int? anchor = -1;
     for (var index = 0; index < rows.length; index++) {
       final row = rows[index];
-      final storedIndex = storedContextIndexById[row.messageId];
-      final pairedIndex = importedIndexById[row.messageId] ?? importedIndexByStoredIndex[storedIndex];
-      final anchor = previousImportedIndex;
-      previousImportedIndex = pairedIndex;
       final isUnanswered = index == rows.length - 1 || _isUserRow(row: rows[index + 1]);
-      if (pairedIndex != null || storedIndex == null || anchor == null || !isUnanswered || !_isUserRow(row: row)) {
+      if (anchor != null && isUnanswered && _isUserRow(row: row)) {
+        pairPrompt(row: row, importedIndex: messages.indexWhere(isPrompt, anchor + 1));
+      }
+      anchor = importedIndexById[row.messageId];
+    }
+
+    int? promptIndex;
+    for (var index = 0; index < contentRows.length; index++) {
+      final row = contentRows[index];
+      if (_isUserRow(row: row)) {
+        promptIndex = importedIndexById[row.messageId];
         continue;
       }
-      final importedIndex = messages.indexWhere((message) => message.info is MessageUser, anchor + 1);
-      if (importedIndex == -1 ||
-          semanticPairs.containsKey(importedIndex) ||
-          pairs.any((pair) => pair.importedIndex == importedIndex) ||
-          storedIds.contains(messages[importedIndex].info.id)) {
-        continue;
-      }
-      if ((importedFingerprints[importedIndex], storedFingerprintById[row.messageId])
-          case (
-            final imported?,
-            final stored?,
-          )
-          when imported.content == stored.content && _knownTimesAgree(imported: imported, stored: stored)) {
-        pairs.add((importedIndex: importedIndex, storedIndex: storedIndex));
-        previousImportedIndex = importedIndex;
+      final endsTurn = index == contentRows.length - 1 || _isUserRow(row: contentRows[index + 1]);
+      if (promptIndex != null && endsTurn && _isStoppedRow(row: row) && !importedIndexById.containsKey(row.messageId)) {
+        final turnEnd = _importedTurnEnd(messages: messages, promptIndex: promptIndex);
+        if (messages[turnEnd].info is MessageError) pair(row: row, importedIndex: turnEnd);
       }
     }
     return pairs;
   }
+
+  /// The index of the last imported row of the turn [promptIndex] starts.
+  int _importedTurnEnd({required List<MessageWithParts> messages, required int promptIndex}) {
+    final next = messages.indexWhere((message) => message.info is MessageUser, promptIndex + 1);
+    return (next == -1 ? messages.length : next) - 1;
+  }
+
+  bool _isAgentReply({required HistoryMessagesTableData row}) => switch (Message.fromJson(
+    jsonDecodeMap(row.infoJson),
+  )) {
+    MessageAssistant(sender: MessageSender.agent) => true,
+    _ => false,
+  };
+
+  /// A reply row holding nothing but empty text, as the bridge leaves it when
+  /// it stops while the reply streams.
+  bool _hasNoReplyContent({required _SemanticMessageFingerprints row}) =>
+      row.isAssistant && !row.isCompaction && row.parts.every((part) => part.text?.isEmpty ?? false);
 
   /// A reply row the bridge stored when it started, before any part finished.
   bool _isEmptyReply({required _SemanticMessageFingerprints row}) =>

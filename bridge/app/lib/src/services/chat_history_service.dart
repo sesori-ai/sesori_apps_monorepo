@@ -1437,7 +1437,7 @@ class ChatHistoryService({
         // moment the previous turn ended. The snapshot can then hold its prompt
         // under the replayed id while its live rows wait behind this import,
         // and both would be kept. That turn's end imports it instead.
-        await _requireImportableNow(sessionId: sessionId);
+        final isTurnOver = await _requireImportableNow(sessionId: sessionId);
         // The row the session's last turn ends on when a bridge stop cut it
         // off. Its running row stays until the plugin is ready to turn it into
         // the interruption, which can come after the first read imports.
@@ -1453,6 +1453,7 @@ class ChatHistoryService({
           backendActivityAt: backendActivityAt,
           syncedAt: DateTime.now().millisecondsSinceEpoch,
           interruptedAfterMessageId: interruptedAfterMessageId,
+          isTurnOver: isTurnOver,
         );
         await _reanchorInterruption(sessionId: sessionId, replacementIds: replacementIds);
         final promptDefaults = shouldReconcilePromptDefaults
@@ -1481,11 +1482,14 @@ class ChatHistoryService({
   /// unsafe to import while a turn runs and one is running. The replay would
   /// hold the streaming reply under other ids than the live rows, which later
   /// live updates keep filling, so the reply would show twice.
-  Future<void> _requireImportableNow({required String sessionId}) async {
+  ///
+  /// Returns whether the last turn is known to be over. A backend whose replay
+  /// is safe mid-turn isn't asked, so its session answers false.
+  Future<bool> _requireImportableNow({required String sessionId}) async {
     final stored = await _sessionRepository.getStoredSession(sessionId: sessionId);
-    if (stored == null || _sessionRepository.replaysHistoryDuringTurn(pluginId: stored.pluginId)) return;
+    if (stored == null || _sessionRepository.replaysHistoryDuringTurn(pluginId: stored.pluginId)) return false;
     final status = await _sessionRepository.getSessionStatus(sessionId: sessionId);
-    if (status is! SessionStatusBusy && status is! SessionStatusRetry) return;
+    if (status is! SessionStatusBusy && status is! SessionStatusRetry) return true;
     throw const PluginSessionHistoryBusyException(
       operation: "history import",
       message: "the backend replays a running turn under other message ids",

@@ -2820,6 +2820,242 @@ void main() {
       });
     });
 
+    group("a turn Hermes records with rows the bridge didn't capture", () {
+      const saved = "Not processed: model call failed";
+      MessageWithParts prompt({required String id, required String text}) =>
+          _messageWithText(id: id, text: text, createdAt: null, promptId: id.startsWith("live") ? id : null);
+      MessageWithParts reply({required String id, required String text}) =>
+          _assistantMessageWithText(id: id, text: text, reasoning: null, createdAt: null);
+      MessageWithParts failure({required String id}) =>
+          _errorMessage(id: id, errorName: "hermes_failed_turn", text: saved, createdAt: null);
+      MessageWithParts stop({required String id}) => _stoppedMessage(id: id, createdAt: 200);
+      MessageWithParts tool({required String id}) => MessageWithParts(
+        info: reply(id: id, text: "").info,
+        parts: [
+          MessagePart.tool(
+            id: "$id-part",
+            sessionID: "ses_a",
+            messageID: id,
+            tool: "terminal",
+            state: const ToolState(
+              status: ToolStatus.running,
+              title: null,
+              shellCommand: "sleep 9",
+              output: null,
+              error: null,
+            ),
+            sesoriTool: null,
+            sesoriDetail: null,
+          ),
+        ],
+      );
+
+      // One line per stored row: the id, and the kind of an error row.
+      Future<List<String>> rows({required TestChatHistory history}) async => [
+        for (final message in await _storedMessages(history: history, sessionId: "ses_a"))
+          switch (message.info) {
+            MessageError(:final id, :final kind) => "$id ${kind.name}",
+            MessageUser(:final id) || MessageAssistant(:final id) => id,
+          },
+      ];
+
+      Future<TestChatHistory> replayed({
+        required List<MessageWithParts> live,
+        required List<MessageWithParts> replay,
+      }) async {
+        final history = createTestChatHistory(
+          sessionRepository: _FakeSessionRepository(transcript: replay, replaysDuringTurn: false),
+        );
+        await _captureMessages(history: history, messages: live);
+        await history.service.backfillSession(sessionId: "ses_a");
+        return history;
+      }
+
+      test("shows a stopped prompt once, as stopped, also after a later import", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Run it"),
+            stop(id: "live-1-halt"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "Run it"),
+            failure(id: "h2"),
+          ],
+        );
+        Future<void> expectOneStoppedTurn() async {
+          expect(await rows(history: history), const ["h1", "h2 stopped"]);
+          expect(
+            (await _storedMessages(history: history, sessionId: "ses_a")).last.info,
+            isA<MessageError>().having((info) => info.errorMessage, "errorMessage", "Stopped"),
+          );
+        }
+
+        await expectOneStoppedTurn();
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await history.service.backfillSession(sessionId: "ses_a");
+        await expectOneStoppedTurn();
+      });
+
+      test("shows equal prompts stopped in a row once each", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "continue"),
+            stop(id: "live-1-halt"),
+            prompt(id: "live-2", text: "continue"),
+            stop(id: "live-2-halt"),
+            prompt(id: "live-3", text: "continue"),
+            reply(id: "live-4", text: "Done"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "continue"),
+            failure(id: "h2"),
+            prompt(id: "h3", text: "continue"),
+            failure(id: "h4"),
+            prompt(id: "h5", text: "continue"),
+            reply(id: "h6", text: "Done"),
+          ],
+        );
+        expect(await rows(history: history), const ["h1", "h2 stopped", "h3", "h4 stopped", "h5", "h6"]);
+      });
+
+      test("keeps a stopped prompt the harness didn't record beside an equal one", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "continue"),
+            stop(id: "live-1-halt"),
+            prompt(id: "live-2", text: "continue"),
+            reply(id: "live-3", text: "Done"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "continue"),
+            reply(id: "h2", text: "Done"),
+          ],
+        );
+        expect(await rows(history: history), const ["live-1", "live-1-halt stopped", "h1", "h2"]);
+      });
+
+      test("shows a prompt once when the bridge ended in the middle of its reply", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Run it"),
+            reply(id: "live-2", text: ""),
+            prompt(id: "live-3", text: "Then commit"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "Run it"),
+            reply(id: "h2", text: "Ran it"),
+            prompt(id: "h3", text: "Then commit"),
+            reply(id: "h4", text: "Done"),
+          ],
+        );
+        expect(await rows(history: history), const ["h1", "h2", "h3", "h4"]);
+      });
+
+      test("pairs a cut-off turn by a tool call the replay holds, around its empty replies", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Run it"),
+            reply(id: "live-2", text: ""),
+            tool(id: "tool-1"),
+            reply(id: "live-3", text: ""),
+          ],
+          replay: [
+            prompt(id: "h1", text: "Run it"),
+            reply(id: "h2", text: "Let me look"),
+            tool(id: "tool-1"),
+            reply(id: "h3", text: "Done"),
+          ],
+        );
+        expect(await rows(history: history), const ["h1", "h2", "tool-1", "h3"]);
+      });
+
+      test("keeps rows only the bridge has in place when an empty reply goes", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Run it"),
+            tool(id: "live-2"),
+            reply(id: "live-3", text: ""),
+            stop(id: "live-1-halt"),
+          ],
+          replay: [prompt(id: "h1", text: "Run it")],
+        );
+        expect(await rows(history: history), const ["h1", "live-2", "live-1-halt stopped"]);
+      });
+
+      test("keeps an empty reply while its turn may still run", () async {
+        final history = createTestChatHistory(
+          sessionRepository: _FakeSessionRepository(
+            transcript: [prompt(id: "h1", text: "Run it")],
+          ),
+        );
+        await _captureMessages(
+          history: history,
+          messages: [
+            prompt(id: "live-1", text: "Run it"),
+            reply(id: "live-2", text: ""),
+          ],
+        );
+        await history.service.backfillSession(sessionId: "ses_a");
+        expect(await rows(history: history), const ["h1", "live-2"]);
+      });
+
+      for (final (:name, :first, :second) in const [
+        (name: "different", first: "Run it", second: "Then commit"),
+        (name: "equal", first: "continue", second: "continue"),
+      ]) {
+        test("shows two $name prompts once each when only the second was answered", () async {
+          final history = await replayed(
+            live: [
+              prompt(id: "live-1", text: first),
+              prompt(id: "live-2", text: second),
+              reply(id: "live-3", text: "Done"),
+            ],
+            replay: [
+              prompt(id: "h1", text: first),
+              failure(id: "h2"),
+              prompt(id: "h3", text: second),
+              reply(id: "h4", text: "Done"),
+            ],
+          );
+          expect(await rows(history: history), const ["h1", "h2 failure", "h3", "h4"]);
+        });
+      }
+
+      test("keeps an answered prompt beside a replayed one of another text before the same reply", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Then commit"),
+            reply(id: "shared", text: "Done"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "Run it"),
+            reply(id: "shared", text: "Done"),
+          ],
+        );
+        expect(await rows(history: history), unorderedEquals(const ["live-1", "h1", "shared"]));
+      });
+
+      test("a chat already showing a stopped prompt twice shows it once after its next import", () async {
+        final transcript = [
+          prompt(id: "h1", text: "Run it"),
+          failure(id: "h2"),
+        ];
+        // The replayed rows are taken by id, as an earlier import left them.
+        final history = await replayed(
+          live: [
+            ...transcript,
+            prompt(id: "live-1", text: "Run it"),
+            stop(id: "live-1-halt"),
+          ],
+          replay: transcript,
+        );
+        expect(await rows(history: history), hasLength(4));
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await history.service.backfillSession(sessionId: "ses_a");
+        expect(await rows(history: history), const ["h1", "h2 failure"]);
+      });
+    });
+
     test("exact identity matches consume replay capacity before semantic matching", () async {
       final repository = _FakeSessionRepository(
         transcript: [_messageWithText(id: "replay", text: "repeated", createdAt: 100, promptId: null)],
@@ -3872,6 +4108,7 @@ class _FakeSessionRepository({
   final Object? pluginSessionLookupError,
   final Set<String> existingSessionIds = const {},
   final Map<String, Set<String>> pluginSessionIds = const {},
+  final bool replaysDuringTurn = true,
 }) implements SessionRepository {
   int fetchCount = 0;
 
@@ -3924,7 +4161,10 @@ class _FakeSessionRepository({
   );
 
   @override
-  bool replaysHistoryDuringTurn({required String pluginId}) => true;
+  bool replaysHistoryDuringTurn({required String pluginId}) => replaysDuringTurn;
+
+  @override
+  Future<SessionStatus?> getSessionStatus({required String sessionId}) async => const SessionStatus.idle();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

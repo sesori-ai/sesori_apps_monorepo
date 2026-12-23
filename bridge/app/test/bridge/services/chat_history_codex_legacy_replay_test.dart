@@ -58,6 +58,7 @@ void main() {
       backendActivityAt: _replyTwoAt,
       syncedAt: 1794817425616,
       interruptedAfterMessageId: null,
+      isTurnOver: false,
     );
 
     final stored = (await history.repository.getSessionMessages(
