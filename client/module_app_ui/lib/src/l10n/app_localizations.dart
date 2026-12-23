@@ -2320,6 +2320,12 @@ abstract class AppLocalizations {
   /// **'Not inspected'**
   String get harnessesSetupNotInspected;
 
+  /// No description provided for @harnessesSetupChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get harnessesSetupChecking;
+
   /// No description provided for @harnessesSetupReady.
   ///
   /// In en, this message translates to:
@@ -5227,7 +5233,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionDetailHarnessNotInspectedReason.
   ///
   /// In en, this message translates to:
-  /// **'{harnessName} has not been checked yet.'**
+  /// **'Checking {harnessName}…'**
   String sessionDetailHarnessNotInspectedReason(String harnessName);
 
   /// No description provided for @sessionDetailHarnessUnknownReason.
@@ -9891,6 +9897,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not set up'**
   String get sesoriFirstRunNotSetUp;
+
+  /// No description provided for @sesoriFirstRunChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get sesoriFirstRunChecking;
 
   /// No description provided for @sesoriFirstRunInstalling.
   ///

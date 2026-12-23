@@ -1240,6 +1240,20 @@ void main() {
       await leaveSettings(tester);
     });
 
+    testWidgets("a tool the bridge still checks says so", (tester) async {
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: null),
+          harness(pluginId: "codex", name: "Codex", reason: SesoriHarnessUnavailableReason.checking),
+        ],
+      );
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+      await pumpFrames(tester);
+
+      expect(find.text("Checking…"), findsOneWidget);
+    });
+
     testWidgets("OpenCode's Set up opens OpenCode's own page", (tester) async {
       await showFirstRun(
         tester,

@@ -1637,7 +1637,8 @@ class PluginLifecycleService({
             _mapManagementCapability(capability: capability),
       },
       mcpScopes: {for (final scope in plugin.mcpScopes) _mapMcpScope(scope: scope)},
-      actionHint: setup.actionHint ?? _managementActionHint(snapshot.state),
+      // The user has nothing to do while the check runs.
+      actionHint: _isBeingChecked(snapshot) ? null : setup.actionHint ?? _managementActionHint(snapshot.state),
       failureReason: _failureReason(snapshot: snapshot),
       accounts: _accountsByPluginId[plugin.id] ?? const [],
       computerAccountEmail: _computerAccountEmails[plugin.id],

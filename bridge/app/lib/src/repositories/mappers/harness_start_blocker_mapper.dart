@@ -12,6 +12,7 @@ extension HarnessStartBlockerMapper on HarnessStartBlocker {
     HarnessStartBlocker.failed => SesoriHarnessUnavailableReason.failed,
     HarnessStartBlocker.stopping => SesoriHarnessUnavailableReason.stopping,
     HarnessStartBlocker.turnedOff => SesoriHarnessUnavailableReason.turnedOff,
-    HarnessStartBlocker.checking || HarnessStartBlocker.setupUnknown => SesoriHarnessUnavailableReason.setupUnknown,
+    HarnessStartBlocker.checking => SesoriHarnessUnavailableReason.checking,
+    HarnessStartBlocker.setupUnknown => SesoriHarnessUnavailableReason.setupUnknown,
   };
 }

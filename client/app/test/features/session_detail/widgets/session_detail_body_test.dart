@@ -2484,6 +2484,45 @@ void main() {
     expect(settingsOpened, 1);
   });
 
+  testWidgets("a harness still being checked says so, and the draft is back once it is ready", (tester) async {
+    final states = StreamController<SessionDetailState>.broadcast();
+    addTearDown(states.close);
+    final ready = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
+    final checking = ready.copyWith(
+      interaction: const SessionInteractionState.blocked(
+        reason: SessionInteractionBlockedReason.notInspected,
+        displayName: "Hermes",
+        actionHint: null,
+        refreshError: null,
+      ),
+    );
+    whenListen(cubit, states.stream, initialState: ready);
+    var draft = ComposerDraft.typed(text: "");
+    when(() => cubit.composerDraft).thenAnswer((_) => draft);
+    when(() => cubit.saveComposerDraft(draft: any(named: "draft"))).thenAnswer((invocation) {
+      draft = invocation.namedArguments[#draft] as ComposerDraft;
+    });
+    Future<void> show(SessionDetailState state) async {
+      when(() => cubit.state).thenReturn(state);
+      states.add(state);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(TablerRegular.keyboard));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), "Unsent words");
+
+    await show(checking);
+    expect(find.text("Checking Hermes…"), findsOneWidget);
+    expect(find.byType(PromptInput), findsNothing);
+
+    await show(ready);
+    expect(find.text("Checking Hermes…"), findsNothing);
+    expect(find.text("Unsent words"), findsOneWidget);
+  });
+
   testWidgets("Check setup shows that it is checking until the harness answers", (tester) async {
     final answer = Completer<void>();
     when(cubit.checkHarnessSetup).thenAnswer((_) => answer.future);

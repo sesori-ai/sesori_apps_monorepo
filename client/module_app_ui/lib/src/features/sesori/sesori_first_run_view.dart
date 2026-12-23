@@ -1164,6 +1164,7 @@ String sesoriHarnessUnavailableText({required AppLocalizations loc, required Ses
       SesoriHarnessUnavailableReason.failed => loc.sesoriFirstRunStartFailed,
       SesoriHarnessUnavailableReason.stopping => loc.sesoriFirstRunRestarting,
       SesoriHarnessUnavailableReason.turnedOff => loc.sesoriFirstRunTurnedOff,
+      SesoriHarnessUnavailableReason.checking => loc.sesoriFirstRunChecking,
       // An older bridge says no reason.
       SesoriHarnessUnavailableReason.setupUnknown ||
       SesoriHarnessUnavailableReason.unknown ||

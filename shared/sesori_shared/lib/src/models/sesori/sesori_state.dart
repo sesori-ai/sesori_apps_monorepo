@@ -96,6 +96,9 @@ enum SesoriHarnessUnavailableReason() {
   /// It is turned off, or being turned off.
   turnedOff,
 
+  /// Its first setup check since the bridge started still runs.
+  checking,
+
   /// Its setup could not be determined.
   setupUnknown,
 

@@ -109,6 +109,7 @@ const _$SesoriHarnessUnavailableReasonEnumMap = {
   SesoriHarnessUnavailableReason.failed: 'failed',
   SesoriHarnessUnavailableReason.stopping: 'stopping',
   SesoriHarnessUnavailableReason.turnedOff: 'turnedOff',
+  SesoriHarnessUnavailableReason.checking: 'checking',
   SesoriHarnessUnavailableReason.setupUnknown: 'setupUnknown',
   SesoriHarnessUnavailableReason.unknown: 'unknown',
 };

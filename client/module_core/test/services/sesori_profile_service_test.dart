@@ -220,6 +220,39 @@ void main() {
       expect(service.selection.value?.profileId, "a4");
     });
 
+    for (final profileIds in [
+      <String>[],
+      ["a1"],
+    ]) {
+      test("reloads when a listed harness's check ends, with profiles $profileIds", () async {
+        SesoriState listing({required SesoriEligibleHarness harness}) =>
+            _sesori(profileIds: profileIds).copyWith(eligibleHarnesses: [harness]);
+        const changed = SesoriSseEvent.pluginManagementChanged(snapshotToken: "next");
+        sesoriByBridge["computer-a"] = listing(
+          harness: _harness.copyWith(available: false, unavailableReason: SesoriHarnessUnavailableReason.checking),
+        );
+        final service = createService();
+        status.add(_connected(bridgeId: "computer-a"));
+        await pumpEventQueue();
+
+        sesoriByBridge["computer-a"] = listing(harness: _harness);
+        events.add(SseEvent(data: changed));
+        await pumpEventQueue();
+
+        final harnesses = switch (service.computer.value) {
+          SesoriComputerNotSetUp(:final eligibleHarnesses) => eligibleHarnesses,
+          SesoriComputerReady(:final sesori) => sesori.eligibleHarnesses,
+          final other => fail("Unexpected $other"),
+        };
+        expect(harnesses, [_harness]);
+
+        // Nothing is being checked any more, so the next change loads nothing.
+        events.add(SseEvent(data: changed));
+        await pumpEventQueue();
+        verify(() => repository.loadState()).called(2);
+      });
+    }
+
     test("does not reload on other events", () async {
       createService();
       status.add(_connected(bridgeId: "computer-a"));

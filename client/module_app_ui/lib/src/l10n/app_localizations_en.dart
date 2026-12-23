@@ -1308,6 +1308,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesSetupNotInspected => 'Not inspected';
 
   @override
+  String get harnessesSetupChecking => 'Checking…';
+
+  @override
   String get harnessesSetupReady => 'Ready';
 
   @override
@@ -3094,7 +3097,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionDetailHarnessNotInspectedReason(String harnessName) {
-    return '$harnessName has not been checked yet.';
+    return 'Checking $harnessName…';
   }
 
   @override
@@ -5863,6 +5866,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstRunNotSetUp => 'Not set up';
+
+  @override
+  String get sesoriFirstRunChecking => 'Checking…';
 
   @override
   String get sesoriFirstRunInstalling => 'Installing, try again when it finishes';

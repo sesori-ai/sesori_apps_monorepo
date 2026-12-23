@@ -35,7 +35,7 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriComputerState> _computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
-  late final StreamSubscription<SseEvent> _profilesChangedSubscription;
+  late final StreamSubscription<SseEvent> _eventsSubscription;
 
   final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
@@ -61,10 +61,24 @@ class SesoriProfileService({
 
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
-    _profilesChangedSubscription = _connectionService.events
-        .where((event) => event.data is SesoriProfilesChanged)
+    _eventsSubscription = _connectionService.events
+        .where(
+          (event) =>
+              event.data is SesoriProfilesChanged ||
+              (event.data is SesoriPluginManagementChanged && _listsCheckingHarness),
+        )
         .listen((_) => unawaited(refresh()));
   }
+
+  /// Whether the harnesses on screen include one the bridge still checks, so
+  /// the end of its check has to load them again.
+  bool get _listsCheckingHarness => switch (_computer.value) {
+    SesoriComputerNotSetUp(:final eligibleHarnesses) ||
+    SesoriComputerReady(sesori: SesoriState(:final eligibleHarnesses)) => eligibleHarnesses.any(
+      (harness) => harness.unavailableReason == SesoriHarnessUnavailableReason.checking,
+    ),
+    SesoriComputerPending() || SesoriComputerBridgeOutdated() || SesoriComputerLoadFailed() => false,
+  };
 
   /// Sesori on the computer the app works on. Late subscribers get the latest
   /// value.
@@ -356,7 +370,7 @@ class SesoriProfileService({
   @override
   FutureOr<void> onDispose() async {
     await _statusSubscription.cancel();
-    await _profilesChangedSubscription.cancel();
+    await _eventsSubscription.cancel();
     await _computer.close();
     await _selection.close();
     await _keptAdds.close();

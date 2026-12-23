@@ -206,6 +206,30 @@ void main() {
     expect(find.text("Stopping"), findsOneWidget);
   });
 
+  testWidgets("a harness the bridge still checks says so among the enabled ones, a disabled one doesn't", (
+    tester,
+  ) async {
+    phone(tester: tester);
+    publish(
+      plugins: [
+        _plugin(id: "slow", runtime: PluginRuntimeState.blocked, setup: PluginSetupState.notInspected),
+        _plugin(id: "off", runtime: PluginRuntimeState.disabled, setup: PluginSetupState.notInspected),
+      ],
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text("Needs attention"), findsNothing);
+    expect(find.text("Checking…"), findsOneWidget);
+
+    publish(
+      plugins: [_plugin(id: "slow", runtime: PluginRuntimeState.starting, setup: PluginSetupState.ready)],
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text("Starting"), findsOneWidget);
+    expect(find.text("Checking…"), findsNothing);
+  });
+
   testWidgets("a harness changing group animates out of the old section instead of jumping", (tester) async {
     phone(tester: tester);
     publish(plugins: [_ready]);

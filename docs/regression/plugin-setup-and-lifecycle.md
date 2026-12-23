@@ -145,6 +145,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   needs it (a prompt, a new session, a duty) waits for the check instead of failing, and no
   harness is swapped for another. A late "ready" makes it usable without a restart; a late
   failure gives the same state as before. Ending the bridge ends the running checks' processes.
+- While a harness is being checked, harness settings list it under the enabled ones with "Checking…",
+  its chats show "Checking <harness>…" in place of the message box, and Sesori's setup says
+  "Checking…". All three move on by themselves when the check ends; a typed, unsent message is back.
+  A turned-off harness stays "Not inspected".
 - Host process spawning explicitly selects environment inheritance. Each harness
   retains its declared inheritance policy; an isolated launch must not receive
   parent variables again through either the OS spawn or ACP host adapter.
