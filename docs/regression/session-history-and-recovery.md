@@ -665,6 +665,16 @@ reconnect or restart.
   under fresh ids). Failure signal: after a bridge stop and the
   end of the turn, one sent prompt shows next to its replayed copy, or two
   equal ones become one.
+- A stopped or cut-off Hermes turn shows once after a re-import. Hermes saves a
+  turn stopped before any output with a failed-turn row of its own; the prompt
+  and its "stopped" row still show once each, as stopped, also after later
+  imports. The same holds when the bridge ended in the middle of the reply (the
+  empty reply row it left goes once the turn is over), and for a second message
+  sent while the first ran, when Hermes failed the first and answered only the
+  second. An answered prompt pairs only when the replay holds one of its replies
+  under a prompt of identical content; otherwise it stays visible. "continue"
+  sent and stopped twice shows twice. Failure signal: a sent message, a
+  "stopped" row or an empty reply beside its replayed copy.
 - After every bridge restart, Sesori and its agents pick their work up again by
   themselves. Once a plugin's left running turns are resolved, at its first
   readiness in the run whose session statuses could be read (a failed read
