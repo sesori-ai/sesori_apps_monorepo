@@ -610,16 +610,43 @@ void main() {
       fastMode: false,
     );
 
+    PluginCommand listed({required String name}) =>
+        PluginCommand(name: name, description: null, provider: null, source: PluginCommandSource.skill);
+
     test("is refused as stale before the turn starts", () async {
-      attach(skillRepository: _StubSkillRepository(skillPaths: const {"review": "/skills/review/SKILL.md"}));
+      attach(
+        skillRepository: _StubSkillRepository(commands: [listed(name: "gone")]),
+      );
+      await service.getCommands(projectId: "/repo");
 
       await expectLater(send(command: "gone"), throwsA(isA<PluginStaleOptionsException>()));
 
       expect(threadRepository.lastParts, isEmpty);
     });
 
+    // Only the project folder may have it, and the worktree's list lacks it.
+    test("runs after a restart, before any list was read", () async {
+      attach(skillRepository: _StubSkillRepository());
+
+      await send(command: "review");
+
+      expect((threadRepository.lastParts.single as PluginPromptPartText).text, r"$review hello");
+    });
+
+    test("runs while only another folder's list was read", () async {
+      attach(
+        skillRepository: _StubSkillRepository(commands: [listed(name: "other")]),
+      );
+      await service.getCommands(projectId: "/other");
+
+      await send(command: "review");
+
+      expect((threadRepository.lastParts.single as PluginPromptPartText).text, r"$review hello");
+    });
+
     test("still runs when the project folder the client listed has it", () async {
       final skillRepository = _StubSkillRepository(
+        commands: [listed(name: "review")],
         skillPaths: const {"review": "/skills/review/SKILL.md"},
         onlyCwd: "/repo",
       );

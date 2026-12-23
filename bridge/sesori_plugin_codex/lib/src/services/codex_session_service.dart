@@ -95,8 +95,8 @@ class CodexSessionService({
   /// The models Codex last listed; empty until it listed them once.
   List<PluginModel> _listedModels = const [];
 
-  /// The folders whose commands Codex listed for a client.
-  final Set<String> _listedCommandDirectories = {};
+  /// The folders Codex listed each command for since the start.
+  final Map<String, Set<String>> _commandDirectories = {};
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
 
@@ -579,7 +579,9 @@ class CodexSessionService({
     final List<PluginCommand> commands;
     try {
       commands = await _connectedSkillRepository.listCommands(cwd: target);
-      _listedCommandDirectories.add(target);
+      for (final command in commands) {
+        (_commandDirectories[command.name] ??= {}).add(target);
+      }
     } on Object catch (error, stackTrace) {
       Log.w(
         "[codex] skill discovery failed; exposing compact only",
@@ -1041,7 +1043,7 @@ class CodexSessionService({
     var isGone = false;
     try {
       skillPath = await _connectedSkillRepository.findSkillPath(cwd: cwd, name: command);
-      isGone = skillPath == null && !await _isListedElsewhere(command: command, cwd: cwd);
+      isGone = skillPath == null && await _wasDropped(command: command);
     } on Object catch (error, stackTrace) {
       Log.w("[codex] skill lookup failed; invoking it by text only", error, stackTrace);
     }
@@ -1064,13 +1066,16 @@ class CodexSessionService({
     );
   }
 
-  /// Whether another folder whose commands a client read has [command]: the
-  /// client lists a project's commands, and a session can run in its worktree.
-  Future<bool> _isListedElsewhere({required String command, required String cwd}) async {
-    for (final directory in _listedCommandDirectories.difference({cwd})) {
-      if (await _connectedSkillRepository.findSkillPath(cwd: directory, name: command) != null) return true;
+  /// Whether every folder that listed [command] since the start dropped it.
+  /// False when none did: a session can run in a worktree of a project whose
+  /// list was not read yet, and only the project may have the command.
+  Future<bool> _wasDropped({required String command}) async {
+    final directories = _commandDirectories[command];
+    if (directories == null) return false;
+    for (final directory in directories) {
+      if (await _connectedSkillRepository.findSkillPath(cwd: directory, name: command) != null) return false;
     }
-    return false;
+    return true;
   }
 
   /// Whether Codex lists the model [modelId] without the reasoning [effort].
