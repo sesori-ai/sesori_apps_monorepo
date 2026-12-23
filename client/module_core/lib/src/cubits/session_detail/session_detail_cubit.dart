@@ -3613,10 +3613,11 @@ class SessionDetailCubit(
   }
 
   /// The agent a send from [state] names. Without any agents on offer the
-  /// selection is this screen's placeholder, which nobody picked, so the harness
-  /// uses its own default.
+  /// selection is this screen's placeholder, which nobody picked, so the session
+  /// keeps the agent it uses: with none named, one that asks before it acts
+  /// could move to a mode that does not.
   String? _agentToSend({required SessionDetailLoaded state}) =>
-      state.availableAgents.isEmpty ? null : state.selectedAgent;
+      state.availableAgents.isEmpty ? state.promptDefaults?.agent : state.selectedAgent;
 
   /// The pick a stale-options refusal of [rejected] is about: the first one it
   /// names that the refreshed catalog does not offer, or null when it offers

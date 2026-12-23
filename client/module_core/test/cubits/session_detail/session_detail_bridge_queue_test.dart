@@ -1405,44 +1405,46 @@ void main() {
       expect(_failedOf(state: _loadedState(cubit)), isNull);
     });
 
-    test("a session without its options sends no agent, not the screen's placeholder", () async {
-      when(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
+    // Claude Code moves a session whose prompt names no agent from asking to its auto mode.
+    for (final storedAgent in const ["Agent", null]) {
+      test("a session without its options sends its own agent ($storedAgent), first and on Retry", () async {
+        final sentAgents = <String?>[];
+        when(
+          () => mockSessionRepository.sendMessage(
+            sessionId: _sessionId,
+            promptId: any(named: "promptId"),
+            text: "hello",
+            attachments: const [],
+            agent: any(named: "agent"),
+            model: null,
+            variant: null,
+            fastMode: false,
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).thenAnswer((invocation) async {
+          sentAgents.add(invocation.namedArguments[#agent] as String?);
+          return sentAgents.length == 1
+              ? ApiResponse.error(ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null))
+              : ApiResponse.success(null);
+        });
+        final cubit = await createLoadedCubit(
+          promptDefaults: SessionPromptDefaults(agent: storedAgent, model: null),
+        );
+        await cubit.sendMessage(
           text: "hello",
-          attachments: const [],
-          agent: any(named: "agent"),
-          model: null,
-          variant: null,
-          fastMode: false,
           command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).thenAnswer((_) async => ApiResponse.success(null));
-      final cubit = await createLoadedCubit();
-      await cubit.sendMessage(
-        text: "hello",
-        command: null,
-        inputMode: ComposerInputMode.typed,
-        attachments: const [],
-      );
+          inputMode: ComposerInputMode.typed,
+          attachments: const [],
+        );
+        expect(_failedOf(state: _loadedState(cubit)), isNotNull);
 
-      verify(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
-          text: "hello",
-          attachments: const [],
-          agent: null,
-          model: null,
-          variant: null,
-          fastMode: false,
-          command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).called(1);
-    });
+        cubit.retryFailedSend();
+        await pumpEventQueue();
+
+        expect(sentAgents, [storedAgent, storedAgent]);
+      });
+    }
 
     test("parks the prompt after one stale-options recovery attempt", () async {
       final staleError = ApiError.nonSuccessCode(
