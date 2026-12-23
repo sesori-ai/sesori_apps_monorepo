@@ -138,6 +138,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   nothing, and all registered harnesses appear in the snapshots. Setup inspection never
   installs, logs in, or starts a backend, reporting a bounded state and action hint
   without secrets or raw output.
+- All setup checks of one harness together take at most 25 seconds, at start and on a refresh. After that
+  its check has failed, the processes it still runs are ended, and the other harnesses aren't affected.
 - A bridge start waits at most 5 seconds for the setup checks, then goes online. A harness
   whose check still runs is listed as being checked and stays the default if it was. Whatever
   needs it (a prompt, a new session, a duty) waits for the check instead of failing, and no

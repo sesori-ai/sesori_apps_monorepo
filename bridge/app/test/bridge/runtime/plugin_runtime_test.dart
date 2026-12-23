@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:fake_async/fake_async.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge/src/models/plugin_unavailable_after_check_exception.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
@@ -707,6 +708,28 @@ void main() {
         use(),
         throwsA(allOf(isA<PluginOperationException>(), isNot(isA<PluginUnavailableAfterCheckException>()))),
       );
+    });
+  });
+
+  test("a setup check that takes too long counts as failed after 25 seconds", () {
+    fakeAsync((async) {
+      final runtime = _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: _FakeDescriptor(inspect: () => Completer<PluginSetupStatus>().future),
+      );
+      Map<String, PluginSetupStatus>? result;
+      unawaited(
+        runtime
+            .inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false)
+            .then<void>((setup) => result = setup),
+      );
+      async.elapse(const Duration(seconds: 24));
+      expect(result, isNull);
+
+      async.elapse(const Duration(seconds: 2));
+      expect(result?["one"], isA<PluginSetupUnknown>());
+      unawaited(runtime.dispose());
+      async.flushMicrotasks();
     });
   });
 
