@@ -117,6 +117,8 @@ defaults and queued client sends coherent.
   Stop, archiving and deleting the session remove the stored prompt with its pictures. The app shows a `notSent` prompt
   as "Couldn't send" with Retry and Remove; Retry sends the stored prompt once, and a failed Retry shows that again. Claude Code and Pi are covered;
   Codex and OpenCode hold prompts themselves. An edit and a new session's first prompt are not stored.
+- A Codex turn stays Working while Codex reopens a dropped connection by itself (`error` with `willRetry: true`);
+  only the error it gives up with ends the turn and shows.
 - A user Stop ends the turn with a small grey "Stopped" line in the compaction row's quiet style, never a red row
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record
   stopped (Claude Code's interrupt record by its uuid, with the CLI's "No response requested." filler hidden; Codex's

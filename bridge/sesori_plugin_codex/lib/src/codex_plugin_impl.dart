@@ -613,6 +613,8 @@ class CodexPlugin._({
   }
 
   Future<void> _handleNotification({required CodexServerNotification notification}) async {
+    // Codex reconnects by itself and the turn goes on: only the error it gives up with ends it.
+    if (notification case CodexServerNotification(method: "error", params: {"willRetry": true})) return;
     if (notification.method == "thread/started") {
       final thread = _sessionService.decodeStartedNotificationParams(
         params: notification.params,
