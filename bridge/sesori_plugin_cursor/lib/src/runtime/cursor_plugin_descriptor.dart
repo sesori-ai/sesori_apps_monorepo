@@ -7,6 +7,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show
         BinaryDownloadClient,
         CommandResult,
+        HarnessCheckExecutor,
         HostProcessCommandExecutor,
         IoHostExecutableLocator,
         PlatformTarget,
@@ -395,7 +396,7 @@ class const CursorPluginDescriptor({
     );
     final CommandResult statusResult;
     try {
-      statusResult = await executor.run(
+      statusResult = await executor.runHarnessCheck(
         executable: executablePath,
         arguments: const ["status"],
         workingDirectory: null,

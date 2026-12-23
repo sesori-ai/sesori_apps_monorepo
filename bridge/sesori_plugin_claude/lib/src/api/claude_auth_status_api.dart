@@ -14,7 +14,7 @@ final class ClaudeAuthStatusApi({
   /// The status Claude Code reports when given [oauthToken] as
   /// `CLAUDE_CODE_OAUTH_TOKEN`.
   Future<ClaudeAuthStatusDto> withOAuthToken({required String oauthToken}) async {
-    final result = await _executor.run(
+    final result = await _executor.runHarnessCheck(
       executable: _binaryPath,
       arguments: const ["auth", "status"],
       workingDirectory: null,

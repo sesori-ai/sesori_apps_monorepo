@@ -362,10 +362,9 @@ void main() {
         ),
         isA<RuntimeProbeMissing>(),
       );
-      expect(
-        await probe(_FakeCommandExecutor(error: TimeoutException("timed out"))),
-        isA<RuntimeProbeTimedOut>(),
-      );
+      final hung = _FakeCommandExecutor(error: TimeoutException("timed out"));
+      expect(await probe(hung), isA<RuntimeProbeTimedOut>());
+      expect(hung.ranTimeout, const Duration(seconds: 20), reason: "a slow runtime gets a longer second try");
       expect(
         await probe(_FakeCommandExecutor(error: StateError("failed"))),
         isA<RuntimeProbeFailed>(),

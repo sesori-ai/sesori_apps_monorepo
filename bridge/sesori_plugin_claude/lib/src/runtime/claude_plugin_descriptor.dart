@@ -249,7 +249,7 @@ final class const ClaudePluginDescriptor({
     );
     final CommandResult versionResult;
     try {
-      versionResult = await executor.run(
+      versionResult = await executor.runHarnessCheck(
         executable: executable,
         arguments: const ["--version"],
         workingDirectory: null,
@@ -314,7 +314,7 @@ final class const ClaudePluginDescriptor({
 
     final CommandResult authResult;
     try {
-      authResult = await executor.run(
+      authResult = await executor.runHarnessCheck(
         executable: executable,
         arguments: const ["auth", "status"],
         workingDirectory: null,

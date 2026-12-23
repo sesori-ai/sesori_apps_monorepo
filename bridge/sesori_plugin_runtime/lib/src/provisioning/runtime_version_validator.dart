@@ -63,7 +63,7 @@ class RuntimeVersionValidator({
     final command = "$executable ${arguments.join(" ")}";
     final CommandResult result;
     try {
-      result = await _commandExecutor.run(
+      result = await _commandExecutor.runHarnessCheck(
         executable: executable,
         arguments: arguments,
         workingDirectory: workingDirectory,

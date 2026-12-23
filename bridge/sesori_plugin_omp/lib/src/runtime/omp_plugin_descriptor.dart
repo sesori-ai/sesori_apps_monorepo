@@ -268,7 +268,7 @@ final class const OmpPluginDescriptor({
     final commandExecutor = _commandExecutor(processes: processes);
     final CommandResult result;
     try {
-      result = await commandExecutor.run(
+      result = await commandExecutor.runHarnessCheck(
         executable: binaryPath,
         arguments: const ["models", "--json"],
         workingDirectory: null,

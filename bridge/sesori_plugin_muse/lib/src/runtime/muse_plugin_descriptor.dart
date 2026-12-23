@@ -234,7 +234,7 @@ final class const MusePluginDescriptor({
   }) async {
     final CommandResult result;
     try {
-      result = await _commandExecutor(processes: processes).run(
+      result = await _commandExecutor(processes: processes).runHarnessCheck(
         executable: binaryPath,
         arguments: const ["usage", "--json"],
         workingDirectory: null,

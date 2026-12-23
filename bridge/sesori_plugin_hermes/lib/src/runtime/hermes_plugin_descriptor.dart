@@ -3,7 +3,13 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show CommandResult, HostProcessCommandExecutor, IoHostExecutableLocator, SemanticVersion, stripAnsi;
+    show
+        CommandResult,
+        HarnessCheckExecutor,
+        HostProcessCommandExecutor,
+        IoHostExecutableLocator,
+        SemanticVersion,
+        stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/hermes_acp_api.dart";
@@ -293,7 +299,7 @@ class const HermesPluginDescriptor({
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
     );
     try {
-      final result = await executor.run(
+      final result = await executor.runHarnessCheck(
         executable: executablePath,
         arguments: const ["status"],
         workingDirectory: null,
@@ -307,7 +313,7 @@ class const HermesPluginDescriptor({
       return result;
     } on TimeoutException catch (error, stackTrace) {
       Log.w(
-        "[hermes] status probe '$executablePath status' did not exit within ${_versionProbeTimeout.inSeconds}s",
+        "[hermes] status probe '$executablePath status' did not exit in time",
         error,
         stackTrace,
       );
@@ -347,7 +353,7 @@ class const HermesPluginDescriptor({
     );
     final CommandResult result;
     try {
-      result = await executor.run(
+      result = await executor.runHarnessCheck(
         executable: executablePath,
         arguments: const ["acp", "--version"],
         workingDirectory: null,
@@ -358,8 +364,7 @@ class const HermesPluginDescriptor({
       // The probe launched but never exited (executor force-killed it):
       // installed but not answering.
       Log.d(
-        "[hermes] availability probe '$executablePath acp --version' did not exit within "
-        "${_versionProbeTimeout.inSeconds}s",
+        "[hermes] availability probe '$executablePath acp --version' did not exit in time",
       );
       return const _HermesRuntimeUnknown();
     } on io.ProcessException catch (error, stackTrace) {

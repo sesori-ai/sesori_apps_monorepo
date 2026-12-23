@@ -259,7 +259,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
     required Map<String, String> environment,
   }) async {
     try {
-      final result = await _executor(processes).run(
+      final result = await _executor(processes).runHarnessCheck(
         executable: binary,
         arguments: ["check", "--state-dir", stateDirectory],
         workingDirectory: null,
