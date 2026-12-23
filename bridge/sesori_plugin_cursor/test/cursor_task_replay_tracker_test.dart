@@ -21,6 +21,27 @@ void main() {
         ..consumeNotification(notification: task);
       expect(standard.notifications, [foreign, task]);
     });
+    test("two prompts without a reply between them stay two, each with its pictures", () {
+      Map<String, dynamic> userChunk({required Map<String, dynamic> content}) => {
+        "sessionUpdate": "user_message_chunk",
+        "content": content,
+      };
+      final messages = _build(
+        tracker: _load(
+          updates: [
+            userChunk(content: {"type": "text", "text": "Run the tests"}),
+            userChunk(content: {"type": "image", "data": "iVBORw0KGgo=", "mimeType": "image/png"}),
+            userChunk(content: {"type": "text", "text": "Then commit"}),
+          ],
+        ),
+      );
+
+      expect(messages.map((message) => message.parts.length), [2, 1]);
+      expect(
+        messages.map((message) => message.parts.whereType<PluginMessagePartText>().single.text),
+        ["Run the tests", "Then commit"],
+      );
+    });
     test("preserves non-Task output and safely diagnoses malformed Task output", () {
       final update = _toolCall(input: const {"_toolName": "shell"}, status: "completed")
         ..["rawOutput"] = const {"stdout": "done"};

@@ -80,6 +80,36 @@ void main() {
     () => createCollector(prompts: const {"child-a": "Prompt A", "child-b": "Prompt B"}),
   );
 
+  // Recorded from Grok: its process was killed while the first prompt's command
+  // ran, and the replay has nothing of that command. The second prompt has two
+  // text blocks.
+  test("a prompt that follows a killed turn stays its own message, with all its blocks", () {
+    AcpNotification userChunk({required String text, required int promptIndex}) => standard(
+      update: {
+        "sessionUpdate": "user_message_chunk",
+        "content": {"type": "text", "text": text},
+        "_meta": {"modelId": "test-oai", "promptIndex": promptIndex},
+      },
+    );
+    replayCollector
+      ..consumeNotification(notification: userChunk(text: "Run the tests", promptIndex: 0))
+      ..consumeNotification(notification: userChunk(text: "Then commit ", promptIndex: 1))
+      ..consumeNotification(notification: userChunk(text: "and push", promptIndex: 1))
+      ..consumeNotification(
+        notification: standard(
+          update: {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "done"},
+          },
+        ),
+      );
+
+    expect(
+      build().map((message) => message.parts.whereType<PluginMessagePartText>().map((part) => part.text).join()),
+      ["Run the tests", "Then commit and push", "done"],
+    );
+  });
+
   test("suppresses typed spawn card and inserts one terminal tile in wire order", () {
     replayCollector
       ..consumeNotification(

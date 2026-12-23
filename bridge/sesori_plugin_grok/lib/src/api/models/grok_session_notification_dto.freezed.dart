@@ -1076,6 +1076,142 @@ as int?,
 
 
 /// @nodoc
+mixin _$GrokUserChunkMetaDto {
+
+ int? get promptIndex;
+/// Create a copy of GrokUserChunkMetaDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GrokUserChunkMetaDtoCopyWith<GrokUserChunkMetaDto> get copyWith => _$GrokUserChunkMetaDtoCopyWithImpl<GrokUserChunkMetaDto>(this as GrokUserChunkMetaDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GrokUserChunkMetaDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokUserChunkMetaDto&&(identical(other.promptIndex, _this.promptIndex) || other.promptIndex == _this.promptIndex));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GrokUserChunkMetaDto;
+  return Object.hash(runtimeType,_this.promptIndex);
+}
+
+@override
+String toString() {
+  final _this = this as GrokUserChunkMetaDto;
+  return 'GrokUserChunkMetaDto(promptIndex: ${_this.promptIndex})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GrokUserChunkMetaDtoCopyWith<$Res>  {
+  factory $GrokUserChunkMetaDtoCopyWith(GrokUserChunkMetaDto value, $Res Function(GrokUserChunkMetaDto) _then) = _$GrokUserChunkMetaDtoCopyWithImpl;
+@useResult
+$Res call({
+ int? promptIndex
+});
+
+
+
+
+}
+/// @nodoc
+class _$GrokUserChunkMetaDtoCopyWithImpl<$Res>
+    implements $GrokUserChunkMetaDtoCopyWith<$Res> {
+  _$GrokUserChunkMetaDtoCopyWithImpl(this._self, this._then);
+
+  final GrokUserChunkMetaDto _self;
+  final $Res Function(GrokUserChunkMetaDto) _then;
+
+/// Create a copy of GrokUserChunkMetaDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? promptIndex = freezed,}) {
+  return _then(GrokUserChunkMetaDto(
+promptIndex: freezed == promptIndex ? _self.promptIndex : promptIndex // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GrokUserChunkMetaDto implements GrokUserChunkMetaDto {
+  const _GrokUserChunkMetaDto({required this.promptIndex});
+  factory _GrokUserChunkMetaDto.fromJson(Map<String, dynamic> json) => _$GrokUserChunkMetaDtoFromJson(json);
+
+@override final  int? promptIndex;
+
+/// Create a copy of GrokUserChunkMetaDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GrokUserChunkMetaDtoCopyWith<_GrokUserChunkMetaDto> get copyWith => __$GrokUserChunkMetaDtoCopyWithImpl<_GrokUserChunkMetaDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokUserChunkMetaDto&&(identical(other.promptIndex, promptIndex) || other.promptIndex == promptIndex));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,promptIndex);
+}
+
+@override
+String toString() {
+    return 'GrokUserChunkMetaDto(promptIndex: $promptIndex)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GrokUserChunkMetaDtoCopyWith<$Res> implements $GrokUserChunkMetaDtoCopyWith<$Res> {
+  factory _$GrokUserChunkMetaDtoCopyWith(_GrokUserChunkMetaDto value, $Res Function(_GrokUserChunkMetaDto) _then) = __$GrokUserChunkMetaDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ int? promptIndex
+});
+
+
+
+
+}
+/// @nodoc
+class __$GrokUserChunkMetaDtoCopyWithImpl<$Res>
+    implements _$GrokUserChunkMetaDtoCopyWith<$Res> {
+  __$GrokUserChunkMetaDtoCopyWithImpl(this._self, this._then);
+
+  final _GrokUserChunkMetaDto _self;
+  final $Res Function(_GrokUserChunkMetaDto) _then;
+
+/// Create a copy of GrokUserChunkMetaDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? promptIndex = freezed,}) {
+  return _then(_GrokUserChunkMetaDto(
+promptIndex: freezed == promptIndex ? _self.promptIndex : promptIndex // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$GrokToolCallMetaDto {
 
 @JsonKey(name: "x.ai/tool") GrokToolIdentityDto? get tool;
