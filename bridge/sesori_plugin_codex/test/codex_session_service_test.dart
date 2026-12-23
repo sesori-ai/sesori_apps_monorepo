@@ -510,7 +510,7 @@ void main() {
       accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
-      skillRepository: _StubSkillRepository(),
+      skillRepository: _StubSkillRepository(skillPaths: const {"review": "/skills/review/SKILL.md"}),
     );
 
     final dispatched = await service.sendCommand(
@@ -531,7 +531,7 @@ void main() {
     expect(threadRepository.lastEffort, "high");
     expect(threadRepository.lastClientUserMessageId, "prm_1");
     expect(threadRepository.lastFastMode, isTrue);
-    expect(threadRepository.lastSkill, isNull);
+    expect(threadRepository.lastSkill, (name: "review", path: "/skills/review/SKILL.md"));
     expect(dispatched.turnId, "turn");
 
     final compacted = await service.sendCommand(
@@ -581,6 +581,55 @@ void main() {
       path: "/repo/.agents/skills/fixture-greeter/SKILL.md",
     ));
     expect(skillRepository.lastCwd, "/repo");
+  });
+
+  group("a command Codex no longer lists", () {
+    late _StubThreadRepository threadRepository;
+    late CodexSessionService service;
+
+    void attach({required _StubSkillRepository skillRepository}) {
+      service = _newService();
+      threadRepository = _StubThreadRepository();
+      service.attachAppServerRepositories(
+        accountThreadRepository: unusedAccountThreadRepository,
+        threadRepository: threadRepository,
+        modelRepository: _StubModelRepository(),
+        skillRepository: skillRepository,
+      );
+    }
+
+    Future<void> send({required String command}) => service.sendCommand(
+      threadId: "thread-id",
+      cwd: "/repo/worktree",
+      command: command,
+      arguments: "hello",
+      clientUserMessageId: "prm_1",
+      model: null,
+      effort: null,
+      collaborationMode: null,
+      fastMode: false,
+    );
+
+    test("is refused as stale before the turn starts", () async {
+      attach(skillRepository: _StubSkillRepository(skillPaths: const {"review": "/skills/review/SKILL.md"}));
+
+      await expectLater(send(command: "gone"), throwsA(isA<PluginStaleOptionsException>()));
+
+      expect(threadRepository.lastParts, isEmpty);
+    });
+
+    test("still runs when the project folder the client listed has it", () async {
+      final skillRepository = _StubSkillRepository(
+        skillPaths: const {"review": "/skills/review/SKILL.md"},
+        onlyCwd: "/repo",
+      );
+      attach(skillRepository: skillRepository);
+      await service.getCommands(projectId: "/repo");
+
+      await send(command: "review");
+
+      expect((threadRepository.lastParts.single as PluginPromptPartText).text, r"$review hello");
+    });
   });
 
   test("sendCommand still invokes a skill by text when the skill lookup fails", () async {
@@ -634,7 +683,7 @@ void main() {
       accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
-      skillRepository: _StubSkillRepository(),
+      skillRepository: _StubSkillRepository(skillPaths: const {"review": "/skills/review/SKILL.md"}),
     );
 
     await service.sendCommand(
@@ -1107,6 +1156,7 @@ class _StubSkillRepository({
   var List<PluginCommand> commands = const [],
   final Object? error,
   final Map<String, String> skillPaths = const {},
+  final String? onlyCwd,
 }) extends CodexSkillRepository {
   this
     : super(
@@ -1129,6 +1179,7 @@ class _StubSkillRepository({
     lastCwd = cwd;
     final failure = error;
     if (failure != null) throw failure;
+    if (onlyCwd != null && cwd != onlyCwd) return null;
     return skillPaths[name];
   }
 }

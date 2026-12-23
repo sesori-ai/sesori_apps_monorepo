@@ -79,6 +79,17 @@ void main() {
     expect(server.paramsOf("thread/revert"), {"threadId": _steeredId, "beforeTurnId": "turn-2"});
   });
 
+  test("an effort its model no longer lists is refused before the revert", () async {
+    final server = await _AppServer.start(revertError: null);
+    await server.plugin.getProviders(projectId: "/workspace/demo");
+
+    await expectLater(
+      server.rewind(sessionId: _sourceId, beforeMessageId: _userItemTwo, parts: _text, effort: "gone"),
+      throwsA(isA<PluginStaleOptionsException>()),
+    );
+    expect(server.methods, isNot(contains("thread/revert")));
+  });
+
   test("an unknown message is refused before anything changes", () async {
     final server = await _AppServer.start(revertError: null);
 
@@ -303,16 +314,17 @@ class _AppServer({
     required String sessionId,
     required String beforeMessageId,
     required List<PluginPromptPart> parts,
+    String? effort,
   }) => plugin.rewindAndSendPrompt(
     accountId: null,
     sessionId: sessionId,
     beforeMessageId: beforeMessageId,
     promptId: "prompt-1",
     parts: parts,
-    variant: null,
+    variant: effort == null ? null : PluginSessionVariant(id: effort),
     fastMode: false,
     agent: null,
-    model: null,
+    model: effort == null ? null : (providerID: "openai", modelID: "gpt-5.5"),
   );
 
   static Future<_AppServer> start({
@@ -367,6 +379,19 @@ class _AppServer({
         final Object result = switch (method) {
           "initialize" => {"userAgent": userAgent},
           "config/read" => const {"config": <String, Object?>{}},
+          "model/list" => const {
+            "data": [
+              {
+                "id": "gpt-5.5",
+                "displayName": "GPT-5.5",
+                "hidden": false,
+                "isDefault": true,
+                "supportedReasoningEfforts": [
+                  {"reasoningEffort": "low", "description": "Fast"},
+                ],
+              },
+            ],
+          },
           "thread/resume" => {
             "thread": {"id": requestParams["threadId"], "cwd": "/workspace/demo", "turns": const <Object>[]},
           },
