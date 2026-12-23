@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_bridge/src/repositories/bridge_settings.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/mappers/harness_start_blocker_mapper.dart";
 import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
@@ -1885,7 +1886,9 @@ void main() {
       await start();
 
       expect(slowSetup(), PluginSetupState.notInspected);
+      expect(service.managementSnapshot.plugins.singleWhere((plugin) => plugin.setup.id == "slow").actionHint, isNull);
       expect(service.startBlocker(pluginId: "slow"), HarnessStartBlocker.checking);
+      expect(HarnessStartBlocker.checking.toUnavailableReason(), SesoriHarnessUnavailableReason.checking);
       expect(service.startBlocker(pluginId: "quick"), isNull);
       expect(service.compositionView.defaultPluginId, "slow");
       final slow = service.selectableMetadataSnapshot.singleWhere((plugin) => plugin.id == "slow");

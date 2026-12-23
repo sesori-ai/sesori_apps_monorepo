@@ -2484,6 +2484,81 @@ void main() {
     expect(settingsOpened, 1);
   });
 
+  testWidgets(
+    "a harness still being checked says so, and the draft is back once it is ready without taking the keyboard",
+    (tester) async {
+      final states = StreamController<SessionDetailState>.broadcast();
+      addTearDown(states.close);
+      final ready = _loadedState(
+        pendingQuestions: const [],
+        pendingPermissions: const [],
+        pluginId: "codex",
+        supportsPromptAttachments: true,
+      );
+      _stubImagePick(
+        attachmentDispatcher,
+        () => ComposerImageAttachment(mime: "image/png", bytes: _tinyPng, filename: "screenshot.png"),
+      );
+      final checking = ready.copyWith(
+        interaction: const SessionInteractionState.blocked(
+          reason: SessionInteractionBlockedReason.notInspected,
+          displayName: "Hermes",
+          actionHint: null,
+          refreshError: null,
+        ),
+      );
+      whenListen(cubit, states.stream, initialState: ready);
+      var draft = ComposerDraft.typed(text: "Unsent words");
+      when(() => cubit.composerDraft).thenAnswer((_) => draft);
+      when(() => cubit.saveComposerDraft(draft: any(named: "draft"))).thenAnswer((invocation) {
+        draft = invocation.namedArguments[#draft] as ComposerDraft;
+      });
+      Future<void> show(SessionDetailState state) async {
+        when(() => cubit.state).thenReturn(state);
+        states.add(state);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(_buildApp(cubit: cubit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(TablerRegular.chevron_right));
+      await tester.pumpAndSettle();
+      await tester.tap(_tooltip("Attach image"));
+      await tester.pumpAndSettle();
+      expect(semanticsWithLabel("screenshot.png"), findsOneWidget);
+
+      await show(checking);
+      expect(find.text("Checking Hermes…"), findsOneWidget);
+      expect(find.byType(PromptInput), findsNothing);
+      // Nothing to do there until the check ends.
+      expect(find.byKey(const Key("session_harness_settings")), findsNothing);
+      expect(find.byKey(const Key("session_harness_recheck")), findsNothing);
+
+      // The user types elsewhere meanwhile.
+      final elsewhere = FocusNode();
+      addTearDown(elsewhere.dispose);
+      final field = OverlayEntry(
+        builder: (_) => Align(
+          alignment: Alignment.topCenter,
+          child: Material(child: TextField(focusNode: elsewhere)),
+        ),
+      );
+      addTearDown(field.dispose);
+      tester.state<OverlayState>(find.byType(Overlay).first).insert(field);
+      await tester.pump();
+      elsewhere.requestFocus();
+      await tester.pumpAndSettle();
+      expect(elsewhere.hasPrimaryFocus, isTrue);
+
+      await show(ready);
+      expect(find.text("Checking Hermes…"), findsNothing);
+      expect(find.text("Unsent words"), findsOneWidget);
+      expect(semanticsWithLabel("screenshot.png"), findsOneWidget);
+      expect(elsewhere.hasPrimaryFocus, isTrue);
+      field.remove();
+    },
+  );
+
   testWidgets("Check setup shows that it is checking until the harness answers", (tester) async {
     final answer = Completer<void>();
     when(cubit.checkHarnessSetup).thenAnswer((_) => answer.future);

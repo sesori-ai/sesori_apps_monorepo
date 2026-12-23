@@ -2320,6 +2320,12 @@ abstract class AppLocalizations {
   /// **'Not inspected'**
   String get harnessesSetupNotInspected;
 
+  /// No description provided for @harnessesSetupChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get harnessesSetupChecking;
+
   /// No description provided for @harnessesSetupReady.
   ///
   /// In en, this message translates to:
@@ -5227,7 +5233,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionDetailHarnessNotInspectedReason.
   ///
   /// In en, this message translates to:
-  /// **'{harnessName} has not been checked yet.'**
+  /// **'Checking {harnessName}…'**
   String sessionDetailHarnessNotInspectedReason(String harnessName);
 
   /// No description provided for @sessionDetailHarnessUnknownReason.
@@ -9892,6 +9898,12 @@ abstract class AppLocalizations {
   /// **'Not set up'**
   String get sesoriFirstRunNotSetUp;
 
+  /// No description provided for @sesoriFirstRunChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get sesoriFirstRunChecking;
+
   /// No description provided for @sesoriFirstRunInstalling.
   ///
   /// In en, this message translates to:
@@ -10005,6 +10017,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your computer is connected. To work there, I need an AI tool on it.'**
   String get sesoriFirstRunNothingFoundUnnamed;
+
+  /// No description provided for @sesoriFirstRunCheckingTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking which AI tools {computer} has…'**
+  String sesoriFirstRunCheckingTools(String computer);
+
+  /// No description provided for @sesoriFirstRunCheckingToolsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a moment.'**
+  String get sesoriFirstRunCheckingToolsNote;
 
   /// No description provided for @sesoriFirstRunNothingOffer.
   ///

@@ -1308,6 +1308,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesSetupNotInspected => 'Not inspected';
 
   @override
+  String get harnessesSetupChecking => 'Checking…';
+
+  @override
   String get harnessesSetupReady => 'Ready';
 
   @override
@@ -3094,7 +3097,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionDetailHarnessNotInspectedReason(String harnessName) {
-    return '$harnessName has not been checked yet.';
+    return 'Checking $harnessName…';
   }
 
   @override
@@ -5865,6 +5868,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunNotSetUp => 'Not set up';
 
   @override
+  String get sesoriFirstRunChecking => 'Checking…';
+
+  @override
   String get sesoriFirstRunInstalling => 'Installing, try again when it finishes';
 
   @override
@@ -5925,6 +5931,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstRunNothingFoundUnnamed => 'Your computer is connected. To work there, I need an AI tool on it.';
+
+  @override
+  String sesoriFirstRunCheckingTools(String computer) {
+    return 'Checking which AI tools $computer has…';
+  }
+
+  @override
+  String get sesoriFirstRunCheckingToolsNote => 'This can take a moment.';
 
   @override
   String get sesoriFirstRunNothingOffer => 'Pick one to set up. You can add others later.';

@@ -26,6 +26,7 @@ SesoriEligibleHarness _harness({
 List<SesoriEligibleHarness> _harnesses({
   Set<String> ready = const {},
   Set<String> signedOut = const {},
+  Set<String> checking = const {},
 }) => [
   for (final (id, name) in const [
     ("codex", "Codex"),
@@ -41,9 +42,11 @@ List<SesoriEligibleHarness> _harnesses({
       pluginId: id,
       name: name,
       available: ready.contains(id),
-      reason: signedOut.contains(id)
-          ? SesoriHarnessUnavailableReason.signInRequired
-          : SesoriHarnessUnavailableReason.notInstalled,
+      reason: switch (id) {
+        _ when signedOut.contains(id) => SesoriHarnessUnavailableReason.signInRequired,
+        _ when checking.contains(id) => SesoriHarnessUnavailableReason.checking,
+        _ => SesoriHarnessUnavailableReason.notInstalled,
+      },
     ),
 ];
 
@@ -219,6 +222,52 @@ void main() {
     expect(taps.settings, 1);
   });
 
+  testWidgets("while tools are being checked, says so and offers no install for them", (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(checking: {"claude", "opencode", "pi"}),
+        taps: _Taps(),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text("Checking which AI tools Studio Mac has…"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-first-run-set-up-best")), findsNothing);
+    expect(find.byKey(const Key("sesori-first-run-set-up-opencode")), findsNothing);
+    expect(find.text("Checking…"), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+    await _settle(tester);
+    expect(find.byKey(const Key("sesori-first-run-other-pi")), findsNothing);
+    expect(find.byKey(const Key("sesori-first-run-other-cursor")), findsOneWidget);
+
+    // The checks end: the usual choices.
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude"}),
+        taps: _Taps(),
+      ),
+    );
+    await _settle(tester);
+    expect(find.byKey(const Key("sesori-first-run-use-claude")), findsOneWidget);
+    expect(find.text("Checking which AI tools Studio Mac has…"), findsNothing);
+  });
+
+  testWidgets("a card whose tools are all checked keeps its button while others are being checked", (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(checking: {"pi"}),
+        taps: _Taps(),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.byKey(const Key("sesori-first-run-set-up-best")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-first-run-set-up-opencode")), findsOneWidget);
+  });
+
   testWidgets("states the locked privacy wording", (tester) async {
     _phone(tester);
     await tester.pumpWidget(_view(harnesses: _harnesses(), taps: _Taps()));
@@ -306,6 +355,55 @@ void main() {
 
     expect(taps.harnessPages, ["codex"]);
     expect(find.text("Other AI tools"), findsNothing);
+  });
+
+  for (final otherTools in SesoriOtherToolsPresentation.values) {
+    testWidgets("Other options stays open and works when a tool turns up, as a ${otherTools.name}", (tester) async {
+      _phone(tester);
+      final taps = _Taps();
+      final all = _harnesses(ready: {"hermes"});
+      Widget view({required List<SesoriEligibleHarness> harnesses}) =>
+          _view(harnesses: harnesses, taps: taps, otherTools: otherTools);
+      await tester.pumpWidget(view(harnesses: [...all.where((harness) => !harness.available)]));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+      await _settle(tester);
+
+      await tester.pumpWidget(view(harnesses: all));
+      await _settle(tester);
+
+      expect(find.text("Hermes Agent is ready on Studio Mac."), findsOneWidget);
+      expect(find.text("Other AI tools"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-cursor")));
+      await _settle(tester);
+      expect(taps.harnessPages, ["cursor"]);
+      expect(find.text("Other AI tools"), findsNothing);
+    });
+  }
+
+  testWidgets("keeps the picked tool when another one turns up", (tester) async {
+    _phone(tester);
+    final taps = _Taps();
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude", "pi"}),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key("sesori-first-run-pick-pi")));
+    await _settle(tester);
+
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude", "pi", "hermes"}),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-use-pi")));
+    expect(taps.uses, ["pi"]);
   });
 
   testWidgets("each Install, Sign in and Set up behind Other options opens that tool's own page", (tester) async {

@@ -16,7 +16,8 @@ sealed class const PluginSetupStatus() {
   String? get runtimeVersion;
 }
 
-/// Setup was deliberately not inspected because the plugin is disabled.
+/// Setup was not inspected because the plugin is disabled, or its first check
+/// since the bridge started still runs.
 final class const PluginSetupNotInspected() extends PluginSetupStatus {
   @override
   String? get actionHint => null;

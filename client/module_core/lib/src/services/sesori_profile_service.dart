@@ -35,7 +35,7 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriComputerState> _computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
-  late final StreamSubscription<SseEvent> _profilesChangedSubscription;
+  late final StreamSubscription<SseEvent> _eventsSubscription;
 
   final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
@@ -56,15 +56,44 @@ class SesoriProfileService({
   /// newer one superseded, on the same computer or another, is dropped.
   int _generation = 0;
 
-  /// How many loads of Sesori are waiting for the bridge's answer.
+  /// How many loads of Sesori have not shown the bridge's answer yet.
   int _loadsInFlight = 0;
+
+  /// The computer a [setUp] runs on, or null while none does.
+  String? _settingUpBridgeId;
 
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
-    _profilesChangedSubscription = _connectionService.events
-        .where((event) => event.data is SesoriProfilesChanged)
+    _eventsSubscription = _connectionService.events
+        .where(
+          (event) =>
+              !_isSettingUp &&
+              (event.data is SesoriProfilesChanged ||
+                  // The answer a load waits for may predate the change.
+                  (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _harnessChangeMatters))),
+        )
         .listen((_) => unawaited(refresh()));
   }
+
+  /// Whether [setUp] runs on the current computer. The bridge lists the new
+  /// profile before its chat exists, so a load would leave the setup too early;
+  /// the setup's own answer, or the load after its failure, covers the change.
+  bool get _isSettingUp {
+    final settingUp = _settingUpBridgeId;
+    return settingUp != null && settingUp == _connectionService.currentStatus.targetBridgeId;
+  }
+
+  /// Whether a harness change has to load Sesori again. The first run always
+  /// does: the bridge leaves some harnesses out until their check ends, so
+  /// nothing on screen says one is still coming. Later only the end of a
+  /// listed harness's check matters.
+  bool get _harnessChangeMatters => switch (_computer.value) {
+    SesoriComputerNotSetUp() => true,
+    SesoriComputerReady(sesori: SesoriState(:final eligibleHarnesses)) => eligibleHarnesses.any(
+      (harness) => harness.unavailableReason == SesoriHarnessUnavailableReason.checking,
+    ),
+    SesoriComputerPending() || SesoriComputerBridgeOutdated() || SesoriComputerLoadFailed() => false,
+  };
 
   /// Sesori on the computer the app works on. Late subscribers get the latest
   /// value.
@@ -100,7 +129,13 @@ class SesoriProfileService({
   /// success; a refusal or failure is returned for the caller to show.
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+    _settingUpBridgeId = bridgeId;
+    final ApiResponse<SesoriState> response;
+    try {
+      response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+    } finally {
+      _settingUpBridgeId = null;
+    }
     final stillThere = _connectionService.currentStatus.targetBridgeId == bridgeId;
     if (response case SuccessResponse(:final data) when bridgeId != null && stillThere) {
       // The setup answer is the newest state, so it supersedes any load
@@ -260,19 +295,21 @@ class SesoriProfileService({
   Future<void> _load({required String bridgeId, required int generation}) async {
     if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
     _loadsInFlight++;
-    final response = await _repository.loadState();
-    _loadsInFlight--;
-    switch (response) {
-      case SuccessResponse(:final data):
-        await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
-      case ErrorResponse(:final error):
-        logw("Failed to load Sesori from bridge $bridgeId", error);
-        if (generation != _generation) return;
-        // A failed reload keeps the Sesori this computer already showed.
-        final shown = _computer.value;
-        final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
-        if (showsSesori && shown.bridgeId == bridgeId) return;
-        _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
+    try {
+      switch (await _repository.loadState()) {
+        case SuccessResponse(:final data):
+          await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
+        case ErrorResponse(:final error):
+          logw("Failed to load Sesori from bridge $bridgeId", error);
+          if (generation != _generation) return;
+          // A failed reload keeps the Sesori this computer already showed.
+          final shown = _computer.value;
+          final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
+          if (showsSesori && shown.bridgeId == bridgeId) return;
+          _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
+      }
+    } finally {
+      _loadsInFlight--;
     }
   }
 
@@ -356,7 +393,7 @@ class SesoriProfileService({
   @override
   FutureOr<void> onDispose() async {
     await _statusSubscription.cancel();
-    await _profilesChangedSubscription.cancel();
+    await _eventsSubscription.cancel();
     await _computer.close();
     await _selection.close();
     await _keptAdds.close();

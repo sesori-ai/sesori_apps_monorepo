@@ -66,11 +66,15 @@ class const SessionHarnessUnavailableNotice({
     // An old bridge is fixed on the computer running it, which harness
     // settings cannot do, so it offers the update steps instead.
     final bridgeOutdated = interaction is SessionInteractionLegacyUnverified;
+    // A running check ends by itself, so there is nothing to do in settings.
+    final beingChecked =
+        interaction is SessionInteractionChecking || blocked?.reason == SessionInteractionBlockedReason.notInspected;
 
     return HarnessBlockedNotice(
       title: reason,
       details: details,
-      onOpenHarnessSettings: bridgeOutdated || blocked?.reason == SessionInteractionBlockedReason.contentLoadFailed
+      onOpenHarnessSettings:
+          bridgeOutdated || beingChecked || blocked?.reason == SessionInteractionBlockedReason.contentLoadFailed
           ? null
           : onOpenHarnessSettings,
       onShowBridgeUpdate: bridgeOutdated ? () => showBridgeUpdateSheet(context: context) : null,

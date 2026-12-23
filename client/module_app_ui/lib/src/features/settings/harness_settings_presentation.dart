@@ -15,6 +15,7 @@ _HarnessGroup _group({required PluginManagementMetadata plugin, required PluginI
     return _HarnessGroup.disabled;
   }
   if (plugin.setup.state == PluginSetupState.runtimeMissing) return _HarnessGroup.notInstalled;
+  if (_isBeingChecked(plugin: plugin)) return _HarnessGroup.enabled;
   if (plugin.setup.state == PluginSetupState.ready &&
       (plugin.runtimeState == PluginRuntimeState.dormant ||
           plugin.runtimeState == PluginRuntimeState.starting ||
@@ -23,6 +24,11 @@ _HarnessGroup _group({required PluginManagementMetadata plugin, required PluginI
   }
   return _HarnessGroup.needsAttention;
 }
+
+/// The bridge leaves only a disabled harness unchecked, so an enabled one's
+/// first check since the bridge started still runs.
+bool _isBeingChecked({required PluginManagementMetadata plugin}) =>
+    plugin.runtimeState != PluginRuntimeState.disabled && plugin.setup.state == PluginSetupState.notInspected;
 
 String _groupTitle({required BuildContext context, required _HarnessGroup group}) => switch (group) {
   _HarnessGroup.needsAttention => context.loc.harnessesNeedsAttention,
@@ -53,6 +59,7 @@ String _status({
 }) {
   if (install is PluginInstallInProgress) return context.loc.harnessesInstallingStatus;
   if (plugin.setup.state == PluginSetupState.runtimeMissing) return context.loc.harnessesNotInstalled;
+  if (_isBeingChecked(plugin: plugin)) return context.loc.harnessesSetupChecking;
   if (plugin.setup.state != PluginSetupState.ready) return _setupStatus(context: context, state: plugin.setup.state);
   if (plugin.runtimeState == PluginRuntimeState.disabled) return context.loc.harnessesStatusDisabled;
   return switch (plugin.runtimeState) {

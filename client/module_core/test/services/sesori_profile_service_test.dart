@@ -220,6 +220,84 @@ void main() {
       expect(service.selection.value?.profileId, "a4");
     });
 
+    for (final profileIds in [
+      <String>[],
+      ["a1"],
+    ]) {
+      test("reloads when a listed harness's check ends, with profiles $profileIds", () async {
+        SesoriState listing({required SesoriEligibleHarness harness}) =>
+            _sesori(profileIds: profileIds).copyWith(eligibleHarnesses: [harness]);
+        const changed = SesoriSseEvent.pluginManagementChanged(snapshotToken: "next");
+        sesoriByBridge["computer-a"] = listing(
+          harness: _harness.copyWith(available: false, unavailableReason: SesoriHarnessUnavailableReason.checking),
+        );
+        final service = createService();
+        status.add(_connected(bridgeId: "computer-a"));
+        await pumpEventQueue();
+
+        sesoriByBridge["computer-a"] = listing(harness: _harness);
+        events.add(SseEvent(data: changed));
+        await pumpEventQueue();
+
+        final harnesses = switch (service.computer.value) {
+          SesoriComputerNotSetUp(:final eligibleHarnesses) => eligibleHarnesses,
+          SesoriComputerReady(:final sesori) => sesori.eligibleHarnesses,
+          final other => fail("Unexpected $other"),
+        };
+        expect(harnesses, [_harness]);
+
+        // Nothing is being checked any more, so the next change loads nothing
+        // once Sesori is set up.
+        events.add(SseEvent(data: changed));
+        await pumpEventQueue();
+        verify(() => repository.loadState()).called(profileIds.isEmpty ? 3 : 2);
+      });
+    }
+
+    test("offers a harness on the first run that the bridge lists only after its check", () async {
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []).copyWith(eligibleHarnesses: []);
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []).copyWith(eligibleHarnesses: [_harness]);
+      events.add(SseEvent(data: const SesoriSseEvent.pluginManagementChanged(snapshotToken: "next")));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        isA<SesoriComputerNotSetUp>().having((state) => state.eligibleHarnesses, "eligibleHarnesses", [_harness]),
+      );
+    });
+
+    test("reloads once when a harness's check ends while the first load is still on its way", () async {
+      const changed = SesoriSseEvent.pluginManagementChanged(snapshotToken: "next");
+      final checking = _sesori(profileIds: []).copyWith(
+        eligibleHarnesses: [
+          _harness.copyWith(available: false, unavailableReason: SesoriHarnessUnavailableReason.checking),
+        ],
+      );
+      final checked = _sesori(profileIds: []).copyWith(eligibleHarnesses: [_harness]);
+      final firstLoad = Completer<ApiResponse<SesoriState>>();
+      final answers = [firstLoad.future, Future.value(ApiResponse.success(checked))];
+      when(() => repository.loadState()).thenAnswer((_) => answers.removeAt(0));
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      events.add(SseEvent(data: changed));
+      await pumpEventQueue();
+      firstLoad.complete(ApiResponse.success(checking));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        isA<SesoriComputerNotSetUp>().having((state) => state.eligibleHarnesses, "eligibleHarnesses", [_harness]),
+      );
+      // A third load would find no answer.
+      verify(() => repository.loadState()).called(2);
+    });
+
     test("does not reload on other events", () async {
       createService();
       status.add(_connected(bridgeId: "computer-a"));
@@ -476,6 +554,39 @@ void main() {
       expect(response, isA<SuccessResponse<SesoriState>>());
       expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "main"));
     });
+
+    for (final succeeds in [true, false]) {
+      test("a change during a running setup does not end it early, succeeds: $succeeds", () async {
+        sesoriByBridge["computer-a"] = _sesori(profileIds: []);
+        final service = createService();
+        await switchTo(bridgeId: "computer-a");
+        final answer = Completer<ApiResponse<SesoriState>>();
+        when(
+          () => repository.setUp(profileName: "Main", pluginId: "claude-code"),
+        ).thenAnswer((_) => answer.future);
+        final setUp = service.setUp(profileName: "Main", pluginId: "claude-code");
+
+        // The bridge lists the profile before its chat exists.
+        sesoriByBridge["computer-a"] = _sesori(profileIds: ["main"]);
+        events
+          ..add(SseEvent(data: const SesoriSseEvent.pluginManagementChanged(snapshotToken: "next")))
+          ..add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+        await pumpEventQueue();
+        expect(service.computer.value, isA<SesoriComputerNotSetUp>());
+        verify(() => repository.loadState()).called(1);
+
+        answer.complete(
+          succeeds
+              ? ApiResponse.success(_sesori(profileIds: ["main"]))
+              : ApiResponse.error(ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
+        );
+        await setUp;
+
+        expect(service.computer.value, isA<SesoriComputerReady>());
+        // Only a failed setup loads what it skipped.
+        succeeds ? verifyNever(() => repository.loadState()) : verify(() => repository.loadState()).called(1);
+      });
+    }
 
     test("returns a refusal and keeps the first run", () async {
       sesoriByBridge["computer-a"] = _sesori(profileIds: []);
