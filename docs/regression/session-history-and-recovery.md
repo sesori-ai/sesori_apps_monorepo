@@ -649,6 +649,17 @@ reconnect or restart.
   the same way, so it shows once. Opening the session, or the bridge accepting
   a prompt for it, acknowledges the interruption with one session update; an
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
+- A prompt the bridge captured no reply for before it stopped shows once after
+  a re-import, also when the harness finished its turn on its own (Hermes runs
+  turns on its shared gateway). It takes the first replayed user message after
+  the row before it when their content, attachments included, is identical.
+  Pairs are one to one and in order: "continue" sent twice shows twice, and
+  stays so when the harness recorded only one. A prompt whose reply was
+  captured never pairs by order, and neither does one that follows a row an
+  earlier import wrote under an id the harness no longer uses (Oh My Pi replays
+  under fresh ids). Failure signal: after a bridge stop and the
+  end of the turn, one sent prompt shows next to its replayed copy, or two
+  equal ones become one.
 - After every bridge restart, Sesori and its agents pick their work up again by
   themselves. Once a plugin's left running turns are resolved, at its first
   readiness in the run whose session statuses could be read (a failed read
