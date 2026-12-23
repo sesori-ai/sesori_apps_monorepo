@@ -3028,7 +3028,7 @@ class SessionDetailCubit(
       (final SessionDetailLoaded loaded, _) => (
         supportsPromptAttachments: loaded.supportsPromptAttachments,
         supportsFileUploads: loaded.supportsFileUploads,
-        agent: loaded.selectedAgent,
+        agent: _agentToSend(state: loaded),
         agentModel: loaded.selectedAgentModel,
         fastMode: loaded.runsFastMode,
       ),
@@ -3393,7 +3393,7 @@ class SessionDetailCubit(
     _promptQueue.retryFailedSend(
       resend: (failed) => switch ((failed.failure, composer)) {
         (PickUnavailablePromptSend(), final SessionDetailLoaded loaded) => failed.submission.withSelection(
-          agent: loaded.selectedAgent,
+          agent: _agentToSend(state: loaded),
           agentModel: loaded.selectedAgentModel,
           fastMode: loaded.runsFastMode,
         ),
@@ -3415,8 +3415,9 @@ class SessionDetailCubit(
 
   /// Rediscovers the catalog after the bridge rejected a send for naming an
   /// option it no longer has, and holds the send when that is one of its picks.
-  /// Returns whether to send it again, as nothing it picks is gone. The user is
-  /// waiting on this one, so it reports the outcome.
+  /// Returns whether the queue can go on: nothing the send picks is gone, or the
+  /// user removed it meanwhile. The user is waiting on this one, so it reports
+  /// the outcome.
   Future<bool> _refreshStalePromptOptions({required QueuedSessionSubmission rejectedSubmission}) async {
     final reload = await _reloadOptions(mode: SessionOptionsRequestMode.forceRefresh, notify: false);
     if (isClosed) return false;
@@ -3438,8 +3439,11 @@ class SessionDetailCubit(
     if (_unavailablePick(rejected: rejectedSubmission, state: latest) case final unavailable?) {
       // What the user picked is never replaced for them: the message waits for
       // their Retry or Remove. A later Retry starts its recovery afresh.
-      _promptQueue.holdPendingHead(promptId: rejectedSubmission.promptId, failure: unavailable);
+      final held = _promptQueue.holdPendingHead(promptId: rejectedSubmission.promptId, failure: unavailable);
       _staleOptionsRecoveryAttemptedPromptIds.remove(rejectedSubmission.promptId);
+      // Removed during the refresh: the messages behind it send now, as the
+      // removal could not send them while the refresh ran.
+      if (!held) return true;
       unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
       return false;
     }
@@ -3608,6 +3612,12 @@ class SessionDetailCubit(
     }
   }
 
+  /// The agent a send from [state] names. Without any agents on offer the
+  /// selection is this screen's placeholder, which nobody picked, so the harness
+  /// uses its own default.
+  String? _agentToSend({required SessionDetailLoaded state}) =>
+      state.availableAgents.isEmpty ? null : state.selectedAgent;
+
   /// The pick a stale-options refusal of [rejected] is about: the first one it
   /// names that the refreshed catalog does not offer, or null when it offers
   /// them all. The model comes after the agent, since a harness may still run
@@ -3619,7 +3629,7 @@ class SessionDetailCubit(
     if (rejected.command case final command? when !state.availableCommands.any((offered) => offered.name == command)) {
       return PromptSendFailure.pickUnavailable(pick: PromptPick.command, name: command);
     }
-    // Without any agents on offer, the name is this screen's own placeholder.
+    // Without any agents on offer, there is nothing to compare the pick with.
     final agents = state.availableAgents;
     if (rejected.agent case final agent? when agents.isNotEmpty && !agents.any((offered) => offered.name == agent)) {
       return PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: agent);
@@ -3879,7 +3889,7 @@ class SessionDetailCubit(
       promptId: attempt.promptId,
       text: text,
       attachments: attachments,
-      agent: current.selectedAgent,
+      agent: _agentToSend(state: current),
       model: _agentModelToPromptModel(agentModel),
       variant: switch (agentModel?.variant) {
         null => null,
@@ -3916,7 +3926,7 @@ class SessionDetailCubit(
             text: text,
             inputMode: ComposerInputMode.typed,
             attachments: attachments,
-            agent: current.selectedAgent,
+            agent: _agentToSend(state: current),
             agentModel: agentModel,
             fastMode: current.runsFastMode,
           ),

@@ -79,6 +79,17 @@ const _reviewCommand = CommandInfo(
   subtask: null,
 );
 
+ApiError _staleOptionsError() => ApiError.nonSuccessCode(
+  errorCode: 409,
+  rawErrorString: jsonEncode(
+    const SendPromptErrorResponse(
+      code: SendPromptErrorCode.staleSessionOptions,
+      message: "unsupported Claude agent",
+      refusalReason: null,
+    ).toJson(),
+  ),
+);
+
 SessionOptionsRepositoryResult _freshClaudeOptions() => SessionOptionsRepositoryAvailable(
   isStale: false,
   catalog: SessionOptionsCatalog(
@@ -1342,6 +1353,95 @@ void main() {
         ),
       ).called(1);
       expect(notices, isEmpty);
+    });
+
+    test("removing the refused message during the refresh sends the one behind it", () async {
+      final refresh = Completer<SessionOptionsRepositoryResult>();
+      var refreshing = false;
+      when(
+        () => mockSessionRepository.loadSessionOptions(
+          projectId: "project-1",
+          pluginId: "claude",
+          mode: SessionOptionsRequestMode.forceRefresh,
+        ),
+      ).thenAnswer((_) {
+        refreshing = true;
+        return refresh.future;
+      });
+      final sent = <String>[];
+      when(
+        () => mockSessionRepository.sendMessage(
+          sessionId: _sessionId,
+          promptId: any(named: "promptId"),
+          text: any(named: "text"),
+          attachments: const [],
+          agent: any(named: "agent"),
+          model: null,
+          variant: null,
+          fastMode: false,
+          command: null,
+          commandSource: any(named: "commandSource"),
+        ),
+      ).thenAnswer((invocation) async {
+        sent.add(invocation.namedArguments[#text] as String);
+        return sent.length == 1 ? ApiResponse.error(_staleOptionsError()) : ApiResponse.success(null);
+      });
+      final cubit = await createLoadedCubit(
+        agents: const [AgentInfo(name: "Default", description: "Default", model: null, mode: AgentMode.primary)],
+        promptDefaults: const SessionPromptDefaults(agent: "Default", model: null),
+      );
+      for (final text in ["hello", "later"]) {
+        unawaited(
+          cubit.sendMessage(text: text, command: null, inputMode: ComposerInputMode.typed, attachments: const []),
+        );
+      }
+      await _awaitCondition(() => refreshing);
+
+      cubit.cancelQueuedMessage(0);
+      refresh.complete(_freshClaudeOptions());
+      await _awaitCondition(() => sent.length == 2);
+
+      expect(sent, ["hello", "later"]);
+      expect(_failedOf(state: _loadedState(cubit)), isNull);
+    });
+
+    test("a session without its options sends no agent, not the screen's placeholder", () async {
+      when(
+        () => mockSessionRepository.sendMessage(
+          sessionId: _sessionId,
+          promptId: any(named: "promptId"),
+          text: "hello",
+          attachments: const [],
+          agent: any(named: "agent"),
+          model: null,
+          variant: null,
+          fastMode: false,
+          command: null,
+          commandSource: any(named: "commandSource"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(null));
+      final cubit = await createLoadedCubit();
+      await cubit.sendMessage(
+        text: "hello",
+        command: null,
+        inputMode: ComposerInputMode.typed,
+        attachments: const [],
+      );
+
+      verify(
+        () => mockSessionRepository.sendMessage(
+          sessionId: _sessionId,
+          promptId: any(named: "promptId"),
+          text: "hello",
+          attachments: const [],
+          agent: null,
+          model: null,
+          variant: null,
+          fastMode: false,
+          command: null,
+          commandSource: any(named: "commandSource"),
+        ),
+      ).called(1);
     });
 
     test("parks the prompt after one stale-options recovery attempt", () async {
