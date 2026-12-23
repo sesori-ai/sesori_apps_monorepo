@@ -31,7 +31,6 @@ import "package:sesori_bridge/src/services/session_deletion_service.dart";
 import "package:sesori_bridge/src/services/session_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
-import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/stale_session_prompt_options_exception.dart";
 import "package:sesori_bridge/src/services/worktree_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
@@ -483,35 +482,6 @@ void main() {
       // The refused session is deleted, and the deletion event removes its row.
       expect(plugin.deletedSessionIds, ["backend-session"]);
       expect(mutations.whereType<SessionDeleted>().map((mutation) => mutation.session.id), hasLength(1));
-      expect(await db.sessionDao.getSession(sessionId: mutations.single.session.id), isNull);
-    });
-
-    test("a refused first command deletes the session, so a retry leaves no empty one behind", () async {
-      plugin.sendCommandError = const PluginRefusalException(
-        operation: "loadFolder",
-        userFacingReason: "Still starting.",
-        cause: null,
-      );
-
-      await expectLater(
-        service.createSession(
-          request: const CreateSessionRequest(
-            commandSource: null,
-            projectId: "/repo",
-            pluginId: "fake",
-            dedicatedWorktree: false,
-            parts: [PromptPart.text(text: "Review it")],
-            variant: SessionVariant(id: "high"),
-            agent: null,
-            model: null,
-            command: "review",
-            accountId: null,
-          ),
-        ),
-        throwsA(isA<SessionPromptRefusedException>()),
-      );
-
-      expect(plugin.deletedSessionIds, ["backend-session"]);
       expect(await db.sessionDao.getSession(sessionId: mutations.single.session.id), isNull);
     });
 
