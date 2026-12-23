@@ -520,6 +520,7 @@ class AgentToolGroup({
       HarnessStartBlocker.failed => "it failed to start; the user can restart it $settings",
       HarnessStartBlocker.stopping => "it is stopping or restarting; try again shortly",
       HarnessStartBlocker.turnedOff => "it is turned off; the user can turn it on $settings",
+      HarnessStartBlocker.checking => "it is still being checked; try again shortly",
       HarnessStartBlocker.setupUnknown => "its setup could not be checked; the user can check it $settings",
     };
   }

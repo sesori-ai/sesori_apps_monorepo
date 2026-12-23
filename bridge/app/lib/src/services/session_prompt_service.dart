@@ -11,6 +11,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../models/plugin_unavailable_after_check_exception.dart";
 import "../repositories/accepted_prompts_repository.dart";
 import "../repositories/models/deliverable_prompt_part.dart";
 import "../repositories/models/prompt_acceptance.dart";
@@ -515,6 +516,12 @@ class SessionPromptService({
         variant: variant,
         send: sendToPlugin,
       );
+    } on PluginUnavailableAfterCheckException {
+      if (!keeps) rethrow;
+      _waitingPrompts.keepAfterWait(sessionId: sessionId, promptId: promptId);
+      // A first send is the bridge's now, which lists it with Retry.
+      if (isResend) rethrow;
+      return const PromptAcceptance(reachesAgent: null);
     } on Object {
       if (keeps) _waitingPrompts.refused(sessionId: sessionId, promptId: promptId);
       rethrow;

@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/waiting_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/kept_prompt_removal_listener.dart";
+import "package:sesori_bridge/src/models/plugin_unavailable_after_check_exception.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/models/waiting_prompt.dart";
@@ -272,6 +273,33 @@ void main() {
     await bridge.recover();
     expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
     expect(await rows(), {"p1": "notSent"});
+  });
+
+  group("when its harness can't be used after the wait for its first check", () {
+    const unavailable = PluginUnavailableAfterCheckException(operation: "sendPrompt", message: "unavailable");
+
+    test("a prompt stays with Retry, as its app may have left the chat", () async {
+      bridge.plugin.sendPromptError = unavailable;
+      await bridge.send(id: "p1", text: "first");
+      await pumpEventQueue();
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+      expect(await rows(), {"p1": "notSent"});
+
+      bridge.plugin.sendPromptError = null;
+      await bridge.retry(id: "p1");
+      expect(bridge.plugin.sent.last, "p1");
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.queued});
+    });
+
+    test("because the bridge stops, the next one sends it", () async {
+      bridge.plugin
+        ..usesHolds = true
+        ..sendPromptError = unavailable;
+      bridge.waiting.beginShutdown();
+      await bridge.send(id: "p1", text: "first");
+      await stopAndRestart();
+      expect(bridge.plugin.sent, ["p1"]);
+    });
   });
 
   test("an app's Stop returns the prompts to its composer, so none is kept", () async {

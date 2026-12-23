@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:rxdart/rxdart.dart";
+import "package:sesori_bridge/src/models/plugin_unavailable_after_check_exception.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime_server_exception.dart";
 import "package:sesori_bridge/src/runtime/plugin_generation_factory.dart";
@@ -633,6 +634,80 @@ void main() {
       () => runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
       throwsA(isA<StateError>()),
     );
+  });
+
+  group("an operation that needs a harness whose first setup check runs", () {
+    late Completer<PluginSetupStatus> gate;
+    late PluginRuntime runtime;
+
+    Future<String> use() => runtime.use(pluginId: "one", operation: _TestOperation.use, body: (_) async => "used");
+
+    setUp(() async {
+      gate = Completer();
+      runtime = _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: _FakeDescriptor(inspect: () => gate.future),
+      );
+      addTearDown(runtime.dispose);
+      await runtime.inspectSetup(pluginIds: const {}, markUnselectedNotInspected: true);
+      runtime.applyAccess(
+        entries: const [
+          PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: false),
+        ],
+      );
+    });
+
+    test("waits for it and then runs", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final used = use();
+      await pumpEventQueue();
+      gate.complete(const PluginSetupReady());
+
+      expect(await used, "used");
+      await check;
+    });
+
+    test("fails once the check does", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(use(), throwsA(isA<PluginUnavailableAfterCheckException>()));
+      gate.complete(const PluginSetupRuntimeMissing(actionHint: "Install it."));
+
+      await refused;
+      await check;
+    });
+
+    test("fails when the bridge stops meanwhile", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(
+        use(),
+        throwsA(
+          isA<PluginUnavailableAfterCheckException>().having((e) => e.message, "message", "bridge is shutting down"),
+        ),
+      );
+      runtime.beginShutdown();
+      gate.complete(const PluginSetupReady());
+
+      await refused;
+      await check;
+    });
+
+    test("fails when the harness is turned off meanwhile", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(use(), throwsA(isA<PluginUnavailableAfterCheckException>()));
+      await runtime.prepareDisable(pluginId: "one", intent: PluginStopIntent.safe);
+      gate.complete(const PluginSetupReady());
+
+      await refused;
+      await check;
+      runtime.rollbackDisable(pluginId: "one");
+    });
+
+    test("fails at once when no check runs", () async {
+      await expectLater(
+        use(),
+        throwsA(allOf(isA<PluginOperationException>(), isNot(isA<PluginUnavailableAfterCheckException>()))),
+      );
+    });
   });
 
   test("disable invalidates an in-flight setup inspection", () async {

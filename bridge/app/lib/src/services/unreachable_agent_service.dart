@@ -216,7 +216,7 @@ class UnreachableAgentService({
         // Its setup check failed, and it is ready again once that passes.
         HarnessStartBlocker.unusable => (reason: "failed to start", next: _WhatNext.goesOutByItself),
         HarnessStartBlocker.failed => (reason: "failed to start", next: _WhatNext.needsMessage),
-        HarnessStartBlocker.stopping || HarnessStartBlocker.setupUnknown || null =>
+        HarnessStartBlocker.stopping || HarnessStartBlocker.checking || HarnessStartBlocker.setupUnknown || null =>
           stretch.byOldProcess ? (reason: "has an old process still running", next: _WhatNext.goesOutByItself) : null,
       };
 }

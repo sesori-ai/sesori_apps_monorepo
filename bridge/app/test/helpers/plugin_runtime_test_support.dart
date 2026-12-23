@@ -20,12 +20,19 @@ PluginRuntime createAlwaysCurrentTestPluginRuntime() => _AlwaysCurrentTestPlugin
 PluginRuntime createRegisteredTestPluginRuntime({
   required Iterable<String> pluginIds,
   Map<String, Set<PluginMcpCapability>> mcpCapabilities = const {},
+
+  /// The setup check of each plugin here answers only once its gate completes.
+  Map<String, Completer<PluginSetupStatus>> setupGates = const {},
 }) {
   return PluginRuntime(
     registrations: [
       for (final pluginId in pluginIds)
         PluginRuntimeRegistration(
-          descriptor: _TestDescriptor(id: pluginId, mcpCapabilities: mcpCapabilities[pluginId] ?? const {}),
+          descriptor: _TestDescriptor(
+            id: pluginId,
+            mcpCapabilities: mcpCapabilities[pluginId] ?? const {},
+            setupGate: setupGates[pluginId],
+          ),
           config: const PluginConfig(values: {}),
           stateDirectory: ".",
           store: const _UnusedHostJsonStore(),
@@ -494,7 +501,16 @@ class const _UnusedGenerationFactory() implements PluginGenerationFactory {
 class const _TestDescriptor({
   @override required final String id,
   @override required final Set<PluginMcpCapability> mcpCapabilities,
+  required final Completer<PluginSetupStatus>? setupGate,
 }) extends BridgePluginDescriptor {
+  @override
+  Future<PluginSetupStatus> inspectSetup({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async => await setupGate?.future ?? const PluginSetupReady();
+
   @override
   String get displayName => id;
 

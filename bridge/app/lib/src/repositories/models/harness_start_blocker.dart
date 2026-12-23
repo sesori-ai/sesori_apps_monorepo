@@ -18,6 +18,9 @@ enum HarnessStartBlocker() {
   /// It is turned off, or being turned off.
   turnedOff,
 
+  /// Its first setup check is still running.
+  checking,
+
   /// Its setup could not be determined.
   setupUnknown,
 }

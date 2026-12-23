@@ -13,6 +13,23 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
     );
   }
 
+  /// Checks [pluginIds] for a bridge start. Answers once all are checked, but
+  /// at the latest after [onlineAfter] or once [aborted] completes: a harness
+  /// still being checked is then [PluginSetupNotInspected], and its result
+  /// arrives through [snapshots].
+  Future<Map<String, PluginSetupStatus>> inspectAtStart({
+    required Set<String> pluginIds,
+    required Duration onlineAfter,
+    required Future<void> aborted,
+  }) async {
+    await inspect(pluginIds: const {}, markUnselectedNotInspected: true);
+    final checks = Future.wait([
+      for (final pluginId in pluginIds) inspect(pluginIds: {pluginId}, markUnselectedNotInspected: false),
+    ]);
+    await Future.any([checks.timeout(onlineAfter, onTimeout: () => const []), aborted]);
+    return Map.unmodifiable({for (final plugin in snapshot) plugin.pluginId: plugin.setup});
+  }
+
   void applyAccess({
     required Set<String> eligiblePluginIds,
     required Set<String> startAllowedPluginIds,

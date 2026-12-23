@@ -207,14 +207,17 @@ class PluginLifecycleService({
   }
 
   /// The harnesses the new-session picker lists: those that can start a
-  /// session, those held back after a refused request, which carry their
+  /// session, those whose first setup check still runs, those held back after a refused request, which carry their
   /// [PluginMetadata.failureBlock] so the user can see why and check setup,
   /// and enabled ones that failed to start, which carry their
   /// [PluginMetadata.failureReason] when their plugin explained it.
   List<PluginMetadata> get selectableMetadataSnapshot {
     final selectableIds = {
       for (final snapshot in _lifecycleRepository.snapshot)
-        if (_isSelectable(snapshot) || _failureBlockOf(snapshot) != null || _isEnabledFailure(snapshot))
+        if (_isSelectable(snapshot) ||
+            _isBeingChecked(snapshot) ||
+            _failureBlockOf(snapshot) != null ||
+            _isEnabledFailure(snapshot))
           snapshot.pluginId,
     };
     final defaultId = _selectableDefaultPluginId();
@@ -250,7 +253,7 @@ class PluginLifecycleService({
         PluginSetupRuntimeOutdated() => HarnessStartBlocker.outdated,
         PluginSetupAuthenticationRequired() => HarnessStartBlocker.signInRequired,
         PluginSetupUnavailable() => HarnessStartBlocker.unusable,
-        PluginSetupNotInspected() ||
+        PluginSetupNotInspected() => HarnessStartBlocker.checking,
         PluginSetupReady() ||
         PluginSetupManagedInstallBlockedUnknown() ||
         PluginSetupUnknown() => HarnessStartBlocker.setupUnknown,
@@ -486,7 +489,7 @@ class PluginLifecycleService({
   ///
   /// Called once per bridge start, after single-live-bridge ownership is settled
   /// so no other bridge is using this machine's managed runtime directories.
-  /// Startup awaits only bounded PATH-presence checks, never a download. A
+  /// Waits for each plugin's first setup check, so a start must not await it. A
   /// managed refresh is admitted only when PATH is absent. A plugin with a
   /// command already in flight is skipped; that command owns the slot.
   Future<void> upgradeManagedRuntimes() async {
@@ -1500,7 +1503,8 @@ class PluginLifecycleService({
   String? _selectableDefaultPluginId() {
     final selectableIds = {
       for (final snapshot in _lifecycleRepository.snapshot)
-        if (_isSelectable(snapshot)) snapshot.pluginId,
+        // The default doesn't move to another harness while it is being checked.
+        if (_isSelectable(snapshot) || _isBeingChecked(snapshot)) snapshot.pluginId,
     };
     return _defaultPluginIdFrom(candidateIds: selectableIds);
   }
@@ -1527,6 +1531,10 @@ class PluginLifecycleService({
     PluginRuntimeFailed() => PluginLifecycleState.failed,
     PluginRuntimeDisabled() || PluginRuntimeBlocked() || null => unavailableState,
   };
+
+  /// Its first setup check since the start or since it was turned on runs.
+  bool _isBeingChecked(PluginRuntimeSnapshot snapshot) =>
+      snapshot.accessGate == PluginRuntimeAccessGate.enabled && snapshot.setup is PluginSetupNotInspected;
 
   bool _isEnabledFailure(PluginRuntimeSnapshot snapshot) =>
       snapshot.accessGate == PluginRuntimeAccessGate.enabled && snapshot.state is PluginRuntimeFailed;
@@ -1967,7 +1975,7 @@ class PluginLifecycleService({
   /// The setup's hint for a harness held back after a refused request, the
   /// plugin's own hint while it is degraded, otherwise the generic hint for
   /// [state].
-  static String? _metadataActionHint({
+  String? _metadataActionHint({
     required PluginRuntimeSnapshot? snapshot,
     required PluginLifecycleState state,
   }) {
@@ -1976,6 +1984,7 @@ class PluginLifecycleService({
     if (snapshot != null && _failureBlockOf(snapshot) != null) {
       if (snapshot.setup.actionHint case final actionHint?) return actionHint;
     }
+    if (snapshot != null && _isBeingChecked(snapshot)) return "Sesori is still checking this harness.";
     if (snapshot?.state case PluginRuntimeDegraded(:final actionHint?)) return actionHint;
     return _actionHint(state);
   }

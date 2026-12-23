@@ -4,9 +4,11 @@ import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../models/plugin_unavailable_after_check_exception.dart";
 import "../models/session_stop_source.dart";
 import "plugin_generation_factory.dart";
 import "plugin_generation_residency.dart";
+import "setup_check_processes.dart";
 
 export "plugin_generation_residency.dart";
 
@@ -256,6 +258,7 @@ class PluginRuntime({
       registration.descriptor.id: _PluginRuntimeSlot(registration: registration),
   };
   late final BehaviorSubject<List<PluginRuntimeSnapshot>> _snapshotsSubject;
+  late final SetupCheckProcesses _setupCheckProcesses = SetupCheckProcesses(processes: _setupProcesses);
   final ReplaySubject<SourcedPluginRuntimeEvent> _backendEventsSubject = ReplaySubject<SourcedPluginRuntimeEvent>(
     maxSize: 1024,
   );
@@ -325,7 +328,41 @@ class PluginRuntime({
   Set<PluginMcpCapability> mcpCapabilities({required String pluginId, required Enum operation}) =>
       _requireOperationSlot(pluginId: pluginId, operation: operation).registration.descriptor.mcpCapabilities;
 
+  /// Checks whether [pluginIds] can start. While a harness without an earlier
+  /// result is checked, an operation that needs it waits for the check.
   Future<Map<String, PluginSetupStatus>> inspectSetup({
+    required Set<String> pluginIds,
+    required bool markUnselectedNotInspected,
+  }) async {
+    final check = _inspectSetup(pluginIds: pluginIds, markUnselectedNotInspected: markUnselectedNotInspected);
+    final slots = [for (final pluginId in pluginIds) ?_slots[pluginId]];
+    for (final slot in slots) {
+      slot.setupCheck = check;
+    }
+    try {
+      return await check;
+    } finally {
+      for (final slot in slots) {
+        if (identical(slot.setupCheck, check)) slot.setupCheck = null;
+      }
+    }
+  }
+
+  /// Waits while [slot] is checked for the first time, and returns whether it
+  /// had to; a newer check can replace the one waited for.
+  Future<bool> _waitForFirstSetupCheck(_PluginRuntimeSlot slot) async {
+    var waited = false;
+    while (slot.setup is PluginSetupNotInspected) {
+      final check = slot.setupCheck;
+      if (check == null) break;
+      waited = true;
+      await check;
+      if (identical(slot.setupCheck, check)) break;
+    }
+    return waited;
+  }
+
+  Future<Map<String, PluginSetupStatus>> _inspectSetup({
     required Set<String> pluginIds,
     required bool markUnselectedNotInspected,
   }) async {
@@ -366,7 +403,7 @@ class PluginRuntime({
             inspection: inspection,
             setup: await descriptor.inspectSetup(
               config: slot.registration.config,
-              processes: _setupProcesses,
+              processes: _setupCheckProcesses,
               environment: _environment,
               stateDirectory: slot.registration.stateDirectory,
             ),
@@ -388,6 +425,12 @@ class PluginRuntime({
         // A check that still finds the login or access refused leaves the
         // harness held back by the failure; any other result replaces it.
         final stillRefused = setup is PluginSetupAuthenticationRequired || setup is PluginSetupUnavailable;
+        // Enabled before its first check finished, as at a bridge start.
+        if (slot.setup is PluginSetupNotInspected &&
+            setup is PluginSetupReady &&
+            slot.accessGate == PluginRuntimeAccessGate.enabled) {
+          slot.startAllowed = true;
+        }
         slot
           ..setup = setup
           ..setupSource = slot.setupSource == PluginSetupSource.authenticationFailure && stillRefused
@@ -440,9 +483,10 @@ class PluginRuntime({
   /// it must not mutate a runtime or use the network.
   Future<bool> needsManagedRuntimeUpgrade({required String pluginId}) async {
     final slot = _requireSlot(pluginId);
+    await _waitForFirstSetupCheck(slot);
     return await slot.registration.descriptor.needsManagedRuntimeUpgrade(
       config: slot.registration.config,
-      processes: _setupProcesses,
+      processes: _setupCheckProcesses,
       environment: _environment,
       stateDirectory: slot.registration.stateDirectory,
     );
@@ -1479,6 +1523,7 @@ class PluginRuntime({
   void beginShutdown() {
     if (_shuttingDown) return;
     _shuttingDown = true;
+    unawaited(_setupCheckProcesses.end());
     for (final mutation in _runtimeMutations) {
       mutation.abortController.abort();
     }
@@ -1857,30 +1902,24 @@ class PluginRuntime({
       throw PluginOperationException(operation: operation.name, statusCode: 503, message: "bridge is shutting down");
     }
     final slot = _requireOperationSlot(pluginId: pluginId, operation: operation);
+    final waited =
+        startIfNeeded && slot.accessGate == PluginRuntimeAccessGate.enabled && await _waitForFirstSetupCheck(slot);
+    PluginOperationException refusal({required String message}) => waited
+        ? PluginUnavailableAfterCheckException(operation: operation.name, message: message)
+        : PluginOperationException(operation: operation.name, statusCode: 503, message: message);
+    if (_shuttingDown) throw refusal(message: "bridge is shutting down");
     if (acquisitionResidency == PluginGenerationResidency.normal) _promoteGenerationResidency(slot);
     if (slot.accessGate != PluginRuntimeAccessGate.enabled || !slot.startAllowed) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is unavailable",
-      );
+      throw refusal(message: "plugin $pluginId is unavailable");
     }
     if (_blocksAcquisition(slot)) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is transitioning",
-      );
+      throw refusal(message: "plugin $pluginId is transitioning");
     }
     if (!_isRoutable(slot) && startIfNeeded) {
       await _ensureStarted(slot: slot, residency: acquisitionResidency);
     }
     if (_blocksAcquisition(slot)) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is transitioning",
-      );
+      throw refusal(message: "plugin $pluginId is transitioning");
     }
     final plugin = slot.plugin;
     final generation = slot.generation;
@@ -2538,6 +2577,7 @@ class _PluginRuntimeSlot({required final PluginRuntimeRegistration registration}
   PluginRuntimeAccessGate accessGate = PluginRuntimeAccessGate.disabled;
   bool startAllowed = false;
   int setupInspectionRevision = 0;
+  Future<void>? setupCheck;
   int? generation;
   PluginRuntimeState state = const PluginRuntimeDisabled();
   PluginWorkState workState = PluginWorkState.unknown;
