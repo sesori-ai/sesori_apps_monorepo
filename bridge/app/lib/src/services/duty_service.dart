@@ -835,7 +835,7 @@ class DutyService({
     return (owner: owner, duty: duty, item: item, change: change);
   }
 
-  /// How a paused owner's resume notice tells [change].
+  /// How the notice of a held [change] tells it.
   static String _heldChange({required SesoriDuty duty, required WorkItem item, required DutyItemChange change}) =>
       switch (change) {
         DutyItemChange.added => "duty “${duty.name}” added “${item.name}”",
@@ -852,17 +852,18 @@ class DutyService({
   /// Tells the fire's owner what its duty did to its item: into its running
   /// turn when the harness steers, otherwise once the turn ends.
   /// An owner that paused while the notice waited gets the change held for
-  /// its resume. An item the owner completed while the notice waited needs
-  /// no notice: the change came before the completion, as a duty's later
-  /// output goes to a new item.
+  /// its resume, and one whose harness refused the notice until the harness is
+  /// ready or another notice reaches it. An item completed or deleted while
+  /// the notice waited needs no notice: the change came before that, as a
+  /// duty's later output goes to a new item.
   Future<void> _tell({required _DutyFired fired}) async {
     final (:owner, :duty, :item, :change) = fired;
     final outcome = await _notices.deliver(
       sessionId: owner.sessionId,
       timing: SessionNoticeTiming.derived,
       build: () async {
-        if (await _workList.isCompleted(owner: owner, itemId: item.id)) {
-          Log.i("Duty ${duty.id} notice to ${owner.id} dropped: work item ${item.id} was completed before it went out");
+        if (!await _workList.isUnfinished(owner: owner, itemId: item.id)) {
+          Log.i("Duty ${duty.id} notice to ${owner.id} dropped: work item ${item.id} was done before it went out");
           return null;
         }
         final current = await _agents.agentById(agentId: owner.id);
@@ -885,6 +886,33 @@ class DutyService({
       onSent: null,
     );
     Log.i("Duty ${duty.id} notice to ${owner.id}: ${outcome.name}");
+    switch (outcome) {
+      case SessionNoticeOutcome.sent:
+        // The harness works, so what earlier refusals held goes out too.
+        await _workList.resumePending(agentId: owner.id);
+      case SessionNoticeOutcome.dropped:
+        await _holdRefused(fired: fired);
+      case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend:
+        break;
+    }
+  }
+
+  /// Holds the change of [fired], whose notice the owner's harness refused.
+  /// Never throws, as nothing awaits it.
+  Future<void> _holdRefused({required _DutyFired fired}) async {
+    final (:owner, :duty, :item, :change) = fired;
+    try {
+      final current = await _agents.agentById(agentId: owner.id);
+      if (current == null) return;
+      await _workList.holdDutyChange(
+        agent: current,
+        item: item,
+        text: _heldChange(duty: duty, item: item, change: change),
+      );
+    } on Object catch (error, stackTrace) {
+      // Only the error's type: a database error quotes its values.
+      Log.w("Duty ${duty.id} could not hold its refused notice: ${error.runtimeType}", null, stackTrace);
+    }
   }
 
   /// [skillIndex] lists the skills the owner loads, so it can read the ones

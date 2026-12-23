@@ -505,7 +505,12 @@ own, because there a session given one breaks the profile's own servers
   due in quiet hours stays due and fires on the first pass after they end; Sesori's once duties and recurring duties
   are not held. A disabled duty never fires. A duty due while its profile has no orchestrator to take the work stays due
   until one is back. While the owner is paused the item still lands but no notice is sent: the addition is stored,
-  and `resume_agent` names it in its `workChanged` notice. A schedule or time zone change counts the next fire from
+  and `resume_agent` names it in its `workChanged` notice. The same holds when the owner's harness refuses the notice,
+  as when it is signed out, not installed or fails to start: the addition is stored, survives a restart, and goes out
+  once in a `workChanged` notice when the harness becomes ready, or after the next message or duty notice that goes
+  through, since nothing signals that a failed start works again. Several refused fires make one notice, and a script
+  duty's repeated output to one item one line. An item a duty added that is completed or deleted meanwhile is no longer
+  told; when Sesori did it, the agent hears only that. A schedule or time zone change counts the next fire from
   the change; an owner change sends the next fire's item to the new owner.
 - Setup moves the 1.x scheduled tasks into duties: in one transaction, every task with runs left becomes a duty of the
   profile setup passed (or, when it is archived, the next one that isn't, picked inside the transaction) and marked `needsReassignment`, and the task is deleted, so a v1.16 app can no longer

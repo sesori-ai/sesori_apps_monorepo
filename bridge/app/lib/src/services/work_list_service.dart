@@ -133,7 +133,8 @@ class const WorkListRefusedException({required final WorkListRefusal reason}) im
 /// has not been told about and forgets them only after the send, so telling
 /// is at least once. A paused agent is told nothing until it is resumed, and
 /// then hears every change made while it was paused in one notice, with the
-/// items its duties added meanwhile.
+/// items its duties added meanwhile. What a duty added while its owner's
+/// harness refused notices waits and is told the same way.
 ///
 /// An item can be blocked until links resolve: work items, To-dos, question
 /// pages, watched PRs and times. The events that resolve them come through [resolveLinks]
@@ -347,10 +348,13 @@ class WorkListService({
       if (item.dutyId == dutyId && !item.isCompleted) item,
   ].lastOrNull;
 
-  /// Whether the item [itemId] of [owner]'s list is completed. A completed
-  /// item never opens again.
-  Future<bool> isCompleted({required SesoriAgent owner, required String itemId}) async =>
-      (await _work.item(sessionId: owner.sessionId, itemId: itemId))?.isCompleted ?? false;
+  /// Whether the item [itemId] is still on [owner]'s list and not completed.
+  /// A completed item never opens again.
+  Future<bool> isUnfinished({required SesoriAgent owner, required String itemId}) async =>
+      switch (await _work.item(sessionId: owner.sessionId, itemId: itemId)) {
+        final item? => !item.isCompleted,
+        null => false,
+      };
 
   /// Gives [item] of [owner]'s list [details] without telling anyone, as a
   /// duty that tells its owner itself does.
@@ -364,16 +368,39 @@ class WorkListService({
       );
 
   /// Stores [text], what a duty did to [item] on the list of [agent], which
-  /// is paused and so was not told; the notice that follows its resume says
-  /// so with Sesori's changes.
+  /// was not told because it is paused or its harness refused the notice; its
+  /// next notice of changes says so with Sesori's. Stores nothing when the
+  /// item was completed or deleted meanwhile, or the same already waits, as
+  /// when a script duty keeps adding output to one item.
   Future<void> holdDutyChange({required SesoriAgent agent, required WorkItem item, required String text}) {
-    return _work.addChange(
-      sessionId: agent.sessionId,
-      itemId: item.id,
-      itemName: item.name,
-      text: text,
-      waitEnded: false,
-      now: _now(),
+    return _work.transaction(
+      action: () async {
+        if (!await isUnfinished(owner: agent, itemId: item.id)) return;
+        final waiting = await _work.changesOf(sessionId: agent.sessionId);
+        if (waiting.any((change) => change.itemId == item.id && change.text == text)) return;
+        await _work.addChange(
+          sessionId: agent.sessionId,
+          itemId: item.id,
+          itemName: item.name,
+          text: text,
+          waitEnded: false,
+          now: _now(),
+        );
+      },
+    );
+  }
+
+  /// Forgets what still waits to be told about [item], which a duty added and
+  /// which is being completed or deleted: the duty's work needs no notice any
+  /// more. Runs in the caller's transaction.
+  Future<void> _forgetDutyChanges({required SesoriAgent owner, required WorkItem item}) async {
+    if (item.dutyId == null) return;
+    await _work.removeChanges(
+      sessionId: owner.sessionId,
+      changes: [
+        for (final change in await _work.changesOf(sessionId: owner.sessionId))
+          if (change.itemId == item.id) change,
+      ],
     );
   }
 
@@ -436,6 +463,7 @@ class WorkListService({
             ),
           ),
         );
+        await _forgetDutyChanges(owner: target.owner, item: item);
         // In the same transaction, so a wait never outlives what it waits on.
         waiters.addAll(
           await _resolveLinks(
@@ -464,6 +492,7 @@ class WorkListService({
       edit: () async {
         final item = await _item(owner: target.owner, itemId: itemId);
         await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
+        await _forgetDutyChanges(owner: target.owner, item: item);
         waiters.addAll(
           await _resolveLinks(
             target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
@@ -705,16 +734,16 @@ class WorkListService({
     return (owner: target.owner, item: item);
   }
 
-  /// Tells members the changes they have not heard about: the agent
-  /// [agentId] when given, such as one just resumed, otherwise every member
-  /// with changes waiting, as at startup. Completes once each delivery ends;
-  /// never throws.
+  /// Tells members the changes they have not heard about: the orchestrator or
+  /// agent [agentId] when given, such as one just resumed or one a notice just
+  /// reached again, otherwise every member with changes waiting, as at
+  /// startup. Completes once each delivery ends; never throws.
   Future<void> resumePending({required String? agentId}) async {
     try {
       final deliveries = <Future<void>>[];
       if (agentId != null) {
         final agent = await _agents.agentById(agentId: agentId);
-        if (agent == null || agent.role != SesoriAgentRole.agent) return;
+        if (agent == null || (await _work.changesOf(sessionId: agent.sessionId)).isEmpty) return;
         deliveries.add(_deliver(agent: agent));
       } else {
         for (final sessionId in await _work.sessionsWithChanges()) {
@@ -1047,7 +1076,9 @@ class WorkListService({
           ],
       ].join("\n"),
       guidance: switch (agent.role) {
-        SesoriAgentRole.orchestrator => "Waits on your work list ended or changed as above (items: $ids). $waits$read",
+        SesoriAgentRole.orchestrator =>
+          "Your duties, or waits that ended or changed, made the changes above to your work list (items: $ids). "
+              "$waits$read",
         SesoriAgentRole.agent =>
           "Sesori, your orchestrator, one of your duties, or a wait that ended made the changes above to your work "
               "list (items: $ids). $waits$read",
