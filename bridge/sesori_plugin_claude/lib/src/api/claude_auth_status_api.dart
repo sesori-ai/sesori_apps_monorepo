@@ -9,7 +9,7 @@ final class ClaudeAuthStatusApi({
   required final CommandExecutor _executor,
   required final String _binaryPath,
   required final Map<String, String> _environment,
-  final Duration _timeout = const Duration(seconds: 10),
+  final Duration _timeout = const Duration(seconds: 20),
 }) {
   /// The status Claude Code reports when given [oauthToken] as
   /// `CLAUDE_CODE_OAUTH_TOKEN`.

@@ -51,7 +51,7 @@ const Duration codexHealthProbeTimeout = Duration(seconds: 2);
 const Duration codexColdStartBudget = Duration(seconds: 15);
 
 /// Total budget for the pre-start `codex --version` availability probe.
-const Duration codexVersionProbeTimeout = Duration(seconds: 10);
+const Duration codexVersionProbeTimeout = Duration(seconds: 20);
 
 /// Crash-restart is disabled for codex: the WebSocket client does not
 /// auto-reconnect (a dropped socket fails its in-flight calls), so a restarted

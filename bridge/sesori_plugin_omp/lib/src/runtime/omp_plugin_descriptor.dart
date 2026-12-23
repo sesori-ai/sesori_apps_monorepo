@@ -78,7 +78,7 @@ final class const OmpPluginDescriptor({
     buildPlugin: _buildOmpPlugin,
     buildRuntimeAssetService: _defaultRuntimeAssetService,
     connectBudget: Duration(seconds: 15),
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
   );
 
   static const String binOption = "bin";

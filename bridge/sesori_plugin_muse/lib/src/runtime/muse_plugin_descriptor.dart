@@ -43,7 +43,7 @@ final class const MusePluginDescriptor({
   factory production() => const MusePluginDescriptor(
     buildPlugin: _buildMusePlugin,
     connectBudget: Duration(seconds: 15),
-    versionProbeTimeout: Duration(seconds: 10),
+    versionProbeTimeout: Duration(seconds: 20),
   );
 
   static const String binOption = "bin";

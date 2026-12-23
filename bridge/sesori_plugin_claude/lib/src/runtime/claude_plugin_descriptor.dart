@@ -68,7 +68,7 @@ ClaudeBridgePlugin _defaultBuildBridgePlugin({
 
 /// Descriptor and composition root for the local Claude Code CLI plugin.
 final class const ClaudePluginDescriptor({
-  final Duration _probeTimeout = const Duration(seconds: 10),
+  final Duration _probeTimeout = const Duration(seconds: 20),
   final Duration _statusDebounce = const Duration(seconds: 5),
   final ClaudeBridgePluginFactory? _buildBridgePlugin,
 }) extends BridgePluginDescriptor

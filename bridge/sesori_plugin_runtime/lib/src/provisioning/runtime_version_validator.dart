@@ -38,7 +38,7 @@ final class RuntimeProbeFailed({required final Object innerError, required final
 class RuntimeVersionValidator({
   required final CommandExecutor _commandExecutor,
   required final RuntimeManifest _manifest,
-  final Duration _probeTimeout = const Duration(seconds: 10),
+  final Duration _probeTimeout = const Duration(seconds: 20),
   required IoHostExecutableLocator executableLocator,
 }) implements RuntimeCandidateValidator {
   final IoHostExecutableLocator _executableLocator = executableLocator;

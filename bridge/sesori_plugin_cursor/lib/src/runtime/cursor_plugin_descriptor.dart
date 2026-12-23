@@ -75,7 +75,7 @@ CursorPlugin _defaultBuildPlugin({
 class const CursorPluginDescriptor({
   final CursorPluginFactory? _buildPlugin,
   final Duration _connectBudget = const Duration(seconds: 15),
-  final Duration _versionProbeTimeout = const Duration(seconds: 10),
+  final Duration _versionProbeTimeout = const Duration(seconds: 20),
 
   /// Test seam for existing-runtime resolution. Production builds a default in
   /// [ensureRuntime] from the host's process service.

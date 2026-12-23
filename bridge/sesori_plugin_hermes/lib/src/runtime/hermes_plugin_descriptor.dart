@@ -46,7 +46,7 @@ class const HermesPluginDescriptor({
   required final HermesProbedVersion _probed,
 }) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
-  static const Duration _versionProbeTimeout = Duration(seconds: 10);
+  static const Duration _versionProbeTimeout = Duration(seconds: 20);
 
   /// A busy gateway answers pings late: up to 9.1 s, measured on Hermes 1.0.8
   /// with 11 busy sessions on a loaded computer.

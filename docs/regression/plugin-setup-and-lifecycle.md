@@ -165,6 +165,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   managed version still at or above the harness's minimum, so raising the target leaves
   the previous install usable rather than reporting the runtime as missing. A managed
   version below the minimum is never selected.
+- Each setup or start check of a harness (its version, sign-in or model list command) may take 20 seconds, so a busy
+  computer does not make a working harness unavailable. A stuck harness delays the bridge's start by up to 20 seconds
+  per check; Hermes has two in a row. Windows' version check has 30 seconds and Antigravity's 90.
 - Hermes is a direct-CLI harness with no managed install. Setup distinguishes a missing or
   pre-ACP binary, a Hermes Agent release below `0.20.0`, and missing model/provider
   configuration; startup revalidates the effective PATH or explicit `--hermes-bin` executable

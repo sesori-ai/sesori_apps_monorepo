@@ -30,7 +30,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
   static const String minVersion = DeepSeekRuntimeManifest.minimumVersion;
   static const String targetVersion = DeepSeekRuntimeManifest.targetVersion;
   static const String binOption = "bin";
-  static const Duration _probeTimeout = Duration(seconds: 10);
+  static const Duration _probeTimeout = Duration(seconds: 20);
   static const Duration _connectBudget = Duration(seconds: 15);
   static const List<PluginOption> cliOptions = [
     PluginValueOption(
