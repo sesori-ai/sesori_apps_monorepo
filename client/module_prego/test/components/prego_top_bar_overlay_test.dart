@@ -21,7 +21,7 @@ void main() {
 
   double insetOf(WidgetTester tester) => double.parse(tester.widget<Text>(find.byKey(const Key("inset"))).data ?? "");
 
-  testWidgets("hides the content until the bar is measured, then insets it by the bar over a solid backdrop", (
+  testWidgets("hides the content until the bar is measured, then insets it by the bar over its fade", (
     tester,
   ) async {
     await tester.pumpWidget(harness(hostTop: 0, barHeight: 62));
@@ -30,9 +30,9 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key("inset")).hitTestable(), findsOneWidget);
     expect(insetOf(tester), 62);
-    final backdrop = find.byWidgetPredicate((w) => w is ColoredBox && w.color == const Color(0xFF123456));
+    // No taller than the bar, so nothing beneath it is covered.
     expect(
-      tester.getRect(backdrop),
+      tester.getRect(find.byType(PregoTopBarFade)),
       Rect.fromLTWH(0, 0, tester.view.physicalSize.width / tester.view.devicePixelRatio, 62),
     );
   });

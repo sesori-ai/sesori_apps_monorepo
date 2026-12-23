@@ -155,7 +155,7 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
       if (compact) ...[options, ?fastModeButton] else Row(children: [options, ?fastModeButton]),
       // On touch the status chips sit at the strip's end.
       if (!compact) const Spacer(),
-      for (final chip in widget.trailing) _pillHalo(reachesLayerBottom: false, child: chip),
+      for (final chip in widget.trailing) _pillHalo(child: chip),
     ];
     final transientTrailing = widget.transientTrailing;
     final row = _pillRow(
@@ -163,7 +163,7 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
       pills: pills,
       presence: ComposerChipPresence(
         gap: _pillGap,
-        chip: transientTrailing == null ? null : _pillHalo(reachesLayerBottom: false, child: transientTrailing),
+        chip: transientTrailing == null ? null : _pillHalo(child: transientTrailing),
       ),
     );
     // Under a pointer they sit on the composer's action row, in its line.
@@ -194,9 +194,7 @@ class const ReadOnlyAgentModelPills({
     final model = this.model;
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
-    // The bottom-most row: its halos run on to the bottom edge, so nothing
-    // shows below the pills.
-    Widget halo(Widget child) => _pillHalo(reachesLayerBottom: true, child: child);
+    Widget halo(Widget child) => _pillHalo(child: child);
     Widget pill({required IconData icon, required String label}) => _pickerButton(
       pointer: pointer,
       hugLabel: compact,
@@ -257,9 +255,8 @@ class const ReadOnlyAgentModelPills({
 }
 
 /// A pill's own halo. The row has none, so transcript words between the pills
-/// stay readable; the halos still merge across the narrow gaps.
-Widget _pillHalo({required bool reachesLayerBottom, required Widget child}) =>
-    PregoPageHalo(radius: PregoRadius.full, reachesLayerBottom: reachesLayerBottom, child: child);
+/// show, and each pill keeps a halo of its own shape.
+Widget _pillHalo({required Widget child}) => PregoPageHalo(radius: PregoRadius.full, child: child);
 
 const double _pillGap = 8;
 
@@ -549,7 +546,6 @@ class const _SquarePill({
           onTap: onTap,
           excludeSemantics: true,
           child: _pillHalo(
-            reachesLayerBottom: false,
             child: SizedBox.square(
               dimension: pointer ? 28 : 36,
               child: DecoratedBox(

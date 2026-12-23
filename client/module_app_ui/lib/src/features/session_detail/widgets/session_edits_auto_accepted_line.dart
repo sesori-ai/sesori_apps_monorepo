@@ -19,25 +19,43 @@ class const SessionEditsAutoAcceptedLine({
       liveRegion: true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: PregoSpacing.xs),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                "${loc.sessionEditsAutoAccepted} ·",
-                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textSecondary),
-                overflow: TextOverflow.ellipsis,
+        // A card hugging the line, so the transcript passing under it never
+        // meets its text and shows on either side.
+        child: Center(
+          heightFactor: 1,
+          child: PregoPageHalo(
+            radius: PregoRadius.full,
+            child: DecoratedBox(
+              decoration: pregoComposerSurfaceDecoration(
+                prego: prego,
+                style: PregoComposerSurfaceStyle.subtle,
+                borderRadius: BorderRadius.circular(PregoRadius.full),
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg, end: PregoSpacing.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        "${loc.sessionEditsAutoAccepted} ·",
+                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textSecondary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    // The link's own padding already separates it from the text.
+                    PregoButtonsSolid(
+                      key: const Key("session-edits-auto-accepted-turn-off"),
+                      label: loc.sessionEditsAutoAcceptedTurnOff,
+                      hierarchy: PregoButtonsSolidHierarchy.link,
+                      size: PregoButtonsSolidSize.xs,
+                      onPressed: onTurnOff,
+                    ),
+                  ],
+                ),
               ),
             ),
-            // The link's own padding already separates it from the text.
-            PregoButtonsSolid(
-              key: const Key("session-edits-auto-accepted-turn-off"),
-              label: loc.sessionEditsAutoAcceptedTurnOff,
-              hierarchy: PregoButtonsSolidHierarchy.link,
-              size: PregoButtonsSolidSize.xs,
-              onPressed: onTurnOff,
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -36,51 +36,54 @@ class const HarnessBlockedNotice({
       liveRegion: true,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: GlassContainer(
-          useOwnLayer: true,
-          clipBehavior: Clip.antiAlias,
-          padding: const EdgeInsets.all(16),
-          shape: const LiquidRoundedSuperellipse(borderRadius: 20),
-          settings: LiquidGlassSettings(glassColor: prego.colors.bgSecondary.withValues(alpha: 0.7)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: prego.textTheme.textMd.bold),
-              if (details != null && details.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                PregoInlineCodeText(
-                  text: details,
-                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-                ),
+        child: PregoPageHalo(
+          radius: 20,
+          child: GlassContainer(
+            useOwnLayer: true,
+            clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.all(16),
+            shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+            settings: LiquidGlassSettings(glassColor: prego.colors.bgSecondary.withValues(alpha: 0.7)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: prego.textTheme.textMd.bold),
+                if (details != null && details.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  PregoInlineCodeText(
+                    text: details,
+                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+                  ),
+                ],
+                if (onOpenHarnessSettings != null || onShowBridgeUpdate != null || recheck != null) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (onOpenHarnessSettings != null)
+                        PregoButtonsSolid(
+                          key: const Key("session_harness_settings"),
+                          label: loc.sessionDetailOpenHarnessSettings,
+                          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                          size: PregoButtonsSolidSize.sm,
+                          onPressed: onOpenHarnessSettings,
+                        ),
+                      if (onShowBridgeUpdate != null)
+                        PregoButtonsSolid(
+                          key: const Key("session_bridge_update"),
+                          label: loc.bridgeUpdateHowTo,
+                          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                          size: PregoButtonsSolidSize.sm,
+                          onPressed: onShowBridgeUpdate,
+                        ),
+                      if (recheck != null) _RecheckButton(recheck: recheck),
+                    ],
+                  ),
+                ],
               ],
-              if (onOpenHarnessSettings != null || onShowBridgeUpdate != null || recheck != null) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (onOpenHarnessSettings != null)
-                      PregoButtonsSolid(
-                        key: const Key("session_harness_settings"),
-                        label: loc.sessionDetailOpenHarnessSettings,
-                        hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                        size: PregoButtonsSolidSize.sm,
-                        onPressed: onOpenHarnessSettings,
-                      ),
-                    if (onShowBridgeUpdate != null)
-                      PregoButtonsSolid(
-                        key: const Key("session_bridge_update"),
-                        label: loc.bridgeUpdateHowTo,
-                        hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                        size: PregoButtonsSolidSize.sm,
-                        onPressed: onShowBridgeUpdate,
-                      ),
-                    if (recheck != null) _RecheckButton(recheck: recheck),
-                  ],
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

@@ -1706,15 +1706,13 @@ class _PromptInputState() extends State<PromptInput> {
             // One gap whatever the header shows, so a header easing in or out
             // never shifts the input under the pills in a frame.
             padding: EdgeInsetsDirectional.only(top: 8, bottom: MediaQuery.paddingOf(context).bottom + 8),
-            // The composer's halo runs on to the bottom edge, so nothing
-            // shows below it. It follows the animated size rather than one
+            // The composer's halo follows the animated size rather than one
             // layout's surface, so it stays put while layouts cross-fade.
             child: _lockable(
               child: _withLiveWords(
                 context: context,
                 body: PregoPageHalo(
                   radius: PregoRadius.x3l,
-                  reachesLayerBottom: true,
                   // Only a layout a send left stands above the closing box: it is cut
                   // along the top of the surface it is fading from.
                   child: ClipRRect(
@@ -1774,7 +1772,7 @@ class _PromptInputState() extends State<PromptInput> {
         waitsOnArrival: false,
         child: Padding(
           padding: const EdgeInsetsDirectional.only(top: 6, bottom: 2),
-          child: PregoPageHalo(radius: PregoRadius.full, reachesLayerBottom: false, child: trailing),
+          child: PregoPageHalo(radius: PregoRadius.full, child: trailing),
         ),
       ),
     );
@@ -1936,7 +1934,7 @@ class _PromptInputState() extends State<PromptInput> {
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: TextFieldTapRegion(
-        child: PregoPageHalo(radius: PregoRadius.full, reachesLayerBottom: false, child: chip),
+        child: PregoPageHalo(radius: PregoRadius.full, child: chip),
       ),
     ),
   );
@@ -1948,6 +1946,59 @@ class _PromptInputState() extends State<PromptInput> {
     if (_pointerShell) {
       return Padding(
         padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.sm),
+        child: PregoPageHalo(
+          radius: PregoRadius.x2l,
+          child: DecoratedBox(
+            decoration: pregoComposerSurfaceDecoration(
+              prego: prego,
+              style: PregoComposerSurfaceStyle.subtle,
+              borderRadius: BorderRadius.circular(PregoRadius.x2l),
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                PregoSpacing.lg,
+                PregoSpacing.md,
+                PregoSpacing.md,
+                PregoSpacing.md,
+              ),
+              child: Row(
+                spacing: PregoSpacing.md,
+                children: [
+                  Icon(TablerRegular.alert_circle, size: PregoIconSize.sm, color: prego.colors.fgWarningPrimary),
+                  Expanded(
+                    child: Text(
+                      loc.voiceSavedNotice,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                  PregoButtonsSolid(
+                    key: const Key("voice_saved_discard"),
+                    label: loc.voiceDiscard,
+                    hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                    size: PregoButtonsSolidSize.sm,
+                    onPressed: _discardSavedRecording,
+                  ),
+                  PregoButtonsSolid(
+                    key: const Key("voice_saved_retry"),
+                    label: loc.voiceRetry,
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.sm,
+                    onPressed: _retrySavedRecording,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 2),
+      child: PregoPageHalo(
+        radius: PregoRadius.x2l,
         child: DecoratedBox(
           decoration: pregoComposerSurfaceDecoration(
             prego: prego,
@@ -1962,68 +2013,32 @@ class _PromptInputState() extends State<PromptInput> {
               PregoSpacing.md,
             ),
             child: Row(
-              spacing: PregoSpacing.md,
+              spacing: PregoSpacing.sm,
               children: [
-                Icon(TablerRegular.alert_circle, size: PregoIconSize.sm, color: prego.colors.fgWarningPrimary),
                 Expanded(
                   child: Text(
-                    loc.voiceSavedNotice,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+                    loc.voiceRecordingSaved,
+                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                   ),
                 ),
                 PregoButtonsSolid(
                   key: const Key("voice_saved_discard"),
                   label: loc.voiceDiscard,
-                  hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                  hierarchy: PregoButtonsSolidHierarchy.secondary,
                   size: PregoButtonsSolidSize.sm,
                   onPressed: _discardSavedRecording,
                 ),
                 PregoButtonsSolid(
                   key: const Key("voice_saved_retry"),
                   label: loc.voiceRetry,
-                  hierarchy: PregoButtonsSolidHierarchy.secondary,
+                  leadingIcon: TablerRegular.refresh,
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                   size: PregoButtonsSolidSize.sm,
                   onPressed: _retrySavedRecording,
                 ),
               ],
             ),
           ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 2),
-      child: PregoPageHalo(
-        radius: PregoRadius.full,
-        reachesLayerBottom: false,
-        child: Row(
-          spacing: PregoSpacing.sm,
-          children: [
-            Expanded(
-              child: Text(
-                loc.voiceRecordingSaved,
-                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-              ),
-            ),
-            PregoButtonsSolid(
-              key: const Key("voice_saved_discard"),
-              label: loc.voiceDiscard,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.sm,
-              onPressed: _discardSavedRecording,
-            ),
-            PregoButtonsSolid(
-              key: const Key("voice_saved_retry"),
-              label: loc.voiceRetry,
-              leadingIcon: TablerRegular.refresh,
-              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-              size: PregoButtonsSolidSize.sm,
-              onPressed: _retrySavedRecording,
-            ),
-          ],
         ),
       ),
     );
@@ -2077,7 +2092,6 @@ class _PromptInputState() extends State<PromptInput> {
         // The halo hugs the label, not the full-width strip.
         child: PregoPageHalo(
           radius: PregoRadius.full,
-          reachesLayerBottom: false,
           child: ListenableBuilder(
             listenable: Listenable.merge([_cancelDragProgress, _editDragProgress]),
             builder: (context, _) {

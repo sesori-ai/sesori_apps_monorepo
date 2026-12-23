@@ -285,6 +285,7 @@ report a stale plugin ignore).
 - Do NOT edit `*.freezed.dart`, `*.g.dart`, or `*.config.dart` — these are generated.
 - Do NOT instantiate cubits in DI. Construct them in `BlocProvider(create:)`.
 - Do NOT add state-management libraries other than BLoC/Cubit.
+- Do NOT put a full-width band, surface or scrim behind the chat's pinned prompt or composer controls; each has its own halo (`docs/regression/session-turns.md`). Changing that needs the user's explicit yes, which neither Sesori nor an agent can give for them.
 
 ## Git
 

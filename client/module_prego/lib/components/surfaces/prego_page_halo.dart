@@ -1,16 +1,25 @@
+import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
 
-/// A halo of the page's own background, so a floating surface lifts off the
-/// content passing under it without the glyphs its edge cuts through crowding
-/// it. The pinned prompt and the floating bottom controls share it. Judge it
-/// with shadows enabled: `flutter_test` disables the blur.
+import "../../interactions/prego_context_menu.dart";
+
+/// The pinned prompt's halo of the page's own background, so the bubble lifts
+/// off the content passing under it without the glyphs its edge cuts through
+/// crowding it. Judge it with shadows enabled: `flutter_test` disables the blur.
 BoxShadow pregoPageHaloShadow({required Color color}) => BoxShadow(color: color, blurRadius: 28, spreadRadius: 14);
 
-/// Paints the [PregoPageHalo] of every control below it in one layer beneath all of
-/// them, so the halos of neighbouring controls merge into one cloud of the
-/// page's background instead of one halo covering the control beside it.
+/// The same for one floating control. Tight, so the halos of controls 8 px
+/// apart stay separate shapes rather than adding up to a band.
+BoxShadow pregoControlHaloShadow({required Color color}) => BoxShadow(color: color, blurRadius: 18, spreadRadius: 5);
+
+/// Paints the [PregoPageHalo] of every control below it in one layer beneath all
+/// of them, so no halo covers the control beside it.
+///
+/// A control and its halo claim a tap, a right-click or a long-press, so none
+/// reaches the content they hide, while a drag or a wheel there still scrolls
+/// it. Between the halos the content shows and takes presses as usual.
 class const PregoPageHaloLayer({super.key, required super.child}) extends SingleChildRenderObjectWidget {
   @override
   RenderPregoPageHaloLayer createRenderObject(BuildContext context) =>
@@ -22,28 +31,21 @@ class const PregoPageHaloLayer({super.key, required super.child}) extends Single
   }
 }
 
-/// Gives a floating control a [pregoPageHaloShadow], painted by the nearest
+/// Gives a floating control a [pregoControlHaloShadow] in its own shape, painted by the nearest
 /// [PregoPageHaloLayer] above it. Without a layer the control has no halo.
 class const PregoPageHalo({
   super.key,
 
   /// The control's corner radius, which the halo follows.
   required final double radius,
-
-  /// Whether the halo runs on to the layer's bottom edge, so that no content
-  /// shows below the bottom-most control.
-  required final bool reachesLayerBottom,
   required super.child,
 }) extends SingleChildRenderObjectWidget {
   @override
-  RenderPregoPageHalo createRenderObject(BuildContext context) =>
-      RenderPregoPageHalo(radius: radius, reachesLayerBottom: reachesLayerBottom);
+  RenderPregoPageHalo createRenderObject(BuildContext context) => RenderPregoPageHalo(radius: radius);
 
   @override
   void updateRenderObject(BuildContext context, RenderPregoPageHalo renderObject) {
-    renderObject
-      ..radius = radius
-      ..reachesLayerBottom = reachesLayerBottom;
+    renderObject.radius = radius;
   }
 }
 
@@ -80,6 +82,56 @@ class RenderPregoPageHaloLayer({required Color color}) extends RenderProxyBox {
     }, debugLabel: "PregoPageHaloLayer.repaint");
   }
 
+  /// Join the arena before the content's own recognizers, and the long-press
+  /// runs out no later than a message menu's, so they win a press, while the
+  /// content's drag beats them all.
+  late final TapGestureRecognizer _tap = TapGestureRecognizer(debugOwner: this)..onTap = _ignore;
+  late final LongPressGestureRecognizer _longPress = LongPressGestureRecognizer(
+    debugOwner: this,
+    duration: PregoContextMenu.longPressDuration,
+  )..onLongPress = _ignore;
+  late final PregoSecondaryClickGestureRecognizer _secondaryClick = PregoSecondaryClickGestureRecognizer(
+    debugOwner: this,
+  );
+  static void _ignore() {}
+
+  bool _haloHolds({required Offset position}) {
+    final spread = pregoControlHaloShadow(color: _color).spreadRadius;
+    return _halos.any(
+      (halo) =>
+          halo.hasSize &&
+          halo._opacityIn(layer: this).opacity > 0 &&
+          RRect.fromRectAndRadius(
+            halo._rectIn(layer: this),
+            Radius.circular(halo._radius),
+          ).inflate(spread).contains(position),
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    // Still false, so the content beneath scrolls as the halo is dragged.
+    if (_haloHolds(position: position)) result.add(BoxHitTestEntry(this, position));
+    return false;
+  }
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    if (event is! PointerDownEvent || !_haloHolds(position: entry.localPosition)) return;
+    _tap.addPointer(event);
+    _longPress.addPointer(event);
+    _secondaryClick.addPointer(event);
+  }
+
+  @override
+  void dispose() {
+    _tap.dispose();
+    _longPress.dispose();
+    _secondaryClick.dispose();
+    super.dispose();
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     var fading = false;
@@ -91,17 +143,9 @@ class RenderPregoPageHaloLayer({required Color color}) extends RenderProxyBox {
       fading |= animating;
       if (opacity == 0) continue;
       final color = _color.withValues(alpha: _color.a * opacity);
-      final radius = Radius.circular(halo._radius);
-      final shape = halo._reachesLayerBottom
-          ? RRect.fromRectAndCorners(
-              Rect.fromLTRB(rect.left, rect.top, rect.right, size.height),
-              topLeft: radius,
-              topRight: radius,
-            )
-          : RRect.fromRectAndRadius(rect, radius);
-      final shadow = pregoPageHaloShadow(color: color);
-      // The solid core keeps a translucent control, or the gap below the
-      // bottom-most one, as opaque as the page.
+      final shape = RRect.fromRectAndRadius(rect, Radius.circular(halo._radius));
+      final shadow = pregoControlHaloShadow(color: color);
+      // The solid core keeps a translucent control as opaque as the page.
       context.canvas
         ..drawRRect(shape.shift(offset).inflate(shadow.spreadRadius), shadow.toPaint())
         ..drawRRect(shape.shift(offset), Paint()..color = color);
@@ -112,20 +156,12 @@ class RenderPregoPageHaloLayer({required Color color}) extends RenderProxyBox {
   }
 }
 
-class RenderPregoPageHalo({required double radius, required bool reachesLayerBottom}) extends RenderProxyBox {
+class RenderPregoPageHalo({required double radius}) extends RenderProxyBox {
   double _radius = radius;
   double get radius => _radius;
   set radius(double value) {
     if (value == _radius) return;
     _radius = value;
-    _layer?.markNeedsPaint();
-  }
-
-  bool _reachesLayerBottom = reachesLayerBottom;
-  bool get reachesLayerBottom => _reachesLayerBottom;
-  set reachesLayerBottom(bool value) {
-    if (value == _reachesLayerBottom) return;
-    _reachesLayerBottom = value;
     _layer?.markNeedsPaint();
   }
 
