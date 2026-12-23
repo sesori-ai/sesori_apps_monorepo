@@ -1983,6 +1983,7 @@ class ChatHistoryRepository({
       final importedIndex = messages.indexWhere((message) => message.info is MessageUser, anchor + 1);
       if (importedIndex == -1 ||
           semanticPairs.containsKey(importedIndex) ||
+          pairs.any((pair) => pair.importedIndex == importedIndex) ||
           storedIds.contains(messages[importedIndex].info.id)) {
         continue;
       }

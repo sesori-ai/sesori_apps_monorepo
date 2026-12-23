@@ -655,7 +655,9 @@ reconnect or restart.
   the row before it when their content, attachments included, is identical.
   Pairs are one to one and in order: "continue" sent twice shows twice, and
   stays so when the harness recorded only one. A prompt whose reply was
-  captured never pairs by order. Failure signal: after a bridge stop and the
+  captured never pairs by order, and neither does one that follows a row an
+  earlier import wrote under an id the harness no longer uses (Oh My Pi replays
+  under fresh ids). Failure signal: after a bridge stop and the
   end of the turn, one sent prompt shows next to its replayed copy, or two
   equal ones become one.
 - After every bridge restart, Sesori and its agents pick their work up again by

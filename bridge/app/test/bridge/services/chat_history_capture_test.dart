@@ -2756,6 +2756,25 @@ void main() {
         );
       });
 
+      test("never takes one replayed row for two prompts", () async {
+        expect(
+          await idsAfterReplay(
+            live: [
+              reply(id: "shared-reply", text: "Hi"),
+              prompt(id: "live-1", text: "continue"),
+              prompt(id: "shared-prompt", text: "Start"),
+              prompt(id: "live-2", text: "continue"),
+            ],
+            replay: [
+              prompt(id: "shared-prompt", text: "Start"),
+              reply(id: "shared-reply", text: "Hi"),
+              prompt(id: "replay-1", text: "continue"),
+            ],
+          ),
+          unorderedEquals(["shared-prompt", "shared-reply", "replay-1", "live-2"]),
+        );
+      });
+
       test("stays visible when the replay holds another text or attachment there", () async {
         MessageWithParts withPicture({required String id, required String attachment}) {
           final message = prompt(id: id, text: "Look");
