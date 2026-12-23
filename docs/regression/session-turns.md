@@ -267,15 +267,24 @@ defaults and queued client sends coherent.
   plain-text answers, show no reason. The failed state and its reason live only
   in this surface's memory, so a reload drops both, as before. Retry resends the same
   prompt id, so the bridge's dedup never runs it twice. A stale-options
-  rejection still refreshes and retries once automatically, except when the
-  refresh left the prompt's command, agent, and fast mode unchanged and the
-  refreshed catalog still lacks the session's own model, which the refresh
-  keeps: that send fails at once with "Couldn’t send", the reason "This model
-  isn’t available on this harness. Pick another model, then retry.", Retry and
-  Remove, and no "Prompt options changed" notice. Its Retry sends with the
-  composer's current agent, model, and fast mode, so picking another model and
-  tapping Retry sends with that model under the same prompt id; a Retry with
-  the same model fails the same way again. A send cut off
+  rejection refreshes the options, then compares the refused prompt with them.
+  What it was sent with counts as the user's pick, also when it was only the
+  default on screen, and a gone pick is never replaced for them: nothing is
+  sent, no "Prompt options changed" notice shows, and the message stays with
+  its attachments under "Couldn’t send" and a reason that names the pick as the
+  app does: "The model “<name>” is no longer available. Check the model and
+  effort below, then retry.", "The effort “<name>” is no longer available. Check
+  the model and effort below, then retry.", "The agent “<name>” is no longer
+  available. Pick another one, then retry." or "The command “/<name>” is no
+  longer available. Remove this message and send it another way." Several gone
+  picks name one, in the order command, agent, model, effort. A gone command
+  offers only Remove. For the others Retry sends once, under the same prompt id,
+  with the composer's agent, model, effort, and fast mode at that moment; if
+  that is refused too, it fails the same way again. A message waiting behind it
+  keeps its own picks through an options refresh and is refused, and held, in
+  its own turn. When nothing the prompt names is gone, it is sent again once by
+  itself. A harness that is still starting refuses with its own reason, not
+  this one. A send cut off
   by a dropped connection is still re-sent after reconnect without a failure.
   A send shows no status line for its first two seconds, its row as tall as the
   delivered message's, so that a normal send never moves the chat when it lands.
@@ -1054,11 +1063,10 @@ defaults and queued client sends coherent.
   and effort go out unchanged. After about 15 seconds the send is refused with
   "OpenCode is still starting. Try again in a moment." instead; the app keeps
   the message with that reason and Retry. The client force-refreshes the
-  options, replaces only unsupported queued selections without changing FIFO
-  order or prompt ids, warns the user, and retries once. If a refreshed catalog
-  no longer includes a rejected command, that command remains in its FIFO
-  position with a visible unavailable state and Remove action; it is not retried
-  and later prompts do not overtake it. This decision uses the applied catalog
+  options and holds a prompt whose agent, model, effort or command is gone, as
+  described above; a prompt that names nothing gone is retried once. Later
+  prompts do not overtake a held one, and the refresh changes no waiting
+  prompt's picks, order or prompt id. This decision uses the applied catalog
   even when a background options update overtakes the forced refresh. Pi only
   classifies a missing command as stale after complete catalog discovery; an
   incomplete catalog returns a transient failure and keeps the submission queued.
@@ -1094,11 +1102,11 @@ defaults and queued client sends coherent.
   transcript. They use the same neutral bubble and Markdown rendering as settled
   user text, with local image thumbnails and remote attachment counts. A compact
   status rail and subtle queued outline carry the transient state, both absent for
-  a sending or waiting message's first two seconds, while a failed send or an
-  unavailable command shows at once; reduced motion keeps their fades and drops the
+  a sending or waiting message's first two seconds, while a failed send
+  shows at once; reduced motion keeps their fades and drops the
   row's movement. Cancelling a pending prompt does not clear the draft
-  or dismiss its keyboard. An unavailable command retains its arguments, warning,
-  and removal action.
+  or dismiss its keyboard. A held command for one the harness dropped retains its
+  arguments, reason, and removal action.
 - Read-only, archived, and harness-blocked views retain inline pending bubbles
   even without a composer. Remote cancellation is disabled there; local queued
   submissions remain removable while blocked, but not on read-only routes.

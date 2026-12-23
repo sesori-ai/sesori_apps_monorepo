@@ -88,7 +88,7 @@ class PromptSendQueue() {
 
   /// Moves the first pending submission into the active slot.
   QueuedSessionSubmission? beginSend() {
-    if (_active != null || _failed != null || _items.isEmpty || _items.first is UnavailableQueuedCommandSubmission) {
+    if (_active != null || _failed != null || _items.isEmpty) {
       return null;
     }
     return _active = _items.removeFirst();
@@ -200,35 +200,6 @@ class PromptSendQueue() {
     _items
       ..clear()
       ..addAll(replacements);
-  }
-
-  /// Marks one pending command as unavailable while retaining its authored
-  /// text and FIFO position for explicit user removal.
-  void markCommandUnavailable({required String promptId}) {
-    replacePending(
-      update: (submission) => switch (submission) {
-        QueuedCommandSubmission(
-          promptId: final submissionPromptId,
-          :final text,
-          :final command,
-          :final commandSource,
-          :final agent,
-          :final agentModel,
-          :final fastMode,
-        )
-            when submissionPromptId == promptId =>
-          QueuedSessionSubmission.unavailableCommand(
-            promptId: submissionPromptId,
-            text: text,
-            command: command,
-            commandSource: commandSource,
-            agent: agent,
-            agentModel: agentModel,
-            fastMode: fastMode,
-          ),
-        QueuedTextSubmission() || QueuedCommandSubmission() || UnavailableQueuedCommandSubmission() => submission,
-      },
-    );
   }
 
   /// Remove a submission by index (user cancellation).

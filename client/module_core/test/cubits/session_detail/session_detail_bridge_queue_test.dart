@@ -93,29 +93,6 @@ SessionOptionsRepositoryResult _freshClaudeOptions() => SessionOptionsRepository
   ),
 );
 
-ProviderListResponse _providerDataWithVariants(List<String> variants) => ProviderListResponse(
-  items: [
-    ProviderInfo(
-      id: "anthropic",
-      name: "Anthropic",
-      defaultModelID: "claude-opus",
-      models: {
-        "claude-opus": ProviderModel(
-          fastMode: null,
-          id: "claude-opus",
-          providerID: "anthropic",
-          name: "Opus",
-          variants: variants,
-          defaultVariant: null,
-          family: null,
-          releaseDate: null,
-        ),
-      },
-    ),
-  ],
-  connectedOnly: false,
-);
-
 const ProviderModel _opusModel = ProviderModel(
   fastMode: null,
   id: "opus",
@@ -171,19 +148,6 @@ SessionDetailLoaded _loadedState(SessionDetailCubit cubit) {
   if (state is! SessionDetailLoaded) fail("expected a loaded session, got $state");
   return state;
 }
-
-SessionOptionsRepositoryResult _claudeOptionsWithVariants(List<String> variants) => SessionOptionsRepositoryAvailable(
-  isStale: false,
-  catalog: SessionOptionsCatalog(
-    agents: const [
-      AgentInfo(name: "Agent", description: "Agent", model: null, mode: AgentMode.primary),
-    ],
-    providers: _providerDataWithVariants(variants).items,
-    providersConnectedOnly: false,
-    commands: const [],
-    lastUsedPromptDefaults: null,
-  ),
-);
 
 void main() {
   const connectedStatus = ConnectionStatus.connected(
@@ -754,7 +718,7 @@ void main() {
           isA<LocalSendFailed>().having(
             (failed) => failed.failure,
             "failure",
-            const PromptSendFailure.modelUnavailable(),
+            PromptSendFailure.pickUnavailable(pick: PromptPick.model, name: sessionModel.modelID),
           ),
         );
         expect(_loadedState(cubit).queuedMessages, isEmpty);
@@ -794,7 +758,7 @@ void main() {
           ).thenAnswer((_) async => _claudeCatalogDeclaringOpus());
         });
 
-        test("a withdrawn command is marked unavailable", () async {
+        test("a withdrawn command is named", () async {
           when(
             () => mockSessionRepository.sendMessage(
               sessionId: _sessionId,
@@ -825,15 +789,17 @@ void main() {
             inputMode: ComposerInputMode.typed,
             attachments: const [],
           );
-          await _awaitCondition(() => notices.isNotEmpty);
+          await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
           await Future<void>.delayed(Duration.zero);
 
-          expect(notices, [const SessionDetailCommandUnavailable()]);
-          expect(_failedOf(state: _loadedState(cubit)), isNull);
-          expect(_loadedState(cubit).queuedMessages.single, isA<UnavailableQueuedCommandSubmission>());
+          expect(notices, isEmpty);
+          expect(
+            _failureOf(state: _loadedState(cubit)),
+            const PromptSendFailure.pickUnavailable(pick: PromptPick.command, name: "review"),
+          );
         });
 
-        test("a withdrawn agent is replaced and the send retried with the session's model", () async {
+        test("a withdrawn agent is named, and Retry keeps the session's model", () async {
           final sent = <({String? agent, String? model})>[];
           when(
             () => mockSessionRepository.sendMessage(
@@ -871,6 +837,15 @@ void main() {
             inputMode: ComposerInputMode.typed,
             attachments: const [],
           );
+          await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+          await Future<void>.delayed(Duration.zero);
+          expect(sent, hasLength(1));
+          expect(
+            _failureOf(state: _loadedState(cubit)),
+            const PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: "Retired"),
+          );
+
+          cubit.retryFailedSend();
           await _awaitCondition(() => sent.length == 2);
           await Future<void>.delayed(Duration.zero);
 
@@ -878,7 +853,7 @@ void main() {
             (agent: "Retired", model: sessionModel.modelID),
             (agent: "Agent", model: sessionModel.modelID),
           ]);
-          expect(notices, [const SessionDetailPromptOptionsUpdated()]);
+          expect(notices, isEmpty);
           expect(_failedOf(state: _loadedState(cubit)), isNull);
         });
       });
@@ -969,104 +944,119 @@ void main() {
       expect((cubit.state as SessionDetailLoaded).availableAgents.map((agent) => agent.name), ["Default"]);
     });
 
-    test("refreshes stale options and retries the queued submission with a supported agent", () async {
-      final staleError = ApiError.nonSuccessCode(
-        errorCode: 409,
-        rawErrorString: jsonEncode(
-          const SendPromptErrorResponse(
-            code: SendPromptErrorCode.staleSessionOptions,
-            message: "unsupported Claude agent",
-            refusalReason: null,
-          ).toJson(),
-        ),
-      );
-      when(
-        () => mockSessionRepository.loadSessionOptions(
-          projectId: "project-1",
-          pluginId: "claude",
-          mode: SessionOptionsRequestMode.forceRefresh,
-        ),
-      ).thenAnswer((_) async => _freshClaudeOptions());
-      var sendCount = 0;
-      final promptIds = <String>[];
-      when(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
-          text: "hello",
-          attachments: const [],
-          agent: any(named: "agent"),
-          model: null,
-          variant: null,
-          fastMode: false,
-          command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).thenAnswer((invocation) async {
-        sendCount++;
-        promptIds.add(invocation.namedArguments[#promptId] as String);
-        return sendCount == 1 ? ApiResponse.error(staleError) : ApiResponse.success(null);
-      });
-      final cubit = await createLoadedCubit(
-        agents: const [
-          AgentInfo(name: "Default", description: "Default", model: null, mode: AgentMode.primary),
-        ],
-        promptDefaults: const SessionPromptDefaults(agent: "Default", model: null),
-      );
-      final notices = <SessionDetailNotice>[];
-      final noticeSubscription = cubit.noticeStream.listen(notices.add);
-      addTearDown(noticeSubscription.cancel);
+    test(
+      "a gone agent holds the message with its attachments, and Retry sends it once with the agent shown then",
+      () async {
+        final staleError = ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const SendPromptErrorResponse(
+              code: SendPromptErrorCode.staleSessionOptions,
+              message: "unsupported Claude agent",
+              refusalReason: null,
+            ).toJson(),
+          ),
+        );
+        when(
+          () => mockSessionRepository.loadSessionOptions(
+            projectId: "project-1",
+            pluginId: "claude",
+            mode: SessionOptionsRequestMode.forceRefresh,
+          ),
+        ).thenAnswer((_) async => _freshClaudeOptions());
+        final attachment = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+        var sendCount = 0;
+        final promptIds = <String>[];
+        when(
+          () => mockSessionRepository.sendMessage(
+            sessionId: _sessionId,
+            promptId: any(named: "promptId"),
+            text: "hello",
+            attachments: [attachment],
+            agent: any(named: "agent"),
+            model: null,
+            variant: null,
+            fastMode: false,
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).thenAnswer((invocation) async {
+          sendCount++;
+          promptIds.add(invocation.namedArguments[#promptId] as String);
+          return sendCount == 1 ? ApiResponse.error(staleError) : ApiResponse.success(null);
+        });
+        final cubit = await createLoadedCubit(
+          supportsPromptAttachments: true,
+          agents: const [
+            AgentInfo(name: "Default", description: "Default", model: null, mode: AgentMode.primary),
+          ],
+          promptDefaults: const SessionPromptDefaults(agent: "Default", model: null),
+        );
+        final notices = <SessionDetailNotice>[];
+        final noticeSubscription = cubit.noticeStream.listen(notices.add);
+        addTearDown(noticeSubscription.cancel);
 
-      await cubit.sendMessage(
-        text: "hello",
-        command: null,
-        inputMode: ComposerInputMode.typed,
-        attachments: const [],
-      );
-      for (var attempt = 0; attempt < 20 && sendCount < 2; attempt++) {
+        await cubit.sendMessage(
+          text: "hello",
+          command: null,
+          inputMode: ComposerInputMode.typed,
+          attachments: [attachment],
+        );
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
         await Future<void>.delayed(Duration.zero);
-      }
-      await Future<void>.delayed(Duration.zero);
 
-      expect(sendCount, 2);
-      expect(promptIds.toSet(), hasLength(1));
-      verify(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
-          text: "hello",
-          attachments: const [],
-          agent: "Default",
-          model: null,
-          variant: null,
-          fastMode: false,
-          command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).called(1);
-      verify(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
-          text: "hello",
-          attachments: const [],
-          agent: "Agent",
-          model: null,
-          variant: null,
-          fastMode: false,
-          command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).called(1);
-      final state = cubit.state as SessionDetailLoaded;
-      expect(state.selectedAgent, "Agent");
-      expect(state.queuedMessages, isEmpty);
-      expect(_sendingOf(state: state), isNull);
-      expect(state.awaitingBridgeSubmissions.map((item) => item.submission.promptId), [promptIds.first]);
-      expect(notices, [const SessionDetailPromptOptionsUpdated()]);
-    });
+        expect(sendCount, 1);
+        expect(
+          _failureOf(state: _loadedState(cubit)),
+          const PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: "Default"),
+        );
+        expect(_failedOf(state: _loadedState(cubit))?.attachments, [attachment]);
+        expect(_loadedState(cubit).selectedAgent, "Agent");
 
-    test("marks a removed command unavailable and waits for explicit removal", () async {
+        cubit.retryFailedSend();
+        await _awaitCondition(() => sendCount == 2);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(sendCount, 2);
+        expect(promptIds.toSet(), hasLength(1));
+        verify(
+          () => mockSessionRepository.sendMessage(
+            sessionId: _sessionId,
+            promptId: any(named: "promptId"),
+            text: "hello",
+            attachments: [attachment],
+            agent: "Default",
+            model: null,
+            variant: null,
+            fastMode: false,
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).called(1);
+        verify(
+          () => mockSessionRepository.sendMessage(
+            sessionId: _sessionId,
+            promptId: any(named: "promptId"),
+            text: "hello",
+            attachments: [attachment],
+            agent: "Agent",
+            model: null,
+            variant: null,
+            fastMode: false,
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).called(1);
+        final state = cubit.state as SessionDetailLoaded;
+        expect(state.selectedAgent, "Agent");
+        expect(state.queuedMessages, isEmpty);
+        expect(_sendingOf(state: state), isNull);
+        expect(state.awaitingBridgeSubmissions.map((item) => item.submission.promptId), [promptIds.first]);
+        expect(notices, isEmpty);
+      },
+    );
+
+    test("holds a message for a gone command and waits for explicit removal", () async {
       final staleError = ApiError.nonSuccessCode(
         errorCode: 409,
         rawErrorString: jsonEncode(
@@ -1118,11 +1108,14 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       var state = cubit.state as SessionDetailLoaded;
       expect(state.availableCommands, isEmpty);
-      expect(state.queuedMessages.single, isA<UnavailableQueuedCommandSubmission>());
-      expect(state.queuedMessages.single.displayText, "/review src");
+      expect(
+        _failureOf(state: state),
+        const PromptSendFailure.pickUnavailable(pick: PromptPick.command, name: "review"),
+      );
+      expect(_failedOf(state: state)?.displayText, "/review src");
       expect(_sendingOf(state: state), isNull);
       expect(sentCommands, ["review"]);
-      expect(notices, [const SessionDetailCommandUnavailable()]);
+      expect(notices, isEmpty);
 
       await cubit.sendMessage(
         text: "continue",
@@ -1132,7 +1125,7 @@ void main() {
       );
       expect(sentCommands, ["review"], reason: "later prompts must not overtake the rejected command");
 
-      cubit.cancelQueuedMessage(0);
+      cubit.removeFailedSend();
       await awaitState(
         cubit: cubit,
         predicate: (candidate) =>
@@ -1148,7 +1141,7 @@ void main() {
       expect(state.awaitingBridgeSubmissions.single.submission.displayText, "continue");
     });
 
-    test("marks a removed command unavailable when a cache update overtakes recovery", () async {
+    test("holds a message for a gone command when a cache update overtakes recovery", () async {
       final staleError = ApiError.nonSuccessCode(
         errorCode: 409,
         rawErrorString: jsonEncode(
@@ -1216,11 +1209,14 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       var state = cubit.state as SessionDetailLoaded;
       expect(state.availableCommands, isEmpty);
-      expect(state.queuedMessages.single, isA<UnavailableQueuedCommandSubmission>());
-      expect(state.queuedMessages.single.displayText, "/review src");
+      expect(
+        _failureOf(state: state),
+        const PromptSendFailure.pickUnavailable(pick: PromptPick.command, name: "review"),
+      );
+      expect(_failedOf(state: state)?.displayText, "/review src");
       expect(_sendingOf(state: state), isNull);
       expect(sentCommands, ["review"]);
-      expect(notices, [const SessionDetailCommandUnavailable()]);
+      expect(notices, isEmpty);
 
       await cubit.sendMessage(
         text: "continue",
@@ -1230,7 +1226,7 @@ void main() {
       );
       expect(sentCommands, ["review"], reason: "later prompts must not overtake the rejected command");
 
-      cubit.cancelQueuedMessage(0);
+      cubit.removeFailedSend();
       await awaitState(
         cubit: cubit,
         predicate: (candidate) =>
@@ -1246,7 +1242,7 @@ void main() {
       expect(state.awaitingBridgeSubmissions.single.submission.displayText, "continue");
     });
 
-    test("an options update landing mid-recovery still retries the queued submission", () async {
+    test("an options update landing mid-recovery still names what is gone", () async {
       // The forced refresh's own commit announces itself, so the cache-only
       // reload it triggers can apply before the refresh's response returns.
       // Recovery must still count as succeeded — the catalog on screen is the
@@ -1321,9 +1317,16 @@ void main() {
       );
       await _awaitCondition(() => (cubit.state as SessionDetailLoaded).selectedAgent == "Agent");
       forcedGate.complete(_freshClaudeOptions());
+      await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+      expect(sendCount, 1);
+      expect(
+        _failureOf(state: _loadedState(cubit)),
+        const PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: "Default"),
+      );
+
+      cubit.retryFailedSend();
       await _awaitCondition(() => sendCount == 2);
 
-      expect(sendCount, 2);
       verify(
         () => mockSessionRepository.sendMessage(
           sessionId: _sessionId,
@@ -1338,9 +1341,7 @@ void main() {
           commandSource: any(named: "commandSource"),
         ),
       ).called(1);
-      // The user was told their rejected selection was corrected, even though
-      // the reload that delivered it was not the one recovery started.
-      expect(notices, [const SessionDetailPromptOptionsUpdated()]);
+      expect(notices, isEmpty);
     });
 
     test("parks the prompt after one stale-options recovery attempt", () async {
@@ -1381,9 +1382,9 @@ void main() {
       });
       final cubit = await createLoadedCubit(
         agents: const [
-          AgentInfo(name: "Default", description: "Default", model: null, mode: AgentMode.primary),
+          AgentInfo(name: "Agent", description: "Agent", model: null, mode: AgentMode.primary),
         ],
-        promptDefaults: const SessionPromptDefaults(agent: "Default", model: null),
+        promptDefaults: const SessionPromptDefaults(agent: "Agent", model: null),
       );
       final notices = <SessionDetailNotice>[];
       final noticeSubscription = cubit.noticeStream.listen(notices.add);
@@ -1418,6 +1419,169 @@ void main() {
       );
       // Only the final give-up counts as a failed send for the rating prompt.
       expect(feedbackPromptService.failedSessions, [_sessionId]);
+    });
+
+    group("a pick gone from the catalog", () {
+      const opus = AgentModel(providerID: "anthropic", modelID: "opus", variant: "high");
+      final staleError = ApiError.nonSuccessCode(
+        errorCode: 409,
+        rawErrorString: jsonEncode(
+          const SendPromptErrorResponse(
+            code: SendPromptErrorCode.staleSessionOptions,
+            message: null,
+            refusalReason: null,
+          ).toJson(),
+        ),
+      );
+      late List<({String text, String? model, String? variant})> sent;
+      late Set<String> refusedTexts;
+
+      SessionOptionsRepositoryResult catalogWith(Map<String, ProviderModel> models) =>
+          SessionOptionsRepositoryAvailable(
+            isStale: false,
+            catalog: SessionOptionsCatalog(
+              agents: _claudeCatalogDeclaringOpusAgents,
+              providers: [
+                ProviderInfo(id: "anthropic", name: "Anthropic", defaultModelID: models.keys.first, models: models),
+              ],
+              providersConnectedOnly: false,
+              commands: const [],
+              lastUsedPromptDefaults: null,
+            ),
+          );
+
+      void stubCatalog(SessionOptionsRepositoryResult result) => when(
+        () => mockSessionRepository.loadSessionOptions(
+          projectId: "project-1",
+          pluginId: "claude",
+          mode: any(named: "mode"),
+        ),
+      ).thenAnswer((_) async => result);
+
+      setUp(() {
+        sent = [];
+        refusedTexts = {"hello"};
+        when(
+          () => mockSessionRepository.sendMessage(
+            sessionId: _sessionId,
+            promptId: any(named: "promptId"),
+            text: any(named: "text"),
+            attachments: const [],
+            agent: any(named: "agent"),
+            model: any(named: "model"),
+            variant: any(named: "variant"),
+            fastMode: any(named: "fastMode"),
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).thenAnswer((invocation) async {
+          final text = invocation.namedArguments[#text] as String;
+          sent.add((
+            text: text,
+            model: (invocation.namedArguments[#model] as PromptModel?)?.modelID,
+            variant: (invocation.namedArguments[#variant] as SessionVariant?)?.id,
+          ));
+          return refusedTexts.remove(text) ? ApiResponse.error(staleError) : ApiResponse.success(null);
+        });
+      });
+
+      Future<SessionDetailCubit> openOnOpus() => createLoadedCubit(
+        agents: _claudeCatalogDeclaringOpusAgents,
+        providerData: _claudeProvidersWithOpus,
+        promptDefaults: const SessionPromptDefaults(agent: null, model: opus),
+      );
+
+      Future<void> send(SessionDetailCubit cubit, {required String text}) => cubit.sendMessage(
+        text: text,
+        command: null,
+        inputMode: ComposerInputMode.typed,
+        attachments: const [],
+      );
+
+      test("an effort is named, and Retry sends once with the effort picked after", () async {
+        stubCatalog(
+          catalogWith({
+            "opus": _opusModel.copyWith(variants: const ["low", "max"], defaultVariant: "low"),
+          }),
+        );
+        final cubit = await openOnOpus();
+
+        await send(cubit, text: "hello");
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+        expect(sent, [(text: "hello", model: "opus", variant: "high")]);
+        expect(
+          _failureOf(state: _loadedState(cubit)),
+          const PromptSendFailure.pickUnavailable(pick: PromptPick.effort, name: "high"),
+        );
+        // The composer lands on a real effort instead of unsetting it.
+        expect(_loadedState(cubit).selectedAgentModel?.variant, "low");
+
+        cubit.selectModel(
+          providerID: "anthropic",
+          modelID: "opus",
+          variant: const SessionVariant(id: "max"),
+        );
+        cubit.retryFailedSend();
+        await _awaitCondition(() => sent.length == 2);
+        await Future<void>.delayed(Duration.zero);
+        expect(sent.last, (text: "hello", model: "opus", variant: "max"));
+        expect(sent, hasLength(2));
+        expect(_failedOf(state: _loadedState(cubit)), isNull);
+      });
+
+      test("a model keeps the name the app showed, also after an earlier update dropped it", () async {
+        stubCatalog(catalogWith({"sonnet": _sonnetModel}));
+        final cubit = await openOnOpus();
+        globalEvents.add(
+          SseEvent(
+            data: const SesoriSessionOptionsUpdated(pluginId: "claude", projectId: "project-1"),
+          ),
+        );
+        await _awaitCondition(
+          () => _loadedState(cubit).availableProviders.single.models.keys.single == "sonnet",
+        );
+
+        await send(cubit, text: "hello");
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+        expect(
+          _failureOf(state: _loadedState(cubit)),
+          const PromptSendFailure.pickUnavailable(pick: PromptPick.model, name: "Opus"),
+        );
+      });
+
+      test("a message waiting behind the held one keeps its own pick", () async {
+        stubCatalog(catalogWith({"sonnet": _sonnetModel}));
+        refusedTexts = {"hello", "later"};
+        final cubit = await openOnOpus();
+
+        await send(cubit, text: "hello");
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+        await send(cubit, text: "later");
+        cubit.selectModel(
+          providerID: "anthropic",
+          modelID: "sonnet",
+          variant: const SessionVariant(id: "high"),
+        );
+        globalEvents.add(
+          SseEvent(
+            data: const SesoriSessionOptionsUpdated(pluginId: "claude", projectId: "project-1"),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(sent, hasLength(1), reason: "a later message must not overtake the held one");
+
+        cubit.retryFailedSend();
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit))?.text == "later");
+        expect(sent, [
+          (text: "hello", model: "opus", variant: "high"),
+          (text: "hello", model: "sonnet", variant: "high"),
+          (text: "later", model: "opus", variant: "high"),
+        ]);
+        expect(
+          _failureOf(state: _loadedState(cubit)),
+          const PromptSendFailure.pickUnavailable(pick: PromptPick.model, name: "Opus"),
+        );
+      });
     });
 
     test("does not restart stale-options recovery after forced refresh fails", () async {
@@ -1558,73 +1722,6 @@ void main() {
       final state = cubit.state as SessionDetailLoaded;
       expect(state.queuedMessages.single.text, "hello");
       expect(state.awaitingBridgeSubmissions, isEmpty);
-    });
-
-    test("retries a withdrawn variant at a supported one rather than unsetting it", () async {
-      final staleError = ApiError.nonSuccessCode(
-        errorCode: 409,
-        rawErrorString: jsonEncode(
-          const SendPromptErrorResponse(
-            code: SendPromptErrorCode.staleSessionOptions,
-            message: "unsupported Claude effort",
-            refusalReason: null,
-          ).toJson(),
-        ),
-      );
-      when(
-        () => mockSessionRepository.loadSessionOptions(
-          projectId: "project-1",
-          pluginId: "claude",
-          mode: SessionOptionsRequestMode.forceRefresh,
-        ),
-      ).thenAnswer((_) async => _claudeOptionsWithVariants(const ["low"]));
-      var sendCount = 0;
-      final sentVariants = <SessionVariant?>[];
-      when(
-        () => mockSessionRepository.sendMessage(
-          sessionId: _sessionId,
-          promptId: any(named: "promptId"),
-          text: "hello",
-          attachments: const [],
-          agent: any(named: "agent"),
-          model: any(named: "model"),
-          variant: any(named: "variant"),
-          fastMode: any(named: "fastMode"),
-          command: null,
-          commandSource: any(named: "commandSource"),
-        ),
-      ).thenAnswer((invocation) async {
-        sendCount++;
-        sentVariants.add(invocation.namedArguments[#variant] as SessionVariant?);
-        return sendCount == 1 ? ApiResponse.error(staleError) : ApiResponse.success(null);
-      });
-      final cubit = await createLoadedCubit(
-        agents: const [
-          AgentInfo(name: "Agent", description: "Agent", model: null, mode: AgentMode.primary),
-        ],
-        providerData: _providerDataWithVariants(const ["low", "high"]),
-        promptDefaults: const SessionPromptDefaults(
-          agent: "Agent",
-          model: AgentModel(providerID: "anthropic", modelID: "claude-opus", variant: "high"),
-        ),
-      );
-      expect((cubit.state as SessionDetailLoaded).selectedAgentModel?.variant, "high");
-
-      await cubit.sendMessage(
-        text: "hello",
-        command: null,
-        inputMode: ComposerInputMode.typed,
-        attachments: const [],
-      );
-      for (var attempt = 0; attempt < 20 && sendCount < 2; attempt++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-
-      expect(sendCount, 2);
-      // The composer renders the first available variant when none is
-      // selected, so recovery must land on a real one instead of unsetting it.
-      expect(sentVariants, const [SessionVariant(id: "high"), SessionVariant(id: "low")]);
-      expect((cubit.state as SessionDetailLoaded).selectedAgentModel?.variant, "low");
     });
 
     test("replaces the queue from the SSE event and drops the accepted local copy", () async {
@@ -5159,6 +5256,11 @@ QueuedSessionSubmission _requireSendingOf({required SessionDetailLoaded state}) 
 
 QueuedSessionSubmission? _failedOf({required SessionDetailLoaded state}) => switch (state.localSend) {
   LocalSendFailed(:final submission) => submission,
+  LocalSendIdle() || LocalSendSending() => null,
+};
+
+PromptSendFailure? _failureOf({required SessionDetailLoaded state}) => switch (state.localSend) {
+  LocalSendFailed(:final failure) => failure,
   LocalSendIdle() || LocalSendSending() => null,
 };
 

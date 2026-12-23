@@ -31,19 +31,6 @@ sealed class const QueuedSessionSubmission() {
     required bool fastMode,
   }) = QueuedCommandSubmission;
 
-  /// A command rejected before acceptance because a refreshed catalog no
-  /// longer offers it. It stays visible and removable without being retried or
-  /// allowing later submissions to overtake it.
-  const factory unavailableCommand({
-    required String promptId,
-    required String text,
-    required String command,
-    required CommandSource? commandSource,
-    required String? agent,
-    required AgentModel? agentModel,
-    required bool fastMode,
-  }) = UnavailableQueuedCommandSubmission;
-
   /// Stable identity for this prompt across retries: the bridge queues,
   /// dedupes, and stamps the eventual transcript message under it.
   String get promptId;
@@ -111,16 +98,6 @@ sealed class const QueuedSessionSubmission() {
         agentModel: agentModel,
         fastMode: fastMode,
       ),
-    UnavailableQueuedCommandSubmission(:final promptId, :final text, :final command, :final commandSource) =>
-      QueuedSessionSubmission.unavailableCommand(
-        promptId: promptId,
-        text: text,
-        command: command,
-        commandSource: commandSource,
-        agent: agent,
-        agentModel: agentModel,
-        fastMode: fastMode,
-      ),
   };
 }
 
@@ -155,22 +132,6 @@ final class const QueuedCommandSubmission({
   /// The bridge's command paths carry only the text part, so a queued command
   /// can never hold images. Keeping that off the variant means a command
   /// submission cannot silently strip attachments on its way to the bridge.
-  @override
-  List<ComposerAttachment> get attachments => const [];
-}
-
-final class const UnavailableQueuedCommandSubmission({
-  @override required final String promptId,
-  @override required final String text,
-  @override required final String command,
-  @override required final CommandSource? commandSource,
-  @override required final String? agent,
-  @override required final AgentModel? agentModel,
-  @override required final bool fastMode,
-}) extends QueuedSessionSubmission {
-  @override
-  ComposerInputMode get inputMode => ComposerInputMode.typed;
-
   @override
   List<ComposerAttachment> get attachments => const [];
 }

@@ -249,8 +249,7 @@ class SessionLaunchService({
               event: ProductAnalyticsEvent.sessionMessageSent(
                 submission: switch (submission) {
                   QueuedTextSubmission(:final inputMode) => _analyticsTextSubmission(inputMode: inputMode),
-                  QueuedCommandSubmission() ||
-                  UnavailableQueuedCommandSubmission() => const AnalyticsSubmission.command(),
+                  QueuedCommandSubmission() => const AnalyticsSubmission.command(),
                 },
                 harness: AnalyticsHarness.fromPluginId(pluginId: pluginId),
               ),

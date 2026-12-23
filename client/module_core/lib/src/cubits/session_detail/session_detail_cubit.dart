@@ -171,6 +171,10 @@ class SessionDetailCubit(
   final PromptSendQueue _promptQueue = PromptSendQueue();
   final Set<String> _cancellingBridgePromptIds = {};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
+
+  /// What the catalogs this screen showed called their models, so a message
+  /// refused for one that is gone still names it as the user saw it.
+  final Map<({String providerID, String modelID}), String> _shownModelNames = {};
   Session? _sessionMetadata;
   SessionInteractionState _interaction = const SessionInteractionState.checking();
 
@@ -3381,14 +3385,14 @@ class SessionDetailCubit(
       : _promptQueue.failSend();
 
   /// Sends the failed head again under its original prompt id. A head refused
-  /// for its model goes with the composer's current selection, which is how
+  /// for a gone pick goes with the composer's current selection, which is how
   /// the user answers that refusal; any other goes unchanged.
   void retryFailedSend() {
     if (_promptQueue.failed == null) return;
     final composer = state;
     _promptQueue.retryFailedSend(
       resend: (failed) => switch ((failed.failure, composer)) {
-        (ModelUnavailablePromptSend(), final SessionDetailLoaded loaded) => failed.submission.withSelection(
+        (PickUnavailablePromptSend(), final SessionDetailLoaded loaded) => failed.submission.withSelection(
           agent: loaded.selectedAgent,
           agentModel: loaded.selectedAgentModel,
           fastMode: loaded.runsFastMode,
@@ -3410,8 +3414,9 @@ class SessionDetailCubit(
   }
 
   /// Rediscovers the catalog after the bridge rejected a send for naming an
-  /// option it no longer has. The user is waiting on this one, so it reports
-  /// both outcomes through the notice stream.
+  /// option it no longer has, and holds the send when that is one of its picks.
+  /// Returns whether to send it again, as nothing it picks is gone. The user is
+  /// waiting on this one, so it reports the outcome.
   Future<bool> _refreshStalePromptOptions({required QueuedSessionSubmission rejectedSubmission}) async {
     final reload = await _reloadOptions(mode: SessionOptionsRequestMode.forceRefresh, notify: false);
     if (isClosed) return false;
@@ -3430,26 +3435,15 @@ class SessionDetailCubit(
     if (latest is! SessionDetailLoaded) return false;
     // A cache update may have overtaken the forced refresh. Reconcile against
     // the catalog actually applied to the screen in either case.
-    final rejectedCommand = rejectedSubmission.command;
-    final commandUnavailable =
-        rejectedCommand != null && !latest.availableCommands.any((command) => command.name == rejectedCommand);
-    if (commandUnavailable) {
-      _promptQueue.markCommandUnavailable(promptId: rejectedSubmission.promptId);
-    } else if (_isRefusedForRetainedModel(rejected: rejectedSubmission, state: latest)) {
-      // The resend would be identical and refused again. It fails like any
-      // other send instead, until the user picks another model or removes it;
-      // a later Retry starts its recovery afresh.
-      _promptQueue.holdPendingHead(
-        promptId: rejectedSubmission.promptId,
-        failure: const PromptSendFailure.modelUnavailable(),
-      );
+    if (_unavailablePick(rejected: rejectedSubmission, state: latest) case final unavailable?) {
+      // What the user picked is never replaced for them: the message waits for
+      // their Retry or Remove. A later Retry starts its recovery afresh.
+      _promptQueue.holdPendingHead(promptId: rejectedSubmission.promptId, failure: unavailable);
       _staleOptionsRecoveryAttemptedPromptIds.remove(rejectedSubmission.promptId);
       unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
       return false;
     }
-    _noticeStream.add(
-      commandUnavailable ? const SessionDetailCommandUnavailable() : const SessionDetailPromptOptionsUpdated(),
-    );
+    _noticeStream.add(const SessionDetailPromptOptionsUpdated());
     return true;
   }
 
@@ -3496,6 +3490,7 @@ class SessionDetailCubit(
       if (result case SessionOptionsRepositoryAvailable(:final catalog)) {
         final agents = _selection.selectableAgents(agents: catalog.agents);
         final providers = catalog.providers;
+        _rememberModelNames(providers: providers);
         final commands = catalog.commands;
         // A refresh answers with the catalog the backend has now, so a selection
         // it no longer offers is corrected rather than retained — that
@@ -3540,36 +3535,19 @@ class SessionDetailCubit(
         final selectedAgent = reconciled.agentName ?? _fallbackAgentName;
         final selectedModel = reconciled.model;
 
+        // Waiting messages keep the picks they were sent with. One the harness
+        // no longer offers is refused at its send, which asks the user. Only
+        // fast mode follows what the model offers now.
         _promptQueue.replacePending(
-          update: (submission) {
-            final agentModel = submission.agentModel == null
-                ? null
-                : _selection
-                      .reconcile(
-                        agents: agents,
-                        providers: providers,
-                        agentNameCandidates: [submission.agent],
-                        modelCandidates: [submission.agentModel],
-                        retainedModel:
-                            _keepsUnofferedSessionModel(
-                              state: latest,
-                              model: submission.agentModel,
-                              providers: providers,
-                            )
-                            ? submission.agentModel
-                            : null,
-                      )
-                      .model;
-            return submission.withSelection(
-              agent: _validatedQueuedAgent(candidate: submission.agent, agents: agents),
-              agentModel: agentModel,
-              fastMode: _selection.resolvedFastMode(
-                providers: providers,
-                model: agentModel,
-                requested: submission.fastMode,
-              ),
-            );
-          },
+          update: (submission) => submission.withSelection(
+            agent: submission.agent,
+            agentModel: submission.agentModel,
+            fastMode: _selection.resolvedFastMode(
+              providers: providers,
+              model: submission.agentModel,
+              requested: submission.fastMode,
+            ),
+          ),
         );
 
         emit(
@@ -3622,32 +3600,44 @@ class SessionDetailCubit(
     }
   }
 
-  /// Whether the model is what a stale-options refusal of [rejected] can only
-  /// mean: the refresh left its whole selection as it was, so nothing else it
-  /// names went stale, and its model is the session's own one the catalog
-  /// does not offer, which the refresh keeps rather than replaces.
-  bool _isRefusedForRetainedModel({
+  void _rememberModelNames({required List<ProviderInfo> providers}) {
+    for (final provider in providers) {
+      for (final MapEntry(key: modelID, value: model) in provider.models.entries) {
+        _shownModelNames[(providerID: provider.id, modelID: modelID)] = model.name;
+      }
+    }
+  }
+
+  /// The pick a stale-options refusal of [rejected] is about: the first one it
+  /// names that the refreshed catalog does not offer, or null when it offers
+  /// them all. The model comes after the agent, since a harness may still run
+  /// the session's own model without listing it.
+  PromptSendFailure? _unavailablePick({
     required QueuedSessionSubmission rejected,
     required SessionDetailLoaded state,
   }) {
-    final requeued = _promptQueue.items.firstOrNull;
-    return requeued != null &&
-        requeued.promptId == rejected.promptId &&
-        requeued.agent == rejected.agent &&
-        requeued.agentModel == rejected.agentModel &&
-        requeued.fastMode == rejected.fastMode &&
-        _keepsUnofferedSessionModel(state: state, model: requeued.agentModel, providers: state.availableProviders);
-  }
-
-  /// A queued submission's agent, revalidated against the current catalog.
-  /// Null means "whatever the session is set to" and stays null; a withdrawn
-  /// agent falls back like any other.
-  String? _validatedQueuedAgent({
-    required String? candidate,
-    required List<AgentInfo> agents,
-  }) {
-    if (candidate == null) return null;
-    return _selection.validatedAgentName(agents: agents, candidates: [candidate]);
+    if (rejected.command case final command? when !state.availableCommands.any((offered) => offered.name == command)) {
+      return PromptSendFailure.pickUnavailable(pick: PromptPick.command, name: command);
+    }
+    // Without any agents on offer, the name is this screen's own placeholder.
+    final agents = state.availableAgents;
+    if (rejected.agent case final agent? when agents.isNotEmpty && !agents.any((offered) => offered.name == agent)) {
+      return PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: agent);
+    }
+    final model = rejected.agentModel;
+    if (model == null) return null;
+    final providers = state.availableProviders;
+    if (!_selection.isModelAvailable(providers: providers, model: model)) {
+      return PromptSendFailure.pickUnavailable(
+        pick: PromptPick.model,
+        name: _shownModelNames[(providerID: model.providerID, modelID: model.modelID)] ?? model.modelID,
+      );
+    }
+    final effort = model.variant;
+    if (effort == null || effort == "none") return null;
+    return _selection.availableVariants(providers: providers, model: model).any((variant) => variant.id == effort)
+        ? null
+        : PromptSendFailure.pickUnavailable(pick: PromptPick.effort, name: effort);
   }
 
   ComposerDraft get composerDraft => _composerDraft;
@@ -4078,7 +4068,7 @@ class SessionDetailCubit(
       QueuedTextSubmission(:final inputMode) => AnalyticsSubmission.text(
         inputMode: _analyticsInputMode(inputMode),
       ),
-      QueuedCommandSubmission() || UnavailableQueuedCommandSubmission() => const AnalyticsSubmission.command(),
+      QueuedCommandSubmission() => const AnalyticsSubmission.command(),
     };
     _reportProductEvent(
       event: ProductAnalyticsEvent.sessionMessageSent(
@@ -4737,6 +4727,8 @@ class SessionDetailCubit(
   }
 
   _SnapshotDerivation _deriveSnapshot(SessionDetailSnapshot snapshot) {
+    final providers = snapshot.providerData?.items ?? <ProviderInfo>[];
+    _rememberModelNames(providers: providers);
     final children = [...snapshot.childSessions];
     _sortChildrenByUpdatedDesc(children);
     final childIds = children.map((child) => child.id).toSet();
@@ -4746,7 +4738,7 @@ class SessionDetailCubit(
         (snapshot.statuses ?? const {}).entries.where((entry) => childIds.contains(entry.key)),
       ),
       agents: _selection.selectableAgents(agents: snapshot.agents),
-      providers: snapshot.providerData?.items ?? <ProviderInfo>[],
+      providers: providers,
     );
   }
 

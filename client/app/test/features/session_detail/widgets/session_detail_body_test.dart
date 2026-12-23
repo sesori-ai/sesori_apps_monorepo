@@ -3710,24 +3710,6 @@ void main() {
     expect(find.text("Cancellation was not confirmed. The message may already have been sent."), findsOneWidget);
   });
 
-  testWidgets("explains when a queued command is no longer available", (tester) async {
-    final notices = StreamController<SessionDetailNotice>.broadcast();
-    addTearDown(notices.close);
-    when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
-
-    await tester.pumpWidget(_buildApp(cubit: cubit));
-    await tester.pumpAndSettle();
-
-    notices.add(const SessionDetailCommandUnavailable());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(
-      find.text("That command is no longer available. Remove it from the queue to continue."),
-      findsOneWidget,
-    );
-  });
-
   testWidgets("closes an open question when it leaves pending state", (tester) async {
     final questions = StreamController<SesoriQuestionAsked>.broadcast();
     final states = StreamController<SessionDetailState>.broadcast();
@@ -6535,31 +6517,6 @@ void main() {
     expect(_waitingBubble, findsNothing);
     expect(find.text("Follow-up prompt"), findsOneWidget);
     expect(find.byType(UserMessageCard), findsOneWidget);
-  });
-
-  testWidgets("unavailable queued commands keep arguments and expose a warning and removal", (tester) async {
-    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
-      queuedMessages: const [
-        QueuedSessionSubmission.unavailableCommand(
-          promptId: "unavailable",
-          text: "src",
-          command: "review",
-          agent: null,
-          agentModel: null,
-          fastMode: false,
-          commandSource: null,
-        ),
-      ],
-    );
-    when(() => cubit.state).thenReturn(state);
-    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
-    await tester.pumpWidget(_buildApp(cubit: cubit));
-    await tester.pumpAndSettle();
-    expect(find.text("/review src"), findsOneWidget);
-    expect(find.text("Command unavailable"), findsOneWidget);
-    expect(find.text("Remove"), findsOneWidget);
-    await tester.tap(find.text("Remove"));
-    verify(() => cubit.cancelQueuedMessage(0)).called(1);
   });
 
   testWidgets("a queued attachment-only submission shows its thumbnail and image count", (tester) async {
