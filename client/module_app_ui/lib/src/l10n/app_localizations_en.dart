@@ -5933,6 +5933,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunNothingFoundUnnamed => 'Your computer is connected. To work there, I need an AI tool on it.';
 
   @override
+  String sesoriFirstRunCheckingTools(String computer) {
+    return 'Checking which AI tools $computer has…';
+  }
+
+  @override
+  String get sesoriFirstRunCheckingToolsNote => 'This can take a moment.';
+
+  @override
   String get sesoriFirstRunNothingOffer => 'Pick one to set up. You can add others later.';
 
   @override

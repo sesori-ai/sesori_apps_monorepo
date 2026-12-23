@@ -25,6 +25,9 @@ enum SesoriFirstRunAction() {
   /// The tool is not installed.
   install,
 
+  /// The bridge still checks the tool: there is nothing to do until it knows.
+  wait,
+
   /// Anything else keeps the tool from starting; its settings say what.
   setUp,
 }
@@ -58,6 +61,7 @@ final class const SesoriFirstRunTool({
         SesoriFirstRunAction.signIn,
       SesoriEligibleHarness(unavailableReason: SesoriHarnessUnavailableReason.notInstalled) =>
         SesoriFirstRunAction.install,
+      SesoriEligibleHarness(unavailableReason: SesoriHarnessUnavailableReason.checking) => SesoriFirstRunAction.wait,
       _ => SesoriFirstRunAction.setUp,
     },
     unavailableReason: harness.available ? null : harness.unavailableReason,
@@ -102,6 +106,10 @@ sealed class const SesoriFirstRunChoice({required final List<SesoriFirstRunTool>
         .firstOrNull;
     return SesoriFirstRunNothingReady(
       signedOut: signedOut,
+      checking: {
+        for (final tool in unavailable)
+          if (tool.action == SesoriFirstRunAction.wait) tool.tier,
+      },
       others: [
         for (final tool in unavailable)
           // The cards already offer these: the found tool or the best pick, and OpenCode.
@@ -122,9 +130,11 @@ sealed class const SesoriFirstRunChoice({required final List<SesoriFirstRunTool>
 }
 
 /// No tool is ready. [signedOut] is the best tool that is installed but signed
-/// out, if any: it takes the best pick's place.
+/// out, if any: it takes the best pick's place. [checking] holds the tiers with
+/// a tool the bridge still checks, which may turn out to be ready.
 final class const SesoriFirstRunNothingReady({
   required final SesoriFirstRunTool? signedOut,
+  required final Set<SesoriFirstRunTier> checking,
   required super.others,
 }) extends SesoriFirstRunChoice;
 

@@ -23,7 +23,8 @@ enum SesoriOtherToolsPresentation() {
 ///
 /// - Nothing ready: the best pick ("Claude Code or Codex") beside OpenCode and
 ///   "Other options". A tool that is installed but signed out takes the best
-///   pick's place, with Sign in.
+///   pick's place, with Sign in. One the bridge still checks says so, without
+///   a button, until the check ends.
 /// - One tool ready: that tool with "Use ‹tool›", the rest behind a quiet
 ///   "Other options" line.
 /// - Several ready: a pick list with the best one selected, then "Use ‹tool›".
@@ -77,6 +78,10 @@ class const SesoriFirstRunView({
     };
     final (found, offer) = switch ((settingUp, choice)) {
       (final harness?, _) => (loc.sesoriFirstRunGettingReady(harness, computer), loc.sesoriFirstRunGettingReadyNote),
+      (null, SesoriFirstRunNothingReady(signedOut: null, :final checking)) when checking.isNotEmpty => (
+        loc.sesoriFirstRunCheckingTools(computer),
+        loc.sesoriFirstRunCheckingToolsNote,
+      ),
       (null, SesoriFirstRunNothingReady(signedOut: null)) => (
         switch (computerName) {
           final name? => loc.sesoriFirstRunNothingFound(name),
@@ -105,9 +110,10 @@ class const SesoriFirstRunView({
     );
     final Widget choices = switch ((settingUp, choice)) {
       (_?, _) => const SizedBox(key: ValueKey("gettingReady"), width: double.infinity),
-      (null, SesoriFirstRunNothingReady(:final signedOut)) => _NothingReadyChoices(
+      (null, SesoriFirstRunNothingReady(:final signedOut, :final checking)) => _NothingReadyChoices(
         key: ValueKey("nothing-${signedOut?.pluginId}"),
         signedOut: signedOut,
+        checking: checking,
         computer: computer,
         others: others,
         onOpenHarness: onOpenHarness,
@@ -247,6 +253,9 @@ class const SesoriFirstRunView({
 class const _NothingReadyChoices({
   super.key,
   required final SesoriFirstRunTool? signedOut,
+
+  /// The tiers with a tool the bridge still checks.
+  required final Set<SesoriFirstRunTier> checking,
   required final String computer,
   required final _OtherTools others,
   required final void Function({required String pluginId}) onOpenHarness,
@@ -264,7 +273,9 @@ class const _NothingReadyChoices({
             children: [
               Expanded(
                 child: switch (signedOut) {
-                  null => _BestCard(onSetUp: onOpenHarnessSettings),
+                  null => _BestCard(
+                    onSetUp: checking.contains(SesoriFirstRunTier.best) ? null : onOpenHarnessSettings,
+                  ),
                   final harness => _SignedOutCard(
                     harness: harness,
                     onSignIn: () => onOpenHarness(pluginId: harness.pluginId),
@@ -278,7 +289,9 @@ class const _NothingReadyChoices({
                   children: [
                     Expanded(
                       child: _OpenCodeCard(
-                        onSetUp: () => onOpenHarness(pluginId: SesoriFirstRunChoice.freeModelsPluginId),
+                        onSetUp: checking.contains(SesoriFirstRunTier.freeModels)
+                            ? null
+                            : () => onOpenHarness(pluginId: SesoriFirstRunChoice.freeModelsPluginId),
                       ),
                     ),
                     if (others.harnesses.isNotEmpty) ...[
@@ -354,7 +367,8 @@ class const _StatusLine({required final Color dot, required final String text}) 
   }
 }
 
-class const _BestCard({required final VoidCallback onSetUp}) extends StatelessWidget {
+/// [onSetUp] is null while Claude Code or Codex is still being checked.
+class const _BestCard({required final VoidCallback? onSetUp}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -386,18 +400,21 @@ class const _BestCard({required final VoidCallback onSetUp}) extends StatelessWi
           ),
           const SizedBox(height: PregoSpacing.x2l),
           const Spacer(),
-          _TapTarget(
-            onTap: onSetUp,
-            child: PregoButtonsSolid(
-              key: const Key("sesori-first-run-set-up-best"),
-              label: loc.sesoriFirstRunSetUp,
-              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              labelWraps: true,
-              onPressed: onSetUp,
+          switch (onSetUp) {
+            null => _StatusLine(dot: prego.colors.fgQuaternary, text: loc.sesoriFirstRunChecking),
+            final onSetUp => _TapTarget(
+              onTap: onSetUp,
+              child: PregoButtonsSolid(
+                key: const Key("sesori-first-run-set-up-best"),
+                label: loc.sesoriFirstRunSetUp,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.lg,
+                fullWidth: true,
+                labelWraps: true,
+                onPressed: onSetUp,
+              ),
             ),
-          ),
+          },
         ],
       ),
     );
@@ -442,7 +459,8 @@ class const _SignedOutCard({required final SesoriFirstRunTool harness, required 
   }
 }
 
-class const _OpenCodeCard({required final VoidCallback onSetUp}) extends StatelessWidget {
+/// [onSetUp] is null while OpenCode is still being checked.
+class const _OpenCodeCard({required final VoidCallback? onSetUp}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -474,18 +492,21 @@ class const _OpenCodeCard({required final VoidCallback onSetUp}) extends Statele
           ),
           const SizedBox(height: PregoSpacing.md),
           const Spacer(),
-          _TapTarget(
-            onTap: onSetUp,
-            child: PregoButtonsSolid(
-              key: const Key("sesori-first-run-set-up-opencode"),
-              label: loc.sesoriFirstRunSetUp,
-              hierarchy: PregoButtonsSolidHierarchy.link,
-              size: PregoButtonsSolidSize.sm,
-              trailingIcon: TablerRegular.chevron_right,
-              labelWraps: true,
-              onPressed: onSetUp,
+          switch (onSetUp) {
+            null => _StatusLine(dot: prego.colors.fgQuaternary, text: loc.sesoriFirstRunChecking),
+            final onSetUp => _TapTarget(
+              onTap: onSetUp,
+              child: PregoButtonsSolid(
+                key: const Key("sesori-first-run-set-up-opencode"),
+                label: loc.sesoriFirstRunSetUp,
+                hierarchy: PregoButtonsSolidHierarchy.link,
+                size: PregoButtonsSolidSize.sm,
+                trailingIcon: TablerRegular.chevron_right,
+                labelWraps: true,
+                onPressed: onSetUp,
+              ),
             ),
-          ),
+          },
         ],
       ),
     );
@@ -950,24 +971,28 @@ class const _OtherToolsBody({
                     ],
                   ),
                 ),
-                const SizedBox(width: PregoSpacing.md),
-                _TapTarget(
-                  onTap: () => onSetUp(pluginId: tool.pluginId),
-                  child: PregoButtonsSolid(
-                    key: Key("sesori-first-run-other-${tool.pluginId}"),
-                    label: switch (tool.action) {
-                      SesoriFirstRunAction.signIn => loc.sesoriFirstRunSignIn,
-                      SesoriFirstRunAction.install => loc.sesoriFirstRunInstall,
-                      // Ready tools are never behind Other options.
-                      SesoriFirstRunAction.use || SesoriFirstRunAction.setUp => loc.sesoriFirstRunSetUp,
-                    },
-                    hierarchy: tool.action == SesoriFirstRunAction.signIn
-                        ? PregoButtonsSolidHierarchy.primaryAlt
-                        : PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.sm,
-                    onPressed: () => onSetUp(pluginId: tool.pluginId),
+                if (tool.action != SesoriFirstRunAction.wait) ...[
+                  const SizedBox(width: PregoSpacing.md),
+                  _TapTarget(
+                    onTap: () => onSetUp(pluginId: tool.pluginId),
+                    child: PregoButtonsSolid(
+                      key: Key("sesori-first-run-other-${tool.pluginId}"),
+                      label: switch (tool.action) {
+                        SesoriFirstRunAction.signIn => loc.sesoriFirstRunSignIn,
+                        SesoriFirstRunAction.install => loc.sesoriFirstRunInstall,
+                        // Ready tools are never behind Other options, and one being checked has no button.
+                        SesoriFirstRunAction.use ||
+                        SesoriFirstRunAction.wait ||
+                        SesoriFirstRunAction.setUp => loc.sesoriFirstRunSetUp,
+                      },
+                      hierarchy: tool.action == SesoriFirstRunAction.signIn
+                          ? PregoButtonsSolidHierarchy.primaryAlt
+                          : PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.sm,
+                      onPressed: () => onSetUp(pluginId: tool.pluginId),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1136,7 +1161,7 @@ class const _HarnessRow({
               // The loading button takes no taps.
               onPressed: explainBusy ?? onUse,
             )
-          else
+          else if (harness.unavailableReason != SesoriHarnessUnavailableReason.checking)
             PregoButtonsSolid(
               key: Key("sesori-first-run-how-${harness.pluginId}"),
               label: harness.unavailableReason == SesoriHarnessUnavailableReason.signInRequired

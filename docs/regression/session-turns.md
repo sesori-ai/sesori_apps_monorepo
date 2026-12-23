@@ -1492,6 +1492,10 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
 
 ## Known Limitations
 
+- Kept unsent messages have three rare gaps. When two devices each send to the same chat while its harness is still
+  being checked, and the harness is then turned off, its check fails or the bridge stops, only the first is kept. After
+  a kill, the second of two identical Claude Code messages can show as "May not have been sent" although it was. When
+  Claude Code's history can't be read and it ignores a repeated message, a Retry leaves the chat looking busy until Stop.
 - Invocation cards are accepted with these gaps: turns recorded before the
   bridge named runs keep their bubbles; a command sent by an older app shows
   as a Custom card on a newer surface; a run the harness accepted just before

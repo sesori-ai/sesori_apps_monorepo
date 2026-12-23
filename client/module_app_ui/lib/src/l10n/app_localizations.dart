@@ -10018,6 +10018,18 @@ abstract class AppLocalizations {
   /// **'Your computer is connected. To work there, I need an AI tool on it.'**
   String get sesoriFirstRunNothingFoundUnnamed;
 
+  /// No description provided for @sesoriFirstRunCheckingTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking which AI tools {computer} has…'**
+  String sesoriFirstRunCheckingTools(String computer);
+
+  /// No description provided for @sesoriFirstRunCheckingToolsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a moment.'**
+  String get sesoriFirstRunCheckingToolsNote;
+
   /// No description provided for @sesoriFirstRunNothingOffer.
   ///
   /// In en, this message translates to:

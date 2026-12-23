@@ -14,15 +14,22 @@ SesoriEligibleHarness _harness({
 );
 
 /// The bridge's list, in its own order, with [ready] available and
-/// [signedOut] needing sign-in; the rest are not installed.
-List<SesoriEligibleHarness> _harnesses({Set<String> ready = const {}, Set<String> signedOut = const {}}) => [
+/// [signedOut] needing sign-in; [checking] is still checked and the rest are
+/// not installed.
+List<SesoriEligibleHarness> _harnesses({
+  Set<String> ready = const {},
+  Set<String> signedOut = const {},
+  Set<String> checking = const {},
+}) => [
   for (final id in const ["cursor", "codex", "opencode", "pi", "claude", "hermes"])
     _harness(
       pluginId: id,
       available: ready.contains(id),
-      reason: signedOut.contains(id)
-          ? SesoriHarnessUnavailableReason.signInRequired
-          : SesoriHarnessUnavailableReason.notInstalled,
+      reason: switch (id) {
+        _ when signedOut.contains(id) => SesoriHarnessUnavailableReason.signInRequired,
+        _ when checking.contains(id) => SesoriHarnessUnavailableReason.checking,
+        _ => SesoriHarnessUnavailableReason.notInstalled,
+      },
     ),
 ];
 
@@ -39,6 +46,20 @@ void main() {
 
     expect(choice, isA<SesoriFirstRunNothingReady>().having((choice) => choice.signedOut, "signedOut", isNull));
     expect(_ids(choice.others), ["cursor", "pi", "hermes"]);
+  });
+
+  test("the tiers of tools still being checked are known, so their cards offer nothing yet", () {
+    expect(
+      _choiceOf(harnesses: _harnesses(checking: {"codex", "opencode"})),
+      isA<SesoriFirstRunNothingReady>().having((choice) => choice.checking, "checking", {
+        SesoriFirstRunTier.best,
+        SesoriFirstRunTier.freeModels,
+      }),
+    );
+    expect(
+      _choiceOf(harnesses: _harnesses()),
+      isA<SesoriFirstRunNothingReady>().having((choice) => choice.checking, "checking", isEmpty),
+    );
   });
 
   test("a signed-out best tool is found, and the other best tool joins the other options", () {
@@ -153,6 +174,10 @@ void main() {
       expect(
         tool(pluginId: "pi", available: false, reason: SesoriHarnessUnavailableReason.notInstalled).action,
         SesoriFirstRunAction.install,
+      );
+      expect(
+        tool(pluginId: "pi", available: false, reason: SesoriHarnessUnavailableReason.checking).action,
+        SesoriFirstRunAction.wait,
       );
       final outdated = tool(pluginId: "pi", available: false, reason: SesoriHarnessUnavailableReason.outdated);
       expect(
