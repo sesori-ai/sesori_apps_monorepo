@@ -1503,9 +1503,8 @@ class PluginLifecycleService({
   String? _selectableDefaultPluginId() {
     final selectableIds = {
       for (final snapshot in _lifecycleRepository.snapshot)
-        // The preferred harness stays the default while it is being checked.
-        if (_isSelectable(snapshot) || (snapshot.pluginId == _preferredDefaultPluginId && _isBeingChecked(snapshot)))
-          snapshot.pluginId,
+        // The default doesn't move to another harness while it is being checked.
+        if (_isSelectable(snapshot) || _isBeingChecked(snapshot)) snapshot.pluginId,
     };
     return _defaultPluginIdFrom(candidateIds: selectableIds);
   }

@@ -1824,10 +1824,10 @@ void main() {
           aborted: aborted ?? Completer<void>().future,
         );
 
-    Future<void> start() async {
+    Future<void> start({String preferredId = "slow", String slowName = "slow"}) async {
       service = PluginLifecycleService(
         lifecycleRepository: repository,
-        preferredDefaultPluginId: "slow",
+        preferredDefaultPluginId: preferredId,
         bridgeSettingsRepository: createTestBridgeSettingsRepository(),
         idleTimerScheduler: const PluginIdleTimerScheduler(),
         bridgeIdProvider: FakeBridgeIdProvider("br_test1234"),
@@ -1835,7 +1835,7 @@ void main() {
           for (final id in const ["quick", "slow"])
             (
               id: id,
-              displayName: id,
+              displayName: id == "slow" ? slowName : id,
               activationPolicy: PluginActivationPolicy.onDemand,
               residencyPolicy: PluginResidencyPolicy.transient,
               sessionOptionsScope: PluginSessionOptionsScope.project,
@@ -1891,6 +1891,15 @@ void main() {
       final slow = service.selectableMetadataSnapshot.singleWhere((plugin) => plugin.id == "slow");
       expect(slow.isDefault, isTrue);
       expect(slow.actionHint, "Sesori is still checking this harness.");
+    });
+
+    test("stays the default as the first by name, when the preferred one is missing", () async {
+      await start(preferredId: legacyMissingPluginId, slowName: "a slow one");
+
+      expect(service.compositionView.defaultPluginId, "slow");
+      gate.complete(const PluginSetupReady());
+      await _waitUntil(() => slowSetup() == PluginSetupState.ready);
+      expect(service.compositionView.defaultPluginId, "slow");
     });
 
     test("becomes ready by itself once its check passes", () async {

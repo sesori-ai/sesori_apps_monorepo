@@ -4,6 +4,7 @@ import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../models/plugin_unavailable_after_check_exception.dart";
 import "../models/session_stop_source.dart";
 import "plugin_generation_factory.dart";
 import "plugin_generation_residency.dart";
@@ -347,15 +348,18 @@ class PluginRuntime({
     }
   }
 
-  /// Waits while [slot] is checked for the first time; a newer check can
-  /// replace the one waited for.
-  Future<void> _waitForFirstSetupCheck(_PluginRuntimeSlot slot) async {
+  /// Waits while [slot] is checked for the first time, and returns whether it
+  /// had to; a newer check can replace the one waited for.
+  Future<bool> _waitForFirstSetupCheck(_PluginRuntimeSlot slot) async {
+    var waited = false;
     while (slot.setup is PluginSetupNotInspected) {
       final check = slot.setupCheck;
-      if (check == null) return;
+      if (check == null) break;
+      waited = true;
       await check;
-      if (identical(slot.setupCheck, check)) return;
+      if (identical(slot.setupCheck, check)) break;
     }
+    return waited;
   }
 
   Future<Map<String, PluginSetupStatus>> _inspectSetup({
@@ -1898,36 +1902,24 @@ class PluginRuntime({
       throw PluginOperationException(operation: operation.name, statusCode: 503, message: "bridge is shutting down");
     }
     final slot = _requireOperationSlot(pluginId: pluginId, operation: operation);
-    if (startIfNeeded && slot.accessGate == PluginRuntimeAccessGate.enabled) {
-      await _waitForFirstSetupCheck(slot);
-      if (_shuttingDown) {
-        throw PluginOperationException(operation: operation.name, statusCode: 503, message: "bridge is shutting down");
-      }
-    }
+    final waited =
+        startIfNeeded && slot.accessGate == PluginRuntimeAccessGate.enabled && await _waitForFirstSetupCheck(slot);
+    PluginOperationException refusal({required String message}) => waited
+        ? PluginUnavailableAfterCheckException(operation: operation.name, message: message)
+        : PluginOperationException(operation: operation.name, statusCode: 503, message: message);
+    if (_shuttingDown) throw refusal(message: "bridge is shutting down");
     if (acquisitionResidency == PluginGenerationResidency.normal) _promoteGenerationResidency(slot);
     if (slot.accessGate != PluginRuntimeAccessGate.enabled || !slot.startAllowed) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is unavailable",
-      );
+      throw refusal(message: "plugin $pluginId is unavailable");
     }
     if (_blocksAcquisition(slot)) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is transitioning",
-      );
+      throw refusal(message: "plugin $pluginId is transitioning");
     }
     if (!_isRoutable(slot) && startIfNeeded) {
       await _ensureStarted(slot: slot, residency: acquisitionResidency);
     }
     if (_blocksAcquisition(slot)) {
-      throw PluginOperationException(
-        operation: operation.name,
-        statusCode: 503,
-        message: "plugin $pluginId is transitioning",
-      );
+      throw refusal(message: "plugin $pluginId is transitioning");
     }
     final plugin = slot.plugin;
     final generation = slot.generation;

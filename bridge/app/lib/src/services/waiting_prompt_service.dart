@@ -206,6 +206,14 @@ class WaitingPromptService({
     if (!_shuttingDown) _markNotSent(prompt: prompt);
   }
 
+  /// Its harness can't be used after a wait that its client may not have
+  /// stayed for, so it stays here until the user sends it again. While the
+  /// bridge stops it remains unsent, so the next one sends it.
+  void keepAfterWait({required String sessionId, required String promptId}) {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt != null && !_shuttingDown) _markNotSent(prompt: prompt);
+  }
+
   /// Its harness accepted the prompt. No [reachesAgent] means it keeps it itself.
   void follow({
     required String sessionId,

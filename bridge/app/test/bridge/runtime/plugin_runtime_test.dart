@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:rxdart/rxdart.dart";
+import "package:sesori_bridge/src/models/plugin_unavailable_after_check_exception.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime_server_exception.dart";
 import "package:sesori_bridge/src/runtime/plugin_generation_factory.dart";
@@ -668,7 +669,7 @@ void main() {
 
     test("fails once the check does", () async {
       final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
-      final refused = expectLater(use(), throwsA(isA<PluginOperationException>()));
+      final refused = expectLater(use(), throwsA(isA<PluginUnavailableAfterCheckException>()));
       gate.complete(const PluginSetupRuntimeMissing(actionHint: "Install it."));
 
       await refused;
@@ -679,7 +680,9 @@ void main() {
       final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
       final refused = expectLater(
         use(),
-        throwsA(isA<PluginOperationException>().having((e) => e.message, "message", "bridge is shutting down")),
+        throwsA(
+          isA<PluginUnavailableAfterCheckException>().having((e) => e.message, "message", "bridge is shutting down"),
+        ),
       );
       runtime.beginShutdown();
       gate.complete(const PluginSetupReady());
@@ -688,8 +691,22 @@ void main() {
       await check;
     });
 
+    test("fails when the harness is turned off meanwhile", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(use(), throwsA(isA<PluginUnavailableAfterCheckException>()));
+      await runtime.prepareDisable(pluginId: "one", intent: PluginStopIntent.safe);
+      gate.complete(const PluginSetupReady());
+
+      await refused;
+      await check;
+      runtime.rollbackDisable(pluginId: "one");
+    });
+
     test("fails at once when no check runs", () async {
-      await expectLater(use(), throwsA(isA<PluginOperationException>()));
+      await expectLater(
+        use(),
+        throwsA(allOf(isA<PluginOperationException>(), isNot(isA<PluginUnavailableAfterCheckException>()))),
+      );
     });
   });
 
