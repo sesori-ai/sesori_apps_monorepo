@@ -253,6 +253,36 @@ void main() {
       });
     }
 
+    test("reloads once when a harness's check ends while the first load is still on its way", () async {
+      const changed = SesoriSseEvent.pluginManagementChanged(snapshotToken: "next");
+      final checking = _sesori(profileIds: []).copyWith(
+        eligibleHarnesses: [
+          _harness.copyWith(available: false, unavailableReason: SesoriHarnessUnavailableReason.checking),
+        ],
+      );
+      final checked = _sesori(profileIds: []).copyWith(eligibleHarnesses: [_harness]);
+      final firstLoad = Completer<ApiResponse<SesoriState>>();
+      final answers = [firstLoad.future, Future.value(ApiResponse.success(checked))];
+      when(() => repository.loadState()).thenAnswer((_) => answers.removeAt(0));
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      events.add(SseEvent(data: changed));
+      await pumpEventQueue();
+      firstLoad.complete(ApiResponse.success(checking));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        isA<SesoriComputerNotSetUp>().having((state) => state.eligibleHarnesses, "eligibleHarnesses", [_harness]),
+      );
+      // A third load would find no answer; the next change starts none either.
+      events.add(SseEvent(data: changed));
+      await pumpEventQueue();
+      verify(() => repository.loadState()).called(2);
+    });
+
     test("does not reload on other events", () async {
       createService();
       status.add(_connected(bridgeId: "computer-a"));

@@ -56,7 +56,7 @@ class SesoriProfileService({
   /// newer one superseded, on the same computer or another, is dropped.
   int _generation = 0;
 
-  /// How many loads of Sesori are waiting for the bridge's answer.
+  /// How many loads of Sesori have not shown the bridge's answer yet.
   int _loadsInFlight = 0;
 
   this {
@@ -65,7 +65,8 @@ class SesoriProfileService({
         .where(
           (event) =>
               event.data is SesoriProfilesChanged ||
-              (event.data is SesoriPluginManagementChanged && _listsCheckingHarness),
+              // The answer a load waits for may predate the change.
+              (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _listsCheckingHarness)),
         )
         .listen((_) => unawaited(refresh()));
   }
@@ -274,19 +275,21 @@ class SesoriProfileService({
   Future<void> _load({required String bridgeId, required int generation}) async {
     if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
     _loadsInFlight++;
-    final response = await _repository.loadState();
-    _loadsInFlight--;
-    switch (response) {
-      case SuccessResponse(:final data):
-        await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
-      case ErrorResponse(:final error):
-        logw("Failed to load Sesori from bridge $bridgeId", error);
-        if (generation != _generation) return;
-        // A failed reload keeps the Sesori this computer already showed.
-        final shown = _computer.value;
-        final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
-        if (showsSesori && shown.bridgeId == bridgeId) return;
-        _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
+    try {
+      switch (await _repository.loadState()) {
+        case SuccessResponse(:final data):
+          await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
+        case ErrorResponse(:final error):
+          logw("Failed to load Sesori from bridge $bridgeId", error);
+          if (generation != _generation) return;
+          // A failed reload keeps the Sesori this computer already showed.
+          final shown = _computer.value;
+          final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
+          if (showsSesori && shown.bridgeId == bridgeId) return;
+          _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
+      }
+    } finally {
+      _loadsInFlight--;
     }
   }
 
