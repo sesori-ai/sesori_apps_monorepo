@@ -180,6 +180,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   plugin strips `AGY_*`, so a bridge-level test needs a throwaway
   `--antigravity-bin` wrapper that sets them, plus a placeholder
   `<profile>/antigravity-cli/antigravity-oauth-token` for the setup check.
+- **History replay:** on each bump, send a long prompt (32 KB), load the session
+  again and check that `session/load` replays its text as one
+  `user_message_chunk`. The plugin starts a new message at every text chunk
+  except a saved-file note, so a split text would show as several messages.
 
 ## Codex
 
@@ -315,6 +319,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   sandbox above. No probe client is kept in the repository; a short
   newline-delimited JSON-RPC client that sends `initialize`, `session/new` and
   `session/prompt`, and answers `session/request_permission`, is enough.
+- **History replay:** on each bump, send a long prompt (32 KB), load the session
+  again and check that `session/load` replays it as one `user_message_chunk`.
+  The plugin starts a new message at every user text chunk, so a split prompt
+  would show as several messages.
 - **Verify:** manifest/descriptor and affected adapter tests plus analyzer.
 
 ## Cursor
