@@ -21,6 +21,7 @@ void main() {
     late List<ClaudeLaunchSpec> specs;
     late List<String> mirroredProjects;
     var failSpawns = false;
+    var listsProjectCommand = true;
     late ClaudeSessionProcessRepository processes;
     late ClaudeCatalogService service;
 
@@ -47,6 +48,7 @@ void main() {
       Directory(projectB).createSync();
       mirroredProjects = [];
       failSpawns = false;
+      listsProjectCommand = true;
       spawned = [];
       specs = [];
       processes = ClaudeSessionProcessRepository(
@@ -80,7 +82,7 @@ void main() {
               commandNames: [
                 "review",
                 "user-skill",
-                if (mirrored == projectA) ...["project-command", "ship-it"],
+                if (mirrored == projectA) ...[if (listsProjectCommand) "project-command", "ship-it"],
               ],
             ),
           );
@@ -183,17 +185,28 @@ void main() {
       expect(service.latest?.commands.map((command) => command.name), ["review", "user-skill"]);
     });
 
-    test("misses a command only once its directory was read and no other one has it", () async {
-      bool lacks({required String name}) => service.lacksCommand(directory: projectB, name: name);
-      expect(lacks(name: "gone"), isFalse);
+    test("misses a command only once every list that had it dropped it", () async {
+      bool lacks() => service.lacksCommand(directory: projectB, name: "project-command");
+      expect(lacks(), isFalse);
 
+      // As in a worktree of the project: its own list never had the command.
       await service.getCatalog(directory: projectB, refresh: false);
-      expect(lacks(name: "gone"), isTrue);
-      expect(lacks(name: "review"), isFalse);
-      expect(lacks(name: "project-command"), isTrue);
+      expect(lacks(), isFalse);
 
       await service.getCatalog(directory: projectA, refresh: false);
-      expect(lacks(name: "project-command"), isFalse);
+      expect(lacks(), isFalse);
+
+      listsProjectCommand = false;
+      await service.getCatalog(directory: projectA, refresh: true);
+      expect(lacks(), isTrue);
+    });
+
+    test("does not miss a dropped command where the list was not read", () async {
+      await service.getCatalog(directory: projectA, refresh: false);
+      listsProjectCommand = false;
+      await service.getCatalog(directory: projectA, refresh: true);
+
+      expect(service.lacksCommand(directory: projectB, name: "project-command"), isFalse);
     });
 
     test("refreshes models through a new probe while retaining commands", () async {

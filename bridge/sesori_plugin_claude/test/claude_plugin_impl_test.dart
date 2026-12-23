@@ -447,7 +447,7 @@ void main() {
         await send(modelId: "claude-gone-1");
       });
 
-      test("refuses the command once the session's list was read", () async {
+      test("refuses a command Claude's list dropped, but not one it never had", () async {
         Future<void> sendGone({required String promptId}) => harness.plugin.sendCommand(
           accountId: null,
           origin: PluginPromptOrigin.user,
@@ -462,11 +462,19 @@ void main() {
           model: null,
         );
         await harness.createSession(directory: directory);
-        await sendGone(promptId: "before-the-list");
-
         await harness.plugin.getCommands(projectId: directory);
+        await sendGone(promptId: "never-listed");
+
+        Future<void> refreshLists() => harness.plugin.getSessionOptions(
+          projectId: directory,
+          discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+        );
+        harness.extraCommands = ["gone-command"];
+        await refreshLists();
+        harness.extraCommands = [];
+        await refreshLists();
         await expectLater(
-          sendGone(promptId: "after-the-list"),
+          sendGone(promptId: "dropped"),
           refuses(message: "Claude no longer offers the selected command"),
         );
       });
@@ -3045,7 +3053,7 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
         final process = FakeClaudeProcess(stdinCloseCompletes: !holdStdinClose);
         specs.add(spec);
         processes.add(process);
-        unawaited(_answerControls(process, failInitialize: failInitialize));
+        unawaited(_answerControls(process, failInitialize: failInitialize, extraCommands: () => extraCommands));
         return process;
       },
       binaryPath: "claude",
@@ -3131,6 +3139,9 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
   /// New processes hold their teardown until the test completes stdin close.
   bool holdStdinClose = false;
 
+  /// Commands Claude lists besides the sample ones.
+  List<String> extraCommands = const [];
+
   String _nextId() => _testIds[_idIndex++];
 
   final MemoryHostJsonStore accountTokenStore = MemoryHostJsonStore();
@@ -3193,7 +3204,11 @@ final class const _NeverIdleClock() extends ServerClock {
   Future<void> delay({required Duration duration}) => Completer<void>().future;
 }
 
-Future<void> _answerControls(FakeClaudeProcess process, {required bool failInitialize}) async {
+Future<void> _answerControls(
+  FakeClaudeProcess process, {
+  required bool failInitialize,
+  required List<String> Function() extraCommands,
+}) async {
   final answered = <String>{};
   while (!process.killed) {
     for (final frame in process.written) {
@@ -3210,7 +3225,17 @@ Future<void> _answerControls(FakeClaudeProcess process, {required bool failIniti
       }
       process.emitControlResponse(
         requestId: requestId,
-        payload: subtype == "initialize" || subtype == "list_models" ? sampleHandshake : const {},
+        payload: switch (subtype) {
+          "initialize" => {
+            ...sampleHandshake,
+            "commands": [
+              ...sampleHandshake.field<List<Object?>>("commands"),
+              for (final name in extraCommands()) {"name": name, "description": "Fixture", "argumentHint": ""},
+            ],
+          },
+          "list_models" => {"models": sampleHandshake["models"]},
+          _ => const {},
+        },
       );
     }
     await pump();

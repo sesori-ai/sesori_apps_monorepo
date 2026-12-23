@@ -129,7 +129,9 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   rescan, nor a history re-import replaces it. Plain sessions keep taking what the harness reports.
 - Claude: a prompt, command or edited message with a model or command Claude no longer lists fails as stale before it
   is queued, so the client keeps the text and asks. Listed older versions and a model the session's own replies came
-  from still go through, and nothing is refused before this bridge process has read Claude's list. A new session's
+  from still go through, and nothing is refused before this bridge process has read Claude's list. A command counts as
+  gone only when a list read since the start had it and none has it now, so one that only the project folder has still
+  goes through from a worktree session. A new session's
   first prompt is not checked. Switching a running session away from an unlisted model and back is Claude's to refuse.
 - Claude: options are project-scoped (project, user and Claude's own `.claude/commands` and `.claude/skills`, by
   Claude's listing rules; plugins enabled only in project settings, parent folders' `.claude` and project-level
