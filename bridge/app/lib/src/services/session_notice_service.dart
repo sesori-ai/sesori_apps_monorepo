@@ -61,9 +61,16 @@ class SessionNoticeService({
   /// holds back others for at most [_holdLimit] from its turn on
   /// ([_Place.isOverdue]). Only three do so for longer: an agent's opening
   /// notice until its harness took it, one whose harness failed, until a turn
-  /// ends well, and one refused because of a process an earlier bridge left,
-  /// until that is gone.
+  /// ends well or a retry reaches the agent, and one refused because of a
+  /// process an earlier bridge left, until that is gone.
   final Map<String, List<_Place>> _lines = {};
+
+  final StreamController<SessionNoticeReach> _reaches = StreamController.broadcast();
+
+  /// Each notice that reached its session's agent, and each its harness
+  /// refused or has not confirmed. One that only waits for a turn is neither.
+  /// After a failure, a turn that ends well also counts as reaching the agent.
+  Stream<SessionNoticeReach> get noticeReaches => _reaches.stream;
 
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
   /// allows, skipping an archived or deleted session. Completes once it is
@@ -196,6 +203,7 @@ class SessionNoticeService({
         }
         switch (attempt) {
           case _Sent():
+            _reaches.add(SessionNoticeReached(sessionId: sessionId));
             return SessionNoticeOutcome.sent;
           case _Skipped():
             Log.i("Skipped a notice for session $sessionId: it was archived or deleted while it waited");
@@ -212,6 +220,7 @@ class SessionNoticeService({
             if (reach != PluginSesoriPromptReach.read) place.holdAgain();
             switch (reach) {
               case PluginSesoriPromptReach.read:
+                _reaches.add(SessionNoticeReached(sessionId: sessionId));
                 await _operations.dispatch(
                   sessionId: sessionId,
                   operation: SessionOperation.deliverNotice,
@@ -224,14 +233,20 @@ class SessionNoticeService({
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
                 );
                 await idle.future;
-              // Only once a turn the agent replied in ends without an error:
-              // a harness that stays broken would fail it again at every idle,
+              // Only once a turn the agent replied in ends without an error,
+              // or once for each notice that joins the line behind it: a
+              // harness that stays broken would fail it again at every idle,
               // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
                 Log.i(
-                  "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
+                  "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
+                  "well or a later notice",
                 );
-                await cleanIdle.future;
+                final retry = place.retry = Completer<void>();
+                await Future.any([cleanIdle.future, retry.future]);
+                place.retry = null;
+                // The harness works, also when the notice is no longer needed.
+                if (cleanIdle.isCompleted) _reaches.add(SessionNoticeReached(sessionId: sessionId));
             }
           case _Waiting(atMost: null):
             await idle.future;
@@ -409,8 +424,11 @@ class SessionNoticeService({
       Log.i("Session $sessionId's harness deferred a notice until its turn ends");
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
-    } on SessionPromptRefusedException catch (error) {
-      final cause = error.cause;
+    } on Object catch (error) {
+      final cause = error is SessionPromptRefusedException ? error.cause : null;
+      _reaches.add(
+        SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: cause is LeftBehindHarnessException),
+      );
       if (cause is! LeftBehindHarnessException) rethrow;
       // Nobody taps Retry on a notice. Every later one would be refused too,
       // so they wait behind it without a limit. It goes out once the attempt
@@ -438,6 +456,7 @@ class SessionNoticeService({
     // it unread when a Stop cancels what that turn holds, or fail before its
     // agent read it; it is recorded only once read, and sent again otherwise.
     if (reachesAgent != null) {
+      _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       if (isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
       return _Unconfirmed(reachesAgent: reachesAgent);
@@ -484,9 +503,15 @@ class SessionNoticeService({
 
   /// Puts [place] last in [sessionId]'s line, or keeps its place there, while
   /// a notice before it holds it back. Its own limit starts at its turn.
+  /// Joining gives a holder whose harness failed one more try: nothing else
+  /// tells when that harness is repaired.
   void _waitBehind({required String sessionId, required _Place place}) {
     final line = _lines.putIfAbsent(sessionId, () => []);
-    if (!line.contains(place)) line.add(place);
+    if (!line.contains(place)) {
+      final retry = _holderOf(line: line)?.retry;
+      line.add(place);
+      if (retry != null && !retry.isCompleted) retry.complete();
+    }
     place.holdAgain();
   }
 
@@ -575,6 +600,21 @@ enum SessionNoticeOutcome() {
   dropped,
 }
 
+/// Whether a notice reached the agent of [sessionId].
+sealed class const SessionNoticeReach({required final String sessionId});
+
+final class const SessionNoticeReached({required super.sessionId}) extends SessionNoticeReach;
+
+/// The harness refused [notice], or took it without a word yet on whether the
+/// agent read it.
+final class const SessionNoticeBlocked({
+  required super.sessionId,
+  required final SessionNotice notice,
+
+  /// Whether a harness process an earlier bridge left is what refused it.
+  required final bool byOldProcess,
+}) extends SessionNoticeReach;
+
 /// What a delivery's build decided right before the send.
 sealed class const SessionNoticeDraft();
 
@@ -614,6 +654,10 @@ final class _Place({required final bool isOpeningNotice, required final void Fun
 
   /// Set from its turn on, until it holds others back anew.
   Timer? holdLimit;
+
+  /// Set while it waits after its harness failed: completing it makes it try
+  /// again before a turn ends well.
+  Completer<void>? retry;
 
   /// Makes later notices wait for it again, until a new limit starts.
   void holdAgain() {

@@ -365,23 +365,60 @@ void main() {
       expect(recorded, 0, reason: "the outbox sends it again after the restart");
     });
 
-    test("keeps later notices behind it until a turn ends well, however long that takes", () {
+    List<String?> sentSummaries() => [
+      for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary,
+    ];
+
+    test("tries once more for each later notice, and keeps them behind it while it fails", () {
       fakeAsync((async) {
         buildInFakeZone();
-        prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
-        unawaited(deliver(onSent: () {}));
-        async.elapse(Duration.zero);
-        unawaited(deliver(onSent: () {}));
-        async.elapse(const Duration(hours: 1));
-        expect(prompts.sent, hasLength(1));
+        final recorded = <String>[];
+        void send(String summary) {
+          unawaited(deliver(onSent: () => recorded.add(summary), summary: summary));
+          async.elapse(const Duration(hours: 1));
+        }
 
+        for (var attempt = 0; attempt < 3; attempt++) {
+          prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+        }
+        send("first");
+        expect(sentSummaries(), ["first"]);
+        send("second");
+        expect(sentSummaries(), ["first", "first"]);
+        // Idles of failed turns are no new arrivals.
         events
-          ..reply(sessionId: "s1")
+          ..error(sessionId: "s1")
           ..idle(sessionId: "s1");
-        async.elapse(Duration.zero);
-        expect(prompts.sent, hasLength(3));
+        async.elapse(const Duration(hours: 1));
+        send("third");
+        expect(sentSummaries(), ["first", "first", "first"]);
+        expect(recorded, isEmpty);
+
+        // Repaired: the next message releases them all, in order, once each.
+        send("short");
+        expect(sentSummaries().skip(3), ["first", "second", "third", "short"]);
+        expect(recorded, ["first", "second", "third", "short"]);
         operations.dispose();
       });
+    });
+
+    test("an agent's failed opening notice goes out before the message that has it retried", () async {
+      agents.openingSessionIds.add("s1");
+      prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+      final opening = service.deliverDraft(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () async => const SessionNoticeSend(
+          notice: SessionNotice(summary: "opening", guidance: "", reference: null, detail: null),
+        ),
+        onSent: () async => agents.openingSessionIds.remove("s1"),
+        isOpeningNotice: true,
+      );
+      await pumpEventQueue();
+      final message = deliver(onSent: () {}, summary: "message");
+      expect(await opening, SessionNoticeOutcome.sent);
+      expect(await message, SessionNoticeOutcome.sent);
+      expect(sentSummaries(), ["opening", "opening", "message"]);
     });
 
     test("sent again but never confirmed holds back a later one for a minute", () {
@@ -393,10 +430,6 @@ void main() {
         unawaited(deliver(onSent: () {}));
         async.elapse(const Duration(minutes: 2));
         unawaited(deliver(onSent: () {}));
-        async.elapse(Duration.zero);
-        events
-          ..reply(sessionId: "s1")
-          ..idle(sessionId: "s1");
         async.elapse(const Duration(seconds: 59));
         expect(prompts.sent, hasLength(2));
 
@@ -451,19 +484,17 @@ void main() {
       prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
       final first = deliver(onSent: () {});
       await pumpEventQueue();
+      prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
       final second = deliver(onSent: () {}, summary: "second");
       await pumpEventQueue();
-      expect(prompts.sent, hasLength(1));
+      expect(sentSummaries(), ["first", "first"]);
 
       events
         ..reply(sessionId: "s1")
         ..idle(sessionId: "s1");
       expect(await first, SessionNoticeOutcome.sent);
       expect(await second, SessionNoticeOutcome.sent);
-      expect(
-        [for (final sent in prompts.sent) parseSessionNotice(text: sent.text)?.summary],
-        ["first", "first", "second"],
-      );
+      expect(sentSummaries(), ["first", "first", "first", "second"]);
     });
   });
 
@@ -779,6 +810,100 @@ void main() {
         expect(prompts.sent, hasLength(1), reason: "the idle ends the wait");
         operations.dispose();
       });
+    });
+  });
+
+  group("noticeReaches", () {
+    late List<String> reaches;
+
+    setUp(() {
+      reaches = [];
+      final subscription = service.noticeReaches.listen(
+        (reach) => reaches.add(switch (reach) {
+          SessionNoticeReached(:final sessionId) => "$sessionId reached",
+          SessionNoticeBlocked(:final sessionId, :final notice, :final byOldProcess) =>
+            "$sessionId blocked: ${notice.summary}${byOldProcess ? " by an old process" : ""}",
+        }),
+      );
+      addTearDown(subscription.cancel);
+    });
+
+    test("a sent notice reached the agent", () async {
+      await _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 reached"]);
+    });
+
+    test("a refused notice is blocked", () async {
+      prompts.failures.add(StateError("signed out"));
+      expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.dropped);
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+    });
+
+    test("one an old process refused is blocked by it, until it goes out", () async {
+      prompts.failures.add(
+        SessionPromptRefusedException(
+          cause: LeftBehindHarnessException(userFacingReason: "Still running.", ended: Future.value(true)),
+          causeStackTrace: StackTrace.empty,
+        ),
+      );
+      await _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary} by an old process", "s1 reached"]);
+    });
+
+    test("one the harness took is blocked until its agent read it", () async {
+      final reach = Completer<PluginSesoriPromptReach>();
+      prompts.reaches.add(reach.future);
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+
+      reach.complete(PluginSesoriPromptReach.read);
+      await delivery;
+      await pumpEventQueue();
+      expect(reaches.last, "s1 reached");
+    });
+
+    test("a turn that ends well after a failure reached the agent, also when nothing is left to send", () async {
+      prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+      SessionNotice? notice = _notice;
+      final delivery = service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => notice,
+        onSent: null,
+      );
+      await pumpEventQueue();
+      notice = null;
+      events
+        ..reply(sessionId: "s1")
+        ..idle(sessionId: "s1");
+      expect(await delivery, SessionNoticeOutcome.nothingToSend);
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}", "s1 reached"]);
+    });
+
+    test("one whose send a Stop overtook is blocked", () async {
+      prompts.hold = Completer<void>();
+      unawaited(_derived(service: service, sessionId: "s1"));
+      await pumpEventQueue();
+      expect(reaches, isEmpty);
+
+      aborts.started(sessionId: "s1");
+      await pumpEventQueue();
+      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+    });
+
+    test("one that waits for a turn, or ends with the bridge while it does, is neither", () async {
+      prompts.deferrals = 1;
+      final delivery = _derived(service: service, sessionId: "s1");
+      await pumpEventQueue();
+      await events.close();
+      expect(await delivery, SessionNoticeOutcome.dropped);
+      await pumpEventQueue();
+      expect(reaches, isEmpty);
     });
   });
 
@@ -1182,6 +1307,10 @@ void main() {
           agents.openingSessionIds.add("s1");
           final reaches = Completer<PluginSesoriPromptReach>();
           prompts.reaches.add(reaches.future);
+          // The later notice has only a failed opening tried again, and that fails too.
+          final failed = reach == PluginSesoriPromptReach.failed;
+          if (failed) prompts.reaches.add(Future.value(reach));
+          final attempts = ["the opening", if (failed) "the opening"];
           unawaited(deliverOpening());
           async.elapse(const Duration(minutes: 2));
 
@@ -1189,13 +1318,13 @@ void main() {
           async.elapse(Duration.zero);
           unawaited(deliver(summary: "later", timing: SessionNoticeTiming.derived));
           async.elapse(const Duration(minutes: 5));
-          expect(sentSummaries(), ["the opening"]);
+          expect(sentSummaries(), attempts);
 
           events
             ..reply(sessionId: "s1")
             ..idle(sessionId: "s1");
           async.elapse(const Duration(minutes: 5));
-          expect(sentSummaries(), ["the opening", "the opening", "later"]);
+          expect(sentSummaries(), [...attempts, "the opening", "later"]);
           operations.dispose();
         });
       });

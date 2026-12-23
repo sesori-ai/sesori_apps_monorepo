@@ -374,6 +374,7 @@ class PullRequestWatchService({
       sessionId: sessionId,
       summary: _configDescriptions.replyTokenOutcomeSummary(allowed: allowed),
       guidance: _configDescriptions.replyTokenOutcomeGuidance(allowed: allowed, config: _config),
+      waitingAs: null,
       timing: SesoriToolNoticeTiming.derived,
       claim: null,
     );
@@ -422,6 +423,7 @@ class PullRequestWatchService({
       sessionId: sessionId,
       summary: _configDescriptions.outcomeSummary(change: autoMerge, answer: result),
       guidance: _configDescriptions.outcomeGuidance(change: autoMerge, answer: result, config: _config),
+      waitingAs: null,
       timing: SesoriToolNoticeTiming.derived,
       claim: null,
     );
@@ -699,6 +701,7 @@ class PullRequestWatchService({
       sessionId: sessionId,
       summary: _configDescriptions.pullRequestOutcomeSummary(target: target, answer: result),
       guidance: _configDescriptions.pullRequestOutcomeGuidance(target: target, answer: result),
+      waitingAs: null,
       timing: SesoriToolNoticeTiming.derived,
       claim: null,
     );
@@ -1305,6 +1308,9 @@ class PullRequestWatchService({
       snapshot.state == PullRequestState.open &&
       (_autoMerge(runtime: runtime) || !_readiness.hasReadyLabel(snapshot: snapshot));
 
+  /// How Sesori names a report on [target] its agent has not got.
+  static String _waitingAs({required PullRequestTarget target}) => "${target.displayKey} (PR report)";
+
   void _deliver({
     required _PullRequestRuntime runtime,
     required _Watch watch,
@@ -1333,6 +1339,7 @@ class PullRequestWatchService({
             sessionId: watch.sessionId,
             summary: summary,
             guidance: guidance,
+            waitingAs: _waitingAs(target: runtime.target),
             timing: timing,
             claim: () async => unchanged(),
           );
@@ -1441,6 +1448,7 @@ class PullRequestWatchService({
             autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
             readinessFailure: runtime.merge.retry,
           ),
+          waitingAs: _waitingAs(target: runtime.target),
           timing: SesoriToolNoticeTiming.derived,
           claim: null,
         ),
@@ -1457,6 +1465,7 @@ class PullRequestWatchService({
           sessionId: watch.sessionId,
           summary: _reports.buildOutageSummary(target: runtime.target),
           guidance: _reports.buildOutageNotice(target: runtime.target, lastError: error),
+          waitingAs: _waitingAs(target: runtime.target),
           timing: SesoriToolNoticeTiming.derived,
           claim: null,
         ),

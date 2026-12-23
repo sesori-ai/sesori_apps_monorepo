@@ -1,0 +1,556 @@
+import "dart:async";
+
+import "package:clock/clock.dart";
+import "package:fake_async/fake_async.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/listeners/unreachable_agent_listener.dart";
+import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../helpers/scripted_session_notices.dart";
+import "../helpers/sesori_roster_test_support.dart";
+import "../helpers/test_database.dart";
+
+const _message = SessionNotice(
+  summary: "The secret text.",
+  guidance: "",
+  reference: null,
+  detail: SesoriNotice.agentMessage(
+    messageIds: ["msg-1"],
+    agentId: "agent-1",
+    agentName: "SEO",
+    direction: SesoriMessageDirection.toAgent,
+  ),
+);
+
+SessionNotice _dutyNotice({required WorkItem item}) => DutySessionNotice(
+  summary: "",
+  guidance: "",
+  reference: null,
+  detail: SesoriNotice.dutyFired(dutyName: "Nightly", itemName: item.name, subtaskCount: 0),
+  itemId: item.id,
+);
+
+const _report = NamedSessionNotice(
+  summary: "",
+  guidance: "",
+  reference: null,
+  detail: null,
+  waitingAs: "octo/app#12 (PR report)",
+);
+
+const _goesOut = "They go out once it works again; don't resend them. Tell the user what to fix, or move the work.";
+const _needsMessage =
+    "Tell the user what to fix, or move the work. Once the cause is fixed, send SEO one short message; the waiting "
+    "ones go out with it. Don't resend them.";
+
+void main() {
+  late AppDatabase db;
+  late SesoriAgentRepository agents;
+  late SesoriMessageRepository messages;
+  late WorkListRepository work;
+  late WorkItem audit;
+  late SesoriAgent seo;
+  late String messageId;
+  late _Sessions sessions;
+  late _Plugins plugins;
+  late ScriptedSessionNotices notices;
+
+  Future<WorkItem> addDutyItem({required String name}) => work.add(
+    sessionId: "seo",
+    draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: "duty-1"),
+    now: clock.now(),
+  );
+
+  setUp(() async {
+    db = createTestDatabase();
+    addTearDown(db.close);
+    final profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
+    messages = SesoriMessageRepository(
+      dao: SesoriToolRecordDao(database: db),
+      clock: clock,
+    );
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
+    for (final (sessionId, role) in [
+      ("orchestrator", SesoriAgentRole.orchestrator),
+      ("seo", SesoriAgentRole.agent),
+      ("seo-moved", null),
+    ]) {
+      await insertTestSession(
+        db: db,
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      if (role == null) continue;
+      final member = await agents.addAgent(
+        profileId: profile.id,
+        role: role,
+        name: role == SesoriAgentRole.agent ? "SEO" : "Sesori",
+        label: null,
+        sessionId: sessionId,
+        pluginId: "fake",
+      );
+      if (role == SesoriAgentRole.agent) seo = member;
+    }
+    audit = await addDutyItem(name: "Audit");
+    messageId = (await messages.add(
+      agentSessionId: "seo",
+      direction: SesoriMessageDirection.toAgent,
+      text: "The secret text.",
+    )).id;
+    sessions = _Sessions();
+    plugins = _Plugins();
+  });
+
+  void run(void Function(FakeAsync async, _Bridge bridge) body) => fakeAsync((async) {
+    // In the fake zone, where its lane's futures complete.
+    notices = ScriptedSessionNotices();
+    body(
+      async,
+      _Bridge(agents: agents, messages: messages, work: work, sessions: sessions, plugins: plugins, notices: notices),
+    );
+  });
+
+  Future<void> markAllSent() async => await messages.markSent(
+    messages: await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent),
+  );
+
+  Matcher tellsOnce() => hasLength(1);
+
+  test("tells Sesori once after ten minutes, naming what waits and never its text", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 5));
+      bridge
+        ..blocked(notice: _dutyNotice(item: audit))
+        ..blocked(notice: _report)
+        ..blocked(notice: _report);
+      async.elapse(const Duration(minutes: 4, seconds: 59));
+      expect(notices.sent, isEmpty);
+
+      async.elapse(const Duration(seconds: 1));
+      final sent = notices.sent.single;
+      expect(sent.sessionId, "orchestrator");
+      expect(sent.notice.summary, "Sesori can't reach SEO");
+      expect(
+        sent.notice.guidance,
+        "SEO (agent_id: ${seo.id}) has been unreachable for 10 minutes: Fake Code is signed out. "
+        "Waiting: $messageId (message from Sesori), ${audit.id} (duty item “Audit”), octo/app#12 (PR report). "
+        "They go out once it works again; don't resend them. Tell the user what to fix, or move the work.",
+      );
+
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(hours: 2));
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  for (final (blocker, words, next) in [
+    (HarnessStartBlocker.signInRequired, "is signed out", _goesOut),
+    (HarnessStartBlocker.notInstalled, "is not installed", _goesOut),
+    (HarnessStartBlocker.outdated, "is outdated", _goesOut),
+    (HarnessStartBlocker.turnedOff, "is turned off", _goesOut),
+    (HarnessStartBlocker.unusable, "failed to start", _goesOut),
+    (HarnessStartBlocker.failed, "failed to start", _needsMessage),
+    (null, "has an old process still running", _goesOut),
+  ]) {
+    test("says the harness $words (${blocker?.name}) and how what waits goes out", () {
+      run((async, bridge) {
+        plugins.blocker = blocker;
+        bridge.blocked(
+          notice: _message,
+          byOldProcess: blocker == null,
+        );
+        async.elapse(UnreachableAgentService.tellAfter);
+        expect(
+          notices.sent.single.notice.guidance,
+          "SEO (agent_id: ${seo.id}) has been unreachable for 10 minutes: Fake Code $words. "
+          "Waiting: $messageId (message from Sesori). $next",
+        );
+      });
+    });
+  }
+
+  test("says a harness that works did not confirm, once the agent's turn is over", () {
+    run((async, bridge) {
+      plugins.blocker = null;
+      sessions.quietness = SessionQuietness.working;
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 19));
+      expect(notices.sent, isEmpty, reason: "the running turn may still read it");
+
+      sessions.quietness = SessionQuietness.quiet;
+      async.elapse(const Duration(minutes: 1));
+      expect(
+        notices.sent.single.notice.guidance,
+        "Fake Code did not confirm a notice to SEO (agent_id: ${seo.id}) for 10 minutes. "
+        "Unsent: $messageId (message from Sesori). "
+        "Check on SEO before you send it again; the first copy may still arrive.",
+      );
+    });
+  });
+
+  test("tells nothing when a notice reaches the agent earlier, and a new stretch waits its own ten minutes", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 9));
+      bridge.reached();
+      async.elapse(const Duration(minutes: 9));
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 9));
+      expect(notices.sent, isEmpty);
+
+      async.elapse(const Duration(minutes: 1));
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  test("a restart in a told stretch tells nothing again, and a new stretch after it does", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(UnreachableAgentService.tellAfter);
+      unawaited(bridge.listener.dispose());
+
+      final restarted = _Bridge(
+        agents: agents,
+        messages: messages,
+        work: work,
+        sessions: sessions,
+        plugins: plugins,
+        notices: notices,
+      )..blocked(notice: _message);
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, tellsOnce());
+
+      // The harness works for a moment, but nothing reaches the agent.
+      plugins.blocker = null;
+      async.elapse(const Duration(minutes: 1));
+      plugins.blocker = HarnessStartBlocker.signInRequired;
+      restarted.blocked(notice: _message);
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, tellsOnce());
+
+      restarted.reached();
+      async.elapse(Duration.zero);
+      restarted.blocked(notice: _message);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.sent, hasLength(2));
+    });
+  });
+
+  test("tells nothing while the agent is paused, and once when it is still blocked after its resume", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      unawaited(
+        agents.setPause(
+          agentId: seo.id,
+          pause: SesoriAgentPause(pausedAt: clock.now(), reason: "Later", pausedBy: SesoriAgentPauser.user),
+        ),
+      );
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, isEmpty);
+
+      unawaited(agents.setPause(agentId: seo.id, pause: null));
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  // What the duty service stores once its notice ended refused.
+  void hold({required WorkItem item}) => unawaited(
+    work.addChange(
+      sessionId: "seo",
+      itemId: item.id,
+      itemName: item.name,
+      text: "duty “Nightly” added “Audit”",
+      waitEnded: false,
+      now: clock.now(),
+    ),
+  );
+
+  /// As when its agent was told, or the item was completed or deleted.
+  void forget({required WorkItem item}) {
+    unawaited(work.delete(sessionId: "seo", itemId: item.id));
+    unawaited(
+      work.changesOf(sessionId: "seo").then((changes) => work.removeChanges(sessionId: "seo", changes: changes)),
+    );
+  }
+
+  void complete(WorkItem item) => unawaited(
+    work.put(
+      sessionId: "seo",
+      item: item.copyWith(
+        state: WorkItemState.completed(completion: WorkCompletion(completedAt: clock.now(), note: null)),
+      ),
+    ),
+  );
+
+  /// The item the duty adds at its next run.
+  WorkItem nextDuty(FakeAsync async) {
+    WorkItem? added;
+    unawaited(addDutyItem(name: "Next audit").then((item) => added = item));
+    async.elapse(Duration.zero);
+    return switch (added) {
+      final item? => item,
+      null => throw StateError("the item was not added"),
+    };
+  }
+
+  test("names a duty item that waits behind the blocked message, until it is done", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 1));
+      final waiting = nextDuty(async);
+      final done = nextDuty(async);
+      complete(done);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(
+        notices.sent.single.notice.guidance,
+        contains("Waiting: $messageId (message from Sesori), ${waiting.id} (duty item “Next audit”). "),
+      );
+    });
+  });
+
+  test("names a refused duty from the store beside a waiting message", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      hold(item: audit);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(
+        notices.sent.single.notice.guidance,
+        contains("Waiting: $messageId (message from Sesori), ${audit.id} (duty “Nightly” added “Audit”). "),
+      );
+    });
+  });
+
+  test("does not name a refused duty's item that was completed or deleted meanwhile", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      hold(item: audit);
+      async.elapse(const Duration(minutes: 5));
+      forget(item: audit);
+      async.elapse(const Duration(minutes: 5));
+      expect(notices.sent.single.notice.guidance, contains("Waiting: $messageId (message from Sesori). "));
+    });
+  });
+
+  test("tells nothing when a refused duty goes out after eight minutes, and once in an outage a week later", () {
+    run((async, bridge) {
+      unawaited(markAllSent());
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      hold(item: audit);
+      async.elapse(const Duration(minutes: 8));
+      forget(item: audit);
+      bridge.reached();
+      async.elapse(const Duration(days: 7));
+      expect(notices.sent, isEmpty);
+
+      final later = nextDuty(async);
+      bridge.blocked(notice: _dutyNotice(item: later));
+      hold(item: later);
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  test("an item the agent completed itself does not silence the next outage", () {
+    run((async, bridge) {
+      unawaited(markAllSent());
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      hold(item: audit);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.sent, tellsOnce());
+
+      // Nothing was sent, so nothing reached the agent.
+      forget(item: audit);
+      async.elapse(const Duration(days: 7));
+      final later = nextDuty(async);
+      bridge.blocked(notice: _dutyNotice(item: later));
+      hold(item: later);
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, hasLength(2));
+      expect(notices.sent.last.notice.guidance, contains("Waiting: ${later.id} ("));
+    });
+  });
+
+  test("tells nothing again about new work while what it told about still waits", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(UnreachableAgentService.tellAfter);
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      hold(item: audit);
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  test("tells nothing about a retired agent", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      unawaited(agents.retire(agentId: seo.id));
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, isEmpty);
+    });
+  });
+
+  test("tells nothing about a moved agent, whose new session begins untold", () {
+    run((async, bridge) {
+      unawaited(agents.setToldUnreachable(sessionId: "seo", told: true));
+      bridge.blocked(notice: _message);
+      unawaited(
+        agents.moveSession(
+          agent: seo,
+          sessionId: "seo-moved",
+          pluginId: "fake",
+          movedImagePath: ({required path}) => path,
+        ),
+      );
+      async.elapse(Duration.zero);
+      agents.publishSessionMove(agent: seo, sessionId: "seo-moved");
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, isEmpty);
+
+      bridge.blocked(notice: _message, sessionId: "seo-moved");
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  test("tells nothing after shutdown began", () {
+    run((async, bridge) {
+      bridge.blocked(notice: _message);
+      async.elapse(const Duration(minutes: 9));
+      unawaited(bridge.listener.dispose());
+      bridge.blocked(notice: _dutyNotice(item: audit));
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, isEmpty);
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
+  test("tells nothing when Sesori itself is blocked", () {
+    run((async, bridge) {
+      bridge.blocked(
+        notice: _dutyNotice(item: audit),
+        sessionId: "orchestrator",
+      );
+      async.elapse(const Duration(hours: 1));
+      expect(notices.sent, isEmpty);
+      expect(notices.outcomes, isEmpty);
+    });
+  });
+
+  test("tries again ten minutes after its own notice was dropped", () {
+    run((async, bridge) {
+      notices.mode = ScriptedNoticeMode.drop;
+      bridge.blocked(notice: _message);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.outcomes, [SessionNoticeOutcome.dropped]);
+
+      notices.mode = ScriptedNoticeMode.send;
+      async.elapse(const Duration(minutes: 9, seconds: 59));
+      expect(notices.sent, isEmpty);
+      async.elapse(const Duration(seconds: 1));
+      expect(notices.sent, tellsOnce());
+    });
+  });
+
+  test("tells nothing when the agent is reached while its notice waits for Sesori's turn", () {
+    run((async, bridge) {
+      final turn = Completer<void>();
+      notices.turnEnds = turn.future;
+      bridge.blocked(notice: _message);
+      async.elapse(UnreachableAgentService.tellAfter);
+      expect(notices.waiting, 1);
+
+      bridge.reached();
+      turn.complete();
+      async.elapse(const Duration(hours: 1));
+      expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
+    });
+  });
+}
+
+/// The listener and its service as one bridge run has them, fed by hand.
+class _Bridge({
+  required final SesoriAgentRepository _agents,
+  required final SesoriMessageRepository _messages,
+  required final WorkListRepository _work,
+  required final SessionRepository _sessions,
+  required final PluginLifecycleService _plugins,
+  required final SessionNoticeService _notices,
+}) {
+  final StreamController<SessionNoticeReach> _source = StreamController.broadcast(sync: true);
+  late final UnreachableAgentListener listener = UnreachableAgentListener(
+    source: _source.stream,
+    service: UnreachableAgentService(
+      agents: _agents,
+      messages: _messages,
+      work: _work,
+      sessions: _sessions,
+      plugins: _plugins,
+      notices: _notices,
+    ),
+  );
+
+  this {
+    listener.start();
+  }
+
+  void blocked({
+    required SessionNotice notice,
+    String sessionId = "seo",
+    bool byOldProcess = false,
+  }) => _source.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: byOldProcess));
+
+  void reached() => _source.add(const SessionNoticeReached(sessionId: "seo"));
+}
+
+final class _Sessions() implements SessionRepository {
+  SessionQuietness quietness = SessionQuietness.quiet;
+
+  @override
+  Future<SessionQuietness> getSessionQuietness({required String sessionId}) async => quietness;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Plugins() implements PluginLifecycleService {
+  HarnessStartBlocker? blocker = HarnessStartBlocker.signInRequired;
+
+  @override
+  HarnessStartBlocker? startBlocker({required String pluginId}) => blocker;
+
+  @override
+  String displayName({required String pluginId}) => "Fake Code";
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

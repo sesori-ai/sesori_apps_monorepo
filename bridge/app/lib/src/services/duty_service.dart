@@ -944,7 +944,8 @@ class DutyService({
         ? ""
         : " When this run teaches you something the next run needs, put it in the duty (update_duty) or a skill. "
               "Ask Sesori before widening its scope, access or frequency.";
-    return SessionNotice(
+    return DutySessionNotice(
+      itemId: item.id,
       summary: summary,
       guidance:
           "Your duty “${duty.name}” (id: ${duty.id}) came due and $what, do it, and complete it with "

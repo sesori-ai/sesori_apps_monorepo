@@ -9566,6 +9566,11 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
   /// can add one with the column.
   SesoriOpeningNoticeKind? get pendingOpeningNotice;
 
+  /// UTC milliseconds when Sesori was told that the agent can't be reached;
+  /// null until then, and again once a notice reached the agent or it moved to
+  /// another session.
+  int? get unreachableToldAt;
+
   /// UTC milliseconds of the agent's retirement; null while it is on the
   /// roster, and always for an orchestrator. A column check, as above.
   int? get retiredAt;
@@ -9604,6 +9609,9 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
           pendingOpeningNotice,
         ),
       );
+    }
+    if (!nullToAbsent || unreachableToldAt != null) {
+      map['unreachable_told_at'] = Variable<int>(unreachableToldAt);
     }
     if (!nullToAbsent || retiredAt != null) {
       map['retired_at'] = Variable<int>(retiredAt);
@@ -9760,6 +9768,17 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
       ).withConverter<SesoriOpeningNoticeKind?>(
         $SesoriAgentsTableTable.$converterpendingOpeningNoticen,
       );
+  static const VerificationMeta _unreachableToldAtMeta = const VerificationMeta(
+    'unreachableToldAt',
+  );
+  @override
+  late final GeneratedColumn<int> unreachableToldAt = GeneratedColumn<int>(
+    'unreachable_told_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _retiredAtMeta = const VerificationMeta(
     'retiredAt',
   );
@@ -9787,6 +9806,7 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     pausedBy,
     createdAt,
     pendingOpeningNotice,
+    unreachableToldAt,
     retiredAt,
   ];
   @override
@@ -9876,6 +9896,15 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('unreachable_told_at')) {
+      context.handle(
+        _unreachableToldAtMeta,
+        unreachableToldAt.isAcceptableOrUnknown(
+          data['unreachable_told_at']!,
+          _unreachableToldAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('retired_at')) {
       context.handle(
         _retiredAtMeta,
@@ -9948,6 +9977,10 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
           DriftSqlType.string,
           data['${effectivePrefix}pending_opening_notice'],
         ),
+      ),
+      unreachableToldAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unreachable_told_at'],
       ),
       retiredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -10030,6 +10063,12 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
   @override
   final SesoriOpeningNoticeKind? pendingOpeningNotice;
 
+  /// UTC milliseconds when Sesori was told that the agent can't be reached;
+  /// null until then, and again once a notice reached the agent or it moved to
+  /// another session.
+  @override
+  final int? unreachableToldAt;
+
   /// UTC milliseconds of the agent's retirement; null while it is on the
   /// roster, and always for an orchestrator. A column check, as above.
   @override
@@ -10048,6 +10087,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     this.pausedBy,
     required this.createdAt,
     this.pendingOpeningNotice,
+    this.unreachableToldAt,
     this.retiredAt,
   });
   SesoriAgentsTableCompanion toCompanion(bool nullToAbsent) {
@@ -10067,6 +10107,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pendingOpeningNotice: pendingOpeningNotice == null && nullToAbsent
           ? const Value.absent()
           : Value(pendingOpeningNotice),
+      unreachableToldAt: unreachableToldAt == null && nullToAbsent ? const Value.absent() : Value(unreachableToldAt),
       retiredAt: retiredAt == null && nullToAbsent ? const Value.absent() : Value(retiredAt),
     );
   }
@@ -10096,6 +10137,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pendingOpeningNotice: $SesoriAgentsTableTable.$converterpendingOpeningNoticen.fromJson(
         serializer.fromJson<String?>(json['pendingOpeningNotice']),
       ),
+      unreachableToldAt: serializer.fromJson<int?>(json['unreachableToldAt']),
       retiredAt: serializer.fromJson<int?>(json['retiredAt']),
     );
   }
@@ -10124,6 +10166,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           pendingOpeningNotice,
         ),
       ),
+      'unreachableToldAt': serializer.toJson<int?>(unreachableToldAt),
       'retiredAt': serializer.toJson<int?>(retiredAt),
     };
   }
@@ -10142,6 +10185,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
     int? createdAt,
     Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
+    Value<int?> unreachableToldAt = const Value.absent(),
     Value<int?> retiredAt = const Value.absent(),
   }) => SesoriAgentDto(
     id: id ?? this.id,
@@ -10157,6 +10201,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     pausedBy: pausedBy.present ? pausedBy.value : this.pausedBy,
     createdAt: createdAt ?? this.createdAt,
     pendingOpeningNotice: pendingOpeningNotice.present ? pendingOpeningNotice.value : this.pendingOpeningNotice,
+    unreachableToldAt: unreachableToldAt.present ? unreachableToldAt.value : this.unreachableToldAt,
     retiredAt: retiredAt.present ? retiredAt.value : this.retiredAt,
   );
   SesoriAgentDto copyWithCompanion(SesoriAgentsTableCompanion data) {
@@ -10176,6 +10221,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pendingOpeningNotice: data.pendingOpeningNotice.present
           ? data.pendingOpeningNotice.value
           : this.pendingOpeningNotice,
+      unreachableToldAt: data.unreachableToldAt.present ? data.unreachableToldAt.value : this.unreachableToldAt,
       retiredAt: data.retiredAt.present ? data.retiredAt.value : this.retiredAt,
     );
   }
@@ -10196,6 +10242,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           ..write('pausedBy: $pausedBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('pendingOpeningNotice: $pendingOpeningNotice, ')
+          ..write('unreachableToldAt: $unreachableToldAt, ')
           ..write('retiredAt: $retiredAt')
           ..write(')'))
         .toString();
@@ -10216,6 +10263,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     pausedBy,
     createdAt,
     pendingOpeningNotice,
+    unreachableToldAt,
     retiredAt,
   );
   @override
@@ -10235,6 +10283,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           other.pausedBy == this.pausedBy &&
           other.createdAt == this.createdAt &&
           other.pendingOpeningNotice == this.pendingOpeningNotice &&
+          other.unreachableToldAt == this.unreachableToldAt &&
           other.retiredAt == this.retiredAt);
 }
 
@@ -10252,6 +10301,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
   final Value<SesoriAgentPauserKind?> pausedBy;
   final Value<int> createdAt;
   final Value<SesoriOpeningNoticeKind?> pendingOpeningNotice;
+  final Value<int?> unreachableToldAt;
   final Value<int?> retiredAt;
   const SesoriAgentsTableCompanion({
     this.id = const Value.absent(),
@@ -10267,6 +10317,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     this.pausedBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.pendingOpeningNotice = const Value.absent(),
+    this.unreachableToldAt = const Value.absent(),
     this.retiredAt = const Value.absent(),
   });
   SesoriAgentsTableCompanion.insert({
@@ -10283,6 +10334,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     this.pausedBy = const Value.absent(),
     required int createdAt,
     this.pendingOpeningNotice = const Value.absent(),
+    this.unreachableToldAt = const Value.absent(),
     this.retiredAt = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -10305,6 +10357,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Expression<String>? pausedBy,
     Expression<int>? createdAt,
     Expression<String>? pendingOpeningNotice,
+    Expression<int>? unreachableToldAt,
     Expression<int>? retiredAt,
   }) {
     return RawValuesInsertable({
@@ -10321,6 +10374,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       if (pausedBy != null) 'paused_by': pausedBy,
       if (createdAt != null) 'created_at': createdAt,
       if (pendingOpeningNotice != null) 'pending_opening_notice': pendingOpeningNotice,
+      if (unreachableToldAt != null) 'unreachable_told_at': unreachableToldAt,
       if (retiredAt != null) 'retired_at': retiredAt,
     });
   }
@@ -10339,6 +10393,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Value<SesoriAgentPauserKind?>? pausedBy,
     Value<int>? createdAt,
     Value<SesoriOpeningNoticeKind?>? pendingOpeningNotice,
+    Value<int?>? unreachableToldAt,
     Value<int?>? retiredAt,
   }) {
     return SesoriAgentsTableCompanion(
@@ -10355,6 +10410,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       pausedBy: pausedBy ?? this.pausedBy,
       createdAt: createdAt ?? this.createdAt,
       pendingOpeningNotice: pendingOpeningNotice ?? this.pendingOpeningNotice,
+      unreachableToldAt: unreachableToldAt ?? this.unreachableToldAt,
       retiredAt: retiredAt ?? this.retiredAt,
     );
   }
@@ -10409,6 +10465,9 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
         ),
       );
     }
+    if (unreachableToldAt.present) {
+      map['unreachable_told_at'] = Variable<int>(unreachableToldAt.value);
+    }
     if (retiredAt.present) {
       map['retired_at'] = Variable<int>(retiredAt.value);
     }
@@ -10431,6 +10490,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
           ..write('pausedBy: $pausedBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('pendingOpeningNotice: $pendingOpeningNotice, ')
+          ..write('unreachableToldAt: $unreachableToldAt, ')
           ..write('retiredAt: $retiredAt')
           ..write(')'))
         .toString();
@@ -24452,6 +24512,7 @@ typedef $$SesoriAgentsTableTableCreateCompanionBuilder = SesoriAgentsTableCompan
   Value<SesoriAgentPauserKind?> pausedBy,
   required int createdAt,
   Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
+  Value<int?> unreachableToldAt,
   Value<int?> retiredAt,
 });
 typedef $$SesoriAgentsTableTableUpdateCompanionBuilder = SesoriAgentsTableCompanion Function({
@@ -24468,6 +24529,7 @@ typedef $$SesoriAgentsTableTableUpdateCompanionBuilder = SesoriAgentsTableCompan
   Value<SesoriAgentPauserKind?> pausedBy,
   Value<int> createdAt,
   Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
+  Value<int?> unreachableToldAt,
   Value<int?> retiredAt,
 });
 
@@ -24660,6 +24722,11 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
         column: $table.pendingOpeningNotice,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get unreachableToldAt => $composableBuilder(
+    column: $table.unreachableToldAt,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<int> get retiredAt => $composableBuilder(
     column: $table.retiredAt,
@@ -24870,6 +24937,11 @@ class $$SesoriAgentsTableTableOrderingComposer extends Composer<_$AppDatabase, $
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get unreachableToldAt => $composableBuilder(
+    column: $table.unreachableToldAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get retiredAt => $composableBuilder(
     column: $table.retiredAt,
     builder: (column) => ColumnOrderings(column),
@@ -24958,6 +25030,11 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
 
   GeneratedColumnWithTypeConverter<SesoriOpeningNoticeKind?, String> get pendingOpeningNotice => $composableBuilder(
     column: $table.pendingOpeningNotice,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get unreachableToldAt => $composableBuilder(
+    column: $table.unreachableToldAt,
     builder: (column) => column,
   );
 
@@ -25154,6 +25231,7 @@ class $$SesoriAgentsTableTableTableManager
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
+                Value<int?> unreachableToldAt = const Value.absent(),
                 Value<int?> retiredAt = const Value.absent(),
               }) => SesoriAgentsTableCompanion(
                 id: id,
@@ -25169,6 +25247,7 @@ class $$SesoriAgentsTableTableTableManager
                 pausedBy: pausedBy,
                 createdAt: createdAt,
                 pendingOpeningNotice: pendingOpeningNotice,
+                unreachableToldAt: unreachableToldAt,
                 retiredAt: retiredAt,
               ),
           createCompanionCallback:
@@ -25186,6 +25265,7 @@ class $$SesoriAgentsTableTableTableManager
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 required int createdAt,
                 Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
+                Value<int?> unreachableToldAt = const Value.absent(),
                 Value<int?> retiredAt = const Value.absent(),
               }) => SesoriAgentsTableCompanion.insert(
                 id: id,
@@ -25201,6 +25281,7 @@ class $$SesoriAgentsTableTableTableManager
                 pausedBy: pausedBy,
                 createdAt: createdAt,
                 pendingOpeningNotice: pendingOpeningNotice,
+                unreachableToldAt: unreachableToldAt,
                 retiredAt: retiredAt,
               ),
           withReferenceMapper: (p0) => p0

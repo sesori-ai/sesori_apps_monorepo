@@ -260,6 +260,21 @@ class SesoriAgentRepository._({
   Future<void> markOpeningNoticeSent({required String agentId, required String sessionId}) =>
       _dao.clearPendingOpeningNotice(id: agentId, sessionId: sessionId);
 
+  /// When Sesori was told that the agent in [sessionId] can't be reached; null
+  /// when it was not, or something has reached the agent since.
+  Future<DateTime?> toldUnreachableAt({required String sessionId}) async =>
+      switch ((await _dao.getBySession(sessionId: sessionId))?.unreachableToldAt) {
+        final toldAt? => DateTime.fromMillisecondsSinceEpoch(toldAt),
+        null => null,
+      };
+
+  /// Records whether Sesori knows that the agent in [sessionId] can't be
+  /// reached.
+  Future<void> setToldUnreachable({required String sessionId, required bool told}) => _dao.updateUnreachableToldAt(
+    sessionId: sessionId,
+    toldAt: told ? _clock.now().millisecondsSinceEpoch : null,
+  );
+
   /// Every profile's orchestrator, by profile id. A profile without one is
   /// absent.
   Future<Map<String, SesoriAgent>> orchestratorsByProfile() async => {
@@ -365,6 +380,7 @@ class SesoriAgentRepository._({
         pausedBy: null,
         createdAt: agent.createdAt.millisecondsSinceEpoch,
         pendingOpeningNotice: openingNotice,
+        unreachableToldAt: null,
         retiredAt: null,
       ),
     );
