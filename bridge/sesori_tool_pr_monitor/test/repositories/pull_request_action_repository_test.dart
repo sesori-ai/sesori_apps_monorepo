@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 import "dart:io" show ProcessException;
 
+import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
 import "package:sesori_tool_pr_monitor/src/api/gh_cli_api.dart";
 import "package:sesori_tool_pr_monitor/src/api/reply_token_api.dart";
@@ -40,6 +41,170 @@ void main() {
       );
 
   Future<PullRequestMergeOutcome> merge() => actions.squashMerge(target: target, headSha: "head-1", title: "test PR");
+
+  group("squashMerge of a PR in a GitHub stack", () {
+    void enqueueRefusal() => executor.enqueueFailure(
+      exitCode: 1,
+      stderr:
+          "gh: Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead. "
+          "(HTTP 403)",
+    );
+
+    void enqueueStack({required String below}) => executor.enqueueStdout(
+      stdout: jsonEncode([
+        {
+          "number": 7,
+          "pull_requests": [
+            {"number": 41, "state": below},
+            {"number": 42, "state": "open"},
+            {"number": 43, "state": "open"},
+          ],
+        },
+      ]),
+    );
+
+    void enqueueMerge({required String status, required String? message}) => executor.enqueueStdout(
+      stdout: jsonEncode({
+        "status": status,
+        "details": {"message": message, "uuid": "merge-1"},
+      }),
+    );
+
+    PullRequestMergeOutcome? settle() => fakeAsync((async) {
+      PullRequestMergeOutcome? outcome;
+      unawaited(merge().then((value) => outcome = value));
+      async.elapse(const Duration(minutes: 1));
+      return outcome;
+    });
+
+    bool startedMerge() =>
+        executor.invocations.any((call) => call.arguments.contains("repos/sesori/example/pulls/42/merge-async"));
+
+    test("merges through the asynchronous call and reports it only once GitHub says merged", () {
+      enqueueRefusal();
+      enqueueStack(below: "closed");
+      enqueueMerge(status: "pending", message: "Merge started");
+      enqueueMerge(status: "pending", message: "Merge started");
+      enqueueMerge(status: "merged", message: null);
+      executor
+        ..enqueueStdout(stdout: "{}")
+        ..enqueueStdout(stdout: "[]");
+
+      expect(settle(), isA<PullRequestMerged>());
+      expect(executor.invocations[1].arguments.last, "repos/sesori/example/stacks?pull_request=42");
+      expect(executor.invocations[2].arguments.sublist(3), [
+        "--method",
+        "PUT",
+        "repos/sesori/example/pulls/42/merge-async",
+        "-f",
+        "merge_method=squash",
+        "-f",
+        "merge_action=direct_merge",
+        "-f",
+        "sha=head-1",
+        "-f",
+        "commit_title=test PR",
+        "-f",
+        "commit_message=",
+      ]);
+      expect(executor.invocations[4].arguments.last, "repos/sesori/example/pulls/42/merge-async/merge-1");
+      expect(executor.invocations, hasLength(7));
+    });
+
+    test("never merges when an open PR below it would be merged along", () {
+      enqueueRefusal();
+      enqueueStack(below: "open");
+
+      expect(
+        settle(),
+        isA<PullRequestMergeRejected>().having(
+          (outcome) => outcome.reason,
+          "reason",
+          allOf(contains("#41"), isNot(contains("#43"))),
+        ),
+      );
+      expect(startedMerge(), isFalse);
+    });
+
+    for (final (name, enqueueAnswer) in [
+      ("no stack", () => executor.enqueueStdout(stdout: "[]")),
+      ("no stacks in the repository", () => executor.enqueueFailure(exitCode: 1, stderr: "gh: Not Found (HTTP 404)")),
+    ]) {
+      test("keeps GitHub's refusal with $name", () {
+        executor.enqueueFailure(exitCode: 1, stderr: "gh: Resource not accessible by integration (HTTP 403)");
+        enqueueAnswer();
+
+        expect(
+          settle(),
+          isA<PullRequestMergeRejected>().having((outcome) => outcome.reason, "reason", contains("not accessible")),
+        );
+        expect(startedMerge(), isFalse);
+      });
+    }
+
+    test("a failed merge gives GitHub's reason", () {
+      enqueueRefusal();
+      enqueueStack(below: "closed");
+      enqueueMerge(status: "pending", message: "Merge started");
+      enqueueMerge(status: "failed", message: "Required status check is failing");
+
+      expect(
+        settle(),
+        isA<PullRequestMergeRejected>().having(
+          (outcome) => outcome.reason,
+          "reason",
+          "Required status check is failing",
+        ),
+      );
+    });
+
+    test("a refused start gives GitHub's reason, which gh prints only on stdout", () {
+      enqueueRefusal();
+      enqueueStack(below: "closed");
+      executor.enqueueResult(
+        result: const CommandResult(
+          exitCode: 1,
+          stdout: '{"status":"failed","details":{"message":"Pull request head branch was modified."}}',
+          stderr: "gh: HTTP 400\n",
+        ),
+      );
+
+      expect(
+        settle(),
+        isA<PullRequestMergeRejected>().having(
+          (outcome) => outcome.reason,
+          "reason",
+          contains("Pull request head branch was modified."),
+        ),
+      );
+    });
+
+    for (final (status, reads) in [("pending", 12), ("enqueued", 0)]) {
+      test("a merge left $status is unknown, never merged", () {
+        enqueueRefusal();
+        enqueueStack(below: "closed");
+        for (var read = 0; read <= reads; read++) {
+          enqueueMerge(status: status, message: null);
+        }
+
+        expect(settle(), isA<PullRequestMergeOutcomeUnknown>());
+        expect(executor.invocations, hasLength(3 + reads));
+      });
+    }
+
+    test("a failed status read is settled by reading the PR back", () {
+      enqueueRefusal();
+      enqueueStack(below: "closed");
+      enqueueMerge(status: "pending", message: null);
+      executor.enqueueFailure(exitCode: 1, stderr: "gh: Not Found (HTTP 404)");
+      enqueuePullRequest(state: "closed", merged: true, headSha: "head-1");
+      executor
+        ..enqueueStdout(stdout: "{}")
+        ..enqueueStdout(stdout: "[]");
+
+      expect(settle(), isA<PullRequestMerged>());
+    });
+  });
 
   group("squashMerge", () {
     test("pins the accepted head with a title-only squash, then adds the merged label", () async {

@@ -17,6 +17,10 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
   /// Added after a squash merge the monitor made.
   static const String mergedLabel = "automatically-merged";
 
+  static const Duration _stackedMergePollInterval = Duration(seconds: 2);
+  // About 24 seconds; a merge took 5 to 8 when tried, and an agent or the app waits for the answer.
+  static const int _stackedMergePolls = 12;
+
   String? _selfLogin;
 
   /// The login `gh` is signed in as, which tells the user's own comments
@@ -55,6 +59,8 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
   /// One squash merge of [headSha] titled [title] with an empty body, then
   /// [mergedLabel]. A call without a usable answer is settled by reading the
   /// PR back once, so a merge that did happen is never retried as unknown.
+  /// GitHub refuses this call for a PR in a stack, which [_mergeStacked] then
+  /// merges.
   Future<PullRequestMergeOutcome> squashMerge({
     required PullRequestTarget target,
     required String headSha,
@@ -66,14 +72,13 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
     } on GhCliException catch (error) {
       return switch (error) {
         GhCliCommandFailedException(httpStatus: 409) => const PullRequestMergeHeadChanged(actualHeadSha: null),
-        GhCliCommandFailedException(:final httpStatus?)
-            when httpStatus >= 400 && httpStatus < 500 && httpStatus != 408 =>
-          PullRequestMergeRejected(reason: error.message, cause: error),
-        GhCliNotFoundException() || GhCliUnauthenticatedException() => PullRequestMergeRejected(
-          reason: error.message,
-          cause: error,
+        GhCliCommandFailedException(httpStatus: 403) => await _mergeStacked(
+          target: target,
+          headSha: headSha,
+          title: title,
+          refusal: error,
         ),
-        _ => await _reconcile(target: target, headSha: headSha, cause: error),
+        _ => await _afterFailedCall(target: target, headSha: headSha, error: error),
       };
     }
     if (result.merged != true) {
@@ -123,6 +128,85 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
     }
     return await post(token: null);
   }
+
+  /// The merge of a PR in a GitHub stack, which runs on GitHub's side until a
+  /// later read tells how it ended. GitHub merges every open PR below it too,
+  /// so with one there nothing is merged. A PR in no stack keeps [refusal].
+  Future<PullRequestMergeOutcome> _mergeStacked({
+    required PullRequestTarget target,
+    required String headSha,
+    required String title,
+    required GhCliException refusal,
+  }) async {
+    final List<GhStackDto> stacks;
+    try {
+      stacks = await _api.fetchStacks(target: target);
+    } on GhCliException catch (error, stackTrace) {
+      Log.w("PR monitor: reading the stack of ${target.displayKey} failed", error, stackTrace);
+      return PullRequestMergeRejected(reason: refusal.message, cause: refusal);
+    }
+    if (stacks.isEmpty) return PullRequestMergeRejected(reason: refusal.message, cause: refusal);
+    final openBelow = [
+      for (final stack in stacks)
+        for (final below in stack.pullRequests.takeWhile((pullRequest) => pullRequest.number != target.number))
+          if (below.state == GhRestPullRequestStateDto.open) "#${below.number}",
+    ];
+    if (openBelow.isNotEmpty) {
+      return PullRequestMergeRejected(
+        reason: "GitHub would also merge the open PRs below it in its stack: ${openBelow.join(", ")}",
+        cause: null,
+      );
+    }
+    GhAsyncMergeDto merge;
+    try {
+      merge = await _api.startAsyncSquashMerge(target: target, headSha: headSha, title: title);
+    } on GhCliException catch (error) {
+      return await _afterFailedCall(target: target, headSha: headSha, error: error);
+    }
+    try {
+      final uuid = merge.details.uuid;
+      for (
+        var poll = 0;
+        uuid != null && merge.status == GhAsyncMergeStatusDto.pending && poll < _stackedMergePolls;
+        poll++
+      ) {
+        await Future<void>.delayed(_stackedMergePollInterval);
+        merge = await _api.fetchAsyncMerge(target: target, uuid: uuid);
+      }
+    } on GhCliException catch (error) {
+      // GitHub took the merge, so even a clear refusal of this read says nothing about it.
+      return await _reconcile(target: target, headSha: headSha, cause: error);
+    }
+    return switch (merge.status) {
+      GhAsyncMergeStatusDto.merged => await _markMerged(target: target),
+      GhAsyncMergeStatusDto.failed => PullRequestMergeRejected(
+        reason: merge.details.message ?? "GitHub did not say why the merge failed.",
+        cause: null,
+      ),
+      GhAsyncMergeStatusDto.pending => PullRequestMergeOutcomeUnknown(
+        detail: "GitHub accepted the merge of this stacked PR but had not finished it when the monitor stopped waiting",
+        cause: refusal,
+      ),
+      GhAsyncMergeStatusDto.enqueued => PullRequestMergeOutcomeUnknown(
+        detail: "GitHub put this stacked PR in the merge queue, which has not merged it yet",
+        cause: refusal,
+      ),
+    };
+  }
+
+  /// A clear refusal, or what the PR itself says when the call's result is
+  /// not known.
+  Future<PullRequestMergeOutcome> _afterFailedCall({
+    required PullRequestTarget target,
+    required String headSha,
+    required GhCliException error,
+  }) async => switch (error) {
+    GhCliCommandFailedException(:final httpStatus?) when httpStatus >= 400 && httpStatus < 500 && httpStatus != 408 =>
+      PullRequestMergeRejected(reason: error.message, cause: error),
+    GhCliNotFoundException() ||
+    GhCliUnauthenticatedException() => PullRequestMergeRejected(reason: error.message, cause: error),
+    _ => await _reconcile(target: target, headSha: headSha, cause: error),
+  };
 
   Future<PullRequestMergeOutcome> _reconcile({
     required PullRequestTarget target,

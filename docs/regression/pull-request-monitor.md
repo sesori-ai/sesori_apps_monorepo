@@ -154,6 +154,12 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed shows as
   Merges automatically, or is merged again without any change. A merge stays a success when the merged label cannot
   be added.
+  GitHub refuses that call (HTTP 403) for a PR in a GitHub stack, also the bottom one. The monitor then reads the
+  stack, starts GitHub's asynchronous merge pinned to the same head, and reads it every 2 seconds for about 24
+  seconds: only GitHub's "merged" counts as merged, a failure gives GitHub's reason, and one still running or queued is
+  unknown. GitHub merges every open PR below along with it, so with one there the monitor merges nothing and names it.
+  Failure signal: a stacked PR marked ready stays open with "use the asynchronous merge endpoint", or a second PR of
+  the stack is merged too.
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The bridge keeps a readiness grant for each label it adds (on a quiet report or by `mark_pr_ready`): the
   head and base the label was given at, and whether its merge failed. The grant is stored with each watch, so it
@@ -315,6 +321,9 @@ checks were run before the PRs tab existed, so they are not repeated here.
   squash-merged at the head with the title as the whole message and `automatically-merged` added; a push between a
   poll and a mark got GitHub's 409, the merge was cancelled and the label removed. The group toggle, archiving,
   `configure_pr_monitor` and the idle reminder behaved as specified.
+- **Passed, stacked merge (2026-12-23):** the merge code run directly, without a bridge, on a stack of two in the
+  scratch repository: the upper PR was refused naming the lower one, a wrong head gave GitHub's reason, and the lower
+  one merged alone in about 6 seconds with its title and label, leaving the upper one open.
 - **Passed, privacy:** the `gh` token was absent from the bridge log, every `gh` argv and harness argv; `gh`'s
   errors for a rejected reply carried only stderr, without the body.
 - **Passed, harnesses:** Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode each watched, got a

@@ -3,7 +3,7 @@ import "dart:io" show ProcessException;
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show CommandExecutor, CommandResult, NetworkReachabilityApi;
-import "package:sesori_shared/sesori_shared.dart" show asStringKeyedMap, jsonDecodeMap;
+import "package:sesori_shared/sesori_shared.dart" show asStringKeyedMap, jsonDecodeListMap, jsonDecodeMap;
 
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_target.dart";
@@ -27,6 +27,8 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
   );
   static final RegExp _unresolvedHostPattern = RegExp("could not resolve host", caseSensitive: false);
   static final RegExp _httpStatusPattern = RegExp(r"\bHTTP\s+(\d{3})\b", caseSensitive: false);
+
+  static final RegExp _bareHttpFailurePattern = RegExp(r"^gh: HTTP \d{3}$");
 
   /// The login `gh` is signed in as on github.com.
   Future<String> fetchAuthenticatedLogin() async {
@@ -233,6 +235,65 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     return _decode<GhMergeResultDto>(() => GhMergeResultDto.fromJson(jsonDecodeMap(stdout)));
   }
 
+  /// The stacks [target] is in: none for a PR outside a stack. Throws
+  /// [GhCliNotFoundException] where GitHub has no stacks.
+  Future<List<GhStackDto>> fetchStacks({required PullRequestTarget target}) async {
+    final stdout = await _run(
+      arguments: [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/${target.owner}/${target.repo}/stacks?pull_request=${target.number}",
+      ],
+    );
+    return _decode<List<GhStackDto>>(
+      () => [for (final stack in jsonDecodeListMap(stdout)) GhStackDto.fromJson(stack)],
+    );
+  }
+
+  /// Starts the squash merge [squashMerge] describes for a PR in a stack,
+  /// where GitHub refuses the direct call. It also merges every open PR below
+  /// it in the stack. [fetchAsyncMerge] tells how it ends.
+  Future<GhAsyncMergeDto> startAsyncSquashMerge({
+    required PullRequestTarget target,
+    required String headSha,
+    required String title,
+  }) async {
+    final stdout = await _run(
+      arguments: [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "PUT",
+        "${_pullRequestPath(target: target)}/merge-async",
+        "-f",
+        "merge_method=squash",
+        "-f",
+        "merge_action=direct_merge",
+        "-f",
+        "sha=$headSha",
+        "-f",
+        "commit_title=$title",
+        "-f",
+        "commit_message=",
+      ],
+    );
+    return _decode<GhAsyncMergeDto>(() => GhAsyncMergeDto.fromJson(jsonDecodeMap(stdout)));
+  }
+
+  Future<GhAsyncMergeDto> fetchAsyncMerge({required PullRequestTarget target, required String uuid}) async {
+    final stdout = await _run(
+      arguments: [
+        "api",
+        "--hostname",
+        "github.com",
+        "${_pullRequestPath(target: target)}/merge-async/$uuid",
+      ],
+    );
+    return _decode<GhAsyncMergeDto>(() => GhAsyncMergeDto.fromJson(jsonDecodeMap(stdout)));
+  }
+
   /// Posts a top-level PR comment as [token]'s account, or `gh`'s own when
   /// null, and returns its URL.
   Future<String> addComment({required PullRequestTarget target, required String body, required String? token}) async {
@@ -403,7 +464,13 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     if (_notFoundPattern.hasMatch(detail) && !_unresolvedHostPattern.hasMatch(detail)) {
       return GhCliNotFoundException(detail: detail);
     }
-    return GhCliCommandFailedException(exitCode: result.exitCode, httpStatus: httpStatus, detail: detail);
+    // Some answers carry GitHub's reason only in the body, which gh prints on stdout.
+    final body = result.stdout.trim();
+    return GhCliCommandFailedException(
+      exitCode: result.exitCode,
+      httpStatus: httpStatus,
+      detail: _bareHttpFailurePattern.hasMatch(detail) && body.isNotEmpty ? "$detail: $body" : detail,
+    );
   }
 }
 
