@@ -2896,6 +2896,22 @@ void main() {
         await expectOneStoppedTurn();
       });
 
+      test("keeps a later failure of the turn beside its stopped row", () async {
+        final history = await replayed(
+          live: [
+            prompt(id: "live-1", text: "Run it"),
+            stop(id: "live-1-halt"),
+            reply(id: "live-2", text: "Went on"),
+          ],
+          replay: [
+            prompt(id: "h1", text: "Run it"),
+            reply(id: "h2", text: "Went on"),
+            failure(id: "h3"),
+          ],
+        );
+        expect(await rows(history: history), containsAll(const ["h1", "h2", "h3 failure", "live-1-halt stopped"]));
+      });
+
       test("shows equal prompts stopped in a row once each", () async {
         final history = await replayed(
           live: [
