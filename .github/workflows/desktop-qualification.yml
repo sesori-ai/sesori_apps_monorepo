@@ -237,6 +237,8 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # Both builds need the same runners, and GitHub cancels a job that got none after 15 minutes.
+      max-parallel: 1
       matrix:
         arch: [x64, arm64]
     env:
