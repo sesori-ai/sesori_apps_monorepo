@@ -78,6 +78,10 @@ class TestPluginRuntime({
   /// Plugin ids whose launches carry Sesori's tools: none unless a test adds
   /// one.
   final Set<String> sesoriToolsPluginIds = {};
+
+  /// Plugin ids whose history proves a prompt: `history-<promptId>` is its
+  /// message there. None unless a test adds one.
+  final Set<String> historyProvingPluginIds = {};
   Completer<void>? useStarted;
   Future<void>? useGate;
   bool generationCurrent = true;
@@ -96,6 +100,10 @@ class TestPluginRuntime({
 
   @override
   Set<String> get startAllowedPluginIds => Set<String>.unmodifiable(_plugins.keys);
+
+  @override
+  String? historyMessageId({required String pluginId, required String promptId}) =>
+      historyProvingPluginIds.contains(pluginId) ? "history-$promptId" : null;
 
   @override
   PluginQuotaReportingSupport quotaReportingSupport({required String pluginId}) =>

@@ -419,6 +419,16 @@ class ChatHistoryService({
     read: () => _chatHistoryRepository.hasUserPrompt(sessionId: sessionId, promptId: promptId),
   );
 
+  /// Whether the stored chat shows the user message [messageId].
+  Future<bool> hasUserMessage({required String sessionId, required String messageId}) => _enqueueRead(
+    sessionId: sessionId,
+    read: () => _chatHistoryRepository.hasUserMessage(sessionId: sessionId, messageId: messageId),
+  );
+
+  /// Reads the transcript of [sessionId] from its harness now and announces it
+  /// on [historyRefreshes]. A failure only leaves the stored one.
+  Future<void> reimport({required String sessionId}) => _refreshFromHarness(sessionId: sessionId);
+
   /// Re-reads the session in the background when an import waited for the
   /// turn that just ended, or is still fetching, and announces it on
   /// [historyRefreshes].

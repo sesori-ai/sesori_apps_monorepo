@@ -21,6 +21,7 @@ import "../claude_event_dispatcher.dart";
 import "../claude_history_mapper.dart";
 import "../claude_plugin_impl.dart";
 import "../foundation/claude_login_environment.dart";
+import "../foundation/claude_prompt_message_id.dart";
 import "../models/claude_login_command.dart";
 import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
@@ -100,6 +101,9 @@ final class const ClaudePluginDescriptor({
 
   @override
   String get displayName => "Claude Code";
+
+  @override
+  String? historyMessageId({required String promptId}) => claudePromptMessageId(promptId: promptId);
 
   @override
   PluginProjectOwnership get projectOwnership => PluginProjectOwnership.bridgeDerived;

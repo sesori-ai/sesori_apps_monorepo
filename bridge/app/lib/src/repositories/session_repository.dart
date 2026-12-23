@@ -1296,6 +1296,13 @@ class SessionRepository({
   /// Whether [pluginId]'s history may be imported while a session runs a turn.
   bool replaysHistoryDuringTurn({required String pluginId}) => _runtime.replaysHistoryDuringTurn(pluginId: pluginId);
 
+  /// The id the harness history of [sessionId] gives the user message sent as
+  /// [promptId], or null when that history can't tell.
+  Future<String?> historyMessageId({required String sessionId, required String promptId}) async {
+    final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.getSessionMessages);
+    return _runtime.historyMessageId(pluginId: binding.pluginId, promptId: promptId);
+  }
+
   /// Whether the plugin bound to [sessionId] takes image parts inline.
   Future<bool> inlineImagesSupportedForSession({required String sessionId}) async {
     final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.sendPrompt);

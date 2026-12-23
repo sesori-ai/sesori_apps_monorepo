@@ -198,6 +198,15 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     return row != null;
   }
 
+  Future<bool> hasUserMessage({required String sessionId, required String messageId}) async {
+    final row = await customSelect(
+      "SELECT 1 FROM history_messages WHERE session_id = ? AND message_id = ? AND $_isUserMessageSql",
+      variables: [Variable<String>(sessionId), Variable<String>(messageId)],
+      readsFrom: {historyMessagesTable},
+    ).getSingleOrNull();
+    return row != null;
+  }
+
   /// Parts of [messageIds], or of the whole session when [messageIds] is null.
   Future<List<HistoryPartsTableData>> getParts({
     required String sessionId,

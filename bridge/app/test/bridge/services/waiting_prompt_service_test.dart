@@ -28,6 +28,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_left_behind_processes.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -528,6 +529,121 @@ void main() {
     });
   });
 
+  group("a harness whose history proves what it has", () {
+    late _HoldingPlugin harness;
+
+    _Bridge next() => _Bridge(db: db, history: history, usesHolds: true, provesHistory: true);
+
+    Future<void> kill() async {
+      bridge.plugin.isDead = true;
+      bridge = next();
+      await bridge.recover();
+    }
+
+    /// The harness drops what it had not read, and never answered the rest.
+    Future<void> stopWithoutOutput() async {
+      bridge.waiting.beginShutdown();
+      await bridge.stop();
+      bridge = next();
+      await bridge.recover();
+    }
+
+    Future<List<String>> chat() async => [
+      for (final row in await history.database.chatHistoryDao.getMessages(sessionId: "s1", limit: null, before: null))
+        row.messageId,
+    ];
+
+    /// Sends the prompt, which the harness gets and records.
+    Future<void> sendRecorded({required String id, required String text, bool picture = false}) async {
+      await bridge.send(id: id, text: text, picture: picture);
+      expect(await bridge.plugin.handOver(id: id), isTrue);
+      harness.messagesResult = [...harness.messagesResult, _harnessMessage(id: "history-$id")];
+    }
+
+    setUp(() {
+      harness = _HoldingPlugin();
+      history = createTestChatHistory(
+        sessionRepository: singlePluginSessionRepository(
+          plugin: harness,
+          sessionDao: db.sessionDao,
+          projectsDao: db.projectsDao,
+          unseenCalculator: const SessionUnseenCalculator(),
+        ),
+      );
+      bridge = next();
+    });
+
+    for (final (name, end) in [("a kill", kill), ("a normal stop", stopWithoutOutput)]) {
+      test("$name while it worked on a message shows that one once, and sends the one behind it once", () async {
+        await sendRecorded(id: "p1", text: "first", picture: true);
+        await bridge.send(id: "p2", text: "second");
+
+        await end();
+
+        expect(await chat(), ["history-p1"]);
+        expect(bridge.plugin.sent, ["p2"]);
+        expect(await rows(), {"p2": "unsent"});
+        expect(await bridge.queue(), {"p2": QueuedPromptDispatchState.queued});
+
+        // Neither comes back after another restart.
+        expect(await bridge.plugin.handOver(id: "p2"), isTrue);
+        harness.messagesResult = [...harness.messagesResult, _harnessMessage(id: "history-p2")];
+        await end();
+        expect(await chat(), ["history-p1", "history-p2"]);
+        expect(bridge.plugin.sent, isEmpty);
+        expect(await rows(), isEmpty);
+        expect(await bridge.queue(), isEmpty);
+      });
+    }
+
+    test("of two identical messages only the recorded one counts as sent", () async {
+      await sendRecorded(id: "p1", text: "again");
+      await bridge.send(id: "p2", text: "again");
+      expect(await bridge.plugin.handOver(id: "p2"), isTrue);
+      await kill();
+      expect(await bridge.queue(), {"p2": QueuedPromptDispatchState.maybeSent});
+      expect(await rows(), {"p2": "handedOver"});
+      expect(bridge.plugin.sent, isEmpty);
+    });
+
+    test("a history that can't be read leaves it to the user, whose Retry reads it again first", () async {
+      await sendRecorded(id: "p1", text: "first");
+      harness.throwOnGetMessagesError = StateError("offline");
+      await kill();
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.maybeSent});
+
+      harness.throwOnGetMessagesError = null;
+      expect(await bridge.retry(id: "p1"), isTrue);
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await bridge.queue(), isEmpty);
+      expect(await chat(), ["history-p1"]);
+    });
+
+    test("one its harness records only after a refused Retry is not sent by the next", () async {
+      await bridge.send(id: "p1", text: "first");
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await kill();
+      bridge.plugin.sendPromptError = StateError("still running");
+      await expectLater(bridge.retry(id: "p1"), throwsStateError);
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+
+      bridge.plugin.sendPromptError = null;
+      harness.messagesResult = [_harnessMessage(id: "history-p1")];
+      expect(await bridge.retry(id: "p1"), isTrue);
+      expect(bridge.plugin.sent, isEmpty);
+      expect(await rows(), isEmpty);
+    });
+
+    test("Retry of one the history doesn't have sends it once", () async {
+      await bridge.send(id: "p1", text: "first");
+      expect(await bridge.plugin.handOver(id: "p1"), isTrue);
+      await kill();
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.maybeSent});
+      expect(await bridge.retry(id: "p1"), isTrue);
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+  });
+
   test("neither the text nor the picture reaches the log", () async {
     final log = _Sink();
     final level = Log.level;
@@ -569,11 +685,24 @@ Message _userMessage({required String promptId}) => Message.user(
   handoff: null,
 );
 
+PluginMessageWithParts _harnessMessage({required String id}) => PluginMessageWithParts(
+  info: PluginMessage.user(
+    promptId: null,
+    invocation: null,
+    id: id,
+    sessionID: "backend-s1",
+    agent: null,
+    time: const PluginMessageTime(created: 1, completed: null),
+  ),
+  parts: const [],
+);
+
 /// One run of the bridge's prompt services over a database that outlives it.
 class _Bridge({
   required final AppDatabase _db,
   required final TestChatHistory _history,
   final bool _usesHolds = false,
+  final bool _provesHistory = false,
 }) {
   late final _HoldingPlugin plugin = _HoldingPlugin()..usesHolds = _usesHolds;
   final _Mutations mutations = _Mutations();
@@ -582,6 +711,8 @@ class _Bridge({
     sessionDao: _db.sessionDao,
     projectsDao: _db.projectsDao,
     unseenCalculator: const SessionUnseenCalculator(),
+    runtime: createTestPluginRuntime(plugins: [plugin])
+      ..historyProvingPluginIds.addAll([if (_provesHistory) plugin.id]),
   );
   late final SessionOperationDispatcher _dispatcher = SessionOperationDispatcher(sessionRepository: _sessions);
   late final WaitingPromptService waiting = WaitingPromptService(

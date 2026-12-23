@@ -87,6 +87,11 @@ abstract class const BridgePluginDescriptor() {
   /// then keeps what the live stream stored and imports once the turn ends.
   bool get replaysHistoryDuringTurn => true;
 
+  /// The id this backend's history gives the user message sent as [promptId],
+  /// so a bridge started later can tell that the backend has it. Null, the
+  /// default, when the history can't prove that.
+  String? historyMessageId({required String promptId}) => null;
+
   /// Live terminal quota reporting, available only for verified plugin seams.
   PluginQuotaReportingSupport get quotaReportingSupport => PluginQuotaReportingSupport.unavailable;
 
