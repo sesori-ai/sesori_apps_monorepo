@@ -133,6 +133,11 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   gone only when a list read since the start had it and none has it now, so one that only the project folder has still
   goes through from a worktree session. A new session's
   first prompt is not checked. Switching a running session away from an unlisted model and back is Claude's to refuse.
+- Codex: a command it no longer lists, or an effort the message's model no longer lists, fails as stale before the
+  turn starts. The thread's own effort still goes through, and nothing is refused without a list. A command counts as
+  gone only when a list read since the start had it and none has it now, so one that only the project folder has still
+  goes through from a worktree session, also right after a restart. A gone model is sent
+  on purpose: the message stays in the chat with Codex's own error, which names the model.
 - Claude: options are project-scoped (project, user and Claude's own `.claude/commands` and `.claude/skills`, by
   Claude's listing rules; plugins enabled only in project settings, parent folders' `.claude` and project-level
   `skillOverrides` are not applied). A probe runs in a temporary mirror holding only command and skill file copies,

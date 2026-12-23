@@ -34,10 +34,11 @@ class CodexSkillRepository({required final CodexAppServerApi _appServerApi}) {
   }
 
   /// The `SKILL.md` path of the enabled skill [name] that Codex resolves for
-  /// [cwd], or null when it has none.
+  /// [cwd], or null when its list has none. Throws when Codex answered without
+  /// a list for [cwd].
   Future<String?> findSkillPath({required String cwd, required String name}) async {
     final response = await _appServerApi.listSkills(cwd: cwd);
-    if (response.data.isEmpty) return null;
+    if (response.data.isEmpty) throw StateError("codex listed no skills for the directory");
     for (final skill in response.data.first.skills) {
       if (skill.enabled && skill.name == name) return skill.path;
     }

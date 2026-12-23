@@ -1276,6 +1276,7 @@ class CodexPlugin._({
   }) async {
     await _connectedClient();
     _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    await _requireEffortAvailable(threadId: sessionId, model: model, variant: variant, operation: "sendPrompt");
     await _startTurn(
       threadId: sessionId,
       promptId: promptId,
@@ -1304,6 +1305,12 @@ class CodexPlugin._({
   }) async {
     await _connectedClient();
     _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    await _requireEffortAvailable(
+      threadId: sessionId,
+      model: model,
+      variant: variant,
+      operation: "rewindAndSendPrompt",
+    );
     final turnId = await _sessionService.rewindTurnId(
       threadId: sessionId,
       beforeMessageId: beforeMessageId,
@@ -1437,6 +1444,7 @@ class CodexPlugin._({
   }) async {
     await _connectedClient();
     _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    await _requireEffortAvailable(threadId: sessionId, model: model, variant: variant, operation: "sendCommand");
     if (model != null) {
       _eventMapper.setThreadModel(threadId: sessionId, model: model.modelID);
     }
@@ -1760,6 +1768,28 @@ class CodexPlugin._({
       }
       return Set<String>.unmodifiable(activeSessionIds);
     }().timeout(budget);
+  }
+
+  /// Refuses a reasoning effort Codex no longer lists for [model], unless the
+  /// thread already runs with it. A gone model is left to Codex, whose own
+  /// error in the chat names it.
+  Future<void> _requireEffortAvailable({
+    required String threadId,
+    required ({String providerID, String modelID})? model,
+    required PluginSessionVariant? variant,
+    required String operation,
+  }) async {
+    if (model == null || variant == null || variant.id.isEmpty) return;
+    if (!_sessionService.lacksEffort(modelId: model.modelID, effort: variant.id)) return;
+    // The resume reports the effort of a thread this bridge has not run yet.
+    final evidenceRevision = _turnEvidenceRevisionByThread[threadId] ?? 0;
+    final resumed = await _sessionService.resumeThreadIfNeeded(threadId: threadId, force: false);
+    _applyResumedThread(threadId: threadId, resumed: resumed, evidenceRevision: evidenceRevision);
+    if (_eventMapper.threadEffort(threadId: threadId) == variant.id) return;
+    throw PluginStaleOptionsException(
+      operation: operation,
+      message: "Codex no longer offers the selected effort",
+    );
   }
 
   Future<void> _startTurn({

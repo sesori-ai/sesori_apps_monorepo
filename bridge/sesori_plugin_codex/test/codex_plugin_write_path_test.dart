@@ -798,6 +798,117 @@ void main() {
       });
     });
 
+    group("an effort Codex no longer lists", () {
+      const models = _Response(
+        result: {
+          "data": [
+            {
+              "id": "gpt-5.5",
+              "displayName": "GPT-5.5",
+              "hidden": false,
+              "isDefault": true,
+              "supportedReasoningEfforts": [
+                {"reasoningEffort": "low", "description": "Fast"},
+              ],
+            },
+            {
+              "id": "gpt-5.4",
+              "displayName": "GPT-5.4",
+              "hidden": false,
+              "isDefault": false,
+              "supportedReasoningEfforts": [
+                {"reasoningEffort": "high", "description": "Deep"},
+              ],
+            },
+          ],
+        },
+      );
+      const turn = _Response(
+        result: {
+          "turn": {"id": "u-effort"},
+        },
+      );
+      _Response resumed({required String effort}) => _Response(
+        result: {
+          "thread": {"id": "t-effort", "cwd": "/work/sample"},
+          "model": "gpt-5.5",
+          "reasoningEffort": effort,
+        },
+      );
+      Future<void> send({required String model, required String effort, required String text}) => plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prompt-1",
+        sessionId: "t-effort",
+        parts: [PluginPromptPart.text(text: text)],
+        variant: PluginSessionVariant(id: effort),
+        agent: null,
+        model: (providerID: "openai", modelID: model),
+      );
+      final isRefused = throwsA(isA<PluginStaleOptionsException>());
+      Matcher sentWith({required String model, required String effort}) => containsPair("collaborationMode", {
+        "mode": "default",
+        "settings": {"model": model, "reasoning_effort": effort},
+      });
+
+      Future<void> listModels() async {
+        await plugin.initialize();
+        await plugin.getProviders(projectId: "/work/sample");
+      }
+
+      test("is refused for a prompt and a command, by the efforts of the model it is sent with", () async {
+        fake.respondInOrder([const _Response(result: _initOk), models, resumed(effort: "low")]);
+        await listModels();
+
+        // Only the other model lists "high".
+        await expectLater(send(model: "gpt-5.5", effort: "high", text: "go on"), isRefused);
+        await expectLater(
+          plugin.sendCommand(
+            accountId: null,
+            origin: PluginPromptOrigin.user,
+            fastMode: false,
+            promptId: "prompt-2",
+            sessionId: "t-effort",
+            command: "review",
+            arguments: "",
+            userVisibleArguments: null,
+            variant: const PluginSessionVariant(id: "high"),
+            agent: null,
+            model: (providerID: "openai", modelID: "gpt-5.5"),
+          ),
+          isRefused,
+        );
+        expect(fake.sentMethods, isNot(contains("turn/start")));
+      });
+
+      test("is sent before Codex's models were read", () async {
+        fake.respondInOrder([const _Response(result: _initOk), resumed(effort: "low"), turn]);
+
+        await send(model: "gpt-5.5", effort: "high", text: "go on");
+
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-5.5", effort: "high"));
+      });
+
+      test("is sent when it is the session's own", () async {
+        fake.respondInOrder([const _Response(result: _initOk), models, resumed(effort: "high"), turn]);
+        await listModels();
+
+        await send(model: "gpt-5.5", effort: "high", text: "go on");
+
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-5.5", effort: "high"));
+      });
+
+      test("does not refuse a model that is gone, nor typed text that looks like a command", () async {
+        fake.respondInOrder([const _Response(result: _initOk), models, resumed(effort: "low"), turn, turn]);
+        await listModels();
+
+        await send(model: "gpt-gone", effort: "high", text: r"$gone and /gone are typed");
+
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-gone", effort: "high"));
+      });
+    });
+
     test("native compaction clears pending turn evidence", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),

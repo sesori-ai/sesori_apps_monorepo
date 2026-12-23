@@ -91,6 +91,12 @@ class CodexSessionService({
   /// unsubscribe never races the resume.
   final Map<String, Future<CodexResumedThread>> _pendingResumes = {};
   final Map<String, String> _threadModels = {};
+
+  /// The models Codex last listed; empty until it listed them once.
+  List<PluginModel> _listedModels = const [];
+
+  /// The folders Codex listed each command for since the start.
+  final Map<String, Set<String>> _commandDirectories = {};
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
 
@@ -573,6 +579,9 @@ class CodexSessionService({
     final List<PluginCommand> commands;
     try {
       commands = await _connectedSkillRepository.listCommands(cwd: target);
+      for (final command in commands) {
+        (_commandDirectories[command.name] ??= {}).add(target);
+      }
     } on Object catch (error, stackTrace) {
       Log.w(
         "[codex] skill discovery failed; exposing compact only",
@@ -1031,10 +1040,19 @@ class CodexSessionService({
     // The model reads the same `$name` text either way; naming the skill as
     // well lets the transcript show it as the `/name` the user picked.
     String? skillPath;
+    var isGone = false;
     try {
       skillPath = await _connectedSkillRepository.findSkillPath(cwd: cwd, name: command);
+      isGone = skillPath == null && await _wasDropped(command: command);
     } on Object catch (error, stackTrace) {
       Log.w("[codex] skill lookup failed; invoking it by text only", error, stackTrace);
+    }
+    // Codex would answer it as ordinary text.
+    if (isGone) {
+      throw const PluginStaleOptionsException(
+        operation: "sendCommand",
+        message: "Codex no longer offers the selected command",
+      );
     }
     return await _connectedThreadRepository.startTurn(
       threadId: threadId,
@@ -1047,6 +1065,24 @@ class CodexSessionService({
       fastMode: fastMode,
     );
   }
+
+  /// Whether every folder that listed [command] since the start dropped it.
+  /// False when none did: a session can run in a worktree of a project whose
+  /// list was not read yet, and only the project may have the command.
+  Future<bool> _wasDropped({required String command}) async {
+    final directories = _commandDirectories[command];
+    if (directories == null) return false;
+    for (final directory in directories) {
+      if (await _connectedSkillRepository.findSkillPath(cwd: directory, name: command) != null) return false;
+    }
+    return true;
+  }
+
+  /// Whether Codex lists the model [modelId] without the reasoning [effort].
+  /// False until its models were read, and for a model it names no efforts for.
+  bool lacksEffort({required String modelId, required String effort}) => _listedModels.any(
+    (model) => model.id == modelId && model.variants.isNotEmpty && !model.variants.contains(effort),
+  );
 
   Future<String?> _resolveTurnModel({
     required String threadId,
@@ -1406,7 +1442,9 @@ class CodexSessionService({
       );
     }
     try {
-      return (catalog: await repository.listModels(), usedFallback: false);
+      final catalog = await repository.listModels();
+      _listedModels = catalog.models;
+      return (catalog: catalog, usedFallback: false);
     } on Object catch (error, stackTrace) {
       Log.w(
         "[codex] model discovery failed; using configured fallback",
