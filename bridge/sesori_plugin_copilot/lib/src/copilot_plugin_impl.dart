@@ -219,6 +219,17 @@ class CopilotPlugin._({
     }
   }
 
+  /// Copilot joins a prompt's text blocks into one replayed user chunk
+  /// (verified 1.0.129), so none continues another.
+  @override
+  Future<AcpSessionReplayCollector> createSessionReplayCollector({
+    required String sessionId,
+    required AcpReplayCollectorFactory collectorFactory,
+  }) async => AcpWholeUserChunkReplayCollector(
+    standardCollector: collectorFactory(toolPartSuppression: null),
+    continuesUserMessage: ({required text}) => false,
+  );
+
   @override
   Future<void> dispose() async {
     try {

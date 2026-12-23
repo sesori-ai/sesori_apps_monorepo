@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:acp_plugin/acp_plugin.dart";
 import "package:acp_plugin/acp_testing.dart";
 import "package:copilot_plugin/copilot_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -67,6 +68,54 @@ void main() {
     });
 
     Future<void> pump() => Future<void>.delayed(Duration.zero);
+
+    group("history Copilot replays", () {
+      test("keeps the prompt after one killed before any output apart", () async {
+        expect(
+          await _replayedPrompts(
+            plugin: plugin,
+            updates: [
+              _chunk(role: "user", text: "Run the tests"),
+              _chunk(role: "user", text: "Then commit"),
+              _chunk(role: "agent", text: "done"),
+            ],
+          ),
+          ["Run the tests", "Then commit"],
+        );
+      });
+
+      test("keeps the prompt after one killed during a command apart", () async {
+        expect(
+          await _replayedPrompts(
+            plugin: plugin,
+            updates: [
+              _chunk(role: "user", text: "Run the tests"),
+              _replayedCommand,
+              _chunk(role: "user", text: "Then commit"),
+              _chunk(role: "agent", text: "done"),
+            ],
+          ),
+          ["Run the tests", "Then commit"],
+        );
+      });
+
+      // Copilot 1.0.129 joins the texts into one chunk and leaves the picture out.
+      test("keeps a finished prompt with a picture and a saved file whole", () async {
+        expect(
+          await _replayedPrompts(
+            plugin: plugin,
+            updates: [
+              _chunk(role: "user", text: "Run the tests"),
+              _chunk(role: "user", text: 'Look\nAttached file "notes.csv": `/tmp/notes.csv`'),
+              _chunk(role: "agent", text: "done"),
+              _chunk(role: "user", text: "Thanks"),
+              _chunk(role: "agent", text: "done"),
+            ],
+          ),
+          ["Run the tests", 'Look\nAttached file "notes.csv": `/tmp/notes.csv`', "Thanks"],
+        );
+      });
+    });
 
     Map<String, dynamic> catalogResult({
       required String model,
@@ -680,3 +729,53 @@ void main() {
     });
   });
 }
+
+/// Runs [updates] through the collector the plugin creates and returns the
+/// text of each user message.
+Future<List<String>> _replayedPrompts({
+  required AcpPlugin plugin,
+  required List<Map<String, dynamic>> updates,
+}) async {
+  final collector = await plugin.createSessionReplayCollector(
+    sessionId: "replayed",
+    collectorFactory: ({required toolPartSuppression}) => AcpReplayCollector(
+      sessionUpdateNormalizer: null,
+      shellCommandResolver: null,
+      toolNameResolver: null,
+      sesoriToolResolver: null,
+      sessionId: "replayed",
+      agentId: "agent",
+      initialUserMessage: null,
+      messageIdOverride: null,
+      messageTimeResolver: null,
+      haltClassifier: null,
+      toolPartReplacement: null,
+      toolPartSuppression: toolPartSuppression,
+    ),
+  );
+  for (final update in updates) {
+    collector.consumeNotification(
+      notification: AcpNotification(
+        method: "session/update",
+        params: {"sessionId": "replayed", "update": update},
+      ),
+    );
+  }
+  return [
+    for (final message in collector.buildWithAssistantSelection(modelId: null, providerId: null, variant: null))
+      if (message.info is PluginMessageUser)
+        message.parts.whereType<PluginMessagePartText>().map((part) => part.text).join(),
+  ];
+}
+
+Map<String, dynamic> _chunk({required String role, required String text}) => {
+  "sessionUpdate": "${role}_message_chunk",
+  "content": {"type": "text", "text": text},
+};
+
+const Map<String, dynamic> _replayedCommand = {
+  "sessionUpdate": "tool_call",
+  "toolCallId": "call-1",
+  "title": "npm test",
+  "status": "pending",
+};

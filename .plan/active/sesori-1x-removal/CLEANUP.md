@@ -416,6 +416,10 @@ Each entry: what it is, where it lives, and why it is still needed.
     `projectListRunning` and `projectListNewActivity` strings it still uses.
   - The `autoMerged` flag on a pull request watch: still on the wire, read by
     no 2.0 screen since the Pull requests list went (v1.16 apps show it).
+- Known 1.x gap, left unfixed: a new session's first message can be lost if the
+  bridge stops right as the session is created. The fix was closed unmerged
+  (#3585). Its branch `feat/keep-accepted-first-message` stays until 2.0 ships;
+  delete it then.
 
 ## Approved feature removals (phase 2)
 
