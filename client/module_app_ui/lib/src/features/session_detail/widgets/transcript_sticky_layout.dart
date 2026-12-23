@@ -105,6 +105,8 @@ int currentTranscriptStickyIndex({required List<TranscriptStickyOpener> openers,
 /// next message pushes it up and out, [transcriptStickyGap] above itself, and
 /// then pins the same way. The halo shows only while rows slide under the
 /// compact pin, and drains as the next message arrives or the bubble returns.
+/// The first message still on its way, at [firstPending] after every opener,
+/// pushes the last one out like that too, but never pins itself.
 ///
 /// A bubble taller than [transcriptStickyMaxStartHeight], or than the rows
 /// between the pin line and [viewportBottom], would hide lines the reader can
@@ -124,6 +126,7 @@ int currentTranscriptStickyIndex({required List<TranscriptStickyOpener> openers,
 /// bubbles those pins stand in for stay hidden.
 TranscriptStickyLayout layOutTranscriptStickyPrompts({
   required List<TranscriptStickyOpener> openers,
+  required TranscriptStickyPlace? firstPending,
   required TranscriptStickyLayout previous,
   required Map<String, TranscriptPinHeights> heights,
   required Set<String> cutOpenerIds,
@@ -168,7 +171,7 @@ TranscriptStickyLayout layOutTranscriptStickyPrompts({
       ),
       TranscriptStickyAbove() || TranscriptStickyBelow() => (compact, 1.0),
     };
-    final nextTop = switch (openers.elementAtOrNull(index + 1)?.place) {
+    final nextTop = switch (openers.elementAtOrNull(index + 1)?.place ?? firstPending) {
       TranscriptStickyAbove() => double.negativeInfinity,
       TranscriptStickyBuilt(:final top) => top,
       TranscriptStickyBelow() || null => double.infinity,
