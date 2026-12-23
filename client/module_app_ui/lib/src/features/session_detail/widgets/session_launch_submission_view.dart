@@ -220,8 +220,8 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
           final name? => loc.sessionDetailSendFailedSessionOpenInHarness(name),
           null => loc.sessionDetailSendFailedSessionOpenElsewhere,
         },
-        // Only the session screen's stale-options recovery holds a model refusal.
-        UncertainPromptSend() || ModelUnavailablePromptSend() => null,
+        // Only the session screen's stale-options recovery names a gone pick.
+        UncertainPromptSend() || PickUnavailablePromptSend() => null,
       },
       onRetry: onRetry == null || failure is OptionsChangedPromptSend ? null : () => onRetry(promptId: promptId),
       onRemove: onRemove == null || !failure.provesNotRun ? null : () => onRemove(promptId: promptId),

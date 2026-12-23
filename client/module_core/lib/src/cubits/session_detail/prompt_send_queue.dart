@@ -88,7 +88,7 @@ class PromptSendQueue() {
 
   /// Moves the first pending submission into the active slot.
   QueuedSessionSubmission? beginSend() {
-    if (_active != null || _failed != null || _items.isEmpty || _items.first is UnavailableQueuedCommandSubmission) {
+    if (_active != null || _failed != null || _items.isEmpty) {
       return null;
     }
     return _active = _items.removeFirst();
@@ -170,10 +170,11 @@ class PromptSendQueue() {
 
   /// Moves the pending head [promptId], requeued by [failSend], into the
   /// failed slot, for a rejection found to need the user once the send is
-  /// over.
-  void holdPendingHead({required String promptId, required PromptSendFailure failure}) {
-    if (_failed != null || _items.firstOrNull?.promptId != promptId) return;
+  /// over. False when it is no longer the head, such as after its removal.
+  bool holdPendingHead({required String promptId, required PromptSendFailure failure}) {
+    if (_failed != null || _items.firstOrNull?.promptId != promptId) return false;
     _failed = LocalSendFailed(submission: _items.removeFirst(), failure: failure);
+    return true;
   }
 
   /// Puts the failed submission back at the head, so its resend carries the
@@ -200,35 +201,6 @@ class PromptSendQueue() {
     _items
       ..clear()
       ..addAll(replacements);
-  }
-
-  /// Marks one pending command as unavailable while retaining its authored
-  /// text and FIFO position for explicit user removal.
-  void markCommandUnavailable({required String promptId}) {
-    replacePending(
-      update: (submission) => switch (submission) {
-        QueuedCommandSubmission(
-          promptId: final submissionPromptId,
-          :final text,
-          :final command,
-          :final commandSource,
-          :final agent,
-          :final agentModel,
-          :final fastMode,
-        )
-            when submissionPromptId == promptId =>
-          QueuedSessionSubmission.unavailableCommand(
-            promptId: submissionPromptId,
-            text: text,
-            command: command,
-            commandSource: commandSource,
-            agent: agent,
-            agentModel: agentModel,
-            fastMode: fastMode,
-          ),
-        QueuedTextSubmission() || QueuedCommandSubmission() || UnavailableQueuedCommandSubmission() => submission,
-      },
-    );
   }
 
   /// Remove a submission by index (user cancellation).

@@ -500,12 +500,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         PregoPopupAlertsNotificationsVariant.warning,
         const Duration(seconds: 8),
       ),
-      SessionDetailCommandUnavailable() => (
-        context.loc.sessionDetailCommandUnavailable,
-        null,
-        PregoPopupAlertsNotificationsVariant.error,
-        const Duration(seconds: 3),
-      ),
       SessionDetailAutoContinuationUnavailable() => (
         context.loc.sessionAutoContinuationUnavailable,
         null,

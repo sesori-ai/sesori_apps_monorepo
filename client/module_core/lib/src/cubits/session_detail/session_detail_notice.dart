@@ -21,10 +21,6 @@ final class const SessionDetailPromptOptionsRecoveryFailed() extends SessionDeta
 /// privacy-safe presentation supplied by the plugin.
 final class const SessionDetailAuthenticationRequired({required final String actionHint}) extends SessionDetailNotice;
 
-/// A refreshed command catalog no longer contains the queued command. The
-/// command remains visible but blocked until the user removes it.
-final class const SessionDetailCommandUnavailable() extends SessionDetailNotice;
-
 final class const SessionDetailAutoContinuationUnavailable() extends SessionDetailNotice;
 
 final class const SessionDetailAutoContinuationUpdateFailed() extends SessionDetailNotice;

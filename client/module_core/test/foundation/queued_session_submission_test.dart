@@ -58,15 +58,6 @@ void main() {
         fastMode: false,
         commandSource: null,
       ),
-      "unavailable": ({required text}) => QueuedSessionSubmission.unavailableCommand(
-        promptId: "prm_a",
-        text: text,
-        command: "review",
-        agent: null,
-        agentModel: null,
-        fastMode: false,
-        commandSource: null,
-      ),
     };
 
     variants.forEach((name, command) {

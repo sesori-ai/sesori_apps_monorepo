@@ -1973,7 +1973,6 @@
   "sessionDetailSubtaskUnnamed": "Background task",
   "sessionDetailQueuedMessage": "Queued",
   "sessionDetailQueuedCommand": "Queued command",
-  "sessionDetailUnavailableCommand": "Command unavailable",
   "sessionDetailQueueCancellationFailed": "Cancellation was not confirmed. The message may already have been sent.",
   "sessionDetailQueueRemovalFailed": "Couldn’t remove the message. Try again.",
   "sessionDetailRemovingMessage": "Removing…",
@@ -1999,9 +1998,45 @@
   "@sessionDetailSendFailedOptionsChanged": {
     "description": "Reason under a message sent while a new session was starting, refused because an agent, model or command it uses is no longer available; only Remove follows it."
   },
-  "sessionDetailSendFailedModelUnavailable": "This model isn’t available on this harness. Pick another model, then retry.",
+  "sessionDetailSendFailedModelUnavailable": "The model “{model}” is no longer available. Check the model and effort below, then retry.",
   "@sessionDetailSendFailedModelUnavailable": {
-    "description": "Reason under a message the harness refused because it can't run the session's model; Retry sends it with the model picked in the composer."
+    "description": "Reason under a message refused because the harness no longer offers the model it was sent with; Retry sends it with the model and effort picked in the composer below, and Remove follows it.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "Opus 5.5"
+      }
+    }
+  },
+  "sessionDetailSendFailedEffortUnavailable": "The effort “{effort}” is no longer available. Check the model and effort below, then retry.",
+  "@sessionDetailSendFailedEffortUnavailable": {
+    "description": "Reason under a message refused because its model no longer offers the effort level it was sent with; Retry sends it with the model and effort picked in the composer below, and Remove follows it.",
+    "placeholders": {
+      "effort": {
+        "type": "String",
+        "example": "High"
+      }
+    }
+  },
+  "sessionDetailSendFailedAgentUnavailable": "The agent “{agent}” is no longer available. Pick another one, then retry.",
+  "@sessionDetailSendFailedAgentUnavailable": {
+    "description": "Reason under a message refused because the harness no longer offers the agent (mode) it was sent with; Retry sends it with the agent picked in the composer, and Remove follows it.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Plan"
+      }
+    }
+  },
+  "sessionDetailSendFailedCommandUnavailable": "The command “/{command}” is no longer available. Remove this message and send it another way.",
+  "@sessionDetailSendFailedCommandUnavailable": {
+    "description": "Reason under a slash command refused because the harness no longer offers it; only Remove follows it.",
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "review"
+      }
+    }
   },
   "sessionDetailSendFailedSessionOpenElsewhere": "This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry.",
   "@sessionDetailSendFailedSessionOpenElsewhere": {
@@ -2019,7 +2054,6 @@
   "sessionDetailPromptOptionsUpdated": "Prompt options changed. Updated settings and retrying your message.",
   "sessionDetailPromptOptionsRecoveryFailed": "Couldn’t apply updated prompt options. Your message remains queued.",
   "sessionDetailAuthenticationRequired": "Provider login required",
-  "sessionDetailCommandUnavailable": "That command is no longer available. Remove it from the queue to continue.",
   "sessionDetailCancelQueued": "Cancel",
   "sessionDetailRemoveQueued": "Remove",
   "sessionDetailOptionsModel": "Model",

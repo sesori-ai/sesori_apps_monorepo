@@ -1,5 +1,13 @@
 import "package:meta/meta.dart";
 
+/// A choice a prompt is sent with, which its harness can stop offering.
+enum PromptPick() {
+  model,
+  effort,
+  agent,
+  command,
+}
+
 /// How a prompt send failed, as far as this client can tell.
 @immutable
 sealed class const PromptSendFailure() {
@@ -12,11 +20,12 @@ sealed class const PromptSendFailure() {
   /// been accepted, so only a same-id Retry is safe.
   const factory uncertain() = UncertainPromptSend;
 
-  /// The bridge refused the session's own model, which the harness does not
-  /// offer, so the prompt did not run and the user may remove it. Only the
-  /// user picking another model fixes it, so Retry sends with their current
+  /// The bridge refused the prompt because the harness no longer offers its
+  /// [pick], so the prompt did not run and the user may remove it. The pick is
+  /// never replaced for them: Retry sends with what the composer shows by then,
+  /// and a gone command offers only Remove. [name] is what the app calls the
   /// pick.
-  const factory modelUnavailable() = ModelUnavailablePromptSend;
+  const factory pickUnavailable({required PromptPick pick, required String name}) = PickUnavailablePromptSend;
 
   /// The bridge refused an option the prompt names (agent, model, variant,
   /// fast mode or command) as one it no longer offers, so the prompt did not
@@ -32,7 +41,7 @@ sealed class const PromptSendFailure() {
   /// Whether the bridge proved the prompt did not run, so removing it is safe.
   bool get provesNotRun => switch (this) {
     RejectedPromptSend() ||
-    ModelUnavailablePromptSend() ||
+    PickUnavailablePromptSend() ||
     OptionsChangedPromptSend() ||
     SessionOpenElsewherePromptSend() => true,
     UncertainPromptSend() => false,
@@ -55,12 +64,13 @@ final class const UncertainPromptSend() extends PromptSendFailure {
   int get hashCode => runtimeType.hashCode;
 }
 
-final class const ModelUnavailablePromptSend() extends PromptSendFailure {
+final class const PickUnavailablePromptSend({required final PromptPick pick, required final String name})
+    extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is ModelUnavailablePromptSend;
+  bool operator ==(Object other) => other is PickUnavailablePromptSend && other.pick == pick && other.name == name;
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => Object.hash(runtimeType, pick, name);
 }
 
 final class const OptionsChangedPromptSend() extends PromptSendFailure {

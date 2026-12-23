@@ -151,7 +151,8 @@ void main() {
       promptId: captureAny(named: "promptId"),
       text: "first prompt, edited",
       attachments: const [],
-      agent: any(named: "agent"),
+      // The session's own, although no agents are on offer.
+      agent: "Agent",
       model: any(named: "model"),
       variant: any(named: "variant"),
       fastMode: any(named: "fastMode"),
@@ -468,7 +469,7 @@ SessionDetailSnapshot _snapshot({required List<MessageWithParts> messages, requi
       providerData: null,
       commands: const [],
       canonicalSessionTitle: null,
-      promptDefaults: null,
+      promptDefaults: const SessionPromptDefaults(agent: "Agent", model: null),
       isRootSession: true,
       isArchived: false,
       cannotContinueMessage: null,

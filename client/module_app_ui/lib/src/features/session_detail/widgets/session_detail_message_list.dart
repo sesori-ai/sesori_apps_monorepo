@@ -20,6 +20,7 @@ import "handoff_card.dart";
 import "handoff_marker_row.dart";
 import "jump_to_edge_pill.dart";
 import "message_timestamp_reveal.dart";
+import "model_effort/model_effort_chip.dart" show effortLevelWord;
 import "queued_message_bubble.dart";
 import "retry_error_message_card.dart";
 import "scroll_follow_tracker.dart";
@@ -1840,15 +1841,25 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 mayHaveBeenSent: false,
                 reason: switch (widget.localSend) {
                   LocalSendFailed(failure: RejectedPromptSend(:final reason)) => reason,
-                  LocalSendFailed(failure: ModelUnavailablePromptSend()) =>
-                    context.loc.sessionDetailSendFailedModelUnavailable,
+                  LocalSendFailed(failure: PickUnavailablePromptSend(:final pick, :final name)) => switch (pick) {
+                    PromptPick.model => context.loc.sessionDetailSendFailedModelUnavailable(name),
+                    PromptPick.effort => context.loc.sessionDetailSendFailedEffortUnavailable(
+                      effortLevelWord(level: name),
+                    ),
+                    PromptPick.agent => context.loc.sessionDetailSendFailedAgentUnavailable(name),
+                    PromptPick.command => context.loc.sessionDetailSendFailedCommandUnavailable(name),
+                  },
                   LocalSendFailed(failure: SessionOpenElsewherePromptSend()) => switch (widget.harnessName) {
                     final name? => context.loc.sessionDetailSendFailedSessionOpenInHarness(name),
                     null => context.loc.sessionDetailSendFailedSessionOpenElsewhere,
                   },
                   LocalSendIdle() || LocalSendSending() || LocalSendFailed() => null,
                 },
-                onRetry: widget.onRetryFailedSend,
+                onRetry: switch (widget.localSend) {
+                  // The composer can't pick another command for it.
+                  LocalSendFailed(failure: PickUnavailablePromptSend(pick: PromptPick.command)) => null,
+                  LocalSendIdle() || LocalSendSending() || LocalSendFailed() => widget.onRetryFailedSend,
+                },
                 onRemove: widget.onRemoveFailedSend,
               ),
               // Accepted but not yet listed, so nothing says it is queued.
@@ -1857,12 +1868,6 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 sendingSince: _promptSentAt[entryId],
                 reservesLine: false,
               ),
-              _TransientStage.pending when submission is UnavailableQueuedCommandSubmission =>
-                QueuedMessageBubblePresentation.commandUnavailable(
-                  onRemove: onCancelQueuedMessage == null
-                      ? null
-                      : () => _cancelQueuedSubmission(submission: submission),
-                ),
               _TransientStage.pending =>
                 onCancelQueuedMessage == null
                     ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])

@@ -4312,12 +4312,6 @@ abstract class AppLocalizations {
   /// **'Queued command'**
   String get sessionDetailQueuedCommand;
 
-  /// No description provided for @sessionDetailUnavailableCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Command unavailable'**
-  String get sessionDetailUnavailableCommand;
-
   /// No description provided for @sessionDetailQueueCancellationFailed.
   ///
   /// In en, this message translates to:
@@ -4366,11 +4360,29 @@ abstract class AppLocalizations {
   /// **'An option this message uses is no longer available. Remove it and send it again.'**
   String get sessionDetailSendFailedOptionsChanged;
 
-  /// Reason under a message the harness refused because it can't run the session's model; Retry sends it with the model picked in the composer.
+  /// Reason under a message refused because the harness no longer offers the model it was sent with; Retry sends it with the model and effort picked in the composer below, and Remove follows it.
   ///
   /// In en, this message translates to:
-  /// **'This model isn’t available on this harness. Pick another model, then retry.'**
-  String get sessionDetailSendFailedModelUnavailable;
+  /// **'The model “{model}” is no longer available. Check the model and effort below, then retry.'**
+  String sessionDetailSendFailedModelUnavailable(String model);
+
+  /// Reason under a message refused because its model no longer offers the effort level it was sent with; Retry sends it with the model and effort picked in the composer below, and Remove follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'The effort “{effort}” is no longer available. Check the model and effort below, then retry.'**
+  String sessionDetailSendFailedEffortUnavailable(String effort);
+
+  /// Reason under a message refused because the harness no longer offers the agent (mode) it was sent with; Retry sends it with the agent picked in the composer, and Remove follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent “{agent}” is no longer available. Pick another one, then retry.'**
+  String sessionDetailSendFailedAgentUnavailable(String agent);
+
+  /// Reason under a slash command refused because the harness no longer offers it; only Remove follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'The command “/{command}” is no longer available. Remove this message and send it another way.'**
+  String sessionDetailSendFailedCommandUnavailable(String command);
 
   /// Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry and Remove follow it.
   ///
@@ -4401,12 +4413,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider login required'**
   String get sessionDetailAuthenticationRequired;
-
-  /// No description provided for @sessionDetailCommandUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'That command is no longer available. Remove it from the queue to continue.'**
-  String get sessionDetailCommandUnavailable;
 
   /// No description provided for @sessionDetailCancelQueued.
   ///

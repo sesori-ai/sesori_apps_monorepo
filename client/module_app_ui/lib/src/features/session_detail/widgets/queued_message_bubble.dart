@@ -31,7 +31,6 @@ sealed class const QueuedMessageBubblePresentation() {
   /// for, which shows its line at once.
   const factory pending({required VoidCallback onCancel, required DateTime? sentAt}) = PendingMessageBubblePresentation;
   const factory pendingReadOnly({required DateTime? sentAt}) = ReadOnlyPendingMessageBubblePresentation;
-  const factory commandUnavailable({required VoidCallback? onRemove}) = UnavailableCommandBubblePresentation;
 
   /// A send that failed, or one nobody knows the outcome of when
   /// [mayHaveBeenSent]. [reason] is the harness's explanation, written for
@@ -64,9 +63,6 @@ final class const PendingMessageBubblePresentation({
 }) extends QueuedMessageBubblePresentation;
 
 final class const ReadOnlyPendingMessageBubblePresentation({required final DateTime? sentAt})
-    extends QueuedMessageBubblePresentation;
-
-final class const UnavailableCommandBubblePresentation({required final VoidCallback? onRemove})
     extends QueuedMessageBubblePresentation;
 
 final class const FailedMessageBubblePresentation({
@@ -121,13 +117,12 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
   /// fade the outline.
   bool _wasOutlined = false;
 
-  /// The states whose line waits. A failure and an unavailable command need
-  /// acting on, so theirs shows at once.
+  /// The states whose line waits. A failure needs acting on, so its line
+  /// shows at once.
   static bool _waitsForStatus(QueuedMessageBubblePresentation presentation) => switch (presentation) {
     SendingMessageBubblePresentation() ||
     PendingMessageBubblePresentation() ||
     ReadOnlyPendingMessageBubblePresentation() => true,
-    UnavailableCommandBubblePresentation() ||
     FailedMessageBubblePresentation() ||
     RemovingMessageBubblePresentation() ||
     DeliveredMessageBubblePresentation() => false,
@@ -137,7 +132,6 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
     SendingMessageBubblePresentation(:final sendingSince) => sendingSince,
     PendingMessageBubblePresentation(:final sentAt) => sentAt,
     ReadOnlyPendingMessageBubblePresentation(:final sentAt) => sentAt,
-    UnavailableCommandBubblePresentation() ||
     FailedMessageBubblePresentation() ||
     RemovingMessageBubblePresentation() ||
     DeliveredMessageBubblePresentation() => null,
@@ -263,44 +257,6 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
         label: isCommand ? loc.sessionDetailQueuedCommand : loc.sessionDetailQueuedMessage,
         color: prego.colors.textTertiary,
       ),
-      UnavailableCommandBubblePresentation(:final onRemove) => Wrap(
-        alignment: wrapEdge,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: PregoSpacing.xs,
-        runSpacing: PregoSpacing.xs,
-        children: [
-          _status(
-            prego: prego,
-            icon: Icon(
-              TablerRegular.alert_circle,
-              size: PregoIconSize.sm,
-              color: prego.colors.fgErrorPrimary,
-            ),
-            label: loc.sessionDetailUnavailableCommand,
-            color: prego.colors.textErrorPrimary,
-          ),
-          if (onRemove != null) ...[
-            TextButton.icon(
-              onPressed: onRemove,
-              icon: const Icon(TablerRegular.x, size: PregoIconSize.sm),
-              label: Text(loc.sessionDetailRemoveQueued),
-              style: TextButton.styleFrom(
-                foregroundColor: prego.colors.textErrorPrimary,
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: PregoSpacing.md,
-                ),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: prego.textTheme.textXs.medium,
-                shape: const StadiumBorder(),
-              ),
-            ),
-          ],
-        ],
-      ),
-      // Wraps so both actions stay reachable in a narrow pane or at large text.
-      // The harness's reason, when it gave one, reads as a second line under
-      // the failure and fades in with it.
       FailedMessageBubblePresentation(:final mayHaveBeenSent, :final reason, :final onRetry, :final onRemove) => Column(
         crossAxisAlignment: edge,
         mainAxisSize: MainAxisSize.min,

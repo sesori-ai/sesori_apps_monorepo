@@ -2574,9 +2574,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailQueuedCommand => 'Queued command';
 
   @override
-  String get sessionDetailUnavailableCommand => 'Command unavailable';
-
-  @override
   String get sessionDetailQueueCancellationFailed =>
       'Cancellation was not confirmed. The message may already have been sent.';
 
@@ -2605,8 +2602,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'An option this message uses is no longer available. Remove it and send it again.';
 
   @override
-  String get sessionDetailSendFailedModelUnavailable =>
-      'This model isn’t available on this harness. Pick another model, then retry.';
+  String sessionDetailSendFailedModelUnavailable(String model) {
+    return 'The model “$model” is no longer available. Check the model and effort below, then retry.';
+  }
+
+  @override
+  String sessionDetailSendFailedEffortUnavailable(String effort) {
+    return 'The effort “$effort” is no longer available. Check the model and effort below, then retry.';
+  }
+
+  @override
+  String sessionDetailSendFailedAgentUnavailable(String agent) {
+    return 'The agent “$agent” is no longer available. Pick another one, then retry.';
+  }
+
+  @override
+  String sessionDetailSendFailedCommandUnavailable(String command) {
+    return 'The command “/$command” is no longer available. Remove this message and send it another way.';
+  }
 
   @override
   String get sessionDetailSendFailedSessionOpenElsewhere =>
@@ -2626,10 +2639,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDetailAuthenticationRequired => 'Provider login required';
-
-  @override
-  String get sessionDetailCommandUnavailable =>
-      'That command is no longer available. Remove it from the queue to continue.';
 
   @override
   String get sessionDetailCancelQueued => 'Cancel';

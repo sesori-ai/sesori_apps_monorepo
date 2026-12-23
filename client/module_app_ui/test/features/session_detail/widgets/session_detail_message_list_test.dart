@@ -3219,40 +3219,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets("renders an unavailable local command as removable instead of queued", (tester) async {
-    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
-    await tester.pumpWidget(
-      _SessionDetailMessageListHarness(
-        key: harnessKey,
-        initialMessages: const [],
-        initialStreamingText: const {},
-        initialQueuedMessages: const [
-          QueuedSessionSubmission.unavailableCommand(
-            promptId: "prm_unavailable",
-            text: "src",
-            command: "review",
-            agent: "coder",
-            agentModel: null,
-            fastMode: false,
-            commandSource: null,
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text("/review src"), findsOneWidget);
-    expect(find.text("Command unavailable"), findsOneWidget);
-    expect(find.text("Queued command"), findsNothing);
-    expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(TextButton, "Remove"));
-    await tester.pumpAndSettle();
-
-    expect(harnessKey.currentState?.lastCancelledQueuedMessageIndex, 0);
-    expect(find.text("/review src"), findsNothing);
-  });
-
   testWidgets("a failed send shows Couldn't send with Retry while later messages stay queued", (tester) async {
     final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
     await tester.pumpWidget(
@@ -3313,6 +3279,38 @@ void main() {
     final remove = tester.getRect(find.widgetWithText(TextButton, "Remove"));
     expect(line.width, lessThanOrEqualTo(UserMessageBubble.maxContentWidth(rowWidth: row.width)));
     expect(line.right, moreOrLessEquals(remove.right, epsilon: 0.01));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets("a send refused for a gone pick names it, and only a command can't be retried", (tester) async {
+    final loc = AppLocalizationsEn();
+    for (final (pick, name, reason, canRetry) in [
+      (PromptPick.model, "Opus 5.5", loc.sessionDetailSendFailedModelUnavailable("Opus 5.5"), true),
+      (PromptPick.effort, "high", loc.sessionDetailSendFailedEffortUnavailable("High"), true),
+      (PromptPick.agent, "Plan", loc.sessionDetailSendFailedAgentUnavailable("Plan"), true),
+      (PromptPick.command, "review", loc.sessionDetailSendFailedCommandUnavailable("review"), false),
+    ]) {
+      final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          key: harnessKey,
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: [_textSubmission(promptId: "prm_gone", text: "first")],
+        ),
+      );
+      await tester.pumpAndSettle();
+      harnessKey.harness.beginSending();
+      await tester.pump();
+      harnessKey.harness.failSendingWith(
+        failure: PromptSendFailure.pickUnavailable(pick: pick, name: name),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(reason), findsOneWidget);
+      expect(find.widgetWithText(TextButton, "Retry"), canRetry ? findsOneWidget : findsNothing);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -3451,19 +3449,6 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.widgetWithText(TextButton, "Cancel"));
       expect(cancels, 1);
-    });
-
-    testWidgets("an unavailable command's line and Remove wrap instead of overflowing", (tester) async {
-      var removals = 0;
-      await pumpNarrowBubble(
-        tester,
-        presentation: QueuedMessageBubblePresentation.commandUnavailable(onRemove: () => removals++),
-      );
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.widgetWithText(TextButton, "Remove"));
-      expect(removals, 1);
     });
 
     testWidgets("a slow send's harness label wraps instead of overflowing", (tester) async {
@@ -5733,53 +5718,6 @@ void main() {
     // the cancel affordance is gone.
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.widgetWithText(TextButton, "Cancel"), findsNothing);
-    expect(find.byKey(_jumpToLatestKey), findsOneWidget);
-  });
-
-  testWidgets("an unavailable-command transition does not reattach a detached reader", (tester) async {
-    await tester.binding.setSurfaceSize(const Size(900, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    const queued = QueuedSessionSubmission.command(
-      promptId: "prompt-1",
-      text: "src",
-      command: "review",
-      agent: "coder",
-      agentModel: null,
-      fastMode: false,
-      commandSource: null,
-    );
-    const unavailable = QueuedSessionSubmission.unavailableCommand(
-      promptId: "prompt-1",
-      text: "src",
-      command: "review",
-      agent: "coder",
-      agentModel: null,
-      fastMode: false,
-      commandSource: null,
-    );
-    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
-    await tester.pumpWidget(
-      _SessionDetailMessageListHarness(
-        key: harnessKey,
-        initialMessages: _userMessages(count: 12),
-        initialStreamingText: const {},
-        initialQueuedMessages: const [queued],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await _sendPointerScroll(
-      tester: tester,
-      target: find.byKey(_listViewKey),
-      delta: const Offset(0, -30),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(_jumpToLatestKey), findsOneWidget);
-
-    harnessKey.harness.replaceFirstQueuedSubmission(unavailable);
-    await _pumpListUpdate(tester);
-
-    expect(find.text("Command unavailable"), findsOneWidget);
     expect(find.byKey(_jumpToLatestKey), findsOneWidget);
   });
 

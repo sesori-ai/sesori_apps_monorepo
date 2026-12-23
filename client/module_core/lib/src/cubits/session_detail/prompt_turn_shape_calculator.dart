@@ -36,8 +36,7 @@ class const PromptTurnShapeCalculator() {
   PromptTurnShape ofSubmission({required QueuedSessionSubmission submission, required bool namesCommandInvocations}) =>
       switch (submission) {
         QueuedTextSubmission() => const PromptTurnShape.bubble(),
-        QueuedCommandSubmission(:final command, :final commandSource, :final text) ||
-        UnavailableQueuedCommandSubmission(:final command, :final commandSource, :final text) => _pending(
+        QueuedCommandSubmission(:final command, :final commandSource, :final text) => _pending(
           command: command,
           source: commandSource,
           text: text,
