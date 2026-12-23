@@ -183,6 +183,19 @@ void main() {
       expect(service.latest?.commands.map((command) => command.name), ["review", "user-skill"]);
     });
 
+    test("misses a command only once its directory was read and no other one has it", () async {
+      bool lacks({required String name}) => service.lacksCommand(directory: projectB, name: name);
+      expect(lacks(name: "gone"), isFalse);
+
+      await service.getCatalog(directory: projectB, refresh: false);
+      expect(lacks(name: "gone"), isTrue);
+      expect(lacks(name: "review"), isFalse);
+      expect(lacks(name: "project-command"), isTrue);
+
+      await service.getCatalog(directory: projectA, refresh: false);
+      expect(lacks(name: "project-command"), isFalse);
+    });
+
     test("refreshes models through a new probe while retaining commands", () async {
       await service.getCatalog(directory: null, refresh: false);
       final refreshed = await service.getCatalog(directory: null, refresh: true);
@@ -191,6 +204,8 @@ void main() {
       expect(specs.map((spec) => spec.workingDirectory), everyElement("/tmp/claude-state"));
       expect(_controlSubtypes(spawned.last), contains("list_models"));
       expect(refreshed.providers.providers.single.models.single.id, "new");
+      expect(service.lacksModel(modelId: "new"), isFalse);
+      expect(service.lacksModel(modelId: "sonnet"), isTrue);
       expect(refreshed.commands.first.name, "review");
       expect(spawned.last.killed, isTrue);
     });
@@ -212,6 +227,8 @@ void main() {
       expect(spawned, hasLength(2));
       expect(_controlSubtypes(spawned.last), contains("list_models"));
       expect(refreshed.providers.providers.single.models.single.id, "new");
+      expect(service.lacksModel(modelId: "new"), isFalse);
+      expect(service.lacksModel(modelId: "sonnet"), isTrue);
     });
   });
 

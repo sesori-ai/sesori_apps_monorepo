@@ -18,6 +18,10 @@ final class const ClaudeBackendCatalog({
   /// `fable[1m]`.
   required final Map<String, String> modelIdsByApiModel,
 
+  /// Every model Claude lists, by id and API name without context suffix and date.
+  /// Includes the older versions the picker leaves out, which still run.
+  required final Set<String> listedModels,
+
   /// How long Claude caches a prompt on the account's billing route.
   required final Duration promptCacheLife,
 
@@ -38,6 +42,17 @@ final class const ClaudeBackendCatalog({
     return null;
   }
 
+  /// Whether Claude lists models, but not [modelId] under any of its names.
+  bool lacksModel({required String modelId}) =>
+      listedModels.isNotEmpty &&
+      !listedModels.contains(_undatedModel(modelId)) &&
+      catalogModelId(apiModel: modelId) == null;
+
+  /// Whether a turn Claude reports under [apiModel] ran on [modelId]. Either can
+  /// leave out the release date.
+  static bool ranOn({required String apiModel, required String modelId}) =>
+      _undatedModel(apiModel) == _undatedModel(modelId);
+
   /// Whether Claude reports turns on picker ids [modelId] and [otherModelId]
   /// under the same API model name, as it does for `opus` and `opus[1m]`.
   bool reportsAlike({required String modelId, required String otherModelId}) {
@@ -46,6 +61,8 @@ final class const ClaudeBackendCatalog({
   }
 
   static String _bareModel(String model) => model.replaceFirst(RegExp(r"\[[^\]]*\]$"), "");
+
+  static String _undatedModel(String model) => _bareModel(model).replaceFirst(RegExp(r"-\d{8}$"), "");
 }
 
 /// Maps Claude's backend catalog into the backend-neutral plugin contract.
@@ -158,6 +175,11 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
         for (final command in dto.commands) ?_command(command, skillNames: skillNames),
       ]),
       modelIdsByApiModel: Map.unmodifiable(_modelIdsByApiModel(entries)),
+      listedModels: Set.unmodifiable({
+        for (final model in dto.models)
+          for (final name in [model.value, model.resolvedModel])
+            if (name?.trim() case final trimmed? when trimmed.isNotEmpty) ClaudeBackendCatalog._undatedModel(trimmed),
+      }),
       reportedModelsByModelId: Map.unmodifiable({
         for (final entry in entries)
           if (entry.dto.resolvedModel?.trim() case final resolved? when resolved.isNotEmpty)

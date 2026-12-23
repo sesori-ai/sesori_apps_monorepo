@@ -382,6 +382,7 @@ final class ClaudePlugin({
       model: model,
       operation: operation,
     );
+    await _requireModelAvailable(sessionId: sessionId, model: model, operation: operation);
     try {
       await _sessions.rewindAndEnqueueTurn(
         accountId: accountId,
@@ -467,6 +468,13 @@ final class ClaudePlugin({
       throw const PluginStaleOptionsException(
         operation: "sendCommand",
         message: "model, effort and fast mode are set through the session selection",
+      );
+    }
+    // Claude would run it as ordinary text.
+    if (_catalogService.lacksCommand(directory: directory, name: command)) {
+      throw const PluginStaleOptionsException(
+        operation: "sendCommand",
+        message: "Claude no longer offers the selected command",
       );
     }
     final visible = userVisibleArguments?.trim();
@@ -936,6 +944,7 @@ final class ClaudePlugin({
       model: model,
       operation: operation,
     );
+    await _requireModelAvailable(sessionId: sessionId, model: model, operation: operation);
     await _enqueueResolved(
       accountId: accountId,
       sessionId: sessionId,
@@ -1019,6 +1028,43 @@ final class ClaudePlugin({
       effort: _effort(variant, operation: operation, staleOptions: true),
       permissionMode: _permissionMode(agent, operation: operation, staleOptions: true),
     );
+  }
+
+  /// Refuses a [model] Claude no longer lists, unless the session already uses
+  /// it: one started elsewhere can run a model the picker never offered.
+  Future<void> _requireModelAvailable({
+    required String sessionId,
+    required ({String providerID, String modelID})? model,
+    required String operation,
+  }) async {
+    if (model == null || !_catalogService.lacksModel(modelId: model.modelID)) return;
+    if (_processes.appliedSelection(sessionId: sessionId)?.model == model.modelID) return;
+    if (await _hasRunOn(sessionId: sessionId, modelId: model.modelID)) return;
+    throw PluginStaleOptionsException(
+      operation: operation,
+      message: "Claude no longer offers the selected model",
+    );
+  }
+
+  /// Whether a reply in the session's transcript came from [modelId]. True when
+  /// that can't be read, so Claude itself decides about the model.
+  Future<bool> _hasRunOn({required String sessionId, required String modelId}) async {
+    try {
+      if (await _transcripts.findTranscriptPath(sessionId: sessionId) == null) return false;
+      final records = await _transcripts.readTranscriptRecordsInIsolate(sessionId: sessionId);
+      return records.any(
+        (record) => switch (record) {
+          ClaudeTranscriptAssistantRecord(model: final apiModel?) => ClaudeBackendCatalog.ranOn(
+            apiModel: apiModel,
+            modelId: modelId,
+          ),
+          _ => false,
+        },
+      );
+    } on Object catch (error, stack) {
+      Log.w("[claude] could not check the models session $sessionId used", error, stack);
+      return true;
+    }
   }
 
   /// Runs a new session's first turn with acceptance at dispatch, so session

@@ -280,6 +280,12 @@ void main() {
       expect(catalog.reportsAlike(modelId: "opus[1m]", otherModelId: "opus"), isTrue);
       expect(catalog.reportsAlike(modelId: "opus", otherModelId: "sonnet"), isFalse);
       expect(catalog.reportsAlike(modelId: "opus", otherModelId: "unknown"), isFalse);
+      for (final listed in ["opus", "opus[1m]", "claude-opus-5-5", "claude-opus-4-8", "claude-haiku-4-5"]) {
+        expect(catalog.lacksModel(modelId: listed), isFalse, reason: listed);
+      }
+      for (final gone in ["claude-fable-4", "claude-opus-4-1", "claude-opus-4"]) {
+        expect(catalog.lacksModel(modelId: gone), isTrue, reason: gone);
+      }
     });
 
     test("filters malformed entries and falls back to the first model", () {
@@ -325,6 +331,7 @@ void main() {
       expect(catalog.agents.every((agent) => agent.model == null), isTrue);
       expect(catalog.providers.providers, isEmpty);
       expect(catalog.commands, isEmpty);
+      expect(catalog.lacksModel(modelId: "opus"), isFalse, reason: "without a list, no model is known to be gone");
     });
 
     test(

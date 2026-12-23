@@ -348,6 +348,130 @@ void main() {
       expect(await harness.plugin.getQueuedPrompts(sessionId: testSessionId), isEmpty);
     });
 
+    group("a model or command Claude no longer lists", () {
+      late String directory;
+
+      setUp(() => directory = harness.createProjectDirectory(name: "listed"));
+
+      Future<void> readLists() => harness.plugin.getSessionOptions(
+        projectId: directory,
+        discoveryMode: PluginSessionOptionsDiscoveryMode.reuse,
+      );
+
+      Future<void> send({required String modelId}) => harness.plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prompt-1",
+        sessionId: testSessionId,
+        parts: const [PluginPromptPart.text(text: "again")],
+        variant: null,
+        agent: "Agent",
+        model: (providerID: "anthropic", modelID: modelId),
+      );
+
+      Matcher refuses({required String message}) => throwsA(
+        isA<PluginStaleOptionsException>()
+            .having((error) => error.statusCode, "status", 409)
+            .having((error) => error.message, "message", message),
+      );
+
+      void writeReplyFrom({required String apiModel}) => _writeTranscript(
+        harness: harness,
+        records: [
+          _transcriptRecord(
+            type: "assistant",
+            uuid: "reply",
+            message: {
+              "id": "msg-reply",
+              "role": "assistant",
+              "model": apiModel,
+              "content": [
+                {"type": "text", "text": "hi"},
+              ],
+            },
+          ),
+        ],
+      );
+
+      test("refuses a prompt with the model before enqueueing", () async {
+        await readLists();
+        await harness.createSession();
+        writeReplyFrom(apiModel: "test-model-large");
+
+        await expectLater(
+          send(modelId: "claude-gone-1"),
+          refuses(message: "Claude no longer offers the selected model"),
+        );
+        expect(await harness.plugin.getQueuedPrompts(sessionId: testSessionId), isEmpty);
+      });
+
+      test("refuses an edited message with the model", () async {
+        await readLists();
+        await harness.createSession();
+
+        await expectLater(
+          harness.plugin.rewindAndSendPrompt(
+            accountId: null,
+            fastMode: false,
+            promptId: "prompt-1",
+            sessionId: testSessionId,
+            beforeMessageId: "message-1",
+            parts: const [PluginPromptPart.text(text: "again")],
+            variant: null,
+            agent: "Agent",
+            model: (providerID: "anthropic", modelID: "claude-gone-1"),
+          ),
+          refuses(message: "Claude no longer offers the selected model"),
+        );
+      });
+
+      test("keeps the unlisted model the session's replies came from", () async {
+        await readLists();
+        await harness.createSession();
+        writeReplyFrom(apiModel: "claude-own-1-20260101");
+
+        await send(modelId: "claude-own-1");
+      });
+
+      test("sends a listed model under its API name", () async {
+        await readLists();
+        await harness.createSession();
+
+        await send(modelId: "test-model-small");
+      });
+
+      test("leaves the model to Claude until its list was read", () async {
+        await harness.createSession();
+
+        await send(modelId: "claude-gone-1");
+      });
+
+      test("refuses the command once the session's list was read", () async {
+        Future<void> sendGone({required String promptId}) => harness.plugin.sendCommand(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: promptId,
+          sessionId: testSessionId,
+          command: "gone-command",
+          arguments: "hi",
+          userVisibleArguments: "hi",
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        await harness.createSession(directory: directory);
+        await sendGone(promptId: "before-the-list");
+
+        await harness.plugin.getCommands(projectId: directory);
+        await expectLater(
+          sendGone(promptId: "after-the-list"),
+          refuses(message: "Claude no longer offers the selected command"),
+        );
+      });
+    });
+
     test("rejects unsupported selections on session creation", () async {
       await expectLater(
         harness.plugin.createSession(
@@ -3011,12 +3135,12 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
 
   final MemoryHostJsonStore accountTokenStore = MemoryHostJsonStore();
 
-  Future<PluginSession> createSession({String? accountId}) async {
+  Future<PluginSession> createSession({String? accountId, String directory = "/tmp/project"}) async {
     final session = await plugin.createSession(
       accountId: accountId,
       origin: PluginPromptOrigin.user,
       fastMode: false,
-      directory: "/tmp/project",
+      directory: directory,
       parentSessionId: null,
       parts: const [PluginPromptPart.text(text: "hello")],
       userVisibleText: "hello",
