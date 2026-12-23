@@ -163,6 +163,9 @@ Each entry: what it is, where it lives, and why it is still needed.
 - A 1.x session can still work after setup, for example on a wake-up of its own (outside sessions' wake-ups stay), and
   ask for a permission. Only its notification leads to its page. With that missed or turned off, the session waits
   unseen; turning on Settings' YOLO mode frees it. Settle this when that page or the YOLO setting goes.
+- Known 1.x gap, left unfixed: a running 1.x task whose project folder is gone and which ran a command first is taken
+  over as a duty that is switched off (`commandLost` in `LegacyTaskAdoptionService`). Only the duty's summary says that
+  its command was lost; neither the chat line nor the notice's guidance mentions it. Goes away with that adoption.
 
 ## Client
 
