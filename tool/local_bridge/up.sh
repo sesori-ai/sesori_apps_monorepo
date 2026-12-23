@@ -16,6 +16,7 @@ if lsof -nP -iTCP:"$PORT-$((PORT + 3))" -sTCP:LISTEN; then echo "ports in use, s
 
 "$here/sandbox.sh" init "$D"
 : > "$D/pids" # from here on, down.sh can clean up
+echo "$((PORT + 3))" > "$D/debug-port" # drv.py reads it
 "$here/sandbox.sh" check "$D"
 bin=$D/home/bin
 # Only Claude Code is on the bridge's PATH, so no other harness of this Mac starts.
@@ -35,9 +36,15 @@ run() {
   "$@" >> "$D/log/$name.log" 2>&1 < /dev/null &
   echo "$name $!" >> "$D/pids"
 }
+# Whether the process listening on a port is one of this sandbox's.
+own_listener() {
+  local pid
+  pid=$(lsof -nP -t -iTCP:"$1" -sTCP:LISTEN) && ps -ww -o command= -p "$pid" | grep -qF "$D/"
+}
 wait_for() {
+  local port=${2##*:}
   for _ in $(seq 120); do
-    if curl -s -m 2 -o /dev/null "$2"; then return; fi
+    if own_listener "${port%%/*}" && curl -s -m 2 -o /dev/null "$2"; then return; fi
     sleep 0.5
   done
   echo "$1 did not answer in time: see $D/log/$1.log, then run down.sh $D" >&2
