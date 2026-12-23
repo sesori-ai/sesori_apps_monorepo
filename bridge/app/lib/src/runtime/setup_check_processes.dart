@@ -9,6 +9,22 @@ class SetupCheckProcesses({required final HostProcessService _processes}) extend
   final Set<int> _running = {};
   bool _ended = false;
 
+  /// Runs one harness's whole [check], and throws a [TimeoutException] when it
+  /// takes longer than [limit]. The processes it still runs are ended then, and
+  /// it can't start another.
+  Future<T> run<T>({
+    required Duration limit,
+    required Future<T> Function(HostProcessService processes) check,
+  }) async {
+    final own = SetupCheckProcesses(processes: this);
+    try {
+      return await check(own).timeout(limit);
+    } on TimeoutException {
+      unawaited(own.end());
+      rethrow;
+    }
+  }
+
   Future<void> end() async {
     _ended = true;
     await Future.wait([for (final pid in _running) _processes.signalForce(pid: pid)]);
@@ -24,7 +40,7 @@ class SetupCheckProcesses({required final HostProcessService _processes}) extend
     required bool includeParentEnvironment,
     required ProcessLifetime lifetime,
   }) async {
-    if (_ended) throw StateError("The bridge is shutting down.");
+    if (_ended) throw StateError("The setup check was ended.");
     final process = await _processes.spawn(
       executable: executable,
       arguments: arguments,

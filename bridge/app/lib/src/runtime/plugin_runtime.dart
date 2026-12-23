@@ -252,6 +252,10 @@ class PluginRuntime({
     _snapshotsSubject = BehaviorSubject<List<PluginRuntimeSnapshot>>.seeded(_buildSnapshots());
   }
 
+  /// How long all checks of one harness may take together. Stays under the
+  /// app's 30 second request limit, so a refresh always gets an answer.
+  static const Duration _setupCheckLimit = Duration(seconds: 25);
+
   final Map<String, String> _environment = Map<String, String>.unmodifiable(environment);
   final Map<String, _PluginRuntimeSlot> _slots = <String, _PluginRuntimeSlot>{
     for (final registration in registrations)
@@ -401,11 +405,14 @@ class PluginRuntime({
         try {
           return (
             inspection: inspection,
-            setup: await descriptor.inspectSetup(
-              config: slot.registration.config,
-              processes: _setupCheckProcesses,
-              environment: _environment,
-              stateDirectory: slot.registration.stateDirectory,
+            setup: await _setupCheckProcesses.run(
+              limit: _setupCheckLimit,
+              check: (processes) => descriptor.inspectSetup(
+                config: slot.registration.config,
+                processes: processes,
+                environment: _environment,
+                stateDirectory: slot.registration.stateDirectory,
+              ),
             ),
           );
         } on Object catch (error, stackTrace) {
