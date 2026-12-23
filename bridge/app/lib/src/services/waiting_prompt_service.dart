@@ -2,7 +2,8 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSesoriPromptReach;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show Log, PluginPromptHold, PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/waiting_prompt.dart";
@@ -27,6 +28,20 @@ class _KeptPrompt({
   /// Whether a client's Stop, which puts it back into that client's composer
   /// when dropped, came after it.
   bool stoppedByClient = false;
+
+  /// Whether it waits here until the user sends it again or removes it.
+  bool get waitsForUser => listedAs?.waitsForUser ?? false;
+}
+
+class _PromptHold({
+  required final WaitingPromptService _service,
+  required final _KeptPrompt _prompt,
+}) implements PluginPromptHold {
+  @override
+  Future<bool> handOver() => _service._handOver(prompt: _prompt);
+
+  @override
+  Future<void> takeBack() => _service._setState(prompt: _prompt, state: WaitingPromptState.unsent);
 }
 
 /// Keeps every user prompt the bridge accepted until its harness has it, so a
@@ -34,10 +49,11 @@ class _KeptPrompt({
 ///
 /// A prompt is stored before its harness is called. It goes when the chat
 /// shows it, when its harness read it and stopped listing it, or when the user
-/// cancels it, stops the turn, or archives or deletes the session. After a
-/// bridge stop only a prompt its harness reported as never taken is sent again
-/// by itself, in order. Any other one may have been taken: it stays listed as
-/// [QueuedPromptDispatchState.notSent] until the user cancels it.
+/// cancels it, stops the turn, or archives or deletes the session. After the
+/// bridge stopped or was killed, only a prompt its harness never got is sent
+/// again by itself, in order. One that was handed over may have been taken: it
+/// stays listed as [QueuedPromptDispatchState.maybeSent] until the user sends
+/// it again or removes it.
 class WaitingPromptService({
   required final WaitingPromptRepository _repository,
   required final SessionRepository _sessions,
@@ -68,7 +84,9 @@ class WaitingPromptService({
             when await _chatHistory.hasUserPrompt(sessionId: sessionId, promptId: promptId):
           unawaited(_remove(sessionId: sessionId, promptId: promptId));
           continue;
-        case WaitingPromptState.handedOver || WaitingPromptState.notSent:
+        case WaitingPromptState.handedOver:
+          listedAs = QueuedPromptDispatchState.maybeSent;
+        case WaitingPromptState.notSent:
           listedAs = QueuedPromptDispatchState.notSent;
       }
       _keep(prompt: prompt, listedAs: listedAs);
@@ -80,56 +98,69 @@ class WaitingPromptService({
   bool holds({required String sessionId, required String promptId}) =>
       _find(sessionId: sessionId, promptId: promptId) != null;
 
-  /// Stores the prompt [request] before its harness is called. A bridge that
-  /// ends before [follow] leaves it uncertain rather than lost.
+  /// Stores the prompt [request] before its harness is called.
   Future<void> add({required String promptId, required SendPromptRequest request}) async {
     final prompt = WaitingPrompt(
       promptId: promptId,
       createdAt: clock.now().millisecondsSinceEpoch,
-      state: WaitingPromptState.handedOver,
+      state: WaitingPromptState.unsent,
       request: request,
     );
     await _writes.use(operation: () => _repository.add(prompt: prompt));
     _keep(prompt: prompt, listedAs: null);
   }
 
-  /// Whether an unsent prompt may go out by itself now. It is uncertain from
-  /// here on, so a bridge that ends meanwhile never sends it twice. It may not
-  /// when it is gone, the bridge is stopping, or an earlier one of its session
-  /// could not be sent: to keep the order, it waits for the user too, as one
-  /// whose mark can't be written does.
-  Future<bool> takeUnsent({required String sessionId, required String promptId}) async {
-    final prompt = _find(sessionId: sessionId, promptId: promptId);
-    if (prompt == null || _shuttingDown) return false;
-    final isBlocked = [...?_kept[sessionId]]
-        .takeWhile((earlier) => !identical(earlier, prompt))
-        .any((earlier) => earlier.listedAs == QueuedPromptDispatchState.notSent);
-    if (isBlocked) {
-      _markNotSent(prompt: prompt);
-      return false;
-    }
-    const state = WaitingPromptState.handedOver;
+  /// For the plugin that gets the prompt, or null when it is not kept here.
+  PluginPromptHold? holdOf({required String sessionId, required String promptId}) =>
+      switch (_find(sessionId: sessionId, promptId: promptId)) {
+        final prompt? => _PromptHold(service: this, prompt: prompt),
+        null => null,
+      };
+
+  /// Whether the harness may get [prompt] now. It is uncertain from here on, so
+  /// a bridge that ends meanwhile never sends it twice. Refused while the
+  /// bridge stops, so the next one sends it.
+  Future<bool> _handOver({required _KeptPrompt prompt}) async {
+    final _KeptPrompt(:sessionId, display: QueuedSessionPrompt(id: promptId)) = prompt;
+    if (_shuttingDown || !identical(_find(sessionId: sessionId, promptId: promptId), prompt)) return false;
     try {
       await _writes.use(
-        operation: () => _repository.setState(sessionId: sessionId, promptId: promptId, state: state),
+        operation: () => _repository.setState(
+          sessionId: sessionId,
+          promptId: promptId,
+          state: WaitingPromptState.handedOver,
+        ),
       );
+      return true;
     } on Object catch (error, stackTrace) {
-      Log.w("Not sending prompt $promptId of session $sessionId again: could not mark it", error, stackTrace);
-      _list(prompt: prompt, as: QueuedPromptDispatchState.notSent);
+      Log.w("Not sending prompt $promptId of session $sessionId: could not mark it", error, stackTrace);
       return false;
     }
-    return true;
+  }
+
+  /// Whether an unsent prompt may go out by itself now. It may not when it is
+  /// gone, the bridge is stopping, or an earlier one of its session waits for
+  /// the user: to keep the order, it then does too.
+  bool takeUnsent({required String sessionId, required String promptId}) {
+    final prompt = _find(sessionId: sessionId, promptId: promptId);
+    if (prompt == null || _shuttingDown) return false;
+    final isBlocked = [
+      ...?_kept[sessionId],
+    ].takeWhile((earlier) => !identical(earlier, prompt)).any((earlier) => earlier.waitsForUser);
+    if (isBlocked) _markNotSent(prompt: prompt);
+    return !isBlocked;
   }
 
   /// The prompt the user asks to send again, or null when it is not one that
-  /// could not be sent. As in [takeUnsent], it is uncertain from here on.
-  Future<WaitingPrompt?> takeNotSent({required String sessionId, required String promptId}) async {
+  /// waits for that. The user decided it goes out, so from here on it is
+  /// unsent, whatever became of it before.
+  Future<WaitingPrompt?> takeWaitingForUser({required String sessionId, required String promptId}) async {
     final prompt = _find(sessionId: sessionId, promptId: promptId);
-    if (prompt?.listedAs != QueuedPromptDispatchState.notSent) return null;
+    if (prompt == null || !prompt.waitsForUser) return null;
     if (_shuttingDown) throw StateError("Not sending prompt $promptId again while the bridge stops");
     return await _writes.use(
       operation: () async {
-        const state = WaitingPromptState.handedOver;
+        const state = WaitingPromptState.unsent;
         await _repository.setState(sessionId: sessionId, promptId: promptId, state: state);
         return await _repository.get(sessionId: sessionId, promptId: promptId);
       },
@@ -137,12 +168,12 @@ class WaitingPromptService({
   }
 
   /// Its harness refused the prompt: a first send stays with the client, one
-  /// sent again stays here.
+  /// sent again stays here, as it is when the refusal came with a bridge stop.
   void refused({required String sessionId, required String promptId}) {
     final prompt = _find(sessionId: sessionId, promptId: promptId);
     if (prompt == null) return;
     if (prompt.listedAs == null) return unawaited(_remove(sessionId: sessionId, promptId: promptId));
-    _markNotSent(prompt: prompt);
+    if (!_shuttingDown) _markNotSent(prompt: prompt);
   }
 
   /// Its harness accepted the prompt. No [reachesAgent] means it keeps it itself.
@@ -169,13 +200,18 @@ class WaitingPromptService({
       case PluginSesoriPromptReach.read:
         prompt.read = true;
         unawaited(removeRead(sessionId: sessionId));
+      // Its row says so already.
+      case PluginSesoriPromptReach.uncertain when _shuttingDown:
+        return;
       case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed when _shuttingDown:
-        _setState(prompt: prompt, state: WaitingPromptState.unsent);
+        unawaited(_setState(prompt: prompt, state: WaitingPromptState.unsent));
         _list(prompt: prompt, as: QueuedPromptDispatchState.queued);
-      case PluginSesoriPromptReach.dropped when prompt.stoppedByClient:
+      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.uncertain when prompt.stoppedByClient:
         unawaited(_remove(sessionId: sessionId, promptId: promptId));
       case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed:
         _markNotSent(prompt: prompt);
+      case PluginSesoriPromptReach.uncertain:
+        _list(prompt: prompt, as: QueuedPromptDispatchState.maybeSent);
     }
   }
 
@@ -265,15 +301,13 @@ class WaitingPromptService({
   }
 
   void _markNotSent({required _KeptPrompt prompt}) {
-    _setState(prompt: prompt, state: WaitingPromptState.notSent);
+    unawaited(_setState(prompt: prompt, state: WaitingPromptState.notSent));
     _list(prompt: prompt, as: QueuedPromptDispatchState.notSent);
   }
 
-  void _setState({required _KeptPrompt prompt, required WaitingPromptState state}) => unawaited(
-    _write(
-      sessionId: prompt.sessionId,
-      write: () => _repository.setState(sessionId: prompt.sessionId, promptId: prompt.display.id, state: state),
-    ),
+  Future<void> _setState({required _KeptPrompt prompt, required WaitingPromptState state}) => _write(
+    sessionId: prompt.sessionId,
+    write: () => _repository.setState(sessionId: prompt.sessionId, promptId: prompt.display.id, state: state),
   );
 
   void _list({required _KeptPrompt prompt, required QueuedPromptDispatchState? as}) {

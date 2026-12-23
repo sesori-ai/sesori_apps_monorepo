@@ -376,6 +376,12 @@ final class PiPlugin._({
       _sessionService.queuedPrompts(sessionId: sessionId);
 
   @override
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) {
+    _sessionService.takePromptHold(promptId: promptId, hold: hold);
+    return true;
+  }
+
+  @override
   Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
       _sessionService.sesoriPromptReachesAgent(sessionId: sessionId, promptId: promptId);
 

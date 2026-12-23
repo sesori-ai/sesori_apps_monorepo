@@ -102,7 +102,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         await onSent?.call();
         outcomes.add(SessionNoticeOutcome.sent);
         return SessionNoticeOutcome.sent;
-      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed:
+      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
         return await _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
     }
   }

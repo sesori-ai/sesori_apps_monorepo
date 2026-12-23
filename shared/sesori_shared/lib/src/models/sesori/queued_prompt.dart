@@ -14,10 +14,20 @@ enum QueuedPromptDispatchState() {
   queued,
   dispatched,
 
-  /// It could not be sent, or a bridge stop left it unknown whether the
-  /// harness took it. The bridge keeps it until the user cancels it.
+  /// It could not be sent. The bridge keeps it until the user cancels it.
   // COMPATIBILITY 2026-12-22 (v2.0.0): Older apps parse notSent as unknown: a waiting prompt they can cancel.
   notSent,
+
+  /// As [notSent], but the bridge ended while the harness was being given it,
+  /// so nobody knows whether the harness has it.
+  // COMPATIBILITY 2026-12-22 (v2.0.0): Older apps parse maybeSent as unknown: a waiting prompt they can cancel.
+  maybeSent;
+
+  /// Whether it stays as it is until the user sends it again or removes it.
+  bool get waitsForUser => switch (this) {
+    notSent || maybeSent => true,
+    unknown || queued || dispatched => false,
+  };
 }
 
 /// An accepted prompt retained until its user message becomes visible.
@@ -87,7 +97,8 @@ sealed class CancelQueuedPromptRequest with _$CancelQueuedPromptRequest {
 }
 
 /// Request body for `POST /session/prompt/retry`, which sends a prompt listed
-/// as [QueuedPromptDispatchState.notSent] again.
+/// as [QueuedPromptDispatchState.notSent] or
+/// [QueuedPromptDispatchState.maybeSent] again.
 @Freezed(fromJson: true, toJson: true)
 sealed class RetryQueuedPromptRequest with _$RetryQueuedPromptRequest {
   const factory({

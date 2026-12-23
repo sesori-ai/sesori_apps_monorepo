@@ -3143,6 +3143,116 @@ void main() {
     expect(events.whereType<BridgeSseMessageRemoved>().single.messageID, compactionMessageId);
   });
 
+  for (final allows in [true, false]) {
+    test("a prompt the bridge keeps is ${allows ? "sent once" : "dropped unless"} the bridge allows it", () async {
+      final process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      final service = fixture.service();
+      final hold = RecordingPromptHold()..allows = allows;
+      final gate = hold.handOverGate = Completer<void>();
+      service.takePromptHold(promptId: "prompt-1", hold: hold);
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-1",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "kept")],
+        userVisibleText: "kept",
+        variant: null,
+        model: null,
+      );
+      final reached = service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-1");
+      await _answerEntries(process);
+      await pumpEventQueue();
+      expect(hold.handOvers, 1);
+      expect(process.written.where((frame) => frame["type"] == "prompt"), isEmpty);
+      expect(service.queuedPrompts(sessionId: "session"), hasLength(1));
+
+      gate.complete();
+      if (allows) {
+        final prompt = await waitForCommand(process: process, type: "prompt");
+        expect(prompt["message"], "kept");
+        process.emitResponse(id: prompt.requestId, command: "prompt");
+      } else {
+        expect(await reached, PluginSesoriPromptReach.dropped);
+        await _waitForIdle(service: service, sessionId: "session");
+        expect(process.written.where((frame) => frame["type"] == "prompt"), isEmpty);
+        expect(service.queuedPrompts(sessionId: "session"), isEmpty);
+      }
+    });
+  }
+
+  group("a prompt the bridge keeps", () {
+    late FakePiProcess process;
+    late PiSessionService service;
+    late List<BridgeSseEvent> events;
+
+    setUp(() {
+      process = FakePiProcess();
+      final fixture = _Fixture(processes: [process]);
+      addTearDown(fixture.dispose);
+      service = fixture.service();
+      events = [];
+      service.events.listen(events.add, onError: (Object _) {});
+    });
+
+    Future<({Future<PluginSesoriPromptReach>? reached})> send(String text) async {
+      service.takePromptHold(promptId: "prompt-$text", hold: RecordingPromptHold());
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "prompt-$text",
+        directory: "/project",
+        parts: [PluginPromptPart.text(text: text)],
+        userVisibleText: text,
+        variant: null,
+        model: null,
+      );
+      return (reached: service.sesoriPromptReachesAgent(sessionId: "session", promptId: "prompt-$text"));
+    }
+
+    Iterable<PluginMessageUser> userRows() =>
+        events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageUser>();
+
+    test("shows only why when Pi can't start", () async {
+      final (:reached) = await send("kept");
+      await pumpEventQueue();
+      process.exit(code: 1);
+      expect(await reached, PluginSesoriPromptReach.failed);
+      await _waitForIdle(service: service, sessionId: "session");
+      await pumpEventQueue();
+      // The bridge lists it as not sent; a user row would say Pi has it.
+      expect(userRows(), isEmpty);
+      expect(events.whereType<BridgeSseSessionError>(), isNotEmpty);
+    });
+
+    for (final exits in [true, false]) {
+      test("is uncertain when ${exits ? "Pi exits" : "a stop lands"} before Pi echoed the run's first one", () async {
+        final (:reached) = await send("kept");
+        await _answerEntries(process);
+        await waitForCommand(process: process, type: "prompt");
+        if (exits) {
+          process.exit(code: 1);
+        } else {
+          unawaited(service.abort(sessionId: "session"));
+        }
+        expect(await reached, PluginSesoriPromptReach.uncertain);
+        expect(userRows(), isEmpty);
+      });
+    }
+
+    test("is dropped when a stop lands while it waits in Pi's queue behind the running turn", () async {
+      await send("first");
+      await _answerEntries(process);
+      final prompt = await waitForCommand(process: process, type: "prompt");
+      process.emitResponse(id: prompt.requestId, command: "prompt");
+      process.emit(frame: {"type": "agent_start"});
+      final (:reached) = await send("second");
+      await _waitForNthCommand(process: process, type: "prompt", count: 2);
+      unawaited(service.abort(sessionId: "session"));
+      expect(await reached, PluginSesoriPromptReach.dropped);
+    });
+  });
+
   group("a Sesori prompt steered into a running turn", () {
     // Pi holds a steered prompt until the running turn's next step; its
     // abort leaves the prompt in that queue, and the teardown after it

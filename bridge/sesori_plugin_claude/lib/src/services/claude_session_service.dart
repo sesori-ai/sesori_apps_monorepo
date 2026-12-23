@@ -45,6 +45,9 @@ final class _QueuedPrompt({
   required final String? command,
   required final int attachmentCount,
   required final int createdAt,
+
+  /// Set for a prompt the bridge keeps until the CLI has it.
+  required final PluginPromptHold? hold,
 }) {
   bool dispatched = false;
 
@@ -168,6 +171,9 @@ final class ClaudeSessionService({
   final Map<String, _SessionTurnState> _turns = {};
   final Map<String, PluginSessionStatus> _retryStatuses = {};
   final StreamController<BridgeSseEvent> _events = StreamController.broadcast();
+
+  /// By prompt id, from [takePromptHold] until the [enqueueTurn] that follows it.
+  final Map<String, PluginPromptHold> _promptHolds = {};
   final StreamController<ClaudeTurnDispatched> _dispatches = StreamController.broadcast(sync: true);
   final StreamController<({String sessionId, Object cause})> _turnFailures = StreamController.broadcast(sync: true);
   final PluginWorkStateController _workState = PluginWorkStateController(initial: PluginWorkState.idle);
@@ -328,7 +334,10 @@ final class ClaudeSessionService({
     return true;
   }
 
-  /// For the Sesori prompt [promptId] accepted by [enqueueTurn]:
+  /// [hold] is for the prompt [promptId] that [enqueueTurn] gets next.
+  void takePromptHold({required String promptId, required PluginPromptHold hold}) => _promptHolds[promptId] = hold;
+
+  /// For the prompt [promptId] accepted by [enqueueTurn]:
   /// [PluginSesoriPromptReach.dropped] once a Stop dropped it before the CLI
   /// read it, either still in this queue or cancelled by the interrupt
   /// (`cancel_queued`) while the CLI held it for a running turn;
@@ -392,6 +401,7 @@ final class ClaudeSessionService({
       command: command,
       attachmentCount: attachmentCount,
       createdAt: _clock.now().millisecondsSinceEpoch,
+      hold: _promptHolds.remove(promptId),
     );
     state.queue.add(entry);
     state.unsettledPrompts[promptId] = entry;
@@ -523,6 +533,7 @@ final class ClaudeSessionService({
       command: null,
       attachmentCount: attachmentCount,
       createdAt: _clock.now().millisecondsSinceEpoch,
+      hold: null,
     );
     // The edited prompt goes out ahead of busy, as in [enqueueTurn], so a
     // client never counts the respawn's work from a message the edit removes.
@@ -703,9 +714,12 @@ final class ClaudeSessionService({
         from: ClaudePermissionMode.acceptEdits,
         to: _approvals.permissionModeFor(sessionId: sessionId, requested: permissionMode),
       );
-      if (!_isCurrent(sessionId: sessionId, state: state, generation: generation) ||
+      final mayHandOver = await mode.mayHandOver();
+      if (!mayHandOver ||
+          !_isCurrent(sessionId: sessionId, state: state, generation: generation) ||
           _isCancelled(mode: mode, state: state)) {
         mode.settleUnaccepted();
+        _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
         return _finish(sessionId: sessionId, state: state, outcome: null);
       }
       final dispatch = _processes.sendTurn(
@@ -713,6 +727,7 @@ final class ClaudeSessionService({
         parts: parts,
         promptId: mode.replayPromptId,
         echoAtOnce: mode.echoesAtOnce,
+        isKeptByBridge: mode.isKeptByBridge,
         isSynthetic: isSynthetic,
       );
       final isSteering = state.selfStartedTurn != null || state.settlements.isNotEmpty;
@@ -728,7 +743,7 @@ final class ClaudeSessionService({
               // Its row came from the bridge's own echo; the agent never read
               // it, and the bridge sends it again as a new row.
               final resent = switch (reach) {
-                PluginSesoriPromptReach.read => false,
+                PluginSesoriPromptReach.read || PluginSesoriPromptReach.uncertain => false,
                 PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed => true,
               };
               if (resent && echoedAtOnce) {
@@ -1549,6 +1564,12 @@ sealed class const _TurnMode() {
   /// no queued entry needs it: nothing else shows the prompt meanwhile.
   bool get echoesAtOnce;
 
+  /// Whether the bridge keeps the prompt until the CLI has it.
+  bool get isKeptByBridge;
+
+  /// Asked right before the CLI gets the prompt: whether it may.
+  Future<bool> mayHandOver();
+
   /// Settles a turn that was dropped before dispatch (stale generation or a
   /// cancelled queued entry).
   void settleUnaccepted();
@@ -1565,6 +1586,12 @@ final class const _QueuedTurnMode({required final _QueuedPrompt entry}) extends 
   /// The queued entry shows the prompt until the CLI echoes it.
   @override
   bool get echoesAtOnce => false;
+
+  @override
+  bool get isKeptByBridge => entry.hold != null;
+
+  @override
+  Future<bool> mayHandOver() async => await entry.hold?.handOver() ?? true;
 
   /// Dropped unsent, as by a Stop: the CLI never read it.
   @override
@@ -1585,6 +1612,12 @@ final class const _BlockingTurnMode({required final Completer<void> acceptance})
   /// The opening prompt of a new process, which echoes it only once started.
   @override
   bool get echoesAtOnce => true;
+
+  @override
+  bool get isKeptByBridge => false;
+
+  @override
+  Future<bool> mayHandOver() async => true;
 
   @override
   void settleUnaccepted() {

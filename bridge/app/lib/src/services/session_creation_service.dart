@@ -358,6 +358,7 @@ class SessionCreationService({
       return;
     }
     await _sessionRepository.sendCommand(
+      hold: null,
       sessionId: session.id,
       promptId: SessionPromptService.generatePromptId(),
       command: command,

@@ -1028,6 +1028,7 @@ class FakeSessionRepository({
     required String? agent,
     required PromptModel? model,
     required CommandSource? commandSource,
+    required PluginPromptHold? hold,
   }) async {
     await _plugin.sendCommand(
       accountId: null,
@@ -1070,6 +1071,7 @@ class FakeSessionRepository({
     required PromptModel? model,
     required BridgePromptMark? mark,
     required PluginPromptOrigin origin,
+    required PluginPromptHold? hold,
   }) async {
     await _plugin.sendPrompt(
       accountId: null,

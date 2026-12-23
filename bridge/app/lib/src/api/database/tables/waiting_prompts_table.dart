@@ -7,7 +7,8 @@ enum WaitingPromptState() {
   /// The harness may have it. Found at a bridge start, it is never sent by itself.
   handedOver,
 
-  /// The harness reported as the bridge stopped that it never took it.
+  /// The harness has none of it: it was not handed over yet, or its plugin
+  /// reported as the bridge stopped that the harness never took it.
   unsent,
 
   /// It could not be sent. Only the user sends it again.

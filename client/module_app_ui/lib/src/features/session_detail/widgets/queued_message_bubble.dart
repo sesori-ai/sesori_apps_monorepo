@@ -33,9 +33,11 @@ sealed class const QueuedMessageBubblePresentation() {
   const factory pendingReadOnly({required DateTime? sentAt}) = ReadOnlyPendingMessageBubblePresentation;
   const factory commandUnavailable({required VoidCallback? onRemove}) = UnavailableCommandBubblePresentation;
 
-  /// A send that failed. [reason] is the harness's explanation, written for
+  /// A send that failed, or one nobody knows the outcome of when
+  /// [mayHaveBeenSent]. [reason] is the harness's explanation, written for
   /// the user, when it gave one. The callbacks are null on a read-only surface.
   const factory failed({
+    required bool mayHaveBeenSent,
     required String? reason,
     required VoidCallback? onRetry,
     required VoidCallback? onRemove,
@@ -68,6 +70,7 @@ final class const UnavailableCommandBubblePresentation({required final VoidCallb
     extends QueuedMessageBubblePresentation;
 
 final class const FailedMessageBubblePresentation({
+  required final bool mayHaveBeenSent,
   required final String? reason,
   required final VoidCallback? onRetry,
   required final VoidCallback? onRemove,
@@ -298,7 +301,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
       // Wraps so both actions stay reachable in a narrow pane or at large text.
       // The harness's reason, when it gave one, reads as a second line under
       // the failure and fades in with it.
-      FailedMessageBubblePresentation(:final reason, :final onRetry, :final onRemove) => Column(
+      FailedMessageBubblePresentation(:final mayHaveBeenSent, :final reason, :final onRetry, :final onRemove) => Column(
         crossAxisAlignment: edge,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -316,7 +319,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
                   const SizedBox(width: PregoSpacing.xs),
                   Flexible(
                     child: Text(
-                      loc.sessionDetailSendFailed,
+                      mayHaveBeenSent ? loc.sessionDetailMayNotHaveBeenSent : loc.sessionDetailSendFailed,
                       style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textErrorPrimary),
                     ),
                   ),

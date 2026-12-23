@@ -62,6 +62,25 @@ class _GatedSelectionPlugin({
   }
 }
 
+/// Breaks when it is given a prompt, after the frame may have gone out.
+class _BrokenPipeProcess() extends FakeAcpProcess {
+  final _BrokenPipeSink _sink = _BrokenPipeSink();
+
+  @override
+  IOSink get stdin => _sink;
+
+  @override
+  List<Map<String, dynamic>> get written => _sink.frames;
+}
+
+class _BrokenPipeSink() extends CapturingIOSink {
+  @override
+  void add(List<int> data) {
+    super.add(data);
+    if (frames.last["method"] == "session/prompt") throw const SocketException("Broken pipe");
+  }
+}
+
 class _PromptOrderedChildMapper({
   required super.launchDirectory,
   required super.pluginId,
@@ -1529,53 +1548,57 @@ void main() {
       expect(errorRows(gatedEvents), isEmpty, reason: "a turn stopped before it started shows no row");
     });
 
+    /// A plugin with session "s1", and its events.
+    Future<(_GatedSelectionPlugin, List<BridgeSseEvent>)> startGated() async {
+      final childSessionTracker = AcpChildSessionTracker();
+      final gated = _GatedSelectionPlugin(
+        sesoriMcp: null,
+        id: "acp",
+        agentDisplayName: "ACP",
+        launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
+        launchDirectory: cwd,
+        childSessionTracker: childSessionTracker,
+        eventMapper: AcpEventMapper(
+          launchDirectory: cwd,
+          pluginId: "acp",
+          configurationTracker: AcpSessionConfigurationTracker(),
+          childSessions: childSessionTracker,
+        ),
+        commandTracker: AcpCommandTracker(selectionCommands: const {}),
+        processFactory: (_) async => fake,
+      );
+      addTearDown(gated.dispose);
+      final gatedEvents = <BridgeSseEvent>[];
+      gated.events.listen(gatedEvents.add);
+      final connecting = gated.ensureConnected();
+      respondTo(await waitForFrame("initialize"), {
+        "protocolVersion": 1,
+        "agentCapabilities": <String, dynamic>{},
+        "authMethods": <Object?>[],
+      });
+      expect(await connecting, isTrue);
+      final creating = gated.createSession(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        directory: cwd,
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      respondTo(await waitForFrame("session/new"), {"sessionId": "s1"});
+      await creating;
+      return (gated, gatedEvents);
+    }
+
     group("a Sesori notice to an idle session reports whether it reached the agent", () {
       late _GatedSelectionPlugin gated;
       late List<BridgeSseEvent> gatedEvents;
 
-      setUp(() async {
-        final childSessionTracker = AcpChildSessionTracker();
-        gated = _GatedSelectionPlugin(
-          sesoriMcp: null,
-          id: "acp",
-          agentDisplayName: "ACP",
-          launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
-          launchDirectory: cwd,
-          childSessionTracker: childSessionTracker,
-          eventMapper: AcpEventMapper(
-            launchDirectory: cwd,
-            pluginId: "acp",
-            configurationTracker: AcpSessionConfigurationTracker(),
-            childSessions: childSessionTracker,
-          ),
-          commandTracker: AcpCommandTracker(selectionCommands: const {}),
-          processFactory: (_) async => fake,
-        );
-        addTearDown(gated.dispose);
-        gatedEvents = <BridgeSseEvent>[];
-        gated.events.listen(gatedEvents.add);
-        final connecting = gated.ensureConnected();
-        respondTo(await waitForFrame("initialize"), {
-          "protocolVersion": 1,
-          "agentCapabilities": <String, dynamic>{},
-          "authMethods": <Object?>[],
-        });
-        expect(await connecting, isTrue);
-        final creating = gated.createSession(
-          accountId: null,
-          origin: PluginPromptOrigin.user,
-          fastMode: false,
-          directory: cwd,
-          parentSessionId: null,
-          parts: const [],
-          userVisibleText: null,
-          variant: null,
-          agent: null,
-          model: null,
-        );
-        respondTo(await waitForFrame("session/new"), {"sessionId": "s1"});
-        await creating;
-      });
+      setUp(() async => (gated, gatedEvents) = await startGated());
 
       /// Sends the notice while selection is held.
       Future<void> sendHeldNotice({required Completer<void> gate}) async {
@@ -1644,6 +1667,145 @@ void main() {
         gate.complete();
 
         expect(await reach, PluginSesoriPromptReach.read);
+        expect(frames("session/prompt"), hasLength(1));
+      });
+    });
+
+    group("a prompt the bridge keeps until the agent has it", () {
+      late _GatedSelectionPlugin gated;
+      late List<BridgeSseEvent> gatedEvents;
+      late RecordingPromptHold hold;
+
+      setUp(() async {
+        (gated, gatedEvents) = await startGated();
+        hold = RecordingPromptHold();
+      });
+
+      Future<void> send({
+        required String id,
+        required PluginPromptHold promptHold,
+        bool isCommand = false,
+      }) async {
+        gated.takePromptHold(promptId: id, hold: promptHold);
+        if (isCommand) {
+          await gated.sendCommand(
+            accountId: null,
+            origin: PluginPromptOrigin.user,
+            fastMode: false,
+            promptId: id,
+            sessionId: "s1",
+            command: "review",
+            arguments: "all",
+            userVisibleArguments: "all",
+            variant: null,
+            agent: null,
+            model: null,
+          );
+        } else {
+          await gated.sendPrompt(
+            accountId: null,
+            origin: PluginPromptOrigin.user,
+            fastMode: false,
+            promptId: id,
+            sessionId: "s1",
+            parts: const [PluginPromptPart.text(text: "hello")],
+            variant: null,
+            agent: null,
+            model: null,
+          );
+        }
+      }
+
+      Future<PluginSesoriPromptReach>? reachOf({required String id}) =>
+          gated.sesoriPromptReachesAgent(sessionId: "s1", promptId: id);
+
+      Iterable<PluginMessageUser> userMessages() =>
+          gatedEvents.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageUser>();
+
+      test("goes out only once the bridge allows it", () async {
+        final gate = hold.handOverGate = Completer<void>();
+        await send(id: "p1", promptHold: hold);
+        final reach = reachOf(id: "p1");
+        for (var i = 0; i < 5; i++) {
+          await pump();
+        }
+        expect(hold.handOvers, 1);
+        expect(frames("session/prompt"), isEmpty);
+        expect(await gated.getQueuedPrompts(sessionId: "s1"), hasLength(1));
+
+        gate.complete();
+        expect(await reach, PluginSesoriPromptReach.read);
+        expect(frames("session/prompt"), hasLength(1));
+        await pump();
+        expect(userMessages().map((message) => message.promptId), ["p1"]);
+      });
+
+      test("is dropped, not sent, when the bridge can't record its hand-over", () async {
+        hold.allows = false;
+        await send(id: "p1", promptHold: hold);
+        expect(await reachOf(id: "p1"), PluginSesoriPromptReach.dropped);
+        final next = RecordingPromptHold();
+        await send(id: "p2", promptHold: next);
+        expect(await reachOf(id: "p2"), PluginSesoriPromptReach.read);
+        expect(frames("session/prompt"), hasLength(1));
+        await pump();
+        expect(userMessages().map((message) => message.promptId), ["p2"]);
+      });
+
+      test("is not sent when a stop lands while its hand-over is recorded", () async {
+        final gate = hold.handOverGate = Completer<void>();
+        await send(id: "p1", promptHold: hold);
+        final reach = reachOf(id: "p1");
+        await pump();
+        await gated.abortSession(
+          sessionId: "s1",
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        gate.complete();
+        expect(await reach, PluginSesoriPromptReach.dropped);
+        expect(frames("session/prompt"), isEmpty);
+      });
+
+      test("is uncertain when the agent breaks while it is written", () async {
+        fake = _BrokenPipeProcess();
+        (gated, gatedEvents) = await startGated();
+        await send(id: "p1", promptHold: hold);
+        expect(await reachOf(id: "p1"), PluginSesoriPromptReach.uncertain);
+        expect(frames("session/prompt"), hasLength(1));
+      });
+
+      for (final isCommand in [false, true]) {
+        test("shows only why when the agent can't take ${isCommand ? "a command" : "it"}", () async {
+          gated.selectionFailure = StateError("selection failed");
+          await send(id: "p1", promptHold: hold, isCommand: isCommand);
+          final reach = reachOf(id: "p1");
+
+          expect(await reach, PluginSesoriPromptReach.failed);
+          await pump();
+          // The bridge lists it as not sent; a user message would say the agent has it.
+          expect(userMessages(), isEmpty);
+          expect(errorRows(gatedEvents), hasLength(1));
+          expect(await gated.getQueuedPrompts(sessionId: "s1"), isEmpty);
+          expect(hold.handOvers, 0);
+        });
+      }
+
+      test("that waits when the plugin closes is reported as never sent, and never goes out", () async {
+        await send(id: "p1", promptHold: hold);
+        final running = await waitForFrame("session/prompt");
+        final waiting = RecordingPromptHold();
+        await send(id: "p2", promptHold: waiting);
+        final reach = reachOf(id: "p2");
+        await gated.dispose();
+
+        expect(await reach, PluginSesoriPromptReach.failed);
+        respondTo(running, {"stopReason": "cancelled"});
+        for (var i = 0; i < 5; i++) {
+          await pump();
+        }
+        expect(waiting.handOvers, 0);
         expect(frames("session/prompt"), hasLength(1));
       });
     });

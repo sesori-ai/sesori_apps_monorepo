@@ -6356,7 +6356,7 @@ void main() {
     );
   });
 
-  testWidgets("queued and legacy rows offer cancellation, unsent rows Retry; dispatched rows remain read-only", (
+  testWidgets("queued and legacy rows offer cancellation, unsent ones Retry; dispatched rows remain read-only", (
     tester,
   ) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
@@ -6376,15 +6376,17 @@ void main() {
     when(() => cubit.state).thenReturn(state);
     whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
     when(() => cubit.cancelBridgeQueuedPrompt(promptId: "queued")).thenAnswer((_) async {});
-    when(() => cubit.retryBridgeQueuedPrompt(promptId: "notSent")).thenAnswer((_) async {});
-    when(() => cubit.cancelBridgeQueuedPrompt(promptId: "notSent")).thenAnswer((_) async {});
+    for (final id in ["notSent", "maybeSent"]) {
+      when(() => cubit.retryBridgeQueuedPrompt(promptId: id)).thenAnswer((_) async {});
+      when(() => cubit.cancelBridgeQueuedPrompt(promptId: id)).thenAnswer((_) async {});
+    }
     when(() => cubit.cancelBridgeQueuedPrompt(promptId: "unknown")).thenAnswer((_) async {});
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(QueuedMessageBubble), findsNWidgets(4));
+    expect(find.byType(QueuedMessageBubble), findsNWidgets(5));
     expect(find.text("Cancel"), findsNWidgets(2));
     expect(find.text("Queued"), findsNWidgets(2));
-    expect(find.text("Retry"), findsOneWidget);
+    expect(find.text("Retry"), findsNWidgets(2));
     // A dispatched row takes a slow send's line, without a cancel action.
     await tester.pump(const Duration(seconds: 2));
     expect(find.text("Sending to Claude Code…"), findsOneWidget);
@@ -6395,10 +6397,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text("Retry"));
-    verify(() => cubit.retryBridgeQueuedPrompt(promptId: "notSent")).called(1);
-    await tester.tap(find.text("Remove"));
-    verify(() => cubit.cancelBridgeQueuedPrompt(promptId: "notSent")).called(1);
+    for (final id in ["notSent", "maybeSent"]) {
+      final row = find.byKey(ValueKey("session-detail-prompt-$id"));
+      await tester.tap(find.descendant(of: row, matching: find.text("Retry")));
+      verify(() => cubit.retryBridgeQueuedPrompt(promptId: id)).called(1);
+      await tester.tap(find.descendant(of: row, matching: find.text("Remove")));
+      verify(() => cubit.cancelBridgeQueuedPrompt(promptId: id)).called(1);
+    }
     for (final id in ["queued", "unknown"]) {
       await tester.tap(
         find.descendant(

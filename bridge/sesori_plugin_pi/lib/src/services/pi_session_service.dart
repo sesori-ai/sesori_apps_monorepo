@@ -81,9 +81,14 @@ sealed class _PiTurn({
   required final PluginSessionVariant? variant,
   required final String? userVisibleText,
 }) {
+  /// Set for a prompt the bridge keeps until Pi has it.
+  PluginPromptHold? hold;
   PiSessionConnection? connection;
   PiSessionSelection? effectiveSelection;
   bool promptDispatched = false;
+
+  /// Whether Pi got it while no run was going, so it takes it at once.
+  bool startsRun = false;
   bool userMessageEmitted = false;
   bool responseSucceeded = false;
   bool agentStarted = false;
@@ -118,6 +123,13 @@ final class _PiQueuedPromptTurn({
   void settleReach({required PluginSesoriPromptReach reach}) {
     if (!reachesAgent.isCompleted) reachesAgent.complete(reach);
   }
+
+  /// Settles a prompt Pi has not echoed with [reach], unless Pi was starting a
+  /// run with it: Pi may then have it without having said so. One written into
+  /// a running turn waits in Pi's queue, which ends unread with the run.
+  void settleUnechoed({required PluginSesoriPromptReach reach}) => settleReach(
+    reach: hold != null && startsRun ? PluginSesoriPromptReach.uncertain : reach,
+  );
 
   PluginQueuedPrompt get presentation => PluginQueuedPrompt(
     id: promptId,
@@ -186,6 +198,9 @@ final class PiSessionService({
   final ServerClock _clock = clock;
   final Duration? Function() _resolveIdleTimeout = resolveIdleTimeout;
   final Map<String, _PiSessionTurnState> _sessions = {};
+
+  /// By prompt id, from [takePromptHold] until the send that follows it.
+  final Map<String, PluginPromptHold> _promptHolds = {};
   final Map<String, String> _pendingNewDirectories = {};
   final PendingOperations _activeIdleReaps = PendingOperations();
   final StreamController<BridgeSseEvent> _events = StreamController.broadcast();
@@ -218,7 +233,10 @@ final class PiSessionService({
     return [...history, activeCompaction];
   }
 
-  /// For the Sesori prompt [promptId] accepted by [sendPrompt]:
+  /// [hold] is for the prompt or command [promptId] sent next.
+  void takePromptHold({required String promptId, required PluginPromptHold hold}) => _promptHolds[promptId] = hold;
+
+  /// For the prompt [promptId] accepted by [sendPrompt]:
   /// [PluginSesoriPromptReach.dropped] once a Stop dropped it before Pi
   /// injected it into the conversation (a steered prompt waits for the running
   /// turn's next step, and Pi's abort leaves it in a queue the teardown then
@@ -501,6 +519,7 @@ final class PiSessionService({
     state.idleGeneration++;
     // A stop that began idle counts as work without publishing busy.
     final wasIdle = state.status == const PluginSessionStatus.idle();
+    turn.hold = _promptHolds.remove(turn.promptId);
     state.queue.add(turn);
     // The queue goes out ahead of busy, so a client never shows the session
     // working before the prompt that started it.
@@ -577,6 +596,13 @@ final class PiSessionService({
       if (!_isCurrent(sessionId: sessionId, state: state, turn: turn, generation: generation)) {
         throw PiTurnCancelledException(sessionId: sessionId);
       }
+      if (!(await turn.hold?.handOver() ?? true)) {
+        if (turn is _PiQueuedPromptTurn) turn.settleReach(reach: PluginSesoriPromptReach.dropped);
+        throw PiTurnCancelledException(sessionId: sessionId);
+      }
+      if (!_isCurrent(sessionId: sessionId, state: state, turn: turn, generation: generation)) {
+        throw PiTurnCancelledException(sessionId: sessionId);
+      }
       _dispatcher.registerPrompt(
         sessionId: sessionId,
         promptId: turn.promptId,
@@ -585,6 +611,7 @@ final class PiSessionService({
       );
       turn
         ..promptDispatched = true
+        ..startsRun = !state.agentRunning
         ..agentStarted = state.agentRunning;
       if (turn is _PiQueuedPromptTurn) _emitQueueUpdate(sessionId: sessionId, state: state);
       if (turn case _PiCompactionTurn(:final customInstructions)) {
@@ -1099,9 +1126,13 @@ final class PiSessionService({
     if (!owned) return;
     turn.settled = true;
     if (turn is _PiQueuedPromptTurn) {
-      turn.settleReach(
-        reach: failed && !turn.userMessageEmitted ? PluginSesoriPromptReach.failed : PluginSesoriPromptReach.read,
-      );
+      if (!failed || turn.userMessageEmitted) {
+        turn.settleReach(reach: PluginSesoriPromptReach.read);
+      } else if (endsRun) {
+        turn.settleUnechoed(reach: PluginSesoriPromptReach.failed);
+      } else {
+        turn.settleReach(reach: PluginSesoriPromptReach.failed);
+      }
     }
     if (turn is _PiCommandTurn && !turn.acceptance.isCompleted && failed) {
       turn.acceptance.completeError(
@@ -1111,7 +1142,13 @@ final class PiSessionService({
     }
     if (failed && turn is _PiCompactionTurn) _clearCompaction(sessionId: sessionId);
     final showsFailedRow = failed && failure != null && _showsFailedRow(turn);
-    _settleTurnPresentation(sessionId: sessionId, turn: turn, failed: failed, keepPrompt: showsFailedRow);
+    // The bridge lists one it keeps as not sent instead.
+    _settleTurnPresentation(
+      sessionId: sessionId,
+      turn: turn,
+      failed: failed,
+      keepPrompt: showsFailedRow && turn.hold == null,
+    );
     if (identical(state.active, turn)) state.active = null;
     state
       ..inFlight.remove(turn)
@@ -1270,11 +1307,12 @@ final class PiSessionService({
     );
     for (final turn in cancelled) {
       if (turn is _PiQueuedPromptTurn) {
-        turn
-          ..settleReach(
-            reach: turn.userMessageEmitted ? PluginSesoriPromptReach.read : PluginSesoriPromptReach.dropped,
-          )
-          ..queueState = _PiQueueState.cancelled;
+        if (turn.userMessageEmitted) {
+          turn.settleReach(reach: PluginSesoriPromptReach.read);
+        } else {
+          turn.settleUnechoed(reach: PluginSesoriPromptReach.dropped);
+        }
+        turn.queueState = _PiQueueState.cancelled;
       }
     }
     state
@@ -1548,6 +1586,7 @@ final class PiSessionService({
       state.idleGeneration++;
       for (final turn in state.turns) {
         _dispatcher.cancelPrompt(sessionId: entry.key, promptId: turn.promptId);
+        if (turn is _PiQueuedPromptTurn) turn.settleUnechoed(reach: PluginSesoriPromptReach.failed);
         if (turn is _PiCommandTurn && !turn.acceptance.isCompleted) {
           turn.acceptance.completeError(const PiRpcDisposedException(), StackTrace.current);
         }

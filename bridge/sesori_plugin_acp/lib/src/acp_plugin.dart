@@ -237,6 +237,9 @@ abstract class AcpPlugin({
   final List<String> _inFlightTurnSessions = [];
   bool _disposed = false;
 
+  /// By prompt id, from [takePromptHold] until the send that follows it.
+  final Map<String, PluginPromptHold> _promptHolds = {};
+
   /// Set while a deleted session may still be working in the agent process:
   /// [_syncWorkState] ends the process once no other session is loaded in it.
   /// A loaded session keeps it even while idle, because it may have left a
@@ -1406,6 +1409,7 @@ abstract class AcpPlugin({
     required String? agent,
     required ({String providerID, String modelID})? model,
   }) async {
+    final hold = _promptHolds.remove(promptId);
     // Acceptance gate: an unreachable agent fails the send itself; the turn
     // re-resolves the client at dispatch time (see [_runTurn]).
     await _connectedClient();
@@ -1442,6 +1446,7 @@ abstract class AcpPlugin({
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ),
         visibleParts: List.unmodifiable(joinedParts),
+        hold: hold,
       ),
     );
     final steeringClient = _steeringClientFor(sessionId: sessionId, followUp: turn);
@@ -1450,7 +1455,7 @@ abstract class AcpPlugin({
         // The user's prompt is answered now: it stops the running turn and
         // goes out first.
         case PluginPromptOrigin.user:
-          _enqueueTurn(sessionId: sessionId, turn: turn);
+          _enqueueTurn(sessionId: sessionId, turn: turn).unsettledPrompts[promptId] = turn.queuedPrompt;
           _cancelActiveTurnForQueuedInput(sessionId: sessionId);
         // Sesori's never stops the agent's work nor waits in this queue,
         // which a stop or a restart would empty: its sender sends it again at
@@ -1459,12 +1464,7 @@ abstract class AcpPlugin({
           throw const PluginPromptDeferredException(operation: "sendPrompt");
         // Accepted before it is dispatched: its reach says whether it went out.
         case PluginPromptOrigin.sesori:
-          final state = _enqueueTurn(sessionId: sessionId, turn: turn);
-          final queuedPrompt = turn.queuedPrompt;
-          state.unsettledSesoriPrompts[promptId] = queuedPrompt;
-          unawaited(
-            queuedPrompt.reachesAgent.future.whenComplete(() => state.unsettledSesoriPrompts.remove(promptId)),
-          );
+          _enqueueTurn(sessionId: sessionId, turn: turn).unsettledPrompts[promptId] = turn.queuedPrompt;
       }
       return;
     }
@@ -1490,7 +1490,7 @@ abstract class AcpPlugin({
     );
     switch (origin) {
       case PluginPromptOrigin.user:
-        break;
+        state.unsettledPrompts[promptId] = queuedPrompt;
       // Accepted only once it is in the running turn; anything else left
       // nothing behind (see [_settleUnsteeredFollowUp]).
       case PluginPromptOrigin.sesori:
@@ -1515,6 +1515,7 @@ abstract class AcpPlugin({
     required String? agent,
     required ({String providerID, String modelID})? model,
   }) async {
+    final hold = _promptHolds.remove(promptId);
     // A catalog cached before these were filtered can still offer them.
     if (_commandTracker.selectionCommands.contains(command)) {
       throw const PluginStaleOptionsException(operation: "sendCommand", message: "set through the session selection");
@@ -1530,6 +1531,7 @@ abstract class AcpPlugin({
     _enqueueCommand(
       sessionId: sessionId,
       promptId: promptId,
+      hold: hold,
       command: command,
       arguments: arguments,
       userVisibleArguments: userVisibleArguments,
@@ -1570,6 +1572,7 @@ abstract class AcpPlugin({
     _enqueueCommand(
       sessionId: sessionId,
       promptId: promptId,
+      hold: null,
       command: compactionCommandName,
       arguments: "",
       userVisibleArguments: null,
@@ -1591,6 +1594,7 @@ abstract class AcpPlugin({
   void _enqueueCommand({
     required String sessionId,
     required String promptId,
+    required PluginPromptHold? hold,
     required String command,
     required String arguments,
     required String? userVisibleArguments,
@@ -1607,7 +1611,19 @@ abstract class AcpPlugin({
     _recordSessionActivity(sessionId);
     final blocks = _contentBlocks([PluginPromptPart.text(text: body)]);
     if (blocks.isEmpty) return;
-    _enqueueTurn(
+    final queuedPrompt = _QueuedAcpPrompt(
+      presentation: PluginQueuedPrompt(
+        dispatchState: PluginQueuedPromptDispatchState.queued,
+        id: promptId,
+        text: visibleArguments == null || visibleArguments.isEmpty ? null : visibleArguments,
+        command: command,
+        attachmentCount: 0,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+      visibleParts: [PluginPromptPart.text(text: visibleBody)],
+      hold: hold,
+    );
+    final state = _enqueueTurn(
       sessionId: sessionId,
       turn: _QueuedAcpTurn(
         blocks: blocks,
@@ -1615,19 +1631,11 @@ abstract class AcpPlugin({
         model: model,
         variant: variant,
         agent: agent,
-        queuedPrompt: _QueuedAcpPrompt(
-          presentation: PluginQueuedPrompt(
-            dispatchState: PluginQueuedPromptDispatchState.queued,
-            id: promptId,
-            text: visibleArguments == null || visibleArguments.isEmpty ? null : visibleArguments,
-            command: command,
-            attachmentCount: 0,
-            createdAt: DateTime.now().millisecondsSinceEpoch,
-          ),
-          visibleParts: [PluginPromptPart.text(text: visibleBody)],
-        ),
+        queuedPrompt: queuedPrompt,
       ),
     );
+    // Nobody asks for one the bridge doesn't keep.
+    if (hold != null) state.unsettledPrompts[promptId] = queuedPrompt;
   }
 
   /// One agent process serves every session, so this lets go of the idle
@@ -1701,15 +1709,23 @@ abstract class AcpPlugin({
     return List.unmodifiable(state.queue.map((entry) => entry.presentation));
   }
 
-  /// For a Sesori prompt [sendPrompt] queued on an idle session:
-  /// [PluginSesoriPromptReach.read] once its `session/prompt` went out or the
-  /// user cancelled it, [PluginSesoriPromptReach.failed] once its turn failed
-  /// before that, and [PluginSesoriPromptReach.dropped] once a stop or delete
-  /// ended it first. Null when that is already settled, or for a prompt the
-  /// running turn took in by steering, which the agent read.
+  @override
+  bool takePromptHold({required String promptId, required PluginPromptHold hold}) {
+    _promptHolds[promptId] = hold;
+    return true;
+  }
+
+  /// For a prompt [sendPrompt] or [sendCommand] queued:
+  /// [PluginSesoriPromptReach.read] once the agent got it or the user cancelled
+  /// it, [PluginSesoriPromptReach.failed] once its turn failed or the plugin
+  /// closed before that, [PluginSesoriPromptReach.dropped] once a stop or
+  /// delete ended it first, and [PluginSesoriPromptReach.uncertain] once either
+  /// happened while the agent was being given it. Asked once, right after the
+  /// send. Null for a Sesori prompt the running turn took in by steering, which
+  /// the agent read.
   @override
   Future<PluginSesoriPromptReach>? sesoriPromptReachesAgent({required String sessionId, required String promptId}) =>
-      _turnStates[sessionId]?.unsettledSesoriPrompts[promptId]?.reachesAgent.future;
+      _turnStates[sessionId]?.unsettledPrompts.remove(promptId)?.reachesAgent.future;
 
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async {
@@ -1791,10 +1807,24 @@ abstract class AcpPlugin({
           );
       }
     }
+    final mayHandOver = await queuedPrompt.mayHandOver();
+    if (!mayHandOver || aborted()) {
+      return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+    }
     final AcpSteeringOutcome outcome;
     try {
       outcome = await steerActiveTurn(client: client, sessionId: sessionId, prompt: turn.blocks);
     } on Object catch (error, stack) {
+      // Anything but the agent's own error reply, such as a timeout or an
+      // ended process, leaves open whether it took the follow-up.
+      if (error case AcpRpcException(method: AcpRpcException.responseMethod)) {
+        await queuedPrompt.hold?.takeBack();
+      } else if (queuedPrompt.hold != null) {
+        // Sent again after the turn, the agent could get it twice.
+        Log.w("[$id] can't tell whether $sessionId took a follow-up", error, stack);
+        queuedPrompt.settleReach(reach: PluginSesoriPromptReach.uncertain);
+        return _discardFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+      }
       if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
       Log.w("[$id] steering a follow-up into $sessionId failed", error, stack);
       return _settleUnsteeredFollowUp(
@@ -1805,7 +1835,13 @@ abstract class AcpPlugin({
         stopTurn: true,
       );
     }
-    if (aborted()) return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+    if (outcome == AcpSteeringOutcome.notAdmitted) await queuedPrompt.hold?.takeBack();
+    if (aborted()) {
+      if (outcome == AcpSteeringOutcome.injected && queuedPrompt.hold != null) {
+        queuedPrompt.settleReach(reach: PluginSesoriPromptReach.uncertain);
+      }
+      return _discardAbortedFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+    }
     switch (outcome) {
       case AcpSteeringOutcome.injected:
         queuedPrompt.phase = _QueuedAcpPromptPhase.steered;
@@ -1831,6 +1867,14 @@ abstract class AcpPlugin({
     required _QueuedAcpPrompt queuedPrompt,
   }) {
     Log.d("[$id] discarding a follow-up for $sessionId whose steering attempt an abort overtook");
+    _discardFollowUp(sessionId: sessionId, state: state, queuedPrompt: queuedPrompt);
+  }
+
+  void _discardFollowUp({
+    required String sessionId,
+    required _SessionTurnState state,
+    required _QueuedAcpPrompt queuedPrompt,
+  }) {
     queuedPrompt.phase = _QueuedAcpPromptPhase.cancelled;
     if (state.queue.remove(queuedPrompt) && identical(_turnStates[sessionId], state)) {
       _emitQueueUpdate(sessionId: sessionId, state: state);
@@ -2410,12 +2454,15 @@ abstract class AcpPlugin({
     }
     // Re-check immediately before dispatch because a child may have started
     // an autonomous root turn while connection, resume, or selection awaited.
-    if (await _waitForAutonomousTurn(
+    Future<bool> cancelledBeforeDispatch() => _waitForAutonomousTurn(
       sessionId: sessionId,
       state: state,
       expectedGeneration: expectedGeneration,
       turn: turn,
-    )) {
+    );
+    if (await cancelledBeforeDispatch() ||
+        // Once more after the hand-over is recorded, which takes a moment.
+        (turn is _QueuedAcpTurn && (!await turn.queuedPrompt.mayHandOver() || await cancelledBeforeDispatch()))) {
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
       return;
     }
@@ -2524,9 +2571,9 @@ abstract class AcpPlugin({
     }
   }
 
-  /// Fails [turn] before its prompt reached the agent: the prompt stays
-  /// visible, followed by the same inline error card as a rejected prompt.
-  /// A session error alone would leave the chat without any sign of the turn.
+  /// Fails [turn] before its prompt reached the agent: the same inline error
+  /// card as for a rejected prompt says why. The prompt stays visible: the
+  /// bridge lists one it holds as not sent, any other is published.
   void _failUndispatchedTurn({
     required String sessionId,
     required _SessionTurnState state,
@@ -2534,7 +2581,8 @@ abstract class AcpPlugin({
     required String message,
   }) {
     eventMapper.beginTurn(sessionId: sessionId, messageId: turn.messageId);
-    _markTurnDispatched(sessionId: sessionId, state: state, turn: turn);
+    final isKeptByBridge = turn is _QueuedAcpTurn && turn.queuedPrompt.hold != null;
+    if (!isKeptByBridge) _markTurnDispatched(sessionId: sessionId, state: state, turn: turn);
     _eventBuffer.add(eventMapper.mapPromptError(sessionId: sessionId, message: message));
     _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: true, refused: false);
   }
@@ -2674,8 +2722,9 @@ abstract class AcpPlugin({
     // A turn that never went out: failed when it failed, dropped when a stop,
     // cancel or delete ended it first. Already read once dispatched.
     if (turn case _QueuedAcpTurn(:final queuedPrompt)) {
-      queuedPrompt.settleReach(reach: failed ? PluginSesoriPromptReach.failed : PluginSesoriPromptReach.dropped);
+      queuedPrompt.settleUnread(reach: failed ? PluginSesoriPromptReach.failed : PluginSesoriPromptReach.dropped);
     }
+    if (_disposed) return;
     _inFlightTurnSessions.remove(sessionId);
     state.activeSelection = null;
     final settlement = state.activeSettlement;
@@ -3761,6 +3810,11 @@ abstract class AcpPlugin({
 
   Future<void> dispose() async {
     _disposed = true;
+    // None of these goes out any more, even behind a turn that outlives this process.
+    for (final entry in [for (final state in _turnStates.values) ...state.queue]) {
+      if (entry.phase == _QueuedAcpPromptPhase.queued) entry.phase = _QueuedAcpPromptPhase.cancelled;
+      entry.settleUnread(reach: PluginSesoriPromptReach.failed);
+    }
     // dispose() must not throw — every step below is isolated (see
     // [_teardownConnection]); the stream closes are best-effort too.
     if (_endingProcess case final ending?) await ending;
@@ -3855,9 +3909,9 @@ class _SessionTurnState() {
   /// Existing-session prompts accepted but not yet dispatched to ACP.
   final List<_QueuedAcpPrompt> queue = [];
 
-  /// Sesori prompts queued for an idle session whose reach is not yet
-  /// settled, by prompt id; see [AcpPlugin.sesoriPromptReachesAgent].
-  final Map<String, _QueuedAcpPrompt> unsettledSesoriPrompts = {};
+  /// Accepted prompts whose reach the bridge has yet to ask for, by prompt id;
+  /// see [AcpPlugin.sesoriPromptReachesAgent].
+  final Map<String, _QueuedAcpPrompt> unsettledPrompts = {};
 
   /// Effective selection of this session's in-flight `session/prompt`; null
   /// while none is in flight. A follow-up that keeps it may be steered.
@@ -3901,6 +3955,9 @@ final class const _QueuedAcpTurn({
 class _QueuedAcpPrompt({
   required PluginQueuedPrompt presentation,
   required final List<PluginPromptPart> visibleParts,
+
+  /// Set for a prompt the bridge keeps until the agent has it.
+  required final PluginPromptHold? hold,
 }) {
   final PluginQueuedPrompt _presentation = presentation;
   _QueuedAcpPromptPhase phase = _QueuedAcpPromptPhase.queued;
@@ -3909,12 +3966,25 @@ class _QueuedAcpPrompt({
   /// chain link waits for it before deciding whether to dispatch.
   Future<void>? steeringAttempt;
 
-  /// Whether the agent got the prompt; only a Sesori prompt's is read.
+  /// Whether the prompt may go to the agent now.
+  Future<bool> mayHandOver() async => await hold?.handOver() ?? true;
+
+  /// Whether the agent got the prompt.
   final Completer<PluginSesoriPromptReach> reachesAgent = Completer<PluginSesoriPromptReach>();
 
   /// Settles [reachesAgent] once; later calls are ignored.
   void settleReach({required PluginSesoriPromptReach reach}) {
     if (!reachesAgent.isCompleted) reachesAgent.complete(reach);
+  }
+
+  /// Settles [reachesAgent] with [reach], unless the agent was being given the
+  /// prompt: whether it has it is then unknown.
+  void settleUnread({required PluginSesoriPromptReach reach}) {
+    final isBeingGiven = switch (phase) {
+      _QueuedAcpPromptPhase.steering || _QueuedAcpPromptPhase.writing => hold != null,
+      _QueuedAcpPromptPhase.queued || _QueuedAcpPromptPhase.steered || _QueuedAcpPromptPhase.cancelled => false,
+    };
+    settleReach(reach: isBeingGiven ? PluginSesoriPromptReach.uncertain : reach);
   }
 
   PluginQueuedPrompt get presentation => _presentation.copyWith(

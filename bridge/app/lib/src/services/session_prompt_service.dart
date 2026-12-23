@@ -135,14 +135,14 @@ class SessionPromptService({
     }
   }
 
-  /// Sends a prompt listed as not sent because the user asks for it. Returns
+  /// Sends a prompt that waits for the user because they ask for it. Returns
   /// whether it is sent now or was already, as for a repeat of a lost answer.
   Future<bool> retryQueuedPrompt({required String sessionId, required String promptId}) => _dispatcher.dispatch(
     sessionId: sessionId,
     operation: SessionOperation.sendPrompt,
     body: () async {
       await _archivedSessionValidator.requireNotArchived(sessionId: sessionId);
-      final prompt = await _waitingPrompts.takeNotSent(sessionId: sessionId, promptId: promptId);
+      final prompt = await _waitingPrompts.takeWaitingForUser(sessionId: sessionId, promptId: promptId);
       if (prompt == null) {
         return await _acceptedPromptsRepository.isAccepted(sessionId: sessionId, promptId: promptId);
       }
@@ -179,8 +179,8 @@ class SessionPromptService({
         sessionId: sessionId,
         operation: SessionOperation.sendPrompt,
         body: () async {
-          if (!await _waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
-          Log.i("Sending prompt $promptId of session $sessionId again: a bridge stop dropped it unsent");
+          if (!_waitingPrompts.takeUnsent(sessionId: sessionId, promptId: promptId)) return;
+          Log.i("Sending prompt $promptId of session $sessionId again: an earlier bridge never handed it over");
           await _sendKeptPrompt(prompt: prompt);
         },
       );
@@ -419,6 +419,7 @@ class SessionPromptService({
         agent: agent,
         model: model,
         mark: mark,
+        hold: _waitingPrompts.holdOf(sessionId: sessionId, promptId: promptId),
       ),
       _PromptSendCommand(:final command, :final commandSource) => () async {
         final arguments = parts.whereType<PromptPartText>().firstOrNull?.text;
@@ -438,6 +439,7 @@ class SessionPromptService({
           fastMode: fastMode,
           agent: agent,
           model: model,
+          hold: _waitingPrompts.holdOf(sessionId: sessionId, promptId: promptId),
           commandSource: commandSource,
         );
       },

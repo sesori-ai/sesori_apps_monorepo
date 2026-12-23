@@ -227,7 +227,7 @@ class SessionNoticeService({
               // Only once a turn the agent replied in ends without an error:
               // a harness that stays broken would fail it again at every idle,
               // and later notices too, so they wait without a limit.
-              case PluginSesoriPromptReach.failed:
+              case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end well",
                 );
