@@ -555,6 +555,39 @@ void main() {
       expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "main"));
     });
 
+    for (final succeeds in [true, false]) {
+      test("a change during a running setup does not end it early, succeeds: $succeeds", () async {
+        sesoriByBridge["computer-a"] = _sesori(profileIds: []);
+        final service = createService();
+        await switchTo(bridgeId: "computer-a");
+        final answer = Completer<ApiResponse<SesoriState>>();
+        when(
+          () => repository.setUp(profileName: "Main", pluginId: "claude-code"),
+        ).thenAnswer((_) => answer.future);
+        final setUp = service.setUp(profileName: "Main", pluginId: "claude-code");
+
+        // The bridge lists the profile before its chat exists.
+        sesoriByBridge["computer-a"] = _sesori(profileIds: ["main"]);
+        events
+          ..add(SseEvent(data: const SesoriSseEvent.pluginManagementChanged(snapshotToken: "next")))
+          ..add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+        await pumpEventQueue();
+        expect(service.computer.value, isA<SesoriComputerNotSetUp>());
+        verify(() => repository.loadState()).called(1);
+
+        answer.complete(
+          succeeds
+              ? ApiResponse.success(_sesori(profileIds: ["main"]))
+              : ApiResponse.error(ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
+        );
+        await setUp;
+
+        expect(service.computer.value, isA<SesoriComputerReady>());
+        // Only a failed setup loads what it skipped.
+        succeeds ? verifyNever(() => repository.loadState()) : verify(() => repository.loadState()).called(1);
+      });
+    }
+
     test("returns a refusal and keeps the first run", () async {
       sesoriByBridge["computer-a"] = _sesori(profileIds: []);
       final service = createService();

@@ -59,16 +59,28 @@ class SesoriProfileService({
   /// How many loads of Sesori have not shown the bridge's answer yet.
   int _loadsInFlight = 0;
 
+  /// The computer a [setUp] runs on, or null while none does.
+  String? _settingUpBridgeId;
+
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
     _eventsSubscription = _connectionService.events
         .where(
           (event) =>
-              event.data is SesoriProfilesChanged ||
-              // The answer a load waits for may predate the change.
-              (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _harnessChangeMatters)),
+              !_isSettingUp &&
+              (event.data is SesoriProfilesChanged ||
+                  // The answer a load waits for may predate the change.
+                  (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _harnessChangeMatters))),
         )
         .listen((_) => unawaited(refresh()));
+  }
+
+  /// Whether [setUp] runs on the current computer. The bridge lists the new
+  /// profile before its chat exists, so a load would leave the setup too early;
+  /// the setup's own answer, or the load after its failure, covers the change.
+  bool get _isSettingUp {
+    final settingUp = _settingUpBridgeId;
+    return settingUp != null && settingUp == _connectionService.currentStatus.targetBridgeId;
   }
 
   /// Whether a harness change has to load Sesori again. The first run always
@@ -117,7 +129,13 @@ class SesoriProfileService({
   /// success; a refusal or failure is returned for the caller to show.
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+    _settingUpBridgeId = bridgeId;
+    final ApiResponse<SesoriState> response;
+    try {
+      response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+    } finally {
+      _settingUpBridgeId = null;
+    }
     final stillThere = _connectionService.currentStatus.targetBridgeId == bridgeId;
     if (response case SuccessResponse(:final data) when bridgeId != null && stillThere) {
       // The setup answer is the newest state, so it supersedes any load
