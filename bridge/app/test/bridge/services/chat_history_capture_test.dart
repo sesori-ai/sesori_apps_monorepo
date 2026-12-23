@@ -2624,7 +2624,7 @@ void main() {
       );
     });
 
-    test("partial replay keeps repeated rows when creation times are absent", () async {
+    test("partial replay takes unanswered repeated prompts in order and keeps the rest", () async {
       final repository = _FakeSessionRepository(
         transcript: [
           _messageWithText(id: "replay-1", text: "continue", createdAt: null, promptId: null),
@@ -2644,8 +2644,161 @@ void main() {
 
       expect(
         (await _storedMessages(history: history, sessionId: "ses_a")).map((message) => message.info.id),
-        const ["replay-1", "replay-2", "live-1", "live-2", "live-3"],
+        const ["replay-1", "replay-2", "live-3"],
       );
+    });
+
+    group("a prompt whose reply a bridge stop left uncaptured", () {
+      MessageWithParts prompt({required String id, required String text}) =>
+          _messageWithText(id: id, text: text, createdAt: null, promptId: id.startsWith("live") ? id : null);
+      MessageWithParts reply({required String id, required String text}) =>
+          _assistantMessageWithText(id: id, text: text, reasoning: null, createdAt: null);
+      MessageWithParts failure({required String id}) =>
+          _errorMessage(id: id, errorName: "HermesTurnError", text: "Not processed", createdAt: null);
+
+      Future<List<String>> idsAfterReplay({
+        required List<MessageWithParts> live,
+        required List<MessageWithParts> replay,
+      }) async {
+        final history = createTestChatHistory(sessionRepository: _FakeSessionRepository(transcript: replay));
+        await _captureMessages(history: history, messages: live);
+        await history.service.backfillSession(sessionId: "ses_a");
+        return [
+          for (final message in await _storedMessages(history: history, sessionId: "ses_a")) message.info.id,
+        ];
+      }
+
+      test("shows once after the harness finished its turn, and after a later turn", () async {
+        final transcript = [
+          prompt(id: "replay-1", text: "Start"),
+          reply(id: "replay-2", text: "Started"),
+          prompt(id: "replay-3", text: "Run it"),
+          reply(id: "replay-4", text: "Ran it"),
+        ];
+        final history = createTestChatHistory(sessionRepository: _FakeSessionRepository(transcript: transcript));
+        Future<List<String>> storedIds() async => [
+          for (final message in await _storedMessages(history: history, sessionId: "ses_a")) message.info.id,
+        ];
+        await _captureMessages(
+          history: history,
+          messages: [
+            prompt(id: "live-1", text: "Start"),
+            reply(id: "live-2", text: "Started"),
+            prompt(id: "live-3", text: "Run it"),
+          ],
+        );
+        await history.service.backfillSession(sessionId: "ses_a");
+        expect(await storedIds(), const ["replay-1", "replay-2", "replay-3", "replay-4"]);
+
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await _captureMessages(
+          history: history,
+          messages: [
+            prompt(id: "live-5", text: "And now?"),
+            reply(id: "live-6", text: "Done"),
+          ],
+        );
+        transcript.addAll([prompt(id: "replay-5", text: "And now?"), reply(id: "replay-6", text: "Done")]);
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await history.service.backfillSession(sessionId: "ses_a");
+        expect(await storedIds(), const ["replay-1", "replay-2", "replay-3", "replay-4", "replay-5", "replay-6"]);
+      });
+
+      test("shows once each for two prompts with a row of the harness between them", () async {
+        expect(
+          await idsAfterReplay(
+            live: [
+              prompt(id: "live-1", text: "Run it"),
+              prompt(id: "live-2", text: "Then commit"),
+            ],
+            replay: [
+              prompt(id: "replay-1", text: "Run it"),
+              failure(id: "replay-2"),
+              prompt(id: "replay-3", text: "Then commit"),
+              reply(id: "replay-4", text: "Done"),
+            ],
+          ),
+          const ["replay-1", "replay-2", "replay-3", "replay-4"],
+        );
+      });
+
+      test("shows twice when the same text was sent twice", () async {
+        expect(
+          await idsAfterReplay(
+            live: [
+              prompt(id: "live-1", text: "continue"),
+              prompt(id: "live-2", text: "continue"),
+            ],
+            replay: [
+              prompt(id: "replay-1", text: "continue"),
+              failure(id: "replay-2"),
+              prompt(id: "replay-3", text: "continue"),
+              reply(id: "replay-4", text: "Done"),
+            ],
+          ),
+          const ["replay-1", "replay-2", "replay-3", "replay-4"],
+        );
+      });
+
+      test("stays visible when the harness holds only one of two equal prompts", () async {
+        expect(
+          await idsAfterReplay(
+            live: [
+              prompt(id: "live-1", text: "continue"),
+              prompt(id: "live-2", text: "continue"),
+            ],
+            replay: [
+              prompt(id: "replay-1", text: "continue"),
+              reply(id: "replay-2", text: "Done"),
+            ],
+          ),
+          const ["replay-1", "replay-2", "live-2"],
+        );
+      });
+
+      test("stays visible when the replay holds another text or attachment there", () async {
+        MessageWithParts withPicture({required String id, required String attachment}) {
+          final message = prompt(id: id, text: "Look");
+          return message.copyWith(
+            parts: [
+              ...message.parts,
+              MessagePart.file(
+                id: "$id-file",
+                sessionID: "ses_a",
+                messageID: id,
+                attachment: MessageAttachment.remoteUrl(url: attachment, mime: "image/png", filename: null),
+              ),
+            ],
+          );
+        }
+
+        expect(
+          await idsAfterReplay(
+            live: [withPicture(id: "live-1", attachment: "https://example.com/a.png")],
+            replay: [
+              withPicture(id: "replay-1", attachment: "https://example.com/b.png"),
+              reply(id: "replay-2", text: "Done"),
+            ],
+          ),
+          unorderedEquals(["live-1", "replay-1", "replay-2"]),
+        );
+      });
+
+      test("doesn't pair by order once its reply was captured", () async {
+        expect(
+          await idsAfterReplay(
+            live: [
+              prompt(id: "live-1", text: "continue"),
+              reply(id: "live-2", text: "Live only"),
+            ],
+            replay: [
+              prompt(id: "replay-1", text: "continue"),
+              reply(id: "replay-2", text: "Another reply"),
+            ],
+          ),
+          unorderedEquals(["live-1", "live-2", "replay-1", "replay-2"]),
+        );
+      });
     });
 
     test("exact identity matches consume replay capacity before semantic matching", () async {

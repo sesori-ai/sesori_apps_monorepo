@@ -1070,6 +1070,18 @@ class ChatHistoryRepository({
       }
     }
 
+    for (final (:importedIndex, :storedIndex) in _unansweredPromptPairs(
+      messages: messages,
+      importedFingerprints: importedSemanticFingerprints,
+      storedRows: storedRows,
+      storedFingerprintById: storedFingerprintById,
+      storedContextIndexById: storedContextIndexById,
+      semanticPairs: semanticPairs,
+    )) {
+      semanticallyImportedStoredIds.add(storedContextRows[storedIndex].messageId);
+      semanticPairs[importedIndex] = storedIndex;
+    }
+
     if (_interruptedTailPair(
           interruptedAfterMessageId: interruptedAfterMessageId,
           staleContexts: staleContexts,
@@ -1925,6 +1937,72 @@ class ChatHistoryRepository({
 
   String _exactIdentityAnchor({required String messageId}) => jsonEncode({"exactMessageId": messageId});
 
+  /// The replayed rows for the stored prompts without a captured reply. A
+  /// bridge stop ends the capture, while the harness still records what came
+  /// after the prompt (its own error, or the reply of a turn that ran on), so
+  /// the prompt's next neighbor differs and its full context can't match.
+  ///
+  /// Such a prompt takes the first replayed user message after the row that
+  /// replaces the stored row before it, when their content is identical. Pairs
+  /// are one to one and in order, so equal prompts in a row each keep a row. A
+  /// prompt with a captured reply never pairs by order.
+  List<({int importedIndex, int storedIndex})> _unansweredPromptPairs({
+    required List<MessageWithParts> messages,
+    required List<_SemanticMessageFingerprints?> importedFingerprints,
+    required List<HistoryMessagesTableData> storedRows,
+    required Map<String, _SemanticMessageFingerprints?> storedFingerprintById,
+    required Map<String, int> storedContextIndexById,
+    required Map<int, int> semanticPairs,
+  }) {
+    final importedIndexById = {for (var index = 0; index < messages.length; index++) messages[index].info.id: index};
+    final importedIndexByStoredIndex = {
+      for (final MapEntry(key: importedIndex, value: storedIndex) in semanticPairs.entries) storedIndex: importedIndex,
+    };
+    final storedIds = {for (final row in storedRows) row.messageId};
+    // A reply that has only started is stored without parts.
+    final rows = [
+      for (final row in storedRows)
+        if (storedFingerprintById[row.messageId] case final fingerprint
+            when fingerprint == null || !_isEmptyReply(row: fingerprint))
+          row,
+    ];
+    final pairs = <({int importedIndex, int storedIndex})>[];
+    // The imported index of the row before, -1 before the first row and null
+    // when the replay doesn't hold it.
+    int? previousImportedIndex = -1;
+    for (var index = 0; index < rows.length; index++) {
+      final row = rows[index];
+      final storedIndex = storedContextIndexById[row.messageId];
+      final pairedIndex = importedIndexById[row.messageId] ?? importedIndexByStoredIndex[storedIndex];
+      final anchor = previousImportedIndex;
+      previousImportedIndex = pairedIndex;
+      final isUnanswered = index == rows.length - 1 || _isUserRow(row: rows[index + 1]);
+      if (pairedIndex != null || storedIndex == null || anchor == null || !isUnanswered || !_isUserRow(row: row)) {
+        continue;
+      }
+      final importedIndex = messages.indexWhere((message) => message.info is MessageUser, anchor + 1);
+      if (importedIndex == -1 ||
+          semanticPairs.containsKey(importedIndex) ||
+          storedIds.contains(messages[importedIndex].info.id)) {
+        continue;
+      }
+      if ((importedFingerprints[importedIndex], storedFingerprintById[row.messageId])
+          case (
+            final imported?,
+            final stored?,
+          )
+          when imported.content == stored.content && _knownTimesAgree(imported: imported, stored: stored)) {
+        pairs.add((importedIndex: importedIndex, storedIndex: storedIndex));
+        previousImportedIndex = importedIndex;
+      }
+    }
+    return pairs;
+  }
+
+  /// A reply row the bridge stored when it started, before any part finished.
+  bool _isEmptyReply({required _SemanticMessageFingerprints row}) =>
+      row.isAssistant && row.parts.isEmpty && !row.isCompaction;
+
   /// The replayed row for the newest stored row when the replay goes on past
   /// it: a bridge stop cut its turn off right after it, or a read came while
   /// the reply to it streams, whose row the bridge stores without parts until
@@ -1945,9 +2023,9 @@ class ChatHistoryRepository({
     required Set<int> pairedImportedIndexes,
   }) {
     var streamingIndex = storedRows.length - 1;
-    bool isStreaming(_SemanticMessageFingerprints? row) =>
-        row != null && row.isAssistant && row.parts.isEmpty && !row.isCompaction;
-    while (streamingIndex >= 0 && isStreaming(storedFingerprints[streamingIndex])) {
+    while (streamingIndex >= 0) {
+      final fingerprint = storedFingerprints[streamingIndex];
+      if (fingerprint == null || !_isEmptyReply(row: fingerprint)) break;
       streamingIndex--;
     }
     final isStreamingTail = streamingIndex < storedRows.length - 1;
