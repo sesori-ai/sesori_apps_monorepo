@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_bridge/src/repositories/bridge_settings.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/plugin_authentication_conflict_exception.dart";
@@ -1808,6 +1809,124 @@ void main() {
     expect(responseById["managed"]?.hasIdleTimeoutOverride, isFalse);
     expect(responseById["external"]?.idleTimeoutMins, 25);
     expect(responseById["external"]?.hasIdleTimeoutOverride, isTrue);
+  });
+
+  group("a harness still being checked when the bridge goes online", () {
+    late Completer<PluginSetupStatus> gate;
+    late PluginRuntime runtime;
+    late PluginLifecycleRepository repository;
+    late PluginLifecycleService service;
+
+    Future<Map<String, PluginSetupStatus>> inspectAtStart({required Duration onlineAfter, Future<void>? aborted}) =>
+        repository.inspectAtStart(
+          pluginIds: const {"quick", "slow"},
+          onlineAfter: onlineAfter,
+          aborted: aborted ?? Completer<void>().future,
+        );
+
+    Future<void> start() async {
+      service = PluginLifecycleService(
+        lifecycleRepository: repository,
+        preferredDefaultPluginId: "slow",
+        bridgeSettingsRepository: createTestBridgeSettingsRepository(),
+        idleTimerScheduler: const PluginIdleTimerScheduler(),
+        bridgeIdProvider: FakeBridgeIdProvider("br_test1234"),
+        plugins: [
+          for (final id in const ["quick", "slow"])
+            (
+              id: id,
+              displayName: id,
+              activationPolicy: PluginActivationPolicy.onDemand,
+              residencyPolicy: PluginResidencyPolicy.transient,
+              sessionOptionsScope: PluginSessionOptionsScope.project,
+              managementCapabilities: defaultManagementCapabilities,
+              supportsPromptAttachments: false,
+              namesCommandInvocations: false,
+              supportsSideQuestions: false,
+              reportsWeeklyAllowance: false,
+              supportsCompactionOnRequest: false,
+              busyPromptHandling: PluginBusyPromptHandling.steer,
+              mcpScopes: noMcpScopes,
+              sessionBranching: noSessionBranching,
+              accountDefaultName: null,
+            ),
+        ],
+        disabledPluginIds: const {},
+        setupById: await inspectAtStart(onlineAfter: const Duration(milliseconds: 20)),
+      );
+      addTearDown(service.dispose);
+    }
+
+    PluginSetupState slowSetup() =>
+        service.managementSnapshot.plugins.singleWhere((plugin) => plugin.setup.id == "slow").setup.state;
+
+    setUp(() {
+      gate = Completer();
+      runtime = createRegisteredTestPluginRuntime(pluginIds: const ["quick", "slow"], setupGates: {"slow": gate});
+      repository = PluginLifecycleRepository(runtime: runtime);
+      addTearDown(runtime.dispose);
+    });
+
+    test("waits for every check that is quick enough", () async {
+      gate.complete(const PluginSetupReady());
+
+      final setup = await inspectAtStart(onlineAfter: const Duration(minutes: 1));
+
+      expect(setup, {"quick": isA<PluginSetupReady>(), "slow": isA<PluginSetupReady>()});
+    });
+
+    test("stops waiting when the start is aborted", () async {
+      final setup = await inspectAtStart(onlineAfter: const Duration(minutes: 1), aborted: Future<void>.value());
+
+      expect(setup["slow"], isA<PluginSetupNotInspected>());
+    });
+
+    test("stays the default and is listed, with the others usable", () async {
+      await start();
+
+      expect(slowSetup(), PluginSetupState.notInspected);
+      expect(service.startBlocker(pluginId: "slow"), HarnessStartBlocker.checking);
+      expect(service.startBlocker(pluginId: "quick"), isNull);
+      expect(service.compositionView.defaultPluginId, "slow");
+      final slow = service.selectableMetadataSnapshot.singleWhere((plugin) => plugin.id == "slow");
+      expect(slow.isDefault, isTrue);
+      expect(slow.actionHint, "Sesori is still checking this harness.");
+    });
+
+    test("becomes ready by itself once its check passes", () async {
+      await start();
+      expect(await service.readyPluginIds.first, ["quick"]);
+
+      gate.complete(const PluginSetupReady());
+
+      await expectLater(service.readyPluginIds, emitsThrough(["quick", "slow"]));
+      expect(slowSetup(), PluginSetupState.ready);
+      expect(service.startBlocker(pluginId: "slow"), isNull);
+    });
+
+    test("shows why once its check fails, and is no longer the default", () async {
+      await start();
+
+      gate.complete(const PluginSetupRuntimeMissing(actionHint: "Install it."));
+
+      await _waitUntil(() => slowSetup() == PluginSetupState.runtimeMissing);
+      expect(service.startBlocker(pluginId: "slow"), HarnessStartBlocker.notInstalled);
+      expect(service.compositionView.defaultPluginId, "quick");
+    });
+
+    test("stays off when it was turned off during its check", () async {
+      await start();
+      await service.command(
+        pluginId: "slow",
+        request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+      );
+
+      gate.complete(const PluginSetupReady());
+      await pumpEventQueue();
+
+      expect(service.startBlocker(pluginId: "slow"), HarnessStartBlocker.turnedOff);
+      expect(await service.readyPluginIds.first, ["quick"]);
+    });
   });
 
   test("named refresh commands overlap and join only their own slot", () async {

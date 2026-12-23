@@ -635,6 +635,64 @@ void main() {
     );
   });
 
+  group("an operation that needs a harness whose first setup check runs", () {
+    late Completer<PluginSetupStatus> gate;
+    late PluginRuntime runtime;
+
+    Future<String> use() => runtime.use(pluginId: "one", operation: _TestOperation.use, body: (_) async => "used");
+
+    setUp(() async {
+      gate = Completer();
+      runtime = _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: _FakeDescriptor(inspect: () => gate.future),
+      );
+      addTearDown(runtime.dispose);
+      await runtime.inspectSetup(pluginIds: const {}, markUnselectedNotInspected: true);
+      runtime.applyAccess(
+        entries: const [
+          PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: false),
+        ],
+      );
+    });
+
+    test("waits for it and then runs", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final used = use();
+      await pumpEventQueue();
+      gate.complete(const PluginSetupReady());
+
+      expect(await used, "used");
+      await check;
+    });
+
+    test("fails once the check does", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(use(), throwsA(isA<PluginOperationException>()));
+      gate.complete(const PluginSetupRuntimeMissing(actionHint: "Install it."));
+
+      await refused;
+      await check;
+    });
+
+    test("fails when the bridge stops meanwhile", () async {
+      final check = runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      final refused = expectLater(
+        use(),
+        throwsA(isA<PluginOperationException>().having((e) => e.message, "message", "bridge is shutting down")),
+      );
+      runtime.beginShutdown();
+      gate.complete(const PluginSetupReady());
+
+      await refused;
+      await check;
+    });
+
+    test("fails at once when no check runs", () async {
+      await expectLater(use(), throwsA(isA<PluginOperationException>()));
+    });
+  });
+
   test("disable invalidates an in-flight setup inspection", () async {
     final inspectionGate = Completer<PluginSetupStatus>();
     final runtime = _runtime(

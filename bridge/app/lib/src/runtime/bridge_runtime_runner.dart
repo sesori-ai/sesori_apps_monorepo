@@ -25,6 +25,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         Log,
         PluginAccountsDescriptor,
         PluginConfig,
+        PluginSetupNotInspected,
         PluginStartAbortedException,
         ProcessIdentity,
         ProcessUser,
@@ -160,6 +161,10 @@ class const BridgeRuntimeRunner._() {
   /// Soft deadline granted to the plugin's ordered `shutdown()` step. The
   /// shutdown coordinator's backstop is sized from it (budget + slack).
   static const Duration _pluginShutdownBudget = Duration(seconds: 10);
+
+  /// How long a start waits for the harnesses' setup checks. A slower one goes
+  /// on while the bridge is online. A check usually takes under 3 seconds.
+  static const Duration _setupChecksBeforeOnline = Duration(seconds: 5);
 
   static Future<int> run({
     required BridgeCliOptions options,
@@ -839,10 +844,15 @@ class const BridgeRuntimeRunner._() {
         for (final descriptor in knownPlugins)
           if (!bridgeSettings.plugins.isDisabled(pluginId: descriptor.id)) descriptor.id,
       };
-      final setupById = await lifecycleRepository.inspect(
+      final setupById = await lifecycleRepository.inspectAtStart(
         pluginIds: eligiblePluginIds,
-        markUnselectedNotInspected: true,
+        onlineAfter: _setupChecksBeforeOnline,
+        aborted: startAbortController.signal.whenAborted,
       );
+      final uncheckedPluginIds = eligiblePluginIds.where((id) => setupById[id] is PluginSetupNotInspected);
+      if (uncheckedPluginIds.isNotEmpty) {
+        Log.i("Starting while these harnesses are still being checked: ${uncheckedPluginIds.join(", ")}");
+      }
       final activePluginLifecycleService = PluginLifecycleService(
         lifecycleRepository: lifecycleRepository,
         preferredDefaultPluginId: preferredDefaultPluginId,
@@ -887,12 +897,8 @@ class const BridgeRuntimeRunner._() {
       }
       // After ownership is settled, so no other live bridge is using this
       // machine's managed runtime directories when the obsolete sweep runs.
-      // Await only bounded PATH checks; any admitted downloads continue behind startup.
-      await activePluginLifecycleService.upgradeManagedRuntimes();
-      if (startAbortController.isAborted) {
-        Log.i("Bridge startup aborted as requested.");
-        return 0;
-      }
+      // Not awaited: it waits for each harness's check, and one can be slow.
+      unawaited(activePluginLifecycleService.upgradeManagedRuntimes());
       for (final pluginId in startupPolicy.eligiblePluginIds) {
         final diagnostics = activePluginRuntime.describe(pluginId: pluginId);
         if (diagnostics != null) Console.message("Target [$pluginId]: ${diagnostics.endpoint ?? pluginId}");
