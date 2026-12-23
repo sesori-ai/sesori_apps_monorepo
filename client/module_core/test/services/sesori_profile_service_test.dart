@@ -246,12 +246,29 @@ void main() {
         };
         expect(harnesses, [_harness]);
 
-        // Nothing is being checked any more, so the next change loads nothing.
+        // Nothing is being checked any more, so the next change loads nothing
+        // once Sesori is set up.
         events.add(SseEvent(data: changed));
         await pumpEventQueue();
-        verify(() => repository.loadState()).called(2);
+        verify(() => repository.loadState()).called(profileIds.isEmpty ? 3 : 2);
       });
     }
+
+    test("offers a harness on the first run that the bridge lists only after its check", () async {
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []).copyWith(eligibleHarnesses: []);
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []).copyWith(eligibleHarnesses: [_harness]);
+      events.add(SseEvent(data: const SesoriSseEvent.pluginManagementChanged(snapshotToken: "next")));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        isA<SesoriComputerNotSetUp>().having((state) => state.eligibleHarnesses, "eligibleHarnesses", [_harness]),
+      );
+    });
 
     test("reloads once when a harness's check ends while the first load is still on its way", () async {
       const changed = SesoriSseEvent.pluginManagementChanged(snapshotToken: "next");
@@ -277,9 +294,7 @@ void main() {
         service.computer.value,
         isA<SesoriComputerNotSetUp>().having((state) => state.eligibleHarnesses, "eligibleHarnesses", [_harness]),
       );
-      // A third load would find no answer; the next change starts none either.
-      events.add(SseEvent(data: changed));
-      await pumpEventQueue();
+      // A third load would find no answer.
       verify(() => repository.loadState()).called(2);
     });
 

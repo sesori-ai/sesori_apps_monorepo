@@ -357,6 +357,55 @@ void main() {
     expect(find.text("Other AI tools"), findsNothing);
   });
 
+  for (final otherTools in SesoriOtherToolsPresentation.values) {
+    testWidgets("Other options stays open and works when a tool turns up, as a ${otherTools.name}", (tester) async {
+      _phone(tester);
+      final taps = _Taps();
+      final all = _harnesses(ready: {"hermes"});
+      Widget view({required List<SesoriEligibleHarness> harnesses}) =>
+          _view(harnesses: harnesses, taps: taps, otherTools: otherTools);
+      await tester.pumpWidget(view(harnesses: [...all.where((harness) => !harness.available)]));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-options")));
+      await _settle(tester);
+
+      await tester.pumpWidget(view(harnesses: all));
+      await _settle(tester);
+
+      expect(find.text("Hermes Agent is ready on Studio Mac."), findsOneWidget);
+      expect(find.text("Other AI tools"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-first-run-other-cursor")));
+      await _settle(tester);
+      expect(taps.harnessPages, ["cursor"]);
+      expect(find.text("Other AI tools"), findsNothing);
+    });
+  }
+
+  testWidgets("keeps the picked tool when another one turns up", (tester) async {
+    _phone(tester);
+    final taps = _Taps();
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude", "pi"}),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key("sesori-first-run-pick-pi")));
+    await _settle(tester);
+
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(ready: {"claude", "pi", "hermes"}),
+        taps: taps,
+      ),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-use-pi")));
+    expect(taps.uses, ["pi"]);
+  });
+
   testWidgets("each Install, Sign in and Set up behind Other options opens that tool's own page", (tester) async {
     _phone(tester);
     final taps = _Taps();

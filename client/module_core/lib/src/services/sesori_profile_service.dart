@@ -66,15 +66,17 @@ class SesoriProfileService({
           (event) =>
               event.data is SesoriProfilesChanged ||
               // The answer a load waits for may predate the change.
-              (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _listsCheckingHarness)),
+              (event.data is SesoriPluginManagementChanged && (_loadsInFlight > 0 || _harnessChangeMatters)),
         )
         .listen((_) => unawaited(refresh()));
   }
 
-  /// Whether the harnesses on screen include one the bridge still checks, so
-  /// the end of its check has to load them again.
-  bool get _listsCheckingHarness => switch (_computer.value) {
-    SesoriComputerNotSetUp(:final eligibleHarnesses) ||
+  /// Whether a harness change has to load Sesori again. The first run always
+  /// does: the bridge leaves some harnesses out until their check ends, so
+  /// nothing on screen says one is still coming. Later only the end of a
+  /// listed harness's check matters.
+  bool get _harnessChangeMatters => switch (_computer.value) {
+    SesoriComputerNotSetUp() => true,
     SesoriComputerReady(sesori: SesoriState(:final eligibleHarnesses)) => eligibleHarnesses.any(
       (harness) => harness.unavailableReason == SesoriHarnessUnavailableReason.checking,
     ),

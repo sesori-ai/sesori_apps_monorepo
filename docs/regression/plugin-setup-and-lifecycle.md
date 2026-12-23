@@ -151,6 +151,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   themselves when the check ends; a typed, unsent message and its attachments are back, and focus stays
   where the user is typing.
   A turned-off harness stays "Not inspected".
+  Known limit: Hermes and DeepSeek are missing from the first screen until their check ends, so someone
+  who has only one of them, and a slow one, sees install offers for some seconds before it appears.
 - Host process spawning explicitly selects environment inheritance. Each harness
   retains its declared inheritance policy; an isolated launch must not receive
   parent variables again through either the OS spawn or ACP host adapter.
