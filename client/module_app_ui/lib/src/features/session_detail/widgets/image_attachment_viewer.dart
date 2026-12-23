@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
 import "../session_detail_presentation_scope.dart";
+import "push_transient_route.dart";
 
 sealed class const MessageImageViewerImage() {
   ImageProvider get provider;
@@ -58,8 +59,6 @@ Future<void> showImageAttachmentViewer({
   final presentation = context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>();
   // ignore: no_slop_linter/avoid_navigator_of, the transient viewer must cover the split shell
   final rootNavigator = Navigator.of(context, rootNavigator: true);
-  final sourceRoute = ModalRoute.of(context);
-  if (sourceRoute == null) throw StateError("Image attachment viewer requires a source route");
   final viewerRoute = PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 260),
@@ -96,31 +95,7 @@ Future<void> showImageAttachmentViewer({
     },
     transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
   );
-  var shouldDismissViewerWithHistory = true;
-  // Mirror the root viewer in the session route's local history so Android
-  // back dismisses the viewer whichever navigator receives the event first.
-  final historyEntry = LocalHistoryEntry(
-    impliesAppBarDismissal: false,
-    onRemove: () {
-      if (shouldDismissViewerWithHistory && viewerRoute.isCurrent) rootNavigator.pop();
-    },
-  );
-  // ignore: no_slop_linter/avoid_raw_go_router, this transient Hero route carries an in-memory ImageProvider that cannot be represented in a URL
-  final result = rootNavigator.push<void>(viewerRoute);
-  sourceRoute.addLocalHistoryEntry(historyEntry);
-  // Hold the mirror entry until the viewer's exit transition finishes, not just
-  // until it is popped. Android's back gesture can deliver a second pop right
-  // after the one that dismissed the viewer; while the entry is still there the
-  // session route absorbs it instead of leaving the session.
-  unawaited(
-    viewerRoute.completed.whenComplete(() {
-      shouldDismissViewerWithHistory = false;
-      // The transition also completes when the whole navigator is torn down,
-      // where the session route is already gone and has nothing left to update.
-      if (sourceRoute.isActive) historyEntry.remove();
-    }),
-  );
-  return result;
+  return pushTransientRoute(context: context, navigator: rootNavigator, route: viewerRoute);
 }
 
 ImageAttachmentActionsCubit _createActionsCubit({

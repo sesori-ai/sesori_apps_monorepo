@@ -4,7 +4,7 @@ import "dart:typed_data";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/rendering.dart" show RenderParagraph;
-import "package:flutter/services.dart" show MethodCall, SystemChannels;
+import "package:flutter/services.dart" show LogicalKeyboardKey, MethodCall, SystemChannels;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:markdown/markdown.dart" as md;
@@ -295,6 +295,99 @@ void main() {
     expect(find.text("This link can't be opened"), findsOneWidget);
     verifyNever(() => sessionCubit.openFileReference(raw: any(named: "raw")));
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  group("an image from a tapped link", () {
+    /// Taps the link to an image that loads as [content], and shows it.
+    Future<void> openImage(WidgetTester tester, {required FilePreviewResult content}) async {
+      final sessionCubit = _MockSessionDetailCubit();
+      when(() => sessionCubit.openFileReference(raw: "/repo/shot.png")).thenAnswer(
+        (_) async =>
+            const FileReferenceNeedsPreview(reference: FileReference(absolutePath: "/repo/shot.png", line: null)),
+      );
+      final repository = _MockFilePreviewRepository();
+      when(() => repository.load(path: "/repo/shot.png")).thenAnswer((_) async => content);
+      await tester.pumpWidget(
+        _app(
+          createFilePreviewCubit: ({required reference}) =>
+              FilePreviewCubit(repository: repository, reference: reference),
+          openExternalLink: _ignoreLink,
+          child: BlocProvider<SessionDetailCubit>.value(
+            value: sessionCubit,
+            child: const TextPartWidget(text: "See [the shot](/repo/shot.png)"),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(ChatLink));
+      await tester.pumpAndSettle();
+    }
+
+    final dismissals = <String, Future<void> Function(WidgetTester tester)>{
+      "a drag": (tester) => tester.drag(find.byKey(ImageAttachmentViewer.imageKey), const Offset(0, 300)),
+      "the close button": (tester) => tester.tap(find.byTooltip("Close image")),
+      "Android's back": (tester) => tester.binding.handlePopRoute(),
+      "Escape": (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+    };
+    for (final MapEntry(key: name, value: dismiss) in dismissals.entries) {
+      testWidgets("closes in one step with $name", (tester) async {
+        await openImage(
+          tester,
+          content: FilePreviewImageContent(bytes: _png, mime: "image/png"),
+        );
+        expect(find.byType(ImageAttachmentViewer), findsOneWidget);
+        expect(find.byKey(const Key("file-preview-close")), findsNothing);
+        // The chat paints below, for a drag to uncover.
+        expect(find.byType(ChatLink), findsOneWidget);
+
+        await dismiss(tester);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        // Nothing but the image shows on its way out.
+        expect(find.byKey(const Key("file-preview-close")), findsNothing);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ImageAttachmentViewer), findsNothing);
+        expect(find.byType(FilePreviewScreen), findsNothing);
+        expect(find.byType(ChatLink).hitTestable(), findsOneWidget);
+      });
+
+      testWidgets("a system back right behind $name stays in the chat", (tester) async {
+        await openImage(
+          tester,
+          content: FilePreviewImageContent(bytes: _png, mime: "image/png"),
+        );
+
+        await dismiss(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+        // Unhandled, it would leave the chat.
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FilePreviewScreen), findsNothing);
+        expect(find.byType(ChatLink).hitTestable(), findsOneWidget);
+        expect(await tester.binding.handlePopRoute(), isFalse, reason: "the next back leaves the chat again");
+      });
+    }
+
+    testWidgets("offers the session's save and copy", (tester) async {
+      await openImage(
+        tester,
+        content: FilePreviewImageContent(bytes: _png, mime: "image/png"),
+      );
+      expect(find.byTooltip("Save image"), findsOneWidget);
+      expect(find.byTooltip("Copy image"), findsOneWidget);
+    });
+
+    testWidgets("that is missing says so and closes in one step", (tester) async {
+      await openImage(
+        tester,
+        content: const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
+      );
+      expect(find.byType(ImageAttachmentViewer), findsNothing);
+      await tester.tap(find.byKey(const Key("file-preview-close")));
+      await tester.pumpAndSettle();
+      expect(find.byType(FilePreviewScreen), findsNothing);
+    });
   });
 
   group("FilePreviewScreen", () {
@@ -654,7 +747,7 @@ void main() {
       });
     });
 
-    testWidgets("hands an image to the image viewer", (tester) async {
+    testWidgets("shows an image in the image viewer", (tester) async {
       await _pumpScreen(
         tester,
         reference: const FileReference(absolutePath: "/repo/shot.png", line: null),

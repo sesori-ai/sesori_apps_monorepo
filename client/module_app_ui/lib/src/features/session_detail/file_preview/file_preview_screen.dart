@@ -23,6 +23,7 @@ import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
 import "../session_detail_presentation_scope.dart";
 import "../widgets/image_attachment_viewer.dart";
+import "../widgets/push_transient_route.dart";
 
 const _openDuration = Duration(milliseconds: 320);
 const _closeDuration = Duration(milliseconds: 240);
@@ -94,30 +95,71 @@ Future<void> _pushFilePreview({
   final reducedMotion = context.isReducedMotion;
   // ignore: no_slop_linter/avoid_navigator_of, the preview is a transient route over the page below
   final navigator = Navigator.of(context);
-  final route = PageRouteBuilder<void>(
+  late final _FilePreviewRoute route;
+  route = _FilePreviewRoute(
     transitionDuration: reducedMotion ? Duration.zero : _openDuration,
     reverseTransitionDuration: reducedMotion ? Duration.zero : _closeDuration,
     pageBuilder: (_, _, _) => around(
       navigator: navigator,
       child: BlocProvider(
         create: (_) => createCubit(),
-        child: FilePreviewScreen(reference: reference, openExternalLink: openExternalLink, onClose: navigator.pop),
+        child: BlocListener<FilePreviewCubit, FilePreviewState>(
+          listenWhen: (_, state) => state is FilePreviewShowsImage,
+          listener: (_, _) => route.imageShown(),
+          child: FilePreviewScreen(reference: reference, openExternalLink: openExternalLink, onClose: navigator.pop),
+        ),
       ),
-    ),
-    transitionsBuilder: (_, animation, _, child) => SlideTransition(
-      position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(
-        CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic),
-      ),
-      child: child,
     ),
   );
-  // ignore: no_slop_linter/avoid_raw_go_router, the preview carries an in-memory cubit that cannot be represented in a URL
-  return navigator.push<void>(route);
+  return pushTransientRoute(context: context, navigator: navigator, route: route);
+}
+
+/// Slides a preview up and back down. Once it shows an image, the page below
+/// paints behind it, so dragging the image away uncovers that page, and closing
+/// fades the image out where the drag left it.
+class _FilePreviewRoute({
+  required super.pageBuilder,
+  required super.transitionDuration,
+  required super.reverseTransitionDuration,
+}) extends PageRouteBuilder<void> {
+  bool _showsImage = false;
+
+  @override
+  bool get opaque => !_showsImage;
+
+  void imageShown() {
+    // A preview closed while loading keeps sliding down.
+    if (!isActive) return;
+    _showsImage = true;
+    // The framework reads [opaque] only when the slide ends, which may be over.
+    if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final fadesOut = _showsImage && animation.status == AnimationStatus.reverse;
+    return FadeTransition(
+      opacity: fadesOut ? animation : kAlwaysCompleteAnimation,
+      child: SlideTransition(
+        position: fadesOut
+            ? const AlwaysStoppedAnimation(Offset.zero)
+            : Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic),
+              ),
+        child: child,
+      ),
+    );
+  }
 }
 
 /// A read-only view of one file from the bridge's computer: highlighted text
-/// with line numbers, rendered Markdown or HTML with a source toggle, an image
-/// in the image viewer, a PDF, or a video. Every other outcome is a one-line
+/// with line numbers, rendered Markdown or HTML with a source toggle, a PDF, or
+/// a video. An image takes the whole page as the image viewer. Every other outcome is a one-line
 /// message. Web and mail links in the file open through [openExternalLink].
 class const FilePreviewScreen({
   super.key,
@@ -181,72 +223,92 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewShowsVideo() ||
       FilePreviewUnavailable() => null,
     };
+    final page = switch (state) {
+      FilePreviewShowsImage(:final bytes, :final mime) => _ImagePreview(
+        bytes: bytes,
+        mime: mime,
+        fileName: widget.reference.fileName,
+      ),
+      FilePreviewLoading() ||
+      FilePreviewShowsText() ||
+      FilePreviewShowsPdf() ||
+      FilePreviewShowsVideo() ||
+      FilePreviewUnavailable() => Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(
+              reference: widget.reference,
+              onClose: widget.onClose,
+              actions: [
+                if (state case FilePreviewShowsText(:final content)) ...[
+                  if (rendering != null)
+                    IconButton(
+                      key: const Key("file-preview-source-toggle"),
+                      tooltip: _showsSource ? context.loc.filePreviewShowFormatted : context.loc.filePreviewShowSource,
+                      icon: Icon(
+                        switch ((_showsSource, rendering)) {
+                          (false, _) => TablerRegular.code,
+                          (true, _Rendering.markdown) => TablerRegular.markdown,
+                          (true, _Rendering.html) => TablerRegular.browser,
+                        },
+                        size: PregoIconSize.md,
+                      ),
+                      // Like the Copy button beside it. Set here because the
+                      // phone theme leaves icon buttons Material's colour.
+                      style: ButtonStyle(
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                              ? prego.colors.textPrimary
+                              : prego.colors.textSecondary,
+                        ),
+                      ),
+                      onPressed: () => setState(() => _showsSource = !_showsSource),
+                    ),
+                  PregoCopyIconButton(
+                    tooltip: context.loc.sessionDetailCopy,
+                    iconSize: PregoIconSize.md,
+                    onCopy: () => copyTextToClipboard(text: content, operation: "file preview"),
+                  ),
+                ],
+              ],
+            ),
+            Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+                // Each view fills the page, so text starts at the top and edges.
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [...previous, ?current],
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey((state.runtimeType, _showsSource)),
+                  child: _body(state: state, rendering: _showsSource ? null : rendering),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    };
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
       },
       child: Focus(
         autofocus: true,
-        child: Material(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Header(
-                reference: widget.reference,
-                onClose: widget.onClose,
-                actions: [
-                  if (state case FilePreviewShowsText(:final content)) ...[
-                    if (rendering != null)
-                      IconButton(
-                        key: const Key("file-preview-source-toggle"),
-                        tooltip: _showsSource
-                            ? context.loc.filePreviewShowFormatted
-                            : context.loc.filePreviewShowSource,
-                        icon: Icon(
-                          switch ((_showsSource, rendering)) {
-                            (false, _) => TablerRegular.code,
-                            (true, _Rendering.markdown) => TablerRegular.markdown,
-                            (true, _Rendering.html) => TablerRegular.browser,
-                          },
-                          size: PregoIconSize.md,
-                        ),
-                        // Like the Copy button beside it. Set here because the
-                        // phone theme leaves icon buttons Material's colour.
-                        style: ButtonStyle(
-                          foregroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                                ? prego.colors.textPrimary
-                                : prego.colors.textSecondary,
-                          ),
-                        ),
-                        onPressed: () => setState(() => _showsSource = !_showsSource),
-                      ),
-                    PregoCopyIconButton(
-                      tooltip: context.loc.sessionDetailCopy,
-                      iconSize: PregoIconSize.md,
-                      onCopy: () => copyTextToClipboard(text: content, operation: "file preview"),
-                    ),
-                  ],
-                ],
-              ),
-              Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: context.isReducedMotion ? Duration.zero : _contentDuration,
-                  // Each view fills the page, so text starts at the top and edges.
-                  layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
-                    children: [...previous, ?current],
-                  ),
-                  child: KeyedSubtree(
-                    key: ValueKey((state.runtimeType, _showsSource)),
-                    child: _body(state: state, rendering: _showsSource ? null : rendering),
-                  ),
-                ),
-              ),
-            ],
+        child: AnimatedSwitcher(
+          duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+          // The loading page stays solid under the image as it fades in, so
+          // the page below does not flash through both.
+          switchOutCurve: const Threshold(0),
+          layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [...previous, ?current],
           ),
+          child: KeyedSubtree(key: ValueKey(state is FilePreviewShowsImage), child: page),
         ),
       ),
     );
@@ -292,37 +354,12 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       language: _languageOf(fileName: widget.reference.fileName),
       line: widget.reference.line,
     ),
-    FilePreviewShowsImage(:final bytes, :final mime) => _ImagePreview(
-      image: _imageOf(bytes: bytes, mime: mime),
-      fileName: widget.reference.fileName,
-    ),
+    // The image viewer takes the whole page instead.
+    FilePreviewShowsImage() => const SizedBox.shrink(),
     FilePreviewShowsPdf(:final bytes) => _PdfPreview(bytes: bytes, path: widget.reference.absolutePath),
     FilePreviewShowsVideo(:final pagePath) => _VideoPreview(pagePath: pagePath),
     FilePreviewUnavailable(:final reason) => _UnavailableMessage(reason: reason),
   };
-
-  /// The image for the viewer, with the session's copy, share and save
-  /// actions when the preview opened from a session, which provides them.
-  MessageImageViewerImage _imageOf({required Uint8List bytes, required String mime}) {
-    // Bounded like the chat's attachment viewer, so a huge image cannot
-    // exhaust memory when decoded.
-    final provider = ResizeImage(
-      MemoryImage(bytes),
-      width: _maxDecodedImageDimension,
-      height: _maxDecodedImageDimension,
-      policy: ResizeImagePolicy.fit,
-    );
-    if (context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>() == null) {
-      return ViewOnlyMessageImage(provider: provider, originalUri: null);
-    }
-    return LoadedMessageImage(
-      bytes: bytes,
-      provider: provider,
-      mime: mime,
-      actionFilename: widget.reference.fileName,
-      originalUri: null,
-    );
-  }
 
   static String? _languageOf({required String fileName}) {
     final dot = fileName.lastIndexOf(".");
@@ -823,11 +860,10 @@ List<TextSpan> splitSpanIntoLines({required TextSpan span}) {
   return lines;
 }
 
-/// Hands the image to the image viewer as soon as the preview has settled,
-/// flying it from here. Closing the viewer comes back to the image here, which
-/// opens it again.
+/// The image viewer as the preview's own page, so one dismissal leaves both.
 class const _ImagePreview({
-  required final MessageImageViewerImage image,
+  required final Uint8List bytes,
+  required final String mime,
   required final String fileName,
 }) extends StatefulWidget {
   @override
@@ -836,82 +872,41 @@ class const _ImagePreview({
 
 class _ImagePreviewState() extends State<_ImagePreview> {
   final _heroTag = UniqueKey();
+  late final _image = _createImage();
 
-  /// Whether the viewer is showing, so a tap during the preview's slide and
-  /// the open that follows the slide push only one viewer.
-  bool _viewerShowing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_openWhenSettled());
-  }
-
-  /// Waits for the preview's own slide to finish, so the two transitions run
-  /// one after the other rather than over each other.
-  Future<void> _openWhenSettled() async {
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    final animation = ModalRoute.of(context)?.animation;
-    if (animation != null && !animation.isCompleted) {
-      final settled = Completer<void>();
-      void onStatus(AnimationStatus status) {
-        if (status == AnimationStatus.forward || settled.isCompleted) return;
-        animation.removeStatusListener(onStatus);
-        settled.complete();
-      }
-
-      animation.addStatusListener(onStatus);
-      await settled.future;
-      if (!animation.isCompleted) return;
+  /// The image with the session's copy, share and save actions when the
+  /// preview opened from a session, which provides them.
+  MessageImageViewerImage _createImage() {
+    // Bounded like the chat's attachment viewer, so a huge image cannot
+    // exhaust memory when decoded.
+    final provider = ResizeImage(
+      MemoryImage(widget.bytes),
+      width: _maxDecodedImageDimension,
+      height: _maxDecodedImageDimension,
+      policy: ResizeImagePolicy.fit,
+    );
+    if (context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>() == null) {
+      return ViewOnlyMessageImage(provider: provider, originalUri: null);
     }
-    if (mounted) await _open();
-  }
-
-  Future<void> _open() async {
-    if (_viewerShowing) return;
-    _viewerShowing = true;
-    try {
-      await showImageAttachmentViewer(
-        context: context,
-        image: widget.image,
-        heroPresentation: ImageAttachmentHeroPresentation.contained,
-        filename: widget.fileName,
-        heroTag: _heroTag,
-      );
-    } finally {
-      _viewerShowing = false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: context.loc.sessionDetailImageOpen,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => unawaited(_open()),
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              PregoSpacing.lg,
-              PregoSpacing.lg,
-              PregoSpacing.lg,
-              PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
-            ),
-            child: Center(
-              child: Hero(
-                tag: _heroTag,
-                child: Image(image: widget.image.provider, fit: BoxFit.contain),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return LoadedMessageImage(
+      bytes: widget.bytes,
+      provider: provider,
+      mime: widget.mime,
+      actionFilename: widget.fileName,
+      originalUri: null,
     );
   }
+
+  @override
+  Widget build(BuildContext context) => ImageAttachmentViewer(
+    image: _image,
+    flightImageProvider: _image.provider,
+    heroPresentation: ImageAttachmentHeroPresentation.contained,
+    filename: widget.fileName,
+    heroTag: _heroTag,
+    originalPresentation: ImageAttachmentOriginalPresentation.idle,
+    onRetryOriginal: null,
+  );
 }
 
 /// A PDF's pages in one scrolling column, as pdfrx lays them out, zoomed by
