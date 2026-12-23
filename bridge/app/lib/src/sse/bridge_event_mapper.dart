@@ -31,6 +31,7 @@ class BridgeEventMapper({
         BridgeSseSessionUpdated(:final info) => _tryParseSseEvent({"type": "session.updated", "info": info}),
         BridgeSseSessionOptionsChanged() => null,
         BridgeSseSessionQuotaBlocked() => null,
+        BridgeSseSessionSignInFailed() => null,
         // Published by SessionPromptService with the session's stored fast mode.
         BridgeSseSessionPromptDefaultsChanged() => null,
         BridgeSseSessionEditsAutoAcceptedChanged(:final sessionID, :final editsAutoAccepted) =>

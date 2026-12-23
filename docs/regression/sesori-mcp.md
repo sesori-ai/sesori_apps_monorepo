@@ -463,6 +463,14 @@ own, because there a session given one breaks the profile's own servers
   it ends well after a failure, or it moves. A restart does not tell it again while anything it was told about still
   waits; once all of that is done or deleted, the next outage is told; the 10 minutes are in memory and start over. A told notice that is dropped is
   tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
+- When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice right away, "<agent>'s
+  sign-in or API key was refused", asking it to tell the user and to message the agent once that is fixed. No turn starts
+  by itself. Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
+  A paused or retired agent's failure tells nothing, checked right before the send; the first one after its resume does.
+  Only Claude Code (`authentication_failed`, added accounts included), Codex (`unauthorized` or HTTP 401, not while it
+  retries) and Muse Code (`auth_required`) say so explicitly; other harnesses' failed turns tell nothing. Known limits:
+  when the refused sign-in also stops the harness Sesori itself runs on, the notice is dropped; on Muse Code, a second
+  failure right after exactly one good turn is not told.
 - The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
   duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
   So what a harness that could not start refused goes out by itself, once, also when the harness changes state several

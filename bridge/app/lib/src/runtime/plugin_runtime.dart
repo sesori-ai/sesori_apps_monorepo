@@ -2149,7 +2149,10 @@ class PluginRuntime({
               pluginId: pluginId,
               generation: generation,
               event: event,
-              allowDuringStop: slot.allowPendingInputResolutionsDuringStop && _isPendingInputResolution(event),
+              allowDuringStop:
+                  // The same sign-in failure can stop the generation at once.
+                  event is BridgeSseSessionSignInFailed ||
+                  (slot.allowPendingInputResolutionsDuringStop && _isPendingInputResolution(event)),
               terminalHandoffConsumed: null,
             ));
           }

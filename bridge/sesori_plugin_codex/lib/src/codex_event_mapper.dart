@@ -1,3 +1,5 @@
+import "dart:io" show HttpStatus;
+
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
@@ -328,10 +330,17 @@ class CodexEventMapper({
         return _deltaEvent(params: params, partSuffix: "reasoning");
 
       case "error":
+        final threadId = _optionalString(map: params, key: "threadId");
+        final signInFailed =
+            params["willRetry"] != true &&
+            switch (_asMap(value: params["error"])?["codexErrorInfo"]) {
+              // The login could not be renewed, or the provider refused the key.
+              "unauthorized" || {"httpConnectionFailed": {"httpStatusCode": HttpStatus.unauthorized}} => true,
+              _ => false,
+            };
         return [
-          BridgeSseSessionError(
-            sessionID: _optionalString(map: params, key: "threadId"),
-          ),
+          BridgeSseSessionError(sessionID: threadId),
+          if (threadId != null && signInFailed) BridgeSseSessionSignInFailed(sessionID: threadId),
         ];
 
       case "thread/closed":

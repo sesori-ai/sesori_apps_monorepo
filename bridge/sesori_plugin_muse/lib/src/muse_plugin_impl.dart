@@ -104,13 +104,15 @@ class MusePlugin._({
   /// `auth_required`, so the turn's error comes with a login toast.
   @override
   Iterable<BridgeSseEvent> mapPromptFailure({required String sessionId, required Object error}) => [
-    if (error is AcpRpcException && error.isAuthRequired)
+    if (error is AcpRpcException && error.isAuthRequired) ...[
+      BridgeSseSessionSignInFailed(sessionID: sessionId),
       BridgeSseTuiToastShow(
         sessionID: sessionId,
         title: "Muse Code needs a login",
         message: MuseBinary.loginActionHint,
         variant: "warning",
       ),
+    ],
   ];
 
   @override
