@@ -847,6 +847,10 @@ void main() {
         model: (providerID: "openai", modelID: model),
       );
       final isRefused = throwsA(isA<PluginStaleOptionsException>());
+      Matcher sentWith({required String model, required String effort}) => containsPair("collaborationMode", {
+        "mode": "default",
+        "settings": {"model": model, "reasoning_effort": effort},
+      });
 
       Future<void> listModels() async {
         await plugin.initialize();
@@ -883,7 +887,7 @@ void main() {
 
         await send(model: "gpt-5.5", effort: "high", text: "go on");
 
-        expect(fake.sentParamsFor("turn/start")["effort"], "high");
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-5.5", effort: "high"));
       });
 
       test("is sent when it is the session's own", () async {
@@ -892,7 +896,7 @@ void main() {
 
         await send(model: "gpt-5.5", effort: "high", text: "go on");
 
-        expect(fake.sentParamsFor("turn/start")["effort"], "high");
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-5.5", effort: "high"));
       });
 
       test("does not refuse a model that is gone, nor typed text that looks like a command", () async {
@@ -901,7 +905,7 @@ void main() {
 
         await send(model: "gpt-gone", effort: "high", text: r"$gone and /gone are typed");
 
-        expect(fake.sentParamsFor("turn/start")["model"], "gpt-gone");
+        expect(fake.sentParamsFor("turn/start"), sentWith(model: "gpt-gone", effort: "high"));
       });
     });
 
