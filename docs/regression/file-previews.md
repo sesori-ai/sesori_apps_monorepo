@@ -109,7 +109,11 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     margin, scrolls its last line clear of the indicator. The source view and
     copy show the file's own text, without the rule. Windows and Linux show
     only the source, with no toggle.
-  - An image opens in the image viewer once the page has slid in.
+  - An image takes the whole page as the image viewer, with its copy, share and
+    save actions when the preview opened from a session. It is one page: a drag,
+    the close button, Android's back or Escape goes straight back to where the
+    link was tapped, which shows behind the image as it is dragged away. An image
+    that cannot be decoded shows a placeholder that closes the same way.
   - A PDF shows its pages in one scrolling column (pdfrx, PDFium), zoomed by
     pinching or a double tap; repeated double taps step through the zoom
     stops and back to fit. The pages fill to the bottom edge, under the home
