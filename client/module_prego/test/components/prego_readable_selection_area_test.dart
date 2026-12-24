@@ -517,6 +517,29 @@ void main() {
   // An exception while a dropped message unmounts stops the frame's
   // unmounting, so the rest of the message is never disposed. Its area must
   // not stay in the list's selection, where ordering new text measures it.
+  testWidgets("a nested area still selects after it left the selection around it and joined it again", (tester) async {
+    final page = GlobalKey<PregoReadableSelectionAreaState>();
+    Future<void> show({required bool covered}) {
+      final area = PregoReadableSelectionArea(key: page, child: const Text("Nested text"));
+      return tester.pumpWidget(
+        MaterialApp(
+          home: PregoReadableSelectionArea(child: covered ? SelectionContainer.disabled(child: area) : area),
+        ),
+      );
+    }
+
+    // As a side panel's page does when another one opens over it and closes.
+    for (final covered in [false, true, false]) {
+      await show(covered: covered);
+      // New text joins its area's selection by the next frame.
+      tester.binding.scheduleFrame();
+      await tester.pumpAndSettle();
+      page.currentState?.selectAll();
+      await tester.pumpAndSettle();
+      expect(page.currentState?.selectedText, "Nested text", reason: "covered: $covered");
+    }
+  });
+
   testWidgets("a message left out of the tree by a failed unmount leaves the list's selection", (tester) async {
     final rows = ValueNotifier(["a", "b", "c"]);
     addTearDown(rows.dispose);
