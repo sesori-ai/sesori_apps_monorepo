@@ -26,6 +26,7 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   updatedAt: null,
   revision: 0,
   state: state,
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
   opening: null,
@@ -43,6 +44,7 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   question: null,
   state: state,
   kind: const SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );

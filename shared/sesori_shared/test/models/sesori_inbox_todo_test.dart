@@ -45,6 +45,7 @@ void main() {
     question: null,
     state: SesoriInboxTodoOpen(),
     kind: SesoriInboxTodoOrdinary(),
+    lastReadAt: null,
     readAt: null,
     snoozedUntil: null,
   );

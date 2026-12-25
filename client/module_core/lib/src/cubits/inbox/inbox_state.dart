@@ -54,11 +54,32 @@ sealed class InboxState with _$InboxState {
   }) = InboxLoaded;
 }
 
+/// What an open item in the list asks of the user's attention.
+enum InboxItemMark() {
+  /// Read, snoozed, or the bridge keeps no read state.
+  none,
+
+  /// Unread, with no change since the user last read it, if they ever did.
+  unread,
+
+  /// The user read it, and Sesori changed it since.
+  changed,
+}
+
 extension InboxLoadedTodos on InboxLoaded {
   /// Whether [item] shows as unread: the bridge keeps read state, the item is
   /// not snoozed, and the user has not read it since it was filed, changed or
   /// back from a snooze.
   bool isUnread({required InboxOpenItem item}) => tracksRead && item.readAt == null && item.snoozedUntil == null;
+
+  /// How [item] is marked in the list.
+  InboxItemMark markOf({required InboxOpenItem item}) {
+    if (!isUnread(item: item)) return InboxItemMark.none;
+    return switch ((item.lastReadAt, item.updatedAt)) {
+      (final lastReadAt?, final updatedAt?) when updatedAt >= lastReadAt => InboxItemMark.changed,
+      _ => InboxItemMark.unread,
+    };
+  }
 
   /// The waiting page or To-do [id] as shown, or null when it no longer
   /// waits. Approvals count: they wait too.
@@ -142,6 +163,18 @@ sealed class const InboxOpenItem() {
   int? get readAt => switch (this) {
     InboxOpenPage(:final page) => page.readAt,
     InboxOpenTodo(:final todo) => todo.readAt,
+  };
+
+  /// When the user last read it, unread since or not; null when they never did.
+  int? get lastReadAt => switch (this) {
+    InboxOpenPage(:final page) => page.lastReadAt,
+    InboxOpenTodo(:final todo) => todo.lastReadAt,
+  };
+
+  /// When Sesori last changed it, or null when it never did.
+  int? get updatedAt => switch (this) {
+    InboxOpenPage(:final page) => page.updatedAt,
+    InboxOpenTodo(:final todo) => todo.updatedAt,
   };
 
   /// When it comes back, or null when it is not snoozed.

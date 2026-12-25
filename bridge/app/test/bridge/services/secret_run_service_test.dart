@@ -1165,6 +1165,7 @@ Todo _todo({
           sessionTitle: null,
         ),
   ),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );

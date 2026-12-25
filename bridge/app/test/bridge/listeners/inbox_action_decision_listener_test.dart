@@ -45,6 +45,7 @@ InboxActionDecision _decision() => InboxActionDecision(
     revision: 0,
     state: const QuestionPagePending(),
     action: const QuestionPageAction.moveAgent(agentId: "agent-seo", toProfileId: "profile-b"),
+    lastReadAt: null,
     readAt: null,
     snoozedUntil: null,
     opening: null,

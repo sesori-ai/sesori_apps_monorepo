@@ -122,7 +122,9 @@ class SesoriQuestionPageDao({required AppDatabase database})
   /// row, or null when there is no such page.
   Future<SesoriQuestionPageDto?> setReadAt({required String id, required int? readAt}) async {
     final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.equals(id));
-    final rows = await statement.writeReturning(SesoriQuestionPagesTableCompanion(readAt: Value(readAt)));
+    final rows = await statement.writeReturning(
+      SesoriQuestionPagesTableCompanion(readAt: Value(readAt), lastReadAt: Value.absentIfNull(readAt)),
+    );
     return rows.firstOrNull;
   }
 

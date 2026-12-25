@@ -51,6 +51,7 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: const SesoriInboxPageState.pending(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
   opening: opening,

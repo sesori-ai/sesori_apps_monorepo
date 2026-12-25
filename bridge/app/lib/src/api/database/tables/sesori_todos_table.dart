@@ -112,6 +112,11 @@ class SesoriTodosTable() extends Table {
   /// snooze ending all clear it.
   IntColumn get readAt => integer().nullable()();
 
+  /// When the user last read the To-do, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread To-do that
+  /// changed since is told from one never opened.
+  IntColumn get lastReadAt => integer().nullable()();
+
   /// When the snoozed To-do comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   IntColumn get snoozedUntil => integer().nullable()();

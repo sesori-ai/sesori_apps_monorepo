@@ -59,4 +59,46 @@ void main() {
       ],
     );
   });
+
+  test("v61 to v62 takes the last read time from the read state, or from a page's opening", () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final schema = await verifier.schemaAt(61);
+    schema.rawDatabase.execute(
+      "INSERT INTO sesori_profiles (id, name, orchestrator_plugin_id, created_at) VALUES (?, ?, ?, ?)",
+      ["profile-1", "Work", "codex", 100],
+    );
+    for (final (id, openedAt, readAt) in [
+      ("page-new", null, null),
+      ("page-changed", 250, null),
+      ("page-read", 250, 300),
+    ]) {
+      schema.rawDatabase.execute(
+        "INSERT INTO sesori_question_pages (id, profile_id, page_json, priority, status, created_at, opened_at, read_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [id, "profile-1", "{}", "normal", "pending", 200, openedAt, readAt],
+      );
+    }
+    for (final (id, readAt) in [("todo-new", null), ("todo-read", 300)]) {
+      schema.rawDatabase.execute(
+        "INSERT INTO sesori_todos (id, profile_id, title, details, priority, status, created_at, read_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [id, "profile-1", "Sign", "The contract", "normal", "open", 200, readAt],
+      );
+    }
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 62, options: const ValidationOptions(validateDropped: true));
+
+    final rows = await database
+        .customSelect(
+          "SELECT id, last_read_at FROM sesori_question_pages "
+          "UNION ALL SELECT id, last_read_at FROM sesori_todos ORDER BY id",
+        )
+        .get();
+    expect(
+      [for (final row in rows) (row.read<String>("id"), row.read<int?>("last_read_at"))],
+      [("page-changed", 250), ("page-new", null), ("page-read", 300), ("todo-new", null), ("todo-read", 300)],
+    );
+  });
 }

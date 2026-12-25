@@ -65,6 +65,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       revision: 0,
       actionJson: action == null ? null : jsonEncode(action.toJson()),
       readAt: null,
+      lastReadAt: null,
       snoozedUntil: null,
       opening: opening,
     );
@@ -355,6 +356,10 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       },
       readAt: switch (row.readAt) {
         final readAt? => _time(readAt),
+        null => null,
+      },
+      lastReadAt: switch (row.lastReadAt) {
+        final lastReadAt? => _time(lastReadAt),
         null => null,
       },
       snoozedUntil: switch (row.snoozedUntil) {

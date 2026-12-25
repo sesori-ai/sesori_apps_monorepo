@@ -350,7 +350,12 @@ class _TabPageState() extends State<_TabPage> {
   @override
   Widget build(BuildContext context) {
     final isSelected = widget.isSelected;
-    final child = KeyedSubtree(key: _child, child: widget.child);
+    // A hidden tab's content stops its tickers and knows it is out of sight.
+    final child = TickerMode(
+      key: _child,
+      enabled: isSelected,
+      child: widget.child,
+    );
     return IgnorePointer(
       ignoring: !isSelected,
       child: ExcludeFocus(

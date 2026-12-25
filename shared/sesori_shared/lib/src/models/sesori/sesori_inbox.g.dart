@@ -97,6 +97,7 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
   readAt: (json['readAt'] as num?)?.toInt(),
+  lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
   opening: $enumDecodeNullable(
     _$SesoriOpeningPageEnumMap,
@@ -116,6 +117,7 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'revision': instance.revision,
       'state': instance.state.toJson(),
       'readAt': ?instance.readAt,
+      'lastReadAt': ?instance.lastReadAt,
       'snoozedUntil': ?instance.snoozedUntil,
       'opening': ?_$SesoriOpeningPageEnumMap[instance.opening],
     };
@@ -223,6 +225,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
   readAt: (json['readAt'] as num?)?.toInt(),
+  lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
   kind: _todoKindFromJson(_readTodoKindKeys(json, 'kind') as Map),
 );
@@ -240,6 +243,7 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
       'readAt': ?instance.readAt,
+      'lastReadAt': ?instance.lastReadAt,
       'snoozedUntil': ?instance.snoozedUntil,
     };
 

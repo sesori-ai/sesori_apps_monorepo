@@ -223,6 +223,7 @@ class _FakeInbox() implements InboxService {
       question: null,
       state: const TodoOpen(),
       kind: TodoApproval(approval: approval),
+      lastReadAt: null,
       readAt: null,
       snoozedUntil: null,
     );

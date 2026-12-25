@@ -2942,6 +2942,8 @@ void main() {
       await service.openPage(pageId: pageId);
       await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true);
       expect(await unreadAfterEvents(), 0);
+      final pageReadAt = (await pages.find(id: pageId))?.readAt;
+      final todoReadAt = (await todos.find(id: todo.id))?.readAt;
 
       final updated = await service.updatePage(
         caller: _orchestrator,
@@ -2966,6 +2968,33 @@ void main() {
       );
       expect(changed.readAt, isNull);
       expect(await unreadAfterEvents(), 2);
+
+      // The app tells changed since read from never read by these.
+      expect(pageReadAt, isNotNull);
+      expect(todoReadAt, isNotNull);
+      final inbox = await service.inbox(profileId: changed.profileId, settledLimit: 0);
+      final page = inbox.pages.single;
+      final listed = inbox.todos.single;
+      expect(
+        (page.lastReadAt, listed.lastReadAt),
+        (pageReadAt?.millisecondsSinceEpoch, todoReadAt?.millisecondsSinceEpoch),
+      );
+      expect(page.updatedAt, greaterThanOrEqualTo(page.lastReadAt ?? 0));
+      expect(listed.updatedAt, greaterThanOrEqualTo(listed.lastReadAt ?? 0));
+    });
+
+    test("Sesori changing an item the user never read leaves it without a last read time", () async {
+      final todo = await fileTodo();
+      final changed = await service.updateTodo(
+        caller: _orchestrator,
+        todoId: todo.id,
+        title: "Sign it",
+        details: null,
+        summary: null,
+        reply: null,
+        questionRevision: null,
+      );
+      expect((changed.readAt, changed.lastReadAt), (null, null));
     });
 
     test("a snoozed item leaves the unread count and comes back unread once its time came", () async {

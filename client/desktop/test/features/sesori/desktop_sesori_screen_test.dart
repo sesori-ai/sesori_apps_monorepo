@@ -1532,6 +1532,23 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
 
+  testWidgets("a To-do left open behind another tab knows it is out of sight", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, asOnDesktop: true);
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    await tester.pumpAndSettle();
+    bool isShown() => TickerMode.valuesOf(tester.element(find.byType(SesoriTodoDetail, skipOffstage: false))).enabled;
+    expect(isShown(), isTrue);
+
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-calendar")));
+    await tester.pumpAndSettle();
+    expect(isShown(), isFalse, reason: "a change there stays unread");
+
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-inbox")));
+    await tester.pumpAndSettle();
+    expect(isShown(), isTrue);
+  });
+
   testWidgets(
     "a To-do's list still selects, and offers Copy, after the To-do opened over it and closed",
     (tester) async {
@@ -1881,6 +1898,7 @@ const _dns = SesoriInboxTodo(
   question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
   state: SesoriInboxTodoState.open(),
   kind: SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );
@@ -1897,6 +1915,7 @@ const _doneMx = SesoriInboxTodo(
   question: null,
   state: SesoriInboxTodoState.done(note: null, settledAt: 3),
   kind: SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );
@@ -1931,6 +1950,7 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   updatedAt: null,
   revision: 0,
   state: const SesoriInboxPageState.pending(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
   opening: null,
