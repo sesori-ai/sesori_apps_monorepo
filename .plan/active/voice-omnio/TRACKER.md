@@ -2,12 +2,12 @@
 
 | Step | Status | PR |
 | --- | --- | --- |
-| 1 Raise the plan | Done; Q1 answered 2026-12-20: production SONIOX_REGION is `us` (existing key reused), step-2 production deploy approved, allowlist only | |
-| 2 Auth server endpoints (sesori_auth_server) | In progress, in parallel with step 3 | |
-| 3 Bridge voice summary | In review. Split into `VoiceSummaryService` (history, cache) and `VoiceSummaryRepository` (auth call, 60k newest-part clip, shutdown abort) for bridge layering | #3520 |
-| 4a Dev switch and Omnio connection | Done | #3521 |
-| 4b Tools, summary push, metrics | In review | |
-| 5 Verify and retire | Not started | |
+| 1 Raise the plan | Done; Q1 answered 2026-12-20: production SONIOX_REGION is `us` (existing key reused), step-2 production deploy approved, allowlist only | #3515 |
+| 2 Auth server endpoints (sesori_auth_server) | Merged 2026-12-20; follow-ups for the allowlist and a dev test account | sesori_auth_server#153, #154, #155 |
+| 3 Bridge voice summary | Merged. Split into `VoiceSummaryService` (history, cache) and `VoiceSummaryRepository` (auth call, 60k newest-part clip, shutdown abort) for bridge layering | #3520 |
+| 4a Dev switch and Omnio connection | Merged | #3521 |
+| 4b Tools, summary push, metrics | Merged | #3522 |
+| 5 Verify and retire | Open: waits for the phone check of voice mode | |
 
 ## Step notes
 
