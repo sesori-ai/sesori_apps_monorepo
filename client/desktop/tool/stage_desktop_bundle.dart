@@ -29,7 +29,20 @@ ArgParser desktopBundleArgumentParser() => ArgParser()
   ..addOption("source-root", help: "Committed product checkout; defaults to this tool's checkout.")
   ..addOption("build-number", help: "Required positive desktop build number.")
   ..addOption("channel", allowed: DesktopReleaseChannel.values.map((channel) => channel.name), defaultsTo: "stable")
+  // tool/release/stable_stamp_support.dart looks for this flag by its text.
+  ..addFlag("stable-release", negatable: false, help: "Stamps the helper as a stable release; stable channel only.")
   ..addOption("output", help: "Required new output directory; existing directories are never replaced.");
+
+/// Whether the release job asked for a helper stamped as a stable release.
+bool parseStableRelease({required ArgResults options, required DesktopReleaseChannel channel}) {
+  if (!options.flag("stable-release")) return false;
+  switch (channel) {
+    case DesktopReleaseChannel.stable:
+      return true;
+    case DesktopReleaseChannel.internal:
+      throw ArgumentError("--stable-release requires --channel stable");
+  }
+}
 
 DesktopBundleArchitecture desktopBuildArchitecture({
   required DesktopBundleBuildMode mode,
@@ -71,6 +84,7 @@ Future<void> main(List<String> arguments) async {
     final DesktopReleaseChannel channel = parseDesktopReleaseChannel(
       value: options.option("channel") ?? DesktopReleaseChannel.stable.name,
     );
+    final bool stableRelease = parseStableRelease(options: options, channel: channel);
     final int buildNumber = int.parse(numberOption);
     if (buildNumber < 1) {
       throw ArgumentError.value(buildNumber, "build-number", "Must be positive");
@@ -136,7 +150,11 @@ Future<void> main(List<String> arguments) async {
       case DesktopBundleBuildMode.gui || DesktopBundleBuildMode.probe:
         await _copyDirectory(source: gui, destination: stagedGui);
       case DesktopBundleBuildMode.native || DesktopBundleBuildMode.assemble:
-        final Directory helper = await _buildHelper(bridge: bridge, identity: identity);
+        final Directory helper = await _buildHelper(
+          bridge: bridge,
+          identity: identity,
+          stableRelease: stableRelease,
+        );
         await stageDesktopBundle(gui: gui, helper: helper, destination: stagedGui, identity: identity);
     }
     await _capture(
@@ -217,18 +235,54 @@ Future<Directory> _buildGui({
   return Directory(path.join(desktop.path, "build", guiRelativePath));
 }
 
-Future<Directory> _buildHelper({required Directory bridge, required DesktopBundleIdentity identity}) async {
+/// Runs [build] with the bridge source stamped as a stable release when
+/// [stableRelease] is set, then puts the source back, so the stamp never counts
+/// as a source change.
+Future<void> withStableReleaseStamp({
+  required Directory bridge,
+  required String dart,
+  required bool stableRelease,
+  required Future<void> Function() build,
+}) async {
+  if (!stableRelease) return await build();
+  final File constant = File(
+    path.join(bridge.parent.path, "sesori_bridge_foundation", "lib", "src", "bridge_release.dart"),
+  );
+  final List<int> source = await constant.readAsBytes();
+  try {
+    await _build(
+      executable: dart,
+      arguments: [path.join("tool", "stamp_stable_release.dart")],
+      directory: bridge,
+      environment: {},
+    );
+    await build();
+  } finally {
+    await constant.writeAsBytes(source);
+  }
+}
+
+Future<Directory> _buildHelper({
+  required Directory bridge,
+  required DesktopBundleIdentity identity,
+  required bool stableRelease,
+}) async {
   await _build(
     executable: Platform.resolvedExecutable,
     arguments: ["pub", "get", "--enforce-lockfile"],
     directory: bridge.parent,
     environment: {},
   );
-  await _build(
-    executable: Platform.resolvedExecutable,
-    arguments: ["build", "cli", "-o", "build/cli"],
-    directory: bridge,
-    environment: {},
+  await withStableReleaseStamp(
+    bridge: bridge,
+    dart: Platform.resolvedExecutable,
+    stableRelease: stableRelease,
+    build: () => _build(
+      executable: Platform.resolvedExecutable,
+      arguments: ["build", "cli", "-o", "build/cli"],
+      directory: bridge,
+      environment: {},
+    ),
   );
   final Directory helper = Directory(path.join(bridge.path, "build", "cli", "bundle"));
   final String bridgeName = identity.os == DesktopBundleOs.windows ? "bridge.exe" : "bridge";

@@ -140,6 +140,7 @@ import "repositories/pending_interaction_support.dart";
 import "repositories/permission_repository.dart";
 import "repositories/persistent_secret_repository.dart";
 import "repositories/plugin_lifecycle_repository.dart";
+import "repositories/product_analytics_repository.dart";
 import "repositories/project_activity_repository.dart";
 import "repositories/project_catalog_identity_calculator.dart";
 import "repositories/project_glossary_publication_repository.dart";
@@ -409,6 +410,7 @@ import "services/side_question_service.dart";
 import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
+import "services/turn_usage_analytics_service.dart";
 import "services/unreachable_agent_service.dart";
 import "services/user_notification_service.dart";
 import "services/voice_summary_service.dart";
@@ -748,6 +750,16 @@ class Orchestrator({
       tokenRefresher: _tokenRefresher,
       bridgeIdProvider: _bridgeRegistrationService,
     );
+    final turnUsageAnalyticsService = TurnUsageAnalyticsService(
+      stableRelease: bridgeStableRelease,
+      officialInstall: config.isOfficialInstall,
+      appVersion: bridgeVersion,
+      tokenRefresher: _tokenRefresher,
+      repository: ProductAnalyticsRepository(
+        api: sesoriServerApi,
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+      ),
+    );
     final projectGlossaryPopulationService = ProjectGlossaryPopulationService(
       glossaryRepository: ProjectGlossaryRepository(
         gitCliApi: gitCliApi,
@@ -996,6 +1008,7 @@ class Orchestrator({
         maxPendingEntriesPerPlugin: SessionEventTracker.defaultMaxPendingEntries,
       ),
       failureReporter: _failureReporter,
+      turnUsageAnalytics: turnUsageAnalyticsService,
     );
     final sessionEventDispatcher = SessionEventDispatcher(
       sessionEventService: sessionEventService,
@@ -1870,6 +1883,7 @@ class Orchestrator({
       pluginRuntime: _pluginRuntime,
       interactionPushListener: interactionPushListener,
       firstSessionMilestones: firstSessionMilestoneService,
+      turnUsageAnalytics: turnUsageAnalyticsService,
       firstSessionTurnListener: FirstSessionTurnListener(
         agents: _sesoriAgents,
         milestone: firstSessionMilestoneService,
@@ -2061,6 +2075,7 @@ class OrchestratorSession._({
   required final PluginRuntime _pluginRuntime,
   required final InteractionPushListener _interactionPushListener,
   required final FirstSessionMilestoneService _firstSessionMilestones,
+  required final TurnUsageAnalyticsService _turnUsageAnalytics,
   required final FirstSessionTurnListener _firstSessionTurnListener,
   required final ScheduledTaskActivityTracker _scheduledTaskActivity,
   required final MaintenancePushListener _maintenanceListener,
@@ -2737,6 +2752,7 @@ class OrchestratorSession._({
     await attempt(_projectActivityService.dispose);
     Log.v("[shutdown] project activity service disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_firstSessionMilestones.dispose);
+    await attempt(_turnUsageAnalytics.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);

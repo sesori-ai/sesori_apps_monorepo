@@ -48,6 +48,7 @@ void main() {
         sseReplayWindow: Duration(minutes: 5),
         yolo: false,
         updatesItself: false,
+        isOfficialInstall: false,
       ),
       client: RelayClient(
         relayURL: "ws://127.0.0.1:9999",

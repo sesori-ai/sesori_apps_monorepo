@@ -13,9 +13,11 @@ import "../../tool/stage_desktop_bundle.dart"
         desktopBundleDefines,
         macosXcodeArchitecture,
         parseDesktopReleaseChannel,
+        parseStableRelease,
         preparedDesktopGui,
         stageDesktopBundle,
-        validateDesktopBundleSource;
+        validateDesktopBundleSource,
+        withStableReleaseStamp;
 
 void main() {
   late Directory temporary;
@@ -30,6 +32,84 @@ void main() {
     expect(parser.parse(["--channel", "internal"]).option("channel"), "internal");
     expect(() => parser.parse(["--channel", "preview"]), throwsFormatException);
     expect(() => parseDesktopReleaseChannel(value: "preview"), throwsArgumentError);
+  });
+
+  group("the stable release stamp", () {
+    late Directory bridge;
+    late File constant;
+    late String unstamped;
+
+    // The committed constant and the real stamp tool, in a copy of their layout.
+    setUp(() async {
+      const constantPath = "sesori_bridge_foundation/lib/src/bridge_release.dart";
+      const toolPath = "app/tool/stamp_stable_release.dart";
+      unstamped = await File("../../bridge/$constantPath").readAsString();
+      await _file(root: temporary, name: constantPath, contents: unstamped);
+      await _file(
+        root: temporary,
+        name: toolPath,
+        contents: await File("../../bridge/$toolPath").readAsString(),
+      );
+      bridge = Directory(path.join(temporary.path, "app"));
+      constant = File(path.join(temporary.path, constantPath));
+    });
+
+    /// The constant a helper built with [arguments] compiles.
+    Future<String> compiledWith({required List<String> arguments}) async {
+      final options = desktopBundleArgumentParser().parse(arguments);
+      String? compiled;
+      await withStableReleaseStamp(
+        bridge: bridge,
+        dart: "dart",
+        stableRelease: parseStableRelease(
+          options: options,
+          channel: parseDesktopReleaseChannel(value: options.option("channel") ?? ""),
+        ),
+        build: () async => compiled = await constant.readAsString(),
+      );
+      return compiled ?? fail("the helper was not built");
+    }
+
+    test("is off for either channel without --stable-release", () async {
+      expect(unstamped, contains("const bool bridgeStableRelease = false;"));
+      for (final channel in DesktopReleaseChannel.values) {
+        expect(await compiledWith(arguments: ["--channel", channel.name]), unstamped);
+      }
+    });
+
+    test("is on with --stable-release, and the source is put back", () async {
+      final compiled = await compiledWith(arguments: ["--channel", "stable", "--stable-release"]);
+      expect(compiled, unstamped.replaceFirst("bridgeStableRelease = false;", "bridgeStableRelease = true;"));
+      expect(await constant.readAsString(), unstamped);
+    });
+
+    test("is put back when the build fails", () async {
+      await expectLater(
+        withStableReleaseStamp(
+          bridge: bridge,
+          dart: "dart",
+          stableRelease: true,
+          build: () async => throw StateError("build failed"),
+        ),
+        throwsStateError,
+      );
+      expect(await constant.readAsString(), unstamped);
+    });
+
+    test("fails the build when the constant can't be stamped", () async {
+      await constant.writeAsString("const bool bridgeStableRelease = true;\n");
+      await expectLater(
+        compiledWith(arguments: ["--channel", "stable", "--stable-release"]),
+        throwsA(isA<ProcessException>()),
+      );
+    });
+
+    test("is refused for the internal channel", () async {
+      await expectLater(
+        compiledWith(arguments: ["--channel", "internal", "--stable-release"]),
+        throwsArgumentError,
+      );
+    });
   });
 
   test("only GUI and probe builds select a CPU different from the helper host", () {

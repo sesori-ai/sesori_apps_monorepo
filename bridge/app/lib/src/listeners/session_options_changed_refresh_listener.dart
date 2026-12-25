@@ -34,6 +34,7 @@ class SessionOptionsChangedRefreshListener({
             generation: source.generation,
           ),
           BridgeSseWeeklyAllowanceChanged() ||
+          BridgeSseTurnUsage() ||
           BridgeSseTerminalHandoff() ||
           BridgeSseServerConnected() ||
           BridgeSseServerHeartbeat() ||

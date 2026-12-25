@@ -19,6 +19,7 @@ import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/session_event_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
+import "package:sesori_bridge/src/services/turn_usage_analytics_service.dart";
 import "package:sesori_bridge/src/sse/bridge_event_mapper.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -46,6 +47,7 @@ void main() {
     late SessionOperationDispatcher promptDispatcher;
     late SessionPromptService promptService;
     late CapturingFailureReporter failureReporter;
+    late _RecordingTurnUsageAnalytics turnUsageAnalytics;
 
     setUp(() {
       database = createTestDatabase();
@@ -66,6 +68,7 @@ void main() {
       );
       eventTracker = SessionEventTracker(maxPendingEntriesPerPlugin: 1024);
       failureReporter = CapturingFailureReporter();
+      turnUsageAnalytics = _RecordingTurnUsageAnalytics();
       promptDispatcher = SessionOperationDispatcher(sessionRepository: repository);
       promptService = SessionPromptService(
         waitingPrompts: createTestWaitingPromptService(sessions: repository),
@@ -92,6 +95,7 @@ void main() {
         eventMapper: const SessionEventMapper(),
         eventTracker: eventTracker,
         failureReporter: failureReporter,
+        turnUsageAnalytics: turnUsageAnalytics,
       );
     });
 
@@ -99,6 +103,25 @@ void main() {
       await promptService.dispose();
       await promptDispatcher.dispose();
       await database.close();
+    });
+
+    test("a turn's usage is counted without delaying the turn, and clients never see it", () async {
+      const usage = PluginTurnUsage(inputTokens: 1830, cacheReadTokens: 90, cacheWriteTokens: null, outputTokens: 12);
+
+      final events = await service.normalize(
+        allowDuringStop: false,
+        source: (
+          pluginId: plugin.id,
+          generation: pluginRuntime.currentGeneration,
+          projectionUpdatedAt: 1700,
+          event: const BridgeSseTurnUsage(usage: usage),
+        ),
+      );
+
+      expect(events, isEmpty);
+      expect(turnUsageAnalytics.recorded, [
+        (pluginId: plugin.id, usage: usage, endedAt: DateTime.fromMillisecondsSinceEpoch(1700)),
+      ]);
     });
 
     test("delivered statuses carry when the session went busy, through terminal handoffs too", () {
@@ -2004,4 +2027,19 @@ class _EventPlugin() implements NativeProjectsPluginApi {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records what it is asked to count. The returned future never completes, as
+/// a hung send would, so an event that waited for it would hang its test.
+class _RecordingTurnUsageAnalytics() implements TurnUsageAnalyticsService {
+  final List<({String pluginId, PluginTurnUsage usage, DateTime endedAt})> recorded = [];
+
+  @override
+  Future<void> record({required String pluginId, required PluginTurnUsage usage, required DateTime endedAt}) {
+    recorded.add((pluginId: pluginId, usage: usage, endedAt: endedAt));
+    return Completer<void>().future;
+  }
+
+  @override
+  void dispose() {}
 }

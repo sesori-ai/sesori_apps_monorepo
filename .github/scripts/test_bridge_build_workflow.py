@@ -83,6 +83,43 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
             self.assertIn(f'"{binary}" secret-store-probe --step {step} --keychain "$keychain"', verification)
         self.assertLess(self.steps.index(verification), self.steps.index(self.step_using("actions/upload-artifact@")))
 
+    def test_only_a_stable_submission_stamps_a_stable_release(self):
+        workflows = WORKFLOW.parent
+        stamping = {path.name: re.findall(r"(?m)^      stable_release: (.+)$", path.read_text())
+                    for path in workflows.glob("*.yml")}
+        self.assertEqual({name: values for name, values in stamping.items() if values},
+                         {"submit-release.yml": ["true"] * 3})
+        submit = (workflows / "submit-release.yml").read_text()
+        for job in ("build-bridge", "build-desktop-macos", "build-desktop-linux"):
+            body = re.search(rf"(?ms)^  {job}:\n.*?(?=^  \S|\Z)", submit).group()
+            self.assertIn("inputs.track == 'production'", body)
+            self.assertIn("stable_release: true", body)
+        desktop = (workflows / "desktop-qualification.yml").read_text()
+        # A manual run can't stamp: only the workflow_call inputs declare it.
+        self.assertEqual(desktop.count("      stable_release:\n"), 1)
+        self.assertLess(desktop.index("      stable_release:\n"), desktop.index("  workflow_dispatch:"))
+        for workflow in (self.workflow, desktop):
+            self.assertRegex(workflow, r"      stable_release:\n(?:        .*\n)*        default: false\n")
+
+    def test_the_stamp_is_checked_and_applied_before_the_build(self):
+        checkout = next(step for step in self.steps if "path: .ci-workflow" in step)
+        self.assertIn("            tool/release\n", checkout)
+        stamp = next(step for step in self.steps if "name: Stamp stable release" in step)
+        self.assertIn("if: inputs.stable_release\n", stamp)
+        self.assertLess(stamp.index('"$TARGET_VERSION" == *-*'), stamp.index("stamp_stable_release.dart"))
+        self.assertIn(".ci-workflow/tool/release/stable_stamp_support.dart --source .", stamp)
+        order = [next(i for i, step in enumerate(self.steps) if f"name: {name}\n" in step)
+                 for name in ("Apply build version", "Stamp stable release", "Build binary")]
+        self.assertEqual(order, sorted(order))
+
+    def test_each_desktop_job_checks_the_staging_tool_it_runs(self):
+        desktop = (WORKFLOW.parent / "desktop-qualification.yml").read_text()
+        for job, tool in (("macos-distribution", ".ci-workflow/client/desktop/tool/stage_desktop_bundle.dart"),
+                          ("linux-distribution", "client/desktop/tool/stage_desktop_bundle.dart")):
+            body = re.search(rf"(?ms)^  {job}:\n.*?(?=^  \S|\Z)", desktop).group()
+            self.assertIn(f"--staging-tool {tool})", body)
+            self.assertIn('${stamp[@]+"${stamp[@]}"}', body)
+
 
 if __name__ == "__main__":
     unittest.main()

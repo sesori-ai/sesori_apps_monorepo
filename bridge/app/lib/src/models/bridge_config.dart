@@ -12,4 +12,8 @@ class const BridgeConfig({
   /// Whether this install updates itself, so that it follows the release
   /// track in the bridge settings.
   required final bool updatesItself,
+
+  /// Whether this is an install Sesori ships: the managed one, or the one
+  /// inside the desktop app.
+  required final bool isOfficialInstall,
 });

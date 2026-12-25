@@ -36,6 +36,7 @@ on:
       - '.github/scripts/prepare_desktop_release.py'
       - '.github/scripts/test_prepare_desktop_release.py'
       - 'tool/release_scheduler/**'
+      - 'tool/release/**'
       - 'docs/regression/bridge-installation-and-updates.md'
       - 'client/app/fastlane/**'
       - 'client/app/ios/fastlane/Fastfile'

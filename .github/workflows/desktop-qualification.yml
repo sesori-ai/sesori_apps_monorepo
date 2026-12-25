@@ -22,6 +22,10 @@ on:
       mode:
         type: string
         default: macos-packaging
+      stable_release:
+        description: 'Stamp the bridge helper as a stable release; only submit-release.yml sets it'
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       source_sha:
@@ -467,9 +471,20 @@ jobs:
         env:
           BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
           CHANNEL: ${{ inputs.channel }}
+          STABLE_RELEASE: ${{ inputs.stable_release }}
         run: |
           set -euo pipefail
           printf '%s\n' '/.ci-workflow/' >> "$(git rev-parse --git-path info/exclude)"
+          stamp=()
+          if [[ "$STABLE_RELEASE" == true ]]; then
+            support=$(dart .ci-workflow/tool/release/stable_stamp_support.dart --source . \
+              --staging-tool .ci-workflow/client/desktop/tool/stage_desktop_bundle.dart)
+            case "$support" in
+              stamp) stamp=(--stable-release) ;;
+              legacy) echo 'This source is older than the stable release stamp; building without it.' ;;
+              *) echo "::error::Unknown stamp support: $support"; exit 1 ;;
+            esac
+          fi
           tar -xzf 'build/macos-gui-input/macos-gui-${{ matrix.arch }}.tar.gz' -C build
           cp build/desktop-macos-gui/product/gui-inventory.json build/desktop-qualification/product-gui-inventory.json
           cp build/desktop-macos-gui/probe/gui-inventory.json build/desktop-qualification/probe-gui-inventory.json
@@ -477,7 +492,7 @@ jobs:
           dart --packages="$GITHUB_WORKSPACE/client/.dart_tool/package_config.json" \
             .ci-workflow/client/desktop/tool/stage_desktop_bundle.dart \
             --source-root "$GITHUB_WORKSPACE" --mode assemble --gui-input build/desktop-macos-gui/product \
-            --build-number "$BUILD_NUMBER" --channel "$CHANNEL" --output build/desktop-bundle \
+            --build-number "$BUILD_NUMBER" --channel "$CHANNEL" ${stamp[@]+"${stamp[@]}"} --output build/desktop-bundle \
             2>&1 | tee build/desktop-qualification/bundle-build.log
           if [[ -s build/desktop-bundle/build-source-changes.patch ]]; then
             echo 'Commit build-generated source changes before signing; see build-source-changes.patch.' >&2
@@ -1101,10 +1116,21 @@ jobs:
         env:
           BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
           CHANNEL: ${{ inputs.channel }}
+          STABLE_RELEASE: ${{ inputs.stable_release }}
         run: |
           set -euo pipefail
+          stamp=()
+          if [[ "$STABLE_RELEASE" == true ]]; then
+            support=$(dart .ci-workflow/tool/release/stable_stamp_support.dart --source . \
+              --staging-tool client/desktop/tool/stage_desktop_bundle.dart)
+            case "$support" in
+              stamp) stamp=(--stable-release) ;;
+              legacy) echo 'This source is older than the stable release stamp; building without it.' ;;
+              *) echo "::error::Unknown stamp support: $support"; exit 1 ;;
+            esac
+          fi
           (cd client/desktop && dart run tool/stage_desktop_bundle.dart \
-            --build-number "$BUILD_NUMBER" --channel "$CHANNEL" \
+            --build-number "$BUILD_NUMBER" --channel "$CHANNEL" ${stamp[@]+"${stamp[@]}"} \
             --output '${{ github.workspace }}/build/desktop-bundle') \
             2>&1 | tee build/desktop-qualification/bundle-build.log
           if [[ -s build/desktop-bundle/build-source-changes.patch ]]; then

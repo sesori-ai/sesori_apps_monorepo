@@ -11,6 +11,7 @@ import "../repositories/trackers/session_event_tracker.dart";
 import "../runtime/plugin_runtime.dart";
 import "session_prompt_service.dart";
 import "session_view_service.dart";
+import "turn_usage_analytics_service.dart";
 import "waiting_prompt_service.dart";
 
 typedef SourcedBridgeEvent = ({
@@ -31,6 +32,7 @@ class SessionEventService({
   required final SessionEventMapper _eventMapper,
   required final SessionEventTracker _eventTracker,
   required final FailureReporter _failureReporter,
+  required final TurnUsageAnalyticsService _turnUsageAnalytics,
 }) {
   SourcedBridgeEvent captureSource({
     required String pluginId,
@@ -125,6 +127,16 @@ class SessionEventService({
     required bool drainPending,
   }) async {
     if (source.event is BridgeSseSessionDeleted) return const [];
+    if (source.event case BridgeSseTurnUsage(:final usage)) {
+      unawaited(
+        _turnUsageAnalytics.record(
+          pluginId: source.pluginId,
+          usage: usage,
+          endedAt: DateTime.fromMillisecondsSinceEpoch(source.projectionUpdatedAt),
+        ),
+      );
+      return const [];
+    }
 
     final observed = _eventMapper.sessionInfo(event: source.event);
     if (observed == null) {
@@ -298,6 +310,7 @@ class SessionEventService({
           BridgeSseServerInstanceDisposed() ||
           BridgeSseGlobalDisposed() ||
           BridgeSseWeeklyAllowanceChanged() ||
+          BridgeSseTurnUsage() ||
           BridgeSseCommandCatalogUpdated() ||
           BridgeSseSessionOptionsChanged() ||
           BridgeSseSessionQuotaBlocked() ||
@@ -627,6 +640,7 @@ class SessionEventService({
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
       BridgeSseWeeklyAllowanceChanged() ||
+      BridgeSseTurnUsage() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSseSessionQuotaBlocked() ||
@@ -710,6 +724,7 @@ class SessionEventService({
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
       BridgeSseWeeklyAllowanceChanged() ||
+      BridgeSseTurnUsage() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSseSessionQuotaBlocked() ||

@@ -296,14 +296,14 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
       value is `enabled`.
     - Anything else drops that count for good: disabled, signed out, offline, an error, a refused request (429) or an
       unrecognised value. There is no cache, queue, timer or retry, and the check never delays the turn.
-    - Known values are matched explicitly. An unrecognised one is also reported with `Log.e`. The reply's `userKey`
-      isn't needed, so the bridge's model leaves it out.
+    - Known values are matched explicitly. An unrecognised one sends nothing and writes one `Log.e` line without user
+      data (decision 4). The reply's `userKey` isn't needed, so the bridge's model leaves it out.
     - The server's recheck stays as the backstop for a change between the read and the send.
   - The gate holds from step 6 on, so no dev or internal bridge ever sends. Stable releases start sending with step 7,
     which merges only once the privacy notice (step 5) is live.
   - A new `ProductAnalyticsRepository` (Layer 2, `bridge/app/lib/src/repositories/`) maps the plugin id to the wire
-    `harness` with an exhaustive switch over the shipped plugin ids, in a mapper under `repositories/mappers/`. An
-    unknown id reports to Sentry and sends nothing (global "match known values" rule). It also exposes the preference
+    `harness` with an exhaustive switch over the shared `Harness` enum, in a mapper under `repositories/mappers/`. An
+    unknown id sends nothing and writes one `Log.e` line without user data (decision 4). It also exposes the preference
     read to the service.
   - The repository calls two new `SesoriServerApi` methods (Layer 1), one for the preference read and
     `recordProductEvent` for the send. Each makes one attempt, and failures are logged.
@@ -319,12 +319,16 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
   `output_tokens` as `STRING`, appended with `ALTER TABLE ADD COLUMN`. The runbook's "Adding a desktop parameter
   column" fixes the order: the auth change merges and its export image is built first, then the `ALTER` is applied
   right after a good 03:00 UTC export and the export image is rolled in the same window. The old image fails its
-  exact-schema check once the columns exist.
+  exact-schema check once the columns exist. The privacy cleanup image is rebuilt and rolled in the same rollout,
+  because it carries its own copy of the SQL.
 - **Flattening and daily sums:** the curated `events_flattened` table gains four `INT64` columns (an `ALTER` block in
   `00_datasets.sql`, like `question_count`). `10_events_flattened.sql` allowlists `harness_turn_usage` in the param
   projection, `required_parameter_names` (`harness`, `input_tokens`, `output_tokens`; cache fields optional), the
-  semantics `CASE` and the dedupe partition, with `SAFE_CAST` to `INT64`. `20_user_activity_daily.sql` adds four sums per `user_key` per day. They are not "meaningful activity",
-  so activation and retention don't move.
+  semantics `CASE` and the dedupe partition, with `SAFE_CAST` to `INT64`. Each turn is deduplicated, checked and cast on
+  its own; asset 10 then stores turns summed, one row per `user_key`, `source_export_date`, UTC activity date and
+  harness, so the table grows with active people, not turns. A cache sum is NULL when no turn reported it. Single turns
+  stay only in `desktop_product_events` (90 days). `20_user_activity_daily.sql` adds four sums per `user_key` per day.
+  They are not "meaningful activity", so activation and retention don't move.
 - **Reporting view:** the new `daily_tokens` (`50_reporting_views.sql`) has one row per complete UTC day with the four
   sums and `tokens`, their total. It follows `daily_messages`' watermark rule. Its first day is the first complete UTC
   day after the first stable release that sends, not the warehouse deploy, so empty days never count towards the 60.
@@ -341,7 +345,7 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
 
 ## Decisions
 
-All decided by the user on 2026-12-22.
+All decided by the user on 2026-12-22. Decisions 4 and 5 came after the plan was written, before step 6.
 
 1. **Growth metric: all tokens**, input + cache reads + cache writes + output, matching provider totals. Known
    trade-off: cache reads make Claude Code dominate the total, and shifts in harness mix swing it.
@@ -357,7 +361,18 @@ All decided by the user on 2026-12-22.
    - Change the retention label to "Desktop app and bridge product analytics events".
    - Section 14.1 stays exactly as it is.
 
-   The user approved the exact wording of all of these (2026-12-22).
+   The user approved the exact wording of all of these (2026-12-22). It is live since 2026-12-21 23:25 UTC (auth #156).
+4. **Unrecognised values are caught in CI, and nothing about them is sent from the user's computer.** An unknown
+   preference means the bridge doesn't know whether analytics is allowed, so an error report would go against the
+   opt-out, and both values are ours. So there is no Sentry report and no new bridge-to-desktop message. At runtime an
+   unknown preference and an unknown plugin id each send nothing and write one `Log.e` line without user data. Two CI
+   tests replace the report:
+   - The preference test reads the `ProductAnalyticsPreference` enum from the auth server's `master`. It fails when it
+     can't find or parse the enum, so it never passes by finding nothing.
+   - The plugin test goes through the real list of shipped plugins. A new plugin fails until it has a harness name or is
+     explicitly marked as not counted.
+5. **Exhaustive switches have no catch-all.** A switch over our own enum or union has no `default` and, in Dart, no `_`
+   case, so a new value fails to compile until it is handled. This holds for new and touched code.
 
 ## Phase 1 steps
 
@@ -387,9 +402,12 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Step 4.** Add the columns, the `ALTER` blocks, flattening with casts and a rejection test for non-numeric strings,
   the daily sums and the view. Add fixture `ASSERT`s: a turn with and without cache fields, an opted-out account, an
   internal account, and a deletion tombstone. Assert that `tokens` equals the sum of the four parts, including when
-  the cache fields are absent. The keyed-table inventory is unchanged, because the tables are the same.
-- **Step 5.** Make the policy edits in decision 3, once the user has answered on the two that wait, and deploy them. Any stable release cut after step 7 merges starts
-  sending, so step 7 waits until the new policy is live on both privacy URLs.
+  the cache fields are absent. Also: several turns become one row, a duplicate counts once, a rerun doesn't double, a
+  late turn lands on the day it ran, two harnesses give two rows, and `daily_tokens` equals the sum of the single turns.
+  The keyed-table inventory is unchanged, because the tables are the same.
+- **Step 5.** Make the policy edits in decision 3 and deploy them. Any stable release cut after step 7 merges starts
+  sending, so step 7 had to wait until the new policy was live on both privacy URLs. The wording is approved and live
+  (auth #156, merged as `9c14d8dc34`, live 2026-12-21 23:25 UTC).
 - **Step 6.** Add the interface model and event, the service, the repository and mapper, the two API methods, the
   request model, the preference read with its typed reply, the opt-out check, and the `bridgeStableRelease` constant with its stamp tool, stamp-support check, workflow inputs and
   staging-tool flag. Bridge tests cover the
@@ -397,9 +415,11 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
   and the request against the server schema. It also adds:
   - **Opt-out tests, required to merge:**
     - `enabled` sends.
-    - Disabled, a failed read, a 429, an unknown value and signed out each send nothing.
+    - Disabled, a failed read, offline, a 429, an unknown value and signed out each send nothing.
     - A dropped count isn't sent later, once the choice becomes known.
-    - Failed and interrupted turns go through the same check.
+    - Failed and interrupted turns go through the same check. The event carries no turn status, so they share one path.
+  - **Contract tests** (decision 4): the preference enum and the event's request against the auth server's `master`,
+    and every shipped plugin's harness name. The event part passes only once step 3 is merged.
   - **Gate test.** At the same plain `bridgeVersion`, signed in and supervised (and again as the managed install),
     the service sends with `bridgeStableRelease` on and sends nothing with it off.
   - **Staging-tool test** (`client/desktop/test`). At the same version, `--channel internal` and `--channel stable`
@@ -478,7 +498,7 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 | New part | Kind | Why |
 | --- | --- | --- |
 | Four `STRING` columns on `desktop_product_events` | Persistent | Raw counts, which expire with the table's 90-day partitions |
-| Four `INT64` columns on `events_flattened` | Persistent | Typed counts for the daily sums |
+| Four `INT64` columns on `events_flattened` | Persistent | Summed counts per person, export date, activity date and harness |
 | Four sum columns on `user_activity_daily`, plus `daily_tokens` | Persistent | Per-account-per-day aggregate and the reporting read |
 | Codex per-thread baseline, plus the running turn's highest total | In-memory, one baseline per thread for the bridge run, one turn entry cleared at turn end | `total` is cumulative per thread, and a repeated snapshot must count zero |
 | Claude Code `modelUsage` baseline | In-memory, one value per running process | `modelUsage` is cumulative per process |
