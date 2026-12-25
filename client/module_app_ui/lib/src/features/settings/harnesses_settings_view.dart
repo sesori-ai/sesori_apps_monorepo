@@ -347,7 +347,7 @@ class const _HarnessErrors({required final PluginManagementReady state}) extends
           _MessageRow(
             key: const Key("harness_authentication_error"),
             title: loc.harnessAuthenticationFailedTitle,
-            description: _authenticationErrorDescription(context: context, error: failure.error),
+            description: _authenticationErrorDescription(context: context, failure: failure),
             dismissLabel: loc.harnessAuthenticationDismissError,
             onDismiss: context.read<PluginManagementCubit>().dismissAuthentication,
           ),

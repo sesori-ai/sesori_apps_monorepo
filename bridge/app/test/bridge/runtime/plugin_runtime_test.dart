@@ -627,6 +627,30 @@ void main() {
     expect(await submitCode(), conflict(PluginRuntimeAuthenticationContinuationConflictReason.staleGeneration));
   });
 
+  test("a sign-in on a computer that never ran the harness starts with its state folder in place", () async {
+    final root = Directory.systemTemp.createTempSync("plugin-runtime-sign-in-");
+    addTearDown(() => root.deleteSync(recursive: true));
+    final stateDirectory = Directory("${root.path}/plugins/one");
+    final existedAtStart = <bool>[];
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+      stateDirectory: stateDirectory.path,
+      descriptor: _AuthenticationDescriptor(
+        authenticate: ({required aborted}) {
+          existedAtStart.add(stateDirectory.existsSync());
+          return const PluginAuthenticationOperation.deviceCode(events: Stream.empty());
+        },
+        recordStore: ({required store}) {},
+      ),
+    );
+    addTearDown(runtime.dispose);
+
+    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    await operation.events.drain<void>();
+
+    expect(existedAtStart, [true]);
+  });
+
   test("authenticate rejects descriptors without the optional capability", () {
     final runtime = _runtime(factory: _FakeGenerationFactory(startGate: Future<void>.value()));
     addTearDown(runtime.dispose);
@@ -2928,13 +2952,14 @@ PluginRuntime _runtime({
   required _FakeGenerationFactory factory,
   BridgePluginDescriptor descriptor = const _FakeDescriptor(),
   Duration shutdownBudget = const Duration(seconds: 1),
+  String stateDirectory = ".",
 }) {
   final runtime = PluginRuntime(
     registrations: [
       PluginRuntimeRegistration(
         descriptor: descriptor,
         config: const PluginConfig(values: {}),
-        stateDirectory: ".",
+        stateDirectory: stateDirectory,
         store: _testHostJsonStore,
       ),
     ],

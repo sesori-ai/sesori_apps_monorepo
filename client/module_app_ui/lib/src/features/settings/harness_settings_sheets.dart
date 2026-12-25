@@ -393,14 +393,14 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
           loading: false,
           action: (key: const Key("harness_authentication_close"), label: loc.harnessAuthenticationClose),
         );
-      case PluginAuthenticationPresentationFailed(:final pluginId, :final error):
+      case PluginAuthenticationPresentationFailed(:final pluginId, :final error) && final failure:
         // Retrying cannot help a bridge too old to log in from here.
         final bridgeOutdated = error is PluginAuthenticationPresentationUnsupported;
         return _failureContent(
           context: context,
           pluginId: error is PluginAuthenticationPresentationUncertain || bridgeOutdated ? null : pluginId,
           bridgeOutdated: bridgeOutdated,
-          message: _authenticationErrorDescription(context: context, error: error),
+          message: _authenticationErrorDescription(context: context, failure: failure),
         );
       case PluginAuthenticationPresentationIdle():
         return const Center(child: PregoActivityIndicator(color: null));
@@ -686,13 +686,6 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
     );
   }
 
-  String _harnessName({required BuildContext context, required String pluginId}) =>
-      switch (context.read<PluginManagementCubit>().state) {
-        PluginManagementReady(:final response) =>
-          response.plugins.where((plugin) => plugin.setup.id == pluginId).firstOrNull?.setup.displayName ?? pluginId,
-        PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => pluginId,
-      };
-
   Widget _messageContent({
     required BuildContext context,
     required String description,
@@ -785,17 +778,35 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
   );
 }
 
+String _harnessName({required BuildContext context, required String pluginId}) =>
+    switch (context.read<PluginManagementCubit>().state) {
+      PluginManagementReady(:final response) =>
+        response.plugins.where((plugin) => plugin.setup.id == pluginId).firstOrNull?.setup.displayName ?? pluginId,
+      PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => pluginId,
+    };
+
 String _authenticationErrorDescription({
   required BuildContext context,
-  required PluginAuthenticationPresentationError error,
-}) => switch (error) {
+  required PluginAuthenticationPresentationFailed failure,
+}) => switch (failure.error) {
   PluginAuthenticationPresentationNotFound() => context.loc.harnessAuthenticationNotFound,
   PluginAuthenticationPresentationUnsupported() => context.loc.harnessAuthenticationUnsupported,
   PluginAuthenticationPresentationConflict() => context.loc.harnessAuthenticationConflict,
   PluginAuthenticationPresentationUncertain() => context.loc.harnessAuthenticationUncertain,
   PluginAuthenticationPresentationInvalidChallenge() => context.loc.harnessAuthenticationInvalidChallenge,
   PluginAuthenticationPresentationRemoteError(:final message) => message,
-  PluginAuthenticationPresentationRequestError() => context.loc.harnessAuthenticationRequestFailed,
+  PluginAuthenticationPresentationRequestError(:final error) => switch (error) {
+    // The computer answered, so the connection is fine.
+    NonSuccessCodeError() || JsonParsingError() || EmptyResponseError() => switch (failure.pluginId) {
+      final pluginId? => context.loc.harnessAuthenticationFailedOnComputer(
+        _harnessName(context: context, pluginId: pluginId),
+      ),
+      null => context.loc.harnessAuthenticationFailedTitle,
+    },
+    DartHttpClientError() ||
+    GenericError() ||
+    NotAuthenticatedError() => context.loc.harnessAuthenticationRequestFailed,
+  },
 };
 
 String _actionErrorDescription({required BuildContext context, required PluginManagementActionError error}) =>
@@ -883,8 +894,8 @@ Future<void> _cancelSignIn({required BuildContext context, required PluginManage
       title: context.loc.harnessAuthenticationCancellingUncertain,
       variant: PregoPopupAlertsNotificationsVariant.info,
     ),
-    PluginManagementReady(authentication: PluginAuthenticationPresentationFailed(:final error)) => (
-      title: _authenticationErrorDescription(context: context, error: error),
+    PluginManagementReady(authentication: final PluginAuthenticationPresentationFailed failure) => (
+      title: _authenticationErrorDescription(context: context, failure: failure),
       variant: PregoPopupAlertsNotificationsVariant.error,
     ),
     _ => null,

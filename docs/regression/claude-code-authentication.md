@@ -29,13 +29,17 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   blocked notice, or on the new-session notice, where Claude Code stays in the harness picker while blocked), logs
   in (first-party only), or enables or restarts the harness or bridge. The base-URL lookup happens only when a turn
   fails authentication, and it reads only that key; no other settings value is read or logged.
-- A login spawns `claude auth login --claudeai` through the host process service in the plugin state directory. The
+- A login spawns `claude auth login --claudeai` through the host process service in the plugin state directory, which
+  the bridge creates first: a computer that never ran Claude Code from Sesori has none. The
   bridge environment is inherited unchanged except `BROWSER=true`, which the CLI treats as "no browser". `HOME` is
   never overridden, so the credential lands where sessions already read it. The login spawn uses its own process
   factory and never reports into session health.
 - The first `https://` token on a stdout line becomes the pasted-code challenge. ANSI CSI and OSC 8 escapes are
   removed first, and lines split across output chunks still parse. A token over 16384 characters or without a
   host fails the start at once. No URL within 90 seconds, or a CLI exit first, also fails the start.
+- A start the computer answers with an error reads "Claude Code sign-in failed on your computer. Try again.", with the
+  details in the bridge log only. The app says "Check your connection and try again." only when the request itself
+  could not get through.
 - A pasted code must be exactly `code#state`: both parts non-empty, no whitespace, at most 512 characters. A valid
   code reaches the CLI's stdin as exactly one line. Any other shape stops the CLI and ends the operation with a
   failure, while the submission itself succeeds. The bridge accepts one submission per operation.

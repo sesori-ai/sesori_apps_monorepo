@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io" as io;
 
 import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
@@ -605,6 +606,9 @@ class PluginRuntime({
       final InteractivePluginAuthenticationDescriptor interactive => interactive,
       _ => throw StateError('Plugin "$pluginId" does not support interactive authentication.'),
     };
+    // A harness that never started on this computer has no state folder yet:
+    // only a start creates it otherwise, and a start needs the login.
+    io.Directory(slot.registration.stateDirectory).createSync(recursive: true);
     final abortController = StartAbortController();
     final descriptorOperation = authenticationDescriptor.authenticate(
       target: target,
