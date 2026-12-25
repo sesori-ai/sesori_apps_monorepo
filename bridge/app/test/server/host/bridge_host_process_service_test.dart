@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:claude_plugin/claude_plugin.dart' show ClaudePluginDescriptor;
 import 'package:hermes_plugin/hermes_plugin.dart' show HermesBinary;
 import 'package:sesori_bridge/src/foundation/process_runner.dart';
 import 'package:sesori_bridge/src/server/api/runtime_file_api.dart';
@@ -670,6 +671,62 @@ void main() {
         await spawned.exitCode.timeout(const Duration(seconds: 5));
 
         expect(await _waitUntilGone(pid: grandchildPid), isTrue, reason: 'sleep $grandchildPid survived its parent');
+      });
+
+      test('stopping a running Claude Code install ends the installer under its shell', () async {
+        if (Platform.isWindows) {
+          return;
+        }
+
+        final home = Directory.systemTemp.createTempSync('claude-install-');
+        addTearDown(() => home.deleteSync(recursive: true));
+        // Stands in for the download: hands the shell an installer that says
+        // which process it is and then takes its time.
+        final curl = File('${home.path}/curl')
+          ..writeAsStringSync(
+            "#!/bin/sh\necho 'echo \$\$ > \"${home.path}/pid.tmp\"; "
+            "mv \"${home.path}/pid.tmp\" \"${home.path}/pid\"; sleep 60; true'\n",
+          );
+        Process.runSync('chmod', ['+x', curl.path]);
+        final realService = BridgeHostProcessService(
+          pluginId: 'agent',
+          processStarter: Process.start,
+          processRepository: ProcessRepository(
+            api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),
+            windowsJobObjectApi: WindowsJobObjectApi(),
+            currentUser: null,
+          ),
+          harnessProcessRepository: harnessProcesses,
+          currentBridge: _testBridge,
+          clock: const ServerClock(),
+          currentUser: null,
+          isWindows: false,
+        );
+        const descriptor = ClaudePluginDescriptor();
+        final stop = StartAbortController();
+        final install = descriptor
+            .installRuntime(
+              config: const PluginConfig(values: {}),
+              processes: realService,
+              environment: {'HOME': home.path, 'PATH': '${home.path}:/usr/bin:/bin'},
+              stateDirectory: home.path,
+              startAborted: stop.signal,
+              runtimeInUse: RuntimeInUseSignal.never,
+            )
+            .drain<void>();
+        final stopped = expectLater(install, throwsA(isA<PluginStartAbortedException>()));
+
+        final pidFile = File('${home.path}/pid');
+        for (var attempt = 0; attempt < 100 && !pidFile.existsSync(); attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        final installerPid = int.parse(pidFile.readAsStringSync().trim());
+        addTearDown(() => Process.killPid(installerPid, ProcessSignal.sigkill));
+
+        stop.abort();
+        await stopped;
+
+        expect(await _waitUntilGone(pid: installerPid), isTrue, reason: 'the installer survived');
       });
 
       // A stop, restart or idle suspension of the Hermes plugin ends its process

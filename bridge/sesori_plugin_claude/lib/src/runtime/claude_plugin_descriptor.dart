@@ -256,6 +256,9 @@ final class const ClaudePluginDescriptor({
       processes: processes,
       runInShell: false,
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      // The shell runs curl and the installer as children; a stop must end
+      // them too, or a second install would write the same download.
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
     );
     final CommandResult result;
     try {
