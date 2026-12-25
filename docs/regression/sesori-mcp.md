@@ -177,7 +177,8 @@ own, because there a session given one breaks the profile's own servers
   under the client's 180 s wait; folders left when it runs out are named alone. Sesori never mentions access or what it could not read. The bridge's
   startup diagnostics use the same check instead of listing those folders. Then Sesori files one question page
   (`opening` `past_sessions`) with one single-choice question, "Learn from my past sessions" or "Start fresh", the
-  suggested one first, with no intro, option descriptions or Recommended mark, and the page itself takes the answer.
+  suggested one first (skipped when no harness here keeps a past session: an empty history folder or an OpenCode
+  database without sessions counts as none), with no intro, option descriptions or Recommended mark, and the page itself takes the answer.
   The question's body says what a scan reads, that it stays on this computer (the harness's model provider sees what
   is read, as in any session) and which choice Sesori suggests, and Sesori reads nothing before the user picks the
   scan. First setup suggests the scan; a later profile suggests "Start fresh", and its scan picks only the sessions whose project folder fits the

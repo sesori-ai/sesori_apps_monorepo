@@ -62,14 +62,23 @@ typedef OpenCodeSessionActivityWorker = FutureOr<int?> Function({
   required String sessionId,
 });
 
+/// Isolate worker for [OpenCodeCatalogDatabaseApi.hasSessions], under the
+/// same sendability rules as [OpenCodeCatalogDatabaseWorker].
+typedef OpenCodeHasSessionsWorker = FutureOr<bool> Function({required String databasePath});
+
 /// Layer-1 isolate boundary around OpenCode's read-only SQLite catalog.
 class const OpenCodeCatalogDatabaseApi({
   required final OpenCodeCatalogDatabaseWorker _worker,
   required final OpenCodeSessionActivityWorker _sessionActivityWorker,
+  required final OpenCodeHasSessionsWorker _hasSessionsWorker,
 }) {
   static OpenCodeCatalogDatabaseApi production() {
     const sqlite = _SqliteOpenCodeCatalogDatabaseWorker();
-    return OpenCodeCatalogDatabaseApi(worker: sqlite.read, sessionActivityWorker: sqlite.readSessionUpdatedAt);
+    return OpenCodeCatalogDatabaseApi(
+      worker: sqlite.read,
+      sessionActivityWorker: sqlite.readSessionUpdatedAt,
+      hasSessionsWorker: sqlite.hasSessions,
+    );
   }
 
   Future<OpenCodeCatalogDatabaseReadResult> read({required String databasePath}) {
@@ -85,15 +94,42 @@ class const OpenCodeCatalogDatabaseApi({
     final worker = _sessionActivityWorker;
     return Isolate.run(() => worker(databasePath: databasePath, sessionId: sessionId));
   }
+
+  /// Whether the session table [readSessionUpdatedAt] reads holds any row.
+  /// OpenCode creates its database on the first start, before any session.
+  Future<bool> hasSessions({required String databasePath}) {
+    final worker = _hasSessionsWorker;
+    return Isolate.run(() => worker(databasePath: databasePath));
+  }
 }
 
 class const _SqliteOpenCodeCatalogDatabaseWorker() {
-  int? readSessionUpdatedAt({required String databasePath, required String sessionId}) {
+  int? readSessionUpdatedAt({required String databasePath, required String sessionId}) => _readCurrentSessionTable(
+    databasePath: databasePath,
+    read: ({required database, required table}) {
+      final rows = database.select("SELECT time_updated FROM $table WHERE id = ? LIMIT 1", [sessionId]);
+      return rows.isEmpty ? null : _requiredInt(value: rows.first["time_updated"], field: "$table.time_updated");
+    },
+  );
+
+  bool hasSessions({required String databasePath}) =>
+      _readCurrentSessionTable(
+        databasePath: databasePath,
+        read: ({required database, required table}) => database.select("SELECT 1 FROM $table LIMIT 1").isNotEmpty,
+      ) ??
+      false;
+
+  /// Runs [read] on the session table the schema keeps current, or returns
+  /// null when the database has none yet.
+  T? _readCurrentSessionTable<T>({
+    required String databasePath,
+    required T? Function({required Database database, required String table}) read,
+  }) {
     final Database database;
     try {
       database = sqlite3.open(databasePath, mode: OpenMode.readOnly);
     } on Object catch (error) {
-      throw OpenCodeCatalogDatabaseException(message: "OpenCode session activity read failed", cause: error);
+      throw OpenCodeCatalogDatabaseException(message: "OpenCode session table read failed", cause: error);
     }
     try {
       final tables = {
@@ -102,17 +138,12 @@ class const _SqliteOpenCodeCatalogDatabaseWorker() {
         ))
           row["name"],
       };
-      int? updatedAt(String table) {
-        if (!tables.contains(table)) return null;
-        final rows = database.select("SELECT time_updated FROM $table WHERE id = ? LIMIT 1", [sessionId]);
-        return rows.isEmpty ? null : _requiredInt(value: rows.first["time_updated"], field: "$table.time_updated");
-      }
-
-      return tables.contains("session_v2") ? updatedAt("session_v2") : updatedAt("session");
+      if (tables.contains("session_v2")) return read(database: database, table: "session_v2");
+      return tables.contains("session") ? read(database: database, table: "session") : null;
     } on OpenCodeCatalogDatabaseException {
       rethrow;
     } on Object catch (error) {
-      throw OpenCodeCatalogDatabaseException(message: "OpenCode session activity read failed", cause: error);
+      throw OpenCodeCatalogDatabaseException(message: "OpenCode session table read failed", cause: error);
     } finally {
       database.close();
     }

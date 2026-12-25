@@ -2917,6 +2917,22 @@ void main() {
     expect(factory.startCount, 0);
   });
 
+  test("a session history folder counts only once it holds a file", () async {
+    final folder = await Directory.systemTemp.createTemp("history-store-");
+    addTearDown(() => folder.delete(recursive: true));
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+      descriptor: _HistoryStoreDescriptor(path: folder.path),
+    );
+    addTearDown(runtime.dispose);
+
+    final project = await Directory("${folder.path}/project").create();
+    expect(await runtime.sessionHistoryStores(), isEmpty);
+
+    await File("${project.path}/session.jsonl").create();
+    expect((await runtime.sessionHistoryStores()).single.store.path, folder.path);
+  });
+
   test("backend events emitted before the bridge listener attaches are replayed", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
     final runtime = _runtime(factory: factory);
@@ -3017,6 +3033,14 @@ class _FakeGenerationFactory({
     plugins.add(plugin);
     yield PluginGenerationStarted(plugin: plugin);
   }
+}
+
+class const _HistoryStoreDescriptor({required final String path}) extends _FakeDescriptor {
+  @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async => PluginSessionHistoryStore(path: path, layout: "one file per session");
 }
 
 class const _SesoriToolsDescriptor() extends _FakeDescriptor {

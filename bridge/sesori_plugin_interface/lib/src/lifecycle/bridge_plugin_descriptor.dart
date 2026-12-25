@@ -219,10 +219,12 @@ abstract class const BridgePluginDescriptor() {
   /// Where this harness keeps its session history on this computer, resolved
   /// from [environment] as the harness resolves it, so Sesori's first run can
   /// offer to read past sessions. Null when the harness keeps none the bridge
-  /// can locate, or the store does not exist.
+  /// can locate, or the store does not exist. The bridge itself leaves out a
+  /// folder without any file; a database store without a session is null here.
   ///
   /// Read whether or not the plugin is started, so it must stay local and
-  /// cheap: a path resolution and an existence check, with no process start.
+  /// cheap: a path resolution and an existence check, at most one row read from
+  /// a database, with no process start.
   Future<PluginSessionHistoryStore?> sessionHistoryStore({
     required PluginConfig config,
     required Map<String, String> environment,

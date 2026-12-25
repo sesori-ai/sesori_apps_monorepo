@@ -529,7 +529,7 @@ class PluginRuntime({
 
   /// Where each registered harness keeps its session history on this
   /// computer, in registration order, leaving out harnesses that keep none or
-  /// whose store is missing. Each descriptor reads it without starting the
+  /// whose store is missing or a folder without any file. Each descriptor reads it without starting the
   /// plugin; a failed read is logged and left out.
   Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async {
     final stores = <HarnessSessionHistoryStore>[];
@@ -537,12 +537,22 @@ class PluginRuntime({
       final descriptor = slot.registration.descriptor;
       try {
         final store = await descriptor.sessionHistoryStore(config: slot.registration.config, environment: _environment);
-        if (store != null) stores.add((harnessName: descriptor.displayName, store: store));
+        if (store != null && await _holdsHistory(path: store.path)) {
+          stores.add((harnessName: descriptor.displayName, store: store));
+        }
       } on Object catch (error, stackTrace) {
         Log.w('Plugin "${descriptor.id}" could not locate its session history', error, stackTrace);
       }
     }
     return stores;
+  }
+
+  /// False for a folder without any file, which a harness can create before
+  /// its first session.
+  static Future<bool> _holdsHistory({required String path}) async {
+    final folder = io.Directory(path);
+    if (!folder.existsSync()) return true;
+    return await folder.list(recursive: true, followLinks: false).any((entry) => entry is io.File);
   }
 
   /// The email the login of [accountId], or of the computer when null, reports
