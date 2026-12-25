@@ -303,7 +303,7 @@ panel_command_row() {
 
 # A panel row with an emphasized middle segment: "${1}<bold ${2}>${3}". The
 # prefix and suffix render in the default color; the middle is brand-blue/bold so
-# a hard-requirement phrase (e.g. "new terminal") stands out. Width is computed
+# the phrase that matters stands out. Width is computed
 # from the plain concatenation so the border stays aligned. ${4} is border color.
 panel_emphasis_row() {
     local prefix="${1}"
@@ -935,6 +935,9 @@ print_completion() {
     # layout, otherwise we print the full, un-truncated command on its own line
     # below the box rather than ellipsizing it.
     local command="sesori-bridge"
+    # The PATH change only reaches new terminal windows, so print the path that
+    # works in this one.
+    [ "${on_path}" = true ] || command="~/.local/bin/sesori-bridge"
     local comment="# Start the bridge"
     local gap="   "
     local inner=$(( PANEL_WIDTH - 2 ))
@@ -946,16 +949,12 @@ print_completion() {
     panel_top "${C_BRAND}"
     panel_row "Next steps" "${C_BOLD}" "${C_BRAND}"
     panel_row "" "" "${C_BRAND}"
-    if [ "${on_path}" != true ]; then
-        # "new terminal" is a hard requirement, so emphasize it rather than mute
-        # the whole line — a faded instruction gets skipped.
-        panel_emphasis_row "In a " "new terminal" " window, run:" "${C_BRAND}"
-        if [ "${fits_in_box}" = true ]; then
-            panel_row "" "" "${C_BRAND}"
-        fi
-    fi
     if [ "${fits_in_box}" = true ]; then
         panel_command_row "${command}" "${comment}" "${C_BRAND}"
+    fi
+    if [ "${on_path}" != true ]; then
+        panel_row "" "" "${C_BRAND}"
+        panel_emphasis_row "In new terminal windows, " "sesori-bridge" " is enough." "${C_BRAND}"
     fi
     panel_bottom "${C_BRAND}"
 
