@@ -175,7 +175,7 @@ participates.
   "Couldn't send" and is reported to failure reporting; only a sent email logs `desktop_link_emailed`. Then come
   "Why is this needed?", the install/start commands behind a collapsed "Prefer the terminal?" disclosure, and
   "Need help?" at the bottom; copy/share hand off the command unchanged. After about two minutes on the screen a
-  quiet "Still waiting?" checklist appears under the Windows line (Sesori open on the computer, the same account
+  quiet "Still waiting?" checklist appears last, below the terminal commands so it never moves them (Sesori open on the computer, the same account
   there, the computer online, pull down to check again).
 - When the computer connects, the same screen says so in place: the ring arrives, the field flares once, the
   label and headline turn to "Connected" and "Your computer is connected.", and "Listening for your computer" to

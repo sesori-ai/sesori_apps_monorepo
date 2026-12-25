@@ -832,6 +832,12 @@ abstract class AppLocalizations {
   /// **'Start the bridge'**
   String get projectsOnboardingStartStepTitle;
 
+  /// Line above the command that starts the bridge: the window the installer ran in does not know the new command yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a new terminal window, then run:'**
+  String get projectsOnboardingStartStepNewWindow;
+
   /// Popover text explaining the 'Start the bridge' step, opened from the info icon next to that step.
   ///
   /// In en, this message translates to:

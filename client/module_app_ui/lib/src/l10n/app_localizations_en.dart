@@ -436,6 +436,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectsOnboardingStartStepTitle => 'Start the bridge';
 
   @override
+  String get projectsOnboardingStartStepNewWindow => 'Open a new terminal window, then run:';
+
+  @override
   String get projectsOnboardingStartStepInfo => 'Leave it running while you use Sesori from your phone.';
 
   @override

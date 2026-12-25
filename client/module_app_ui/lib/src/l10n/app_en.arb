@@ -361,6 +361,10 @@
   "@projectsOnboardingStartStepTitle": {
     "description": "Title of the second numbered onboarding step, rendered as '2. Start the bridge' above the start-command box."
   },
+  "projectsOnboardingStartStepNewWindow": "Open a new terminal window, then run:",
+  "@projectsOnboardingStartStepNewWindow": {
+    "description": "Line above the command that starts the bridge: the window the installer ran in does not know the new command yet."
+  },
   "projectsOnboardingStartStepInfo": "Leave it running while you use Sesori from your phone.",
   "@projectsOnboardingStartStepInfo": {
     "description": "Popover text explaining the 'Start the bridge' step, opened from the info icon next to that step."
