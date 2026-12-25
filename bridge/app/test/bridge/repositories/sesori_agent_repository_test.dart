@@ -211,6 +211,22 @@ void main() {
     await expectAnnounced(() async => await agents.retire(agentId: id));
   });
 
+  test("announces nothing when a reached agent was never told unreachable", () async {
+    await add(profileId: mainId, role: SesoriAgentRole.agent, sessionId: "s1");
+    var changes = 0;
+    final subscription = agents.rosterChanges.listen((_) => changes++);
+    addTearDown(subscription.cancel);
+
+    await agents.setToldUnreachable(sessionId: "s1", told: false);
+    await pumpEventQueue();
+    expect(changes, 0);
+
+    await agents.setToldUnreachable(sessionId: "s1", told: true);
+    await agents.setToldUnreachable(sessionId: "s1", told: false);
+    await pumpEventQueue();
+    expect(changes, 2);
+  });
+
   test("a member goes with its session and with its profile", () async {
     await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
     await add(profileId: workId, role: SesoriAgentRole.orchestrator, sessionId: "s3");
