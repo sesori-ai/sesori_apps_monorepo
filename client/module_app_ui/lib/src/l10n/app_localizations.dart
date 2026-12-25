@@ -9790,7 +9790,7 @@ abstract class AppLocalizations {
   /// **'Refine · {note}'**
   String sesoriTodoRefineSentNote(String note);
 
-  /// Tag on a To-do Sesori changed after filing it.
+  /// Tag on an Inbox row Sesori changed since the user last read it.
   ///
   /// In en, this message translates to:
   /// **'Updated'**

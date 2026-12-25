@@ -581,7 +581,6 @@ Widget? _snoozedTags({required InboxOpenItem item, required AppLocalizations loc
       priority: null,
       issueReport: true,
       labels: _todoTags(todo: todo, loc: loc),
-      updated: _showsUpdated(todo: todo),
       changedSinceRead: false,
     ),
     InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => null,
@@ -649,8 +648,8 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
 
 /// An open page or To-do in the list: a glyph for its kind, its title, a
 /// one-line summary and its tags. An unread item has a red dot on its glyph
-/// and a bold title; one that changed since the user read it has the dot and
-/// its Updated tag in orange instead. An urgent or high item has a bar in its priority's
+/// and a bold title; one that changed since the user read it has an
+/// orange dot and an orange Updated tag instead. An urgent or high item has a bar in its priority's
 /// colour at its leading edge; a Whenever one is dimmed. The row opens the
 /// item.
 class const _InboxRow({
@@ -661,7 +660,7 @@ class const _InboxRow({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final (:key, :icon, :title, :summary, :priority, :tags, :updated) = switch (item) {
+    final (:key, :icon, :title, :summary, :priority, :tags) = switch (item) {
       InboxOpenPage(:final page) => (
         key: Key("sesori-question-${page.page.id}"),
         icon: TablerRegular.help,
@@ -669,7 +668,6 @@ class const _InboxRow({
         summary: _pageSummary(page: page.page, loc: loc),
         priority: page.priority,
         tags: _pageTags(page: page, loc: loc),
-        updated: page.updatedAt != null,
       ),
       InboxOpenTodo(:final todo) => (
         key: Key("sesori-todo-${todo.id}"),
@@ -681,7 +679,6 @@ class const _InboxRow({
         summary: _todoSummary(todo: todo),
         priority: todo.priority,
         tags: _todoTags(todo: todo, loc: loc),
-        updated: _showsUpdated(todo: todo),
       ),
     };
     final row = PregoGroupedRow(
@@ -709,14 +706,13 @@ class const _InboxRow({
         children: [
           if (summary != null && summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
           // Its section's heading says the priority, so the row leaves it out.
-          if (tags.isNotEmpty || updated)
+          if (tags.isNotEmpty || mark == InboxItemMark.changed)
             Padding(
               padding: const EdgeInsets.only(top: PregoSpacing.xs),
               child: _Tags(
                 priority: null,
                 issueReport: item.isIssueReport,
                 labels: tags,
-                updated: updated,
                 changedSinceRead: mark == InboxItemMark.changed,
               ),
             ),
@@ -753,13 +749,12 @@ class const _InboxRow({
 }
 
 /// [priority]'s tag, when there is one, the bug report chip for an
-/// [issueReport], the other [labels], then Updated for an [updated] item, in
-/// orange while the user has not read the change.
+/// [issueReport], the other [labels], then Updated in orange for one that
+/// changed since the user read it.
 class const _Tags({
   required final SesoriInboxPriority? priority,
   required final bool issueReport,
   required final List<String> labels,
-  required final bool updated,
   required final bool changedSinceRead,
 }) extends StatelessWidget {
   @override
@@ -777,10 +772,10 @@ class const _Tags({
           accent: context.prego.colors.textDonePrimary,
         ),
       for (final label in labels) PregoTag(label: label, accent: null),
-      if (updated)
+      if (changedSinceRead)
         PregoTag(
           label: context.loc.sesoriTodoUpdatedTag,
-          accent: changedSinceRead ? _warningColors(context: context).text : null,
+          accent: _warningColors(context: context).text,
         ),
     ],
   );
@@ -914,22 +909,17 @@ String? _pageSummary({required PendingPage page, required AppLocalizations loc})
   final questions => loc.sesoriQuestionCount(questions.length),
 };
 
-/// A waiting page's tags after its priority, beside Updated: who asks.
+/// A waiting page's tags after its priority: who asks.
 List<String> _pageTags({required SesoriInboxPage page, required AppLocalizations loc}) => [
   if (page.forAgent case final agent?) loc.sesoriQuestionFrom(agent.name),
 ];
 
-/// An open To-do's tags after its priority, beside Updated: who waits on it,
+/// An open To-do's tags after its priority: who waits on it,
 /// or who filed a bug report, and whether it is back with Sesori to refine.
 List<String> _todoTags({required SesoriInboxTodo todo, required AppLocalizations loc}) => [
   ?_todoAgentTag(todo: todo, loc: loc),
   if (todo.question is SesoriInboxTodoQuestionAsked) loc.sesoriTodoRefiningTag,
 ];
-
-/// Whether [todo] is tagged Updated. While it is back with Sesori, an earlier
-/// change is beside the point.
-bool _showsUpdated({required SesoriInboxTodo todo}) =>
-    todo.updatedAt != null && todo.question is! SesoriInboxTodoQuestionAsked;
 
 /// Who filed, sent or waits on [todo]: a bug report's agent filed it (Sesori
 /// when it has none), a notification's agent sent it, and any other To-do's
@@ -1267,7 +1257,6 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   priority: issueReport == null ? todo.priority : null,
                   issueReport: issueReport != null,
                   labels: _todoTags(todo: todo, loc: loc),
-                  updated: _showsUpdated(todo: todo),
                   changedSinceRead: false,
                 ),
               ),

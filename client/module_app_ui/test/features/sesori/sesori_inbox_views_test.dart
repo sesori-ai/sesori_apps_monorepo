@@ -512,7 +512,7 @@ void main() {
     expect(weight("Unread one"), isNot(FontWeight.w700));
   });
 
-  testWidgets("a To-do changed since the user read it has an orange dot and tag until it is read again", (
+  testWidgets("a To-do changed since the user read it has an orange dot and an Updated tag until it is read again", (
     tester,
   ) async {
     final never = _dns.copyWith(id: "never", title: "Never read", updatedAt: 9);
@@ -527,25 +527,16 @@ void main() {
 
     final prego = tester.element(find.byType(SesoriInboxView)).prego.colors;
     Finder inRow(String id, Finder of) => find.descendant(of: find.byKey(Key("sesori-todo-$id")), matching: of);
-    Color? dot(String id) => tester
-        .widget<PregoGroupedRow>(
-          find.ancestor(of: inRow(id, find.byType(PregoTag)).first, matching: find.byType(PregoGroupedRow)).first,
-        )
-        .iconDot;
-    Color? tag(String id) => tester.widget<PregoTag>(inRow(id, find.widgetWithText(PregoTag, "Updated"))).accent;
-    final orange = prego.pointerWarningFill;
+    Color? dot(String id) => tester.widget<PregoGroupedRow>(find.byKey(Key("sesori-todo-$id"))).iconDot;
     expect(
       [
         for (final id in ["never", "changed", "by-hand", "read"]) dot(id),
       ],
-      [prego.fgErrorPrimary, orange, prego.fgErrorPrimary, null],
+      [prego.fgErrorPrimary, prego.pointerWarningFill, prego.fgErrorPrimary, null],
     );
-    expect(
-      [
-        for (final id in ["never", "changed", "by-hand", "read"]) tag(id),
-      ],
-      [null, prego.smallWarningText, null, null],
-    );
+    final tag = find.widgetWithText(PregoTag, "Updated");
+    expect(tag, findsOneWidget, reason: "only what changed since it was read says so");
+    expect(tester.widget<PregoTag>(inRow("changed", tag)).accent, prego.smallWarningText);
     expect(find.bySemanticsLabel(RegExp("Changed, updated")), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp("Changed, unread")), findsNothing);
     expect(find.bySemanticsLabel(RegExp("Never read, unread")), findsOneWidget);
@@ -723,7 +714,7 @@ void main() {
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsNothing, reason: "an older bridge can't tell what changed since it was read");
     expect(find.text("Answered · 4"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
     expect(find.text("Rejected"), findsNWidgets(2));
     expect(find.text("Not now"), findsOneWidget);
@@ -864,7 +855,7 @@ void main() {
     expect(find.text("Open the registrar for blog CNAME"), findsOneWidget, reason: "as plain text");
     expect(find.text("Open the console"), findsNothing, reason: "the list leaves the details out");
     expect(find.text("Refining"), findsOneWidget);
-    expect(find.text("Updated"), findsNothing, reason: "a To-do back with Sesori shows only Refining");
+    expect(find.text("Updated"), findsNothing);
     expect(find.text("for SEO"), findsNWidgets(3));
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing, reason: "the list has no actions");
     expect(find.text("Closed · 2"), findsOneWidget);
@@ -947,7 +938,7 @@ void main() {
 
     expect(find.text("Refine · Which zone?"), findsOneWidget);
     expect(find.text("The blog one.", findRichText: true), findsOneWidget);
-    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsNothing);
     await tester.tap(find.textContaining("the zone", findRichText: true));
     expect(links, [Uri.parse("https://example.com/zone")]);
   });
@@ -975,13 +966,13 @@ void main() {
     );
     expect(find.text("Merge app #790"), findsOneWidget);
     expect(find.text("Add a DNS record: blog CNAME"), findsNothing);
-    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsNothing);
 
     // A detail opened before the rename follows it.
     await pumpDetail(tester, todo: _dns);
     expect(find.text("Merge app #790", findRichText: true), findsOneWidget);
     expect(find.textContaining("Add a DNS record", findRichText: true), findsNothing);
-    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsNothing);
   });
 
   testWidgets("a closed To-do opens read-only with its outcome", (tester) async {
