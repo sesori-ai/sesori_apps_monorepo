@@ -1533,6 +1533,37 @@ void main() {
   );
 
   testWidgets(
+    "a To-do's list still selects, and offers Copy, after the To-do opened over it and closed",
+    (tester) async {
+      whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+      await pumpPage(tester, asOnDesktop: true);
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-inbox")));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const Key("sesori-todo-dns"));
+      final title = find.descendant(of: row, matching: find.text("Add a DNS record"));
+      expect(await dragAcross(tester, title), "Add a DN");
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(SesoriTodoPage))).pop();
+      await tester.pumpAndSettle();
+
+      // Covering the list and showing it again used to leave its selection
+      // throwing on every press and drag, with no Copy in the menu.
+      expect(await dragAcross(tester, title), "Add a DN");
+      // The panel's area, which holds the selection.
+      final area = tester.state<SelectionAreaState>(
+        find.ancestor(of: title, matching: find.byType(SelectionArea)).first,
+      );
+      expect(
+        area.selectableRegion.contextMenuButtonItems.map((item) => item.type),
+        contains(ContextMenuButtonType.copy),
+      );
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets(
     "a drag selects part of an agent's row and a pull request's row, and a click still opens them",
     (tester) async {
       whenListen(

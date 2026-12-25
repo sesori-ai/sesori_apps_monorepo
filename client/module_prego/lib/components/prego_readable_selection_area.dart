@@ -52,9 +52,7 @@ class const PregoReadableSelectionArea({
 }
 
 class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea> {
-  late final _selectionDelegate = _ReadableSelectionContainerDelegate(
-    preserveEmptyLines: widget.preserveEmptyLines,
-  );
+  late var _selectionDelegate = _newSelectionDelegate();
   final _selectionArea = GlobalKey<SelectionAreaState>();
   final _content = GlobalKey();
   final _focusNode = _KeepingFocusNode(debugLabel: "PregoReadableSelectionArea");
@@ -154,9 +152,26 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     final outer = reached ? _OuterSelectionAreaScope.maybeOf(context) : null;
     if (outer == _outer) return;
     _outer?._selectionDelegate.nested.remove(_selectionDelegate);
+    if (_built && (outer == null) != (_outer == null)) _replaceSelectionDelegate();
     outer?._selectionDelegate.nested.add(_selectionDelegate);
     _selectionDelegate.outer = outer?._selectionDelegate;
     _outer = outer;
+  }
+
+  _ReadableSelectionContainerDelegate _newSelectionDelegate() =>
+      _ReadableSelectionContainerDelegate(preserveEmptyLines: widget.preserveEmptyLines);
+
+  /// Whether [build] has given [_selectionDelegate] to a [SelectionContainer].
+  bool _built = false;
+
+  /// An area that turns from nested to outermost, or back, as a page does when
+  /// another one covers it, builds its [SelectionContainer] in another place.
+  /// The old container, disposed as the frame ends, takes the context from its
+  /// delegate. Were that still this area's, every later selection would throw.
+  void _replaceSelectionDelegate() {
+    final replaced = _selectionDelegate;
+    _selectionDelegate = _newSelectionDelegate();
+    SchedulerBinding.instance.addPostFrameCallback((_) => replaced.dispose());
   }
 
   @override
@@ -234,6 +249,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
 
   @override
   Widget build(BuildContext context) {
+    _built = true;
     if (_outer != null) {
       return SelectionContainer(
         // Under a [PregoSelectionOnlyInNestedAreas] there is no ambient
