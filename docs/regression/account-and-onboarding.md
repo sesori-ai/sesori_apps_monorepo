@@ -35,6 +35,10 @@ participates.
   marks no field with a required asterisk. Every shell shows the same message
   for each login failure reason, except a declined browser page, which the
   desktop words as a call to choose another way.
+- Email sign-in in the terminal bridge says "Wrong email or password. Try again." and asks again, three tries in
+  all. The last one, and any other failed email sign-in, ends the bridge with one "Sign-in failed." line and no
+  stack trace. Once connected to the relay it prints "Connected. Continue on your phone, and keep this window open
+  while you use Sesori."
 - The desktop offers GitHub, Apple and Google through the browser and email
   inline, above a legal line whose Terms of Use and Privacy Policy links open in
   the browser. From 820 points wide a brand panel sits beside the sign-in column;

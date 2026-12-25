@@ -1166,6 +1166,10 @@ class const BridgeRuntimeRunner._() {
         Console.error("Your Sesori sign-in has expired. Run `sesori-bridge` again to sign in.");
         return 1;
       }
+      if (error is EmailLoginException) {
+        Console.error("\nSign-in failed. ${error.message}");
+        return 1;
+      }
       Log.e("Bridge startup or session failed", error, stackTrace);
       return 1;
     } finally {
