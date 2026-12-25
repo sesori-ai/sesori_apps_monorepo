@@ -2108,6 +2108,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailToolRanScript => 'Ran a script';
 
   @override
+  String get sessionDetailToolRunScript => 'Run a script';
+
+  @override
   String sesoriToolMessagedAgent(String agentName) {
     return 'Messaged $agentName';
   }

@@ -3610,6 +3610,12 @@ abstract class AppLocalizations {
   /// **'Ran a script'**
   String get sessionDetailToolRanScript;
 
+  /// No description provided for @sessionDetailToolRunScript.
+  ///
+  /// In en, this message translates to:
+  /// **'Run a script'**
+  String get sessionDetailToolRunScript;
+
   /// Transcript row for a call to Sesori's message_agent tool, naming the agent it messaged.
   ///
   /// In en, this message translates to:

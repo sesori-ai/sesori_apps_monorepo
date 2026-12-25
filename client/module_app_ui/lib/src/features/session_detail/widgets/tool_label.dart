@@ -15,7 +15,11 @@ String toolLabel({required AppLocalizations loc, required MessagePartTool part})
   }
   if (part.tool.isEmpty) return loc.sessionDetailToolUnknown;
   if (part.tool == _codeModeTool) {
-    return part.state.status == ToolStatus.running ? loc.sessionDetailWorking : loc.sessionDetailToolRanScript;
+    return switch (part.state.status) {
+      ToolStatus.running => loc.sessionDetailWorking,
+      ToolStatus.completed || ToolStatus.error => loc.sessionDetailToolRanScript,
+      ToolStatus.pending || ToolStatus.cancelled || ToolStatus.unknown => loc.sessionDetailToolRunScript,
+    };
   }
   final mcp = parseMcpToolName(name: part.tool);
   return switch (mcp) {
