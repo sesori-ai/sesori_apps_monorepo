@@ -2200,6 +2200,12 @@ abstract class AppLocalizations {
   /// **'Check your connection and try again.'**
   String get harnessAuthenticationRequestFailed;
 
+  /// Shown when the computer answered but could not run the harness's sign-in, so the connection is fine.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} sign-in failed on your computer. Try again.'**
+  String harnessAuthenticationFailedOnComputer(String harness);
+
   /// No description provided for @harnessAuthenticationPastedCodeInstructions.
   ///
   /// In en, this message translates to:

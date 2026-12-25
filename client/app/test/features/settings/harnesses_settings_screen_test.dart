@@ -789,6 +789,48 @@ void main() {
         .called(1);
   });
 
+  for (final (name, error, message) in [
+    (
+      "a sign-in the computer could not run names the harness, not the connection",
+      ApiError.nonSuccessCode(errorCode: 500, rawErrorString: "plugin authentication failed"),
+      "Codex sign-in failed on your computer. Try again.",
+    ),
+    (
+      "a sign-in the computer never received keeps the connection text",
+      ApiError.dartHttpClient(Exception("Relay is not connected")),
+      "Check your connection and try again.",
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      _useTallSurface(tester);
+      when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+          .thenAnswer(
+            (_) async =>
+                PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.request(error: error)),
+          );
+      await tester.pumpWidget(_app());
+      snapshots.add(
+        PluginManagementLoadResult.supported(
+          response: _response.copyWith(plugins: [_authenticationRequired]),
+          refreshError: null,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showDetail(tester, "codex");
+      await _showDetail(tester, "codex");
+      await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+      await tester.pumpAndSettle();
+
+      // The sheet, and the banner on the page below it.
+      expect(find.text(message), findsNWidgets(2));
+      expect(find.byKey(const Key("harness_authentication_retry")), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key("harness_authentication_error")), matching: find.text(message)),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets("an old bridge's login failure closes the login sheet and shows the update steps", (tester) async {
     _useTallSurface(tester);
     when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))

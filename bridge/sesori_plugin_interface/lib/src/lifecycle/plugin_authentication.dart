@@ -13,7 +13,8 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
   ///
   /// [target] says whose login this is: the computer's own, or an added
   /// account's. The bridge sends an account target only to a plugin declaring
-  /// `PluginControlCapability.accounts`.
+  /// `PluginControlCapability.accounts`. [stateDirectory] exists by then, also
+  /// for a harness that never started on this computer.
   PluginAuthenticationOperation authenticate({
     required PluginAuthenticationTarget target,
     required PluginConfig config,

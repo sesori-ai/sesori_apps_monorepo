@@ -1244,6 +1244,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationRequestFailed => 'Check your connection and try again.';
 
   @override
+  String harnessAuthenticationFailedOnComputer(String harness) {
+    return '$harness sign-in failed on your computer. Try again.';
+  }
+
+  @override
   String harnessAuthenticationPastedCodeInstructions(String harnessName) {
     return 'Only continue if you started this login. Sesori will sign $harnessName on the connected computer into your account. Open the sign-in page, verify its address, approve access, then paste the code shown after approval.';
   }

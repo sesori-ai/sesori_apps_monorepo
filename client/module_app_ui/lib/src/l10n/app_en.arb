@@ -1025,6 +1025,8 @@
   "harnessAuthenticationBrowserBusy": "Finish the current sign-in first, then try again.",
   "harnessAuthenticationBrowserFailed": "The secure website could not be opened. Try again.",
   "harnessAuthenticationRequestFailed": "Check your connection and try again.",
+  "harnessAuthenticationFailedOnComputer": "{harness} sign-in failed on your computer. Try again.",
+  "@harnessAuthenticationFailedOnComputer": {"description": "Shown when the computer answered but could not run the harness's sign-in, so the connection is fine.", "placeholders": {"harness": {"type": "String", "example": "Claude Code"}}},
   "harnessAuthenticationPastedCodeInstructions": "Only continue if you started this login. Sesori will sign {harnessName} on the connected computer into your account. Open the sign-in page, verify its address, approve access, then paste the code shown after approval.",
   "@harnessAuthenticationPastedCodeInstructions": {
     "placeholders": {
