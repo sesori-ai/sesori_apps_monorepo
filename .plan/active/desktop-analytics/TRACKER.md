@@ -14,9 +14,9 @@ evidence only.
 | Pipeline and deletion drill | none | Partly done, 2026-11-01 | n/a | Passed: storage, rejection classes, dedupe, opt-out, export, suppression, cleanup, sweep, removal of one account. Waiting: union, 2026-11-02 |
 | 7.a Privacy notice | auth | Merged and live | sesori-ai/sesori_auth_server#99 | Live on both privacy URLs at 2026-10-31 23:15 UTC. Owner approved the wording |
 | 7.b Turn it on | monorepo | Merged | #2295 | First internal build carrying it: `v1.11.0-internal.1118`; first stable: build 1118, submitted 2026-11-01 05:42 UTC; release-note line added: |
-| 8 Correct the traction copy | website | Waits for the first stable release carrying step 7.b | | |
-| 9 Reconcile docs | monorepo | In this PR | | n/a |
-| 10 Verify and retire | monorepo | Not started | | Matrix results below |
+| 8 Correct the traction copy | website | Merged, 2026-11-03 | sesori-ai/landingpage#132 | n/a |
+| 9 Reconcile docs | monorepo | Merged | #2297 | n/a |
+| 10 Verify and retire | monorepo | Open | | Empty cells below are not verified |
 
 ## Verification results
 
