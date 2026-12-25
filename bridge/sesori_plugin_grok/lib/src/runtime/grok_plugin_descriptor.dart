@@ -3,7 +3,13 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show CommandResult, HostProcessCommandExecutor, IoHostExecutableLocator, SemanticVersion, stripAnsi;
+    show
+        CommandResult,
+        HostProcessCommandExecutor,
+        IoHostExecutableLocator,
+        SemanticVersion,
+        folderHoldsFile,
+        stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/grok_session_store_api.dart";
@@ -57,7 +63,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
     required Map<String, String> environment,
   }) async {
     final sessions = GrokSessionStoreApi.forHome(environment: environment, pluginId: id).sessionsRoot;
-    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
+    if (sessions == null || !await folderHoldsFile(path: sessions)) return null;
     return PluginSessionHistoryStore(
       path: sessions,
       layout:

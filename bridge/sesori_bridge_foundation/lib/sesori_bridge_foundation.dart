@@ -10,6 +10,7 @@ export "src/bridge_release.dart";
 export "src/bridge_version.dart";
 export "src/checksum_validator.dart";
 export "src/command_executor.dart";
+export "src/folder_contents.dart";
 export "src/host_executable_locator.dart";
 export "src/host_identity_provider.dart";
 export "src/host_process_command_executor.dart";
