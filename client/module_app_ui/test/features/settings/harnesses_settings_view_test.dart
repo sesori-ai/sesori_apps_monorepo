@@ -75,6 +75,7 @@ void main() {
     authenticationChallenges = BehaviorSubject.seeded(const {}, sync: true);
     terminal = StreamController.broadcast();
     browserStates = BehaviorSubject.seeded(const {});
+    when(() => service.signsInComputer(pluginId: any(named: "pluginId"))).thenReturn(false);
     when(() => service.snapshots).thenAnswer((_) => snapshots.stream);
     when(() => service.installStates).thenAnswer((_) => installs.stream);
     when(() => service.authenticationChallenges).thenAnswer((_) => authenticationChallenges.stream);

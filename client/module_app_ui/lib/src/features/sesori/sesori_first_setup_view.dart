@@ -130,11 +130,16 @@ class const _SetupPage({required final _SetupPageContent content, required final
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    const padding = EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l);
+    const padding = EdgeInsetsDirectional.fromSTEB(
+      PregoSpacing.xl,
+      PregoSpacing.x5l,
+      PregoSpacing.xl,
+      PregoSpacing.x3l,
+    );
     return SafeArea(
       child: Padding(
         // The home does not make room for the keyboard, which the code field needs.
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -519,10 +524,10 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
             const SizedBox(height: PregoSpacing.lg),
             _Note(
               text: switch (_suggested) {
-                SesoriSuggestedTool(runsMakersInstaller: true, :final maker) => loc.sesoriFirstSetupLeaveWithInstaller(
-                  maker,
-                ),
-                SesoriSuggestedTool(:final maker) => loc.sesoriFirstSetupLeaveWithRelease(maker),
+                final tool? =>
+                  tool.runsMakersInstaller
+                      ? loc.sesoriFirstSetupLeaveWithInstaller(tool.maker)
+                      : loc.sesoriFirstSetupLeaveWithRelease(tool.maker),
                 null => loc.sesoriFirstSetupLeave,
               },
             ),
@@ -657,7 +662,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
     );
     _SetupPageContent open({
       required PluginAuthenticationChallenge challenge,
-      String? problem,
+      required String? problem,
       bool ended = false,
       bool cancelling = false,
     }) => _openSignIn(challenge: challenge, problem: problem, ended: ended, cancelling: cancelling);
@@ -693,9 +698,12 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
         problem: loc.harnessAuthenticationCancellingUncertain,
         cancelling: true,
       ),
-      PluginAuthenticationPresentationChallenge(:final challenge) => open(challenge: challenge.challenge),
+      PluginAuthenticationPresentationChallenge(:final challenge) => open(
+        challenge: challenge.challenge,
+        problem: null,
+      ),
       PluginAuthenticationPresentationBrowserOpening(:final challenge) ||
-      PluginAuthenticationPresentationBrowserWaiting(:final challenge) => open(challenge: challenge),
+      PluginAuthenticationPresentationBrowserWaiting(:final challenge) => open(challenge: challenge, problem: null),
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final challenge, :final reason) => open(
         challenge: challenge,
         problem: switch (reason) {
@@ -974,16 +982,7 @@ class const _BusyLine({required final String text}) extends StatelessWidget {
     final prego = context.prego;
     return Row(
       children: [
-        RepaintBoundary(
-          child: SizedBox.square(
-            dimension: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: prego.colors.fgPrimary,
-              backgroundColor: prego.colors.borderSecondary,
-            ),
-          ),
-        ),
+        const SizedBox.square(dimension: 14, child: PregoActivityIndicator(color: null)),
         const SizedBox(width: PregoSpacing.md),
         Expanded(
           child: Text(text, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary)),

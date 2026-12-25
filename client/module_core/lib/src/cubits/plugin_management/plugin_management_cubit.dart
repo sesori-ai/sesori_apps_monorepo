@@ -60,9 +60,10 @@ class PluginManagementCubit({
     }
     final challenge = _service.authenticationChallenges.valueOrNull?[pluginId];
     switch (result) {
-      // A sign-in already open elsewhere in the app refuses a new one, and
-      // goes on here instead.
-      case PluginAuthenticationStartFailed(failure: PluginAuthenticationFailureRequest()) when challenge != null:
+      // A sign-in already open elsewhere in the app refuses a new one. When both
+      // are for the computer's own login, it goes on here instead.
+      case PluginAuthenticationStartFailed(failure: PluginAuthenticationFailureRequest())
+          when target is PluginAuthenticationTargetComputer && _service.signsInComputer(pluginId: pluginId):
       case PluginAuthenticationStartChallenge():
         final presentation = challenge == null ? null : _presentationForChallenge(challenge);
         if (presentation == null) {
