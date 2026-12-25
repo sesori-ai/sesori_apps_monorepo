@@ -221,7 +221,7 @@ class const SesoriFirstRunView({
                       Text(
                         loc.sesoriFirstRunPrivacy,
                         textAlign: TextAlign.center,
-                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textQuaternary),
+                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
                       ),
                       const SizedBox(height: PregoSpacing.sm),
                       Center(
@@ -821,7 +821,7 @@ class const _Radio({required final bool selected}) extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? colors.fgPrimary : colors.borderPrimary, width: 1.5),
+        border: Border.all(color: selected ? colors.fgPrimary : colors.fgQuaternary, width: 1.5),
       ),
       child: AnimatedOpacity(
         opacity: selected ? 1 : 0,
