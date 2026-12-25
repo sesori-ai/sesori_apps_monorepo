@@ -44,7 +44,9 @@ class LoginEmailRepository({
       if (error.statusCode == 429) {
         throw RateLimitException();
       }
-      if (error.statusCode == 401) {
+      // 400: the address or password doesn't have the right form, such as an
+      // empty password or "name@gmail".
+      if (error.statusCode == 400 || error.statusCode == 401) {
         throw InvalidCredentialsException(cause: error);
       }
       throw EmailLoginExceptionImpl(

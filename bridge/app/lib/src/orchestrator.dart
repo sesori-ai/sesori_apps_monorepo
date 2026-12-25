@@ -2625,7 +2625,6 @@ class OrchestratorSession._({
     Console.message("Relay:  ${config.relayURL}");
     // The desktop upgrade checks in .github/scripts wait for this exact line.
     Console.message("Waiting for relay events...");
-    Console.message("\nConnected. Continue on your phone, and keep this window open while you use Sesori.\n");
 
     await _serveRelayConnections(
       readiness: readiness,

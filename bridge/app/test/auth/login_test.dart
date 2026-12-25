@@ -500,6 +500,19 @@ void main() {
       expect(passwords, isEmpty);
     });
 
+    test('an address the server calls malformed asks again', () async {
+      final emails = ['name@gmail', 'test@example.com'];
+      final repository = LoginEmailRepository(
+        emailAuthApi: _MockLoginEmailApi(),
+        promptForCredentials: () => (email: emails.removeAt(0), password: 'password123'),
+      );
+
+      final tokens = await repository.performEmailLogin();
+
+      expect(tokens.accessToken, equals('test-access-token'));
+      expect(emails, isEmpty);
+    });
+
     test('a third wrong password ends the sign-in', () async {
       var prompts = 0;
       final repository = LoginEmailRepository(
@@ -624,6 +637,9 @@ class _MockLoginEmailApi._(final AuthResponse _response, final int? _errorStatus
 
   @override
   Future<AuthResponse> loginWithEmail({required String email, required String password}) async {
+    if (email == 'name@gmail') {
+      throw EmailAuthApiException(statusCode: 400, body: '{"error":"Invalid request"}');
+    }
     if (_errorStatus == 401 || password == 'wrong') {
       throw EmailAuthApiException(statusCode: 401, body: 'Unauthorized');
     }
