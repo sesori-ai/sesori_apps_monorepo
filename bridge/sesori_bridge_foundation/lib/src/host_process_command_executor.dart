@@ -21,6 +21,11 @@ class HostProcessCommandExecutor({
   required final bool _includeParentEnvironment,
   required final int? _maxCapturedOutputCharactersPerStream,
   final Duration _defaultTimeout = const Duration(seconds: 30),
+
+  /// `opencode service start` detaches a shared service that must outlive its
+  /// command and the bridge; binding would hand it the bridge's lifetime. A
+  /// command that starts helpers of its own binds, so a kill reaches them too.
+  final ProcessLifetime _lifetime = const ProcessLifetime.mayOutliveBridge(),
 }) implements CommandExecutor {
   static const _terminationTimeout = Duration(seconds: 5);
 
@@ -83,10 +88,7 @@ class HostProcessCommandExecutor({
       environment: environment,
       workingDirectory: workingDirectory,
       runInShell: _runInShell,
-      // `opencode service start` detaches a shared service that must outlive
-      // this command and the bridge; binding would hand it the bridge's
-      // lifetime. Every command here also ends by itself or by its timeout.
-      lifetime: const ProcessLifetime.mayOutliveBridge(),
+      lifetime: _lifetime,
     );
     final SpawnedProcess process;
     try {

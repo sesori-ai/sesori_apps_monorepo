@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io" as io;
 import "dart:math";
 
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
@@ -43,6 +44,9 @@ import "../services/claude_weekly_allowance_service.dart";
 import "claude_bridge_plugin.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
+
+/// The installer downloads about 200 MB.
+const Duration _installTimeout = Duration(minutes: 20);
 
 typedef ClaudeBridgePluginFactory = ClaudeBridgePlugin Function({
   required ClaudePlugin plugin,
@@ -172,6 +176,8 @@ final class const ClaudePluginDescriptor({
   @override
   Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => {
     ...super.managementCapabilities(config: config),
+    // An explicit binary is the user's own choice, so nothing replaces it.
+    if (_binaryOverride(config) == null) PluginControlCapability.install,
     // Login is a CLI action, so an explicit binary supports it too.
     PluginControlCapability.authentication,
     PluginControlCapability.signInAgain,
@@ -233,6 +239,57 @@ final class const ClaudePluginDescriptor({
     );
   }
 
+  /// Runs Anthropic's official installer, unmodified, as its docs say to.
+  @override
+  Stream<RuntimeProvisionProgress> installRuntime({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required StartAbortSignal startAborted,
+    required RuntimeInUseSignal runtimeInUse,
+  }) async* {
+    const failed = ProvisionFailed(message: "Anthropic's installer did not finish.");
+    yield const ProvisionDownloading(receivedBytes: 0, totalBytes: null);
+    final executor = HostProcessCommandExecutor(
+      includeParentEnvironment: true,
+      processes: processes,
+      runInShell: false,
+      maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      // The shell runs curl and the installer as children; a stop must end
+      // them too, or a second install would write the same download.
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
+    );
+    final CommandResult result;
+    try {
+      result = await executor.runAbortable(
+        executable: io.Platform.isWindows ? "powershell" : "bash",
+        arguments: io.Platform.isWindows
+            ? const ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]
+            // Without pipefail, a failed download counts as success.
+            : const ["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"],
+        workingDirectory: null,
+        environment: environment,
+        timeout: _installTimeout,
+        abortSignal: startAborted,
+      );
+    } on PluginStartAbortedException {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      Log.w("[claude] Anthropic's installer could not run", error, stackTrace);
+      yield failed;
+      return;
+    }
+    if (result.exitCode != 0) {
+      Log.w("[claude] Anthropic's installer exited ${result.exitCode}: ${result.stderr.trim()}");
+      yield failed;
+      return;
+    }
+    yield ProvisionReady(
+      binaryPath: _binary(config: config, environment: environment),
+    );
+  }
+
   @override
   Future<PluginSetupStatus> inspectSetup({
     required PluginConfig config,
@@ -240,7 +297,7 @@ final class const ClaudePluginDescriptor({
     required Map<String, String> environment,
     required String stateDirectory,
   }) async {
-    final executable = _binary(config);
+    final executable = _binary(config: config, environment: environment);
     final executor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
       processes: processes,
@@ -263,9 +320,7 @@ final class const ClaudePluginDescriptor({
             environment: environment,
             workingDirectory: null,
           )) {
-        return const PluginSetupRuntimeMissing(
-          actionHint: "Install Claude Code or fix the configured binary path, then retry setup detection.",
-        );
+        return _runtimeMissing(config);
       }
       Log.w("[claude] version probe could not launch '$executable --version'", error, stackTrace);
       return const PluginSetupUnknown(
@@ -283,9 +338,7 @@ final class const ClaudePluginDescriptor({
         environment: environment,
         workingDirectory: null,
       )) {
-        return const PluginSetupRuntimeMissing(
-          actionHint: "Install Claude Code or fix the configured binary path, then retry setup detection.",
-        );
+        return _runtimeMissing(config);
       }
       Log.w("[claude] version probe '$executable --version' exited ${versionResult.exitCode}");
       return const PluginSetupUnknown(
@@ -300,7 +353,7 @@ final class const ClaudePluginDescriptor({
     }
     final minimum = SemanticVersion.parse(value: minVersion);
     if (version.compareTo(minimum) < 0) {
-      if (executable == defaultBinary) {
+      if (_binaryOverride(config) == null) {
         return PluginSetupRuntimeOutdated(
           actionHint: "Update the global Claude Code installation to $minVersion or newer.",
           runtimeVersion: version.toString(),
@@ -362,7 +415,7 @@ final class const ClaudePluginDescriptor({
     required HostJsonStore store,
     required StartAbortSignal aborted,
   }) {
-    final binaryPath = _binary(config);
+    final binaryPath = _binary(config: config, environment: environment);
     final accountTokens = switch (target) {
       PluginAuthenticationComputerTarget() => null,
       PluginAuthenticationAccountTarget(:final accountId) => ClaudeAccountTokenRepository(
@@ -400,7 +453,7 @@ final class const ClaudePluginDescriptor({
   Future<ClaudeBridgePlugin> start(PluginHost host) async {
     if (host.startAborted.isAborted) throw const PluginStartAbortedException();
 
-    final binaryPath = _binary(host.config);
+    final binaryPath = _binary(config: host.config, environment: host.environment);
     final processFactory = HostClaudeProcessFactory(
       processes: host.processes,
       environment: host.environment,
@@ -515,9 +568,33 @@ final class const ClaudePluginDescriptor({
     return bridgePlugin;
   }
 
-  String _binary(PluginConfig config) {
+  PluginSetupRuntimeMissing _runtimeMissing(PluginConfig config) => PluginSetupRuntimeMissing(
+    actionHint: _binaryOverride(config) == null
+        ? "Claude Code isn't installed on this computer."
+        : "Claude Code isn't at its configured path. Fix the path, then restart the bridge.",
+  );
+
+  String? _binaryOverride(PluginConfig config) {
     final configured = config.value(binOption)?.trim();
-    return configured == null || configured.isEmpty ? defaultBinary : configured;
+    return configured == null || configured.isEmpty || configured == defaultBinary ? null : configured;
+  }
+
+  /// The configured binary, else `claude` from PATH, else the copy where
+  /// Anthropic's installer puts it, because it leaves PATH to the user.
+  String _binary({required PluginConfig config, required Map<String, String> environment}) {
+    final override = _binaryOverride(config);
+    if (override != null) return override;
+    final home = resolveUserHomeDirectory(environment: environment);
+    if (home == null ||
+        !_executableLocator.isPathCommandAbsent(
+          executable: defaultBinary,
+          environment: environment,
+          workingDirectory: null,
+        )) {
+      return defaultBinary;
+    }
+    final installed = p.join(home, ".local", "bin", io.Platform.isWindows ? "claude.exe" : defaultBinary);
+    return io.File(installed).existsSync() ? installed : defaultBinary;
   }
 
   static SemanticVersion? _parseVersion(String output) {

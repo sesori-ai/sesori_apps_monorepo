@@ -56,6 +56,13 @@ from the app or management API, or at bridge start when Sesori manages an older 
   opens harness detail without issuing Install; detail presents setup guidance before its explicit installation button.
   See [operator setup](../ANTIGRAVITY.md).
   Artifacts are checksum-verified, and no partial binary or package is adopted.
+- Claude Code has no Sesori-managed copy. Install runs Anthropic's official installer unmodified on the computer
+  (`https://claude.ai/install.sh` through bash, `install.ps1` through PowerShell), which verifies its own download,
+  picks the current version and places `claude` in `~/.local/bin`. The bridge gives it 20 minutes, reports no size, and
+  stops it with the bridge. A failed download or a nonzero exit fails the install and leaves Install available. The
+  installer doesn't put that folder on PATH, so when `claude` is absent from PATH the bridge uses the copy there, for
+  setup, sign-in and sessions, without a restart; a `claude` on PATH wins. Sesori never updates or removes it. A
+  configured `--claude-bin` removes Install.
 - Every downloaded candidate is validated before placement or sentinel creation. The shared installer first completes
   checksum verification, archive traversal/symlink checks, extraction and executable hardening, then invokes the
   harness's required backend-neutral validator. Existing harnesses retain their exact bundled `--version` check through

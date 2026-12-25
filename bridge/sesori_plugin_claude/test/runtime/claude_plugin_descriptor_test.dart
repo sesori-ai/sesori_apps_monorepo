@@ -71,6 +71,92 @@ void main() {
     });
   });
 
+  group("ClaudePluginDescriptor.installRuntime", () {
+    late Directory home;
+    late Directory pathDirectory;
+    late Map<String, String> environment;
+
+    setUp(() async {
+      home = await Directory.systemTemp.createTemp("claude-home");
+      pathDirectory = await Directory.systemTemp.createTemp("claude-install-path");
+      environment = {"HOME": home.path, "USERPROFILE": home.path, "PATH": pathDirectory.path};
+    });
+    tearDown(() async {
+      await home.delete(recursive: true);
+      await pathDirectory.delete(recursive: true);
+    });
+
+    String installClaude() {
+      final binary = File(
+        [home.path, ".local", "bin", if (Platform.isWindows) "claude.exe" else "claude"].join(Platform.pathSeparator),
+      )..createSync(recursive: true);
+      return binary.path;
+    }
+
+    Stream<RuntimeProvisionProgress> install({
+      required _ProcessService processes,
+      StartAbortSignal? startAborted,
+    }) => const ClaudePluginDescriptor().installRuntime(
+      config: config,
+      processes: processes,
+      environment: environment,
+      stateDirectory: "/state",
+      startAborted: startAborted ?? StartAbortSignal.never,
+      runtimeInUse: RuntimeInUseSignal.never,
+    );
+
+    test("runs Anthropic's installer and finds what it installed outside PATH", () async {
+      final binary = installClaude();
+      final processes = _ProcessService([_ProbeProcess(stdoutText: "done\n", exitCode: Future.value(0))]);
+
+      final events = await install(processes: processes).toList();
+
+      expect(events.first, isA<ProvisionDownloading>());
+      expect(events.last, isA<ProvisionReady>().having((event) => event.binaryPath, "binaryPath", binary));
+      expect(processes.arguments.single.last, contains("https://claude.ai/install."));
+    });
+
+    test("fails when the installer fails or can't run", () async {
+      for (final outcome in [
+        _ProbeProcess(stdoutText: "offline\n", exitCode: Future.value(6)),
+        const ProcessException("bash", [], "missing", 2),
+      ]) {
+        final events = await install(processes: _ProcessService([outcome])).toList();
+        expect(events.last, isA<ProvisionFailed>());
+      }
+    });
+
+    test("stops with the bridge", () async {
+      await expectLater(
+        install(processes: _ProcessService([]), startAborted: _AlwaysAbortedSignal()),
+        emitsInOrder([isA<ProvisionDownloading>(), emitsError(isA<PluginStartAbortedException>())]),
+      );
+    });
+
+    test("setup finds the installed copy, and a claude on PATH wins over it", () async {
+      final binary = installClaude();
+      Future<String> checked() async {
+        final processes = _ProcessService([
+          _ProbeProcess(stdoutText: "2.1.237 (Claude Code)\n", exitCode: Future.value(0)),
+          _ProbeProcess(stdoutText: '{"loggedIn":false}', exitCode: Future.value(1)),
+        ]);
+        final status = await const ClaudePluginDescriptor().inspectSetup(
+          config: config,
+          processes: processes,
+          environment: environment,
+          stateDirectory: "/state",
+        );
+        expect(status, isNot(isA<PluginSetupRuntimeMissing>()));
+        return processes.executables.first;
+      }
+
+      expect(await checked(), binary);
+      File("${pathDirectory.path}${Platform.pathSeparator}claude").writeAsStringSync("shim");
+      File("${pathDirectory.path}${Platform.pathSeparator}claude.EXE").writeAsStringSync("shim");
+      expect(await checked(), "claude");
+    });
+  });
+
   group("ClaudePluginDescriptor.inspectSetup", () {
     test("declares the Claude plugin contract and bare bin option", () {
       const descriptor = ClaudePluginDescriptor();
@@ -89,6 +175,12 @@ void main() {
       expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.authentication));
       const explicit = PluginConfig(values: {ClaudePluginDescriptor.binOption: "/custom/claude"});
       expect(descriptor.managementCapabilities(config: explicit), contains(PluginControlCapability.authentication));
+      expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.install));
+      expect(
+        descriptor.managementCapabilities(config: explicit),
+        isNot(contains(PluginControlCapability.install)),
+        reason: "an explicit binary is the user's own",
+      );
       // Each session's CLI reads the computer's login when it spawns, so no restart is needed.
       expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.signInAgain));
       expect(descriptor.restartsAfterSignInAgain, isFalse);

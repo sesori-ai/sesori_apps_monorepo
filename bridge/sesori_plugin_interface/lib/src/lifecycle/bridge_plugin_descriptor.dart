@@ -236,6 +236,8 @@ abstract class const BridgePluginDescriptor() {
   /// allowed to download, verify, extract, and place the managed binary, and
   /// to sweep superseded managed versions after success. It must never touch
   /// files outside the plugin's managed runtime area or start the backend.
+  /// Claude Code is the exception: it may only be installed by its vendor's own
+  /// installer, which picks the place and the version.
   ///
   /// The plugin may already be running from an older supported managed version
   /// while this install downloads its replacement; [runtimeInUse] reports that
