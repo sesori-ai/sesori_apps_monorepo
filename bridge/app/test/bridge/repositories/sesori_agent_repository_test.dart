@@ -185,6 +185,32 @@ void main() {
     );
   });
 
+  test("announces an added, renamed, paused and retired agent", () async {
+    var changes = 0;
+    final subscription = agents.rosterChanges.listen((_) => changes++);
+    addTearDown(subscription.cancel);
+
+    Future<void> expectAnnounced(Future<Object?> Function() change) async {
+      changes = 0;
+      await change();
+      await pumpEventQueue();
+      expect(changes, 1);
+    }
+
+    await expectAnnounced(() => add(profileId: mainId, role: SesoriAgentRole.agent, sessionId: "s1"));
+    final id = (await agents.membersOfProfile(profileId: mainId)).single.id;
+    await expectAnnounced(
+      () => agents.updateNameAndLabel(agentId: id, name: "Search", label: null, beforeWrite: () async {}),
+    );
+    await expectAnnounced(
+      () => agents.setPause(
+        agentId: id,
+        pause: SesoriAgentPause(pausedAt: now, reason: "later", pausedBy: SesoriAgentPauser.user),
+      ),
+    );
+    await expectAnnounced(() async => await agents.retire(agentId: id));
+  });
+
   test("a member goes with its session and with its profile", () async {
     await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
     await add(profileId: workId, role: SesoriAgentRole.orchestrator, sessionId: "s3");

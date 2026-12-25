@@ -40,6 +40,10 @@ class SesoriAgentRepository._({
   /// Each agent [moveSession] moved to a new session, once it moved.
   Stream<({String from, String to})> get sessionMoves => _sessionMoves.stream;
 
+  /// Fires once a stored change to any profile's roster committed, such as an
+  /// agent created, renamed, paused, moved or retired.
+  Stream<void> get rosterChanges => _dao.changes;
+
   /// Completes once the roles reflect the latest deletion seen.
   Future<void> _pruning = Future<void>.value();
 

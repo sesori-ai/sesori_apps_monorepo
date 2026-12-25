@@ -176,6 +176,10 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   Stream<void> get deletions =>
       db.tableUpdates(TableUpdateQuery.onTable(sesoriAgentsTable, limitUpdateKind: UpdateKind.delete));
 
+  /// Fires after any roster row was added, changed or deleted, once its
+  /// transaction committed.
+  Stream<void> get changes => db.tableUpdates(TableUpdateQuery.onTable(sesoriAgentsTable));
+
   /// Every orchestrator, at most one per profile.
   Future<List<SesoriAgentDto>> listOrchestrators() {
     return (select(sesoriAgentsTable)..where((row) => row.kind.equalsValue(SesoriAgentKind.orchestrator))).get();
