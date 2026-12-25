@@ -10,7 +10,8 @@ install/session attribution, standard authentication conversion events, and two 
 (`bridge_paired`, `sesori_first_reply`) with release-injected credentials. Desktop release builds report account-linked
 product events directly to an authenticated auth-server route. Packaged macOS releases additionally use Firebase for
 native usage/session metrics and the five approved account-less authentication events; Windows/Linux have no native
-Firebase Analytics support. Desktop does not use Singular; the bridge is excluded, and the warehouse is external.
+Firebase Analytics support. Desktop does not use Singular. The bridge reports one event, `harness_turn_usage`, straight
+to the auth server. The warehouse is external.
 
 ## Required Behavior
 
@@ -19,7 +20,7 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   command names, paths, repository, project, session, branch or worktree names, raw error text, OAuth identity, email,
   or raw or hashed project, session, bridge, or device identifiers. The account-less authentication catalog's pinned
   provider/method enum is the explicit provider-name exception, and the pinned `harness` on the two message outcomes and
-  on `side_question_asked` and `session_message_edited` is the explicit
+  on `side_question_asked`, `session_message_edited` and `harness_turn_usage` is the explicit
   harness-name exception.
 - Account-linked events require an enabled runtime capability (release build, supported platform, sink present),
   authentication, and a server preference resolved to enabled for that generation; anything else suppresses them.
@@ -29,6 +30,17 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   preference when it arrives. A transient failure retries at most twice, after 5 and 30 seconds, and stops on a sign-out or
   account change. There is no durable queue: an event still unsent after that, or when the app quits, is lost, which is
   accepted.
+- The bridge sends `harness_turn_usage` once per finished turn (completed, failed or interrupted) of a harness that
+  reports usage, to the same `POST /product-analytics/events` route. It carries the pinned `harness`, the bridge's OS
+  and version, and four token counts as decimal strings: `input_tokens`, `cache_read_tokens`, `cache_write_tokens` and
+  `output_tokens`. The parts never overlap, so their sum is the turn's total. A cache count is absent when the harness
+  doesn't report it, which differs from 0. No model, agent, session, project or computer is named.
+  Which harnesses count, and what each one can miss, is in
+  [Token usage per turn](../HARNESS_CAPABILITIES.md#token-usage-per-turn).
+- Only a stable release build sends that event, only from an install Sesori ships (the managed one, or the one inside
+  the desktop app), only with a plain `x.y.z` version, and only when the account's preference, read from the auth server
+  for each turn, is exactly enabled. Anything else, including being offline, signed out or a failed request, drops the count
+  for good: nothing is queued or retried. The failure is one local log line and never affects the turn.
 - Desktop Firebase initializes only on macOS, after primary-process admission, in a release build with a compiled bundle
   identity. It uses the `com.sesori.desktop` app registered in the same Firebase project as mobile, not the mobile app's
   stream. The macOS-only native channel loads explicit options from `DesktopFirebase-Info.plist` only when initialization
@@ -211,6 +223,7 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
 | L2 Desktop Firebase | Automated, no plugin: macOS-only initialization, release/source capability gating, native collection and screens default off, advertising consent denied before collection, exact approved authentication channel payloads without identity, native errors preserved, startup/event failure isolation, product events staying on their server path, DI resolution without initializing Firebase, and no transitive Firebase native plugin on Windows. |
 | L2 Routine | Automated, mobile client, no plugin: wire names and pinned parameters, exhaustive route-to-screen, provider and plugin-to-harness mappings, a check that no variant can carry a free-form string, preference storage state transitions, imported pending-disable ordering through real SQL/DI with fake native ports, native default-off configuration, typed Remote Config and installed-build source/API/repository mapping, monotonic ETag-safe cutoff publication wired only after Android production submission, typed account-status parsing, Firebase recommended authentication-event mapping, and Singular eligibility/deferred-start configuration, partner-sharing posture, standard/custom event mapping, app-container claim persistence, and restart deduplication with fake adapters. Desktop, with fakes: event-to-wire mapping, bundle OS to platform, source builds sending nothing, and the debug side of the capability. |
 | L3 Release | Automated with fake sinks: suppression while unknown, disabled, unauthenticated, or non-release; first-frame and notification startup proceeding while the crawl gate is unresolved; the crawl gate suspending only an unauthenticated eligible release build newer than the production-submission cutoff; authenticated, at-cutoff, older, unavailable-cutoff, and unavailable-build paths allowing analytics; interactive authentication lifting a pending or resolved gate for both SDKs; activation only after readiness and enabled preference; bounded deferral emitted once with preserved occurrence time; generation change dropping stale work; outcome seams firing on success only; mutually exclusive Firebase signup/existing-account login classification; Singular registration-before-login only for server-confirmed account creation; bridge pairing only from a connected E2E outcome; and first-session attribution from the canonical successful message outcomes even while product analytics is preference-disabled. Desktop, against a fake route: a transient failure retries at most twice and stops on a sign-out or account change, a permanent failure is dropped, and neither blocks the caller. |
+| L3 Token usage | Claude Code, Codex and OpenCode v2, each on one isolated bridge with a local stand-in for the auth server: one finished turn that uses a tool sends exactly one `harness_turn_usage`, and its counts equal the harness's own report. An unmodified source or internal build sends nothing. |
 | L4 Extended | Client end to end on the release-target client platform against the real auth-server preference endpoint: disable and re-enable, pending state after a sync failure, persistence across restart, logout with a pending disable, account switch isolation, and no product event while disabled. Desktop release build: the same switch stops events on that installation, and the server drops an event sent while the preference is off. |
 | L5 Desktop Firebase | Packaged macOS release against the real Firebase project: `com.sesori.desktop` usage/session and version visible upstream, approved authentication outcomes observed, no automatic screens, and no second copy of account product events. Debug/profile, source builds, and secondary process launches produce no Firebase events. Windows/Linux keep server product reporting without invoking Firebase Analytics. Desktop crash-free metrics are not claimed. |
 | L5 Full | Release build against the real analytics properties and Firebase Remote Config: expected pinned events and parameters observed upstream, `sign_up` configured as a GA4 key event while `login` remains a normal event, automatic screen reporting confirmed off at runtime, an ahead-of-production Play pre-launch report producing no Firebase or Singular rows while the cutoff fetch succeeds, the production submission workflow publishing its exact build cutoff, Singular install/session attribution plus standard login/registration and one-shot `bridge_paired`/`sesori_first_reply` events observed without an advertising ID, custom user identity, or event attributes, repeat pairing/sessions producing no additional custom events, and warehouse checks that exported rows carry no prohibited field and internal accounts are excluded. Desktop release build: an event reaches Mongo with its platform, then `desktop_product_events` the next day, then `events_flattened` and `daily_messages`, and leaves all of them through the deletion path. |
@@ -224,6 +237,8 @@ account against a real property.
 
 ## Failure Signals
 
+- `harness_turn_usage` fires twice for one turn, counts tokens from before the bridge saw the turn start, counts cached
+  input twice, or leaves a source, internal or unofficial install, or an account whose preference isn't enabled.
 - `desktop_restart_requested` is reported before the bridge accepts the restart, for a cancel, or from the desktop app.
 - Any event carries a prohibited field, a free-form string, or an entity identifier including a hashed one; or a login
   event carries a user key.
