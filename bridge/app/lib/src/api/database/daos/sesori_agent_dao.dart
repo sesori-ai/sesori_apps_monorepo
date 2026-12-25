@@ -159,11 +159,12 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   }
 
   /// Records when Sesori was told that the agent in [sessionId] can't be
-  /// reached; null once it was reached again.
+  /// reached; null once it was reached again. Clearing an unset time writes
+  /// nothing, so it does not announce a changed roster.
   Future<void> updateUnreachableToldAt({required String sessionId, required int? toldAt}) async {
-    await (update(sesoriAgentsTable)..where((row) => row.sessionId.equals(sessionId))).write(
-      SesoriAgentsTableCompanion(unreachableToldAt: Value(toldAt)),
-    );
+    final row = update(sesoriAgentsTable)..where((row) => row.sessionId.equals(sessionId));
+    if (toldAt == null) row.where((row) => row.unreachableToldAt.isNotNull());
+    await row.write(SesoriAgentsTableCompanion(unreachableToldAt: Value(toldAt)));
   }
 
   /// Every agent whose opening notice has not been sent yet.
@@ -175,6 +176,10 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   /// session or profile.
   Stream<void> get deletions =>
       db.tableUpdates(TableUpdateQuery.onTable(sesoriAgentsTable, limitUpdateKind: UpdateKind.delete));
+
+  /// Fires after any roster row was added, changed or deleted, once its
+  /// transaction committed.
+  Stream<void> get changes => db.tableUpdates(TableUpdateQuery.onTable(sesoriAgentsTable));
 
   /// Every orchestrator, at most one per profile.
   Future<List<SesoriAgentDto>> listOrchestrators() {

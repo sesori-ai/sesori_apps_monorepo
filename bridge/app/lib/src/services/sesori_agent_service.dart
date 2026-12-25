@@ -266,6 +266,10 @@ class SesoriAgentService({
   /// so every surface reloads `GET /sesori` and follows its new chat.
   Stream<void> get orchestratorMoves => _orchestratorMoves.stream;
 
+  /// Fires once any profile's roster changed, so every surface lists its
+  /// agents anew.
+  Stream<void> get rosterChanges => _agents.rosterChanges;
+
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can, and the
   /// accounts added for it.

@@ -134,8 +134,9 @@ own, because there a session given one breaks the profile's own servers
 - `update_agent` checks a new `name` and `label` as `create_agent` does (blank or over-40-character name, a name another
   member of the profile uses, case-insensitive, a label over 40 characters); the agent may take its own name in another
   case. Neither given (or both blank) is an argument error, and a blank `label` leaves the label as it is. An unknown
-  or another profile's agent id is refused. There is no wire event: the app's agent list and agent page reload
-  `GET /agents` when the orchestrator's turn ends, as they do after `create_agent` or `pause_agent`.
+  or another profile's agent id is refused. The app's agent list reloads `GET /agents` at once, on
+  `sesori.profiles.changed`, as it does after `create_agent` or `pause_agent`; an open agent page reloads when the
+  orchestrator's turn ends.
 - Instructions live at `<home>/.sesori/profiles/<profile>/learning/instructions/<agent id or orchestrator>.md`,
   owner-only. `get_brief` returns them; the `agents` group's `initialize` instructions and `get_brief`'s description
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.

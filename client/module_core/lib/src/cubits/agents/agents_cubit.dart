@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
@@ -18,9 +19,9 @@ import "agents_state.dart";
 
 /// The open profile's Sesori and its agents, each with what it is doing and
 /// when its next scheduled duty fires. It loads them again on every connect,
-/// when another profile opens and when a turn of Sesori or an agent ends,
-/// since a turn is what adds, pauses or resumes agents; what each one is
-/// doing follows its session live.
+/// when another profile opens, when the bridge says its agents changed and,
+/// for bridges that don't, when a turn of Sesori or an agent ends; what each
+/// one is doing follows its session live.
 class AgentsCubit({
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
@@ -30,6 +31,7 @@ class AgentsCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _eventsSubscription;
 
   /// The profile shown, or null while the computer has no open profile.
   SesoriProfileSummary? _profile;
@@ -53,6 +55,9 @@ class AgentsCubit({
     _statusSubscription = _connectionService.status
         .skip(1)
         .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(_load()));
+    _eventsSubscription = _connectionService.events
+        .where((event) => event.data is SesoriProfilesChanged)
         .listen((_) => unawaited(_load()));
   }
 
@@ -156,6 +161,7 @@ class AgentsCubit({
     await _computerSubscription.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
+    await _eventsSubscription.cancel();
     await super.close();
   }
 }

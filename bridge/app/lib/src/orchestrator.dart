@@ -2195,9 +2195,11 @@ class OrchestratorSession._({
           ),
         )
         .addTo(_subscriptions);
-    Rx.merge([_sesoriSetupService.profileChanges, _sesoriAgentService.orchestratorMoves])
-        .listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged()))
-        .addTo(_subscriptions);
+    Rx.merge([
+      _sesoriSetupService.profileChanges,
+      _sesoriAgentService.orchestratorMoves,
+      _sesoriAgentService.rosterChanges,
+    ]).listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged())).addTo(_subscriptions);
     _hostUpdateService.changes
         .listen((status) => _enqueueWireEvent(SesoriSseEvent.hostUpdateChanged(status: status)))
         .addTo(_subscriptions);

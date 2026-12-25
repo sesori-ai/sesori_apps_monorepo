@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -21,6 +23,7 @@ void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
+  late StreamController<SseEvent> events;
 
   AgentsCubit createCubit() {
     final cubit = AgentsCubit(
@@ -49,6 +52,8 @@ void main() {
     connectionService = MockConnectionService();
     computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
     status = BehaviorSubject.seeded(connectedStatus());
+    events = StreamController.broadcast();
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
@@ -82,6 +87,7 @@ void main() {
   tearDown(() async {
     await computer.close();
     await status.close();
+    await events.close();
     await sseEventTracker.onDispose();
   });
 
@@ -167,6 +173,21 @@ void main() {
     await pumpEventQueue();
 
     expect([for (final row in (cubit.state as AgentsLoaded).agents) row.agent], [renamed, _billing]);
+  });
+
+  test("lists an agent created while the Sesori turn that created it still runs", () async {
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([_seo, _billing]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+    await pumpEventQueue();
+
+    expect([for (final row in (cubit.state as AgentsLoaded).agents) row.agent], [_seo, _billing]);
   });
 
   test("lists the agents without next fires when the calendar fails", () async {

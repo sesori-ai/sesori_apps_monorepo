@@ -32,8 +32,10 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   deleted, by any path: a tool edit mid-turn, a duty, a merge carry-over or a wait that ends. Sesori's work list loads
   again on its own id, and an agent page reloads only its work on the agent's id; other ids are ignored. Older bridges
   never send it, so the lists then follow only turn ends, reconnects and pull to refresh.
-- Agents loads again when a turn of Sesori or of one of its agents ends, since turns add, pause, resume, retire, merge
-  and move agents.
+- The bridge sends `sesori.profiles.changed` whenever a profile's roster is stored differently: an agent created,
+  renamed, paused, resumed, moved or retired, by any path. Agents loads again on it, so an agent created in the middle
+  of a long turn shows at once, on every connected device. It also loads again when a turn of Sesori or of one of its
+  agents ends, which is all it follows on an older bridge.
 - An agent page loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
   agent too). A pull request watch change reloads only its pull requests; a failure there keeps the shown ones.
 - The Calendar does not reload on turn ends; a new or changed duty shows after a reconnect, a profile change or a pull
