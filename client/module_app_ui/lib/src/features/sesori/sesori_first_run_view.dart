@@ -1195,3 +1195,275 @@ String sesoriHarnessUnavailableText({required AppLocalizations loc, required Ses
       SesoriHarnessUnavailableReason.unknown ||
       null => loc.sesoriFirstRunNotSetUp,
     };
+
+// ---------------------------------------------------------------- MOCK, not for merge
+
+enum FirstSetupStep() { nothing, choose, installing, signInNeeded, signingInClaude, signingInCodex, cancelled, ready, failed }
+
+class const FirstSetupMock({super.key, required final FirstSetupStep step, required final List<SesoriEligibleHarness> harnesses})
+    extends StatelessWidget {
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    const mac = "Studio Mac";
+    final (found, offer) = switch (step) {
+      FirstSetupStep.nothing => ("$mac is connected. To work there, I need an AI tool on it.", "Pick one to set up. You can add others later."),
+      FirstSetupStep.choose => ("Claude Code or Codex?", "Pick the one you already have a plan for."),
+      FirstSetupStep.installing => ("I'm installing Claude Code on $mac.", "You'll sign in next."),
+      FirstSetupStep.signInNeeded || FirstSetupStep.cancelled => ("Claude Code is installed on $mac.", "One step left: sign in."),
+      FirstSetupStep.signingInClaude => ("Sign in on Anthropic's page.", "I'll carry on by myself once you're done."),
+      FirstSetupStep.signingInCodex => ("Enter this code on OpenAI's page.", "I'll carry on by myself once you're done."),
+      FirstSetupStep.ready => ("Claude Code is ready on $mac.", "Getting started…"),
+      FirstSetupStep.failed => ("Claude Code didn't install on $mac.", "Try again, or install it yourself."),
+    };
+    Widget note(String text) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+    );
+    Widget main(String label) => PregoButtonsSolid(
+      label: label,
+      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+      size: PregoButtonsSolidSize.xl,
+      fullWidth: true,
+      onPressed: () {},
+    );
+    Widget quiet(String label, {IconData? icon}) => Center(
+      child: PregoButtonsSolid(
+        label: label,
+        hierarchy: PregoButtonsSolidHierarchy.link,
+        size: PregoButtonsSolidSize.sm,
+        leadingIcon: icon,
+        onPressed: () {},
+      ),
+    );
+    Widget toolRow({required String id, required String name, required Widget status}) => Row(
+      children: [
+        PregoBrandLogo(pluginId: id, size: 30, color: prego.colors.fgPrimary),
+        const SizedBox(width: PregoSpacing.lg),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary)),
+              const SizedBox(height: PregoSpacing.xxs),
+              status,
+            ],
+          ),
+        ),
+      ],
+    );
+    Widget busy(String text) => Row(
+      children: [
+        SizedBox.square(
+          dimension: 14,
+          child: CircularProgressIndicator(value: 0.7, strokeWidth: 2, color: prego.colors.fgPrimary, backgroundColor: prego.colors.borderSecondary),
+        ),
+        const SizedBox(width: PregoSpacing.md),
+        Expanded(child: Text(text, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary))),
+      ],
+    );
+    Widget pick({required String id, required String name, required String body, required bool selected}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: PregoSpacing.lg),
+      child: Row(
+        children: [
+          _Radio(selected: selected),
+          const SizedBox(width: PregoSpacing.lg),
+          PregoBrandLogo(pluginId: id, size: 24, color: prego.colors.fgPrimary),
+          const SizedBox(width: PregoSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
+                Text(body, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget box(String text, {required TextStyle style}) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: prego.colors.bgSecondary,
+        borderRadius: BorderRadius.circular(PregoRadius.lg),
+        border: Border.all(color: prego.colors.borderSecondary),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(PregoSpacing.lg),
+        child: Row(
+          children: [
+            Expanded(child: Text(text, style: style)),
+            const SizedBox(width: PregoSpacing.md),
+            Icon(TablerRegular.copy, size: 20, color: prego.colors.fgPrimary),
+          ],
+        ),
+      ),
+    );
+    Widget card(List<Widget> children) =>
+        _Card(lifted: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
+    const gap = SizedBox(height: PregoSpacing.xl);
+    const small = SizedBox(height: PregoSpacing.lg);
+    const claude = "claude";
+    final signInCard = card([
+      toolRow(
+        id: claude,
+        name: "Claude Code",
+        status: _StatusLine(dot: prego.colors.fgWarningPrimary, text: "Installed · needs sign-in"),
+      ),
+      gap,
+      main("Sign in"),
+    ]);
+    const signInNote = "Opens Anthropic's own sign-in page. Sesori never sees your password.";
+    final List<Widget> body = switch (step) {
+      FirstSetupStep.nothing => [
+        _NothingReadyChoices(
+          signedOut: null,
+          checking: const {},
+          computer: mac,
+          others: _OtherTools(
+            harnesses: SesoriFirstRunChoice.of(harnesses: harnesses, setup: const SesoriFirstRunSetup.idle()).others,
+            computer: mac,
+            presentation: SesoriOtherToolsPresentation.sheet,
+            onSetUp: ({required pluginId}) {},
+          ),
+          onOpenHarness: ({required pluginId}) {},
+          onOpenHarnessSettings: () {},
+        ),
+      ],
+      FirstSetupStep.choose => [
+        _Card(
+          lifted: false,
+          child: Column(
+            children: [
+              pick(id: claude, name: "Claude Code", body: "From Anthropic. Uses your Claude plan.", selected: true),
+              Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+              pick(id: "codex", name: "Codex", body: "From OpenAI. Uses your ChatGPT plan.", selected: false),
+            ],
+          ),
+        ),
+        small,
+        main("Install Claude Code"),
+        small,
+        note("Runs Anthropic's official installer on $mac. Anthropic's terms apply."),
+        small,
+        quiet("Back"),
+      ],
+      FirstSetupStep.installing => [
+        card([toolRow(id: claude, name: "Claude Code", status: busy("Installing… usually a minute or two"))]),
+        small,
+        note("With Anthropic's official installer. You can leave this page, it keeps going."),
+      ],
+      FirstSetupStep.signInNeeded => [signInCard, small, note(signInNote)],
+      FirstSetupStep.cancelled => [
+        signInCard,
+        small,
+        note("The sign-in was cancelled, so nothing changed. Sign in whenever you're ready."),
+      ],
+      FirstSetupStep.signingInClaude => [
+        card([
+          toolRow(id: claude, name: "Claude Code", status: busy("Waiting for your sign-in…")),
+          gap,
+          main("Open the page again"),
+        ]),
+        small,
+        quiet("Cancel sign-in"),
+      ],
+      FirstSetupStep.signingInCodex => [
+        card([
+          toolRow(id: "codex", name: "Codex", status: busy("Waiting for your sign-in…")),
+          gap,
+          box("K7QF-29XM", style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary, letterSpacing: 2)),
+          small,
+          main("Copy code and open the page"),
+        ]),
+        small,
+        quiet("Cancel sign-in"),
+      ],
+      FirstSetupStep.ready => [
+        card([
+          toolRow(
+            id: claude,
+            name: "Claude Code",
+            status: _StatusLine(dot: prego.colors.fgSuccessPrimary, text: "Ready"),
+          ),
+        ]),
+      ],
+      FirstSetupStep.failed => [
+        card([
+          toolRow(
+            id: claude,
+            name: "Claude Code",
+            status: _StatusLine(dot: prego.colors.fgErrorPrimary, text: "The download stopped. Is $mac online?"),
+          ),
+          gap,
+          main("Try again"),
+        ]),
+        const SizedBox(height: PregoSpacing.x2l),
+        note("Or run this in a terminal on $mac:"),
+        const SizedBox(height: PregoSpacing.md),
+        box("curl -fsSL https://claude.ai/install.sh | bash", style: prego.textTheme.code.copyWith(color: prego.colors.textPrimary)),
+        const SizedBox(height: PregoSpacing.md),
+        note("I'll notice when it's there and go on to the sign-in."),
+        small,
+        quiet("Pick another tool"),
+      ],
+    };
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: SesoriFirstRunView.maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: PregoPresence(
+                    phase: step == FirstSetupStep.installing || step == FirstSetupStep.ready
+                        ? PregoPresencePhase.waiting
+                        : PregoPresencePhase.resting,
+                    diameter: SesoriFirstRunView._presenceDiameter,
+                    speaking: false,
+                  ),
+                ),
+                const SizedBox(height: PregoSpacing.x3l),
+                if (step == FirstSetupStep.nothing) ...[
+                  Text(
+                    "Hi, I'm Sesori.",
+                    textAlign: TextAlign.center,
+                    style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
+                  ),
+                  const SizedBox(height: PregoSpacing.md),
+                  Text(found, textAlign: TextAlign.center, style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary)),
+                  const SizedBox(height: PregoSpacing.md),
+                  Text(offer, textAlign: TextAlign.center, style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary)),
+                ] else ...[
+                  Text(
+                    found,
+                    textAlign: TextAlign.center,
+                    style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
+                  ),
+                  const SizedBox(height: PregoSpacing.md),
+                  Text(offer, textAlign: TextAlign.center, style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary)),
+                ],
+                const SizedBox(height: PregoSpacing.x3l),
+                ...body,
+                const Spacer(),
+                Text(
+                  context.loc.sesoriFirstRunPrivacy,
+                  textAlign: TextAlign.center,
+                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textQuaternary),
+                ),
+                const SizedBox(height: PregoSpacing.sm),
+                quiet(context.loc.settingsTitle),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
