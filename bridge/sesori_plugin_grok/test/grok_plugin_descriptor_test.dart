@@ -15,7 +15,7 @@ void main() {
       values: {GrokPluginDescriptor.binOption: GrokBinary.defaultBinary},
     );
 
-    test("names the sessions folder under the home directory, and nothing while it is missing", () async {
+    test("names the sessions folder under the home directory, and nothing while it is missing or empty", () async {
       final home = Directory.systemTemp.createTempSync("grok-history-");
       addTearDown(() => home.deleteSync(recursive: true));
       final environment = {"HOME": home.path};
@@ -23,7 +23,11 @@ void main() {
 
       expect(await descriptor.sessionHistoryStore(config: config, environment: environment), isNull);
 
-      final sessions = Directory("${home.path}/.grok/sessions")..createSync(recursive: true);
+      final sessions = Directory("${home.path}/.grok/sessions");
+      final project = Directory("${sessions.path}/project")..createSync(recursive: true);
+      expect(await descriptor.sessionHistoryStore(config: config, environment: environment), isNull);
+
+      File("${project.path}/updates.jsonl").createSync();
       final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
       expect(store?.path, sessions.path);
       expect(store?.layout, contains("updates.jsonl holds the conversation"));

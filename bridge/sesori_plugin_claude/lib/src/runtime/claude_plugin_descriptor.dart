@@ -232,7 +232,7 @@ final class const ClaudePluginDescriptor({
     required Map<String, String> environment,
   }) async {
     final projects = ClaudeTranscriptApi(environment: environment).projectsDirectory;
-    if (projects == null || !io.Directory(projects).existsSync()) return null;
+    if (projects == null || !await folderHoldsFile(path: projects)) return null;
     return PluginSessionHistoryStore(
       path: projects,
       layout: "one JSONL transcript per session, in a folder per project named after its path",

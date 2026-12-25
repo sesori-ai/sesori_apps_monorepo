@@ -254,7 +254,7 @@ class const CodexPluginDescriptor({
     required Map<String, String> environment,
   }) async {
     final sessions = CodexRolloutApi(environment: environment).sessionsDirectory;
-    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
+    if (sessions == null || !await folderHoldsFile(path: sessions)) return null;
     return PluginSessionHistoryStore(
       path: sessions,
       layout: "one JSONL rollout per session under YYYY/MM/DD folders; its first line holds the session's folder",

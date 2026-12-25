@@ -57,10 +57,12 @@ class OpenCodeCatalogRepository({
   }
 
   /// OpenCode's session database, resolved as OpenCode resolves it, or null
-  /// when it does not exist or this install keeps its own channel database.
-  String? existingDatabasePath({required Map<String, String> environment}) {
+  /// when it does not exist, holds no session or this install keeps its own
+  /// channel database.
+  Future<String?> databasePathWithSessions({required Map<String, String> environment}) async {
     final databasePath = _resolveDatabasePath(environment: environment);
-    return databasePath != null && fileExists(path: databasePath) ? databasePath : null;
+    if (databasePath == null || !fileExists(path: databasePath)) return null;
+    return await databaseApi.hasSessions(databasePath: databasePath) ? databasePath : null;
   }
 
   String? _resolveDatabasePath({required Map<String, String> environment}) {

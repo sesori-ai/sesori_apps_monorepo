@@ -76,22 +76,35 @@ void main() {
       );
     });
 
-    test("locates the session database Sesori's first run reads, honoring OPENCODE_DB", () {
-      File(databasePath).writeAsStringSync("");
-      expect(
-        _repository().existingDatabasePath(environment: {"OPENCODE_DB": databasePath, "HOME": temporaryDirectory.path}),
-        databasePath,
-      );
-      expect(
-        _repository().existingDatabasePath(
-          environment: {"OPENCODE_DB": "${temporaryDirectory.path}/absent.db", "HOME": temporaryDirectory.path},
-        ),
-        isNull,
-      );
+    test("locates a session database for Sesori's first run only once it holds a session", () async {
+      final environment = {"OPENCODE_DB": databasePath, "HOME": temporaryDirectory.path};
+      Future<String?> located() => _repository().databasePathWithSessions(environment: environment);
+      expect(await located(), isNull, reason: "no database");
+
+      final database = sqlite3.open(databasePath);
+      addTearDown(database.close);
+      database.execute("CREATE TABLE other(id TEXT PRIMARY KEY)");
+      expect(await located(), isNull, reason: "no session table yet");
+      database.execute("CREATE TABLE session(id TEXT PRIMARY KEY)");
+      expect(await located(), isNull, reason: "no v1 session");
+      database.execute("INSERT INTO session(id) VALUES('ses_v1')");
+      expect(await located(), databasePath);
+
+      database.execute("CREATE TABLE session_v2(id TEXT PRIMARY KEY)");
+      expect(await located(), isNull, reason: "the v1 table is stale once migrated");
+      database.execute("INSERT INTO session_v2(id) VALUES('ses_v2')");
+      expect(await located(), databasePath);
+    });
+
+    test("resolves the default database when the channel database is off", () async {
       final defaultDatabase = File("${temporaryDirectory.path}/.local/share/opencode/opencode.db")
         ..createSync(recursive: true);
+      sqlite3.open(defaultDatabase.path)
+        ..execute("CREATE TABLE session(id TEXT PRIMARY KEY)")
+        ..execute("INSERT INTO session(id) VALUES('ses_v1')")
+        ..close();
       expect(
-        _repository().existingDatabasePath(
+        await _repository().databasePathWithSessions(
           environment: {"HOME": temporaryDirectory.path, "OPENCODE_DISABLE_CHANNEL_DB": "1"},
         ),
         defaultDatabase.path,
@@ -371,6 +384,7 @@ void main() {
         databaseApi: OpenCodeCatalogDatabaseApi(
           worker: _GatedCatalogDatabaseWorker(started: workerStarted.sendPort).read,
           sessionActivityWorker: _unusedSessionActivityWorker,
+          hasSessionsWorker: _unusedHasSessionsWorker,
         ),
         snapshotMapper: const OpenCodeCatalogSnapshotMapper(
           modelMapper: PluginModelMapper(
@@ -629,6 +643,9 @@ class _FakeCatalogDatabaseApi({required final OpenCodeCatalogDatabaseSnapshot sn
     required String databasePath,
     required String sessionId,
   }) => throw UnimplementedError();
+
+  @override
+  Future<bool> hasSessions({required String databasePath}) => throw UnimplementedError();
 }
 
 class _GatedCatalogDatabaseWorker({required final SendPort started}) {
@@ -657,3 +674,6 @@ class const _NeverCancelled() implements PluginCatalogCancellationSignal {
 
 int? _unusedSessionActivityWorker({required String databasePath, required String sessionId}) =>
     throw UnimplementedError("the catalog read does not read session activity");
+
+bool _unusedHasSessionsWorker({required String databasePath}) =>
+    throw UnimplementedError("the catalog read does not look for a session");

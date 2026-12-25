@@ -697,7 +697,9 @@ class const OpenCodePluginDescriptor({
     required Map<String, String> environment,
   }) async {
     if (config.flag(_OpenCodeConfigKey.noAutoStart)) return null;
-    final database = _productionCatalogRepository(config: config).existingDatabasePath(environment: environment);
+    final database = await _productionCatalogRepository(
+      config: config,
+    ).databasePathWithSessions(environment: environment);
     if (database == null) return null;
     return PluginSessionHistoryStore(
       path: database,
