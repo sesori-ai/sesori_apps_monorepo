@@ -24,6 +24,10 @@ class const ConnectBridgeChecklist({super.key, required final bool arrived}) ext
 class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
   /// Whether the "Prefer the terminal?" disclosure is expanded.
   bool _showTerminalSteps = false;
+  final GlobalKey _terminalStepsKey = GlobalKey();
+
+  /// Whether the steps were just opened and still have to scroll into view.
+  bool _revealTerminalSteps = false;
 
   /// Whether [ConnectBridgeChecklist.stillWaitingAfter] has passed.
   bool _stillWaiting = false;
@@ -33,6 +37,26 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
   void initState() {
     super.initState();
     _stillWaitingTimer = Timer(ConnectBridgeChecklist.stillWaitingAfter, () => setState(() => _stillWaiting = true));
+  }
+
+  void _toggleTerminalSteps() {
+    setState(() => _showTerminalSteps = _revealTerminalSteps = !_showTerminalSteps);
+    // Without the growing animation nothing else reports that they are laid out.
+    if (context.isReducedMotion) WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTerminalSteps());
+  }
+
+  /// The steps open below the screen's edge, where nothing would seem to
+  /// happen. Scrolls just far enough to show them.
+  void _scrollToTerminalSteps() {
+    final steps = _terminalStepsKey.currentContext;
+    if (!_revealTerminalSteps || steps == null) return;
+    _revealTerminalSteps = false;
+    Scrollable.ensureVisible(
+      steps,
+      duration: context.isReducedMotion ? Duration.zero : PregoMotion.standard,
+      curve: PregoMotion.standardCurve,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
   }
 
   @override
@@ -78,6 +102,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
     // selected OS group and install method survive closing and reopening the
     // disclosure.
     final terminalSteps = Visibility(
+      key: _terminalStepsKey,
       visible: _showTerminalSteps,
       maintainState: true,
       child: Column(
@@ -105,6 +130,12 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
             title: "2. ${loc.projectsOnboardingStartStepTitle}",
             info: loc.projectsOnboardingStartStepInfo,
           ),
+          const SizedBox(height: PregoSpacing.xs),
+          // Only a new window finds the command the installer just added.
+          Text(
+            loc.projectsOnboardingStartStepNewWindow,
+            style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
+          ),
           const SizedBox(height: PregoSpacing.md),
           _CommandBoxFrame(
             child: _CommandActionRow(
@@ -113,6 +144,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
               reportShared: (cubit) => cubit.reportRunCommandShared(surface: OnboardingSurface.connectSetup),
             ),
           ),
+          const SizedBox(height: PregoSpacing.xl),
         ],
       ),
     );
@@ -125,6 +157,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
             duration: PregoMotion.standard,
             curve: PregoMotion.standardCurve,
             alignment: Alignment.topCenter,
+            onEnd: _scrollToTerminalSteps,
             child: child,
           );
 
@@ -218,14 +251,6 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
             textAlign: TextAlign.center,
             style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
           ),
-          growIn(
-            child: _stillWaiting
-                ? Padding(
-                    padding: const EdgeInsets.only(top: PregoSpacing.x2l),
-                    child: _StillWaitingChecklist(provider: account?.provider),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
           const SizedBox(height: PregoSpacing.xl),
           const _WhyBridgeButton(surface: OnboardingSurface.connectSetup),
           const SizedBox(height: PregoSpacing.xs),
@@ -243,12 +268,21 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
                   size: PregoButtonsSolidSize.sm,
                   trailingIcon: _showTerminalSteps ? TablerRegular.chevron_up : TablerRegular.chevron_down,
                   fullWidth: false,
-                  onPressed: () => setState(() => _showTerminalSteps = !_showTerminalSteps),
+                  onPressed: _toggleTerminalSteps,
                 ),
               ),
             ),
           ),
           growIn(child: terminalSteps),
+          // Last, so it never moves a command the user is reading or copying.
+          growIn(
+            child: _stillWaiting
+                ? Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    child: _StillWaitingChecklist(provider: account?.provider),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );
@@ -1030,10 +1064,9 @@ class const _CommandBoxFrame({required final Widget child}) extends StatelessWid
 }
 
 /// The command display plus copy/share actions, shared by the install-command
-/// box and the bridge-offline "Start your bridge" box. Shows [command] on a single
-/// monospace line that fades out at the trailing edge — so an over-long command
-/// reads as continuing off-screen rather than hard-clipping — with copy and
-/// native-share buttons. [topDivider] draws the hairline separating this row
+/// box and the bridge-offline "Start your bridge" box. Shows all of [command],
+/// on as many monospace lines as it needs, since some users type it off the
+/// phone, with copy and native-share buttons. [topDivider] draws the hairline separating this row
 /// from the method tabs above it in the install box.
 class const _CommandActionRow({
   required final String command,
@@ -1092,34 +1125,14 @@ class _CommandActionRowState() extends State<_CommandActionRow> {
         border: widget.topDivider ? Border(top: BorderSide(color: colors.borderSecondary)) : null,
       ),
       // Figma insets the command 20px from the box edge and lets the action
-      // buttons set the row's 44px height, so the row adds no padding of its
-      // own above or below.
+      // buttons set a one-line row's 44px height.
       padding: const EdgeInsetsDirectional.only(start: PregoSpacing.x2l),
       child: Row(
         children: [
           Expanded(
-            child: ShaderMask(
-              // Fade the trailing edge to transparent so a long command reads as
-              // continuing off-screen instead of hard-clipping with an ellipsis.
-              // The gradient only bites the rightmost sliver, so short commands
-              // are unaffected.
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Colors.black, Colors.black, Color(0x00000000)],
-                stops: [0.0, 0.88, 1.0],
-              ).createShader(bounds),
-              blendMode: BlendMode.dstIn,
-              // semanticsLabel carries the full command so screen readers read
-              // it even though the visible text clamps to one line.
-              child: Text(
-                widget.command,
-                semanticsLabel: widget.command,
-                style: mono,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.clip,
-              ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
+              child: Text(widget.command, style: mono),
             ),
           ),
           const SizedBox(width: PregoSpacing.md),

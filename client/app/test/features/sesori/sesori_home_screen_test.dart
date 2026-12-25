@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -10,6 +11,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         AppLocalizations,
+        BridgeInstall,
         ConnectionBanner,
         HomeComputerButton,
         SesoriChatActions,
@@ -30,6 +32,7 @@ import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
     show ConnectArrivalHold, ConnectBridgeChecklist;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart" show PregoButtonsSolid;
 import "package:theme_prego/module_prego.dart"
     show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
 
@@ -764,6 +767,53 @@ void main() {
     await tester.pump(ConnectArrivalHold.holdDuration);
     expect(find.byType(ConnectBridgeChecklist), findsOneWidget);
   });
+
+  for (final reducedMotion in [false, true]) {
+    testWidgets("the terminal steps open in view and nothing moves them (reduced motion: $reducedMotion)", (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(393, 852)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+        disableAnimations: reducedMotion,
+      );
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await launch(tester);
+      await showConnectScreen(tester);
+
+      Future<void> settle() async {
+        for (var frame = 0; frame < 20; frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      final disclosure = find.widgetWithText(PregoButtonsSolid, "Prefer the terminal?");
+      await tester.ensureVisible(disclosure);
+      await tester.pump();
+      await tester.tap(disclosure);
+      await settle();
+
+      final startCommand = find.text(BridgeInstall.runCommand);
+      final shown = tester.getRect(startCommand);
+      expect(shown.bottom, lessThan(852));
+      expect(tester.getRect(find.text(BridgeInstall.macLinuxCommand)).top, greaterThan(0));
+      expect(find.text("Open a new terminal window, then run:").hitTestable(), findsOneWidget);
+      // Long enough to need a second line, which shows all of it.
+      expect(
+        tester.renderObject<RenderParagraph>(find.text(BridgeInstall.macLinuxCommand)).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.getSize(find.text(BridgeInstall.macLinuxCommand)).height, greaterThan(shown.height));
+
+      expect(find.text("Still waiting?"), findsNothing);
+      await tester.pump(ConnectBridgeChecklist.stillWaitingAfter);
+      await settle();
+      expect(find.text("Still waiting?"), findsOneWidget);
+      expect(tester.getRect(startCommand), shown);
+    });
+  }
 
   testWidgets("a computer lost after Sesori's chat loaded mid-arrival ends the arrival on the chat", (tester) async {
     await launch(tester);
