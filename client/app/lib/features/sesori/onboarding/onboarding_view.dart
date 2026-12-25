@@ -278,7 +278,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
           growIn(
             child: _stillWaiting
                 ? Padding(
-                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                     child: _StillWaitingChecklist(provider: account?.provider),
                   )
                 : const SizedBox(width: double.infinity),
