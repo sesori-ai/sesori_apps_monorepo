@@ -791,8 +791,8 @@ void main() {
       expect(notice.sessionId, "seo");
       expect(
         notice.notice.summary,
-        "Unblocked: “Publish the post” ($itemId) — "
-        "work item “Review the draft” ($reviewId): completed; work item “Make the images” ($imagesId): deleted",
+        "Unblocked: “Publish the post” — "
+        "“Review the draft”: completed; “Make the images”: deleted",
       );
       expect(notice.notice.guidance, contains("you decide the next step"));
       expect(
@@ -822,7 +822,7 @@ void main() {
       expect(notice.sessionId, "orchestrator-a");
       expect(
         notice.notice.summary,
-        "Unblocked: “Announce the launch” ($itemId) — work item “Publish the post” ($postId): completed",
+        "Unblocked: “Announce the launch” — “Publish the post”: completed",
       );
       expect(notice.notice.guidance, startsWith("Your duties, or waits that ended or changed, made the changes above"));
     });
@@ -850,7 +850,7 @@ void main() {
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
       expect(
         notices.sent.single.notice.summary,
-        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached",
+        "Unblocked: “Check the rankings” — its set time: reached",
       );
     });
 
@@ -932,7 +932,7 @@ void main() {
       expect(
         notices.sent.single.notice.summary,
         "Sesori changed SEO's work list:\n- added “Audit pricing”\n"
-        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached\n"
+        "Unblocked: “Check the rankings” — its set time: reached\n"
         "Sesori changed SEO's work list:\n- blocked “Check the rankings”: Hold until launch",
       );
     });
@@ -1075,7 +1075,7 @@ void main() {
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
       expect(
         notices.sent.single.notice.summary,
-        "Unblocked: “Release the fix” ($itemId) — PR sesori-ai/x#2: approved",
+        "Unblocked: “Release the fix” — PR sesori-ai/x#2: approved",
       );
     });
 
@@ -1224,7 +1224,7 @@ void main() {
       );
       expect(
         notices.sent.single.notice.summary,
-        "Still blocked: “Set up analytics” ($itemId) — "
+        "Still blocked: “Set up analytics” — "
         "To-do “Set up the service account”: can't do: No admin access; Sesori decides",
       );
     });
