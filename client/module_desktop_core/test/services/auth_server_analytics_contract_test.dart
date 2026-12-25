@@ -171,10 +171,11 @@ Future<String> _loadServerSchema() async {
   if (path != null && path.isNotEmpty) return await File(path).readAsString();
   // raw.githubusercontent.com may serve a copy up to 5 minutes old, so a
   // server change can take that long to show here after it merges.
-  // GitHub answers 5xx or drops the connection now and then: three tries.
+  // GitHub answers 5xx or drops the connection now and then, for longer than a few
+  // seconds: five tries over 20 s, inside the 30 s a setUpAll gets.
   final client = RetryClient(
     http.Client(),
-    retries: 2,
+    retries: 4,
     when: (response) => response.statusCode >= 500,
     whenError: (error, _) => error is http.ClientException,
     delay: (retry) => Duration(seconds: 2 * (retry + 1)),
