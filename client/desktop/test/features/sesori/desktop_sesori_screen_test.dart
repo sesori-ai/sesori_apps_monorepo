@@ -26,6 +26,8 @@ import "package:theme_prego/module_prego.dart";
 void main() {
   late _Repository repository;
   late _MockSesoriHomeCubit home;
+  late _MockSesoriFirstSetupCubit firstSetup;
+  late _MockPluginManagementCubit management;
   late _MockProfileSwitcherCubit switcher;
   late _MockInboxCubit inbox;
   late DesktopTrailingPanelCover cover;
@@ -45,9 +47,6 @@ void main() {
 
   /// The harnesses whose own settings page the page opened, in order.
   late List<String> harnessPages;
-
-  /// How many times the page opened the harness list.
-  late int harnessLists;
 
   /// Completes as the settings window closes.
   late Completer<void> harnessSettingsClosed;
@@ -104,7 +103,6 @@ void main() {
     chatVisible = {};
     newProfileOpens = 0;
     harnessPages = [];
-    harnessLists = 0;
     harnessSettingsClosed = Completer<void>();
     whenListen(
       home,
@@ -118,6 +116,25 @@ void main() {
           unread: null,
         ),
       ),
+    );
+    firstSetup = _MockSesoriFirstSetupCubit();
+    whenListen(
+      firstSetup,
+      const Stream<SesoriFirstSetupState>.empty(),
+      initialState: const SesoriFirstSetupState.closed(),
+    );
+    // Only a tool's settings can help, unless a test says otherwise.
+    when(
+      () => firstSetup.open(
+        pluginId: any(named: "pluginId"),
+        installsByHand: any(named: "installsByHand"),
+      ),
+    ).thenReturn(false);
+    management = _MockPluginManagementCubit();
+    whenListen(
+      management,
+      const Stream<PluginManagementState>.empty(),
+      initialState: const PluginManagementState.loading(),
     );
     switcher = _MockProfileSwitcherCubit();
     whenListen(
@@ -243,6 +260,8 @@ void main() {
               BlocProvider(create: (_) => SesoriOpeningFlagsCubit(repository: openingRepository())),
               BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
               BlocProvider<SesoriHomeCubit>.value(value: home),
+              BlocProvider<SesoriFirstSetupCubit>.value(value: firstSetup),
+              BlocProvider<PluginManagementCubit>.value(value: management),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
               BlocProvider<InboxCubit>.value(value: inbox),
               BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
@@ -331,10 +350,6 @@ void main() {
                     ),
                     onOpenSettings: () {},
                     onOpenAccountSettings: () {},
-                    onOpenHarnessSettings: () {
-                      harnessLists++;
-                      return harnessSettingsClosed.future;
-                    },
                     onOpenHarness: ({required pluginId}) {
                       harnessPages.add(pluginId);
                       return harnessSettingsClosed.future;
@@ -450,6 +465,22 @@ void main() {
 
       expect(harnessPages, ["claude"]);
       await closeSettings(tester);
+    });
+
+    testWidgets("Sign in stays in the first setup when it can help", (tester) async {
+      when(() => firstSetup.open(pluginId: "claude", installsByHand: true)).thenReturn(true);
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: SesoriHarnessUnavailableReason.signInRequired),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-sign-in-claude")));
+      await tester.pump();
+
+      verify(() => firstSetup.open(pluginId: "claude", installsByHand: true)).called(1);
+      expect(harnessPages, isEmpty);
     });
 
     /// The app works on this Mac's own bridge.
@@ -659,7 +690,7 @@ void main() {
       expect(harnessPages, ["cursor", "kiro"]);
     });
 
-    testWidgets("the best pick's Set up names two tools, so it opens the harness list", (tester) async {
+    testWidgets("the best pick's Set up opens the first setup, not settings", (tester) async {
       await showFirstRun(
         tester,
         harnesses: [
@@ -671,9 +702,8 @@ void main() {
       await tester.tap(find.byKey(const Key("sesori-first-run-set-up-best")));
       await tester.pump();
 
-      expect(harnessLists, 1);
+      verify(firstSetup.choose).called(1);
       expect(harnessPages, isEmpty);
-      await closeSettings(tester);
     });
   });
 
@@ -1993,6 +2023,10 @@ class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements Sesor
 class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+class _MockSesoriFirstSetupCubit() extends MockCubit<SesoriFirstSetupState> implements SesoriFirstSetupCubit;
+
+class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit;
 
 class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
 

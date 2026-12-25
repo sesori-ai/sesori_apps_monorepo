@@ -41,6 +41,10 @@ import "../../helpers/test_helpers.dart"
         testHostUpdateCubit,
         testSettingsCubit;
 
+class _MockSesoriFirstSetupCubit() extends MockCubit<SesoriFirstSetupState> implements SesoriFirstSetupCubit;
+
+class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit;
+
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
 class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
@@ -132,6 +136,8 @@ void main() {
   late StreamController<ProjectListState> projectStates;
   late _MockComputerSwitcherCubit computers;
   late _MockBridgeIdentityCubit identity;
+  late _MockSesoriFirstSetupCubit firstSetup;
+  late _MockPluginManagementCubit management;
   late _MockProfileSwitcherCubit switcher;
 
   /// The computers the home switched to, by id.
@@ -165,6 +171,25 @@ void main() {
       home,
       homeStates.stream,
       initialState: const SesoriHomeState.chat(profile: _profile, counts: null),
+    );
+    firstSetup = _MockSesoriFirstSetupCubit();
+    whenListen(
+      firstSetup,
+      const Stream<SesoriFirstSetupState>.empty(),
+      initialState: const SesoriFirstSetupState.closed(),
+    );
+    // Only a tool's settings can help, unless a test says otherwise.
+    when(
+      () => firstSetup.open(
+        pluginId: any(named: "pluginId"),
+        installsByHand: any(named: "installsByHand"),
+      ),
+    ).thenReturn(false);
+    management = _MockPluginManagementCubit();
+    whenListen(
+      management,
+      const Stream<PluginManagementState>.empty(),
+      initialState: const PluginManagementState.loading(),
     );
     switcher = _MockProfileSwitcherCubit();
     whenListen(
@@ -268,6 +293,8 @@ void main() {
           create: (_) => testHostUpdateCubit(state: const HostUpdateState.hidden()),
         ),
         BlocProvider<SesoriHomeCubit>.value(value: home),
+        BlocProvider<SesoriFirstSetupCubit>.value(value: firstSetup),
+        BlocProvider<PluginManagementCubit>.value(value: management),
         BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
@@ -1291,7 +1318,7 @@ void main() {
       await leaveSettings(tester);
     });
 
-    testWidgets("the best pick's Set up names two tools, so it opens the harness list", (tester) async {
+    testWidgets("the best pick's Set up opens the first setup, not settings", (tester) async {
       await showFirstRun(
         tester,
         harnesses: [
@@ -1303,8 +1330,30 @@ void main() {
       await tester.tap(find.byKey(const Key("sesori-first-run-set-up-best")));
       await pumpFrames(tester);
 
-      expect(find.text("harnesses"), findsOneWidget);
-      await leaveSettings(tester);
+      verify(firstSetup.choose).called(1);
+      expect(find.text("harnesses"), findsNothing);
+    });
+
+    const failed = SesoriFirstSetupState.tool(
+      pluginId: "claude",
+      step: SesoriFirstSetupStep.installFailed(problem: SesoriInstallProblem.stopped),
+    );
+
+    testWidgets("a computer that is gone shows as offline, not as a failed install", (tester) async {
+      whenListen(firstSetup, const Stream<SesoriFirstSetupState>.empty(), initialState: failed);
+      await showFirstRun(
+        tester,
+        harnesses: [
+          harness(pluginId: "claude", name: "Claude Code", reason: SesoriHarnessUnavailableReason.notInstalled),
+        ],
+      );
+      expect(find.byKey(const Key("sesori-first-setup-retry")), findsOneWidget);
+
+      projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+      await pumpFrames(tester);
+
+      expect(find.byKey(const Key("sesori-first-setup-retry")), findsNothing);
+      expect(find.byKey(const ValueKey("pendingChat")), findsOneWidget);
     });
   });
 

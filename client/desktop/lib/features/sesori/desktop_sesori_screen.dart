@@ -49,9 +49,6 @@ class const DesktopSesoriScreen({
   /// Account settings, where a signed-out bridge's account is sorted out.
   required final VoidCallback onOpenAccountSettings,
 
-  /// Opens harness settings, completing once they close.
-  required final Future<void> Function() onOpenHarnessSettings,
-
   /// Opens one harness's settings page, completing once it closes.
   required final Future<void> Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onNewProfile,
@@ -67,6 +64,21 @@ class const DesktopSesoriScreen({
           profileService: getIt<SesoriProfileService>(),
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+      // Installs a tool in the first run, and lives with the page so its setup
+      // is still there after a lost connection.
+      BlocProvider(
+        create: (_) => SesoriFirstSetupCubit(
+          managementService: getIt<PluginManagementService>(),
+          profileService: getIt<SesoriProfileService>(),
+        ),
+      ),
+      // Runs the first setup's sign-in.
+      BlocProvider(
+        create: (_) => PluginManagementCubit(
+          service: getIt<PluginManagementService>(),
+          urlLauncher: getIt<UrlLauncher>(),
         ),
       ),
       BlocProvider(
@@ -122,7 +134,6 @@ class const DesktopSesoriScreen({
       chatBuilder: chatBuilder,
       onOpenSettings: onOpenSettings,
       onOpenAccountSettings: onOpenAccountSettings,
-      onOpenHarnessSettings: onOpenHarnessSettings,
       onOpenHarness: onOpenHarness,
       onNewProfile: onNewProfile,
       createPendingPageCubit: ({required profileId, required pageId}) => PendingPageCubit(
@@ -176,7 +187,6 @@ class const DesktopSesoriView({
 
   /// Account settings, where a signed-out bridge's account is sorted out.
   required final VoidCallback onOpenAccountSettings,
-  required final Future<void> Function() onOpenHarnessSettings,
   required final Future<void> Function({required String pluginId}) onOpenHarness,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
@@ -190,10 +200,9 @@ class const DesktopSesoriView({
     final surface = context.select(
       (ProjectListCubit cubit) => SesoriHomeSurface.of(home: home, projects: cubit.state),
     );
-    // Opens harness settings with open, the list or one harness's page.
-    Future<void> openHarnessSettings({required Future<void> Function() open}) async {
+    Future<void> openHarness({required String pluginId}) async {
       final cubit = context.read<SesoriHomeCubit>();
-      await open();
+      await onOpenHarness(pluginId: pluginId);
       // A harness set up there becomes one Sesori can use.
       if (!cubit.isClosed) await cubit.refresh();
     }
@@ -309,21 +318,19 @@ class const DesktopSesoriView({
           onNotNow: context.read<FileAccessCubit>().dismiss,
           onContinue: context.read<FileAccessCubit>().dismiss,
         ),
-      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+      SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstSetupView(
         key: const ValueKey("firstRun"),
         harnesses: eligibleHarnesses,
         setup: setup,
-        computerName: switch (context.watch<BridgeIdentityCubit>().state) {
-          BridgeIdentityNamed(:final bridge) => bridge.name,
+        computer: switch (context.watch<BridgeIdentityCubit>().state) {
+          BridgeIdentityNamed(:final bridge) => bridge,
           BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
         },
         otherTools: SesoriOtherToolsPresentation.menu,
         onUse: ({required pluginId}) => unawaited(
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
-        onOpenHarness: ({required pluginId}) =>
-            unawaited(openHarnessSettings(open: () => onOpenHarness(pluginId: pluginId))),
-        onOpenHarnessSettings: () => unawaited(openHarnessSettings(open: onOpenHarnessSettings)),
+        onOpenHarness: ({required pluginId}) => unawaited(openHarness(pluginId: pluginId)),
         onOpenSettings: onOpenSettings,
       ),
       SesoriHomeSurfaceChat(:final profile, :final counts) => _SesoriChat(

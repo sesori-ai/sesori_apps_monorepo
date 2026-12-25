@@ -58,9 +58,12 @@ class PluginManagementCubit({
         currentAuthentication.pluginId != pluginId) {
       return;
     }
+    final challenge = _service.authenticationChallenges.valueOrNull?[pluginId];
     switch (result) {
+      // A sign-in already open elsewhere in the app refuses a new one, and
+      // goes on here instead.
+      case PluginAuthenticationStartFailed(failure: PluginAuthenticationFailureRequest()) when challenge != null:
       case PluginAuthenticationStartChallenge():
-        final challenge = _service.authenticationChallenges.valueOrNull?[pluginId];
         final presentation = challenge == null ? null : _presentationForChallenge(challenge);
         if (presentation == null) {
           _setAuthenticationFailure(

@@ -323,6 +323,36 @@ void main() {
     ]);
   });
 
+  test("a sign-in opened elsewhere in the app goes on here", () async {
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    authenticationChallenges.add({
+      "one": PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example")),
+    });
+    // The service takes one sign-in per harness.
+    when(
+      () => service.startAuthentication(
+        pluginId: any(named: "pluginId"),
+        target: any(named: "target"),
+      ),
+    ).thenAnswer(
+      (_) async => PluginAuthenticationStartResult.failed(
+        failure: PluginAuthenticationFailure.request(error: ApiError.generic()),
+      ),
+    );
+
+    await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+
+    expect(
+      cubit.state,
+      isA<PluginManagementReady>().having(
+        (state) => state.authentication,
+        "authentication",
+        isA<PluginAuthenticationPresentationChallenge>(),
+      ),
+    );
+  });
+
   test("shows the login an open sign-in signs in, through a new snapshot", () async {
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
     await _settle();

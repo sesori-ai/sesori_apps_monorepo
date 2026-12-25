@@ -6054,6 +6054,205 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriFirstSetupChooseTitle => 'Claude Code or Codex?';
+
+  @override
+  String get sesoriFirstSetupChooseBody => 'Pick the one you already have a plan for.';
+
+  @override
+  String sesoriFirstSetupToolBody(String maker, String plan) {
+    return 'From $maker. Uses your $plan plan.';
+  }
+
+  @override
+  String sesoriFirstSetupInstall(String harness) {
+    return 'Install $harness';
+  }
+
+  @override
+  String sesoriFirstSetupSetUp(String harness) {
+    return 'Set up $harness';
+  }
+
+  @override
+  String sesoriFirstSetupRunsInstaller(String maker, String computer) {
+    return 'Runs $maker\'s official installer on $computer. $maker\'s terms apply.';
+  }
+
+  @override
+  String sesoriFirstSetupInstallsRelease(String maker, String computer) {
+    return 'Installs $maker\'s official release on $computer. $maker\'s terms apply.';
+  }
+
+  @override
+  String get sesoriFirstSetupBack => 'Back';
+
+  @override
+  String sesoriFirstSetupCheckingTitle(String harness, String computer) {
+    return 'I\'m checking $harness on $computer.';
+  }
+
+  @override
+  String sesoriFirstSetupInstallingTitle(String harness, String computer) {
+    return 'I\'m installing $harness on $computer.';
+  }
+
+  @override
+  String get sesoriFirstSetupSignInNext => 'You\'ll sign in next.';
+
+  @override
+  String get sesoriFirstSetupStartNext => 'I\'ll get started once it\'s there.';
+
+  @override
+  String get sesoriFirstSetupInstalling => 'Installing… usually a minute or two';
+
+  @override
+  String sesoriFirstSetupLeaveWithInstaller(String maker) {
+    return 'With $maker\'s official installer. You can leave this page, it keeps going.';
+  }
+
+  @override
+  String sesoriFirstSetupLeaveWithRelease(String maker) {
+    return '$maker\'s official release. You can leave this page, it keeps going.';
+  }
+
+  @override
+  String get sesoriFirstSetupLeave => 'You can leave this page, it keeps going.';
+
+  @override
+  String sesoriFirstSetupInstalledTitle(String harness, String computer) {
+    return '$harness is installed on $computer.';
+  }
+
+  @override
+  String get sesoriFirstSetupSignInLeft => 'One step left: sign in.';
+
+  @override
+  String sesoriFirstSetupSignInNote(String maker) {
+    return 'Opens $maker\'s own sign-in page. Sesori never sees your password.';
+  }
+
+  @override
+  String get sesoriFirstSetupSignInCancelled =>
+      'The sign-in was cancelled, so nothing changed. Sign in whenever you\'re ready.';
+
+  @override
+  String sesoriFirstSetupSigningInTitle(String maker) {
+    return 'Sign in on $maker\'s page.';
+  }
+
+  @override
+  String get sesoriFirstSetupCarryOn => 'I\'ll carry on by myself once you\'re done.';
+
+  @override
+  String get sesoriFirstSetupPasteCode => 'Then paste the code it shows you here.';
+
+  @override
+  String get sesoriFirstSetupSubmitCode => 'Continue';
+
+  @override
+  String get sesoriFirstSetupCodeRefused => 'That code was wrong or has expired. Open the page again for a new one.';
+
+  @override
+  String get sesoriFirstSetupSignInEnded => 'This sign-in has ended. Open the page again to start over.';
+
+  @override
+  String get sesoriFirstSetupSignInInterrupted => 'The sign-in was interrupted. Sign in again whenever you\'re ready.';
+
+  @override
+  String get sesoriFirstSetupWaitingForSignIn => 'Waiting for your sign-in…';
+
+  @override
+  String get sesoriFirstSetupOpenPageAgain => 'Open the page again';
+
+  @override
+  String sesoriFirstSetupDeviceCodeTitle(String maker) {
+    return 'Enter this code on $maker\'s page.';
+  }
+
+  @override
+  String get sesoriFirstSetupCopyCodeAndOpen => 'Copy code and open the page';
+
+  @override
+  String get sesoriFirstSetupCancelSignIn => 'Cancel sign-in';
+
+  @override
+  String sesoriFirstSetupReadyTitle(String harness, String computer) {
+    return '$harness is ready on $computer.';
+  }
+
+  @override
+  String get sesoriFirstSetupGettingStarted => 'Getting started…';
+
+  @override
+  String sesoriFirstSetupFailedTitle(String harness, String computer) {
+    return '$harness didn\'t install on $computer.';
+  }
+
+  @override
+  String get sesoriFirstSetupFailedBody => 'Try again, or install it yourself.';
+
+  @override
+  String get sesoriFirstSetupFailedBodyRetry => 'Try again, or pick another tool.';
+
+  @override
+  String sesoriFirstSetupStopped(String harness, String computer) {
+    return '$harness couldn\'t be installed. Check $computer\'s internet connection, then try again.';
+  }
+
+  @override
+  String sesoriFirstSetupRefused(String computer) {
+    return 'The installation couldn\'t start on $computer. Try again in a moment.';
+  }
+
+  @override
+  String sesoriFirstSetupByHandTitle(String harness, String computer) {
+    return 'Install $harness on $computer.';
+  }
+
+  @override
+  String get sesoriFirstSetupByHandBody => 'It takes one command.';
+
+  @override
+  String sesoriFirstSetupOrRunCommand(String computer) {
+    return 'Or run this in a terminal on $computer:';
+  }
+
+  @override
+  String sesoriFirstSetupRunCommand(String computer) {
+    return 'Run this in a terminal on $computer:';
+  }
+
+  @override
+  String get sesoriFirstSetupTwoCommands => 'The first is for macOS and Linux, the second for Windows.';
+
+  @override
+  String get sesoriFirstSetupNoticing => 'I\'ll notice when it\'s there and go on to the sign-in.';
+
+  @override
+  String get sesoriFirstSetupCopyCommand => 'Copy command';
+
+  @override
+  String get sesoriFirstSetupCommandCopied => 'Command copied';
+
+  @override
+  String get sesoriFirstSetupCopyFailed => 'Couldn\'t copy. Select the text instead.';
+
+  @override
+  String get sesoriFirstSetupPickAnother => 'Pick another tool';
+
+  @override
+  String sesoriFirstSetupBlockedTitle(String harness, String computer) {
+    return '$harness can\'t start on $computer yet.';
+  }
+
+  @override
+  String get sesoriFirstSetupBlockedBody => 'Its settings say what to do.';
+
+  @override
+  String get sesoriFirstSetupOpenToolSettings => 'Open its settings';
+
+  @override
   String get sesoriDefaultProfileName => 'Main';
 
   @override

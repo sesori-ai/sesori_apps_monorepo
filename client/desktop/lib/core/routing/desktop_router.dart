@@ -122,8 +122,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           ),
           onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
           onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),
-          onOpenHarnessSettings: () =>
-              showDesktopHarnessSettings(context: context, pluginId: null, onLogoutCompleted: _goDesktopHome),
           onOpenHarness: ({required pluginId}) =>
               showDesktopHarnessSettings(context: context, pluginId: pluginId, onLogoutCompleted: _goDesktopHome),
           onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),

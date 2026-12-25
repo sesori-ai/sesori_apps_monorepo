@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -9,7 +10,11 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
+import "../../utils/copy_text_to_clipboard.dart";
 import "sesori_ring_host.dart";
+import "sesori_suggested_tool.dart";
+
+part "sesori_first_setup_view.dart";
 
 /// How "Other options" opens on Sesori's first run: a bottom sheet on the
 /// phone, a menu hung off its trigger on desktop. The product shell picks it.
@@ -30,9 +35,9 @@ enum SesoriOtherToolsPresentation() {
 /// - Several ready: a pick list with the best one selected, then "Use ‹tool›".
 ///
 /// While a pick sets Sesori up, the ring waits and the choices give way to
-/// "Getting ‹tool› ready". A tool's Install, Sign in or Set up opens that
-/// tool's settings page ([onOpenHarness]); the best pick names two tools, so
-/// its Set up opens the harness list ([onOpenHarnessSettings]).
+/// "Getting ‹tool› ready". A tool's Install, Sign in or Set up is
+/// [onOpenHarness]; the best pick names two tools, so its Set up is
+/// [onSetUpBest]. [SesoriFirstSetupView] opens the first setup's pages on both.
 /// [onOpenSettings] leads to Settings, to switch computers or sign out.
 class const SesoriFirstRunView({
   super.key,
@@ -44,9 +49,9 @@ class const SesoriFirstRunView({
   required final SesoriOtherToolsPresentation otherTools,
   required final void Function({required String pluginId}) onUse,
 
-  /// Opens one tool's settings page, where it installs or signs in.
+  /// Sets one tool up: installs it, signs in to it or opens its settings.
   required final void Function({required String pluginId}) onOpenHarness,
-  required final VoidCallback onOpenHarnessSettings,
+  required final VoidCallback onSetUpBest,
   required final VoidCallback onOpenSettings,
 }) extends StatelessWidget {
   /// The widest the first run grows, so a desktop window keeps it a column.
@@ -117,7 +122,7 @@ class const SesoriFirstRunView({
         computer: computer,
         others: others,
         onOpenHarness: onOpenHarness,
-        onOpenHarnessSettings: onOpenHarnessSettings,
+        onSetUpBest: onSetUpBest,
       ),
       (null, SesoriFirstRunOneReady(:final ready)) => _OneReadyChoice(
         key: const ValueKey("one"),
@@ -259,7 +264,7 @@ class const _NothingReadyChoices({
   required final String computer,
   required final _OtherTools others,
   required final void Function({required String pluginId}) onOpenHarness,
-  required final VoidCallback onOpenHarnessSettings,
+  required final VoidCallback onSetUpBest,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -274,7 +279,7 @@ class const _NothingReadyChoices({
               Expanded(
                 child: switch (signedOut) {
                   null => _BestCard(
-                    onSetUp: checking.contains(SesoriFirstRunTier.best) ? null : onOpenHarnessSettings,
+                    onSetUp: checking.contains(SesoriFirstRunTier.best) ? null : onSetUpBest,
                   ),
                   final harness => _SignedOutCard(
                     harness: harness,
@@ -657,27 +662,10 @@ class const _OneReadyChoice({
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  PregoBrandLogo(pluginId: ready.pluginId, size: 30, color: prego.colors.fgPrimary),
-                  const SizedBox(width: PregoSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ready.name,
-                          style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary),
-                        ),
-                        const SizedBox(height: PregoSpacing.xxs),
-                        _StatusLine(
-                          dot: prego.colors.fgSuccessPrimary,
-                          text: loc.sesoriFirstRunReady,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _ToolRow(
+                pluginId: ready.pluginId,
+                name: ready.name,
+                status: _StatusLine(dot: prego.colors.fgSuccessPrimary, text: loc.sesoriFirstRunReady),
               ),
               const SizedBox(height: PregoSpacing.xl),
               _TapTarget(
@@ -697,6 +685,31 @@ class const _OneReadyChoice({
         ),
         const SizedBox(height: PregoSpacing.md),
         _OtherOptionsLine(others: others),
+      ],
+    );
+  }
+}
+
+/// A tool's logo and name over its [status].
+class const _ToolRow({required final String pluginId, required final String name, required final Widget status})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Row(
+      children: [
+        PregoBrandLogo(pluginId: pluginId, size: 30, color: prego.colors.fgPrimary),
+        const SizedBox(width: PregoSpacing.lg),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: prego.textTheme.textLg.medium.copyWith(color: prego.colors.textPrimary)),
+              const SizedBox(height: PregoSpacing.xxs),
+              status,
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -734,7 +747,9 @@ class _SeveralReadyChoiceState() extends State<_SeveralReadyChoice> {
               for (final (index, tool) in ready.indexed) ...[
                 if (index > 0) Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
                 _PickRow(
-                  harness: tool,
+                  pluginId: tool.pluginId,
+                  name: tool.name,
+                  body: loc.sesoriFirstRunReady,
                   selected: tool.pluginId == selected.pluginId,
                   best: tool.pluginId == widget.choice.recommended?.pluginId,
                   onTap: () => setState(() => _picked = tool.pluginId),
@@ -764,7 +779,9 @@ class _SeveralReadyChoiceState() extends State<_SeveralReadyChoice> {
 }
 
 class const _PickRow({
-  required final SesoriFirstRunTool harness,
+  required final String pluginId,
+  required final String name,
+  required final String body,
   required final bool selected,
   required final bool best,
   required final VoidCallback onTap,
@@ -777,7 +794,7 @@ class const _PickRow({
       inMutuallyExclusiveGroup: true,
       checked: selected,
       child: PregoTappable(
-        key: Key("sesori-first-run-pick-${harness.pluginId}"),
+        key: Key("sesori-first-run-pick-$pluginId"),
         onTap: onTap,
         borderRadius: BorderRadius.circular(PregoRadius.md),
         containerBuilder: (child) => child,
@@ -787,15 +804,15 @@ class const _PickRow({
             children: [
               _Radio(selected: selected),
               const SizedBox(width: PregoSpacing.lg),
-              PregoBrandLogo(pluginId: harness.pluginId, size: 24, color: prego.colors.fgPrimary),
+              PregoBrandLogo(pluginId: pluginId, size: 24, color: prego.colors.fgPrimary),
               const SizedBox(width: PregoSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(harness.name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
+                    Text(name, style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary)),
                     Text(
-                      loc.sesoriFirstRunReady,
+                      body,
                       style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
                     ),
                   ],
@@ -837,8 +854,7 @@ class const _Radio({required final bool selected}) extends StatelessWidget {
 // ---------------------------------------------------------------- other options
 
 /// The tools behind "Other options", and how they open: a bottom sheet or a
-/// menu under the trigger. Each one's action opens its own settings page,
-/// where it installs or signs in.
+/// menu under the trigger. Each one's action sets that tool up.
 class const _OtherTools({
   required final List<SesoriFirstRunTool> harnesses,
   required final String computer,
