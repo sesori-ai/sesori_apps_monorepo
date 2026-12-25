@@ -9,7 +9,7 @@ import "package:theme_prego/module_prego.dart";
 /// One of each step kind, with its row text, as a group's panel lists them.
 const _steps = <(Widget, String)>[
   (
-    ReasoningPartCard(text: "Weighing the options", isStreaming: false, partId: "r", messageId: "m"),
+    ReasoningPartCard(text: "Weighing the options", isStreaming: false, showsWords: true, partId: "r", messageId: "m"),
     "Thought Weighing the options",
   ),
   (

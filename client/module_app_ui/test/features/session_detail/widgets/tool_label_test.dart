@@ -54,6 +54,10 @@ void main() {
   });
 
   group("toolLabel", () {
+    test("says in words that OpenCode's code mode ran", () {
+      expect(label(tool: "execute", sesoriTool: null, detail: null), "Ran a script");
+    });
+
     test("names the agent a message went to, or says an agent", () {
       const detail = SesoriToolDetail.messageAgent(
         truncated: false,

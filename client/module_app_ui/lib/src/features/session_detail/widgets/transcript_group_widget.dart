@@ -147,13 +147,7 @@ class const TranscriptGroupWidget({
 
   Widget _step({required TranscriptStep step}) => switch (step) {
     TranscriptToolStep(:final part) => ToolPartWidget(key: ValueKey(step.id), part: part),
-    TranscriptThinkingStep(:final part, :final text, :final status) => ReasoningPartCard(
-      key: ValueKey(step.id),
-      text: text,
-      isStreaming: status == TranscriptStepStatus.running,
-      partId: part.id,
-      messageId: part.messageID,
-    ),
+    final TranscriptThinkingStep step => _ThinkingRow(key: ValueKey(step.id), step: step),
     TranscriptSubAgentStep(:final part, :final childSession, :final status) => SubtaskPartWidget(
       key: ValueKey(step.id),
       projectId: projectId,
@@ -162,6 +156,24 @@ class const TranscriptGroupWidget({
       status: status,
     ),
   };
+}
+
+/// Sesori thinks about its own instructions and tools, so its chat shows only
+/// that it thinks; any other session shows the words.
+class const _ThinkingRow({super.key, required final TranscriptThinkingStep step}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => ReasoningPartCard(
+    text: step.text,
+    isStreaming: step.status == TranscriptStepStatus.running,
+    showsWords: context.select(
+      (SessionDetailCubit cubit) => switch (cubit.state) {
+        SessionDetailLoaded(:final sesoriChatMatch) => sesoriChatMatch != SesoriChatMatch.sesoriChat,
+        SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => true,
+      },
+    ),
+    partId: step.part.id,
+    messageId: step.part.messageID,
+  );
 }
 
 /// The keys of a summary line's segments.

@@ -5279,12 +5279,17 @@ void main() {
       parts: [thought(text: "")],
     );
     final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    final session = _MockSessionDetailCubit();
+    when(() => session.state).thenReturn(const SessionDetailState.loading(launchHandoff: null, seededComposer: null));
     await tester.pumpWidget(
-      _SessionDetailMessageListHarness(
-        key: harnessKey,
-        initialMessages: _userMessages(count: 2),
-        initialStreamingText: const {},
-        platform: TargetPlatform.iOS,
+      BlocProvider<SessionDetailCubit>.value(
+        value: session,
+        child: _SessionDetailMessageListHarness(
+          key: harnessKey,
+          initialMessages: _userMessages(count: 2),
+          initialStreamingText: const {},
+          platform: TargetPlatform.iOS,
+        ),
       ),
     );
     final harness = harnessKey.harness;

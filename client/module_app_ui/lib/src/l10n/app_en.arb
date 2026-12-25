@@ -1622,6 +1622,7 @@
   "sessionDetailWorking": "Working…",
   "sessionDetailThought": "Thought",
   "sessionDetailToolUnknown": "Tool",
+  "sessionDetailToolRanScript": "Ran a script",
   "sesoriToolMessagedAgent": "Messaged {agentName}",
   "@sesoriToolMessagedAgent": {
     "description": "Transcript row for a call to Sesori's message_agent tool, naming the agent it messaged.",

@@ -264,7 +264,9 @@ sub-agent parts.
   after it on the same line, anchored at the line's end, the older start fading
   out; the row keeps its one-line height as the words come and go, so nothing
   below it moves. A finished thought is one row, “Thought” and its first line,
-  that opens the full text. While the reader is
+  that opens the full text. Sesori's own chat shows only “Thinking...” and
+  “Thought”, because its thoughts name its instructions and tools; a tap still
+  opens the full text. While the reader is
   scrolled away, the jump button reads “Jump to latest”, whatever the session
   is doing. Tapping it, or sending a prompt, glides back to the latest edge
   instead of cutting there, and a touch on the way stops the glide where it is.
