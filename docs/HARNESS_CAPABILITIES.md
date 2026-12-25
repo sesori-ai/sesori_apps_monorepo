@@ -777,7 +777,7 @@ Windows ends them through the job object at the kill itself; Oh My Pi and Hermes
 
 | Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok | Muse |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Sesori-managed runtime installed on request | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| Installed on request | ✅ Through Anthropic's own installer | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | Superseded managed runtime upgraded automatically on bridge start | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 
 Antigravity can explicitly download Google's proprietary official CLI `1.5.29` directly from Google's
@@ -801,8 +801,9 @@ history (`session/resume` or `session/read`), `session/list` import and `/compac
 live on 1.4.28 and 1.5.1 with a custom endpoint and no Meta account; a signed-in run has not checked them yet.
 
 Claude, Hermes, and Grok have no Sesori-managed runtime at all: they resolve a
-user-installed CLI from PATH or an explicit binary option, so the managed
-install and startup-upgrade rows do not apply. Separately, standard descriptors
+user-installed CLI from PATH or an explicit binary option. For Claude, Install
+runs Anthropic's official installer and the bridge also looks in `~/.local/bin`,
+where that puts it; Claude Code updates itself. Separately, standard descriptors
 can identify an outdated default PATH runtime; updating it stays with the user
 for every harness, because the bridge never runs a harness updater.
 
