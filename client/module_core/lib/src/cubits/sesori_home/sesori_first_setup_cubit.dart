@@ -80,9 +80,6 @@ class SesoriFirstSetupCubit({
     if (state is! SesoriFirstSetupTool) return;
     _refusal = null;
     _wantsInstall = true;
-    if (_managementService.snapshots.valueOrNull is PluginManagementLoadResultFailure) {
-      unawaited(_managementService.refresh());
-    }
     _update();
   }
 
@@ -160,9 +157,8 @@ class SesoriFirstSetupCubit({
       // lost one, the page stays where it was.
       (
         SesoriFirstSetupTool(step: final shown && (SesoriFirstSetupInstalling() || SesoriFirstSetupSignIn())),
-        final next,
-      )
-          when next is SesoriFirstSetupChecking || unreachable && next is SesoriFirstSetupInstallFailed =>
+        SesoriFirstSetupChecking(),
+      ) =>
         shown,
       _ => reported,
     };
@@ -244,10 +240,10 @@ class SesoriFirstSetupCubit({
     final plugin = _pluginOf(pluginId: pluginId);
     if (plugin == null) {
       return switch (_managementService.snapshots.valueOrNull) {
-        PluginManagementLoadResultLoading() || null => const SesoriFirstSetupStep.checking(),
-        PluginManagementLoadResultFailure() => const SesoriFirstSetupStep.installFailed(
-          problem: SesoriInstallProblem.refused,
-        ),
+        // A failed load says nothing about the tool, and is asked again.
+        PluginManagementLoadResultLoading() ||
+        PluginManagementLoadResultFailure() ||
+        null => const SesoriFirstSetupStep.checking(),
         PluginManagementLoadResultSupported() ||
         PluginManagementLoadResultUnsupported() => SesoriFirstSetupStep.needsSettings(reason: reason),
       };

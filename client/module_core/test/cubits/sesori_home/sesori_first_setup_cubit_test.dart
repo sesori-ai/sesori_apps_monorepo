@@ -270,6 +270,22 @@ void main() {
     });
   });
 
+  test("a failed load is no failed install while the user installs by hand", () async {
+    snapshots.add(_snapshot(capabilities: const {}));
+    final cubit = await build();
+    cubit.open(pluginId: _claude, installsByHand: true);
+
+    snapshots
+      ..add(const PluginManagementLoadResult.loading())
+      ..add(PluginManagementLoadResult.failure(error: ApiError.generic()));
+    await pumpEventQueue();
+    expect(cubit.state, at(const SesoriFirstSetupStep.checking()));
+
+    snapshots.add(_snapshot(capabilities: const {}));
+    await pumpEventQueue();
+    expect(cubit.state, at(const SesoriFirstSetupStep.installByHand()));
+  });
+
   test("Try again during a check installs once the check is done", () {
     fakeAsync((async) {
       final check = Completer<void>();
