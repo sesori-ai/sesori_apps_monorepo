@@ -580,6 +580,37 @@ cat "\$HOME/.zprofile"
       );
     });
 
+    test('names a command that works in the window the installer ran in', () async {
+      final libraryPath = await _createInstallShLibrary();
+      final tempDir = await Directory.systemTemp.createTemp('install-sh-command-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final binDir = Directory(p.join(tempDir.path, '.local', 'bin'))..createSync(recursive: true);
+      await _createExecutable(
+        binDir: binDir,
+        name: 'sesori-bridge',
+        body: '#!/bin/sh\necho started\n',
+      );
+
+      Future<String> completion({required String path, required String then}) async {
+        final result = await _runBashSnippet(
+          script: 'source ${jsonEncode(libraryPath)}; init_style; print_completion 2.0.0; $then',
+          environment: {'PATH': path, 'HOME': tempDir.path, 'NO_COLOR': '1'},
+        );
+        expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+        return result.stdout as String;
+      }
+
+      final notOnPath = await completion(path: '/usr/bin:/bin', then: '~/.local/bin/sesori-bridge');
+      expect(notOnPath, contains('~/.local/bin/sesori-bridge   # Start the bridge'));
+      expect(notOnPath, contains('In new terminal windows, sesori-bridge is enough.'));
+      expect(notOnPath, contains('started'));
+
+      final onPath = await completion(path: '${binDir.path}:/usr/bin:/bin', then: 'sesori-bridge');
+      expect(onPath, isNot(contains('~/.local/bin/sesori-bridge')));
+      expect(onPath, isNot(contains('new terminal')));
+      expect(onPath, contains('started'));
+    });
+
     test('writes managed runtime manifest with the resolved version', () {
       final script = File(_installShPath()).readAsStringSync();
 
