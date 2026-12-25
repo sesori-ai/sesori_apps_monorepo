@@ -72,6 +72,7 @@ class const DesktopSesoriScreen({
         create: (_) => SesoriFirstSetupCubit(
           managementService: getIt<PluginManagementService>(),
           profileService: getIt<SesoriProfileService>(),
+          lifecycleSource: getIt<LifecycleSource>(),
         ),
       ),
       // Runs the first setup's sign-in.

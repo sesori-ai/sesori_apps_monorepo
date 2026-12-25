@@ -395,33 +395,69 @@ as SesoriInstallProblem,
 
 
 class SesoriFirstSetupInstallByHand implements SesoriFirstSetupStep {
-  const SesoriFirstSetupInstallByHand();
+  const SesoriFirstSetupInstallByHand({required this.update});
   
 
+ final  bool update;
 
-
+/// Create a copy of SesoriFirstSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriFirstSetupInstallByHandCopyWith<SesoriFirstSetupInstallByHand> get copyWith => _$SesoriFirstSetupInstallByHandCopyWithImpl<SesoriFirstSetupInstallByHand>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstSetupInstallByHand);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstSetupInstallByHand&&(identical(other.update, update) || other.update == update));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,update);
+}
 
 @override
 String toString() {
-    return 'SesoriFirstSetupStep.installByHand()';
+    return 'SesoriFirstSetupStep.installByHand(update: $update)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $SesoriFirstSetupInstallByHandCopyWith<$Res> implements $SesoriFirstSetupStepCopyWith<$Res> {
+  factory $SesoriFirstSetupInstallByHandCopyWith(SesoriFirstSetupInstallByHand value, $Res Function(SesoriFirstSetupInstallByHand) _then) = _$SesoriFirstSetupInstallByHandCopyWithImpl;
+@useResult
+$Res call({
+ bool update
+});
 
 
+
+
+}
+/// @nodoc
+class _$SesoriFirstSetupInstallByHandCopyWithImpl<$Res>
+    implements $SesoriFirstSetupInstallByHandCopyWith<$Res> {
+  _$SesoriFirstSetupInstallByHandCopyWithImpl(this._self, this._then);
+
+  final SesoriFirstSetupInstallByHand _self;
+  final $Res Function(SesoriFirstSetupInstallByHand) _then;
+
+/// Create a copy of SesoriFirstSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? update = null,}) {
+  return _then(SesoriFirstSetupInstallByHand(
+update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 /// @nodoc
 
@@ -454,6 +490,78 @@ String toString() {
 
 
 
+
+/// @nodoc
+
+
+class SesoriFirstSetupBlocked implements SesoriFirstSetupStep {
+  const SesoriFirstSetupBlocked({required this.reason, required this.hint, required this.tried});
+  
+
+ final  SesoriHarnessUnavailableReason? reason;
+ final  String? hint;
+ final  bool tried;
+
+/// Create a copy of SesoriFirstSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriFirstSetupBlockedCopyWith<SesoriFirstSetupBlocked> get copyWith => _$SesoriFirstSetupBlockedCopyWithImpl<SesoriFirstSetupBlocked>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstSetupBlocked&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.tried, tried) || other.tried == tried));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason,hint,tried);
+}
+
+@override
+String toString() {
+    return 'SesoriFirstSetupStep.blocked(reason: $reason, hint: $hint, tried: $tried)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriFirstSetupBlockedCopyWith<$Res> implements $SesoriFirstSetupStepCopyWith<$Res> {
+  factory $SesoriFirstSetupBlockedCopyWith(SesoriFirstSetupBlocked value, $Res Function(SesoriFirstSetupBlocked) _then) = _$SesoriFirstSetupBlockedCopyWithImpl;
+@useResult
+$Res call({
+ SesoriHarnessUnavailableReason? reason, String? hint, bool tried
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriFirstSetupBlockedCopyWithImpl<$Res>
+    implements $SesoriFirstSetupBlockedCopyWith<$Res> {
+  _$SesoriFirstSetupBlockedCopyWithImpl(this._self, this._then);
+
+  final SesoriFirstSetupBlocked _self;
+  final $Res Function(SesoriFirstSetupBlocked) _then;
+
+/// Create a copy of SesoriFirstSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = freezed,Object? hint = freezed,Object? tried = null,}) {
+  return _then(SesoriFirstSetupBlocked(
+reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as SesoriHarnessUnavailableReason?,hint: freezed == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
+as String?,tried: null == tried ? _self.tried : tried // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 /// @nodoc
 

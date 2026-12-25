@@ -247,7 +247,8 @@ class PregoButtonsSolid extends StatefulWidget {
   final bool fullWidth;
 
   /// A full-width button's contents start at its edge rather than its centre, so
-  /// a stack of them shares one icon column.
+  /// a stack of them shares one icon column. A link's start at its edge too,
+  /// without an inset, so it lines up with the text around it.
   final bool contentAtStart;
 
   /// A label too wide for the button wraps onto more lines and the button
@@ -390,7 +391,9 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
     final colors = prego.colors;
     final textStyle = _resolveTextStyle(prego: prego, state: state);
     final iconColor = _resolveIconColor(colors: colors, state: state);
-    final padding = _resolvePadding();
+    // A link has no surface, so an inset would only read as an indent.
+    final flush = widget.hierarchy == PregoButtonsSolidHierarchy.link && widget.contentAtStart;
+    final padding = flush ? _resolvePadding().copyWith(start: 0) : _resolvePadding();
     final gap = _resolveGap();
 
     final List<Widget> children = [];
@@ -401,7 +404,7 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
     // unbounded-width parents, where the label keeps its intrinsic width.
     final labelWidget = Flexible(
       child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.xxs),
+        padding: EdgeInsetsDirectional.only(start: flush ? 0 : PregoSpacing.xxs, end: PregoSpacing.xxs),
         child: Text(
           widget.label ?? '',
           style: textStyle,

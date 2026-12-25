@@ -6,6 +6,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/sesori/sesori_suggested_tool.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
 
 import "first_setup_driver.dart";
 
@@ -13,12 +14,14 @@ Finder _key(String key) => find.byKey(Key(key));
 
 final _signIn = _key("sesori-first-setup-sign-in");
 final _codeField = find.descendant(of: _key("sesori-first-setup-code-input"), matching: find.byType(EditableText));
+final _paste = _key("sesori-first-setup-paste-code");
 final _submit = _key("sesori-first-setup-submit-code");
 final _openPage = _key("sesori-first-setup-open-page");
 final _cancel = _key("sesori-first-setup-cancel-sign-in");
 
 const _codeRefused = "That code was wrong or has expired. Open the page again for a new one.";
 const _install = PluginLifecycleCommandRequest.install();
+const _enable = PluginLifecycleCommandRequest.enable();
 
 void main() {
   late FirstSetupDriver driver;
@@ -170,11 +173,9 @@ void main() {
     expect(find.text("Sign in on Anthropic's page."), findsOneWidget);
     expect(find.text(_codeRefused), findsOneWidget);
     expect(tester.getTopLeft(find.text(_codeRefused)).dy, greaterThan(tester.getBottomLeft(_codeField).dy));
-    expect(tester.getTopLeft(find.text(_codeRefused)).dy, lessThan(tester.getTopLeft(_submit).dy));
-
-    // The old sign-in is over, so its field answers instead of doing nothing.
-    await tap(tester, _submit);
-    expect(find.text(_codeRefused), findsNWidgets(2));
+    expect(tester.getTopLeft(find.text(_codeRefused)).dy, lessThan(tester.getTopLeft(_openPage).dy));
+    // The old sign-in is over, so there is nothing to continue.
+    expect(_submit, findsNothing);
 
     clearInteractions(driver.service);
     await tap(tester, _openPage);
@@ -183,8 +184,62 @@ void main() {
     ).called(1);
     expect(find.text("Waiting for your sign-in…"), findsOneWidget);
     expect(tester.widget<EditableText>(_codeField).controller.text, isEmpty);
+    expect(find.text(_codeRefused), findsNothing);
+    expect(_submit, findsOneWidget);
+  });
+
+  testWidgets("the keyboard's Done opens the page again once the sign-in ended", (tester) async {
+    await showClaudeSignIn(tester);
+    driver.endSignIn(
+      pluginId: claudeId,
+      progress: const PluginAuthenticationProgress.failed(message: "Timed out."),
+    );
+    await pumpSetup(tester);
+    expect(find.text("This sign-in has ended. Open the page again to start over."), findsOneWidget);
+
+    clearInteractions(driver.service);
+    await tester.enterText(_codeField, claudeCode);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await pumpSetup(tester);
+    verify(
+      () => driver.service.startAuthentication(pluginId: claudeId, target: const PluginAuthenticationTarget.computer()),
+    ).called(1);
+  });
+
+  testWidgets("the paste button fills the empty field, and says so when there is nothing to paste", (tester) async {
+    String? clipboard = " \n";
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == "Clipboard.getData" ? {"text": clipboard} : null,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await showClaudeSignIn(tester);
+    expect(find.byTooltip("Paste code"), findsOneWidget);
+
+    await tap(tester, _paste);
+    expect(find.text("Nothing to paste. Copy the code on the sign-in page first."), findsOneWidget);
+    expect(_paste, findsOneWidget);
+
+    clipboard = "$claudeCode\n";
+    await tap(tester, _paste);
+    expect(tester.widget<EditableText>(_codeField).controller.text, claudeCode);
+    expect(_paste, findsNothing);
+    await tester.enterText(_codeField, "");
+    await tester.pump();
+    expect(_paste, findsOneWidget);
     // Lets the alert run out.
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("a computer has no paste button", (tester) async {
+    driver.report(state: PluginSetupState.authenticationRequired);
+    driver.open();
+    await tester.pumpWidget(driver.view(mode: PregoInteractionMode.pointer));
+    driver.setup.open(pluginId: claudeId, installsByHand: true);
+    await pumpSetup(tester);
+    await tap(tester, _signIn);
+    expect(_codeField, findsOneWidget);
+    expect(_paste, findsNothing);
   });
 
   testWidgets("an empty code says what to paste", (tester) async {
@@ -264,10 +319,9 @@ void main() {
     driver.installs.add(const {claudeId: PluginInstallState.failed()});
     await pumpSetup(tester);
 
-    expect(
-      find.text("Claude Code couldn't be installed. Check Studio Mac's internet connection, then try again."),
-      findsOneWidget,
-    );
+    expect(find.text("Claude Code didn't install on Studio Mac."), findsOneWidget);
+    expect(find.text("Try again, or install it yourself."), findsOneWidget);
+    expect(find.text("Check Studio Mac's internet connection."), findsOneWidget);
     expect(find.text("curl -fsSL https://claude.ai/install.sh | bash"), findsOneWidget);
     await tap(tester, _key("sesori-first-setup-retry"));
     expect(find.text("I'm installing Claude Code on Studio Mac."), findsOneWidget);
@@ -287,11 +341,78 @@ void main() {
 
     expect(find.text("Install Claude Code on Studio Mac."), findsOneWidget);
     expect(find.text("curl -fsSL https://claude.ai/install.sh | bash"), findsOneWidget);
-    expect(find.textContaining("couldn't be installed"), findsNothing);
+    expect(find.textContaining("didn't install"), findsNothing);
     expect(_key("sesori-first-setup-retry"), findsNothing);
   });
 
+  testWidgets("a refused install says so without repeating the headline", (tester) async {
+    when(
+      () => driver.service.command(pluginId: claudeId, request: _install),
+    ).thenAnswer((_) async => PluginManagementMutationResult.failure(error: ApiError.generic()));
+    await show(tester);
+    driver.setup.open(pluginId: claudeId, installsByHand: true);
+    await pumpSetup(tester);
+
+    expect(find.text("Claude Code didn't install on Studio Mac."), findsOneWidget);
+    expect(find.text("The request didn't go through. Give it a moment."), findsOneWidget);
+  });
+
+  testWidgets("an old Claude Code gets the command that updates it", (tester) async {
+    driver.report(state: PluginSetupState.runtimeOutdated);
+    await show(tester);
+    driver.setup.open(pluginId: claudeId, installsByHand: true);
+    await pumpSetup(tester);
+
+    expect(find.text("Update Claude Code on Studio Mac."), findsOneWidget);
+    expect(find.text("Needs an update"), findsOneWidget);
+    expect(find.text("curl -fsSL https://claude.ai/install.sh | bash"), findsOneWidget);
+    expect(find.text("I'll notice when it's updated and carry on."), findsOneWidget);
+  });
+
+  testWidgets("a turned-off tool is turned on from its page", (tester) async {
+    driver.report(state: PluginSetupState.ready, reason: SesoriHarnessUnavailableReason.turnedOff);
+    await show(tester);
+    await tap(tester, _key("sesori-first-run-set-up-opencode"));
+    expect(find.text("Turned off"), findsOneWidget);
+
+    await tap(tester, find.text("Turn on OpenCode"));
+    verify(() => driver.service.command(pluginId: "opencode", request: _enable)).called(1);
+    expect(find.text("That didn't help. It still can't start."), findsOneWidget);
+
+    driver.report(state: PluginSetupState.ready);
+    await pumpSetup(tester);
+    expect(find.text("OpenCode is ready on Studio Mac."), findsOneWidget);
+    expect(driver.settingsPages, isEmpty);
+    await tester.pump(SesoriFirstSetupView.readyHold);
+  });
+
+  testWidgets("a tool that can't start shows what its computer says and tries again", (tester) async {
+    driver.report(state: PluginSetupState.unknown, hint: "Run `codex --version` in a terminal.");
+    await show(tester);
+    driver.setup.open(pluginId: codexId, installsByHand: true);
+    await pumpSetup(tester);
+    expect(find.text("Codex can't start on Studio Mac yet."), findsOneWidget);
+    expect(find.text("Fix this on Studio Mac, then try again."), findsOneWidget);
+    expect(find.text("Run codex --version in a terminal.", findRichText: true), findsOneWidget);
+
+    await tap(tester, _key("sesori-first-setup-start"));
+    verify(() => driver.service.command(pluginId: codexId, request: _enable)).called(1);
+  });
+
+  testWidgets("Set up on the OpenCode card lines up with the text above it", (tester) async {
+    for (final mode in PregoInteractionMode.values) {
+      phone(tester);
+      driver.open();
+      await tester.pumpWidget(driver.view(mode: mode));
+      await pumpSetup(tester);
+      final setUp = find.descendant(of: _key("sesori-first-run-set-up-opencode"), matching: find.text("Set up"));
+      final body = find.textContaining("Free models");
+      expect(tester.getTopLeft(setUp).dx, tester.getTopLeft(body).dx, reason: mode.name);
+    }
+  });
+
   testWidgets("a tool that only its settings can help opens them", (tester) async {
+    driver = FirstSetupDriver(capabilities: const {});
     driver.report(state: PluginSetupState.runtimeOutdated);
     await show(tester);
     await tap(tester, _key("sesori-first-run-set-up-opencode"));
@@ -314,6 +435,8 @@ void main() {
     driver.installs.add(const {claudeId: PluginInstallState.failed()});
     await check();
     driver.installs.add(const {});
+    driver.report(state: PluginSetupState.unknown, hint: "Codex did not answer its setup check. Verify it and retry.");
+    await check();
     driver.report(state: PluginSetupState.authenticationRequired);
     await check();
     await tap(tester, _signIn);

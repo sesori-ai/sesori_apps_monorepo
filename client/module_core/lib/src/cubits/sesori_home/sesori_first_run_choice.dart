@@ -28,7 +28,7 @@ enum SesoriFirstRunAction() {
   /// The bridge still checks the tool: there is nothing to do until it knows.
   wait,
 
-  /// Anything else keeps the tool from starting; its settings say what.
+  /// Anything else keeps the tool from starting; its setup page says what.
   setUp,
 }
 

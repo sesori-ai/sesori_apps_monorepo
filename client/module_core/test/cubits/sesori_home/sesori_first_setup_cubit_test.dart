@@ -11,9 +11,12 @@ class _MockPluginManagementService() extends Mock implements PluginManagementSer
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
+class _MockLifecycleSource() extends Mock implements LifecycleSource;
+
 const _claude = "claude";
 const _codex = "codex";
 const _install = PluginLifecycleCommandRequest.install();
+const _enable = PluginLifecycleCommandRequest.enable();
 
 SesoriEligibleHarness _harness({
   required String pluginId,
@@ -77,12 +80,17 @@ void main() {
   late BehaviorSubject<Map<String, PluginInstallState>> installs;
   late BehaviorSubject<Map<String, PluginAuthenticationChallenge>> challenges;
   late SesoriProfileService profiles;
+  late BehaviorSubject<LifecycleState> lifecycle;
+  late LifecycleSource lifecycleSource;
 
   setUpAll(() => registerFallbackValue(_install));
 
   setUp(() {
     management = _MockPluginManagementService();
     profiles = _MockSesoriProfileService();
+    lifecycle = BehaviorSubject.seeded(LifecycleState.resumed, sync: true);
+    lifecycleSource = _MockLifecycleSource();
+    when(() => lifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycle.stream);
     computer = BehaviorSubject.seeded(_computer(), sync: true);
     snapshots = BehaviorSubject.seeded(_snapshot(), sync: true);
     installs = BehaviorSubject.seeded(const {}, sync: true);
@@ -108,8 +116,11 @@ void main() {
     });
   });
 
+  SesoriFirstSetupCubit newCubit() =>
+      SesoriFirstSetupCubit(managementService: management, profileService: profiles, lifecycleSource: lifecycleSource);
+
   Future<SesoriFirstSetupCubit> build() async {
-    final cubit = SesoriFirstSetupCubit(managementService: management, profileService: profiles);
+    final cubit = newCubit();
     addTearDown(cubit.close);
     await pumpEventQueue();
     return cubit;
@@ -253,7 +264,7 @@ void main() {
 
   test("a failed load after a reconnect keeps the running install's page, and is asked again", () {
     fakeAsync((async) {
-      final cubit = SesoriFirstSetupCubit(managementService: management, profileService: profiles);
+      final cubit = newCubit();
       async.flushMicrotasks();
       cubit.open(pluginId: _claude, installsByHand: true);
       async.flushMicrotasks();
@@ -283,14 +294,14 @@ void main() {
 
     snapshots.add(_snapshot(capabilities: const {}));
     await pumpEventQueue();
-    expect(cubit.state, at(const SesoriFirstSetupStep.installByHand()));
+    expect(cubit.state, at(const SesoriFirstSetupStep.installByHand(update: false)));
   });
 
   test("Try again during a check installs once the check is done", () {
     fakeAsync((async) {
       final check = Completer<void>();
       when(() => management.checkSetup(pluginId: _claude)).thenAnswer((_) => check.future);
-      final cubit = SesoriFirstSetupCubit(managementService: management, profileService: profiles);
+      final cubit = newCubit();
       async.flushMicrotasks();
       cubit.open(pluginId: _claude, installsByHand: true);
       async.flushMicrotasks();
@@ -326,13 +337,13 @@ void main() {
   test("a computer that can't install Claude Code gives the command, and notices the tool", () {
     fakeAsync((async) {
       snapshots.add(_snapshot(capabilities: const {PluginManagementCapability.authentication}));
-      final cubit = SesoriFirstSetupCubit(managementService: management, profileService: profiles);
+      final cubit = newCubit();
       async.flushMicrotasks();
       cubit.choose();
       expect(cubit.state, const SesoriFirstSetupState.choosing(installable: {}));
       cubit.open(pluginId: _claude, installsByHand: true);
       async.flushMicrotasks();
-      expect(cubit.state, at(const SesoriFirstSetupStep.installByHand()));
+      expect(cubit.state, at(const SesoriFirstSetupStep.installByHand(update: false)));
       verifyNever(
         () => management.command(
           pluginId: any(named: "pluginId"),
@@ -362,7 +373,7 @@ void main() {
   test("the checks stop with the page", () {
     fakeAsync((async) {
       installs.add(const {_claude: PluginInstallState.failed()});
-      final cubit = SesoriFirstSetupCubit(managementService: management, profileService: profiles);
+      final cubit = newCubit();
       async.flushMicrotasks();
       snapshots.add(_snapshot(capabilities: const {}));
       cubit.open(pluginId: _claude, installsByHand: true);
@@ -379,11 +390,101 @@ void main() {
     });
   });
 
-  test("a tool only its settings can help opens nothing", () async {
+  test("the checks stop while the app is in the background and start again after", () {
+    fakeAsync((async) {
+      snapshots.add(_snapshot(capabilities: const {}));
+      final cubit = newCubit();
+      async.flushMicrotasks();
+      cubit.open(pluginId: _claude, installsByHand: true);
+      async.elapse(SesoriFirstSetupCubit.checkInterval);
+      verify(() => management.checkSetup(pluginId: _claude)).called(1);
+
+      lifecycle
+        ..add(LifecycleState.inactive)
+        ..add(LifecycleState.hidden)
+        ..add(LifecycleState.paused);
+      async.elapse(SesoriFirstSetupCubit.checkInterval * 3);
+      // A new answer meanwhile does not start them.
+      snapshots.add(_snapshot(capabilities: const {}));
+      async.elapse(SesoriFirstSetupCubit.checkInterval * 3);
+      verifyNever(() => management.checkSetup(pluginId: _claude));
+
+      lifecycle.add(LifecycleState.resumed);
+      async.elapse(SesoriFirstSetupCubit.checkInterval * 2);
+      verify(() => management.checkSetup(pluginId: _claude)).called(2);
+
+      unawaited(cubit.close());
+      async.flushMicrotasks();
+    });
+  });
+
+  test("an old tool with a command is updated by hand, and noticed", () {
+    fakeAsync((async) {
+      snapshots.add(_snapshot(state: PluginSetupState.runtimeOutdated));
+      final cubit = newCubit();
+      async.flushMicrotasks();
+      expect(cubit.open(pluginId: _claude, installsByHand: true), isTrue);
+      async.flushMicrotasks();
+      expect(cubit.state, at(const SesoriFirstSetupStep.installByHand(update: true)));
+      async.elapse(SesoriFirstSetupCubit.checkInterval);
+      verify(() => management.checkSetup(pluginId: _claude)).called(1);
+      verifyNever(
+        () => management.command(
+          pluginId: any(named: "pluginId"),
+          request: any(named: "request"),
+        ),
+      );
+
+      snapshots.add(_snapshot(state: PluginSetupState.authenticationRequired));
+      async.flushMicrotasks();
+      expect(cubit.state, at(const SesoriFirstSetupStep.signIn()));
+
+      unawaited(cubit.close());
+      async.flushMicrotasks();
+    });
+  });
+
+  for (final (setup, reason) in [
+    (PluginSetupState.ready, SesoriHarnessUnavailableReason.turnedOff),
+    (PluginSetupState.ready, SesoriHarnessUnavailableReason.failed),
+    (PluginSetupState.unavailable, SesoriHarnessUnavailableReason.unusable),
+    (PluginSetupState.unknown, SesoriHarnessUnavailableReason.setupUnknown),
+    (PluginSetupState.runtimeOutdated, SesoriHarnessUnavailableReason.outdated),
+  ]) {
+    test("a tool that can't start as ${reason.name} is started from its page", () async {
+      computer.add(
+        _computer(
+          harnesses: [_harness(pluginId: _claude, reason: reason)],
+        ),
+      );
+      snapshots.add(_snapshot(state: setup, capabilities: const {PluginManagementCapability.lifecycle}));
+      final answer = Completer<PluginManagementMutationResult>();
+      when(() => management.command(pluginId: _claude, request: _enable)).thenAnswer((_) => answer.future);
+      final cubit = await build();
+      SesoriFirstSetupState blocked({required bool tried}) =>
+          at(SesoriFirstSetupStep.blocked(reason: reason, hint: null, tried: tried));
+
+      expect(cubit.open(pluginId: _claude, installsByHand: false), isTrue);
+      expect(cubit.state, blocked(tried: false));
+      final started = cubit.start();
+      unawaited(cubit.start());
+      expect(cubit.state, at(const SesoriFirstSetupStep.checking()));
+      answer.complete(const PluginManagementMutationResult.uncertain());
+      await started;
+      expect(cubit.state, blocked(tried: true));
+      verify(() => management.command(pluginId: _claude, request: _enable)).called(1);
+
+      computer.add(_computer(harnesses: [_harness(pluginId: _claude, reason: null)]));
+      await pumpEventQueue();
+      expect(cubit.state, at(const SesoriFirstSetupStep.ready()));
+    });
+  }
+
+  test("a computer that takes no start for the tool leaves it to the settings", () async {
     snapshots.add(_snapshot(state: PluginSetupState.runtimeOutdated));
     final cubit = await build();
 
-    expect(cubit.open(pluginId: _claude, installsByHand: true), isFalse);
+    expect(cubit.open(pluginId: _claude, installsByHand: false), isFalse);
     expect(cubit.state, const SesoriFirstSetupState.closed());
   });
 }

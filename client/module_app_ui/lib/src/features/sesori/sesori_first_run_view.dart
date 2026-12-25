@@ -507,6 +507,7 @@ class const _OpenCodeCard({required final VoidCallback? onSetUp}) extends Statel
                 hierarchy: PregoButtonsSolidHierarchy.link,
                 size: PregoButtonsSolidSize.sm,
                 trailingIcon: TablerRegular.chevron_right,
+                contentAtStart: true,
                 labelWraps: true,
                 onPressed: onSetUp,
               ),

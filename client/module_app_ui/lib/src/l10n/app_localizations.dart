@@ -10354,6 +10354,18 @@ abstract class AppLocalizations {
   /// **'Then paste the code it shows you here.'**
   String get sesoriFirstSetupPasteCode;
 
+  /// No description provided for @sesoriFirstSetupPasteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste code'**
+  String get sesoriFirstSetupPasteButton;
+
+  /// No description provided for @sesoriFirstSetupPasteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to paste. Copy the code on the sign-in page first.'**
+  String get sesoriFirstSetupPasteEmpty;
+
   /// No description provided for @sesoriFirstSetupSubmitCode.
   ///
   /// In en, this message translates to:
@@ -10438,17 +10450,17 @@ abstract class AppLocalizations {
   /// **'Try again, or pick another tool.'**
   String get sesoriFirstSetupFailedBodyRetry;
 
-  /// No description provided for @sesoriFirstSetupStopped.
+  /// Status in the card of a failed install, under a headline that says it did not install.
   ///
   /// In en, this message translates to:
-  /// **'{harness} couldn\'t be installed. Check {computer}\'s internet connection, then try again.'**
-  String sesoriFirstSetupStopped(String harness, String computer);
+  /// **'Check {computer}\'s internet connection.'**
+  String sesoriFirstSetupStopped(String computer);
 
-  /// No description provided for @sesoriFirstSetupRefused.
+  /// Status in the card of a failed install the computer did not start, under a headline that says it did not install.
   ///
   /// In en, this message translates to:
-  /// **'The installation couldn\'t start on {computer}. Try again in a moment.'**
-  String sesoriFirstSetupRefused(String computer);
+  /// **'The request didn\'t go through. Give it a moment.'**
+  String get sesoriFirstSetupRefused;
 
   /// Headline when the computer can't install the tool itself, above a command to run.
   ///
@@ -10461,6 +10473,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It takes one command.'**
   String get sesoriFirstSetupByHandBody;
+
+  /// Headline when the installed tool is too old, above a command that updates it.
+  ///
+  /// In en, this message translates to:
+  /// **'Update {harness} on {computer}.'**
+  String sesoriFirstSetupUpdateTitle(String harness, String computer);
 
   /// No description provided for @sesoriFirstSetupOrRunCommand.
   ///
@@ -10485,6 +10503,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I\'ll notice when it\'s there and go on to the sign-in.'**
   String get sesoriFirstSetupNoticing;
+
+  /// No description provided for @sesoriFirstSetupNoticingUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll notice when it\'s updated and carry on.'**
+  String get sesoriFirstSetupNoticingUpdate;
 
   /// No description provided for @sesoriFirstSetupCopyCommand.
   ///
@@ -10521,6 +10545,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Its settings say what to do.'**
   String get sesoriFirstSetupBlockedBody;
+
+  /// No description provided for @sesoriFirstSetupTurnedOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on, and I\'ll carry on from there.'**
+  String get sesoriFirstSetupTurnedOffBody;
+
+  /// No description provided for @sesoriFirstSetupTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on {harness}'**
+  String sesoriFirstSetupTurnOn(String harness);
+
+  /// Above what the computer says keeps a tool from starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix this on {computer}, then try again.'**
+  String sesoriFirstSetupHintBody(String computer);
+
+  /// No description provided for @sesoriFirstSetupStillBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t help. It still can\'t start.'**
+  String get sesoriFirstSetupStillBlocked;
 
   /// No description provided for @sesoriFirstSetupOpenToolSettings.
   ///

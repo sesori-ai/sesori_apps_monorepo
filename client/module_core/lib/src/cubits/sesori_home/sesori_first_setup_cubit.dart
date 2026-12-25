@@ -4,6 +4,7 @@ import "package:bloc/bloc.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../platform/lifecycle_source.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../services/models/plugin_install_state.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -20,6 +21,7 @@ import "sesori_first_setup_state.dart";
 class SesoriFirstSetupCubit({
   required final PluginManagementService _managementService,
   required final SesoriProfileService _profileService,
+  required final LifecycleSource _lifecycleSource,
 }) extends Cubit<SesoriFirstSetupState> {
   /// How often a tool the user may be installing by hand is looked for.
   static const checkInterval = Duration(seconds: 4);
@@ -36,7 +38,8 @@ class SesoriFirstSetupCubit({
   /// The user asked to install the open tool, and the request was not sent yet.
   bool _wantsInstall = false;
 
-  /// The user can install the open tool with a command, if the computer can't.
+  /// The user can install or update the open tool with a command, if the
+  /// computer can't.
   bool _installsByHand = false;
 
   /// Why the computer did not take the last request to install the open tool.
@@ -45,6 +48,12 @@ class SesoriFirstSetupCubit({
   /// The open tool's install ended, and the computer's next answer says how
   /// the tool is now.
   bool _settling = false;
+
+  /// The computer is starting the open tool.
+  bool _starting = false;
+
+  /// The computer was asked to start the open tool, and still can't.
+  bool _startTried = false;
 
   this : super(const SesoriFirstSetupState.closed()) {
     _subscriptions
@@ -56,7 +65,8 @@ class SesoriFirstSetupCubit({
         }),
       )
       ..add(_managementService.installStates.pairwise().listen((pair) => _onInstalls(was: pair.first, now: pair.last)))
-      ..add(_managementService.authenticationChallenges.listen((_) => _update()));
+      ..add(_managementService.authenticationChallenges.listen((_) => _update()))
+      ..add(_lifecycleSource.lifecycleStateStream.listen((_) => _update()));
   }
 
   /// Opens the pick between the suggested tools.
@@ -64,7 +74,7 @@ class SesoriFirstSetupCubit({
 
   /// Sets [pluginId] up, installing it if it is missing. Returns false, and
   /// opens nothing, when only the tool's settings can help. [installsByHand]
-  /// says the page has a command for a tool the computer can't install.
+  /// says the page has a command that installs or updates the tool.
   bool open({required String pluginId, required bool installsByHand}) {
     if (_stepOf(pluginId: pluginId, installsByHand: installsByHand) is SesoriFirstSetupNeedsSettings) return false;
     _open(
@@ -83,6 +93,25 @@ class SesoriFirstSetupCubit({
     _update();
   }
 
+  /// Has the computer turn the open tool on, look at it again and start it.
+  Future<void> start() async {
+    final current = state;
+    if (current is! SesoriFirstSetupTool || _starting) return;
+    _starting = true;
+    _update();
+    await _managementService.command(
+      pluginId: current.pluginId,
+      request: const PluginLifecycleCommandRequest.enable(),
+    );
+    await _profileService.refresh();
+    if (isClosed) return;
+    if (state case SesoriFirstSetupTool(:final pluginId) when pluginId == current.pluginId) {
+      _starting = false;
+      _startTried = true;
+      _update();
+    }
+  }
+
   /// Has the computer look at the open tool again, such as after its sign-in,
   /// and returns once its answer shows.
   Future<void> recheck() async {
@@ -96,6 +125,8 @@ class SesoriFirstSetupCubit({
   void _open({required SesoriFirstSetupState page, bool install = false, bool installsByHand = false}) {
     _refusal = null;
     _settling = false;
+    _starting = false;
+    _startTried = false;
     _wantsInstall = install;
     _installsByHand = installsByHand;
     emit(page);
@@ -255,13 +286,16 @@ class SesoriFirstSetupCubit({
         _wantsInstall
             ? const SesoriFirstSetupStep.installing()
             : SesoriFirstSetupStep.installFailed(problem: _refusal ?? SesoriInstallProblem.stopped),
-      PluginSetupState.runtimeMissing when installsByHand => const SesoriFirstSetupStep.installByHand(),
+      PluginSetupState.runtimeMissing when installsByHand => const SesoriFirstSetupStep.installByHand(update: false),
+      // The bridge installs no second copy next to an old one, so the user
+      // updates that one.
+      PluginSetupState.runtimeOutdated when installsByHand => const SesoriFirstSetupStep.installByHand(update: true),
       PluginSetupState.authenticationRequired when capabilities.contains(PluginManagementCapability.authentication) =>
         const SesoriFirstSetupStep.signIn(),
       PluginSetupState.runtimeMissing ||
       PluginSetupState.authenticationRequired ||
       PluginSetupState.runtimeOutdated ||
-      PluginSetupState.unavailable => SesoriFirstSetupStep.needsSettings(reason: reason),
+      PluginSetupState.unavailable => _blocked(plugin: plugin, reason: reason),
       // The setup is fine or not known, so what keeps Sesori off it decides.
       PluginSetupState.ready || PluginSetupState.notInspected || PluginSetupState.unknown => switch (reason) {
         SesoriHarnessUnavailableReason.outdated ||
@@ -269,7 +303,7 @@ class SesoriFirstSetupCubit({
         SesoriHarnessUnavailableReason.failed ||
         SesoriHarnessUnavailableReason.turnedOff ||
         SesoriHarnessUnavailableReason.setupUnknown ||
-        SesoriHarnessUnavailableReason.unknown => SesoriFirstSetupStep.needsSettings(reason: reason),
+        SesoriHarnessUnavailableReason.unknown => _blocked(plugin: plugin, reason: reason),
         // These pass, or Sesori's own state is about to catch up.
         SesoriHarnessUnavailableReason.checking ||
         SesoriHarnessUnavailableReason.installing ||
@@ -281,10 +315,31 @@ class SesoriFirstSetupCubit({
     };
   }
 
+  /// A tool that can't start, with a start to try where the computer takes one.
+  SesoriFirstSetupStep _blocked({
+    required PluginManagementMetadata plugin,
+    required SesoriHarnessUnavailableReason? reason,
+  }) {
+    if (!plugin.managementCapabilities.contains(PluginManagementCapability.lifecycle)) {
+      return SesoriFirstSetupStep.needsSettings(reason: reason);
+    }
+    if (_starting) return const SesoriFirstSetupStep.checking();
+    return SesoriFirstSetupStep.blocked(
+      reason: reason,
+      hint: plugin.failureReason ?? plugin.setup.actionHint,
+      tried: _startTried,
+    );
+  }
+
   /// Looks for [pluginId] on the computer every [checkInterval], since only a
-  /// fresh inspection notices a tool installed outside Sesori. Null stops.
+  /// fresh inspection notices a tool installed outside Sesori. Null stops, and
+  /// so does an app in the background.
   void _runChecks({required String? pluginId}) {
-    if (pluginId == null) {
+    final inBackground = switch (_lifecycleSource.lifecycleState) {
+      LifecycleState.hidden || LifecycleState.paused || LifecycleState.detached => true,
+      LifecycleState.resumed || LifecycleState.inactive => false,
+    };
+    if (pluginId == null || inBackground) {
       _checks?.cancel();
       _checks = null;
       return;

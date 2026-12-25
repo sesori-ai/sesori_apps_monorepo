@@ -484,6 +484,16 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
     );
   }
 
+  Future<void> _pasteCode() async {
+    final text = await readClipboardText();
+    if (!mounted) return;
+    if (text == null) {
+      return PregoPopupAlertPresenter.of(context).show(title: context.loc.sesoriFirstSetupPasteEmpty);
+    }
+    // Typed into while the clipboard was read.
+    if (_code.text.isEmpty) _code.text = text;
+  }
+
   Future<void> _copyCode({required String code}) => _copy(
     context: context,
     text: code,
@@ -552,8 +562,8 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
               status: _StatusLine(
                 dot: colors.fgErrorPrimary,
                 text: switch (problem) {
-                  SesoriInstallProblem.stopped => loc.sesoriFirstSetupStopped(widget.name, widget.computer),
-                  SesoriInstallProblem.refused => loc.sesoriFirstSetupRefused(widget.computer),
+                  SesoriInstallProblem.stopped => loc.sesoriFirstSetupStopped(widget.computer),
+                  SesoriInstallProblem.refused => loc.sesoriFirstSetupRefused,
                 },
               ),
               actions: [
@@ -565,22 +575,72 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
               ],
             ),
             const SizedBox(height: PregoSpacing.x2l),
-            ..._commands(intro: loc.sesoriFirstSetupOrRunCommand(widget.computer)),
+            ..._commands(
+              intro: loc.sesoriFirstSetupOrRunCommand(widget.computer),
+              noticing: loc.sesoriFirstSetupNoticing,
+            ),
             pickAnother,
           ],
         );
-      case SesoriFirstSetupInstallByHand():
+      case SesoriFirstSetupInstallByHand(:final update):
         return (
           id: "byHand",
           waiting: false,
-          headline: loc.sesoriFirstSetupByHandTitle(widget.name, widget.computer),
+          headline: update
+              ? loc.sesoriFirstSetupUpdateTitle(widget.name, widget.computer)
+              : loc.sesoriFirstSetupByHandTitle(widget.name, widget.computer),
           line: loc.sesoriFirstSetupByHandBody,
           body: [
             _card(
-              status: _StatusLine(dot: colors.fgQuaternary, text: loc.sesoriFirstRunNotInstalled),
+              status: update
+                  ? _StatusLine(dot: colors.fgWarningPrimary, text: loc.sesoriFirstRunOutdated)
+                  : _StatusLine(dot: colors.fgQuaternary, text: loc.sesoriFirstRunNotInstalled),
             ),
             const SizedBox(height: PregoSpacing.x2l),
-            ..._commands(intro: loc.sesoriFirstSetupRunCommand(widget.computer)),
+            ..._commands(
+              intro: loc.sesoriFirstSetupRunCommand(widget.computer),
+              noticing: update ? loc.sesoriFirstSetupNoticingUpdate : loc.sesoriFirstSetupNoticing,
+            ),
+            pickAnother,
+          ],
+        );
+      case SesoriFirstSetupBlocked(:final reason, :final hint, :final tried):
+        final turnedOff = reason == SesoriHarnessUnavailableReason.turnedOff;
+        return (
+          id: "blocked",
+          waiting: false,
+          headline: loc.sesoriFirstSetupBlockedTitle(widget.name, widget.computer),
+          line: switch (hint) {
+            _ when turnedOff => loc.sesoriFirstSetupTurnedOffBody,
+            null => loc.sesoriFirstSetupFailedBodyRetry,
+            _ => loc.sesoriFirstSetupHintBody(widget.computer),
+          },
+          body: [
+            _card(
+              status: _StatusLine(
+                dot: colors.fgWarningPrimary,
+                text: sesoriHarnessUnavailableText(loc: loc, reason: reason),
+              ),
+              actions: [
+                if (hint != null && !turnedOff) ...[
+                  PregoInlineCodeText(
+                    text: hint,
+                    style: context.prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: PregoSpacing.lg),
+                ],
+                _MainButton(
+                  key: const Key("sesori-first-setup-start"),
+                  label: turnedOff ? loc.sesoriFirstSetupTurnOn(widget.name) : loc.sesoriRetry,
+                  onTap: () => unawaited(setup.start()),
+                ),
+              ],
+            ),
+            if (tried) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              _Note(text: loc.sesoriFirstSetupStillBlocked, failed: true),
+            ],
+            const SizedBox(height: PregoSpacing.lg),
             pickAnother,
           ],
         );
@@ -740,9 +800,13 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       await management.launchAuthenticationBrowser();
     }
 
-    void submitCode() => (ended || cancelling) && problem != null
-        ? sayWhy(problem: problem)
-        : unawaited(management.submitAuthenticationCode(code: _code.text));
+    void submitCode() {
+      // The keyboard's Done, as an ended sign-in takes no code.
+      if (ended) return unawaited(openPage());
+      if (cancelling && problem != null) return sayWhy(problem: problem);
+      unawaited(management.submitAuthenticationCode(code: _code.text));
+    }
+
     final problemNote = [
       if (problem != null) ...[
         const SizedBox(height: PregoSpacing.md),
@@ -778,27 +842,48 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
         title: loc.sesoriFirstSetupSigningInTitle(_maker),
         line: loc.sesoriFirstSetupPasteCode,
         actions: <Widget>[
-          PregoInputField(
-            key: const Key("sesori-first-setup-code-input"),
-            controller: _code,
-            label: loc.harnessAuthenticationPastedCodeLabel,
-            autocorrect: false,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submitCode(),
+          ValueListenableBuilder(
+            valueListenable: _code,
+            builder: (context, code, _) => PregoInputField(
+              key: const Key("sesori-first-setup-code-input"),
+              controller: _code,
+              label: loc.harnessAuthenticationPastedCodeLabel,
+              autocorrect: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => submitCode(),
+              // A computer pastes with its keyboard.
+              trailing: switch (PregoInteractionScope.of(context)) {
+                PregoInteractionMode.touch when code.text.isEmpty => _CodeButton(
+                  key: const Key("sesori-first-setup-paste-code"),
+                  icon: TablerRegular.clipboard,
+                  tooltip: loc.sesoriFirstSetupPasteButton,
+                  onTap: () => unawaited(_pasteCode()),
+                ),
+                PregoInteractionMode.touch || PregoInteractionMode.pointer => null,
+              },
+            ),
           ),
           ...problemNote,
           const SizedBox(height: PregoSpacing.lg),
-          _MainButton(
-            key: const Key("sesori-first-setup-submit-code"),
-            label: loc.sesoriFirstSetupSubmitCode,
-            onTap: submitCode,
-          ),
-          const SizedBox(height: PregoSpacing.md),
-          _QuietButton(
-            key: const Key("sesori-first-setup-open-page"),
-            label: loc.sesoriFirstSetupOpenPageAgain,
-            onTap: openPage,
-          ),
+          if (ended)
+            _MainButton(
+              key: const Key("sesori-first-setup-open-page"),
+              label: loc.sesoriFirstSetupOpenPageAgain,
+              onTap: openPage,
+            )
+          else ...[
+            _MainButton(
+              key: const Key("sesori-first-setup-submit-code"),
+              label: loc.sesoriFirstSetupSubmitCode,
+              onTap: submitCode,
+            ),
+            const SizedBox(height: PregoSpacing.md),
+            _QuietButton(
+              key: const Key("sesori-first-setup-open-page"),
+              label: loc.sesoriFirstSetupOpenPageAgain,
+              onTap: openPage,
+            ),
+          ],
         ],
       ),
       PluginAuthenticationBrowserChallenge() => (
@@ -873,9 +958,9 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
     ),
   );
 
-  /// The maker's command to install the tool by hand; nothing for a tool
+  /// The maker's command to install or update the tool by hand; nothing for a tool
   /// without one.
-  List<Widget> _commands({required String intro}) {
+  List<Widget> _commands({required String intro, required String noticing}) {
     final loc = context.loc;
     final prego = context.prego;
     final commands = _suggested?.installCommands(platform: widget.platform) ?? const [];
@@ -903,7 +988,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
         _Note(text: loc.sesoriFirstSetupTwoCommands),
         const SizedBox(height: PregoSpacing.md),
       ],
-      _Note(text: loc.sesoriFirstSetupNoticing),
+      _Note(text: noticing),
       const SizedBox(height: PregoSpacing.lg),
     ];
   }
@@ -992,6 +1077,22 @@ class const _BusyLine({required final String text}) extends StatelessWidget {
   }
 }
 
+/// Copies or pastes the text it sits beside.
+class const _CodeButton({
+  super.key,
+  required final IconData icon,
+  required final String tooltip,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onTap,
+    constraints: const BoxConstraints.tightFor(width: _minTapTarget, height: _minTapTarget),
+    icon: Icon(icon, size: 20, color: context.prego.colors.fgPrimary),
+  );
+}
+
 /// Text to copy, with its copy button.
 class const _CopyBox({
   super.key,
@@ -1019,12 +1120,7 @@ class const _CopyBox({
         child: Row(
           children: [
             Expanded(child: Text(text, style: style)),
-            IconButton(
-              tooltip: tooltip,
-              onPressed: onCopy,
-              constraints: const BoxConstraints.tightFor(width: _minTapTarget, height: _minTapTarget),
-              icon: Icon(TablerRegular.copy, size: 20, color: colors.fgPrimary),
-            ),
+            _CodeButton(icon: TablerRegular.copy, tooltip: tooltip, onTap: onCopy),
           ],
         ),
       ),

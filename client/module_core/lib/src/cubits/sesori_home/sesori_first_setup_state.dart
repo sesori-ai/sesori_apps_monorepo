@@ -26,11 +26,22 @@ sealed class SesoriFirstSetupStep with _$SesoriFirstSetupStep {
   const factory installing() = SesoriFirstSetupInstalling;
   const factory installFailed({required SesoriInstallProblem problem}) = SesoriFirstSetupInstallFailed;
 
-  /// The computer's bridge can't install this tool, so the user does.
-  const factory installByHand() = SesoriFirstSetupInstallByHand;
+  /// The computer's bridge can't install this tool, or [update] an old one, so
+  /// the user does.
+  const factory installByHand({required bool update}) = SesoriFirstSetupInstallByHand;
   const factory signIn() = SesoriFirstSetupSignIn;
 
-  /// Something only the tool's settings can fix, such as a turned-off tool.
+  /// The tool is there and can't start, such as while it is turned off. [hint]
+  /// is what the computer says to do about it, and [tried] whether a start from
+  /// here did not help.
+  const factory blocked({
+    required SesoriHarnessUnavailableReason? reason,
+    required String? hint,
+    required bool tried,
+  }) = SesoriFirstSetupBlocked;
+
+  /// Something this page can't help with, as the computer takes no start for
+  /// the tool.
   const factory needsSettings({required SesoriHarnessUnavailableReason? reason}) = SesoriFirstSetupNeedsSettings;
   const factory ready() = SesoriFirstSetupReady;
 }

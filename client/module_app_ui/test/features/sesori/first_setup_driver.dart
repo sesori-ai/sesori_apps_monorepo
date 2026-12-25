@@ -14,6 +14,8 @@ class _MockPluginManagementService() extends Mock implements PluginManagementSer
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
+class _MockLifecycleSource() extends Mock implements LifecycleSource;
+
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
 
 const claudeId = "claude";
@@ -45,6 +47,7 @@ BridgeSummary studioMac({BridgePlatform platform = BridgePlatform.macos}) => Bri
 /// A computer the first setup's own cubits talk to.
 class FirstSetupDriver({
   final Set<PluginManagementCapability> capabilities = const {
+    PluginManagementCapability.lifecycle,
     PluginManagementCapability.install,
     PluginManagementCapability.authentication,
   },
@@ -55,6 +58,8 @@ class FirstSetupDriver({
     registerFallbackValue(Uri());
     registerFallbackValue(UrlLaunchMode.externalApp);
     when(() => _profiles.computer).thenAnswer((_) => _computer.stream);
+    when(() => _lifecycle.lifecycleStateStream)
+        .thenAnswer((_) => BehaviorSubject.seeded(LifecycleState.resumed).stream);
     when(_profiles.refresh).thenAnswer((_) async {});
     when(() => service.snapshots).thenAnswer((_) => _snapshots.stream);
     when(() => service.installStates).thenAnswer((_) => installs.stream);
@@ -71,7 +76,7 @@ class FirstSetupDriver({
     ).thenAnswer((
       call,
     ) async {
-      if (call.namedArguments[#pluginId] case final String pluginId) {
+      if (call.namedArguments case {#pluginId: final String pluginId, #request: PluginLifecycleInstallRequest()}) {
         installs.add({pluginId: const PluginInstallState.inProgress(progress: PluginInstallProgress.unknown())});
       }
       return const PluginManagementMutationResult.uncertain();
@@ -100,6 +105,7 @@ class FirstSetupDriver({
 
   final PluginManagementService service = _MockPluginManagementService();
   final SesoriProfileService _profiles = _MockSesoriProfileService();
+  final LifecycleSource _lifecycle = _MockLifecycleSource();
   final UrlLauncher launcher = _MockUrlLauncher();
   final _computer = BehaviorSubject<SesoriComputerState>(sync: true);
   final _snapshots = BehaviorSubject<PluginManagementLoadResult>(sync: true);
@@ -117,8 +123,9 @@ class FirstSetupDriver({
   final List<String> uses = [];
   final List<String> settingsPages = [];
 
-  /// What the computer says about every tool from now on.
-  void report({required PluginSetupState state}) {
+  /// What the computer says about every tool from now on: [reason] is why it
+  /// can't start where [state] does not say it, and [hint] what to do.
+  void report({required PluginSetupState state, SesoriHarnessUnavailableReason? reason, String? hint}) {
     harnesses = [
       for (final (id, name) in const [
         (claudeId, "Claude Code"),
@@ -129,8 +136,9 @@ class FirstSetupDriver({
         SesoriEligibleHarness(
           pluginId: id,
           name: name,
-          available: state == PluginSetupState.ready,
+          available: state == PluginSetupState.ready && reason == null,
           unavailableReason: switch (state) {
+            _ when reason != null => reason,
             PluginSetupState.ready => null,
             PluginSetupState.runtimeMissing => SesoriHarnessUnavailableReason.notInstalled,
             PluginSetupState.authenticationRequired => SesoriHarnessUnavailableReason.signInRequired,
@@ -157,7 +165,7 @@ class FirstSetupDriver({
                   displayName: harness.name,
                   state: state,
                   runtimeVersion: null,
-                  actionHint: null,
+                  actionHint: hint,
                 ),
                 runtimeState: PluginRuntimeState.dormant,
                 workState: PluginManagementWorkState.idle,
@@ -189,7 +197,11 @@ class FirstSetupDriver({
   /// A new app or phone, or the page opened again: new cubits on the same
   /// computer.
   void open() {
-    setup = SesoriFirstSetupCubit(managementService: service, profileService: _profiles);
+    setup = SesoriFirstSetupCubit(
+      managementService: service,
+      profileService: _profiles,
+      lifecycleSource: _lifecycle,
+    );
     management = PluginManagementCubit(service: service, urlLauncher: launcher);
     addTearDown(management.close);
     addTearDown(setup.close);

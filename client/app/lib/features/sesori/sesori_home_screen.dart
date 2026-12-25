@@ -53,6 +53,7 @@ class const SesoriHomeScreen({
           create: (_) => SesoriFirstSetupCubit(
             managementService: getIt<PluginManagementService>(),
             profileService: getIt<SesoriProfileService>(),
+            lifecycleSource: getIt<LifecycleSource>(),
           ),
         ),
         // Runs the first setup's sign-in.

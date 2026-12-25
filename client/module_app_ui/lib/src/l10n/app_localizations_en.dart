@@ -6148,6 +6148,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstSetupPasteCode => 'Then paste the code it shows you here.';
 
   @override
+  String get sesoriFirstSetupPasteButton => 'Paste code';
+
+  @override
+  String get sesoriFirstSetupPasteEmpty => 'Nothing to paste. Copy the code on the sign-in page first.';
+
+  @override
   String get sesoriFirstSetupSubmitCode => 'Continue';
 
   @override
@@ -6196,14 +6202,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstSetupFailedBodyRetry => 'Try again, or pick another tool.';
 
   @override
-  String sesoriFirstSetupStopped(String harness, String computer) {
-    return '$harness couldn\'t be installed. Check $computer\'s internet connection, then try again.';
+  String sesoriFirstSetupStopped(String computer) {
+    return 'Check $computer\'s internet connection.';
   }
 
   @override
-  String sesoriFirstSetupRefused(String computer) {
-    return 'The installation couldn\'t start on $computer. Try again in a moment.';
-  }
+  String get sesoriFirstSetupRefused => 'The request didn\'t go through. Give it a moment.';
 
   @override
   String sesoriFirstSetupByHandTitle(String harness, String computer) {
@@ -6212,6 +6216,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstSetupByHandBody => 'It takes one command.';
+
+  @override
+  String sesoriFirstSetupUpdateTitle(String harness, String computer) {
+    return 'Update $harness on $computer.';
+  }
 
   @override
   String sesoriFirstSetupOrRunCommand(String computer) {
@@ -6228,6 +6237,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstSetupNoticing => 'I\'ll notice when it\'s there and go on to the sign-in.';
+
+  @override
+  String get sesoriFirstSetupNoticingUpdate => 'I\'ll notice when it\'s updated and carry on.';
 
   @override
   String get sesoriFirstSetupCopyCommand => 'Copy command';
@@ -6248,6 +6260,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstSetupBlockedBody => 'Its settings say what to do.';
+
+  @override
+  String get sesoriFirstSetupTurnedOffBody => 'Turn it on, and I\'ll carry on from there.';
+
+  @override
+  String sesoriFirstSetupTurnOn(String harness) {
+    return 'Turn on $harness';
+  }
+
+  @override
+  String sesoriFirstSetupHintBody(String computer) {
+    return 'Fix this on $computer, then try again.';
+  }
+
+  @override
+  String get sesoriFirstSetupStillBlocked => 'That didn\'t help. It still can\'t start.';
 
   @override
   String get sesoriFirstSetupOpenToolSettings => 'Open its settings';
