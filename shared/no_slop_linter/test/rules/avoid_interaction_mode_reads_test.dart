@@ -26,11 +26,12 @@ class AvoidInteractionModeReadsTest extends AnalysisRuleTest {
   String get _sharedFile => '$_appUi/lib/src/widget.dart';
 
   @override
-  void writeTestPackageConfig(PackageConfigFileBuilder config) {
-    super.writeTestPackageConfig(
-      config.copy()
+  void writeTestPackageConfig2({PackageConfigFileBuilder? config, String? languageVersion}) {
+    super.writeTestPackageConfig2(
+      config: (config ?? PackageConfigFileBuilder()).copy()
         ..add(name: 'theme_prego', rootFolder: getFolder(_themePrego))
         ..add(name: 'sesori_app_ui', rootFolder: getFolder(_appUi)),
+      languageVersion: languageVersion,
     );
   }
 
