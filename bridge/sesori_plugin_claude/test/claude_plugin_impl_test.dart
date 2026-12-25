@@ -2452,6 +2452,43 @@ void main() {
       await subscription.cancel();
     });
 
+    test("an interrupted turn still reports its token usage once", () async {
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+
+      final abort = harness.plugin.abortSession(
+        sessionId: testSessionId,
+        subAgents: PluginAbortSubAgentPolicy.stop,
+        useAtomicStop: false,
+        knownSubAgentSessionIds: const {},
+      );
+      await _waitForControl(process, "interrupt");
+      await pump();
+      process.emit({
+        ..._interruptedResult(),
+        "modelUsage": {
+          "model": {
+            "inputTokens": 10,
+            "cacheReadInputTokens": 40,
+            "cacheCreationInputTokens": 60,
+            "outputTokens": 5,
+          },
+        },
+      });
+      await abort;
+      await pump();
+
+      final usage = events.whereType<BridgeSseTurnUsage>().single.usage;
+      expect(
+        [usage.inputTokens, usage.cacheReadTokens, usage.cacheWriteTokens, usage.outputTokens],
+        [10, 40, 60, 5],
+      );
+      await subscription.cancel();
+    });
+
     test("a Stop shows one stopped row live and after a reload, with no interrupt bubble or filler", () async {
       final events = <BridgeSseEvent>[];
       final subscription = harness.plugin.events.listen(events.add);

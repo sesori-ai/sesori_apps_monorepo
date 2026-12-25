@@ -5,6 +5,7 @@ import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
 import "../../models/claude_task_type.dart";
 import "../../models/claude_tool_use_result.dart";
+import "claude_token_usage_dto.dart";
 
 /// One line of the CLI's stream-json stdout.
 ///
@@ -519,6 +520,13 @@ final class const ClaudeResultMessage({
   /// What started the turn this result ends: `taskNotification` when the
   /// CLI answered a background task's notification on its own.
   required final ClaudeMessageOriginKind originKind,
+
+  /// This turn's main loop, without its sub-agents.
+  required final ClaudeTokenUsageDto? turnUsage,
+
+  /// Everything the session spent so far, sub-agents included: one entry per
+  /// model, null when malformed. Empty after `/clear`.
+  required final List<ClaudeTokenUsageDto?>? modelUsage,
   required super.sessionId,
   required super.uuid,
 }) extends ClaudeStreamMessage {
@@ -535,6 +543,13 @@ final class const ClaudeResultMessage({
       errors: _stringList(json["errors"]),
       apiErrorStatus: _intOrNull(json["api_error_status"]),
       originKind: ClaudeMessageOriginKind.parse(kind: _mapOrEmpty(json["origin"])["kind"]),
+      turnUsage: ClaudeTokenUsageDto.fromJsonOrNull(json: json["usage"]),
+      modelUsage: switch (json["modelUsage"]) {
+        final Map<Object?, Object?> models => [
+          for (final usage in models.values) ClaudeTokenUsageDto.fromJsonOrNull(json: usage),
+        ],
+        _ => null,
+      },
       sessionId: sessionId,
       uuid: uuid,
     );

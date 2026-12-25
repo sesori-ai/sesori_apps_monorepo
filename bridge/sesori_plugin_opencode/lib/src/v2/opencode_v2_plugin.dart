@@ -16,6 +16,7 @@ import "repositories/opencode_v2_activity_tracker.dart";
 import "repositories/opencode_v2_command_echo_tracker.dart";
 import "repositories/opencode_v2_compaction_tracker.dart";
 import "repositories/opencode_v2_repository.dart";
+import "repositories/opencode_v2_turn_usage_tracker.dart";
 import "repositories/v2_message_mapper.dart";
 import "repositories/v2_model_mapper.dart";
 import "repositories/v2_sesori_tools_repository.dart";
@@ -73,6 +74,7 @@ class OpenCodeV2Plugin._({
         tracker: OpenCodeV2ActivityTracker(),
         compactions: OpenCodeV2CompactionTracker(),
         commandEchoes: OpenCodeV2CommandEchoTracker(),
+        turnUsage: OpenCodeV2TurnUsageTracker(),
         mapper: V2EventMapper(modelMapper: modelMapper, messageMapper: messageMapper),
         modelMapper: modelMapper,
         formAnswerMapper: const V2FormAnswerMapper(),

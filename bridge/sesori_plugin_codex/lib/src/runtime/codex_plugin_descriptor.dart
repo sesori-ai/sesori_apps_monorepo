@@ -28,6 +28,7 @@ import "../repositories/codex_message_repository.dart";
 import "../repositories/codex_sub_agent_tracker.dart";
 import "../repositories/codex_tool_lifecycle_tracker.dart";
 import "../repositories/codex_tool_outcome_repository.dart";
+import "../repositories/codex_turn_usage_tracker.dart";
 import "../repositories/mappers/codex_image_attachment_mapper.dart";
 import "../repositories/mappers/codex_rollout_tool_mapper.dart";
 import "../repositories/mappers/codex_session_mapper.dart";
@@ -114,6 +115,7 @@ CodexPlugin buildCodexPlugin({
     toolLifecycleTracker: CodexToolLifecycleTracker(
       rolloutToolMapper: rolloutToolMapper,
     ),
+    turnUsage: CodexTurnUsageTracker(),
     toolOutcomeRepository: toolOutcomeRepository,
     commandExecutionParser: const CodexCommandExecutionParser(),
     fileChangeParser: const CodexFileChangeParser(),

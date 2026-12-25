@@ -14,6 +14,7 @@ import "api/models/codex_pending_input.dart";
 import "api/models/codex_rollout_dto.dart";
 import "api/models/codex_sub_agent_item_dto.dart";
 import "api/models/codex_sub_agent_item_event_dto.dart";
+import "api/models/codex_token_usage_dto.dart";
 import "api/models/codex_turn_dto.dart";
 import "api/parsers/codex_command_execution_parser.dart";
 import "api/parsers/codex_file_change_parser.dart";
@@ -33,6 +34,7 @@ import "repositories/codex_skill_repository.dart";
 import "repositories/codex_thread_repository.dart";
 import "repositories/codex_tool_lifecycle_tracker.dart";
 import "repositories/codex_tool_outcome_repository.dart";
+import "repositories/codex_turn_usage_tracker.dart";
 import "repositories/mappers/codex_mcp_mapper.dart";
 import "repositories/mappers/codex_question_mapper.dart";
 import "repositories/mappers/codex_user_agent_mapper.dart";
@@ -71,6 +73,7 @@ class CodexPlugin._({
   required final CodexEventMapper _eventMapper,
   required final CodexRolloutTailer _rolloutTailer,
   required final CodexToolLifecycleTracker _toolLifecycleTracker,
+  required final CodexTurnUsageTracker _turnUsage,
   required final CodexToolOutcomeRepository _toolOutcomeRepository,
   required final CodexCommandExecutionParser _commandExecutionParser,
   required final CodexFileChangeParser _fileChangeParser,
@@ -276,6 +279,7 @@ class CodexPlugin._({
     required CodexEventMapper eventMapper,
     required CodexRolloutTailer rolloutTailer,
     required CodexToolLifecycleTracker toolLifecycleTracker,
+    required CodexTurnUsageTracker turnUsage,
     required CodexToolOutcomeRepository toolOutcomeRepository,
     required CodexCommandExecutionParser commandExecutionParser,
     required CodexFileChangeParser fileChangeParser,
@@ -296,6 +300,7 @@ class CodexPlugin._({
          eventMapper: eventMapper,
          rolloutTailer: rolloutTailer,
          toolLifecycleTracker: toolLifecycleTracker,
+         turnUsage: turnUsage,
          toolOutcomeRepository: toolOutcomeRepository,
          commandExecutionParser: commandExecutionParser,
          fileChangeParser: fileChangeParser,
@@ -612,6 +617,23 @@ class CodexPlugin._({
     });
   }
 
+  /// Announces a turn's token usage once it ended, whatever its status.
+  void _trackTurnUsage({required CodexServerNotification notification}) {
+    final CodexServerNotification(:method, :params, :threadId) = notification;
+    if (method == "thread/tokenUsage/updated") {
+      _turnUsage.observeUsage(update: CodexTokenUsageUpdatedDto.fromJson(params));
+      return;
+    }
+    if (method != "turn/started" && method != "turn/completed") return;
+    final turnId = _notificationTurnId(params: params);
+    if (threadId == null || turnId == null) return;
+    if (method == "turn/started") {
+      _turnUsage.observeTurnStarted(threadId: threadId, turnId: turnId);
+    } else if (_turnUsage.takeTurn(threadId: threadId, turnId: turnId) case final usage?) {
+      _eventBuffer.add(BridgeSseTurnUsage(usage: usage));
+    }
+  }
+
   Future<void> _handleNotification({required CodexServerNotification notification}) async {
     // Codex reconnects by itself and the turn goes on: only the error it gives up with ends it.
     if (notification case CodexServerNotification(method: "error", params: {"willRetry": true})) return;
@@ -624,6 +646,7 @@ class CodexPlugin._({
       _eventMapper.mapThreadStarted(record: thread).forEach(_eventBuffer.add);
       return;
     }
+    _trackTurnUsage(notification: notification);
     final threadId = notification.threadId;
     if (threadId != null) _idleThreads.noteActivity(threadId: threadId);
     if (threadId != null && _deletedThreadIds.contains(threadId)) {
@@ -1225,6 +1248,7 @@ class CodexPlugin._({
     );
     _eventMapper.setThreadTime(record: thread);
     final threadId = thread.id;
+    _turnUsage.recordNewThread(threadId: threadId);
     _recordAuthoritativeThreadCreation(threadId: threadId);
     // codex's ThreadStartResponse carries the resolved model alongside the
     // thread; record it so live-streamed assistant messages are stamped with
@@ -1348,6 +1372,7 @@ class CodexPlugin._({
     _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     final thread = await _sessionService.forkThread(threadId: sessionId, throughMessageId: throughMessageId);
     final threadId = thread.id;
+    _turnUsage.recordRestoredThread(threadId: threadId);
     _eventMapper.setThreadTime(record: thread);
     _recordAuthoritativeThreadCreation(threadId: threadId);
     _eventMapper.setThreadModel(threadId: threadId, model: thread.model);
@@ -1946,6 +1971,7 @@ class CodexPlugin._({
     required int evidenceRevision,
   }) {
     if (resumed == null) return null;
+    _turnUsage.recordRestoredThread(threadId: threadId);
     final CodexResumedThread(:thread, :runningTurnId) = resumed;
     _sessionService.observeResumedThread(
       thread: thread,

@@ -1,4 +1,6 @@
 import "dart:async";
+import "dart:convert";
+import "dart:io";
 
 import "package:opencode_plugin/src/v2/mappers/v2_form_answer_mapper.dart";
 import "package:opencode_plugin/src/v2/mappers/v2_form_answer_validator.dart";
@@ -13,6 +15,7 @@ import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_turn_usage_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
 import "package:opencode_plugin/src/v2/services/opencode_v2_service.dart";
@@ -85,6 +88,9 @@ V2EventEnvelope frame({required String type, required Map<String, dynamic> data}
   },
 );
 
+/// Input, cache read, cache write and output tokens.
+typedef _Counts = (int, int?, int?, int);
+
 void main() {
   late OpenCodeV2ActivityTracker tracker;
   late FakeRepository repository;
@@ -104,6 +110,7 @@ void main() {
       tracker: tracker,
       compactions: OpenCodeV2CompactionTracker(),
       commandEchoes: commandEchoes,
+      turnUsage: OpenCodeV2TurnUsageTracker(),
       mapper: const V2EventMapper(modelMapper: models, messageMapper: messages),
       modelMapper: models,
       formAnswerMapper: const V2FormAnswerMapper(),
@@ -205,6 +212,73 @@ void main() {
       expect(tracker.session(sessionId: root.id), isNull);
       expect(tracker.workState, PluginWorkState.unknown);
     });
+  });
+
+  Future<List<(String, _Counts)>> replay(String capture) async {
+    seed();
+    final reported = <(String, _Counts)>[];
+    for (final line in File("test/fixtures/v2_turn_usage/$capture.jsonl").readAsLinesSync()) {
+      final envelope = V2EventEnvelope.fromJson(jsonDecode(line) as Map<String, dynamic>);
+      final events = await service.handleEvent(envelope: envelope);
+      for (final BridgeSseTurnUsage(:usage) in events.whereType<BridgeSseTurnUsage>()) {
+        final idle = events.whereType<BridgeSseSessionIdle>().single;
+        reported.add((
+          idle.sessionID,
+          (usage.inputTokens, usage.cacheReadTokens, usage.cacheWriteTokens, usage.outputTokens),
+        ));
+      }
+    }
+    return reported;
+  }
+
+  test("each captured turn reports its usage once, failed and interrupted ones included", () async {
+    // OpenCode 2.5.1, in order: completed, completed, interrupted while a tool
+    // ran, interrupted mid-reply, failed on its first call, failed after a call
+    // (400), a call retried after 429s, completed, completed.
+    expect(await replay("turns"), [
+      ("session-1", (8603, 4548, 0, 42)),
+      ("session-1", (2017, 4597, 0, 5)),
+      ("session-1", (2035, 4611, 0, 38)),
+      // Nothing for the reply cut off mid-way or the call that failed outright.
+      ("session-1", (2102, 4813, 0, 37)),
+      ("session-1", (4120, 9889, 0, 42)),
+      ("session-1", (2017, 5026, 0, 5)),
+      ("session-1", (4134, 10119, 0, 132)),
+    ]);
+  });
+
+  test("a sub-agent's session reports its own usage, apart from its parent's", () async {
+    expect(await replay("sub_agent"), [
+      ("session-2", (8632, 4454, 0, 128)),
+      ("session-3", (7902, 3847, 0, 42)),
+      ("session-2", (2063, 4626, 0, 5)),
+    ]);
+  });
+
+  test("a turn that ended during a stream gap still reports the steps seen", () async {
+    seed();
+    repository.active = {"child"};
+    await service.coldStart();
+    Future<void> step(String type, Map<String, dynamic> extra) => service.handleEvent(
+      envelope: frame(type: type, data: {"sessionID": "child", "assistantMessageID": "step", ...extra}),
+    );
+    await step("session.step.started", {
+      "agent": "build",
+      "model": {"id": "m", "providerID": "p"},
+      "started": 1,
+    });
+    await step("session.step.ended", {
+      "cost": 0,
+      "tokens": {
+        "input": 10,
+        "output": 5,
+        "reasoning": 0,
+        "cache": {"read": 0, "write": 0},
+      },
+    });
+    repository.active = {};
+    final usage = (await service.coldStart()).whereType<BridgeSseTurnUsage>().single.usage;
+    expect((usage.inputTokens, usage.outputTokens), (10, 5));
   });
 
   test("cold start and reconnect use global activity and loaded directories", () async {

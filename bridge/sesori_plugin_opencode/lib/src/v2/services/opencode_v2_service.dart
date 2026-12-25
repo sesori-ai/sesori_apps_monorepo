@@ -16,6 +16,7 @@ import "../repositories/opencode_v2_activity_tracker.dart";
 import "../repositories/opencode_v2_command_echo_tracker.dart";
 import "../repositories/opencode_v2_compaction_tracker.dart";
 import "../repositories/opencode_v2_repository.dart";
+import "../repositories/opencode_v2_turn_usage_tracker.dart";
 import "../repositories/v2_model_mapper.dart";
 import "../sse/v2_event_mapper.dart";
 import "v2_mcp_authentication_service.dart";
@@ -28,6 +29,7 @@ class OpenCodeV2Service({
   required final OpenCodeV2ActivityTracker _tracker,
   required final OpenCodeV2CompactionTracker _compactions,
   required final OpenCodeV2CommandEchoTracker _commandEchoes,
+  required final OpenCodeV2TurnUsageTracker _turnUsage,
   required final V2EventMapper _mapper,
   required final V2ModelMapper _modelMapper,
   required final V2FormAnswerMapper _formAnswerMapper,
@@ -84,12 +86,17 @@ class OpenCodeV2Service({
       changes.entries.map(
         (change) async => [
           _mapper.mapStatus(sessionId: change.key, status: change.value),
+          if (change.value is PluginSessionStatusIdle) ..._endedTurnUsage(sessionId: change.key),
           if (change.value is PluginSessionStatusIdle) ...await _latestReply(sessionId: change.key),
         ],
       ),
     );
     return [for (final events in settled) ...events];
   }
+
+  List<BridgeSseEvent> _endedTurnUsage({required String sessionId}) => [
+    if (_turnUsage.takeTurn(sessionId: sessionId) case final usage?) BridgeSseTurnUsage(usage: usage),
+  ];
 
   Future<List<BridgeSseEvent>> _latestReply({required String sessionId}) async {
     final directory = _tracker.session(sessionId: sessionId)?.directory;
@@ -128,6 +135,7 @@ class OpenCodeV2Service({
     _tracker.reset();
     _compactions.reset();
     _commandEchoes.reset();
+    _turnUsage.reset();
   }
 
   void invalidateBaseline() => _tracker.invalidateBaseline();
@@ -710,6 +718,10 @@ class OpenCodeV2Service({
     final deleted = event is V2SessionDeleted ? _tracker.session(sessionId: event.sessionID) : null;
     var changed = _tracker.apply(event: event);
     final result = _mapper.map(envelope: envelope);
+    _turnUsage.observe(event: event);
+    if (V2EventMapper.status(event: event) case (:final sessionId, status: PluginSessionStatusIdle())) {
+      result.addAll(_endedTurnUsage(sessionId: sessionId));
+    }
     if (event case V2SessionExecutionInterrupted(
       :final sessionID,
       reason: V2ExecutionInterruptReason.user ||

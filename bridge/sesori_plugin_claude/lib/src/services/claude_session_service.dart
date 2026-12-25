@@ -1318,6 +1318,8 @@ final class ClaudeSessionService({
           default:
             break;
         }
+      case ClaudeSessionProcessTurnUsage():
+        break;
       case ClaudeSessionProcessExited():
         final state = _turns[event.sessionId];
         if (state != null) {

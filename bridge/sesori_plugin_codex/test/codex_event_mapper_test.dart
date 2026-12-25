@@ -2023,7 +2023,6 @@ void main() {
     test("notifications with no bridge analog are dropped", () {
       for (final method in const [
         "thread/closed",
-        "thread/tokenUsage/updated",
         "item/commandExecution/outputDelta",
       ]) {
         expect(

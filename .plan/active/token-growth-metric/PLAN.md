@@ -21,10 +21,10 @@ paths are under `bridge/`.
 
 | Harness | Fields on the wire | Where it arrives | Status |
 | --- | --- | --- | --- |
-| OpenCode v2 | input, output, reasoning, cache read, cache write, cost | `sesori_plugin_opencode/lib/src/v2/models/v2_event.dart` `V2SessionStepEnded.tokens` (`TokenUsageInfo`) | Typed, then dropped by `v2/sse/v2_event_mapper.dart` |
+| OpenCode v2 | input, output, reasoning, cache read, cache write, cost | `sesori_plugin_opencode/lib/src/v2/models/v2_event.dart` `V2SessionStepEnded.tokens` (`TokenUsageInfo`) | Counted per turn since step 7 |
 | OpenCode v1 | same | `AssistantMessage.tokens`, `StepFinishPart.tokens` | Typed, then dropped. v1 is being sunset: out of scope |
-| Claude Code | per call: input, output, cache creation, cache read; per turn: `result.usage` (main loop only); per process: `modelUsage` (cumulative, includes sub-agents) | `sesori_plugin_claude/lib/src/api/models/claude_stream_message.dart` `ClaudeAssistantMessage.message` (raw map), `ClaudeResultMessage` | Ignored. `ClaudeResultMessage.fromJson` doesn't read usage |
-| Codex | input (includes cached), cached input, cache-write input, output (includes reasoning), reasoning, total; `total` is cumulative per thread, `last` is the latest increment | app-server `thread/tokenUsage/updated` `{threadId, turnId, tokenUsage: {total, last, modelContextWindow}}` (`ThreadTokenUsageUpdatedNotification`, codex `rust-v0.178.0`); rollout `token_count` | Dropped on purpose at `sesori_plugin_codex/lib/src/codex_event_mapper.dart` ("no Session field"), asserted by a test |
+| Claude Code | per call: input, output, cache creation, cache read; per turn: `result.usage` (main loop only); per process: `modelUsage` (cumulative, includes sub-agents) | `sesori_plugin_claude/lib/src/api/models/claude_stream_message.dart` `ClaudeAssistantMessage.message` (raw map), `ClaudeResultMessage` | `ClaudeResultMessage` usage counted per turn since step 7 |
+| Codex | input (includes cached), cached input, cache-write input, output (includes reasoning), reasoning, total; `total` is cumulative per thread, `last` is the latest increment | app-server `thread/tokenUsage/updated` `{threadId, turnId, tokenUsage: {total, last, modelContextWindow}}` (`ThreadTokenUsageUpdatedNotification`, codex `rust-v0.178.0`); rollout `token_count` | Counted per turn since step 7 |
 | Grok | `turn_completed.usage`: input, output, cached read, cache creation, reasoning, per-model split | `sesori_plugin_grok/lib/src/api/models/grok_session_notification_dto.dart` `GrokTurnCompleted` | Dropped, only `promptId` is kept |
 | Pi | per assistant message: input, output, cache read, cache write, cost | `sesori_plugin_pi/lib/src/api/models/pi_event.dart` `PiMessageEndEvent` (raw) | Dropped |
 | OMP and any ACP harness | ACP `usage_update` (context-window running total) and the unstable `PromptResponse.usage` (inferred) | `sesori_plugin_acp/lib/src/acp_plugin.dart` prompt result, `acp_protocol.dart` `AcpPromptResult` | Dropped, only `stopReason` is read |
@@ -201,11 +201,16 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
       - **New thread** (this bridge run started it with `thread/start`, so it has no history): the baseline is a
         known zero, and the first update counts in full. Seeding from it would undercount the first model call of
         every new thread.
-      - **Resumed thread** (`thread/resume`), or a thread first seen after a bridge restart: the first update only
-        seeds the baseline and is never charged, because it may be a restored snapshot.
+      - **Resumed or forked thread**, or a thread first seen after a bridge restart: the first update only seeds the
+        baseline and is never charged, because it may be a restored snapshot.
+      - **Sub-agent thread.** Codex starts it without a `thread/started`, so the bridge first sees its `turn/started`.
+        If its first update's `total` equals its `last`, that call is all it ever spent, and the baseline is zero.
+        Otherwise it inherited its parent's history, and the first update only seeds. Resumed and forked threads never
+        use this rule, because a thread with one earlier call repeats an equal `total` and `last` too.
     - Charge updates only for a turn whose `turn/started` this bridge run saw, keyed by `(threadId, turnId)`. Updates
-      of any other turn only advance the baseline. Keep
-      the highest cumulative `total` seen for the turn. A duplicate or a lower value changes nothing, and `last`
+      of any other turn only set the baseline, even to a lower value: Codex replays a thread's restored total on
+      resume, and a revert restores a lower one. Keep the highest cumulative `total` seen for the turn. Within the
+      turn, a duplicate or a lower value changes nothing, and `last`
       increments are never summed.
     - On that turn's `turn/completed`, whatever its status, emit the turn's highest `total` minus the thread baseline,
       per field, clamped at 0, then advance the baseline to that total. A repeated snapshot therefore counts zero.
@@ -238,6 +243,10 @@ compaction calls also aren't steps, so they aren't counted. Both are accepted.
     - Sum the settled steps per backend session id and emit on that session's idle. Child sessions are never folded
       into the parent.
     - Set `output = output + reasoning`.
+  - **What each harness reports for failed and interrupted turns** (live, Codex 0.178.0, Claude Code 2.1.354 and
+    OpenCode 2.5.1, step 7). All three report every model call that finished before the turn failed or was interrupted.
+    A call that failed outright reports nothing. For a call cut off mid-reply, Codex and OpenCode report nothing, and
+    Claude Code adds only output tokens to `modelUsage`. The bridge counts what is reported and never estimates the rest.
 - **Recording seam.** `SessionEventService._normalize` handles `BridgeSseTurnUsage` as its first check, next to
   `BridgeSseSessionDeleted`. It calls a new Layer-3 `TurnUsageAnalyticsService.record(pluginId, usage, endedAt)`
   without awaiting it, and returns `const []`. This is the one generation-checked path that sees each event once. A
@@ -449,6 +458,9 @@ Each step is well under 1,500 changed lines. Step 7 is the largest: three normal
 - **Step 8.** Add the sync, the parser and the `/internal/` chart with the four parts. `/traction/` doesn't change.
 - **Step 10.** Open it once `daily_tokens` has 60 days. Swap the usage section as described under Server and warehouse,
   and delete the page's message code. The accounts headline stays, and messages stay on `/internal/`.
+- **Step 11.** After the first stable release that sends token counts, check that Claude Code turns show cache writes
+  above zero in the daily totals. Zero for every account would mean we misread them, because the tests only ever saw
+  an injected value. Use counts only, no user rows.
 
 ## Verification
 
