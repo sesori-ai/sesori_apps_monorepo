@@ -265,7 +265,16 @@ final class const ClaudePluginDescriptor({
       result = await executor.runAbortable(
         executable: io.Platform.isWindows ? "powershell" : "bash",
         arguments: io.Platform.isWindows
-            ? const ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]
+            // A bridge started from PowerShell 7 hands down that version's
+            // module path, which hides Windows PowerShell's own commands from
+            // the installer.
+            ? const [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                r"$env:PSModulePath = $PSHOME + '\Modules'; irm https://claude.ai/install.ps1 | iex",
+              ]
             // Without pipefail, a failed download counts as success.
             : const ["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"],
         workingDirectory: null,
