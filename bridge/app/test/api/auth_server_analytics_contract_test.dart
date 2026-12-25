@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "package:http/http.dart" as http;
+import "package:http/retry.dart";
 import "package:sesori_bridge/src/api/models/product_analytics_preference_response.dart";
 import "package:sesori_bridge/src/api/models/record_harness_turn_usage_request.dart";
 import "package:test/test.dart";
@@ -146,7 +147,20 @@ Future<String> _loadServerSchema() async {
   if (path != null && path.isNotEmpty) return await File(path).readAsString();
   // raw.githubusercontent.com may serve a copy up to 5 minutes old, so a
   // server change can take that long to show here after it merges.
-  final response = await http.get(Uri.parse(_serverSchemaUrl));
+  // GitHub answers 5xx or drops the connection now and then: three tries.
+  final client = RetryClient(
+    http.Client(),
+    retries: 2,
+    when: (response) => response.statusCode >= 500,
+    whenError: (error, _) => error is http.ClientException,
+    delay: (retry) => Duration(seconds: 2 * (retry + 1)),
+  );
+  final http.Response response;
+  try {
+    response = await client.get(Uri.parse(_serverSchemaUrl));
+  } finally {
+    client.close();
+  }
   if (response.statusCode != 200) {
     throw StateError(
       "Could not download the auth server's analytics schema (${response.statusCode}). "
