@@ -871,13 +871,13 @@ class WorkListService({
         state: cleared ? WorkItemState.open(waitedOn: links) : WorkItemState.blocked(block: kept),
       ),
     );
-    if (cleared) return "Unblocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: links)}";
+    if (cleared) return "Unblocked: “${item.name}” — ${_linkText.cardStatuses(links: links)}";
     final refusals = [
       for (final link in resolvedNow)
         if (link.resolution?.outcome.keepsBlock ?? false) link,
     ];
     if (refusals.isEmpty) return null;
-    return "Still blocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: refusals)}; Sesori decides";
+    return "Still blocked: “${item.name}” — ${_linkText.cardStatuses(links: refusals)}; Sesori decides";
   }
 
   /// Checks [request] for a block on [owner]'s list and makes its link, already resolved for an approved PR.

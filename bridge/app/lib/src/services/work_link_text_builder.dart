@@ -16,15 +16,32 @@ class const WorkLinkTextBuilder() {
 
   /// "PR sesori-ai/x#2: merged", "To-do “Keys”: can't do: the note", or,
   /// while unresolved, "PR sesori-ai/x#2: waiting".
-  String status({required WorkLink link}) => switch (link.resolution) {
-    null => "${label(link: link)}: waiting",
-    WorkLinkResolution(:final outcome, :final detail) => [label(link: link), _outcome(outcome: outcome), ?detail].join(
-      ": ",
-    ),
-  };
+  String status({required WorkLink link}) => _status(
+    label: label(link: link),
+    link: link,
+  );
 
   /// [links]' statuses in one line.
   String statuses({required Iterable<WorkLink> links}) => [for (final link in links) status(link: link)].join("; ");
+
+  /// [links]' statuses in one line as the user reads them on a card, without
+  /// ids or exact times.
+  String cardStatuses({required Iterable<WorkLink> links}) => [
+    for (final link in links)
+      _status(
+        label: switch (link) {
+          WorkLinkWorkItem(:final itemName) => "“$itemName”",
+          WorkLinkTime() => "its set time",
+          WorkLinkPullRequest() || WorkLinkTodo() || WorkLinkQuestionPage() => label(link: link),
+        },
+        link: link,
+      ),
+  ].join("; ");
+
+  String _status({required String label, required WorkLink link}) => switch (link.resolution) {
+    null => "$label: waiting",
+    WorkLinkResolution(:final outcome, :final detail) => [label, _outcome(outcome: outcome), ?detail].join(": "),
+  };
 
   /// The most characters a compact line shows of a block's reason.
   static const int maxReasonPreview = 160;

@@ -498,7 +498,8 @@ own, because there a session given one breaks the profile's own servers
   profile watches, or one already merged or closed, is refused with how it settled. An already approved PR is refused
   only when nothing else is waited on: beside another wait it counts as resolved and still holds that PR back. Completing a blocked item drops its block; a merge carries a blocked item
   over with its block. When every link resolved the item opens and its owner, the orchestrator included, is told with
-  each link's outcome in its own line, not as an edit ("Unblocked: “<item>” (<id>) — <waits and how each ended>"); a
+  each link's outcome in its own line, not as an edit ("Unblocked: “<item>” — <waits and how each ended>", without ids
+  or exact times, because the user reads it on the card; the guidance names the item ids); a
   link resolved as `rejected` or `cantDo` keeps the block on Sesori and still tells the owner ("Still blocked: …;
   Sesori decides"). A repeated event changes nothing. `list_work` shows a blocked
   item's line as `blocked; <reason> (<waits>)`, after its subtask progress when it has subtasks, as one bounded line:
