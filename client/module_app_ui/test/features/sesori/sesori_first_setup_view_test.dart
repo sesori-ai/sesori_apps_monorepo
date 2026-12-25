@@ -231,17 +231,6 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets("a computer has no paste button", (tester) async {
-    driver.report(state: PluginSetupState.authenticationRequired);
-    driver.open();
-    await tester.pumpWidget(driver.view(mode: PregoInteractionMode.pointer));
-    driver.setup.open(pluginId: claudeId, installsByHand: true);
-    await pumpSetup(tester);
-    await tap(tester, _signIn);
-    expect(_codeField, findsOneWidget);
-    expect(_paste, findsNothing);
-  });
-
   testWidgets("an empty code says what to paste", (tester) async {
     await showClaudeSignIn(tester);
     when(

@@ -851,16 +851,14 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
               autocorrect: false,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => submitCode(),
-              // A computer pastes with its keyboard.
-              trailing: switch (PregoInteractionScope.of(context)) {
-                PregoInteractionMode.touch when code.text.isEmpty => _CodeButton(
-                  key: const Key("sesori-first-setup-paste-code"),
-                  icon: TablerRegular.clipboard,
-                  tooltip: loc.sesoriFirstSetupPasteButton,
-                  onTap: () => unawaited(_pasteCode()),
-                ),
-                PregoInteractionMode.touch || PregoInteractionMode.pointer => null,
-              },
+              trailing: code.text.isEmpty
+                  ? _CodeButton(
+                      key: const Key("sesori-first-setup-paste-code"),
+                      icon: TablerRegular.clipboard,
+                      tooltip: loc.sesoriFirstSetupPasteButton,
+                      onTap: () => unawaited(_pasteCode()),
+                    )
+                  : null,
             ),
           ),
           ...problemNote,
