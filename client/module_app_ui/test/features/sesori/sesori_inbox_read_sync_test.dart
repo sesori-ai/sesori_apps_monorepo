@@ -35,7 +35,7 @@ const _profile = SesoriProfileSummary(
   orchestrator: null,
 );
 
-SesoriInboxTodo _todo({required int? readAt}) => SesoriInboxTodo(
+SesoriInboxTodo _todo({required int? readAt, required int? updatedAt}) => SesoriInboxTodo(
   id: "dns",
   title: "Add the blog CNAME record",
   details: "Open Cloudflare",
@@ -43,17 +43,18 @@ SesoriInboxTodo _todo({required int? readAt}) => SesoriInboxTodo(
   priority: SesoriInboxPriority.normal,
   forAgent: null,
   createdAt: 1,
-  updatedAt: null,
+  updatedAt: updatedAt,
   question: null,
   state: const SesoriInboxTodoState.open(),
   kind: const SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: readAt,
   snoozedUntil: null,
 );
 
-SesoriInbox _inbox({required int? readAt}) => SesoriInbox(
+SesoriInbox _inbox({required int? readAt, int? updatedAt}) => SesoriInbox(
   pages: const [],
-  todos: [_todo(readAt: readAt)],
+  todos: [_todo(readAt: readAt, updatedAt: updatedAt)],
   settledPageCount: 0,
   settledTodoCount: 0,
   olderPages: null,
@@ -133,7 +134,7 @@ void main() {
     );
   });
 
-  Future<void> pumpDesktop(WidgetTester tester) async {
+  Future<void> pumpDesktop(WidgetTester tester, {Widget? child}) async {
     final cubit = createCubit();
     addTearDown(cubit.close);
     tester.view.physicalSize = const Size(900, 640);
@@ -149,11 +150,13 @@ void main() {
           home: Scaffold(
             body: BlocProvider<InboxCubit>.value(
               value: cubit,
-              child: SesoriInboxView(
-                onOpenPage: ({required page}) {},
-                onOpenTodo: ({required todo}) {},
-                showsHeading: false,
-              ),
+              child:
+                  child ??
+                  SesoriInboxView(
+                    onOpenPage: ({required page}) {},
+                    onOpenTodo: ({required todo}) {},
+                    showsHeading: false,
+                  ),
             ),
           ),
         ),
@@ -192,5 +195,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(dot, findsOneWidget);
     verify(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: false)).called(1);
+  });
+
+  group("an open To-do", () {
+    final shown = ValueNotifier(true);
+
+    Future<void> pumpDetail(WidgetTester tester) async {
+      shown.value = true;
+      await pumpDesktop(
+        tester,
+        child: ValueListenableBuilder(
+          valueListenable: shown,
+          builder: (_, enabled, child) => TickerMode(enabled: enabled, child: child ?? const SizedBox.shrink()),
+          child: SingleChildScrollView(
+            child: SesoriTodoDetail(
+              todo: _todo(readAt: null, updatedAt: null),
+              openExternalLink: ({required url, required mode}) async => true,
+              createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+              knownClosed: false,
+              createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
+              openIssueReportEditor: ({required context, required origin}) async {},
+              openSender: ({required agent}) {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<void> sesoriSends(WidgetTester tester, {required int? updatedAt}) async {
+      bridgeInbox = _inbox(readAt: null, updatedAt: updatedAt);
+      counts.add(const InboxCounts(profileId: "main", questions: 0, todos: 1, unread: 1));
+      await tester.pumpAndSettle();
+    }
+
+    void verifyReads(int times) {
+      final read = verify(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: true));
+      read.called(times);
+    }
+
+    void verifyNoRead() => verifyNever(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: true));
+
+    testWidgets("is read again when Sesori changes it in front of the user, once per change", (tester) async {
+      bridgeInbox = _inbox(readAt: null);
+      await pumpDetail(tester);
+      verifyReads(1);
+
+      await sesoriSends(tester, updatedAt: 9);
+      verifyReads(1);
+
+      // Another device marked it unread: that stays.
+      await sesoriSends(tester, updatedAt: 9);
+      verifyNoRead();
+    });
+
+    testWidgets("stays unread while its tab is hidden or the app is away, until it shows again", (tester) async {
+      bridgeInbox = _inbox(readAt: null);
+      await pumpDetail(tester);
+      verifyReads(1);
+
+      shown.value = false;
+      await sesoriSends(tester, updatedAt: 9);
+      verifyNoRead();
+      shown.value = true;
+      await tester.pumpAndSettle();
+      verifyReads(1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await sesoriSends(tester, updatedAt: 12);
+      verifyNoRead();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      verifyReads(1);
+    });
   });
 }

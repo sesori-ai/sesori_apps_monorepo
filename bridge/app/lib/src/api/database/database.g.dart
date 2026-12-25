@@ -47,7 +47,8 @@ mixin $ProjectsTableTableToColumns implements Insertable<ProjectDto> {
   }
 }
 
-class $ProjectsTableTable extends ProjectsTable with TableInfo<$ProjectsTableTable, ProjectDto> {
+class $ProjectsTableTable extends ProjectsTable
+    with TableInfo<$ProjectsTableTable, ProjectDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -131,7 +132,8 @@ class $ProjectsTableTable extends ProjectsTable with TableInfo<$ProjectsTableTab
     requiredDuringInsert: false,
     clientDefault: () => DateTime.now().millisecondsSinceEpoch,
   );
-  static const VerificationMeta _projectionUpdatedAtMeta = const VerificationMeta('projectionUpdatedAt');
+  static const VerificationMeta _projectionUpdatedAtMeta =
+      const VerificationMeta('projectionUpdatedAt');
   @override
   late final GeneratedColumn<int> projectionUpdatedAt = GeneratedColumn<int>(
     'projection_updated_at',
@@ -325,7 +327,8 @@ class ProjectsTableCompanion extends UpdateCompanion<ProjectDto> {
       if (displayName != null) 'display_name': displayName,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
-      if (projectionUpdatedAt != null) 'projection_updated_at': projectionUpdatedAt,
+      if (projectionUpdatedAt != null)
+        'projection_updated_at': projectionUpdatedAt,
     });
   }
 
@@ -397,7 +400,8 @@ class ProjectsTableCompanion extends UpdateCompanion<ProjectDto> {
   }
 }
 
-mixin $HarnessAccountsTableTableToColumns implements Insertable<HarnessAccountDto> {
+mixin $HarnessAccountsTableTableToColumns
+    implements Insertable<HarnessAccountDto> {
   String get id;
   String get pluginId;
   String get label;
@@ -541,7 +545,8 @@ class $HarnessAccountsTableTable extends HarnessAccountsTable
   bool get withoutRowId => true;
 }
 
-class HarnessAccountDto extends DataClass with $HarnessAccountsTableTableToColumns {
+class HarnessAccountDto extends DataClass
+    with $HarnessAccountsTableTableToColumns {
   @override
   final String id;
   @override
@@ -711,7 +716,8 @@ class HarnessAccountsTableCompanion extends UpdateCompanion<HarnessAccountDto> {
   }
 }
 
-mixin $ScheduledTasksTableTableToColumns implements Insertable<ScheduledTaskDto> {
+mixin $ScheduledTasksTableTableToColumns
+    implements Insertable<ScheduledTaskDto> {
   String get id;
   String get name;
   String get promptJson;
@@ -943,7 +949,8 @@ class $ScheduledTasksTableTable extends ScheduledTasksTable
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<TaskMissedRunPolicy, String> missedRunPolicy =
+  late final GeneratedColumnWithTypeConverter<TaskMissedRunPolicy, String>
+  missedRunPolicy =
       GeneratedColumn<String>(
         'missed_run_policy',
         aliasedName,
@@ -954,7 +961,8 @@ class $ScheduledTasksTableTable extends ScheduledTasksTable
         $ScheduledTasksTableTable.$convertermissedRunPolicy,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<ScheduledTaskRunModeKind, String> runMode =
+  late final GeneratedColumnWithTypeConverter<ScheduledTaskRunModeKind, String>
+  runMode =
       GeneratedColumn<String>(
         'run_mode',
         aliasedName,
@@ -979,7 +987,8 @@ class $ScheduledTasksTableTable extends ScheduledTasksTable
     ),
   );
   @override
-  late final GeneratedColumnWithTypeConverter<TaskApprovalMode, String> approvalMode =
+  late final GeneratedColumnWithTypeConverter<TaskApprovalMode, String>
+  approvalMode =
       GeneratedColumn<String>(
         'approval_mode',
         aliasedName,
@@ -1325,12 +1334,13 @@ class $ScheduledTasksTableTable extends ScheduledTasksTable
         DriftSqlType.string,
         data['${effectivePrefix}time_zone'],
       )!,
-      missedRunPolicy: $ScheduledTasksTableTable.$convertermissedRunPolicy.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}missed_run_policy'],
-        )!,
-      ),
+      missedRunPolicy: $ScheduledTasksTableTable.$convertermissedRunPolicy
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}missed_run_policy'],
+            )!,
+          ),
       runMode: $ScheduledTasksTableTable.$converterrunMode.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -1383,23 +1393,24 @@ class $ScheduledTasksTableTable extends ScheduledTasksTable
     return $ScheduledTasksTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<TaskMissedRunPolicy, String, String> $convertermissedRunPolicy =
-      const EnumNameConverter<TaskMissedRunPolicy>(
-        TaskMissedRunPolicy.values,
-      );
-  static JsonTypeConverter2<ScheduledTaskRunModeKind, String, String> $converterrunMode =
-      const EnumNameConverter<ScheduledTaskRunModeKind>(
-        ScheduledTaskRunModeKind.values,
-      );
-  static JsonTypeConverter2<TaskApprovalMode, String, String> $converterapprovalMode =
-      const EnumNameConverter<TaskApprovalMode>(
-        TaskApprovalMode.values,
-      );
+  static JsonTypeConverter2<TaskMissedRunPolicy, String, String>
+  $convertermissedRunPolicy = const EnumNameConverter<TaskMissedRunPolicy>(
+    TaskMissedRunPolicy.values,
+  );
+  static JsonTypeConverter2<ScheduledTaskRunModeKind, String, String>
+  $converterrunMode = const EnumNameConverter<ScheduledTaskRunModeKind>(
+    ScheduledTaskRunModeKind.values,
+  );
+  static JsonTypeConverter2<TaskApprovalMode, String, String>
+  $converterapprovalMode = const EnumNameConverter<TaskApprovalMode>(
+    TaskApprovalMode.values,
+  );
   @override
   bool get withoutRowId => true;
 }
 
-class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns {
+class ScheduledTaskDto extends DataClass
+    with $ScheduledTasksTableTableToColumns {
   @override
   final String id;
   @override
@@ -1489,9 +1500,15 @@ class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns
       promptJson: Value(promptJson),
       projectId: Value(projectId),
       pluginId: Value(pluginId),
-      agent: agent == null && nullToAbsent ? const Value.absent() : Value(agent),
-      modelJson: modelJson == null && nullToAbsent ? const Value.absent() : Value(modelJson),
-      variant: variant == null && nullToAbsent ? const Value.absent() : Value(variant),
+      agent: agent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agent),
+      modelJson: modelJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modelJson),
+      variant: variant == null && nullToAbsent
+          ? const Value.absent()
+          : Value(variant),
       fastMode: Value(fastMode),
       dedicatedWorktree: Value(dedicatedWorktree),
       scheduleJson: Value(scheduleJson),
@@ -1501,10 +1518,18 @@ class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns
       autoCompact: Value(autoCompact),
       approvalMode: Value(approvalMode),
       enabled: Value(enabled),
-      command: command == null && nullToAbsent ? const Value.absent() : Value(command),
-      nextDueAt: nextDueAt == null && nullToAbsent ? const Value.absent() : Value(nextDueAt),
-      targetSessionId: targetSessionId == null && nullToAbsent ? const Value.absent() : Value(targetSessionId),
-      completedAt: completedAt == null && nullToAbsent ? const Value.absent() : Value(completedAt),
+      command: command == null && nullToAbsent
+          ? const Value.absent()
+          : Value(command),
+      nextDueAt: nextDueAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueAt),
+      targetSessionId: targetSessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetSessionId),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1528,9 +1553,8 @@ class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns
       dedicatedWorktree: serializer.fromJson<bool>(json['dedicatedWorktree']),
       scheduleJson: serializer.fromJson<String>(json['scheduleJson']),
       timeZone: serializer.fromJson<String>(json['timeZone']),
-      missedRunPolicy: $ScheduledTasksTableTable.$convertermissedRunPolicy.fromJson(
-        serializer.fromJson<String>(json['missedRunPolicy']),
-      ),
+      missedRunPolicy: $ScheduledTasksTableTable.$convertermissedRunPolicy
+          .fromJson(serializer.fromJson<String>(json['missedRunPolicy'])),
       runMode: $ScheduledTasksTableTable.$converterrunMode.fromJson(
         serializer.fromJson<String>(json['runMode']),
       ),
@@ -1629,7 +1653,9 @@ class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns
     enabled: enabled ?? this.enabled,
     command: command.present ? command.value : this.command,
     nextDueAt: nextDueAt.present ? nextDueAt.value : this.nextDueAt,
-    targetSessionId: targetSessionId.present ? targetSessionId.value : this.targetSessionId,
+    targetSessionId: targetSessionId.present
+        ? targetSessionId.value
+        : this.targetSessionId,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1638,25 +1664,41 @@ class ScheduledTaskDto extends DataClass with $ScheduledTasksTableTableToColumns
     return ScheduledTaskDto(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
-      promptJson: data.promptJson.present ? data.promptJson.value : this.promptJson,
+      promptJson: data.promptJson.present
+          ? data.promptJson.value
+          : this.promptJson,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
       agent: data.agent.present ? data.agent.value : this.agent,
       modelJson: data.modelJson.present ? data.modelJson.value : this.modelJson,
       variant: data.variant.present ? data.variant.value : this.variant,
       fastMode: data.fastMode.present ? data.fastMode.value : this.fastMode,
-      dedicatedWorktree: data.dedicatedWorktree.present ? data.dedicatedWorktree.value : this.dedicatedWorktree,
-      scheduleJson: data.scheduleJson.present ? data.scheduleJson.value : this.scheduleJson,
+      dedicatedWorktree: data.dedicatedWorktree.present
+          ? data.dedicatedWorktree.value
+          : this.dedicatedWorktree,
+      scheduleJson: data.scheduleJson.present
+          ? data.scheduleJson.value
+          : this.scheduleJson,
       timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
-      missedRunPolicy: data.missedRunPolicy.present ? data.missedRunPolicy.value : this.missedRunPolicy,
+      missedRunPolicy: data.missedRunPolicy.present
+          ? data.missedRunPolicy.value
+          : this.missedRunPolicy,
       runMode: data.runMode.present ? data.runMode.value : this.runMode,
-      autoCompact: data.autoCompact.present ? data.autoCompact.value : this.autoCompact,
-      approvalMode: data.approvalMode.present ? data.approvalMode.value : this.approvalMode,
+      autoCompact: data.autoCompact.present
+          ? data.autoCompact.value
+          : this.autoCompact,
+      approvalMode: data.approvalMode.present
+          ? data.approvalMode.value
+          : this.approvalMode,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       command: data.command.present ? data.command.value : this.command,
       nextDueAt: data.nextDueAt.present ? data.nextDueAt.value : this.nextDueAt,
-      targetSessionId: data.targetSessionId.present ? data.targetSessionId.value : this.targetSessionId,
-      completedAt: data.completedAt.present ? data.completedAt.value : this.completedAt,
+      targetSessionId: data.targetSessionId.present
+          ? data.targetSessionId.value
+          : this.targetSessionId,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2196,7 +2238,8 @@ mixin $SessionTableTableToColumns implements Insertable<SessionDto> {
   }
 }
 
-class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable, SessionDto> {
+class $SessionTableTable extends SessionTable
+    with TableInfo<$SessionTableTable, SessionDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2343,7 +2386,8 @@ class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable,
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<AgentModel?, String> lastAgentModel = GeneratedColumn<String>(
+  late final GeneratedColumnWithTypeConverter<AgentModel?, String>
+  lastAgentModel = GeneratedColumn<String>(
     'last_agent_model',
     aliasedName,
     true,
@@ -2387,7 +2431,8 @@ class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _projectionUpdatedAtMeta = const VerificationMeta('projectionUpdatedAt');
+  static const VerificationMeta _projectionUpdatedAtMeta =
+      const VerificationMeta('projectionUpdatedAt');
   @override
   late final GeneratedColumn<int> projectionUpdatedAt = GeneratedColumn<int>(
     'projection_updated_at',
@@ -2461,7 +2506,8 @@ class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable,
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SessionApprovalMode?, String> approvalOverride =
+  late final GeneratedColumnWithTypeConverter<SessionApprovalMode?, String>
+  approvalOverride =
       GeneratedColumn<String>(
         'approval_override',
         aliasedName,
@@ -2482,18 +2528,20 @@ class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _forkedFromSessionIdMeta = const VerificationMeta('forkedFromSessionId');
+  static const VerificationMeta _forkedFromSessionIdMeta =
+      const VerificationMeta('forkedFromSessionId');
   @override
-  late final GeneratedColumn<String> forkedFromSessionId = GeneratedColumn<String>(
-    'forked_from_session_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES sessions_table (session_id) ON DELETE SET NULL',
-    ),
-  );
+  late final GeneratedColumn<String> forkedFromSessionId =
+      GeneratedColumn<String>(
+        'forked_from_session_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES sessions_table (session_id) ON DELETE SET NULL',
+        ),
+      );
   static const VerificationMeta _forkedFromTitleMeta = const VerificationMeta(
     'forkedFromTitle',
   );
@@ -2930,18 +2978,18 @@ class $SessionTableTable extends SessionTable with TableInfo<$SessionTableTable,
     return $SessionTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<AgentModel, String> $converterlastAgentModel = const AgentModelConverter();
-  static TypeConverter<AgentModel?, String?> $converterlastAgentModeln = NullAwareTypeConverter.wrap(
-    $converterlastAgentModel,
+  static TypeConverter<AgentModel, String> $converterlastAgentModel =
+      const AgentModelConverter();
+  static TypeConverter<AgentModel?, String?> $converterlastAgentModeln =
+      NullAwareTypeConverter.wrap($converterlastAgentModel);
+  static JsonTypeConverter2<SessionApprovalMode, String, String>
+  $converterapprovalOverride = const EnumNameConverter<SessionApprovalMode>(
+    SessionApprovalMode.values,
   );
-  static JsonTypeConverter2<SessionApprovalMode, String, String> $converterapprovalOverride =
-      const EnumNameConverter<SessionApprovalMode>(
-        SessionApprovalMode.values,
-      );
-  static JsonTypeConverter2<SessionApprovalMode?, String?, String?> $converterapprovalOverriden =
-      JsonTypeConverter2.asNullable(
-        $converterapprovalOverride,
-      );
+  static JsonTypeConverter2<SessionApprovalMode?, String?, String?>
+  $converterapprovalOverriden = JsonTypeConverter2.asNullable(
+    $converterapprovalOverride,
+  );
   @override
   bool get withoutRowId => true;
 }
@@ -3094,7 +3142,8 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
       if (fastMode != null) 'fast_mode': fastMode,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
-      if (projectionUpdatedAt != null) 'projection_updated_at': projectionUpdatedAt,
+      if (projectionUpdatedAt != null)
+        'projection_updated_at': projectionUpdatedAt,
       if (lastActivityAt != null) 'last_activity_at': lastActivityAt,
       if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
       if (lastUserMessageAt != null) 'last_user_message_at': lastUserMessageAt,
@@ -3103,7 +3152,8 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
       if (catalogTitle != null) 'catalog_title': catalogTitle,
       if (approvalOverride != null) 'approval_override': approvalOverride,
       if (pinOrder != null) 'pin_order': pinOrder,
-      if (forkedFromSessionId != null) 'forked_from_session_id': forkedFromSessionId,
+      if (forkedFromSessionId != null)
+        'forked_from_session_id': forkedFromSessionId,
       if (forkedFromTitle != null) 'forked_from_title': forkedFromTitle,
       if (scheduledTaskId != null) 'scheduled_task_id': scheduledTaskId,
       if (accountId != null) 'account_id': accountId,
@@ -3314,7 +3364,8 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
   }
 }
 
-mixin $DeletedSessionsTableTableToColumns implements Insertable<DeletedSessionDto> {
+mixin $DeletedSessionsTableTableToColumns
+    implements Insertable<DeletedSessionDto> {
   /// Current owner of this durable local entity. Local mode has one owner;
   /// carrying it in the key keeps future identity scoping possible.
   String get ownerIdentity;
@@ -3559,7 +3610,8 @@ class DeletedSessionsTableCompanion extends UpdateCompanion<DeletedSessionDto> {
   }
 }
 
-mixin $CatalogHydrationsTableTableToColumns implements Insertable<CatalogHydrationDto> {
+mixin $CatalogHydrationsTableTableToColumns
+    implements Insertable<CatalogHydrationDto> {
   String get pluginId;
   int get projectionVersion;
   int get completedAt;
@@ -3693,7 +3745,8 @@ class $CatalogHydrationsTableTable extends CatalogHydrationsTable
   bool get withoutRowId => true;
 }
 
-class CatalogHydrationsTableCompanion extends UpdateCompanion<CatalogHydrationDto> {
+class CatalogHydrationsTableCompanion
+    extends UpdateCompanion<CatalogHydrationDto> {
   final Value<String> pluginId;
   final Value<int> projectionVersion;
   final Value<int> completedAt;
@@ -3759,7 +3812,8 @@ class CatalogHydrationsTableCompanion extends UpdateCompanion<CatalogHydrationDt
   }
 }
 
-mixin $SessionOptionsCacheTableTableToColumns implements Insertable<SessionOptionsCacheTableData> {
+mixin $SessionOptionsCacheTableTableToColumns
+    implements Insertable<SessionOptionsCacheTableData> {
   String get pluginId;
   PluginSessionOptionsScope get scope;
   String get ownerId;
@@ -3796,7 +3850,11 @@ mixin $SessionOptionsCacheTableTableToColumns implements Insertable<SessionOptio
 }
 
 class $SessionOptionsCacheTableTable extends SessionOptionsCacheTable
-    with TableInfo<$SessionOptionsCacheTableTable, SessionOptionsCacheTableData> {
+    with
+        TableInfo<
+          $SessionOptionsCacheTableTable,
+          SessionOptionsCacheTableData
+        > {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3813,7 +3871,8 @@ class $SessionOptionsCacheTableTable extends SessionOptionsCacheTable
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<PluginSessionOptionsScope, String> scope =
+  late final GeneratedColumnWithTypeConverter<PluginSessionOptionsScope, String>
+  scope =
       GeneratedColumn<String>(
         'scope',
         aliasedName,
@@ -3844,17 +3903,20 @@ class $SessionOptionsCacheTableTable extends SessionOptionsCacheTable
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    $customConstraints: 'NULL REFERENCES projects_table (project_id) ON DELETE CASCADE',
+    $customConstraints:
+        'NULL REFERENCES projects_table (project_id) ON DELETE CASCADE',
   );
-  static const VerificationMeta _capturedProjectPathMeta = const VerificationMeta('capturedProjectPath');
+  static const VerificationMeta _capturedProjectPathMeta =
+      const VerificationMeta('capturedProjectPath');
   @override
-  late final GeneratedColumn<String> capturedProjectPath = GeneratedColumn<String>(
-    'captured_project_path',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
+  late final GeneratedColumn<String> capturedProjectPath =
+      GeneratedColumn<String>(
+        'captured_project_path',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _revisionMeta = const VerificationMeta(
     'revision',
   );
@@ -4074,15 +4136,16 @@ class $SessionOptionsCacheTableTable extends SessionOptionsCacheTable
     return $SessionOptionsCacheTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<PluginSessionOptionsScope, String, String> $converterscope =
-      const EnumNameConverter<PluginSessionOptionsScope>(
-        PluginSessionOptionsScope.values,
-      );
+  static JsonTypeConverter2<PluginSessionOptionsScope, String, String>
+  $converterscope = const EnumNameConverter<PluginSessionOptionsScope>(
+    PluginSessionOptionsScope.values,
+  );
   @override
   bool get withoutRowId => true;
 }
 
-class SessionOptionsCacheTableData extends DataClass with $SessionOptionsCacheTableTableToColumns {
+class SessionOptionsCacheTableData extends DataClass
+    with $SessionOptionsCacheTableTableToColumns {
   @override
   final String pluginId;
   @override
@@ -4120,7 +4183,9 @@ class SessionOptionsCacheTableData extends DataClass with $SessionOptionsCacheTa
       pluginId: Value(pluginId),
       scope: Value(scope),
       ownerId: Value(ownerId),
-      projectId: projectId == null && nullToAbsent ? const Value.absent() : Value(projectId),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
       capturedProjectPath: capturedProjectPath == null && nullToAbsent
           ? const Value.absent()
           : Value(capturedProjectPath),
@@ -4189,7 +4254,9 @@ class SessionOptionsCacheTableData extends DataClass with $SessionOptionsCacheTa
     scope: scope ?? this.scope,
     ownerId: ownerId ?? this.ownerId,
     projectId: projectId.present ? projectId.value : this.projectId,
-    capturedProjectPath: capturedProjectPath.present ? capturedProjectPath.value : this.capturedProjectPath,
+    capturedProjectPath: capturedProjectPath.present
+        ? capturedProjectPath.value
+        : this.capturedProjectPath,
     revision: revision ?? this.revision,
     capturedAt: capturedAt ?? this.capturedAt,
     agentsJson: agentsJson ?? this.agentsJson,
@@ -4204,12 +4271,22 @@ class SessionOptionsCacheTableData extends DataClass with $SessionOptionsCacheTa
       scope: data.scope.present ? data.scope.value : this.scope,
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
-      capturedProjectPath: data.capturedProjectPath.present ? data.capturedProjectPath.value : this.capturedProjectPath,
+      capturedProjectPath: data.capturedProjectPath.present
+          ? data.capturedProjectPath.value
+          : this.capturedProjectPath,
       revision: data.revision.present ? data.revision.value : this.revision,
-      capturedAt: data.capturedAt.present ? data.capturedAt.value : this.capturedAt,
-      agentsJson: data.agentsJson.present ? data.agentsJson.value : this.agentsJson,
-      providersJson: data.providersJson.present ? data.providersJson.value : this.providersJson,
-      commandsJson: data.commandsJson.present ? data.commandsJson.value : this.commandsJson,
+      capturedAt: data.capturedAt.present
+          ? data.capturedAt.value
+          : this.capturedAt,
+      agentsJson: data.agentsJson.present
+          ? data.agentsJson.value
+          : this.agentsJson,
+      providersJson: data.providersJson.present
+          ? data.providersJson.value
+          : this.providersJson,
+      commandsJson: data.commandsJson.present
+          ? data.commandsJson.value
+          : this.commandsJson,
     );
   }
 
@@ -4259,7 +4336,8 @@ class SessionOptionsCacheTableData extends DataClass with $SessionOptionsCacheTa
           other.commandsJson == this.commandsJson);
 }
 
-class SessionOptionsCacheTableCompanion extends UpdateCompanion<SessionOptionsCacheTableData> {
+class SessionOptionsCacheTableCompanion
+    extends UpdateCompanion<SessionOptionsCacheTableData> {
   final Value<String> pluginId;
   final Value<PluginSessionOptionsScope> scope;
   final Value<String> ownerId;
@@ -4318,7 +4396,8 @@ class SessionOptionsCacheTableCompanion extends UpdateCompanion<SessionOptionsCa
       if (scope != null) 'scope': scope,
       if (ownerId != null) 'owner_id': ownerId,
       if (projectId != null) 'project_id': projectId,
-      if (capturedProjectPath != null) 'captured_project_path': capturedProjectPath,
+      if (capturedProjectPath != null)
+        'captured_project_path': capturedProjectPath,
       if (revision != null) 'revision': revision,
       if (capturedAt != null) 'captured_at': capturedAt,
       if (agentsJson != null) 'agents_json': agentsJson,
@@ -4411,7 +4490,8 @@ class SessionOptionsCacheTableCompanion extends UpdateCompanion<SessionOptionsCa
   }
 }
 
-mixin $NewSessionDefaultsTableTableToColumns implements Insertable<NewSessionDefaultsTableData> {
+mixin $NewSessionDefaultsTableTableToColumns
+    implements Insertable<NewSessionDefaultsTableData> {
   String get pluginId;
   String? get agent;
   AgentModel? get agentModel;
@@ -4594,13 +4674,16 @@ class $NewSessionDefaultsTableTable extends NewSessionDefaultsTable
     return $NewSessionDefaultsTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<AgentModel, String> $converteragentModel = const AgentModelConverter();
-  static TypeConverter<AgentModel?, String?> $converteragentModeln = NullAwareTypeConverter.wrap($converteragentModel);
+  static TypeConverter<AgentModel, String> $converteragentModel =
+      const AgentModelConverter();
+  static TypeConverter<AgentModel?, String?> $converteragentModeln =
+      NullAwareTypeConverter.wrap($converteragentModel);
   @override
   bool get withoutRowId => true;
 }
 
-class NewSessionDefaultsTableData extends DataClass with $NewSessionDefaultsTableTableToColumns {
+class NewSessionDefaultsTableData extends DataClass
+    with $NewSessionDefaultsTableTableToColumns {
   @override
   final String pluginId;
   @override
@@ -4624,10 +4707,16 @@ class NewSessionDefaultsTableData extends DataClass with $NewSessionDefaultsTabl
   NewSessionDefaultsTableCompanion toCompanion(bool nullToAbsent) {
     return NewSessionDefaultsTableCompanion(
       pluginId: Value(pluginId),
-      agent: agent == null && nullToAbsent ? const Value.absent() : Value(agent),
-      agentModel: agentModel == null && nullToAbsent ? const Value.absent() : Value(agentModel),
+      agent: agent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agent),
+      agentModel: agentModel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agentModel),
       fastMode: Value(fastMode),
-      accountId: accountId == null && nullToAbsent ? const Value.absent() : Value(accountId),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
     );
   }
 
@@ -4675,7 +4764,9 @@ class NewSessionDefaultsTableData extends DataClass with $NewSessionDefaultsTabl
     return NewSessionDefaultsTableData(
       pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
       agent: data.agent.present ? data.agent.value : this.agent,
-      agentModel: data.agentModel.present ? data.agentModel.value : this.agentModel,
+      agentModel: data.agentModel.present
+          ? data.agentModel.value
+          : this.agentModel,
       fastMode: data.fastMode.present ? data.fastMode.value : this.fastMode,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
     );
@@ -4694,7 +4785,8 @@ class NewSessionDefaultsTableData extends DataClass with $NewSessionDefaultsTabl
   }
 
   @override
-  int get hashCode => Object.hash(pluginId, agent, agentModel, fastMode, accountId);
+  int get hashCode =>
+      Object.hash(pluginId, agent, agentModel, fastMode, accountId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4706,7 +4798,8 @@ class NewSessionDefaultsTableData extends DataClass with $NewSessionDefaultsTabl
           other.accountId == this.accountId);
 }
 
-class NewSessionDefaultsTableCompanion extends UpdateCompanion<NewSessionDefaultsTableData> {
+class NewSessionDefaultsTableCompanion
+    extends UpdateCompanion<NewSessionDefaultsTableData> {
   final Value<String> pluginId;
   final Value<String?> agent;
   final Value<AgentModel?> agentModel;
@@ -4796,7 +4889,8 @@ class NewSessionDefaultsTableCompanion extends UpdateCompanion<NewSessionDefault
   }
 }
 
-mixin $AcceptedPromptsTableTableToColumns implements Insertable<AcceptedPromptsTableData> {
+mixin $AcceptedPromptsTableTableToColumns
+    implements Insertable<AcceptedPromptsTableData> {
   String get sessionId;
   String get promptId;
   int get acceptedAt;
@@ -4923,7 +5017,8 @@ class $AcceptedPromptsTableTable extends AcceptedPromptsTable
   bool get withoutRowId => true;
 }
 
-class AcceptedPromptsTableData extends DataClass with $AcceptedPromptsTableTableToColumns {
+class AcceptedPromptsTableData extends DataClass
+    with $AcceptedPromptsTableTableToColumns {
   @override
   final String sessionId;
   @override
@@ -4979,7 +5074,9 @@ class AcceptedPromptsTableData extends DataClass with $AcceptedPromptsTableTable
     return AcceptedPromptsTableData(
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       promptId: data.promptId.present ? data.promptId.value : this.promptId,
-      acceptedAt: data.acceptedAt.present ? data.acceptedAt.value : this.acceptedAt,
+      acceptedAt: data.acceptedAt.present
+          ? data.acceptedAt.value
+          : this.acceptedAt,
     );
   }
 
@@ -5004,7 +5101,8 @@ class AcceptedPromptsTableData extends DataClass with $AcceptedPromptsTableTable
           other.acceptedAt == this.acceptedAt);
 }
 
-class AcceptedPromptsTableCompanion extends UpdateCompanion<AcceptedPromptsTableData> {
+class AcceptedPromptsTableCompanion
+    extends UpdateCompanion<AcceptedPromptsTableData> {
   final Value<String> sessionId;
   final Value<String> promptId;
   final Value<int> acceptedAt;
@@ -5070,7 +5168,8 @@ class AcceptedPromptsTableCompanion extends UpdateCompanion<AcceptedPromptsTable
   }
 }
 
-mixin $SessionContinuationTableTableToColumns implements Insertable<SessionContinuationDto> {
+mixin $SessionContinuationTableTableToColumns
+    implements Insertable<SessionContinuationDto> {
   String get sessionId;
   bool get enabled;
   String get outcomeJson;
@@ -5203,7 +5302,8 @@ class $SessionContinuationTableTable extends SessionContinuationTable
   bool get withoutRowId => true;
 }
 
-class SessionContinuationDto extends DataClass with $SessionContinuationTableTableToColumns {
+class SessionContinuationDto extends DataClass
+    with $SessionContinuationTableTableToColumns {
   @override
   final String sessionId;
   @override
@@ -5259,7 +5359,9 @@ class SessionContinuationDto extends DataClass with $SessionContinuationTableTab
     return SessionContinuationDto(
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
-      outcomeJson: data.outcomeJson.present ? data.outcomeJson.value : this.outcomeJson,
+      outcomeJson: data.outcomeJson.present
+          ? data.outcomeJson.value
+          : this.outcomeJson,
     );
   }
 
@@ -5284,7 +5386,8 @@ class SessionContinuationDto extends DataClass with $SessionContinuationTableTab
           other.outcomeJson == this.outcomeJson);
 }
 
-class SessionContinuationTableCompanion extends UpdateCompanion<SessionContinuationDto> {
+class SessionContinuationTableCompanion
+    extends UpdateCompanion<SessionContinuationDto> {
   final Value<String> sessionId;
   final Value<bool> enabled;
   final Value<String> outcomeJson;
@@ -5350,7 +5453,8 @@ class SessionContinuationTableCompanion extends UpdateCompanion<SessionContinuat
   }
 }
 
-mixin $SideChatExchangesTableTableToColumns implements Insertable<SideChatExchangeDto> {
+mixin $SideChatExchangesTableTableToColumns
+    implements Insertable<SideChatExchangeDto> {
   String get id;
   String get sessionId;
   String get sideChatId;
@@ -5610,7 +5714,8 @@ class $SideChatExchangesTableTable extends SideChatExchangesTable
   bool get withoutRowId => true;
 }
 
-class SideChatExchangeDto extends DataClass with $SideChatExchangesTableTableToColumns {
+class SideChatExchangeDto extends DataClass
+    with $SideChatExchangesTableTableToColumns {
   @override
   final String id;
   @override
@@ -5644,7 +5749,9 @@ class SideChatExchangeDto extends DataClass with $SideChatExchangesTableTableToC
       sideChatId: Value(sideChatId),
       question: Value(question),
       answer: Value(answer),
-      answerNotice: answerNotice == null && nullToAbsent ? const Value.absent() : Value(answerNotice),
+      answerNotice: answerNotice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answerNotice),
       askedAt: Value(askedAt),
       answeredAt: Value(answeredAt),
     );
@@ -5704,12 +5811,18 @@ class SideChatExchangeDto extends DataClass with $SideChatExchangesTableTableToC
     return SideChatExchangeDto(
       id: data.id.present ? data.id.value : this.id,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
-      sideChatId: data.sideChatId.present ? data.sideChatId.value : this.sideChatId,
+      sideChatId: data.sideChatId.present
+          ? data.sideChatId.value
+          : this.sideChatId,
       question: data.question.present ? data.question.value : this.question,
       answer: data.answer.present ? data.answer.value : this.answer,
-      answerNotice: data.answerNotice.present ? data.answerNotice.value : this.answerNotice,
+      answerNotice: data.answerNotice.present
+          ? data.answerNotice.value
+          : this.answerNotice,
       askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
-      answeredAt: data.answeredAt.present ? data.answeredAt.value : this.answeredAt,
+      answeredAt: data.answeredAt.present
+          ? data.answeredAt.value
+          : this.answeredAt,
     );
   }
 
@@ -5753,7 +5866,8 @@ class SideChatExchangeDto extends DataClass with $SideChatExchangesTableTableToC
           other.answeredAt == this.answeredAt);
 }
 
-class SideChatExchangesTableCompanion extends UpdateCompanion<SideChatExchangeDto> {
+class SideChatExchangesTableCompanion
+    extends UpdateCompanion<SideChatExchangeDto> {
   final Value<String> id;
   final Value<String> sessionId;
   final Value<String> sideChatId;
@@ -5878,7 +5992,8 @@ class SideChatExchangesTableCompanion extends UpdateCompanion<SideChatExchangeDt
   }
 }
 
-mixin $ScheduledTaskRunsTableTableToColumns implements Insertable<ScheduledTaskRunDto> {
+mixin $ScheduledTaskRunsTableTableToColumns
+    implements Insertable<ScheduledTaskRunDto> {
   String get id;
   String get taskId;
 
@@ -5999,15 +6114,17 @@ class $ScheduledTaskRunsTableTable extends ScheduledTaskRunsTable
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _scheduledForOffsetMinutesMeta = const VerificationMeta('scheduledForOffsetMinutes');
+  static const VerificationMeta _scheduledForOffsetMinutesMeta =
+      const VerificationMeta('scheduledForOffsetMinutes');
   @override
-  late final GeneratedColumn<int> scheduledForOffsetMinutes = GeneratedColumn<int>(
-    'scheduled_for_offset_minutes',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
+  late final GeneratedColumn<int> scheduledForOffsetMinutes =
+      GeneratedColumn<int>(
+        'scheduled_for_offset_minutes',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      );
   static const VerificationMeta _firedAtMeta = const VerificationMeta(
     'firedAt',
   );
@@ -6020,7 +6137,11 @@ class $ScheduledTaskRunsTableTable extends ScheduledTaskRunsTable
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<ScheduledTaskRunOutcomeKind, String> outcome =
+  late final GeneratedColumnWithTypeConverter<
+    ScheduledTaskRunOutcomeKind,
+    String
+  >
+  outcome =
       GeneratedColumn<String>(
         'outcome',
         aliasedName,
@@ -6031,7 +6152,8 @@ class $ScheduledTaskRunsTableTable extends ScheduledTaskRunsTable
         $ScheduledTaskRunsTableTable.$converteroutcome,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<TaskRunFailureReason?, String> reason =
+  late final GeneratedColumnWithTypeConverter<TaskRunFailureReason?, String>
+  reason =
       GeneratedColumn<String>(
         'reason',
         aliasedName,
@@ -6075,7 +6197,8 @@ class $ScheduledTaskRunsTableTable extends ScheduledTaskRunsTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _compactRequestedAtMeta = const VerificationMeta('compactRequestedAt');
+  static const VerificationMeta _compactRequestedAtMeta =
+      const VerificationMeta('compactRequestedAt');
   @override
   late final GeneratedColumn<int> compactRequestedAt = GeneratedColumn<int>(
     'compact_requested_at',
@@ -6264,22 +6387,22 @@ class $ScheduledTaskRunsTableTable extends ScheduledTaskRunsTable
     return $ScheduledTaskRunsTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<ScheduledTaskRunOutcomeKind, String, String> $converteroutcome =
-      const EnumNameConverter<ScheduledTaskRunOutcomeKind>(
-        ScheduledTaskRunOutcomeKind.values,
-      );
-  static JsonTypeConverter2<TaskRunFailureReason, String, String> $converterreason =
-      const EnumNameConverter<TaskRunFailureReason>(
-        TaskRunFailureReason.values,
-      );
-  static JsonTypeConverter2<TaskRunFailureReason?, String?, String?> $converterreasonn = JsonTypeConverter2.asNullable(
-    $converterreason,
+  static JsonTypeConverter2<ScheduledTaskRunOutcomeKind, String, String>
+  $converteroutcome = const EnumNameConverter<ScheduledTaskRunOutcomeKind>(
+    ScheduledTaskRunOutcomeKind.values,
   );
+  static JsonTypeConverter2<TaskRunFailureReason, String, String>
+  $converterreason = const EnumNameConverter<TaskRunFailureReason>(
+    TaskRunFailureReason.values,
+  );
+  static JsonTypeConverter2<TaskRunFailureReason?, String?, String?>
+  $converterreasonn = JsonTypeConverter2.asNullable($converterreason);
   @override
   bool get withoutRowId => true;
 }
 
-class ScheduledTaskRunDto extends DataClass with $ScheduledTaskRunsTableTableToColumns {
+class ScheduledTaskRunDto extends DataClass
+    with $ScheduledTaskRunsTableTableToColumns {
   @override
   final String id;
   @override
@@ -6341,16 +6464,26 @@ class ScheduledTaskRunDto extends DataClass with $ScheduledTaskRunsTableTableToC
     return ScheduledTaskRunsTableCompanion(
       id: Value(id),
       taskId: Value(taskId),
-      sessionId: sessionId == null && nullToAbsent ? const Value.absent() : Value(sessionId),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
       scheduledFor: Value(scheduledFor),
       scheduledForOffsetMinutes: Value(scheduledForOffsetMinutes),
       firedAt: Value(firedAt),
       outcome: Value(outcome),
-      reason: reason == null && nullToAbsent ? const Value.absent() : Value(reason),
-      attemptJson: attemptJson == null && nullToAbsent ? const Value.absent() : Value(attemptJson),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      attemptJson: attemptJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attemptJson),
       late: Value(late),
-      userPromptedAt: userPromptedAt == null && nullToAbsent ? const Value.absent() : Value(userPromptedAt),
-      compactRequestedAt: compactRequestedAt == null && nullToAbsent ? const Value.absent() : Value(compactRequestedAt),
+      userPromptedAt: userPromptedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userPromptedAt),
+      compactRequestedAt: compactRequestedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(compactRequestedAt),
     );
   }
 
@@ -6423,31 +6556,44 @@ class ScheduledTaskRunDto extends DataClass with $ScheduledTaskRunsTableTableToC
     taskId: taskId ?? this.taskId,
     sessionId: sessionId.present ? sessionId.value : this.sessionId,
     scheduledFor: scheduledFor ?? this.scheduledFor,
-    scheduledForOffsetMinutes: scheduledForOffsetMinutes ?? this.scheduledForOffsetMinutes,
+    scheduledForOffsetMinutes:
+        scheduledForOffsetMinutes ?? this.scheduledForOffsetMinutes,
     firedAt: firedAt ?? this.firedAt,
     outcome: outcome ?? this.outcome,
     reason: reason.present ? reason.value : this.reason,
     attemptJson: attemptJson.present ? attemptJson.value : this.attemptJson,
     late: late ?? this.late,
-    userPromptedAt: userPromptedAt.present ? userPromptedAt.value : this.userPromptedAt,
-    compactRequestedAt: compactRequestedAt.present ? compactRequestedAt.value : this.compactRequestedAt,
+    userPromptedAt: userPromptedAt.present
+        ? userPromptedAt.value
+        : this.userPromptedAt,
+    compactRequestedAt: compactRequestedAt.present
+        ? compactRequestedAt.value
+        : this.compactRequestedAt,
   );
   ScheduledTaskRunDto copyWithCompanion(ScheduledTaskRunsTableCompanion data) {
     return ScheduledTaskRunDto(
       id: data.id.present ? data.id.value : this.id,
       taskId: data.taskId.present ? data.taskId.value : this.taskId,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
-      scheduledFor: data.scheduledFor.present ? data.scheduledFor.value : this.scheduledFor,
+      scheduledFor: data.scheduledFor.present
+          ? data.scheduledFor.value
+          : this.scheduledFor,
       scheduledForOffsetMinutes: data.scheduledForOffsetMinutes.present
           ? data.scheduledForOffsetMinutes.value
           : this.scheduledForOffsetMinutes,
       firedAt: data.firedAt.present ? data.firedAt.value : this.firedAt,
       outcome: data.outcome.present ? data.outcome.value : this.outcome,
       reason: data.reason.present ? data.reason.value : this.reason,
-      attemptJson: data.attemptJson.present ? data.attemptJson.value : this.attemptJson,
+      attemptJson: data.attemptJson.present
+          ? data.attemptJson.value
+          : this.attemptJson,
       late: data.late.present ? data.late.value : this.late,
-      userPromptedAt: data.userPromptedAt.present ? data.userPromptedAt.value : this.userPromptedAt,
-      compactRequestedAt: data.compactRequestedAt.present ? data.compactRequestedAt.value : this.compactRequestedAt,
+      userPromptedAt: data.userPromptedAt.present
+          ? data.userPromptedAt.value
+          : this.userPromptedAt,
+      compactRequestedAt: data.compactRequestedAt.present
+          ? data.compactRequestedAt.value
+          : this.compactRequestedAt,
     );
   }
 
@@ -6503,7 +6649,8 @@ class ScheduledTaskRunDto extends DataClass with $ScheduledTaskRunsTableTableToC
           other.compactRequestedAt == this.compactRequestedAt);
 }
 
-class ScheduledTaskRunsTableCompanion extends UpdateCompanion<ScheduledTaskRunDto> {
+class ScheduledTaskRunsTableCompanion
+    extends UpdateCompanion<ScheduledTaskRunDto> {
   final Value<String> id;
   final Value<String> taskId;
   final Value<String?> sessionId;
@@ -6569,14 +6716,16 @@ class ScheduledTaskRunsTableCompanion extends UpdateCompanion<ScheduledTaskRunDt
       if (taskId != null) 'task_id': taskId,
       if (sessionId != null) 'session_id': sessionId,
       if (scheduledFor != null) 'scheduled_for': scheduledFor,
-      if (scheduledForOffsetMinutes != null) 'scheduled_for_offset_minutes': scheduledForOffsetMinutes,
+      if (scheduledForOffsetMinutes != null)
+        'scheduled_for_offset_minutes': scheduledForOffsetMinutes,
       if (firedAt != null) 'fired_at': firedAt,
       if (outcome != null) 'outcome': outcome,
       if (reason != null) 'reason': reason,
       if (attemptJson != null) 'attempt_json': attemptJson,
       if (late != null) 'late': late,
       if (userPromptedAt != null) 'user_prompted_at': userPromptedAt,
-      if (compactRequestedAt != null) 'compact_requested_at': compactRequestedAt,
+      if (compactRequestedAt != null)
+        'compact_requested_at': compactRequestedAt,
     });
   }
 
@@ -6599,7 +6748,8 @@ class ScheduledTaskRunsTableCompanion extends UpdateCompanion<ScheduledTaskRunDt
       taskId: taskId ?? this.taskId,
       sessionId: sessionId ?? this.sessionId,
       scheduledFor: scheduledFor ?? this.scheduledFor,
-      scheduledForOffsetMinutes: scheduledForOffsetMinutes ?? this.scheduledForOffsetMinutes,
+      scheduledForOffsetMinutes:
+          scheduledForOffsetMinutes ?? this.scheduledForOffsetMinutes,
       firedAt: firedAt ?? this.firedAt,
       outcome: outcome ?? this.outcome,
       reason: reason ?? this.reason,
@@ -6678,7 +6828,8 @@ class ScheduledTaskRunsTableCompanion extends UpdateCompanion<ScheduledTaskRunDt
   }
 }
 
-mixin $SessionRunningTurnsTableTableToColumns implements Insertable<SessionRunningTurnDto> {
+mixin $SessionRunningTurnsTableTableToColumns
+    implements Insertable<SessionRunningTurnDto> {
   String get sessionId;
 
   /// UTC milliseconds of when this bridge run last saw the turn running, or
@@ -6783,7 +6934,8 @@ class $SessionRunningTurnsTableTable extends SessionRunningTurnsTable
   bool get withoutRowId => true;
 }
 
-class SessionRunningTurnDto extends DataClass with $SessionRunningTurnsTableTableToColumns {
+class SessionRunningTurnDto extends DataClass
+    with $SessionRunningTurnsTableTableToColumns {
   @override
   final String sessionId;
 
@@ -6821,10 +6973,11 @@ class SessionRunningTurnDto extends DataClass with $SessionRunningTurnsTableTabl
     };
   }
 
-  SessionRunningTurnDto copyWith({String? sessionId, int? startedAt}) => SessionRunningTurnDto(
-    sessionId: sessionId ?? this.sessionId,
-    startedAt: startedAt ?? this.startedAt,
-  );
+  SessionRunningTurnDto copyWith({String? sessionId, int? startedAt}) =>
+      SessionRunningTurnDto(
+        sessionId: sessionId ?? this.sessionId,
+        startedAt: startedAt ?? this.startedAt,
+      );
   SessionRunningTurnDto copyWithCompanion(
     SessionRunningTurnsTableCompanion data,
   ) {
@@ -6848,10 +7001,13 @@ class SessionRunningTurnDto extends DataClass with $SessionRunningTurnsTableTabl
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SessionRunningTurnDto && other.sessionId == this.sessionId && other.startedAt == this.startedAt);
+      (other is SessionRunningTurnDto &&
+          other.sessionId == this.sessionId &&
+          other.startedAt == this.startedAt);
 }
 
-class SessionRunningTurnsTableCompanion extends UpdateCompanion<SessionRunningTurnDto> {
+class SessionRunningTurnsTableCompanion
+    extends UpdateCompanion<SessionRunningTurnDto> {
   final Value<String> sessionId;
   final Value<int> startedAt;
   const SessionRunningTurnsTableCompanion({
@@ -6905,7 +7061,8 @@ class SessionRunningTurnsTableCompanion extends UpdateCompanion<SessionRunningTu
   }
 }
 
-mixin $SessionInterruptionsTableTableToColumns implements Insertable<SessionInterruptionDto> {
+mixin $SessionInterruptionsTableTableToColumns
+    implements Insertable<SessionInterruptionDto> {
   String get sessionId;
 
   /// The newest stored history message when the interruption was recorded.
@@ -7049,7 +7206,8 @@ class $SessionInterruptionsTableTable extends SessionInterruptionsTable
   bool get withoutRowId => true;
 }
 
-class SessionInterruptionDto extends DataClass with $SessionInterruptionsTableTableToColumns {
+class SessionInterruptionDto extends DataClass
+    with $SessionInterruptionsTableTableToColumns {
   @override
   final String sessionId;
 
@@ -7108,8 +7266,12 @@ class SessionInterruptionDto extends DataClass with $SessionInterruptionsTableTa
   ) {
     return SessionInterruptionDto(
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
-      afterMessageId: data.afterMessageId.present ? data.afterMessageId.value : this.afterMessageId,
-      acknowledged: data.acknowledged.present ? data.acknowledged.value : this.acknowledged,
+      afterMessageId: data.afterMessageId.present
+          ? data.afterMessageId.value
+          : this.afterMessageId,
+      acknowledged: data.acknowledged.present
+          ? data.acknowledged.value
+          : this.acknowledged,
     );
   }
 
@@ -7134,7 +7296,8 @@ class SessionInterruptionDto extends DataClass with $SessionInterruptionsTableTa
           other.acknowledged == this.acknowledged);
 }
 
-class SessionInterruptionsTableCompanion extends UpdateCompanion<SessionInterruptionDto> {
+class SessionInterruptionsTableCompanion
+    extends UpdateCompanion<SessionInterruptionDto> {
   final Value<String> sessionId;
   final Value<String> afterMessageId;
   final Value<bool> acknowledged;
@@ -7243,7 +7406,8 @@ mixin $AgentPagesTableTableToColumns implements Insertable<AgentPageDto> {
   }
 }
 
-class $AgentPagesTableTable extends AgentPagesTable with TableInfo<$AgentPagesTableTable, AgentPageDto> {
+class $AgentPagesTableTable extends AgentPagesTable
+    with TableInfo<$AgentPagesTableTable, AgentPageDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -7283,21 +7447,23 @@ class $AgentPagesTableTable extends AgentPagesTable with TableInfo<$AgentPagesTa
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<PendingPage, String> pageJson = GeneratedColumn<String>(
-    'page_json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  ).withConverter<PendingPage>($AgentPagesTableTable.$converterpageJson);
+  late final GeneratedColumnWithTypeConverter<PendingPage, String> pageJson =
+      GeneratedColumn<String>(
+        'page_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<PendingPage>($AgentPagesTableTable.$converterpageJson);
   @override
-  late final GeneratedColumnWithTypeConverter<AgentPageStatus, String> status = GeneratedColumn<String>(
-    'status',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  ).withConverter<AgentPageStatus>($AgentPagesTableTable.$converterstatus);
+  late final GeneratedColumnWithTypeConverter<AgentPageStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AgentPageStatus>($AgentPagesTableTable.$converterstatus);
   static const VerificationMeta _outcomeJsonMeta = const VerificationMeta(
     'outcomeJson',
   );
@@ -7454,7 +7620,8 @@ class $AgentPagesTableTable extends AgentPagesTable with TableInfo<$AgentPagesTa
     return $AgentPagesTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<PendingPage, String> $converterpageJson = const PendingPageConverter();
+  static TypeConverter<PendingPage, String> $converterpageJson =
+      const PendingPageConverter();
   static JsonTypeConverter2<AgentPageStatus, String, String> $converterstatus =
       const EnumNameConverter<AgentPageStatus>(AgentPageStatus.values);
   @override
@@ -7502,9 +7669,13 @@ class AgentPageDto extends DataClass with $AgentPagesTableTableToColumns {
       rootSessionId: Value(rootSessionId),
       pageJson: Value(pageJson),
       status: Value(status),
-      outcomeJson: outcomeJson == null && nullToAbsent ? const Value.absent() : Value(outcomeJson),
+      outcomeJson: outcomeJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outcomeJson),
       createdAt: Value(createdAt),
-      settledAt: settledAt == null && nullToAbsent ? const Value.absent() : Value(settledAt),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
     );
   }
 
@@ -7566,10 +7737,14 @@ class AgentPageDto extends DataClass with $AgentPagesTableTableToColumns {
     return AgentPageDto(
       id: data.id.present ? data.id.value : this.id,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
-      rootSessionId: data.rootSessionId.present ? data.rootSessionId.value : this.rootSessionId,
+      rootSessionId: data.rootSessionId.present
+          ? data.rootSessionId.value
+          : this.rootSessionId,
       pageJson: data.pageJson.present ? data.pageJson.value : this.pageJson,
       status: data.status.present ? data.status.value : this.status,
-      outcomeJson: data.outcomeJson.present ? data.outcomeJson.value : this.outcomeJson,
+      outcomeJson: data.outcomeJson.present
+          ? data.outcomeJson.value
+          : this.outcomeJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
     );
@@ -7743,7 +7918,8 @@ class AgentPagesTableCompanion extends UpdateCompanion<AgentPageDto> {
   }
 }
 
-mixin $SessionWakeUpsTableTableToColumns implements Insertable<SessionWakeUpDto> {
+mixin $SessionWakeUpsTableTableToColumns
+    implements Insertable<SessionWakeUpDto> {
   String get id;
 
   /// The root session the wake-up is sent to.
@@ -7846,7 +8022,11 @@ class $SessionWakeUpsTableTable extends SessionWakeUpsTable
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SessionWakeUpCommandApproval?, String> commandApproval =
+  late final GeneratedColumnWithTypeConverter<
+    SessionWakeUpCommandApproval?,
+    String
+  >
+  commandApproval =
       GeneratedColumn<String>(
         'command_approval',
         aliasedName,
@@ -8004,12 +8184,13 @@ class $SessionWakeUpsTableTable extends SessionWakeUpsTable
         DriftSqlType.string,
         data['${effectivePrefix}command'],
       ),
-      commandApproval: $SessionWakeUpsTableTable.$convertercommandApprovaln.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}command_approval'],
-        ),
-      ),
+      commandApproval: $SessionWakeUpsTableTable.$convertercommandApprovaln
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}command_approval'],
+            ),
+          ),
       scheduleJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}schedule_json'],
@@ -8030,19 +8211,21 @@ class $SessionWakeUpsTableTable extends SessionWakeUpsTable
     return $SessionWakeUpsTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<SessionWakeUpCommandApproval, String, String> $convertercommandApproval =
+  static JsonTypeConverter2<SessionWakeUpCommandApproval, String, String>
+  $convertercommandApproval =
       const EnumNameConverter<SessionWakeUpCommandApproval>(
         SessionWakeUpCommandApproval.values,
       );
-  static JsonTypeConverter2<SessionWakeUpCommandApproval?, String?, String?> $convertercommandApprovaln =
-      JsonTypeConverter2.asNullable(
-        $convertercommandApproval,
-      );
+  static JsonTypeConverter2<SessionWakeUpCommandApproval?, String?, String?>
+  $convertercommandApprovaln = JsonTypeConverter2.asNullable(
+    $convertercommandApproval,
+  );
   @override
   bool get withoutRowId => true;
 }
 
-class SessionWakeUpDto extends DataClass with $SessionWakeUpsTableTableToColumns {
+class SessionWakeUpDto extends DataClass
+    with $SessionWakeUpsTableTableToColumns {
   @override
   final String id;
 
@@ -8088,8 +8271,12 @@ class SessionWakeUpDto extends DataClass with $SessionWakeUpsTableTableToColumns
       sessionId: Value(sessionId),
       label: Value(label),
       prompt: Value(prompt),
-      command: command == null && nullToAbsent ? const Value.absent() : Value(command),
-      commandApproval: commandApproval == null && nullToAbsent ? const Value.absent() : Value(commandApproval),
+      command: command == null && nullToAbsent
+          ? const Value.absent()
+          : Value(command),
+      commandApproval: commandApproval == null && nullToAbsent
+          ? const Value.absent()
+          : Value(commandApproval),
       scheduleJson: Value(scheduleJson),
       nextDueAt: Value(nextDueAt),
       createdAt: Value(createdAt),
@@ -8107,9 +8294,8 @@ class SessionWakeUpDto extends DataClass with $SessionWakeUpsTableTableToColumns
       label: serializer.fromJson<String>(json['label']),
       prompt: serializer.fromJson<String>(json['prompt']),
       command: serializer.fromJson<String?>(json['command']),
-      commandApproval: $SessionWakeUpsTableTable.$convertercommandApprovaln.fromJson(
-        serializer.fromJson<String?>(json['commandApproval']),
-      ),
+      commandApproval: $SessionWakeUpsTableTable.$convertercommandApprovaln
+          .fromJson(serializer.fromJson<String?>(json['commandApproval'])),
       scheduleJson: serializer.fromJson<String>(json['scheduleJson']),
       nextDueAt: serializer.fromJson<int>(json['nextDueAt']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -8151,7 +8337,9 @@ class SessionWakeUpDto extends DataClass with $SessionWakeUpsTableTableToColumns
     label: label ?? this.label,
     prompt: prompt ?? this.prompt,
     command: command.present ? command.value : this.command,
-    commandApproval: commandApproval.present ? commandApproval.value : this.commandApproval,
+    commandApproval: commandApproval.present
+        ? commandApproval.value
+        : this.commandApproval,
     scheduleJson: scheduleJson ?? this.scheduleJson,
     nextDueAt: nextDueAt ?? this.nextDueAt,
     createdAt: createdAt ?? this.createdAt,
@@ -8163,8 +8351,12 @@ class SessionWakeUpDto extends DataClass with $SessionWakeUpsTableTableToColumns
       label: data.label.present ? data.label.value : this.label,
       prompt: data.prompt.present ? data.prompt.value : this.prompt,
       command: data.command.present ? data.command.value : this.command,
-      commandApproval: data.commandApproval.present ? data.commandApproval.value : this.commandApproval,
-      scheduleJson: data.scheduleJson.present ? data.scheduleJson.value : this.scheduleJson,
+      commandApproval: data.commandApproval.present
+          ? data.commandApproval.value
+          : this.commandApproval,
+      scheduleJson: data.scheduleJson.present
+          ? data.scheduleJson.value
+          : this.scheduleJson,
       nextDueAt: data.nextDueAt.present ? data.nextDueAt.value : this.nextDueAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -8353,7 +8545,8 @@ class SessionWakeUpsTableCompanion extends UpdateCompanion<SessionWakeUpDto> {
   }
 }
 
-mixin $SesoriToolSessionRecordsTableTableToColumns implements Insertable<SesoriToolSessionRecordDto> {
+mixin $SesoriToolSessionRecordsTableTableToColumns
+    implements Insertable<SesoriToolSessionRecordDto> {
   String get groupId;
   String get sessionId;
   String get recordKey;
@@ -8376,7 +8569,11 @@ mixin $SesoriToolSessionRecordsTableTableToColumns implements Insertable<SesoriT
 }
 
 class $SesoriToolSessionRecordsTableTable extends SesoriToolSessionRecordsTable
-    with TableInfo<$SesoriToolSessionRecordsTableTable, SesoriToolSessionRecordDto> {
+    with
+        TableInfo<
+          $SesoriToolSessionRecordsTableTable,
+          SesoriToolSessionRecordDto
+        > {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -8543,7 +8740,8 @@ class $SesoriToolSessionRecordsTableTable extends SesoriToolSessionRecordsTable
   bool get withoutRowId => true;
 }
 
-class SesoriToolSessionRecordDto extends DataClass with $SesoriToolSessionRecordsTableTableToColumns {
+class SesoriToolSessionRecordDto extends DataClass
+    with $SesoriToolSessionRecordsTableTableToColumns {
   @override
   final String groupId;
   @override
@@ -8638,7 +8836,8 @@ class SesoriToolSessionRecordDto extends DataClass with $SesoriToolSessionRecord
   }
 
   @override
-  int get hashCode => Object.hash(groupId, sessionId, recordKey, valueJson, updatedAt);
+  int get hashCode =>
+      Object.hash(groupId, sessionId, recordKey, valueJson, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -8650,7 +8849,8 @@ class SesoriToolSessionRecordDto extends DataClass with $SesoriToolSessionRecord
           other.updatedAt == this.updatedAt);
 }
 
-class SesoriToolSessionRecordsTableCompanion extends UpdateCompanion<SesoriToolSessionRecordDto> {
+class SesoriToolSessionRecordsTableCompanion
+    extends UpdateCompanion<SesoriToolSessionRecordDto> {
   final Value<String> groupId;
   final Value<String> sessionId;
   final Value<String> recordKey;
@@ -8740,7 +8940,8 @@ class SesoriToolSessionRecordsTableCompanion extends UpdateCompanion<SesoriToolS
   }
 }
 
-mixin $SesoriToolRecordsTableTableToColumns implements Insertable<SesoriToolRecordDto> {
+mixin $SesoriToolRecordsTableTableToColumns
+    implements Insertable<SesoriToolRecordDto> {
   String get groupId;
   String get recordKey;
 
@@ -8898,7 +9099,8 @@ class $SesoriToolRecordsTableTable extends SesoriToolRecordsTable
   bool get withoutRowId => true;
 }
 
-class SesoriToolRecordDto extends DataClass with $SesoriToolRecordsTableTableToColumns {
+class SesoriToolRecordDto extends DataClass
+    with $SesoriToolRecordsTableTableToColumns {
   @override
   final String groupId;
   @override
@@ -8992,7 +9194,8 @@ class SesoriToolRecordDto extends DataClass with $SesoriToolRecordsTableTableToC
           other.updatedAt == this.updatedAt);
 }
 
-class SesoriToolRecordsTableCompanion extends UpdateCompanion<SesoriToolRecordDto> {
+class SesoriToolRecordsTableCompanion
+    extends UpdateCompanion<SesoriToolRecordDto> {
   final Value<String> groupId;
   final Value<String> recordKey;
   final Value<String> valueJson;
@@ -9070,7 +9273,8 @@ class SesoriToolRecordsTableCompanion extends UpdateCompanion<SesoriToolRecordDt
   }
 }
 
-mixin $SesoriProfilesTableTableToColumns implements Insertable<SesoriProfileDto> {
+mixin $SesoriProfilesTableTableToColumns
+    implements Insertable<SesoriProfileDto> {
   String get id;
   String get name;
 
@@ -9129,27 +9333,31 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _orchestratorPluginIdMeta = const VerificationMeta('orchestratorPluginId');
+  static const VerificationMeta _orchestratorPluginIdMeta =
+      const VerificationMeta('orchestratorPluginId');
   @override
-  late final GeneratedColumn<String> orchestratorPluginId = GeneratedColumn<String>(
-    'orchestrator_plugin_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _orchestratorAccountIdMeta = const VerificationMeta('orchestratorAccountId');
+  late final GeneratedColumn<String> orchestratorPluginId =
+      GeneratedColumn<String>(
+        'orchestrator_plugin_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _orchestratorAccountIdMeta =
+      const VerificationMeta('orchestratorAccountId');
   @override
-  late final GeneratedColumn<String> orchestratorAccountId = GeneratedColumn<String>(
-    'orchestrator_account_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES harness_accounts (id) ON DELETE SET NULL',
-    ),
-  );
+  late final GeneratedColumn<String> orchestratorAccountId =
+      GeneratedColumn<String>(
+        'orchestrator_account_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES harness_accounts (id) ON DELETE SET NULL',
+        ),
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -9285,7 +9493,8 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
   bool get withoutRowId => true;
 }
 
-class SesoriProfileDto extends DataClass with $SesoriProfilesTableTableToColumns {
+class SesoriProfileDto extends DataClass
+    with $SesoriProfilesTableTableToColumns {
   @override
   final String id;
   @override
@@ -9326,7 +9535,9 @@ class SesoriProfileDto extends DataClass with $SesoriProfilesTableTableToColumns
           ? const Value.absent()
           : Value(orchestratorAccountId),
       createdAt: Value(createdAt),
-      archivedAt: archivedAt == null && nullToAbsent ? const Value.absent() : Value(archivedAt),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
     );
   }
 
@@ -9374,7 +9585,9 @@ class SesoriProfileDto extends DataClass with $SesoriProfilesTableTableToColumns
     id: id ?? this.id,
     name: name ?? this.name,
     orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
-    orchestratorAccountId: orchestratorAccountId.present ? orchestratorAccountId.value : this.orchestratorAccountId,
+    orchestratorAccountId: orchestratorAccountId.present
+        ? orchestratorAccountId.value
+        : this.orchestratorAccountId,
     createdAt: createdAt ?? this.createdAt,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
@@ -9389,7 +9602,9 @@ class SesoriProfileDto extends DataClass with $SesoriProfilesTableTableToColumns
           ? data.orchestratorAccountId.value
           : this.orchestratorAccountId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      archivedAt: data.archivedAt.present ? data.archivedAt.value : this.archivedAt,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
     );
   }
 
@@ -9464,8 +9679,10 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
-      if (orchestratorPluginId != null) 'orchestrator_plugin_id': orchestratorPluginId,
-      if (orchestratorAccountId != null) 'orchestrator_account_id': orchestratorAccountId,
+      if (orchestratorPluginId != null)
+        'orchestrator_plugin_id': orchestratorPluginId,
+      if (orchestratorAccountId != null)
+        'orchestrator_account_id': orchestratorAccountId,
       if (createdAt != null) 'created_at': createdAt,
       if (archivedAt != null) 'archived_at': archivedAt,
     });
@@ -9483,7 +9700,8 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
       id: id ?? this.id,
       name: name ?? this.name,
       orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
-      orchestratorAccountId: orchestratorAccountId ?? this.orchestratorAccountId,
+      orchestratorAccountId:
+          orchestratorAccountId ?? this.orchestratorAccountId,
       createdAt: createdAt ?? this.createdAt,
       archivedAt: archivedAt ?? this.archivedAt,
     );
@@ -9620,7 +9838,8 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
   }
 }
 
-class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAgentsTableTable, SesoriAgentDto> {
+class $SesoriAgentsTableTable extends SesoriAgentsTable
+    with TableInfo<$SesoriAgentsTableTable, SesoriAgentDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -9649,13 +9868,14 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     ),
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriAgentKind, String> kind = GeneratedColumn<String>(
-    'kind',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  ).withConverter<SesoriAgentKind>($SesoriAgentsTableTable.$converterkind);
+  late final GeneratedColumnWithTypeConverter<SesoriAgentKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<SesoriAgentKind>($SesoriAgentsTableTable.$converterkind);
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -9734,14 +9954,16 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String> pausedBy =
+  late final GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String>
+  pausedBy =
       GeneratedColumn<String>(
         'paused_by',
         aliasedName,
         true,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
-        $customConstraints: 'NULL CHECK (paused_by IS NULL OR paused_at IS NOT NULL)',
+        $customConstraints:
+            'NULL CHECK (paused_by IS NULL OR paused_at IS NOT NULL)',
       ).withConverter<SesoriAgentPauserKind?>(
         $SesoriAgentsTableTable.$converterpausedByn,
       );
@@ -9757,14 +9979,16 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriOpeningNoticeKind?, String> pendingOpeningNotice =
+  late final GeneratedColumnWithTypeConverter<SesoriOpeningNoticeKind?, String>
+  pendingOpeningNotice =
       GeneratedColumn<String>(
         'pending_opening_notice',
         aliasedName,
         true,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
-        $customConstraints: 'NULL CHECK (pending_opening_notice IS NULL OR kind = \'agent\')',
+        $customConstraints:
+            'NULL CHECK (pending_opening_notice IS NULL OR kind = \'agent\')',
       ).withConverter<SesoriOpeningNoticeKind?>(
         $SesoriAgentsTableTable.$converterpendingOpeningNoticen,
       );
@@ -9972,12 +10196,14 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
-      pendingOpeningNotice: $SesoriAgentsTableTable.$converterpendingOpeningNoticen.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}pending_opening_notice'],
-        ),
-      ),
+      pendingOpeningNotice: $SesoriAgentsTableTable
+          .$converterpendingOpeningNoticen
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}pending_opening_notice'],
+            ),
+          ),
       unreachableToldAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}unreachable_told_at'],
@@ -9994,23 +10220,23 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable with TableInfo<$SesoriAg
     return $SesoriAgentsTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<SesoriAgentKind, String, String> $converterkind = const EnumNameConverter<SesoriAgentKind>(
-    SesoriAgentKind.values,
+  static JsonTypeConverter2<SesoriAgentKind, String, String> $converterkind =
+      const EnumNameConverter<SesoriAgentKind>(SesoriAgentKind.values);
+  static JsonTypeConverter2<SesoriAgentPauserKind, String, String>
+  $converterpausedBy = const EnumNameConverter<SesoriAgentPauserKind>(
+    SesoriAgentPauserKind.values,
   );
-  static JsonTypeConverter2<SesoriAgentPauserKind, String, String> $converterpausedBy =
-      const EnumNameConverter<SesoriAgentPauserKind>(
-        SesoriAgentPauserKind.values,
-      );
-  static JsonTypeConverter2<SesoriAgentPauserKind?, String?, String?> $converterpausedByn =
-      JsonTypeConverter2.asNullable($converterpausedBy);
-  static JsonTypeConverter2<SesoriOpeningNoticeKind, String, String> $converterpendingOpeningNotice =
+  static JsonTypeConverter2<SesoriAgentPauserKind?, String?, String?>
+  $converterpausedByn = JsonTypeConverter2.asNullable($converterpausedBy);
+  static JsonTypeConverter2<SesoriOpeningNoticeKind, String, String>
+  $converterpendingOpeningNotice =
       const EnumNameConverter<SesoriOpeningNoticeKind>(
         SesoriOpeningNoticeKind.values,
       );
-  static JsonTypeConverter2<SesoriOpeningNoticeKind?, String?, String?> $converterpendingOpeningNoticen =
-      JsonTypeConverter2.asNullable(
-        $converterpendingOpeningNotice,
-      );
+  static JsonTypeConverter2<SesoriOpeningNoticeKind?, String?, String?>
+  $converterpendingOpeningNoticen = JsonTypeConverter2.asNullable(
+    $converterpendingOpeningNotice,
+  );
   @override
   bool get withoutRowId => true;
 }
@@ -10096,19 +10322,31 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       profileId: Value(profileId),
       kind: Value(kind),
       name: Value(name),
-      label: label == null && nullToAbsent ? const Value.absent() : Value(label),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
       sessionId: Value(sessionId),
       pluginId: Value(pluginId),
       sessionNumber: Value(sessionNumber),
-      pausedAt: pausedAt == null && nullToAbsent ? const Value.absent() : Value(pausedAt),
-      pauseReason: pauseReason == null && nullToAbsent ? const Value.absent() : Value(pauseReason),
-      pausedBy: pausedBy == null && nullToAbsent ? const Value.absent() : Value(pausedBy),
+      pausedAt: pausedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedAt),
+      pauseReason: pauseReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pauseReason),
+      pausedBy: pausedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedBy),
       createdAt: Value(createdAt),
       pendingOpeningNotice: pendingOpeningNotice == null && nullToAbsent
           ? const Value.absent()
           : Value(pendingOpeningNotice),
-      unreachableToldAt: unreachableToldAt == null && nullToAbsent ? const Value.absent() : Value(unreachableToldAt),
-      retiredAt: retiredAt == null && nullToAbsent ? const Value.absent() : Value(retiredAt),
+      unreachableToldAt: unreachableToldAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unreachableToldAt),
+      retiredAt: retiredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(retiredAt),
     );
   }
 
@@ -10134,9 +10372,9 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
         serializer.fromJson<String?>(json['pausedBy']),
       ),
       createdAt: serializer.fromJson<int>(json['createdAt']),
-      pendingOpeningNotice: $SesoriAgentsTableTable.$converterpendingOpeningNoticen.fromJson(
-        serializer.fromJson<String?>(json['pendingOpeningNotice']),
-      ),
+      pendingOpeningNotice: $SesoriAgentsTableTable
+          .$converterpendingOpeningNoticen
+          .fromJson(serializer.fromJson<String?>(json['pendingOpeningNotice'])),
       unreachableToldAt: serializer.fromJson<int?>(json['unreachableToldAt']),
       retiredAt: serializer.fromJson<int?>(json['retiredAt']),
     );
@@ -10200,8 +10438,12 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     pauseReason: pauseReason.present ? pauseReason.value : this.pauseReason,
     pausedBy: pausedBy.present ? pausedBy.value : this.pausedBy,
     createdAt: createdAt ?? this.createdAt,
-    pendingOpeningNotice: pendingOpeningNotice.present ? pendingOpeningNotice.value : this.pendingOpeningNotice,
-    unreachableToldAt: unreachableToldAt.present ? unreachableToldAt.value : this.unreachableToldAt,
+    pendingOpeningNotice: pendingOpeningNotice.present
+        ? pendingOpeningNotice.value
+        : this.pendingOpeningNotice,
+    unreachableToldAt: unreachableToldAt.present
+        ? unreachableToldAt.value
+        : this.unreachableToldAt,
     retiredAt: retiredAt.present ? retiredAt.value : this.retiredAt,
   );
   SesoriAgentDto copyWithCompanion(SesoriAgentsTableCompanion data) {
@@ -10213,15 +10455,21 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       label: data.label.present ? data.label.value : this.label,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
-      sessionNumber: data.sessionNumber.present ? data.sessionNumber.value : this.sessionNumber,
+      sessionNumber: data.sessionNumber.present
+          ? data.sessionNumber.value
+          : this.sessionNumber,
       pausedAt: data.pausedAt.present ? data.pausedAt.value : this.pausedAt,
-      pauseReason: data.pauseReason.present ? data.pauseReason.value : this.pauseReason,
+      pauseReason: data.pauseReason.present
+          ? data.pauseReason.value
+          : this.pauseReason,
       pausedBy: data.pausedBy.present ? data.pausedBy.value : this.pausedBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       pendingOpeningNotice: data.pendingOpeningNotice.present
           ? data.pendingOpeningNotice.value
           : this.pendingOpeningNotice,
-      unreachableToldAt: data.unreachableToldAt.present ? data.unreachableToldAt.value : this.unreachableToldAt,
+      unreachableToldAt: data.unreachableToldAt.present
+          ? data.unreachableToldAt.value
+          : this.unreachableToldAt,
       retiredAt: data.retiredAt.present ? data.retiredAt.value : this.retiredAt,
     );
   }
@@ -10373,7 +10621,8 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       if (pauseReason != null) 'pause_reason': pauseReason,
       if (pausedBy != null) 'paused_by': pausedBy,
       if (createdAt != null) 'created_at': createdAt,
-      if (pendingOpeningNotice != null) 'pending_opening_notice': pendingOpeningNotice,
+      if (pendingOpeningNotice != null)
+        'pending_opening_notice': pendingOpeningNotice,
       if (unreachableToldAt != null) 'unreachable_told_at': unreachableToldAt,
       if (retiredAt != null) 'retired_at': retiredAt,
     });
@@ -10497,7 +10746,8 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
   }
 }
 
-mixin $SesoriQuestionPagesTableTableToColumns implements Insertable<SesoriQuestionPageDto> {
+mixin $SesoriQuestionPagesTableTableToColumns
+    implements Insertable<SesoriQuestionPageDto> {
   String get id;
   String get profileId;
   PendingPage get pageJson;
@@ -10545,6 +10795,11 @@ mixin $SesoriQuestionPagesTableTableToColumns implements Insertable<SesoriQuesti
   /// unread and a snooze ending all clear it. Separate from [openedAt], which
   /// marking it unread leaves alone.
   int? get readAt;
+
+  /// When the user last read the page, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread page that
+  /// changed since is told from one never opened.
+  int? get lastReadAt;
 
   /// When the snoozed page comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
@@ -10599,6 +10854,9 @@ mixin $SesoriQuestionPagesTableTableToColumns implements Insertable<SesoriQuesti
     if (!nullToAbsent || readAt != null) {
       map['read_at'] = Variable<int>(readAt);
     }
+    if (!nullToAbsent || lastReadAt != null) {
+      map['last_read_at'] = Variable<int>(lastReadAt);
+    }
     if (!nullToAbsent || snoozedUntil != null) {
       map['snoozed_until'] = Variable<int>(snoozedUntil);
     }
@@ -10652,7 +10910,8 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         $SesoriQuestionPagesTableTable.$converterpageJson,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriInboxPriority, String> priority =
+  late final GeneratedColumnWithTypeConverter<SesoriInboxPriority, String>
+  priority =
       GeneratedColumn<String>(
         'priority',
         aliasedName,
@@ -10677,7 +10936,8 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     ),
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriQuestionPageStatus, String> status =
+  late final GeneratedColumnWithTypeConverter<SesoriQuestionPageStatus, String>
+  status =
       GeneratedColumn<String>(
         'status',
         aliasedName,
@@ -10785,6 +11045,17 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastReadAtMeta = const VerificationMeta(
+    'lastReadAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastReadAt = GeneratedColumn<int>(
+    'last_read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _snoozedUntilMeta = const VerificationMeta(
     'snoozedUntil',
   );
@@ -10797,7 +11068,8 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String> opening =
+  late final GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String>
+  opening =
       GeneratedColumn<String>(
         'opening',
         aliasedName,
@@ -10824,6 +11096,7 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     revision,
     actionJson,
     readAt,
+    lastReadAt,
     snoozedUntil,
     opening,
   ];
@@ -10920,6 +11193,15 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
       );
     }
+    if (data.containsKey('last_read_at')) {
+      context.handle(
+        _lastReadAtMeta,
+        lastReadAt.isAcceptableOrUnknown(
+          data['last_read_at']!,
+          _lastReadAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('snoozed_until')) {
       context.handle(
         _snoozedUntilMeta,
@@ -11004,6 +11286,10 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         DriftSqlType.int,
         data['${effectivePrefix}read_at'],
       ),
+      lastReadAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_read_at'],
+      ),
       snoozedUntil: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}snoozed_until'],
@@ -11022,27 +11308,28 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     return $SesoriQuestionPagesTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<PendingPage, String> $converterpageJson = const PendingPageConverter();
-  static JsonTypeConverter2<SesoriInboxPriority, String, String> $converterpriority =
-      const EnumNameConverter<SesoriInboxPriority>(
-        SesoriInboxPriority.values,
-      );
-  static JsonTypeConverter2<SesoriQuestionPageStatus, String, String> $converterstatus =
-      const EnumNameConverter<SesoriQuestionPageStatus>(
-        SesoriQuestionPageStatus.values,
-      );
-  static JsonTypeConverter2<SesoriOpeningPage, String, String> $converteropening =
-      const EnumNameConverter<SesoriOpeningPage>(
-        SesoriOpeningPage.values,
-      );
-  static JsonTypeConverter2<SesoriOpeningPage?, String?, String?> $converteropeningn = JsonTypeConverter2.asNullable(
-    $converteropening,
+  static TypeConverter<PendingPage, String> $converterpageJson =
+      const PendingPageConverter();
+  static JsonTypeConverter2<SesoriInboxPriority, String, String>
+  $converterpriority = const EnumNameConverter<SesoriInboxPriority>(
+    SesoriInboxPriority.values,
   );
+  static JsonTypeConverter2<SesoriQuestionPageStatus, String, String>
+  $converterstatus = const EnumNameConverter<SesoriQuestionPageStatus>(
+    SesoriQuestionPageStatus.values,
+  );
+  static JsonTypeConverter2<SesoriOpeningPage, String, String>
+  $converteropening = const EnumNameConverter<SesoriOpeningPage>(
+    SesoriOpeningPage.values,
+  );
+  static JsonTypeConverter2<SesoriOpeningPage?, String?, String?>
+  $converteropeningn = JsonTypeConverter2.asNullable($converteropening);
   @override
   bool get withoutRowId => true;
 }
 
-class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTableToColumns {
+class SesoriQuestionPageDto extends DataClass
+    with $SesoriQuestionPagesTableTableToColumns {
   @override
   final String id;
   @override
@@ -11106,6 +11393,12 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
   @override
   final int? readAt;
 
+  /// When the user last read the page, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread page that
+  /// changed since is told from one never opened.
+  @override
+  final int? lastReadAt;
+
   /// When the snoozed page comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   @override
@@ -11131,6 +11424,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
     required this.revision,
     this.actionJson,
     this.readAt,
+    this.lastReadAt,
     this.snoozedUntil,
     this.opening,
   });
@@ -11140,19 +11434,42 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
       profileId: Value(profileId),
       pageJson: Value(pageJson),
       priority: Value(priority),
-      forAgentId: forAgentId == null && nullToAbsent ? const Value.absent() : Value(forAgentId),
+      forAgentId: forAgentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forAgentId),
       status: Value(status),
-      outcomeJson: outcomeJson == null && nullToAbsent ? const Value.absent() : Value(outcomeJson),
+      outcomeJson: outcomeJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outcomeJson),
       createdAt: Value(createdAt),
-      openedAt: openedAt == null && nullToAbsent ? const Value.absent() : Value(openedAt),
-      settledAt: settledAt == null && nullToAbsent ? const Value.absent() : Value(settledAt),
-      notifiedAt: notifiedAt == null && nullToAbsent ? const Value.absent() : Value(notifiedAt),
-      updatedAt: updatedAt == null && nullToAbsent ? const Value.absent() : Value(updatedAt),
+      openedAt: openedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openedAt),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
+      notifiedAt: notifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifiedAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
       revision: Value(revision),
-      actionJson: actionJson == null && nullToAbsent ? const Value.absent() : Value(actionJson),
-      readAt: readAt == null && nullToAbsent ? const Value.absent() : Value(readAt),
-      snoozedUntil: snoozedUntil == null && nullToAbsent ? const Value.absent() : Value(snoozedUntil),
-      opening: opening == null && nullToAbsent ? const Value.absent() : Value(opening),
+      actionJson: actionJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actionJson),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+      lastReadAt: lastReadAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReadAt),
+      snoozedUntil: snoozedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(snoozedUntil),
+      opening: opening == null && nullToAbsent
+          ? const Value.absent()
+          : Value(opening),
     );
   }
 
@@ -11181,6 +11498,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
       revision: serializer.fromJson<int>(json['revision']),
       actionJson: serializer.fromJson<String?>(json['actionJson']),
       readAt: serializer.fromJson<int?>(json['readAt']),
+      lastReadAt: serializer.fromJson<int?>(json['lastReadAt']),
       snoozedUntil: serializer.fromJson<int?>(json['snoozedUntil']),
       opening: $SesoriQuestionPagesTableTable.$converteropeningn.fromJson(
         serializer.fromJson<String?>(json['opening']),
@@ -11210,6 +11528,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
       'revision': serializer.toJson<int>(revision),
       'actionJson': serializer.toJson<String?>(actionJson),
       'readAt': serializer.toJson<int?>(readAt),
+      'lastReadAt': serializer.toJson<int?>(lastReadAt),
       'snoozedUntil': serializer.toJson<int?>(snoozedUntil),
       'opening': serializer.toJson<String?>(
         $SesoriQuestionPagesTableTable.$converteropeningn.toJson(opening),
@@ -11233,6 +11552,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
     int? revision,
     Value<String?> actionJson = const Value.absent(),
     Value<int?> readAt = const Value.absent(),
+    Value<int?> lastReadAt = const Value.absent(),
     Value<int?> snoozedUntil = const Value.absent(),
     Value<SesoriOpeningPage?> opening = const Value.absent(),
   }) => SesoriQuestionPageDto(
@@ -11251,6 +11571,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
     revision: revision ?? this.revision,
     actionJson: actionJson.present ? actionJson.value : this.actionJson,
     readAt: readAt.present ? readAt.value : this.readAt,
+    lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
     snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
     opening: opening.present ? opening.value : this.opening,
   );
@@ -11262,18 +11583,31 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
       profileId: data.profileId.present ? data.profileId.value : this.profileId,
       pageJson: data.pageJson.present ? data.pageJson.value : this.pageJson,
       priority: data.priority.present ? data.priority.value : this.priority,
-      forAgentId: data.forAgentId.present ? data.forAgentId.value : this.forAgentId,
+      forAgentId: data.forAgentId.present
+          ? data.forAgentId.value
+          : this.forAgentId,
       status: data.status.present ? data.status.value : this.status,
-      outcomeJson: data.outcomeJson.present ? data.outcomeJson.value : this.outcomeJson,
+      outcomeJson: data.outcomeJson.present
+          ? data.outcomeJson.value
+          : this.outcomeJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       openedAt: data.openedAt.present ? data.openedAt.value : this.openedAt,
       settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
-      notifiedAt: data.notifiedAt.present ? data.notifiedAt.value : this.notifiedAt,
+      notifiedAt: data.notifiedAt.present
+          ? data.notifiedAt.value
+          : this.notifiedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       revision: data.revision.present ? data.revision.value : this.revision,
-      actionJson: data.actionJson.present ? data.actionJson.value : this.actionJson,
+      actionJson: data.actionJson.present
+          ? data.actionJson.value
+          : this.actionJson,
       readAt: data.readAt.present ? data.readAt.value : this.readAt,
-      snoozedUntil: data.snoozedUntil.present ? data.snoozedUntil.value : this.snoozedUntil,
+      lastReadAt: data.lastReadAt.present
+          ? data.lastReadAt.value
+          : this.lastReadAt,
+      snoozedUntil: data.snoozedUntil.present
+          ? data.snoozedUntil.value
+          : this.snoozedUntil,
       opening: data.opening.present ? data.opening.value : this.opening,
     );
   }
@@ -11296,6 +11630,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
           ..write('revision: $revision, ')
           ..write('actionJson: $actionJson, ')
           ..write('readAt: $readAt, ')
+          ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil, ')
           ..write('opening: $opening')
           ..write(')'))
@@ -11319,6 +11654,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
     revision,
     actionJson,
     readAt,
+    lastReadAt,
     snoozedUntil,
     opening,
   );
@@ -11341,11 +11677,13 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
           other.revision == this.revision &&
           other.actionJson == this.actionJson &&
           other.readAt == this.readAt &&
+          other.lastReadAt == this.lastReadAt &&
           other.snoozedUntil == this.snoozedUntil &&
           other.opening == this.opening);
 }
 
-class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPageDto> {
+class SesoriQuestionPagesTableCompanion
+    extends UpdateCompanion<SesoriQuestionPageDto> {
   final Value<String> id;
   final Value<String> profileId;
   final Value<PendingPage> pageJson;
@@ -11361,6 +11699,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
   final Value<int> revision;
   final Value<String?> actionJson;
   final Value<int?> readAt;
+  final Value<int?> lastReadAt;
   final Value<int?> snoozedUntil;
   final Value<SesoriOpeningPage?> opening;
   const SesoriQuestionPagesTableCompanion({
@@ -11379,6 +11718,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
     this.revision = const Value.absent(),
     this.actionJson = const Value.absent(),
     this.readAt = const Value.absent(),
+    this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
     this.opening = const Value.absent(),
   });
@@ -11398,6 +11738,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
     this.revision = const Value.absent(),
     this.actionJson = const Value.absent(),
     this.readAt = const Value.absent(),
+    this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
     this.opening = const Value.absent(),
   }) : id = Value(id),
@@ -11422,6 +11763,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
     Expression<int>? revision,
     Expression<String>? actionJson,
     Expression<int>? readAt,
+    Expression<int>? lastReadAt,
     Expression<int>? snoozedUntil,
     Expression<String>? opening,
   }) {
@@ -11441,6 +11783,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
       if (revision != null) 'revision': revision,
       if (actionJson != null) 'action_json': actionJson,
       if (readAt != null) 'read_at': readAt,
+      if (lastReadAt != null) 'last_read_at': lastReadAt,
       if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
       if (opening != null) 'opening': opening,
     });
@@ -11462,6 +11805,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
     Value<int>? revision,
     Value<String?>? actionJson,
     Value<int?>? readAt,
+    Value<int?>? lastReadAt,
     Value<int?>? snoozedUntil,
     Value<SesoriOpeningPage?>? opening,
   }) {
@@ -11481,6 +11825,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
       revision: revision ?? this.revision,
       actionJson: actionJson ?? this.actionJson,
       readAt: readAt ?? this.readAt,
+      lastReadAt: lastReadAt ?? this.lastReadAt,
       snoozedUntil: snoozedUntil ?? this.snoozedUntil,
       opening: opening ?? this.opening,
     );
@@ -11540,6 +11885,9 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
     if (readAt.present) {
       map['read_at'] = Variable<int>(readAt.value);
     }
+    if (lastReadAt.present) {
+      map['last_read_at'] = Variable<int>(lastReadAt.value);
+    }
     if (snoozedUntil.present) {
       map['snoozed_until'] = Variable<int>(snoozedUntil.value);
     }
@@ -11569,6 +11917,7 @@ class SesoriQuestionPagesTableCompanion extends UpdateCompanion<SesoriQuestionPa
           ..write('revision: $revision, ')
           ..write('actionJson: $actionJson, ')
           ..write('readAt: $readAt, ')
+          ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil, ')
           ..write('opening: $opening')
           ..write(')'))
@@ -11665,6 +12014,11 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// snooze ending all clear it.
   int? get readAt;
 
+  /// When the user last read the To-do, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread To-do that
+  /// changed since is told from one never opened.
+  int? get lastReadAt;
+
   /// When the snoozed To-do comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   int? get snoozedUntil;
@@ -11749,6 +12103,9 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     if (!nullToAbsent || readAt != null) {
       map['read_at'] = Variable<int>(readAt);
     }
+    if (!nullToAbsent || lastReadAt != null) {
+      map['last_read_at'] = Variable<int>(lastReadAt);
+    }
     if (!nullToAbsent || snoozedUntil != null) {
       map['snoozed_until'] = Variable<int>(snoozedUntil);
     }
@@ -11756,7 +12113,8 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   }
 }
 
-class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodosTableTable, SesoriTodoDto> {
+class $SesoriTodosTableTable extends SesoriTodosTable
+    with TableInfo<$SesoriTodosTableTable, SesoriTodoDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -11816,7 +12174,8 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriInboxPriority, String> priority =
+  late final GeneratedColumnWithTypeConverter<SesoriInboxPriority, String>
+  priority =
       GeneratedColumn<String>(
         'priority',
         aliasedName,
@@ -11937,7 +12296,8 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _questionNotifiedAtMeta = const VerificationMeta('questionNotifiedAt');
+  static const VerificationMeta _questionNotifiedAtMeta =
+      const VerificationMeta('questionNotifiedAt');
   @override
   late final GeneratedColumn<int> questionNotifiedAt = GeneratedColumn<int>(
     'question_notified_at',
@@ -12000,7 +12360,8 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String> issueReport =
+  late final GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String>
+  issueReport =
       GeneratedColumn<String>(
         'issue_report',
         aliasedName,
@@ -12011,7 +12372,11 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
         $SesoriTodosTableTable.$converterissueReportn,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriInboxTodoNotification?, String> notification =
+  late final GeneratedColumnWithTypeConverter<
+    SesoriInboxTodoNotification?,
+    String
+  >
+  notification =
       GeneratedColumn<String>(
         'notification',
         aliasedName,
@@ -12022,7 +12387,8 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
         $SesoriTodosTableTable.$converternotificationn,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<SesoriInboxApproval?, String> approval =
+  late final GeneratedColumnWithTypeConverter<SesoriInboxApproval?, String>
+  approval =
       GeneratedColumn<String>(
         'approval',
         aliasedName,
@@ -12036,6 +12402,17 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
   @override
   late final GeneratedColumn<int> readAt = GeneratedColumn<int>(
     'read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastReadAtMeta = const VerificationMeta(
+    'lastReadAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastReadAt = GeneratedColumn<int>(
+    'last_read_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -12080,6 +12457,7 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
     notification,
     approval,
     readAt,
+    lastReadAt,
     snoozedUntil,
   ];
   @override
@@ -12245,6 +12623,15 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
         readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
       );
     }
+    if (data.containsKey('last_read_at')) {
+      context.handle(
+        _lastReadAtMeta,
+        lastReadAt.isAcceptableOrUnknown(
+          data['last_read_at']!,
+          _lastReadAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('snoozed_until')) {
       context.handle(
         _snoozedUntilMeta,
@@ -12377,6 +12764,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
         DriftSqlType.int,
         data['${effectivePrefix}read_at'],
       ),
+      lastReadAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_read_at'],
+      ),
       snoozedUntil: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}snoozed_until'],
@@ -12389,24 +12780,24 @@ class $SesoriTodosTableTable extends SesoriTodosTable with TableInfo<$SesoriTodo
     return $SesoriTodosTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<SesoriInboxPriority, String, String> $converterpriority =
-      const EnumNameConverter<SesoriInboxPriority>(
-        SesoriInboxPriority.values,
-      );
+  static JsonTypeConverter2<SesoriInboxPriority, String, String>
+  $converterpriority = const EnumNameConverter<SesoriInboxPriority>(
+    SesoriInboxPriority.values,
+  );
   static JsonTypeConverter2<SesoriTodoStatus, String, String> $converterstatus =
       const EnumNameConverter<SesoriTodoStatus>(SesoriTodoStatus.values);
-  static TypeConverter<SesoriInboxIssueReport, String> $converterissueReport = const IssueReportConverter();
-  static TypeConverter<SesoriInboxIssueReport?, String?> $converterissueReportn = NullAwareTypeConverter.wrap(
-    $converterissueReport,
-  );
-  static TypeConverter<SesoriInboxTodoNotification, String> $converternotification = const TodoNotificationConverter();
-  static TypeConverter<SesoriInboxTodoNotification?, String?> $converternotificationn = NullAwareTypeConverter.wrap(
-    $converternotification,
-  );
-  static TypeConverter<SesoriInboxApproval, String> $converterapproval = const TodoApprovalConverter();
-  static TypeConverter<SesoriInboxApproval?, String?> $converterapprovaln = NullAwareTypeConverter.wrap(
-    $converterapproval,
-  );
+  static TypeConverter<SesoriInboxIssueReport, String> $converterissueReport =
+      const IssueReportConverter();
+  static TypeConverter<SesoriInboxIssueReport?, String?>
+  $converterissueReportn = NullAwareTypeConverter.wrap($converterissueReport);
+  static TypeConverter<SesoriInboxTodoNotification, String>
+  $converternotification = const TodoNotificationConverter();
+  static TypeConverter<SesoriInboxTodoNotification?, String?>
+  $converternotificationn = NullAwareTypeConverter.wrap($converternotification);
+  static TypeConverter<SesoriInboxApproval, String> $converterapproval =
+      const TodoApprovalConverter();
+  static TypeConverter<SesoriInboxApproval?, String?> $converterapprovaln =
+      NullAwareTypeConverter.wrap($converterapproval);
   @override
   bool get withoutRowId => true;
 }
@@ -12526,6 +12917,12 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   @override
   final int? readAt;
 
+  /// When the user last read the To-do, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread To-do that
+  /// changed since is told from one never opened.
+  @override
+  final int? lastReadAt;
+
   /// When the snoozed To-do comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   @override
@@ -12557,6 +12954,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.notification,
     this.approval,
     this.readAt,
+    this.lastReadAt,
     this.snoozedUntil,
   });
   SesoriTodosTableCompanion toCompanion(bool nullToAbsent) {
@@ -12565,29 +12963,70 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       profileId: Value(profileId),
       title: Value(title),
       details: Value(details),
-      summary: summary == null && nullToAbsent ? const Value.absent() : Value(summary),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
       priority: Value(priority),
-      forAgentId: forAgentId == null && nullToAbsent ? const Value.absent() : Value(forAgentId),
+      forAgentId: forAgentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forAgentId),
       status: Value(status),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       createdAt: Value(createdAt),
-      settledAt: settledAt == null && nullToAbsent ? const Value.absent() : Value(settledAt),
-      notifiedAt: notifiedAt == null && nullToAbsent ? const Value.absent() : Value(notifiedAt),
-      updatedAt: updatedAt == null && nullToAbsent ? const Value.absent() : Value(updatedAt),
-      question: question == null && nullToAbsent ? const Value.absent() : Value(question),
-      askedAt: askedAt == null && nullToAbsent ? const Value.absent() : Value(askedAt),
-      questionRevision: questionRevision == null && nullToAbsent ? const Value.absent() : Value(questionRevision),
-      questionNotifiedAt: questionNotifiedAt == null && nullToAbsent ? const Value.absent() : Value(questionNotifiedAt),
-      answeredAt: answeredAt == null && nullToAbsent ? const Value.absent() : Value(answeredAt),
-      reply: reply == null && nullToAbsent ? const Value.absent() : Value(reply),
-      withdrawReason: withdrawReason == null && nullToAbsent ? const Value.absent() : Value(withdrawReason),
-      mcpServerKey: mcpServerKey == null && nullToAbsent ? const Value.absent() : Value(mcpServerKey),
-      mcpServerName: mcpServerName == null && nullToAbsent ? const Value.absent() : Value(mcpServerName),
-      issueReport: issueReport == null && nullToAbsent ? const Value.absent() : Value(issueReport),
-      notification: notification == null && nullToAbsent ? const Value.absent() : Value(notification),
-      approval: approval == null && nullToAbsent ? const Value.absent() : Value(approval),
-      readAt: readAt == null && nullToAbsent ? const Value.absent() : Value(readAt),
-      snoozedUntil: snoozedUntil == null && nullToAbsent ? const Value.absent() : Value(snoozedUntil),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
+      notifiedAt: notifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifiedAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      question: question == null && nullToAbsent
+          ? const Value.absent()
+          : Value(question),
+      askedAt: askedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(askedAt),
+      questionRevision: questionRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionRevision),
+      questionNotifiedAt: questionNotifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionNotifiedAt),
+      answeredAt: answeredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answeredAt),
+      reply: reply == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reply),
+      withdrawReason: withdrawReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(withdrawReason),
+      mcpServerKey: mcpServerKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mcpServerKey),
+      mcpServerName: mcpServerName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mcpServerName),
+      issueReport: issueReport == null && nullToAbsent
+          ? const Value.absent()
+          : Value(issueReport),
+      notification: notification == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notification),
+      approval: approval == null && nullToAbsent
+          ? const Value.absent()
+          : Value(approval),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+      lastReadAt: lastReadAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReadAt),
+      snoozedUntil: snoozedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(snoozedUntil),
     );
   }
 
@@ -12631,6 +13070,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       ),
       approval: serializer.fromJson<SesoriInboxApproval?>(json['approval']),
       readAt: serializer.fromJson<int?>(json['readAt']),
+      lastReadAt: serializer.fromJson<int?>(json['lastReadAt']),
       snoozedUntil: serializer.fromJson<int?>(json['snoozedUntil']),
     );
   }
@@ -12670,6 +13110,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       ),
       'approval': serializer.toJson<SesoriInboxApproval?>(approval),
       'readAt': serializer.toJson<int?>(readAt),
+      'lastReadAt': serializer.toJson<int?>(lastReadAt),
       'snoozedUntil': serializer.toJson<int?>(snoozedUntil),
     };
   }
@@ -12701,6 +13142,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<SesoriInboxTodoNotification?> notification = const Value.absent(),
     Value<SesoriInboxApproval?> approval = const Value.absent(),
     Value<int?> readAt = const Value.absent(),
+    Value<int?> lastReadAt = const Value.absent(),
     Value<int?> snoozedUntil = const Value.absent(),
   }) => SesoriTodoDto(
     id: id ?? this.id,
@@ -12718,17 +13160,26 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     question: question.present ? question.value : this.question,
     askedAt: askedAt.present ? askedAt.value : this.askedAt,
-    questionRevision: questionRevision.present ? questionRevision.value : this.questionRevision,
-    questionNotifiedAt: questionNotifiedAt.present ? questionNotifiedAt.value : this.questionNotifiedAt,
+    questionRevision: questionRevision.present
+        ? questionRevision.value
+        : this.questionRevision,
+    questionNotifiedAt: questionNotifiedAt.present
+        ? questionNotifiedAt.value
+        : this.questionNotifiedAt,
     answeredAt: answeredAt.present ? answeredAt.value : this.answeredAt,
     reply: reply.present ? reply.value : this.reply,
-    withdrawReason: withdrawReason.present ? withdrawReason.value : this.withdrawReason,
+    withdrawReason: withdrawReason.present
+        ? withdrawReason.value
+        : this.withdrawReason,
     mcpServerKey: mcpServerKey.present ? mcpServerKey.value : this.mcpServerKey,
-    mcpServerName: mcpServerName.present ? mcpServerName.value : this.mcpServerName,
+    mcpServerName: mcpServerName.present
+        ? mcpServerName.value
+        : this.mcpServerName,
     issueReport: issueReport.present ? issueReport.value : this.issueReport,
     notification: notification.present ? notification.value : this.notification,
     approval: approval.present ? approval.value : this.approval,
     readAt: readAt.present ? readAt.value : this.readAt,
+    lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
     snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
   );
   SesoriTodoDto copyWithCompanion(SesoriTodosTableCompanion data) {
@@ -12739,27 +13190,52 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       details: data.details.present ? data.details.value : this.details,
       summary: data.summary.present ? data.summary.value : this.summary,
       priority: data.priority.present ? data.priority.value : this.priority,
-      forAgentId: data.forAgentId.present ? data.forAgentId.value : this.forAgentId,
+      forAgentId: data.forAgentId.present
+          ? data.forAgentId.value
+          : this.forAgentId,
       status: data.status.present ? data.status.value : this.status,
       note: data.note.present ? data.note.value : this.note,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
-      notifiedAt: data.notifiedAt.present ? data.notifiedAt.value : this.notifiedAt,
+      notifiedAt: data.notifiedAt.present
+          ? data.notifiedAt.value
+          : this.notifiedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       question: data.question.present ? data.question.value : this.question,
       askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
-      questionRevision: data.questionRevision.present ? data.questionRevision.value : this.questionRevision,
-      questionNotifiedAt: data.questionNotifiedAt.present ? data.questionNotifiedAt.value : this.questionNotifiedAt,
-      answeredAt: data.answeredAt.present ? data.answeredAt.value : this.answeredAt,
+      questionRevision: data.questionRevision.present
+          ? data.questionRevision.value
+          : this.questionRevision,
+      questionNotifiedAt: data.questionNotifiedAt.present
+          ? data.questionNotifiedAt.value
+          : this.questionNotifiedAt,
+      answeredAt: data.answeredAt.present
+          ? data.answeredAt.value
+          : this.answeredAt,
       reply: data.reply.present ? data.reply.value : this.reply,
-      withdrawReason: data.withdrawReason.present ? data.withdrawReason.value : this.withdrawReason,
-      mcpServerKey: data.mcpServerKey.present ? data.mcpServerKey.value : this.mcpServerKey,
-      mcpServerName: data.mcpServerName.present ? data.mcpServerName.value : this.mcpServerName,
-      issueReport: data.issueReport.present ? data.issueReport.value : this.issueReport,
-      notification: data.notification.present ? data.notification.value : this.notification,
+      withdrawReason: data.withdrawReason.present
+          ? data.withdrawReason.value
+          : this.withdrawReason,
+      mcpServerKey: data.mcpServerKey.present
+          ? data.mcpServerKey.value
+          : this.mcpServerKey,
+      mcpServerName: data.mcpServerName.present
+          ? data.mcpServerName.value
+          : this.mcpServerName,
+      issueReport: data.issueReport.present
+          ? data.issueReport.value
+          : this.issueReport,
+      notification: data.notification.present
+          ? data.notification.value
+          : this.notification,
       approval: data.approval.present ? data.approval.value : this.approval,
       readAt: data.readAt.present ? data.readAt.value : this.readAt,
-      snoozedUntil: data.snoozedUntil.present ? data.snoozedUntil.value : this.snoozedUntil,
+      lastReadAt: data.lastReadAt.present
+          ? data.lastReadAt.value
+          : this.lastReadAt,
+      snoozedUntil: data.snoozedUntil.present
+          ? data.snoozedUntil.value
+          : this.snoozedUntil,
     );
   }
 
@@ -12792,6 +13268,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('notification: $notification, ')
           ..write('approval: $approval, ')
           ..write('readAt: $readAt, ')
+          ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil')
           ..write(')'))
         .toString();
@@ -12825,6 +13302,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     notification,
     approval,
     readAt,
+    lastReadAt,
     snoozedUntil,
   ]);
   @override
@@ -12857,6 +13335,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.notification == this.notification &&
           other.approval == this.approval &&
           other.readAt == this.readAt &&
+          other.lastReadAt == this.lastReadAt &&
           other.snoozedUntil == this.snoozedUntil);
 }
 
@@ -12887,6 +13366,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<SesoriInboxTodoNotification?> notification;
   final Value<SesoriInboxApproval?> approval;
   final Value<int?> readAt;
+  final Value<int?> lastReadAt;
   final Value<int?> snoozedUntil;
   const SesoriTodosTableCompanion({
     this.id = const Value.absent(),
@@ -12915,6 +13395,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.notification = const Value.absent(),
     this.approval = const Value.absent(),
     this.readAt = const Value.absent(),
+    this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
   });
   SesoriTodosTableCompanion.insert({
@@ -12944,6 +13425,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.notification = const Value.absent(),
     this.approval = const Value.absent(),
     this.readAt = const Value.absent(),
+    this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -12979,6 +13461,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<String>? notification,
     Expression<String>? approval,
     Expression<int>? readAt,
+    Expression<int>? lastReadAt,
     Expression<int>? snoozedUntil,
   }) {
     return RawValuesInsertable({
@@ -12998,7 +13481,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (question != null) 'question': question,
       if (askedAt != null) 'asked_at': askedAt,
       if (questionRevision != null) 'question_revision': questionRevision,
-      if (questionNotifiedAt != null) 'question_notified_at': questionNotifiedAt,
+      if (questionNotifiedAt != null)
+        'question_notified_at': questionNotifiedAt,
       if (answeredAt != null) 'answered_at': answeredAt,
       if (reply != null) 'reply': reply,
       if (withdrawReason != null) 'withdraw_reason': withdrawReason,
@@ -13008,6 +13492,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (notification != null) 'notification': notification,
       if (approval != null) 'approval': approval,
       if (readAt != null) 'read_at': readAt,
+      if (lastReadAt != null) 'last_read_at': lastReadAt,
       if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
     });
   }
@@ -13039,6 +13524,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<SesoriInboxTodoNotification?>? notification,
     Value<SesoriInboxApproval?>? approval,
     Value<int?>? readAt,
+    Value<int?>? lastReadAt,
     Value<int?>? snoozedUntil,
   }) {
     return SesoriTodosTableCompanion(
@@ -13068,6 +13554,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       notification: notification ?? this.notification,
       approval: approval ?? this.approval,
       readAt: readAt ?? this.readAt,
+      lastReadAt: lastReadAt ?? this.lastReadAt,
       snoozedUntil: snoozedUntil ?? this.snoozedUntil,
     );
   }
@@ -13165,6 +13652,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (readAt.present) {
       map['read_at'] = Variable<int>(readAt.value);
     }
+    if (lastReadAt.present) {
+      map['last_read_at'] = Variable<int>(lastReadAt.value);
+    }
     if (snoozedUntil.present) {
       map['snoozed_until'] = Variable<int>(snoozedUntil.value);
     }
@@ -13200,6 +13690,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('notification: $notification, ')
           ..write('approval: $approval, ')
           ..write('readAt: $readAt, ')
+          ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil')
           ..write(')'))
         .toString();
@@ -13282,7 +13773,8 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
   }
 }
 
-class $SesoriDutiesTableTable extends SesoriDutiesTable with TableInfo<$SesoriDutiesTableTable, SesoriDutyDto> {
+class $SesoriDutiesTableTable extends SesoriDutiesTable
+    with TableInfo<$SesoriDutiesTableTable, SesoriDutyDto> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -13805,17 +14297,27 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     return SesoriDutiesTableCompanion(
       id: Value(id),
       profileId: Value(profileId),
-      ownerAgentId: ownerAgentId == null && nullToAbsent ? const Value.absent() : Value(ownerAgentId),
+      ownerAgentId: ownerAgentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerAgentId),
       name: Value(name),
-      category: category == null && nullToAbsent ? const Value.absent() : Value(category),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
       projectsJson: Value(projectsJson),
       cadenceJson: Value(cadenceJson),
       workTemplateJson: Value(workTemplateJson),
       enabled: Value(enabled),
-      nextDueAt: nextDueAt == null && nullToAbsent ? const Value.absent() : Value(nextDueAt),
+      nextDueAt: nextDueAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueAt),
       needsReassignment: Value(needsReassignment),
-      secretId: secretId == null && nullToAbsent ? const Value.absent() : Value(secretId),
-      secretTodoId: secretTodoId == null && nullToAbsent ? const Value.absent() : Value(secretTodoId),
+      secretId: secretId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secretId),
+      secretTodoId: secretTodoId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secretTodoId),
       secretDenied: Value(secretDenied),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -13908,18 +14410,32 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     return SesoriDutyDto(
       id: data.id.present ? data.id.value : this.id,
       profileId: data.profileId.present ? data.profileId.value : this.profileId,
-      ownerAgentId: data.ownerAgentId.present ? data.ownerAgentId.value : this.ownerAgentId,
+      ownerAgentId: data.ownerAgentId.present
+          ? data.ownerAgentId.value
+          : this.ownerAgentId,
       name: data.name.present ? data.name.value : this.name,
       category: data.category.present ? data.category.value : this.category,
-      projectsJson: data.projectsJson.present ? data.projectsJson.value : this.projectsJson,
-      cadenceJson: data.cadenceJson.present ? data.cadenceJson.value : this.cadenceJson,
-      workTemplateJson: data.workTemplateJson.present ? data.workTemplateJson.value : this.workTemplateJson,
+      projectsJson: data.projectsJson.present
+          ? data.projectsJson.value
+          : this.projectsJson,
+      cadenceJson: data.cadenceJson.present
+          ? data.cadenceJson.value
+          : this.cadenceJson,
+      workTemplateJson: data.workTemplateJson.present
+          ? data.workTemplateJson.value
+          : this.workTemplateJson,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       nextDueAt: data.nextDueAt.present ? data.nextDueAt.value : this.nextDueAt,
-      needsReassignment: data.needsReassignment.present ? data.needsReassignment.value : this.needsReassignment,
+      needsReassignment: data.needsReassignment.present
+          ? data.needsReassignment.value
+          : this.needsReassignment,
       secretId: data.secretId.present ? data.secretId.value : this.secretId,
-      secretTodoId: data.secretTodoId.present ? data.secretTodoId.value : this.secretTodoId,
-      secretDenied: data.secretDenied.present ? data.secretDenied.value : this.secretDenied,
+      secretTodoId: data.secretTodoId.present
+          ? data.secretTodoId.value
+          : this.secretTodoId,
+      secretDenied: data.secretDenied.present
+          ? data.secretDenied.value
+          : this.secretDenied,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -14204,7 +14720,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
   }
 }
 
-mixin $SesoriAgentWorktreesTableTableToColumns implements Insertable<SesoriAgentWorktreeDto> {
+mixin $SesoriAgentWorktreesTableTableToColumns
+    implements Insertable<SesoriAgentWorktreeDto> {
   String get id;
   String get agentId;
 
@@ -14410,7 +14927,8 @@ class $SesoriAgentWorktreesTableTable extends SesoriAgentWorktreesTable
   bool get withoutRowId => true;
 }
 
-class SesoriAgentWorktreeDto extends DataClass with $SesoriAgentWorktreesTableTableToColumns {
+class SesoriAgentWorktreeDto extends DataClass
+    with $SesoriAgentWorktreesTableTableToColumns {
   @override
   final String id;
   @override
@@ -14517,7 +15035,8 @@ class SesoriAgentWorktreeDto extends DataClass with $SesoriAgentWorktreesTableTa
   }
 
   @override
-  int get hashCode => Object.hash(id, agentId, projectId, path, branch, createdAt);
+  int get hashCode =>
+      Object.hash(id, agentId, projectId, path, branch, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -14530,7 +15049,8 @@ class SesoriAgentWorktreeDto extends DataClass with $SesoriAgentWorktreesTableTa
           other.createdAt == this.createdAt);
 }
 
-class SesoriAgentWorktreesTableCompanion extends UpdateCompanion<SesoriAgentWorktreeDto> {
+class SesoriAgentWorktreesTableCompanion
+    extends UpdateCompanion<SesoriAgentWorktreeDto> {
   final Value<String> id;
   final Value<String> agentId;
   final Value<String> projectId;
@@ -14632,7 +15152,8 @@ class SesoriAgentWorktreesTableCompanion extends UpdateCompanion<SesoriAgentWork
   }
 }
 
-mixin $PersistentSecretsTableTableToColumns implements Insertable<PersistentSecretDto> {
+mixin $PersistentSecretsTableTableToColumns
+    implements Insertable<PersistentSecretDto> {
   String get id;
 
   /// The title of the question that asked for it.
@@ -14706,7 +15227,8 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<Set<String>, String> receiverSessionIds =
+  late final GeneratedColumnWithTypeConverter<Set<String>, String>
+  receiverSessionIds =
       GeneratedColumn<String>(
         'receiver_session_ids',
         aliasedName,
@@ -14844,12 +15366,14 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
         DriftSqlType.string,
         data['${effectivePrefix}form'],
       )!,
-      receiverSessionIds: $PersistentSecretsTableTable.$converterreceiverSessionIds.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}receiver_session_ids'],
-        )!,
-      ),
+      receiverSessionIds: $PersistentSecretsTableTable
+          .$converterreceiverSessionIds
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}receiver_session_ids'],
+            )!,
+          ),
       receivedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}received_at'],
@@ -14870,12 +15394,14 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     return $PersistentSecretsTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<Set<String>, String> $converterreceiverSessionIds = const SessionIdsConverter();
+  static TypeConverter<Set<String>, String> $converterreceiverSessionIds =
+      const SessionIdsConverter();
   @override
   bool get withoutRowId => true;
 }
 
-class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToColumns {
+class PersistentSecretDto extends DataClass
+    with $PersistentSecretsTableTableToColumns {
   @override
   final String id;
 
@@ -14917,7 +15443,9 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       receiverSessionIds: Value(receiverSessionIds),
       receivedAt: Value(receivedAt),
       alwaysAllowed: Value(alwaysAllowed),
-      lastUsedAt: lastUsedAt == null && nullToAbsent ? const Value.absent() : Value(lastUsedAt),
+      lastUsedAt: lastUsedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAt),
     );
   }
 
@@ -14974,10 +15502,18 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
       form: data.form.present ? data.form.value : this.form,
-      receiverSessionIds: data.receiverSessionIds.present ? data.receiverSessionIds.value : this.receiverSessionIds,
-      receivedAt: data.receivedAt.present ? data.receivedAt.value : this.receivedAt,
-      alwaysAllowed: data.alwaysAllowed.present ? data.alwaysAllowed.value : this.alwaysAllowed,
-      lastUsedAt: data.lastUsedAt.present ? data.lastUsedAt.value : this.lastUsedAt,
+      receiverSessionIds: data.receiverSessionIds.present
+          ? data.receiverSessionIds.value
+          : this.receiverSessionIds,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      alwaysAllowed: data.alwaysAllowed.present
+          ? data.alwaysAllowed.value
+          : this.alwaysAllowed,
+      lastUsedAt: data.lastUsedAt.present
+          ? data.lastUsedAt.value
+          : this.lastUsedAt,
     );
   }
 
@@ -15018,7 +15554,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
           other.lastUsedAt == this.lastUsedAt);
 }
 
-class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDto> {
+class PersistentSecretsTableCompanion
+    extends UpdateCompanion<PersistentSecretDto> {
   final Value<String> id;
   final Value<String> title;
   final Value<String> form;
@@ -15062,7 +15599,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
       if (id != null) 'id': id,
       if (title != null) 'title': title,
       if (form != null) 'form': form,
-      if (receiverSessionIds != null) 'receiver_session_ids': receiverSessionIds,
+      if (receiverSessionIds != null)
+        'receiver_session_ids': receiverSessionIds,
       if (receivedAt != null) 'received_at': receivedAt,
       if (alwaysAllowed != null) 'always_allowed': alwaysAllowed,
       if (lastUsedAt != null) 'last_used_at': lastUsedAt,
@@ -15135,7 +15673,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
   }
 }
 
-mixin $WaitingPromptsTableTableToColumns implements Insertable<WaitingPromptDto> {
+mixin $WaitingPromptsTableTableToColumns
+    implements Insertable<WaitingPromptDto> {
   String get sessionId;
   String get promptId;
   int get createdAt;
@@ -15204,7 +15743,8 @@ class $WaitingPromptsTableTable extends WaitingPromptsTable
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<WaitingPromptState, String> state =
+  late final GeneratedColumnWithTypeConverter<WaitingPromptState, String>
+  state =
       GeneratedColumn<String>(
         'state',
         aliasedName,
@@ -15215,7 +15755,8 @@ class $WaitingPromptsTableTable extends WaitingPromptsTable
         $WaitingPromptsTableTable.$converterstate,
       );
   @override
-  late final GeneratedColumnWithTypeConverter<SendPromptRequest, String> requestJson =
+  late final GeneratedColumnWithTypeConverter<SendPromptRequest, String>
+  requestJson =
       GeneratedColumn<String>(
         'request_json',
         aliasedName,
@@ -15310,14 +15851,16 @@ class $WaitingPromptsTableTable extends WaitingPromptsTable
     return $WaitingPromptsTableTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<WaitingPromptState, String, String> $converterstate =
-      const EnumNameConverter<WaitingPromptState>(
-        WaitingPromptState.values,
-      );
-  static TypeConverter<SendPromptRequest, String> $converterrequestJson = const SendPromptRequestConverter();
+  static JsonTypeConverter2<WaitingPromptState, String, String>
+  $converterstate = const EnumNameConverter<WaitingPromptState>(
+    WaitingPromptState.values,
+  );
+  static TypeConverter<SendPromptRequest, String> $converterrequestJson =
+      const SendPromptRequestConverter();
 }
 
-class WaitingPromptDto extends DataClass with $WaitingPromptsTableTableToColumns {
+class WaitingPromptDto extends DataClass
+    with $WaitingPromptsTableTableToColumns {
   @override
   final String sessionId;
   @override
@@ -15393,7 +15936,9 @@ class WaitingPromptDto extends DataClass with $WaitingPromptsTableTableToColumns
       promptId: data.promptId.present ? data.promptId.value : this.promptId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       state: data.state.present ? data.state.value : this.state,
-      requestJson: data.requestJson.present ? data.requestJson.value : this.requestJson,
+      requestJson: data.requestJson.present
+          ? data.requestJson.value
+          : this.requestJson,
     );
   }
 
@@ -15410,7 +15955,8 @@ class WaitingPromptDto extends DataClass with $WaitingPromptsTableTableToColumns
   }
 
   @override
-  int get hashCode => Object.hash(sessionId, promptId, createdAt, state, requestJson);
+  int get hashCode =>
+      Object.hash(sessionId, promptId, createdAt, state, requestJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -15533,37 +16079,57 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTableTable projectsTable = $ProjectsTableTable(this);
-  late final $HarnessAccountsTableTable harnessAccountsTable = $HarnessAccountsTableTable(this);
-  late final $ScheduledTasksTableTable scheduledTasksTable = $ScheduledTasksTableTable(this);
+  late final $HarnessAccountsTableTable harnessAccountsTable =
+      $HarnessAccountsTableTable(this);
+  late final $ScheduledTasksTableTable scheduledTasksTable =
+      $ScheduledTasksTableTable(this);
   late final $SessionTableTable sessionTable = $SessionTableTable(this);
-  late final $DeletedSessionsTableTable deletedSessionsTable = $DeletedSessionsTableTable(this);
-  late final $CatalogHydrationsTableTable catalogHydrationsTable = $CatalogHydrationsTableTable(this);
-  late final $SessionOptionsCacheTableTable sessionOptionsCacheTable = $SessionOptionsCacheTableTable(this);
-  late final $NewSessionDefaultsTableTable newSessionDefaultsTable = $NewSessionDefaultsTableTable(this);
-  late final $AcceptedPromptsTableTable acceptedPromptsTable = $AcceptedPromptsTableTable(this);
-  late final $SessionContinuationTableTable sessionContinuationTable = $SessionContinuationTableTable(this);
-  late final $SideChatExchangesTableTable sideChatExchangesTable = $SideChatExchangesTableTable(this);
-  late final $ScheduledTaskRunsTableTable scheduledTaskRunsTable = $ScheduledTaskRunsTableTable(this);
-  late final $SessionRunningTurnsTableTable sessionRunningTurnsTable = $SessionRunningTurnsTableTable(this);
-  late final $SessionInterruptionsTableTable sessionInterruptionsTable = $SessionInterruptionsTableTable(this);
+  late final $DeletedSessionsTableTable deletedSessionsTable =
+      $DeletedSessionsTableTable(this);
+  late final $CatalogHydrationsTableTable catalogHydrationsTable =
+      $CatalogHydrationsTableTable(this);
+  late final $SessionOptionsCacheTableTable sessionOptionsCacheTable =
+      $SessionOptionsCacheTableTable(this);
+  late final $NewSessionDefaultsTableTable newSessionDefaultsTable =
+      $NewSessionDefaultsTableTable(this);
+  late final $AcceptedPromptsTableTable acceptedPromptsTable =
+      $AcceptedPromptsTableTable(this);
+  late final $SessionContinuationTableTable sessionContinuationTable =
+      $SessionContinuationTableTable(this);
+  late final $SideChatExchangesTableTable sideChatExchangesTable =
+      $SideChatExchangesTableTable(this);
+  late final $ScheduledTaskRunsTableTable scheduledTaskRunsTable =
+      $ScheduledTaskRunsTableTable(this);
+  late final $SessionRunningTurnsTableTable sessionRunningTurnsTable =
+      $SessionRunningTurnsTableTable(this);
+  late final $SessionInterruptionsTableTable sessionInterruptionsTable =
+      $SessionInterruptionsTableTable(this);
   late final $AgentPagesTableTable agentPagesTable = $AgentPagesTableTable(
     this,
   );
-  late final $SessionWakeUpsTableTable sessionWakeUpsTable = $SessionWakeUpsTableTable(this);
-  late final $SesoriToolSessionRecordsTableTable sesoriToolSessionRecordsTable = $SesoriToolSessionRecordsTableTable(
-    this,
-  );
-  late final $SesoriToolRecordsTableTable sesoriToolRecordsTable = $SesoriToolRecordsTableTable(this);
-  late final $SesoriProfilesTableTable sesoriProfilesTable = $SesoriProfilesTableTable(this);
-  late final $SesoriAgentsTableTable sesoriAgentsTable = $SesoriAgentsTableTable(this);
-  late final $SesoriQuestionPagesTableTable sesoriQuestionPagesTable = $SesoriQuestionPagesTableTable(this);
+  late final $SessionWakeUpsTableTable sessionWakeUpsTable =
+      $SessionWakeUpsTableTable(this);
+  late final $SesoriToolSessionRecordsTableTable sesoriToolSessionRecordsTable =
+      $SesoriToolSessionRecordsTableTable(this);
+  late final $SesoriToolRecordsTableTable sesoriToolRecordsTable =
+      $SesoriToolRecordsTableTable(this);
+  late final $SesoriProfilesTableTable sesoriProfilesTable =
+      $SesoriProfilesTableTable(this);
+  late final $SesoriAgentsTableTable sesoriAgentsTable =
+      $SesoriAgentsTableTable(this);
+  late final $SesoriQuestionPagesTableTable sesoriQuestionPagesTable =
+      $SesoriQuestionPagesTableTable(this);
   late final $SesoriTodosTableTable sesoriTodosTable = $SesoriTodosTableTable(
     this,
   );
-  late final $SesoriDutiesTableTable sesoriDutiesTable = $SesoriDutiesTableTable(this);
-  late final $SesoriAgentWorktreesTableTable sesoriAgentWorktreesTable = $SesoriAgentWorktreesTableTable(this);
-  late final $PersistentSecretsTableTable persistentSecretsTable = $PersistentSecretsTableTable(this);
-  late final $WaitingPromptsTableTable waitingPromptsTable = $WaitingPromptsTableTable(this);
+  late final $SesoriDutiesTableTable sesoriDutiesTable =
+      $SesoriDutiesTableTable(this);
+  late final $SesoriAgentWorktreesTableTable sesoriAgentWorktreesTable =
+      $SesoriAgentWorktreesTableTable(this);
+  late final $PersistentSecretsTableTable persistentSecretsTable =
+      $PersistentSecretsTableTable(this);
+  late final $WaitingPromptsTableTable waitingPromptsTable =
+      $WaitingPromptsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -15654,7 +16220,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   @override
-  Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     projectsTable,
@@ -15903,46 +16470,50 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ]);
 }
 
-typedef $$ProjectsTableTableCreateCompanionBuilder = ProjectsTableCompanion Function({
-  required String projectId,
-  required String path,
-  Value<bool> hidden,
-  Value<String?> baseBranch,
-  Value<String?> displayName,
-  Value<int> createdAt,
-  Value<int> updatedAt,
-  required int projectionUpdatedAt,
-});
-typedef $$ProjectsTableTableUpdateCompanionBuilder = ProjectsTableCompanion Function({
-  Value<String> projectId,
-  Value<String> path,
-  Value<bool> hidden,
-  Value<String?> baseBranch,
-  Value<String?> displayName,
-  Value<int> createdAt,
-  Value<int> updatedAt,
-  Value<int> projectionUpdatedAt,
-});
+typedef $$ProjectsTableTableCreateCompanionBuilder =
+    ProjectsTableCompanion Function({
+      required String projectId,
+      required String path,
+      Value<bool> hidden,
+      Value<String?> baseBranch,
+      Value<String?> displayName,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      required int projectionUpdatedAt,
+    });
+typedef $$ProjectsTableTableUpdateCompanionBuilder =
+    ProjectsTableCompanion Function({
+      Value<String> projectId,
+      Value<String> path,
+      Value<bool> hidden,
+      Value<String?> baseBranch,
+      Value<String?> displayName,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> projectionUpdatedAt,
+    });
 
-final class $$ProjectsTableTableReferences extends BaseReferences<_$AppDatabase, $ProjectsTableTable, ProjectDto> {
+final class $$ProjectsTableTableReferences
+    extends BaseReferences<_$AppDatabase, $ProjectsTableTable, ProjectDto> {
   $$ProjectsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>> _sessionTableRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.sessionTable,
-        aliasName: 'projects_table__project_id__sessions_table__project_id',
-      );
+  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>>
+  _sessionTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionTable,
+    aliasName: 'projects_table__project_id__sessions_table__project_id',
+  );
 
   $$SessionTableTableProcessedTableManager get sessionTableRefs {
-    final manager = $$SessionTableTableTableManager($_db, $_db.sessionTable).filter(
-      (f) => f.projectId.projectId.sqlEquals(
-        $_itemColumn<String>('project_id')!,
-      ),
-    );
+    final manager = $$SessionTableTableTableManager($_db, $_db.sessionTable)
+        .filter(
+          (f) => f.projectId.projectId.sqlEquals(
+            $_itemColumn<String>('project_id')!,
+          ),
+        );
 
     final cache = $_typedResult.readTableOrNull(_sessionTableRefsTable($_db));
     return ProcessedTableManager(
@@ -15951,7 +16522,8 @@ final class $$ProjectsTableTableReferences extends BaseReferences<_$AppDatabase,
   }
 }
 
-class $$ProjectsTableTableFilterComposer extends Composer<_$AppDatabase, $ProjectsTableTable> {
+class $$ProjectsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $ProjectsTableTable> {
   $$ProjectsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -16017,14 +16589,16 @@ class $$ProjectsTableTableFilterComposer extends Composer<_$AppDatabase, $Projec
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 }
 
-class $$ProjectsTableTableOrderingComposer extends Composer<_$AppDatabase, $ProjectsTableTable> {
+class $$ProjectsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProjectsTableTable> {
   $$ProjectsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -16073,7 +16647,8 @@ class $$ProjectsTableTableOrderingComposer extends Composer<_$AppDatabase, $Proj
   );
 }
 
-class $$ProjectsTableTableAnnotationComposer extends Composer<_$AppDatabase, $ProjectsTableTable> {
+class $$ProjectsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProjectsTableTable> {
   $$ProjectsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -16081,11 +16656,14 @@ class $$ProjectsTableTableAnnotationComposer extends Composer<_$AppDatabase, $Pr
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get projectId => $composableBuilder(column: $table.projectId, builder: (column) => column);
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
 
-  GeneratedColumn<String> get path => $composableBuilder(column: $table.path, builder: (column) => column);
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
 
-  GeneratedColumn<bool> get hidden => $composableBuilder(column: $table.hidden, builder: (column) => column);
+  GeneratedColumn<bool> get hidden =>
+      $composableBuilder(column: $table.hidden, builder: (column) => column);
 
   GeneratedColumn<String> get baseBranch => $composableBuilder(
     column: $table.baseBranch,
@@ -16097,9 +16675,11 @@ class $$ProjectsTableTableAnnotationComposer extends Composer<_$AppDatabase, $Pr
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   GeneratedColumn<int> get projectionUpdatedAt => $composableBuilder(
     column: $table.projectionUpdatedAt,
@@ -16124,7 +16704,8 @@ class $$ProjectsTableTableAnnotationComposer extends Composer<_$AppDatabase, $Pr
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -16151,9 +16732,12 @@ class $$ProjectsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$ProjectsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$ProjectsTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$ProjectsTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ProjectsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProjectsTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProjectsTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> projectId = const Value.absent(),
@@ -16210,14 +16794,21 @@ class $$ProjectsTableTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (sessionTableRefs)
-                    await $_getPrefetchedDataByColumns<ProjectDto, $ProjectsTableTable, SessionDto, $SessionTableTable>(
+                    await $_getPrefetchedDataByColumns<
+                      ProjectDto,
+                      $ProjectsTableTable,
+                      SessionDto,
+                      $SessionTableTable
+                    >(
                       currentTable: table,
-                      referencedTable: $$ProjectsTableTableReferences._sessionTableRefsTable(db),
-                      managerFromTypedResult: (p0) => $$ProjectsTableTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).sessionTableRefs,
+                      referencedTable: $$ProjectsTableTableReferences
+                          ._sessionTableRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$ProjectsTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).sessionTableRefs,
                       currentColumn: 'project_id',
                       referencedColumn: 'project_id',
                       typedResults: items,
@@ -16244,32 +16835,39 @@ typedef $$ProjectsTableTableProcessedTableManager =
       ProjectDto,
       PrefetchHooks Function({bool sessionTableRefs})
     >;
-typedef $$HarnessAccountsTableTableCreateCompanionBuilder = HarnessAccountsTableCompanion Function({
-  required String id,
-  required String pluginId,
-  required String label,
-  required int createdAt,
-});
-typedef $$HarnessAccountsTableTableUpdateCompanionBuilder = HarnessAccountsTableCompanion Function({
-  Value<String> id,
-  Value<String> pluginId,
-  Value<String> label,
-  Value<int> createdAt,
-});
+typedef $$HarnessAccountsTableTableCreateCompanionBuilder =
+    HarnessAccountsTableCompanion Function({
+      required String id,
+      required String pluginId,
+      required String label,
+      required int createdAt,
+    });
+typedef $$HarnessAccountsTableTableUpdateCompanionBuilder =
+    HarnessAccountsTableCompanion Function({
+      Value<String> id,
+      Value<String> pluginId,
+      Value<String> label,
+      Value<int> createdAt,
+    });
 
 final class $$HarnessAccountsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $HarnessAccountsTableTable, HarnessAccountDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HarnessAccountsTableTable,
+          HarnessAccountDto
+        > {
   $$HarnessAccountsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>> _sessionTableRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.sessionTable,
-        aliasName: 'harness_accounts__id__sessions_table__account_id',
-      );
+  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>>
+  _sessionTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionTable,
+    aliasName: 'harness_accounts__id__sessions_table__account_id',
+  );
 
   $$SessionTableTableProcessedTableManager get sessionTableRefs {
     final manager = $$SessionTableTableTableManager(
@@ -16283,13 +16881,19 @@ final class $$HarnessAccountsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$NewSessionDefaultsTableTable, List<NewSessionDefaultsTableData>>
-  _newSessionDefaultsTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.newSessionDefaultsTable,
-    aliasName: 'harness_accounts__id__new_session_defaults_table__account_id',
-  );
+  static MultiTypedResultKey<
+    $NewSessionDefaultsTableTable,
+    List<NewSessionDefaultsTableData>
+  >
+  _newSessionDefaultsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.newSessionDefaultsTable,
+        aliasName:
+            'harness_accounts__id__new_session_defaults_table__account_id',
+      );
 
-  $$NewSessionDefaultsTableTableProcessedTableManager get newSessionDefaultsTableRefs {
+  $$NewSessionDefaultsTableTableProcessedTableManager
+  get newSessionDefaultsTableRefs {
     final manager = $$NewSessionDefaultsTableTableTableManager(
       $_db,
       $_db.newSessionDefaultsTable,
@@ -16303,12 +16907,13 @@ final class $$HarnessAccountsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriProfilesTableTable, List<SesoriProfileDto>> _sesoriProfilesTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sesoriProfilesTable,
-    aliasName: 'harness_accounts__id__sesori_profiles__orchestrator_account_id',
-  );
+  static MultiTypedResultKey<$SesoriProfilesTableTable, List<SesoriProfileDto>>
+  _sesoriProfilesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriProfilesTable,
+        aliasName:
+            'harness_accounts__id__sesori_profiles__orchestrator_account_id',
+      );
 
   $$SesoriProfilesTableTableProcessedTableManager get sesoriProfilesTableRefs {
     final manager =
@@ -16316,7 +16921,8 @@ final class $$HarnessAccountsTableTableReferences
           $_db,
           $_db.sesoriProfilesTable,
         ).filter(
-          (f) => f.orchestratorAccountId.id.sqlEquals($_itemColumn<String>('id')!),
+          (f) =>
+              f.orchestratorAccountId.id.sqlEquals($_itemColumn<String>('id')!),
         );
 
     final cache = $_typedResult.readTableOrNull(
@@ -16328,7 +16934,8 @@ final class $$HarnessAccountsTableTableReferences
   }
 }
 
-class $$HarnessAccountsTableTableFilterComposer extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+class $$HarnessAccountsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
   $$HarnessAccountsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -16374,7 +16981,8 @@ class $$HarnessAccountsTableTableFilterComposer extends Composer<_$AppDatabase, 
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -16383,24 +16991,26 @@ class $$HarnessAccountsTableTableFilterComposer extends Composer<_$AppDatabase, 
   Expression<bool> newSessionDefaultsTableRefs(
     Expression<bool> Function($$NewSessionDefaultsTableTableFilterComposer f) f,
   ) {
-    final $$NewSessionDefaultsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.newSessionDefaultsTable,
-      getReferencedColumn: (t) => t.accountId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$NewSessionDefaultsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.newSessionDefaultsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$NewSessionDefaultsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.newSessionDefaultsTable,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NewSessionDefaultsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.newSessionDefaultsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -16422,14 +17032,16 @@ class $$HarnessAccountsTableTableFilterComposer extends Composer<_$AppDatabase, 
             $table: $db.sesoriProfilesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 }
 
-class $$HarnessAccountsTableTableOrderingComposer extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+class $$HarnessAccountsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
   $$HarnessAccountsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -16458,7 +17070,8 @@ class $$HarnessAccountsTableTableOrderingComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$HarnessAccountsTableTableAnnotationComposer extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+class $$HarnessAccountsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
   $$HarnessAccountsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -16466,13 +17079,17 @@ class $$HarnessAccountsTableTableAnnotationComposer extends Composer<_$AppDataba
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumn<String> get label => $composableBuilder(column: $table.label, builder: (column) => column);
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   Expression<T> sessionTableRefs<T extends Object>(
     Expression<T> Function($$SessionTableTableAnnotationComposer a) f,
@@ -16492,57 +17109,63 @@ class $$HarnessAccountsTableTableAnnotationComposer extends Composer<_$AppDataba
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 
   Expression<T> newSessionDefaultsTableRefs<T extends Object>(
-    Expression<T> Function($$NewSessionDefaultsTableTableAnnotationComposer a) f,
+    Expression<T> Function($$NewSessionDefaultsTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$NewSessionDefaultsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.newSessionDefaultsTable,
-      getReferencedColumn: (t) => t.accountId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$NewSessionDefaultsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.newSessionDefaultsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$NewSessionDefaultsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.newSessionDefaultsTable,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NewSessionDefaultsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.newSessionDefaultsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sesoriProfilesTableRefs<T extends Object>(
     Expression<T> Function($$SesoriProfilesTableTableAnnotationComposer a) f,
   ) {
-    final $$SesoriProfilesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.orchestratorAccountId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.orchestratorAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -16573,15 +17196,18 @@ class $$HarnessAccountsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$HarnessAccountsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$HarnessAccountsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$HarnessAccountsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$HarnessAccountsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HarnessAccountsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$HarnessAccountsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -16640,12 +17266,14 @@ class $$HarnessAccountsTableTableTableManager
                           $SessionTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$HarnessAccountsTableTableReferences._sessionTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$HarnessAccountsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionTableRefs,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._sessionTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'account_id',
                           typedResults: items,
@@ -16658,12 +17286,14 @@ class $$HarnessAccountsTableTableTableManager
                           $NewSessionDefaultsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$HarnessAccountsTableTableReferences._newSessionDefaultsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$HarnessAccountsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).newSessionDefaultsTableRefs,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._newSessionDefaultsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).newSessionDefaultsTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'account_id',
                           typedResults: items,
@@ -16676,12 +17306,14 @@ class $$HarnessAccountsTableTableTableManager
                           $SesoriProfilesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$HarnessAccountsTableTableReferences._sesoriProfilesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$HarnessAccountsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriProfilesTableRefs,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._sesoriProfilesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriProfilesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'orchestrator_account_id',
                           typedResults: items,
@@ -16712,68 +17344,76 @@ typedef $$HarnessAccountsTableTableProcessedTableManager =
         bool sesoriProfilesTableRefs,
       })
     >;
-typedef $$ScheduledTasksTableTableCreateCompanionBuilder = ScheduledTasksTableCompanion Function({
-  required String id,
-  required String name,
-  required String promptJson,
-  required String projectId,
-  required String pluginId,
-  Value<String?> agent,
-  Value<String?> modelJson,
-  Value<String?> variant,
-  required bool fastMode,
-  required bool dedicatedWorktree,
-  required String scheduleJson,
-  required String timeZone,
-  required TaskMissedRunPolicy missedRunPolicy,
-  required ScheduledTaskRunModeKind runMode,
-  required bool autoCompact,
-  required TaskApprovalMode approvalMode,
-  required bool enabled,
-  Value<String?> command,
-  Value<int?> nextDueAt,
-  Value<String?> targetSessionId,
-  Value<int?> completedAt,
-  required int createdAt,
-  required int updatedAt,
-});
-typedef $$ScheduledTasksTableTableUpdateCompanionBuilder = ScheduledTasksTableCompanion Function({
-  Value<String> id,
-  Value<String> name,
-  Value<String> promptJson,
-  Value<String> projectId,
-  Value<String> pluginId,
-  Value<String?> agent,
-  Value<String?> modelJson,
-  Value<String?> variant,
-  Value<bool> fastMode,
-  Value<bool> dedicatedWorktree,
-  Value<String> scheduleJson,
-  Value<String> timeZone,
-  Value<TaskMissedRunPolicy> missedRunPolicy,
-  Value<ScheduledTaskRunModeKind> runMode,
-  Value<bool> autoCompact,
-  Value<TaskApprovalMode> approvalMode,
-  Value<bool> enabled,
-  Value<String?> command,
-  Value<int?> nextDueAt,
-  Value<String?> targetSessionId,
-  Value<int?> completedAt,
-  Value<int> createdAt,
-  Value<int> updatedAt,
-});
+typedef $$ScheduledTasksTableTableCreateCompanionBuilder =
+    ScheduledTasksTableCompanion Function({
+      required String id,
+      required String name,
+      required String promptJson,
+      required String projectId,
+      required String pluginId,
+      Value<String?> agent,
+      Value<String?> modelJson,
+      Value<String?> variant,
+      required bool fastMode,
+      required bool dedicatedWorktree,
+      required String scheduleJson,
+      required String timeZone,
+      required TaskMissedRunPolicy missedRunPolicy,
+      required ScheduledTaskRunModeKind runMode,
+      required bool autoCompact,
+      required TaskApprovalMode approvalMode,
+      required bool enabled,
+      Value<String?> command,
+      Value<int?> nextDueAt,
+      Value<String?> targetSessionId,
+      Value<int?> completedAt,
+      required int createdAt,
+      required int updatedAt,
+    });
+typedef $$ScheduledTasksTableTableUpdateCompanionBuilder =
+    ScheduledTasksTableCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> promptJson,
+      Value<String> projectId,
+      Value<String> pluginId,
+      Value<String?> agent,
+      Value<String?> modelJson,
+      Value<String?> variant,
+      Value<bool> fastMode,
+      Value<bool> dedicatedWorktree,
+      Value<String> scheduleJson,
+      Value<String> timeZone,
+      Value<TaskMissedRunPolicy> missedRunPolicy,
+      Value<ScheduledTaskRunModeKind> runMode,
+      Value<bool> autoCompact,
+      Value<TaskApprovalMode> approvalMode,
+      Value<bool> enabled,
+      Value<String?> command,
+      Value<int?> nextDueAt,
+      Value<String?> targetSessionId,
+      Value<int?> completedAt,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+    });
 
 final class $$ScheduledTasksTableTableReferences
-    extends BaseReferences<_$AppDatabase, $ScheduledTasksTableTable, ScheduledTaskDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ScheduledTasksTableTable,
+          ScheduledTaskDto
+        > {
   $$ScheduledTasksTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _targetSessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'scheduled_tasks__target_session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _targetSessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'scheduled_tasks__target_session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager? get targetSessionId {
     final $_column = $_itemColumn<String>('target_session_id');
@@ -16789,16 +17429,17 @@ final class $$ScheduledTasksTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>> _sessionTableRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.sessionTable,
-        aliasName: 'scheduled_tasks__id__sessions_table__scheduled_task_id',
-      );
+  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>>
+  _sessionTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionTable,
+    aliasName: 'scheduled_tasks__id__sessions_table__scheduled_task_id',
+  );
 
   $$SessionTableTableProcessedTableManager get sessionTableRefs {
-    final manager = $$SessionTableTableTableManager($_db, $_db.sessionTable).filter(
-      (f) => f.scheduledTaskId.id.sqlEquals($_itemColumn<String>('id')!),
-    );
+    final manager = $$SessionTableTableTableManager($_db, $_db.sessionTable)
+        .filter(
+          (f) => f.scheduledTaskId.id.sqlEquals($_itemColumn<String>('id')!),
+        );
 
     final cache = $_typedResult.readTableOrNull(_sessionTableRefsTable($_db));
     return ProcessedTableManager(
@@ -16806,14 +17447,18 @@ final class $$ScheduledTasksTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$ScheduledTaskRunsTableTable, List<ScheduledTaskRunDto>> _scheduledTaskRunsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.scheduledTaskRunsTable,
-    aliasName: 'scheduled_tasks__id__scheduled_task_runs__task_id',
-  );
+  static MultiTypedResultKey<
+    $ScheduledTaskRunsTableTable,
+    List<ScheduledTaskRunDto>
+  >
+  _scheduledTaskRunsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTaskRunsTable,
+        aliasName: 'scheduled_tasks__id__scheduled_task_runs__task_id',
+      );
 
-  $$ScheduledTaskRunsTableTableProcessedTableManager get scheduledTaskRunsTableRefs {
+  $$ScheduledTaskRunsTableTableProcessedTableManager
+  get scheduledTaskRunsTableRefs {
     final manager = $$ScheduledTaskRunsTableTableTableManager(
       $_db,
       $_db.scheduledTaskRunsTable,
@@ -16828,7 +17473,8 @@ final class $$ScheduledTasksTableTableReferences
   }
 }
 
-class $$ScheduledTasksTableTableFilterComposer extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
+class $$ScheduledTasksTableTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
   $$ScheduledTasksTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -16896,24 +17542,33 @@ class $$ScheduledTasksTableTableFilterComposer extends Composer<_$AppDatabase, $
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<TaskMissedRunPolicy, TaskMissedRunPolicy, String> get missedRunPolicy =>
-      $composableBuilder(
-        column: $table.missedRunPolicy,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    TaskMissedRunPolicy,
+    TaskMissedRunPolicy,
+    String
+  >
+  get missedRunPolicy => $composableBuilder(
+    column: $table.missedRunPolicy,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
-  ColumnWithTypeConverterFilters<ScheduledTaskRunModeKind, ScheduledTaskRunModeKind, String> get runMode =>
-      $composableBuilder(
-        column: $table.runMode,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    ScheduledTaskRunModeKind,
+    ScheduledTaskRunModeKind,
+    String
+  >
+  get runMode => $composableBuilder(
+    column: $table.runMode,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<bool> get autoCompact => $composableBuilder(
     column: $table.autoCompact,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<TaskApprovalMode, TaskApprovalMode, String> get approvalMode => $composableBuilder(
+  ColumnWithTypeConverterFilters<TaskApprovalMode, TaskApprovalMode, String>
+  get approvalMode => $composableBuilder(
     column: $table.approvalMode,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -16964,7 +17619,8 @@ class $$ScheduledTasksTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -16988,7 +17644,8 @@ class $$ScheduledTasksTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -16997,29 +17654,32 @@ class $$ScheduledTasksTableTableFilterComposer extends Composer<_$AppDatabase, $
   Expression<bool> scheduledTaskRunsTableRefs(
     Expression<bool> Function($$ScheduledTaskRunsTableTableFilterComposer f) f,
   ) {
-    final $$ScheduledTaskRunsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.scheduledTaskRunsTable,
-      getReferencedColumn: (t) => t.taskId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTaskRunsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.scheduledTaskRunsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTaskRunsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.scheduledTaskRunsTable,
+          getReferencedColumn: (t) => t.taskId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTaskRunsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTaskRunsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
 
-class $$ScheduledTasksTableTableOrderingComposer extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
+class $$ScheduledTasksTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
   $$ScheduledTasksTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -17153,14 +17813,16 @@ class $$ScheduledTasksTableTableOrderingComposer extends Composer<_$AppDatabase,
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
+class $$ScheduledTasksTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduledTasksTableTable> {
   $$ScheduledTasksTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -17168,26 +17830,34 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
   GeneratedColumn<String> get promptJson => $composableBuilder(
     column: $table.promptJson,
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get projectId => $composableBuilder(column: $table.projectId, builder: (column) => column);
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
 
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumn<String> get agent => $composableBuilder(column: $table.agent, builder: (column) => column);
+  GeneratedColumn<String> get agent =>
+      $composableBuilder(column: $table.agent, builder: (column) => column);
 
-  GeneratedColumn<String> get modelJson => $composableBuilder(column: $table.modelJson, builder: (column) => column);
+  GeneratedColumn<String> get modelJson =>
+      $composableBuilder(column: $table.modelJson, builder: (column) => column);
 
-  GeneratedColumn<String> get variant => $composableBuilder(column: $table.variant, builder: (column) => column);
+  GeneratedColumn<String> get variant =>
+      $composableBuilder(column: $table.variant, builder: (column) => column);
 
-  GeneratedColumn<bool> get fastMode => $composableBuilder(column: $table.fastMode, builder: (column) => column);
+  GeneratedColumn<bool> get fastMode =>
+      $composableBuilder(column: $table.fastMode, builder: (column) => column);
 
   GeneratedColumn<bool> get dedicatedWorktree => $composableBuilder(
     column: $table.dedicatedWorktree,
@@ -17199,14 +17869,17 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get timeZone => $composableBuilder(column: $table.timeZone, builder: (column) => column);
+  GeneratedColumn<String> get timeZone =>
+      $composableBuilder(column: $table.timeZone, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<TaskMissedRunPolicy, String> get missedRunPolicy => $composableBuilder(
+  GeneratedColumnWithTypeConverter<TaskMissedRunPolicy, String>
+  get missedRunPolicy => $composableBuilder(
     column: $table.missedRunPolicy,
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<ScheduledTaskRunModeKind, String> get runMode =>
+  GeneratedColumnWithTypeConverter<ScheduledTaskRunModeKind, String>
+  get runMode =>
       $composableBuilder(column: $table.runMode, builder: (column) => column);
 
   GeneratedColumn<bool> get autoCompact => $composableBuilder(
@@ -17214,25 +17887,31 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<TaskApprovalMode, String> get approvalMode => $composableBuilder(
-    column: $table.approvalMode,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<TaskApprovalMode, String> get approvalMode =>
+      $composableBuilder(
+        column: $table.approvalMode,
+        builder: (column) => column,
+      );
 
-  GeneratedColumn<bool> get enabled => $composableBuilder(column: $table.enabled, builder: (column) => column);
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
 
-  GeneratedColumn<String> get command => $composableBuilder(column: $table.command, builder: (column) => column);
+  GeneratedColumn<String> get command =>
+      $composableBuilder(column: $table.command, builder: (column) => column);
 
-  GeneratedColumn<int> get nextDueAt => $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
+  GeneratedColumn<int> get nextDueAt =>
+      $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
 
   GeneratedColumn<int> get completedAt => $composableBuilder(
     column: $table.completedAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$SessionTableTableAnnotationComposer get targetSessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -17250,7 +17929,8 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -17274,7 +17954,8 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -17283,24 +17964,26 @@ class $$ScheduledTasksTableTableAnnotationComposer extends Composer<_$AppDatabas
   Expression<T> scheduledTaskRunsTableRefs<T extends Object>(
     Expression<T> Function($$ScheduledTaskRunsTableTableAnnotationComposer a) f,
   ) {
-    final $$ScheduledTaskRunsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.scheduledTaskRunsTable,
-      getReferencedColumn: (t) => t.taskId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTaskRunsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.scheduledTaskRunsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTaskRunsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.scheduledTaskRunsTable,
+          getReferencedColumn: (t) => t.taskId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTaskRunsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTaskRunsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -17331,15 +18014,18 @@ class $$ScheduledTasksTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$ScheduledTasksTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$ScheduledTasksTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$ScheduledTasksTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$ScheduledTasksTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScheduledTasksTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ScheduledTasksTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -17354,7 +18040,8 @@ class $$ScheduledTasksTableTableTableManager
                 Value<bool> dedicatedWorktree = const Value.absent(),
                 Value<String> scheduleJson = const Value.absent(),
                 Value<String> timeZone = const Value.absent(),
-                Value<TaskMissedRunPolicy> missedRunPolicy = const Value.absent(),
+                Value<TaskMissedRunPolicy> missedRunPolicy =
+                    const Value.absent(),
                 Value<ScheduledTaskRunModeKind> runMode = const Value.absent(),
                 Value<bool> autoCompact = const Value.absent(),
                 Value<TaskApprovalMode> approvalMode = const Value.absent(),
@@ -17482,8 +18169,13 @@ class $$ScheduledTasksTableTableTableManager
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.targetSessionId,
-                            referencedTable: $$ScheduledTasksTableTableReferences._targetSessionIdTable(db),
-                            referencedColumn: $$ScheduledTasksTableTableReferences._targetSessionIdTable(db).sessionId,
+                            referencedTable:
+                                $$ScheduledTasksTableTableReferences
+                                    ._targetSessionIdTable(db),
+                            referencedColumn:
+                                $$ScheduledTasksTableTableReferences
+                                    ._targetSessionIdTable(db)
+                                    .sessionId,
                           ) as T;
                         }
 
@@ -17499,12 +18191,14 @@ class $$ScheduledTasksTableTableTableManager
                           $SessionTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$ScheduledTasksTableTableReferences._sessionTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$ScheduledTasksTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionTableRefs,
+                          referencedTable: $$ScheduledTasksTableTableReferences
+                              ._sessionTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ScheduledTasksTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'scheduled_task_id',
                           typedResults: items,
@@ -17517,12 +18211,14 @@ class $$ScheduledTasksTableTableTableManager
                           $ScheduledTaskRunsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$ScheduledTasksTableTableReferences._scheduledTaskRunsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$ScheduledTasksTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).scheduledTaskRunsTableRefs,
+                          referencedTable: $$ScheduledTasksTableTableReferences
+                              ._scheduledTaskRunsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ScheduledTasksTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTaskRunsTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'task_id',
                           typedResults: items,
@@ -17553,74 +18249,78 @@ typedef $$ScheduledTasksTableTableProcessedTableManager =
         bool scheduledTaskRunsTableRefs,
       })
     >;
-typedef $$SessionTableTableCreateCompanionBuilder = SessionTableCompanion Function({
-  required String sessionId,
-  required String backendSessionId,
-  required String projectId,
-  Value<String?> parentSessionId,
-  required String directory,
-  Value<String?> worktreePath,
-  Value<String?> branchName,
-  required bool isDedicated,
-  Value<int?> archivedAt,
-  Value<String?> baseBranch,
-  Value<String?> baseCommit,
-  Value<String?> lastAgent,
-  Value<AgentModel?> lastAgentModel,
-  Value<bool> fastMode,
-  required int createdAt,
-  required int updatedAt,
-  required int projectionUpdatedAt,
-  Value<int?> lastActivityAt,
-  Value<int?> lastSeenAt,
-  Value<int?> lastUserMessageAt,
-  required String pluginId,
-  Value<String?> title,
-  Value<String?> catalogTitle,
-  Value<SessionApprovalMode?> approvalOverride,
-  Value<int?> pinOrder,
-  Value<String?> forkedFromSessionId,
-  Value<String?> forkedFromTitle,
-  Value<String?> scheduledTaskId,
-  Value<String?> accountId,
-});
-typedef $$SessionTableTableUpdateCompanionBuilder = SessionTableCompanion Function({
-  Value<String> sessionId,
-  Value<String> backendSessionId,
-  Value<String> projectId,
-  Value<String?> parentSessionId,
-  Value<String> directory,
-  Value<String?> worktreePath,
-  Value<String?> branchName,
-  Value<bool> isDedicated,
-  Value<int?> archivedAt,
-  Value<String?> baseBranch,
-  Value<String?> baseCommit,
-  Value<String?> lastAgent,
-  Value<AgentModel?> lastAgentModel,
-  Value<bool> fastMode,
-  Value<int> createdAt,
-  Value<int> updatedAt,
-  Value<int> projectionUpdatedAt,
-  Value<int?> lastActivityAt,
-  Value<int?> lastSeenAt,
-  Value<int?> lastUserMessageAt,
-  Value<String> pluginId,
-  Value<String?> title,
-  Value<String?> catalogTitle,
-  Value<SessionApprovalMode?> approvalOverride,
-  Value<int?> pinOrder,
-  Value<String?> forkedFromSessionId,
-  Value<String?> forkedFromTitle,
-  Value<String?> scheduledTaskId,
-  Value<String?> accountId,
-});
+typedef $$SessionTableTableCreateCompanionBuilder =
+    SessionTableCompanion Function({
+      required String sessionId,
+      required String backendSessionId,
+      required String projectId,
+      Value<String?> parentSessionId,
+      required String directory,
+      Value<String?> worktreePath,
+      Value<String?> branchName,
+      required bool isDedicated,
+      Value<int?> archivedAt,
+      Value<String?> baseBranch,
+      Value<String?> baseCommit,
+      Value<String?> lastAgent,
+      Value<AgentModel?> lastAgentModel,
+      Value<bool> fastMode,
+      required int createdAt,
+      required int updatedAt,
+      required int projectionUpdatedAt,
+      Value<int?> lastActivityAt,
+      Value<int?> lastSeenAt,
+      Value<int?> lastUserMessageAt,
+      required String pluginId,
+      Value<String?> title,
+      Value<String?> catalogTitle,
+      Value<SessionApprovalMode?> approvalOverride,
+      Value<int?> pinOrder,
+      Value<String?> forkedFromSessionId,
+      Value<String?> forkedFromTitle,
+      Value<String?> scheduledTaskId,
+      Value<String?> accountId,
+    });
+typedef $$SessionTableTableUpdateCompanionBuilder =
+    SessionTableCompanion Function({
+      Value<String> sessionId,
+      Value<String> backendSessionId,
+      Value<String> projectId,
+      Value<String?> parentSessionId,
+      Value<String> directory,
+      Value<String?> worktreePath,
+      Value<String?> branchName,
+      Value<bool> isDedicated,
+      Value<int?> archivedAt,
+      Value<String?> baseBranch,
+      Value<String?> baseCommit,
+      Value<String?> lastAgent,
+      Value<AgentModel?> lastAgentModel,
+      Value<bool> fastMode,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> projectionUpdatedAt,
+      Value<int?> lastActivityAt,
+      Value<int?> lastSeenAt,
+      Value<int?> lastUserMessageAt,
+      Value<String> pluginId,
+      Value<String?> title,
+      Value<String?> catalogTitle,
+      Value<SessionApprovalMode?> approvalOverride,
+      Value<int?> pinOrder,
+      Value<String?> forkedFromSessionId,
+      Value<String?> forkedFromTitle,
+      Value<String?> scheduledTaskId,
+      Value<String?> accountId,
+    });
 
-final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, $SessionTableTable, SessionDto> {
+final class $$SessionTableTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionTableTable, SessionDto> {
   $$SessionTableTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $ProjectsTableTable _projectIdTable(_$AppDatabase db) =>
-      db.projectsTable.createAlias('sessions_table__project_id__projects_table__project_id');
+  static $ProjectsTableTable _projectIdTable(_$AppDatabase db) => db
+      .projectsTable
+      .createAlias('sessions_table__project_id__projects_table__project_id');
 
   $$ProjectsTableTableProcessedTableManager get projectId {
     final $_column = $_itemColumn<String>('project_id')!;
@@ -17636,9 +18336,10 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static $SessionTableTable _parentSessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'sessions_table__parent_session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _parentSessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'sessions_table__parent_session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager? get parentSessionId {
     final $_column = $_itemColumn<String>('parent_session_id');
@@ -17654,9 +18355,10 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static $SessionTableTable _forkedFromSessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'sessions_table__forked_from_session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _forkedFromSessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'sessions_table__forked_from_session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager? get forkedFromSessionId {
     final $_column = $_itemColumn<String>('forked_from_session_id');
@@ -17672,8 +18374,9 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static $ScheduledTasksTableTable _scheduledTaskIdTable(_$AppDatabase db) =>
-      db.scheduledTasksTable.createAlias('sessions_table__scheduled_task_id__scheduled_tasks__id');
+  static $ScheduledTasksTableTable _scheduledTaskIdTable(_$AppDatabase db) => db
+      .scheduledTasksTable
+      .createAlias('sessions_table__scheduled_task_id__scheduled_tasks__id');
 
   $$ScheduledTasksTableTableProcessedTableManager? get scheduledTaskId {
     final $_column = $_itemColumn<String>('scheduled_task_id');
@@ -17689,8 +18392,9 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) =>
-      db.harnessAccountsTable.createAlias('sessions_table__account_id__harness_accounts__id');
+  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) => db
+      .harnessAccountsTable
+      .createAlias('sessions_table__account_id__harness_accounts__id');
 
   $$HarnessAccountsTableTableProcessedTableManager? get accountId {
     final $_column = $_itemColumn<String>('account_id');
@@ -17706,12 +18410,13 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$ScheduledTasksTableTable, List<ScheduledTaskDto>> _scheduledTasksTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.scheduledTasksTable,
-    aliasName: 'sessions_table__session_id__scheduled_tasks__target_session_id',
-  );
+  static MultiTypedResultKey<$ScheduledTasksTableTable, List<ScheduledTaskDto>>
+  _scheduledTasksTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTasksTable,
+        aliasName:
+            'sessions_table__session_id__scheduled_tasks__target_session_id',
+      );
 
   $$ScheduledTasksTableTableProcessedTableManager get scheduledTasksTableRefs {
     final manager =
@@ -17732,13 +18437,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SessionContinuationTableTable, List<SessionContinuationDto>>
-  _sessionContinuationTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sessionContinuationTable,
-    aliasName: 'sessions_table__session_id__session_continuations__session_id',
-  );
+  static MultiTypedResultKey<
+    $SessionContinuationTableTable,
+    List<SessionContinuationDto>
+  >
+  _sessionContinuationTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionContinuationTable,
+        aliasName:
+            'sessions_table__session_id__session_continuations__session_id',
+      );
 
-  $$SessionContinuationTableTableProcessedTableManager get sessionContinuationTableRefs {
+  $$SessionContinuationTableTableProcessedTableManager
+  get sessionContinuationTableRefs {
     final manager =
         $$SessionContinuationTableTableTableManager(
           $_db,
@@ -17757,14 +18468,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SideChatExchangesTableTable, List<SideChatExchangeDto>> _sideChatExchangesTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sideChatExchangesTable,
-    aliasName: 'sessions_table__session_id__side_chat_exchanges__session_id',
-  );
+  static MultiTypedResultKey<
+    $SideChatExchangesTableTable,
+    List<SideChatExchangeDto>
+  >
+  _sideChatExchangesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sideChatExchangesTable,
+        aliasName:
+            'sessions_table__session_id__side_chat_exchanges__session_id',
+      );
 
-  $$SideChatExchangesTableTableProcessedTableManager get sideChatExchangesTableRefs {
+  $$SideChatExchangesTableTableProcessedTableManager
+  get sideChatExchangesTableRefs {
     final manager =
         $$SideChatExchangesTableTableTableManager(
           $_db,
@@ -17783,14 +18499,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$ScheduledTaskRunsTableTable, List<ScheduledTaskRunDto>> _scheduledTaskRunsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.scheduledTaskRunsTable,
-    aliasName: 'sessions_table__session_id__scheduled_task_runs__session_id',
-  );
+  static MultiTypedResultKey<
+    $ScheduledTaskRunsTableTable,
+    List<ScheduledTaskRunDto>
+  >
+  _scheduledTaskRunsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTaskRunsTable,
+        aliasName:
+            'sessions_table__session_id__scheduled_task_runs__session_id',
+      );
 
-  $$ScheduledTaskRunsTableTableProcessedTableManager get scheduledTaskRunsTableRefs {
+  $$ScheduledTaskRunsTableTableProcessedTableManager
+  get scheduledTaskRunsTableRefs {
     final manager =
         $$ScheduledTaskRunsTableTableTableManager(
           $_db,
@@ -17809,13 +18530,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SessionRunningTurnsTableTable, List<SessionRunningTurnDto>>
-  _sessionRunningTurnsTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sessionRunningTurnsTable,
-    aliasName: 'sessions_table__session_id__session_running_turns__session_id',
-  );
+  static MultiTypedResultKey<
+    $SessionRunningTurnsTableTable,
+    List<SessionRunningTurnDto>
+  >
+  _sessionRunningTurnsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionRunningTurnsTable,
+        aliasName:
+            'sessions_table__session_id__session_running_turns__session_id',
+      );
 
-  $$SessionRunningTurnsTableTableProcessedTableManager get sessionRunningTurnsTableRefs {
+  $$SessionRunningTurnsTableTableProcessedTableManager
+  get sessionRunningTurnsTableRefs {
     final manager =
         $$SessionRunningTurnsTableTableTableManager(
           $_db,
@@ -17834,13 +18561,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SessionInterruptionsTableTable, List<SessionInterruptionDto>>
-  _sessionInterruptionsTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sessionInterruptionsTable,
-    aliasName: 'sessions_table__session_id__session_interruptions__session_id',
-  );
+  static MultiTypedResultKey<
+    $SessionInterruptionsTableTable,
+    List<SessionInterruptionDto>
+  >
+  _sessionInterruptionsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionInterruptionsTable,
+        aliasName:
+            'sessions_table__session_id__session_interruptions__session_id',
+      );
 
-  $$SessionInterruptionsTableTableProcessedTableManager get sessionInterruptionsTableRefs {
+  $$SessionInterruptionsTableTableProcessedTableManager
+  get sessionInterruptionsTableRefs {
     final manager =
         $$SessionInterruptionsTableTableTableManager(
           $_db,
@@ -17859,18 +18592,19 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$AgentPagesTableTable, List<AgentPageDto>> _agentPagesTableRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.agentPagesTable,
-        aliasName: 'sessions_table__session_id__agent_pages__session_id',
-      );
+  static MultiTypedResultKey<$AgentPagesTableTable, List<AgentPageDto>>
+  _agentPagesTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.agentPagesTable,
+    aliasName: 'sessions_table__session_id__agent_pages__session_id',
+  );
 
   $$AgentPagesTableTableProcessedTableManager get agentPagesTableRefs {
-    final manager = $$AgentPagesTableTableTableManager($_db, $_db.agentPagesTable).filter(
-      (f) => f.sessionId.sessionId.sqlEquals(
-        $_itemColumn<String>('session_id')!,
-      ),
-    );
+    final manager =
+        $$AgentPagesTableTableTableManager($_db, $_db.agentPagesTable).filter(
+          (f) => f.sessionId.sessionId.sqlEquals(
+            $_itemColumn<String>('session_id')!,
+          ),
+        );
 
     final cache = $_typedResult.readTableOrNull(
       _agentPagesTableRefsTable($_db),
@@ -17880,12 +18614,12 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SessionWakeUpsTableTable, List<SessionWakeUpDto>> _sessionWakeUpsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sessionWakeUpsTable,
-    aliasName: 'sessions_table__session_id__session_wake_ups__session_id',
-  );
+  static MultiTypedResultKey<$SessionWakeUpsTableTable, List<SessionWakeUpDto>>
+  _sessionWakeUpsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionWakeUpsTable,
+        aliasName: 'sessions_table__session_id__session_wake_ups__session_id',
+      );
 
   $$SessionWakeUpsTableTableProcessedTableManager get sessionWakeUpsTableRefs {
     final manager =
@@ -17906,15 +18640,20 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SesoriToolSessionRecordsTableTable, List<SesoriToolSessionRecordDto>>
+  static MultiTypedResultKey<
+    $SesoriToolSessionRecordsTableTable,
+    List<SesoriToolSessionRecordDto>
+  >
   _sesoriToolSessionRecordsTableRefsTable(
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
     db.sesoriToolSessionRecordsTable,
-    aliasName: 'sessions_table__session_id__sesori_tool_session_records__session_id',
+    aliasName:
+        'sessions_table__session_id__sesori_tool_session_records__session_id',
   );
 
-  $$SesoriToolSessionRecordsTableTableProcessedTableManager get sesoriToolSessionRecordsTableRefs {
+  $$SesoriToolSessionRecordsTableTableProcessedTableManager
+  get sesoriToolSessionRecordsTableRefs {
     final manager =
         $$SesoriToolSessionRecordsTableTableTableManager(
           $_db,
@@ -17933,12 +18672,12 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>> _sesoriAgentsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sesoriAgentsTable,
-    aliasName: 'sessions_table__session_id__sesori_agents__session_id',
-  );
+  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>>
+  _sesoriAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentsTable,
+        aliasName: 'sessions_table__session_id__sesori_agents__session_id',
+      );
 
   $$SesoriAgentsTableTableProcessedTableManager get sesoriAgentsTableRefs {
     final manager =
@@ -17959,12 +18698,12 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
-  static MultiTypedResultKey<$WaitingPromptsTableTable, List<WaitingPromptDto>> _waitingPromptsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.waitingPromptsTable,
-    aliasName: 'sessions_table__session_id__waiting_prompts__session_id',
-  );
+  static MultiTypedResultKey<$WaitingPromptsTableTable, List<WaitingPromptDto>>
+  _waitingPromptsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.waitingPromptsTable,
+        aliasName: 'sessions_table__session_id__waiting_prompts__session_id',
+      );
 
   $$WaitingPromptsTableTableProcessedTableManager get waitingPromptsTableRefs {
     final manager =
@@ -17986,7 +18725,8 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
   }
 }
 
-class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $SessionTableTable> {
+class $$SessionTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionTableTable> {
   $$SessionTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -18044,7 +18784,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<AgentModel?, AgentModel, String> get lastAgentModel => $composableBuilder(
+  ColumnWithTypeConverterFilters<AgentModel?, AgentModel, String>
+  get lastAgentModel => $composableBuilder(
     column: $table.lastAgentModel,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -18099,11 +18840,15 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SessionApprovalMode?, SessionApprovalMode, String> get approvalOverride =>
-      $composableBuilder(
-        column: $table.approvalOverride,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SessionApprovalMode?,
+    SessionApprovalMode,
+    String
+  >
+  get approvalOverride => $composableBuilder(
+    column: $table.approvalOverride,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<int> get pinOrder => $composableBuilder(
     column: $table.pinOrder,
@@ -18131,7 +18876,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.projectsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18153,7 +18899,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18175,7 +18922,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18197,7 +18945,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.scheduledTasksTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18219,7 +18968,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.harnessAccountsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18243,129 +18993,143 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.scheduledTasksTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 
   Expression<bool> sessionContinuationTableRefs(
-    Expression<bool> Function($$SessionContinuationTableTableFilterComposer f) f,
+    Expression<bool> Function($$SessionContinuationTableTableFilterComposer f)
+    f,
   ) {
-    final $$SessionContinuationTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionContinuationTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionContinuationTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sessionContinuationTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionContinuationTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionContinuationTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionContinuationTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sessionContinuationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<bool> sideChatExchangesTableRefs(
     Expression<bool> Function($$SideChatExchangesTableTableFilterComposer f) f,
   ) {
-    final $$SideChatExchangesTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sideChatExchangesTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SideChatExchangesTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sideChatExchangesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SideChatExchangesTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sideChatExchangesTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SideChatExchangesTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sideChatExchangesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<bool> scheduledTaskRunsTableRefs(
     Expression<bool> Function($$ScheduledTaskRunsTableTableFilterComposer f) f,
   ) {
-    final $$ScheduledTaskRunsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.scheduledTaskRunsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTaskRunsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.scheduledTaskRunsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTaskRunsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.scheduledTaskRunsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTaskRunsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTaskRunsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<bool> sessionRunningTurnsTableRefs(
-    Expression<bool> Function($$SessionRunningTurnsTableTableFilterComposer f) f,
+    Expression<bool> Function($$SessionRunningTurnsTableTableFilterComposer f)
+    f,
   ) {
-    final $$SessionRunningTurnsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionRunningTurnsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionRunningTurnsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sessionRunningTurnsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionRunningTurnsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionRunningTurnsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionRunningTurnsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sessionRunningTurnsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<bool> sessionInterruptionsTableRefs(
-    Expression<bool> Function($$SessionInterruptionsTableTableFilterComposer f) f,
+    Expression<bool> Function($$SessionInterruptionsTableTableFilterComposer f)
+    f,
   ) {
-    final $$SessionInterruptionsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionInterruptionsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionInterruptionsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sessionInterruptionsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionInterruptionsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionInterruptionsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionInterruptionsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sessionInterruptionsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -18387,7 +19151,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.agentPagesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -18411,7 +19176,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.sessionWakeUpsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -18423,24 +19189,26 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
     )
     f,
   ) {
-    final $$SesoriToolSessionRecordsTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sesoriToolSessionRecordsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriToolSessionRecordsTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sesoriToolSessionRecordsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriToolSessionRecordsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sesoriToolSessionRecordsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriToolSessionRecordsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sesoriToolSessionRecordsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -18462,7 +19230,8 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -18486,14 +19255,16 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
             $table: $db.waitingPromptsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 }
 
-class $$SessionTableTableOrderingComposer extends Composer<_$AppDatabase, $SessionTableTable> {
+class $$SessionTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionTableTable> {
   $$SessionTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -18637,7 +19408,8 @@ class $$SessionTableTableOrderingComposer extends Composer<_$AppDatabase, $Sessi
             $table: $db.projectsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18659,7 +19431,8 @@ class $$SessionTableTableOrderingComposer extends Composer<_$AppDatabase, $Sessi
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18681,58 +19454,64 @@ class $$SessionTableTableOrderingComposer extends Composer<_$AppDatabase, $Sessi
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 
   $$ScheduledTasksTableTableOrderingComposer get scheduledTaskId {
-    final $$ScheduledTasksTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.scheduledTaskId,
-      referencedTable: $db.scheduledTasksTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTasksTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.scheduledTasksTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTasksTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.scheduledTaskId,
+          referencedTable: $db.scheduledTasksTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTasksTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   $$HarnessAccountsTableTableOrderingComposer get accountId {
-    final $$HarnessAccountsTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.accountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
 
-class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $SessionTableTable> {
+class $$SessionTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionTableTable> {
   $$SessionTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -18740,14 +19519,16 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get sessionId => $composableBuilder(column: $table.sessionId, builder: (column) => column);
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
 
   GeneratedColumn<String> get backendSessionId => $composableBuilder(
     column: $table.backendSessionId,
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get directory => $composableBuilder(column: $table.directory, builder: (column) => column);
+  GeneratedColumn<String> get directory =>
+      $composableBuilder(column: $table.directory, builder: (column) => column);
 
   GeneratedColumn<String> get worktreePath => $composableBuilder(
     column: $table.worktreePath,
@@ -18779,18 +19560,23 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get lastAgent => $composableBuilder(column: $table.lastAgent, builder: (column) => column);
+  GeneratedColumn<String> get lastAgent =>
+      $composableBuilder(column: $table.lastAgent, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<AgentModel?, String> get lastAgentModel => $composableBuilder(
-    column: $table.lastAgentModel,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<AgentModel?, String> get lastAgentModel =>
+      $composableBuilder(
+        column: $table.lastAgentModel,
+        builder: (column) => column,
+      );
 
-  GeneratedColumn<bool> get fastMode => $composableBuilder(column: $table.fastMode, builder: (column) => column);
+  GeneratedColumn<bool> get fastMode =>
+      $composableBuilder(column: $table.fastMode, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   GeneratedColumn<int> get projectionUpdatedAt => $composableBuilder(
     column: $table.projectionUpdatedAt,
@@ -18812,21 +19598,25 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumn<String> get title => $composableBuilder(column: $table.title, builder: (column) => column);
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
 
   GeneratedColumn<String> get catalogTitle => $composableBuilder(
     column: $table.catalogTitle,
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<SessionApprovalMode?, String> get approvalOverride => $composableBuilder(
+  GeneratedColumnWithTypeConverter<SessionApprovalMode?, String>
+  get approvalOverride => $composableBuilder(
     column: $table.approvalOverride,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get pinOrder => $composableBuilder(column: $table.pinOrder, builder: (column) => column);
+  GeneratedColumn<int> get pinOrder =>
+      $composableBuilder(column: $table.pinOrder, builder: (column) => column);
 
   GeneratedColumn<String> get forkedFromTitle => $composableBuilder(
     column: $table.forkedFromTitle,
@@ -18849,7 +19639,8 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.projectsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18871,7 +19662,8 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -18893,197 +19685,217 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 
   $$ScheduledTasksTableTableAnnotationComposer get scheduledTaskId {
-    final $$ScheduledTasksTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.scheduledTaskId,
-      referencedTable: $db.scheduledTasksTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTasksTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.scheduledTasksTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTasksTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.scheduledTaskId,
+          referencedTable: $db.scheduledTasksTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTasksTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   $$HarnessAccountsTableTableAnnotationComposer get accountId {
-    final $$HarnessAccountsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.accountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   Expression<T> scheduledTasksTableRefs<T extends Object>(
     Expression<T> Function($$ScheduledTasksTableTableAnnotationComposer a) f,
   ) {
-    final $$ScheduledTasksTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.scheduledTasksTable,
-      getReferencedColumn: (t) => t.targetSessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTasksTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.scheduledTasksTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTasksTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.scheduledTasksTable,
+          getReferencedColumn: (t) => t.targetSessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTasksTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sessionContinuationTableRefs<T extends Object>(
-    Expression<T> Function($$SessionContinuationTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SessionContinuationTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SessionContinuationTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionContinuationTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionContinuationTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sessionContinuationTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionContinuationTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionContinuationTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionContinuationTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionContinuationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sideChatExchangesTableRefs<T extends Object>(
     Expression<T> Function($$SideChatExchangesTableTableAnnotationComposer a) f,
   ) {
-    final $$SideChatExchangesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sideChatExchangesTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SideChatExchangesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sideChatExchangesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SideChatExchangesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sideChatExchangesTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SideChatExchangesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sideChatExchangesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> scheduledTaskRunsTableRefs<T extends Object>(
     Expression<T> Function($$ScheduledTaskRunsTableTableAnnotationComposer a) f,
   ) {
-    final $$ScheduledTaskRunsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.scheduledTaskRunsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTaskRunsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.scheduledTaskRunsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTaskRunsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.scheduledTaskRunsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTaskRunsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTaskRunsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sessionRunningTurnsTableRefs<T extends Object>(
-    Expression<T> Function($$SessionRunningTurnsTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SessionRunningTurnsTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SessionRunningTurnsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionRunningTurnsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionRunningTurnsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sessionRunningTurnsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionRunningTurnsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionRunningTurnsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionRunningTurnsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionRunningTurnsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sessionInterruptionsTableRefs<T extends Object>(
-    Expression<T> Function($$SessionInterruptionsTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SessionInterruptionsTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SessionInterruptionsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionInterruptionsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionInterruptionsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sessionInterruptionsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionInterruptionsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionInterruptionsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionInterruptionsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionInterruptionsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -19105,7 +19917,8 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.agentPagesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -19114,24 +19927,26 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
   Expression<T> sessionWakeUpsTableRefs<T extends Object>(
     Expression<T> Function($$SessionWakeUpsTableTableAnnotationComposer a) f,
   ) {
-    final $$SessionWakeUpsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sessionWakeUpsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SessionWakeUpsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sessionWakeUpsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SessionWakeUpsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sessionWakeUpsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionWakeUpsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionWakeUpsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -19141,72 +19956,78 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     )
     f,
   ) {
-    final $$SesoriToolSessionRecordsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sesoriToolSessionRecordsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriToolSessionRecordsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriToolSessionRecordsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriToolSessionRecordsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sesoriToolSessionRecordsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriToolSessionRecordsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriToolSessionRecordsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sesoriAgentsTableRefs<T extends Object>(
     Expression<T> Function($$SesoriAgentsTableTableAnnotationComposer a) f,
   ) {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> waitingPromptsTableRefs<T extends Object>(
     Expression<T> Function($$WaitingPromptsTableTableAnnotationComposer a) f,
   ) {
-    final $$WaitingPromptsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.sessionId,
-      referencedTable: $db.waitingPromptsTable,
-      getReferencedColumn: (t) => t.sessionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$WaitingPromptsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.waitingPromptsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$WaitingPromptsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.waitingPromptsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$WaitingPromptsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.waitingPromptsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -19248,9 +20069,12 @@ class $$SessionTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SessionTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$SessionTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$SessionTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -19276,7 +20100,8 @@ class $$SessionTableTableTableManager
                 Value<String> pluginId = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String?> catalogTitle = const Value.absent(),
-                Value<SessionApprovalMode?> approvalOverride = const Value.absent(),
+                Value<SessionApprovalMode?> approvalOverride =
+                    const Value.absent(),
                 Value<int?> pinOrder = const Value.absent(),
                 Value<String?> forkedFromSessionId = const Value.absent(),
                 Value<String?> forkedFromTitle = const Value.absent(),
@@ -19338,7 +20163,8 @@ class $$SessionTableTableTableManager
                 required String pluginId,
                 Value<String?> title = const Value.absent(),
                 Value<String?> catalogTitle = const Value.absent(),
-                Value<SessionApprovalMode?> approvalOverride = const Value.absent(),
+                Value<SessionApprovalMode?> approvalOverride =
+                    const Value.absent(),
                 Value<int?> pinOrder = const Value.absent(),
                 Value<String?> forkedFromSessionId = const Value.absent(),
                 Value<String?> forkedFromTitle = const Value.absent(),
@@ -19406,14 +20232,18 @@ class $$SessionTableTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (scheduledTasksTableRefs) db.scheduledTasksTable,
-                    if (sessionContinuationTableRefs) db.sessionContinuationTable,
+                    if (sessionContinuationTableRefs)
+                      db.sessionContinuationTable,
                     if (sideChatExchangesTableRefs) db.sideChatExchangesTable,
                     if (scheduledTaskRunsTableRefs) db.scheduledTaskRunsTable,
-                    if (sessionRunningTurnsTableRefs) db.sessionRunningTurnsTable,
-                    if (sessionInterruptionsTableRefs) db.sessionInterruptionsTable,
+                    if (sessionRunningTurnsTableRefs)
+                      db.sessionRunningTurnsTable,
+                    if (sessionInterruptionsTableRefs)
+                      db.sessionInterruptionsTable,
                     if (agentPagesTableRefs) db.agentPagesTable,
                     if (sessionWakeUpsTableRefs) db.sessionWakeUpsTable,
-                    if (sesoriToolSessionRecordsTableRefs) db.sesoriToolSessionRecordsTable,
+                    if (sesoriToolSessionRecordsTableRefs)
+                      db.sesoriToolSessionRecordsTable,
                     if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
                     if (waitingPromptsTableRefs) db.waitingPromptsTable,
                   ],
@@ -19437,40 +20267,55 @@ class $$SessionTableTableTableManager
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.projectId,
-                            referencedTable: $$SessionTableTableReferences._projectIdTable(db),
-                            referencedColumn: $$SessionTableTableReferences._projectIdTable(db).projectId,
+                            referencedTable: $$SessionTableTableReferences
+                                ._projectIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._projectIdTable(db)
+                                .projectId,
                           ) as T;
                         }
                         if (parentSessionId) {
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.parentSessionId,
-                            referencedTable: $$SessionTableTableReferences._parentSessionIdTable(db),
-                            referencedColumn: $$SessionTableTableReferences._parentSessionIdTable(db).sessionId,
+                            referencedTable: $$SessionTableTableReferences
+                                ._parentSessionIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._parentSessionIdTable(db)
+                                .sessionId,
                           ) as T;
                         }
                         if (forkedFromSessionId) {
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.forkedFromSessionId,
-                            referencedTable: $$SessionTableTableReferences._forkedFromSessionIdTable(db),
-                            referencedColumn: $$SessionTableTableReferences._forkedFromSessionIdTable(db).sessionId,
+                            referencedTable: $$SessionTableTableReferences
+                                ._forkedFromSessionIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._forkedFromSessionIdTable(db)
+                                .sessionId,
                           ) as T;
                         }
                         if (scheduledTaskId) {
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.scheduledTaskId,
-                            referencedTable: $$SessionTableTableReferences._scheduledTaskIdTable(db),
-                            referencedColumn: $$SessionTableTableReferences._scheduledTaskIdTable(db).id,
+                            referencedTable: $$SessionTableTableReferences
+                                ._scheduledTaskIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._scheduledTaskIdTable(db)
+                                .id,
                           ) as T;
                         }
                         if (accountId) {
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.accountId,
-                            referencedTable: $$SessionTableTableReferences._accountIdTable(db),
-                            referencedColumn: $$SessionTableTableReferences._accountIdTable(db).id,
+                            referencedTable: $$SessionTableTableReferences
+                                ._accountIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._accountIdTable(db)
+                                .id,
                           ) as T;
                         }
 
@@ -19486,12 +20331,14 @@ class $$SessionTableTableTableManager
                           $ScheduledTasksTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._scheduledTasksTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).scheduledTasksTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._scheduledTasksTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTasksTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'target_session_id',
                           typedResults: items,
@@ -19504,12 +20351,14 @@ class $$SessionTableTableTableManager
                           $SessionContinuationTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sessionContinuationTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionContinuationTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sessionContinuationTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionContinuationTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19522,12 +20371,14 @@ class $$SessionTableTableTableManager
                           $SideChatExchangesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sideChatExchangesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sideChatExchangesTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sideChatExchangesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sideChatExchangesTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19540,12 +20391,14 @@ class $$SessionTableTableTableManager
                           $ScheduledTaskRunsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._scheduledTaskRunsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).scheduledTaskRunsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._scheduledTaskRunsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTaskRunsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19558,12 +20411,14 @@ class $$SessionTableTableTableManager
                           $SessionRunningTurnsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sessionRunningTurnsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionRunningTurnsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sessionRunningTurnsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionRunningTurnsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19576,12 +20431,14 @@ class $$SessionTableTableTableManager
                           $SessionInterruptionsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sessionInterruptionsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionInterruptionsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sessionInterruptionsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionInterruptionsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19594,12 +20451,14 @@ class $$SessionTableTableTableManager
                           $AgentPagesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._agentPagesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).agentPagesTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._agentPagesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).agentPagesTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19612,12 +20471,14 @@ class $$SessionTableTableTableManager
                           $SessionWakeUpsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sessionWakeUpsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sessionWakeUpsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sessionWakeUpsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionWakeUpsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19630,12 +20491,14 @@ class $$SessionTableTableTableManager
                           $SesoriToolSessionRecordsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sesoriToolSessionRecordsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriToolSessionRecordsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sesoriToolSessionRecordsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriToolSessionRecordsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19648,12 +20511,14 @@ class $$SessionTableTableTableManager
                           $SesoriAgentsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._sesoriAgentsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriAgentsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sesoriAgentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriAgentsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19666,12 +20531,14 @@ class $$SessionTableTableTableManager
                           $WaitingPromptsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SessionTableTableReferences._waitingPromptsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).waitingPromptsTableRefs,
+                          referencedTable: $$SessionTableTableReferences
+                              ._waitingPromptsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).waitingPromptsTableRefs,
                           currentColumn: 'session_id',
                           referencedColumn: 'session_id',
                           typedResults: items,
@@ -19715,20 +20582,23 @@ typedef $$SessionTableTableProcessedTableManager =
         bool waitingPromptsTableRefs,
       })
     >;
-typedef $$DeletedSessionsTableTableCreateCompanionBuilder = DeletedSessionsTableCompanion Function({
-  Value<String> ownerIdentity,
-  required String backendSessionId,
-  required String pluginId,
-  required int deletedAt,
-});
-typedef $$DeletedSessionsTableTableUpdateCompanionBuilder = DeletedSessionsTableCompanion Function({
-  Value<String> ownerIdentity,
-  Value<String> backendSessionId,
-  Value<String> pluginId,
-  Value<int> deletedAt,
-});
+typedef $$DeletedSessionsTableTableCreateCompanionBuilder =
+    DeletedSessionsTableCompanion Function({
+      Value<String> ownerIdentity,
+      required String backendSessionId,
+      required String pluginId,
+      required int deletedAt,
+    });
+typedef $$DeletedSessionsTableTableUpdateCompanionBuilder =
+    DeletedSessionsTableCompanion Function({
+      Value<String> ownerIdentity,
+      Value<String> backendSessionId,
+      Value<String> pluginId,
+      Value<int> deletedAt,
+    });
 
-class $$DeletedSessionsTableTableFilterComposer extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
+class $$DeletedSessionsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
   $$DeletedSessionsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -19757,7 +20627,8 @@ class $$DeletedSessionsTableTableFilterComposer extends Composer<_$AppDatabase, 
   );
 }
 
-class $$DeletedSessionsTableTableOrderingComposer extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
+class $$DeletedSessionsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
   $$DeletedSessionsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -19786,7 +20657,8 @@ class $$DeletedSessionsTableTableOrderingComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$DeletedSessionsTableTableAnnotationComposer extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
+class $$DeletedSessionsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeletedSessionsTableTable> {
   $$DeletedSessionsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -19804,9 +20676,11 @@ class $$DeletedSessionsTableTableAnnotationComposer extends Composer<_$AppDataba
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumn<int> get deletedAt => $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 }
 
 class $$DeletedSessionsTableTableTableManager
@@ -19822,7 +20696,11 @@ class $$DeletedSessionsTableTableTableManager
           $$DeletedSessionsTableTableUpdateCompanionBuilder,
           (
             DeletedSessionDto,
-            BaseReferences<_$AppDatabase, $DeletedSessionsTableTable, DeletedSessionDto>,
+            BaseReferences<
+              _$AppDatabase,
+              $DeletedSessionsTableTable,
+              DeletedSessionDto
+            >,
           ),
           DeletedSessionDto,
           PrefetchHooks Function()
@@ -19834,15 +20712,18 @@ class $$DeletedSessionsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$DeletedSessionsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$DeletedSessionsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$DeletedSessionsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$DeletedSessionsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeletedSessionsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DeletedSessionsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> ownerIdentity = const Value.absent(),
@@ -19873,7 +20754,11 @@ class $$DeletedSessionsTableTableTableManager
                   e.readTable<$DeletedSessionsTableTable, DeletedSessionDto>(
                     table,
                   ),
-                  BaseReferences<_$AppDatabase, $DeletedSessionsTableTable, DeletedSessionDto>(db, table, e),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DeletedSessionsTableTable,
+                    DeletedSessionDto
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -19894,23 +20779,30 @@ typedef $$DeletedSessionsTableTableProcessedTableManager =
       $$DeletedSessionsTableTableUpdateCompanionBuilder,
       (
         DeletedSessionDto,
-        BaseReferences<_$AppDatabase, $DeletedSessionsTableTable, DeletedSessionDto>,
+        BaseReferences<
+          _$AppDatabase,
+          $DeletedSessionsTableTable,
+          DeletedSessionDto
+        >,
       ),
       DeletedSessionDto,
       PrefetchHooks Function()
     >;
-typedef $$CatalogHydrationsTableTableCreateCompanionBuilder = CatalogHydrationsTableCompanion Function({
-  required String pluginId,
-  required int projectionVersion,
-  required int completedAt,
-});
-typedef $$CatalogHydrationsTableTableUpdateCompanionBuilder = CatalogHydrationsTableCompanion Function({
-  Value<String> pluginId,
-  Value<int> projectionVersion,
-  Value<int> completedAt,
-});
+typedef $$CatalogHydrationsTableTableCreateCompanionBuilder =
+    CatalogHydrationsTableCompanion Function({
+      required String pluginId,
+      required int projectionVersion,
+      required int completedAt,
+    });
+typedef $$CatalogHydrationsTableTableUpdateCompanionBuilder =
+    CatalogHydrationsTableCompanion Function({
+      Value<String> pluginId,
+      Value<int> projectionVersion,
+      Value<int> completedAt,
+    });
 
-class $$CatalogHydrationsTableTableFilterComposer extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
+class $$CatalogHydrationsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
   $$CatalogHydrationsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -19934,7 +20826,8 @@ class $$CatalogHydrationsTableTableFilterComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$CatalogHydrationsTableTableOrderingComposer extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
+class $$CatalogHydrationsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
   $$CatalogHydrationsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -19958,7 +20851,8 @@ class $$CatalogHydrationsTableTableOrderingComposer extends Composer<_$AppDataba
   );
 }
 
-class $$CatalogHydrationsTableTableAnnotationComposer extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
+class $$CatalogHydrationsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CatalogHydrationsTableTable> {
   $$CatalogHydrationsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -19966,7 +20860,8 @@ class $$CatalogHydrationsTableTableAnnotationComposer extends Composer<_$AppData
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
   GeneratedColumn<int> get projectionVersion => $composableBuilder(
     column: $table.projectionVersion,
@@ -19992,7 +20887,11 @@ class $$CatalogHydrationsTableTableTableManager
           $$CatalogHydrationsTableTableUpdateCompanionBuilder,
           (
             CatalogHydrationDto,
-            BaseReferences<_$AppDatabase, $CatalogHydrationsTableTable, CatalogHydrationDto>,
+            BaseReferences<
+              _$AppDatabase,
+              $CatalogHydrationsTableTable,
+              CatalogHydrationDto
+            >,
           ),
           CatalogHydrationDto,
           PrefetchHooks Function()
@@ -20004,18 +20903,21 @@ class $$CatalogHydrationsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$CatalogHydrationsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$CatalogHydrationsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$CatalogHydrationsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$CatalogHydrationsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CatalogHydrationsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CatalogHydrationsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> pluginId = const Value.absent(),
@@ -20039,8 +20941,15 @@ class $$CatalogHydrationsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$CatalogHydrationsTableTable, CatalogHydrationDto>(table),
-                  BaseReferences<_$AppDatabase, $CatalogHydrationsTableTable, CatalogHydrationDto>(db, table, e),
+                  e.readTable<
+                    $CatalogHydrationsTableTable,
+                    CatalogHydrationDto
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CatalogHydrationsTableTable,
+                    CatalogHydrationDto
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -20061,37 +20970,44 @@ typedef $$CatalogHydrationsTableTableProcessedTableManager =
       $$CatalogHydrationsTableTableUpdateCompanionBuilder,
       (
         CatalogHydrationDto,
-        BaseReferences<_$AppDatabase, $CatalogHydrationsTableTable, CatalogHydrationDto>,
+        BaseReferences<
+          _$AppDatabase,
+          $CatalogHydrationsTableTable,
+          CatalogHydrationDto
+        >,
       ),
       CatalogHydrationDto,
       PrefetchHooks Function()
     >;
-typedef $$SessionOptionsCacheTableTableCreateCompanionBuilder = SessionOptionsCacheTableCompanion Function({
-  required String pluginId,
-  required PluginSessionOptionsScope scope,
-  required String ownerId,
-  Value<String?> projectId,
-  Value<String?> capturedProjectPath,
-  required int revision,
-  required int capturedAt,
-  required String agentsJson,
-  required String providersJson,
-  required String commandsJson,
-});
-typedef $$SessionOptionsCacheTableTableUpdateCompanionBuilder = SessionOptionsCacheTableCompanion Function({
-  Value<String> pluginId,
-  Value<PluginSessionOptionsScope> scope,
-  Value<String> ownerId,
-  Value<String?> projectId,
-  Value<String?> capturedProjectPath,
-  Value<int> revision,
-  Value<int> capturedAt,
-  Value<String> agentsJson,
-  Value<String> providersJson,
-  Value<String> commandsJson,
-});
+typedef $$SessionOptionsCacheTableTableCreateCompanionBuilder =
+    SessionOptionsCacheTableCompanion Function({
+      required String pluginId,
+      required PluginSessionOptionsScope scope,
+      required String ownerId,
+      Value<String?> projectId,
+      Value<String?> capturedProjectPath,
+      required int revision,
+      required int capturedAt,
+      required String agentsJson,
+      required String providersJson,
+      required String commandsJson,
+    });
+typedef $$SessionOptionsCacheTableTableUpdateCompanionBuilder =
+    SessionOptionsCacheTableCompanion Function({
+      Value<String> pluginId,
+      Value<PluginSessionOptionsScope> scope,
+      Value<String> ownerId,
+      Value<String?> projectId,
+      Value<String?> capturedProjectPath,
+      Value<int> revision,
+      Value<int> capturedAt,
+      Value<String> agentsJson,
+      Value<String> providersJson,
+      Value<String> commandsJson,
+    });
 
-class $$SessionOptionsCacheTableTableFilterComposer extends Composer<_$AppDatabase, $SessionOptionsCacheTableTable> {
+class $$SessionOptionsCacheTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionOptionsCacheTableTable> {
   $$SessionOptionsCacheTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -20104,11 +21020,15 @@ class $$SessionOptionsCacheTableTableFilterComposer extends Composer<_$AppDataba
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<PluginSessionOptionsScope, PluginSessionOptionsScope, String> get scope =>
-      $composableBuilder(
-        column: $table.scope,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    PluginSessionOptionsScope,
+    PluginSessionOptionsScope,
+    String
+  >
+  get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<String> get ownerId => $composableBuilder(
     column: $table.ownerId,
@@ -20151,7 +21071,8 @@ class $$SessionOptionsCacheTableTableFilterComposer extends Composer<_$AppDataba
   );
 }
 
-class $$SessionOptionsCacheTableTableOrderingComposer extends Composer<_$AppDatabase, $SessionOptionsCacheTableTable> {
+class $$SessionOptionsCacheTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionOptionsCacheTableTable> {
   $$SessionOptionsCacheTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -20219,21 +21140,26 @@ class $$SessionOptionsCacheTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<PluginSessionOptionsScope, String> get scope =>
+  GeneratedColumnWithTypeConverter<PluginSessionOptionsScope, String>
+  get scope =>
       $composableBuilder(column: $table.scope, builder: (column) => column);
 
-  GeneratedColumn<String> get ownerId => $composableBuilder(column: $table.ownerId, builder: (column) => column);
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
-  GeneratedColumn<String> get projectId => $composableBuilder(column: $table.projectId, builder: (column) => column);
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
 
   GeneratedColumn<String> get capturedProjectPath => $composableBuilder(
     column: $table.capturedProjectPath,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get revision => $composableBuilder(column: $table.revision, builder: (column) => column);
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
 
   GeneratedColumn<int> get capturedAt => $composableBuilder(
     column: $table.capturedAt,
@@ -20269,7 +21195,11 @@ class $$SessionOptionsCacheTableTableTableManager
           $$SessionOptionsCacheTableTableUpdateCompanionBuilder,
           (
             SessionOptionsCacheTableData,
-            BaseReferences<_$AppDatabase, $SessionOptionsCacheTableTable, SessionOptionsCacheTableData>,
+            BaseReferences<
+              _$AppDatabase,
+              $SessionOptionsCacheTableTable,
+              SessionOptionsCacheTableData
+            >,
           ),
           SessionOptionsCacheTableData,
           PrefetchHooks Function()
@@ -20281,18 +21211,21 @@ class $$SessionOptionsCacheTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionOptionsCacheTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SessionOptionsCacheTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SessionOptionsCacheTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SessionOptionsCacheTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SessionOptionsCacheTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionOptionsCacheTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> pluginId = const Value.absent(),
@@ -20344,12 +21277,15 @@ class $$SessionOptionsCacheTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SessionOptionsCacheTableTable, SessionOptionsCacheTableData>(table),
-                  BaseReferences<_$AppDatabase, $SessionOptionsCacheTableTable, SessionOptionsCacheTableData>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  e.readTable<
+                    $SessionOptionsCacheTableTable,
+                    SessionOptionsCacheTableData
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SessionOptionsCacheTableTable,
+                    SessionOptionsCacheTableData
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -20370,37 +21306,49 @@ typedef $$SessionOptionsCacheTableTableProcessedTableManager =
       $$SessionOptionsCacheTableTableUpdateCompanionBuilder,
       (
         SessionOptionsCacheTableData,
-        BaseReferences<_$AppDatabase, $SessionOptionsCacheTableTable, SessionOptionsCacheTableData>,
+        BaseReferences<
+          _$AppDatabase,
+          $SessionOptionsCacheTableTable,
+          SessionOptionsCacheTableData
+        >,
       ),
       SessionOptionsCacheTableData,
       PrefetchHooks Function()
     >;
-typedef $$NewSessionDefaultsTableTableCreateCompanionBuilder = NewSessionDefaultsTableCompanion Function({
-  required String pluginId,
-  Value<String?> agent,
-  Value<AgentModel?> agentModel,
-  Value<bool> fastMode,
-  Value<String?> accountId,
-});
-typedef $$NewSessionDefaultsTableTableUpdateCompanionBuilder = NewSessionDefaultsTableCompanion Function({
-  Value<String> pluginId,
-  Value<String?> agent,
-  Value<AgentModel?> agentModel,
-  Value<bool> fastMode,
-  Value<String?> accountId,
-});
+typedef $$NewSessionDefaultsTableTableCreateCompanionBuilder =
+    NewSessionDefaultsTableCompanion Function({
+      required String pluginId,
+      Value<String?> agent,
+      Value<AgentModel?> agentModel,
+      Value<bool> fastMode,
+      Value<String?> accountId,
+    });
+typedef $$NewSessionDefaultsTableTableUpdateCompanionBuilder =
+    NewSessionDefaultsTableCompanion Function({
+      Value<String> pluginId,
+      Value<String?> agent,
+      Value<AgentModel?> agentModel,
+      Value<bool> fastMode,
+      Value<String?> accountId,
+    });
 
 final class $$NewSessionDefaultsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $NewSessionDefaultsTableTable, NewSessionDefaultsTableData> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $NewSessionDefaultsTableTable,
+          NewSessionDefaultsTableData
+        > {
   $$NewSessionDefaultsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) => db.harnessAccountsTable.createAlias(
-    'new_session_defaults_table__account_id__harness_accounts__id',
-  );
+  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) =>
+      db.harnessAccountsTable.createAlias(
+        'new_session_defaults_table__account_id__harness_accounts__id',
+      );
 
   $$HarnessAccountsTableTableProcessedTableManager? get accountId {
     final $_column = $_itemColumn<String>('account_id');
@@ -20417,7 +21365,8 @@ final class $$NewSessionDefaultsTableTableReferences
   }
 }
 
-class $$NewSessionDefaultsTableTableFilterComposer extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
+class $$NewSessionDefaultsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
   $$NewSessionDefaultsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -20435,7 +21384,8 @@ class $$NewSessionDefaultsTableTableFilterComposer extends Composer<_$AppDatabas
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<AgentModel?, AgentModel, String> get agentModel => $composableBuilder(
+  ColumnWithTypeConverterFilters<AgentModel?, AgentModel, String>
+  get agentModel => $composableBuilder(
     column: $table.agentModel,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -20461,14 +21411,16 @@ class $$NewSessionDefaultsTableTableFilterComposer extends Composer<_$AppDatabas
             $table: $db.harnessAccountsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$NewSessionDefaultsTableTableOrderingComposer extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
+class $$NewSessionDefaultsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
   $$NewSessionDefaultsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -20497,29 +21449,32 @@ class $$NewSessionDefaultsTableTableOrderingComposer extends Composer<_$AppDatab
   );
 
   $$HarnessAccountsTableTableOrderingComposer get accountId {
-    final $$HarnessAccountsTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.accountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
 
-class $$NewSessionDefaultsTableTableAnnotationComposer extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
+class $$NewSessionDefaultsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
   $$NewSessionDefaultsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -20527,36 +21482,42 @@ class $$NewSessionDefaultsTableTableAnnotationComposer extends Composer<_$AppDat
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
-  GeneratedColumn<String> get agent => $composableBuilder(column: $table.agent, builder: (column) => column);
+  GeneratedColumn<String> get agent =>
+      $composableBuilder(column: $table.agent, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<AgentModel?, String> get agentModel => $composableBuilder(
-    column: $table.agentModel,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<AgentModel?, String> get agentModel =>
+      $composableBuilder(
+        column: $table.agentModel,
+        builder: (column) => column,
+      );
 
-  GeneratedColumn<bool> get fastMode => $composableBuilder(column: $table.fastMode, builder: (column) => column);
+  GeneratedColumn<bool> get fastMode =>
+      $composableBuilder(column: $table.fastMode, builder: (column) => column);
 
   $$HarnessAccountsTableTableAnnotationComposer get accountId {
-    final $$HarnessAccountsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.accountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
@@ -20586,18 +21547,21 @@ class $$NewSessionDefaultsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$NewSessionDefaultsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$NewSessionDefaultsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$NewSessionDefaultsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$NewSessionDefaultsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$NewSessionDefaultsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NewSessionDefaultsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> pluginId = const Value.absent(),
@@ -20629,7 +21593,10 @@ class $$NewSessionDefaultsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$NewSessionDefaultsTableTable, NewSessionDefaultsTableData>(table),
+                  e.readTable<
+                    $NewSessionDefaultsTableTable,
+                    NewSessionDefaultsTableData
+                  >(table),
                   $$NewSessionDefaultsTableTableReferences(db, table, e),
                 ),
               )
@@ -20658,8 +21625,13 @@ class $$NewSessionDefaultsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.accountId,
-                        referencedTable: $$NewSessionDefaultsTableTableReferences._accountIdTable(db),
-                        referencedColumn: $$NewSessionDefaultsTableTableReferences._accountIdTable(db).id,
+                        referencedTable:
+                            $$NewSessionDefaultsTableTableReferences
+                                ._accountIdTable(db),
+                        referencedColumn:
+                            $$NewSessionDefaultsTableTableReferences
+                                ._accountIdTable(db)
+                                .id,
                       ) as T;
                     }
 
@@ -20688,18 +21660,21 @@ typedef $$NewSessionDefaultsTableTableProcessedTableManager =
       NewSessionDefaultsTableData,
       PrefetchHooks Function({bool accountId})
     >;
-typedef $$AcceptedPromptsTableTableCreateCompanionBuilder = AcceptedPromptsTableCompanion Function({
-  required String sessionId,
-  required String promptId,
-  required int acceptedAt,
-});
-typedef $$AcceptedPromptsTableTableUpdateCompanionBuilder = AcceptedPromptsTableCompanion Function({
-  Value<String> sessionId,
-  Value<String> promptId,
-  Value<int> acceptedAt,
-});
+typedef $$AcceptedPromptsTableTableCreateCompanionBuilder =
+    AcceptedPromptsTableCompanion Function({
+      required String sessionId,
+      required String promptId,
+      required int acceptedAt,
+    });
+typedef $$AcceptedPromptsTableTableUpdateCompanionBuilder =
+    AcceptedPromptsTableCompanion Function({
+      Value<String> sessionId,
+      Value<String> promptId,
+      Value<int> acceptedAt,
+    });
 
-class $$AcceptedPromptsTableTableFilterComposer extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
+class $$AcceptedPromptsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
   $$AcceptedPromptsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -20723,7 +21698,8 @@ class $$AcceptedPromptsTableTableFilterComposer extends Composer<_$AppDatabase, 
   );
 }
 
-class $$AcceptedPromptsTableTableOrderingComposer extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
+class $$AcceptedPromptsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
   $$AcceptedPromptsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -20747,7 +21723,8 @@ class $$AcceptedPromptsTableTableOrderingComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$AcceptedPromptsTableTableAnnotationComposer extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
+class $$AcceptedPromptsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AcceptedPromptsTableTable> {
   $$AcceptedPromptsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -20755,9 +21732,11 @@ class $$AcceptedPromptsTableTableAnnotationComposer extends Composer<_$AppDataba
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get sessionId => $composableBuilder(column: $table.sessionId, builder: (column) => column);
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
 
-  GeneratedColumn<String> get promptId => $composableBuilder(column: $table.promptId, builder: (column) => column);
+  GeneratedColumn<String> get promptId =>
+      $composableBuilder(column: $table.promptId, builder: (column) => column);
 
   GeneratedColumn<int> get acceptedAt => $composableBuilder(
     column: $table.acceptedAt,
@@ -20778,7 +21757,11 @@ class $$AcceptedPromptsTableTableTableManager
           $$AcceptedPromptsTableTableUpdateCompanionBuilder,
           (
             AcceptedPromptsTableData,
-            BaseReferences<_$AppDatabase, $AcceptedPromptsTableTable, AcceptedPromptsTableData>,
+            BaseReferences<
+              _$AppDatabase,
+              $AcceptedPromptsTableTable,
+              AcceptedPromptsTableData
+            >,
           ),
           AcceptedPromptsTableData,
           PrefetchHooks Function()
@@ -20790,15 +21773,18 @@ class $$AcceptedPromptsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$AcceptedPromptsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$AcceptedPromptsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$AcceptedPromptsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$AcceptedPromptsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AcceptedPromptsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AcceptedPromptsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -20822,8 +21808,15 @@ class $$AcceptedPromptsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$AcceptedPromptsTableTable, AcceptedPromptsTableData>(table),
-                  BaseReferences<_$AppDatabase, $AcceptedPromptsTableTable, AcceptedPromptsTableData>(db, table, e),
+                  e.readTable<
+                    $AcceptedPromptsTableTable,
+                    AcceptedPromptsTableData
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AcceptedPromptsTableTable,
+                    AcceptedPromptsTableData
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -20844,33 +21837,45 @@ typedef $$AcceptedPromptsTableTableProcessedTableManager =
       $$AcceptedPromptsTableTableUpdateCompanionBuilder,
       (
         AcceptedPromptsTableData,
-        BaseReferences<_$AppDatabase, $AcceptedPromptsTableTable, AcceptedPromptsTableData>,
+        BaseReferences<
+          _$AppDatabase,
+          $AcceptedPromptsTableTable,
+          AcceptedPromptsTableData
+        >,
       ),
       AcceptedPromptsTableData,
       PrefetchHooks Function()
     >;
-typedef $$SessionContinuationTableTableCreateCompanionBuilder = SessionContinuationTableCompanion Function({
-  required String sessionId,
-  required bool enabled,
-  required String outcomeJson,
-});
-typedef $$SessionContinuationTableTableUpdateCompanionBuilder = SessionContinuationTableCompanion Function({
-  Value<String> sessionId,
-  Value<bool> enabled,
-  Value<String> outcomeJson,
-});
+typedef $$SessionContinuationTableTableCreateCompanionBuilder =
+    SessionContinuationTableCompanion Function({
+      required String sessionId,
+      required bool enabled,
+      required String outcomeJson,
+    });
+typedef $$SessionContinuationTableTableUpdateCompanionBuilder =
+    SessionContinuationTableCompanion Function({
+      Value<String> sessionId,
+      Value<bool> enabled,
+      Value<String> outcomeJson,
+    });
 
 final class $$SessionContinuationTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SessionContinuationTableTable, SessionContinuationDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionContinuationTableTable,
+          SessionContinuationDto
+        > {
   $$SessionContinuationTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'session_continuations__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'session_continuations__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -20887,7 +21892,8 @@ final class $$SessionContinuationTableTableReferences
   }
 }
 
-class $$SessionContinuationTableTableFilterComposer extends Composer<_$AppDatabase, $SessionContinuationTableTable> {
+class $$SessionContinuationTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionContinuationTableTable> {
   $$SessionContinuationTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -20921,14 +21927,16 @@ class $$SessionContinuationTableTableFilterComposer extends Composer<_$AppDataba
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SessionContinuationTableTableOrderingComposer extends Composer<_$AppDatabase, $SessionContinuationTableTable> {
+class $$SessionContinuationTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionContinuationTableTable> {
   $$SessionContinuationTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -20962,7 +21970,8 @@ class $$SessionContinuationTableTableOrderingComposer extends Composer<_$AppData
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -20978,7 +21987,8 @@ class $$SessionContinuationTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<bool> get enabled => $composableBuilder(column: $table.enabled, builder: (column) => column);
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
 
   GeneratedColumn<String> get outcomeJson => $composableBuilder(
     column: $table.outcomeJson,
@@ -21001,7 +22011,8 @@ class $$SessionContinuationTableTableAnnotationComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -21030,18 +22041,21 @@ class $$SessionContinuationTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionContinuationTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SessionContinuationTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SessionContinuationTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SessionContinuationTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SessionContinuationTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionContinuationTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -21065,7 +22079,10 @@ class $$SessionContinuationTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SessionContinuationTableTable, SessionContinuationDto>(table),
+                  e.readTable<
+                    $SessionContinuationTableTable,
+                    SessionContinuationDto
+                  >(table),
                   $$SessionContinuationTableTableReferences(db, table, e),
                 ),
               )
@@ -21094,8 +22111,13 @@ class $$SessionContinuationTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SessionContinuationTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SessionContinuationTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable:
+                            $$SessionContinuationTableTableReferences
+                                ._sessionIdTable(db),
+                        referencedColumn:
+                            $$SessionContinuationTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -21124,38 +22146,46 @@ typedef $$SessionContinuationTableTableProcessedTableManager =
       SessionContinuationDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$SideChatExchangesTableTableCreateCompanionBuilder = SideChatExchangesTableCompanion Function({
-  required String id,
-  required String sessionId,
-  required String sideChatId,
-  required String question,
-  required String answer,
-  Value<String?> answerNotice,
-  required int askedAt,
-  required int answeredAt,
-});
-typedef $$SideChatExchangesTableTableUpdateCompanionBuilder = SideChatExchangesTableCompanion Function({
-  Value<String> id,
-  Value<String> sessionId,
-  Value<String> sideChatId,
-  Value<String> question,
-  Value<String> answer,
-  Value<String?> answerNotice,
-  Value<int> askedAt,
-  Value<int> answeredAt,
-});
+typedef $$SideChatExchangesTableTableCreateCompanionBuilder =
+    SideChatExchangesTableCompanion Function({
+      required String id,
+      required String sessionId,
+      required String sideChatId,
+      required String question,
+      required String answer,
+      Value<String?> answerNotice,
+      required int askedAt,
+      required int answeredAt,
+    });
+typedef $$SideChatExchangesTableTableUpdateCompanionBuilder =
+    SideChatExchangesTableCompanion Function({
+      Value<String> id,
+      Value<String> sessionId,
+      Value<String> sideChatId,
+      Value<String> question,
+      Value<String> answer,
+      Value<String?> answerNotice,
+      Value<int> askedAt,
+      Value<int> answeredAt,
+    });
 
 final class $$SideChatExchangesTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SideChatExchangesTableTable, SideChatExchangeDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SideChatExchangesTableTable,
+          SideChatExchangeDto
+        > {
   $$SideChatExchangesTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'side_chat_exchanges__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'side_chat_exchanges__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -21172,7 +22202,8 @@ final class $$SideChatExchangesTableTableReferences
   }
 }
 
-class $$SideChatExchangesTableTableFilterComposer extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
+class $$SideChatExchangesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
   $$SideChatExchangesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -21231,14 +22262,16 @@ class $$SideChatExchangesTableTableFilterComposer extends Composer<_$AppDatabase
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SideChatExchangesTableTableOrderingComposer extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
+class $$SideChatExchangesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
   $$SideChatExchangesTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -21297,14 +22330,16 @@ class $$SideChatExchangesTableTableOrderingComposer extends Composer<_$AppDataba
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SideChatExchangesTableTableAnnotationComposer extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
+class $$SideChatExchangesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SideChatExchangesTableTable> {
   $$SideChatExchangesTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -21312,23 +22347,27 @@ class $$SideChatExchangesTableTableAnnotationComposer extends Composer<_$AppData
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get sideChatId => $composableBuilder(
     column: $table.sideChatId,
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get question => $composableBuilder(column: $table.question, builder: (column) => column);
+  GeneratedColumn<String> get question =>
+      $composableBuilder(column: $table.question, builder: (column) => column);
 
-  GeneratedColumn<String> get answer => $composableBuilder(column: $table.answer, builder: (column) => column);
+  GeneratedColumn<String> get answer =>
+      $composableBuilder(column: $table.answer, builder: (column) => column);
 
   GeneratedColumn<String> get answerNotice => $composableBuilder(
     column: $table.answerNotice,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get askedAt => $composableBuilder(column: $table.askedAt, builder: (column) => column);
+  GeneratedColumn<int> get askedAt =>
+      $composableBuilder(column: $table.askedAt, builder: (column) => column);
 
   GeneratedColumn<int> get answeredAt => $composableBuilder(
     column: $table.answeredAt,
@@ -21351,7 +22390,8 @@ class $$SideChatExchangesTableTableAnnotationComposer extends Composer<_$AppData
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -21380,18 +22420,21 @@ class $$SideChatExchangesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SideChatExchangesTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SideChatExchangesTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SideChatExchangesTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SideChatExchangesTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SideChatExchangesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SideChatExchangesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -21435,7 +22478,10 @@ class $$SideChatExchangesTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SideChatExchangesTableTable, SideChatExchangeDto>(table),
+                  e.readTable<
+                    $SideChatExchangesTableTable,
+                    SideChatExchangeDto
+                  >(table),
                   $$SideChatExchangesTableTableReferences(db, table, e),
                 ),
               )
@@ -21464,8 +22510,12 @@ class $$SideChatExchangesTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SideChatExchangesTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SideChatExchangesTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable: $$SideChatExchangesTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn:
+                            $$SideChatExchangesTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -21494,45 +22544,53 @@ typedef $$SideChatExchangesTableTableProcessedTableManager =
       SideChatExchangeDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$ScheduledTaskRunsTableTableCreateCompanionBuilder = ScheduledTaskRunsTableCompanion Function({
-  required String id,
-  required String taskId,
-  Value<String?> sessionId,
-  required int scheduledFor,
-  required int scheduledForOffsetMinutes,
-  required int firedAt,
-  required ScheduledTaskRunOutcomeKind outcome,
-  Value<TaskRunFailureReason?> reason,
-  Value<String?> attemptJson,
-  required bool late,
-  Value<int?> userPromptedAt,
-  Value<int?> compactRequestedAt,
-});
-typedef $$ScheduledTaskRunsTableTableUpdateCompanionBuilder = ScheduledTaskRunsTableCompanion Function({
-  Value<String> id,
-  Value<String> taskId,
-  Value<String?> sessionId,
-  Value<int> scheduledFor,
-  Value<int> scheduledForOffsetMinutes,
-  Value<int> firedAt,
-  Value<ScheduledTaskRunOutcomeKind> outcome,
-  Value<TaskRunFailureReason?> reason,
-  Value<String?> attemptJson,
-  Value<bool> late,
-  Value<int?> userPromptedAt,
-  Value<int?> compactRequestedAt,
-});
+typedef $$ScheduledTaskRunsTableTableCreateCompanionBuilder =
+    ScheduledTaskRunsTableCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> sessionId,
+      required int scheduledFor,
+      required int scheduledForOffsetMinutes,
+      required int firedAt,
+      required ScheduledTaskRunOutcomeKind outcome,
+      Value<TaskRunFailureReason?> reason,
+      Value<String?> attemptJson,
+      required bool late,
+      Value<int?> userPromptedAt,
+      Value<int?> compactRequestedAt,
+    });
+typedef $$ScheduledTaskRunsTableTableUpdateCompanionBuilder =
+    ScheduledTaskRunsTableCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> sessionId,
+      Value<int> scheduledFor,
+      Value<int> scheduledForOffsetMinutes,
+      Value<int> firedAt,
+      Value<ScheduledTaskRunOutcomeKind> outcome,
+      Value<TaskRunFailureReason?> reason,
+      Value<String?> attemptJson,
+      Value<bool> late,
+      Value<int?> userPromptedAt,
+      Value<int?> compactRequestedAt,
+    });
 
 final class $$ScheduledTaskRunsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $ScheduledTaskRunsTableTable, ScheduledTaskRunDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ScheduledTaskRunsTableTable,
+          ScheduledTaskRunDto
+        > {
   $$ScheduledTaskRunsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $ScheduledTasksTableTable _taskIdTable(_$AppDatabase db) =>
-      db.scheduledTasksTable.createAlias('scheduled_task_runs__task_id__scheduled_tasks__id');
+  static $ScheduledTasksTableTable _taskIdTable(_$AppDatabase db) => db
+      .scheduledTasksTable
+      .createAlias('scheduled_task_runs__task_id__scheduled_tasks__id');
 
   $$ScheduledTasksTableTableProcessedTableManager get taskId {
     final $_column = $_itemColumn<String>('task_id')!;
@@ -21548,9 +22606,10 @@ final class $$ScheduledTaskRunsTableTableReferences
     );
   }
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'scheduled_task_runs__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'scheduled_task_runs__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager? get sessionId {
     final $_column = $_itemColumn<String>('session_id');
@@ -21567,7 +22626,8 @@ final class $$ScheduledTaskRunsTableTableReferences
   }
 }
 
-class $$ScheduledTaskRunsTableTableFilterComposer extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
+class $$ScheduledTaskRunsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
   $$ScheduledTaskRunsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -21595,13 +22655,22 @@ class $$ScheduledTaskRunsTableTableFilterComposer extends Composer<_$AppDatabase
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<ScheduledTaskRunOutcomeKind, ScheduledTaskRunOutcomeKind, String> get outcome =>
-      $composableBuilder(
-        column: $table.outcome,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    ScheduledTaskRunOutcomeKind,
+    ScheduledTaskRunOutcomeKind,
+    String
+  >
+  get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
-  ColumnWithTypeConverterFilters<TaskRunFailureReason?, TaskRunFailureReason, String> get reason => $composableBuilder(
+  ColumnWithTypeConverterFilters<
+    TaskRunFailureReason?,
+    TaskRunFailureReason,
+    String
+  >
+  get reason => $composableBuilder(
     column: $table.reason,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -21642,7 +22711,8 @@ class $$ScheduledTaskRunsTableTableFilterComposer extends Composer<_$AppDatabase
             $table: $db.scheduledTasksTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -21664,14 +22734,16 @@ class $$ScheduledTaskRunsTableTableFilterComposer extends Composer<_$AppDatabase
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$ScheduledTaskRunsTableTableOrderingComposer extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
+class $$ScheduledTaskRunsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
   $$ScheduledTaskRunsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -21730,24 +22802,26 @@ class $$ScheduledTaskRunsTableTableOrderingComposer extends Composer<_$AppDataba
   );
 
   $$ScheduledTasksTableTableOrderingComposer get taskId {
-    final $$ScheduledTasksTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.taskId,
-      referencedTable: $db.scheduledTasksTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTasksTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.scheduledTasksTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTasksTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.taskId,
+          referencedTable: $db.scheduledTasksTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTasksTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -21767,14 +22841,16 @@ class $$ScheduledTaskRunsTableTableOrderingComposer extends Composer<_$AppDataba
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
+class $$ScheduledTaskRunsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduledTaskRunsTableTable> {
   $$ScheduledTaskRunsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -21782,7 +22858,8 @@ class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppData
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<int> get scheduledFor => $composableBuilder(
     column: $table.scheduledFor,
@@ -21794,9 +22871,11 @@ class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppData
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get firedAt => $composableBuilder(column: $table.firedAt, builder: (column) => column);
+  GeneratedColumn<int> get firedAt =>
+      $composableBuilder(column: $table.firedAt, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<ScheduledTaskRunOutcomeKind, String> get outcome =>
+  GeneratedColumnWithTypeConverter<ScheduledTaskRunOutcomeKind, String>
+  get outcome =>
       $composableBuilder(column: $table.outcome, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<TaskRunFailureReason?, String> get reason =>
@@ -21807,7 +22886,8 @@ class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppData
     builder: (column) => column,
   );
 
-  GeneratedColumn<bool> get late => $composableBuilder(column: $table.late, builder: (column) => column);
+  GeneratedColumn<bool> get late =>
+      $composableBuilder(column: $table.late, builder: (column) => column);
 
   GeneratedColumn<int> get userPromptedAt => $composableBuilder(
     column: $table.userPromptedAt,
@@ -21820,24 +22900,26 @@ class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppData
   );
 
   $$ScheduledTasksTableTableAnnotationComposer get taskId {
-    final $$ScheduledTasksTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.taskId,
-      referencedTable: $db.scheduledTasksTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ScheduledTasksTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.scheduledTasksTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$ScheduledTasksTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.taskId,
+          referencedTable: $db.scheduledTasksTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTasksTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -21857,7 +22939,8 @@ class $$ScheduledTaskRunsTableTableAnnotationComposer extends Composer<_$AppData
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -21886,18 +22969,21 @@ class $$ScheduledTaskRunsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$ScheduledTaskRunsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$ScheduledTaskRunsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$ScheduledTaskRunsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$ScheduledTaskRunsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ScheduledTaskRunsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ScheduledTaskRunsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -21906,7 +22992,8 @@ class $$ScheduledTaskRunsTableTableTableManager
                 Value<int> scheduledFor = const Value.absent(),
                 Value<int> scheduledForOffsetMinutes = const Value.absent(),
                 Value<int> firedAt = const Value.absent(),
-                Value<ScheduledTaskRunOutcomeKind> outcome = const Value.absent(),
+                Value<ScheduledTaskRunOutcomeKind> outcome =
+                    const Value.absent(),
                 Value<TaskRunFailureReason?> reason = const Value.absent(),
                 Value<String?> attemptJson = const Value.absent(),
                 Value<bool> late = const Value.absent(),
@@ -21957,7 +23044,10 @@ class $$ScheduledTaskRunsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$ScheduledTaskRunsTableTable, ScheduledTaskRunDto>(table),
+                  e.readTable<
+                    $ScheduledTaskRunsTableTable,
+                    ScheduledTaskRunDto
+                  >(table),
                   $$ScheduledTaskRunsTableTableReferences(db, table, e),
                 ),
               )
@@ -21986,16 +23076,24 @@ class $$ScheduledTaskRunsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.taskId,
-                        referencedTable: $$ScheduledTaskRunsTableTableReferences._taskIdTable(db),
-                        referencedColumn: $$ScheduledTaskRunsTableTableReferences._taskIdTable(db).id,
+                        referencedTable: $$ScheduledTaskRunsTableTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn:
+                            $$ScheduledTaskRunsTableTableReferences
+                                ._taskIdTable(db)
+                                .id,
                       ) as T;
                     }
                     if (sessionId) {
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$ScheduledTaskRunsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$ScheduledTaskRunsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable: $$ScheduledTaskRunsTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn:
+                            $$ScheduledTaskRunsTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -22024,26 +23122,34 @@ typedef $$ScheduledTaskRunsTableTableProcessedTableManager =
       ScheduledTaskRunDto,
       PrefetchHooks Function({bool taskId, bool sessionId})
     >;
-typedef $$SessionRunningTurnsTableTableCreateCompanionBuilder = SessionRunningTurnsTableCompanion Function({
-  required String sessionId,
-  required int startedAt,
-});
-typedef $$SessionRunningTurnsTableTableUpdateCompanionBuilder = SessionRunningTurnsTableCompanion Function({
-  Value<String> sessionId,
-  Value<int> startedAt,
-});
+typedef $$SessionRunningTurnsTableTableCreateCompanionBuilder =
+    SessionRunningTurnsTableCompanion Function({
+      required String sessionId,
+      required int startedAt,
+    });
+typedef $$SessionRunningTurnsTableTableUpdateCompanionBuilder =
+    SessionRunningTurnsTableCompanion Function({
+      Value<String> sessionId,
+      Value<int> startedAt,
+    });
 
 final class $$SessionRunningTurnsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SessionRunningTurnsTableTable, SessionRunningTurnDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionRunningTurnsTableTable,
+          SessionRunningTurnDto
+        > {
   $$SessionRunningTurnsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'session_running_turns__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'session_running_turns__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -22060,7 +23166,8 @@ final class $$SessionRunningTurnsTableTableReferences
   }
 }
 
-class $$SessionRunningTurnsTableTableFilterComposer extends Composer<_$AppDatabase, $SessionRunningTurnsTableTable> {
+class $$SessionRunningTurnsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionRunningTurnsTableTable> {
   $$SessionRunningTurnsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -22089,14 +23196,16 @@ class $$SessionRunningTurnsTableTableFilterComposer extends Composer<_$AppDataba
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SessionRunningTurnsTableTableOrderingComposer extends Composer<_$AppDatabase, $SessionRunningTurnsTableTable> {
+class $$SessionRunningTurnsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionRunningTurnsTableTable> {
   $$SessionRunningTurnsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -22125,7 +23234,8 @@ class $$SessionRunningTurnsTableTableOrderingComposer extends Composer<_$AppData
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22141,7 +23251,8 @@ class $$SessionRunningTurnsTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get startedAt => $composableBuilder(column: $table.startedAt, builder: (column) => column);
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
 
   $$SessionTableTableAnnotationComposer get sessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -22159,7 +23270,8 @@ class $$SessionRunningTurnsTableTableAnnotationComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22188,18 +23300,21 @@ class $$SessionRunningTurnsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionRunningTurnsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SessionRunningTurnsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SessionRunningTurnsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SessionRunningTurnsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SessionRunningTurnsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionRunningTurnsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -22208,15 +23323,19 @@ class $$SessionRunningTurnsTableTableTableManager
                 sessionId: sessionId,
                 startedAt: startedAt,
               ),
-          createCompanionCallback: ({required String sessionId, required int startedAt}) =>
-              SessionRunningTurnsTableCompanion.insert(
-                sessionId: sessionId,
-                startedAt: startedAt,
-              ),
+          createCompanionCallback:
+              ({required String sessionId, required int startedAt}) =>
+                  SessionRunningTurnsTableCompanion.insert(
+                    sessionId: sessionId,
+                    startedAt: startedAt,
+                  ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SessionRunningTurnsTableTable, SessionRunningTurnDto>(table),
+                  e.readTable<
+                    $SessionRunningTurnsTableTable,
+                    SessionRunningTurnDto
+                  >(table),
                   $$SessionRunningTurnsTableTableReferences(db, table, e),
                 ),
               )
@@ -22245,8 +23364,13 @@ class $$SessionRunningTurnsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SessionRunningTurnsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SessionRunningTurnsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable:
+                            $$SessionRunningTurnsTableTableReferences
+                                ._sessionIdTable(db),
+                        referencedColumn:
+                            $$SessionRunningTurnsTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -22275,28 +23399,36 @@ typedef $$SessionRunningTurnsTableTableProcessedTableManager =
       SessionRunningTurnDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$SessionInterruptionsTableTableCreateCompanionBuilder = SessionInterruptionsTableCompanion Function({
-  required String sessionId,
-  required String afterMessageId,
-  required bool acknowledged,
-});
-typedef $$SessionInterruptionsTableTableUpdateCompanionBuilder = SessionInterruptionsTableCompanion Function({
-  Value<String> sessionId,
-  Value<String> afterMessageId,
-  Value<bool> acknowledged,
-});
+typedef $$SessionInterruptionsTableTableCreateCompanionBuilder =
+    SessionInterruptionsTableCompanion Function({
+      required String sessionId,
+      required String afterMessageId,
+      required bool acknowledged,
+    });
+typedef $$SessionInterruptionsTableTableUpdateCompanionBuilder =
+    SessionInterruptionsTableCompanion Function({
+      Value<String> sessionId,
+      Value<String> afterMessageId,
+      Value<bool> acknowledged,
+    });
 
 final class $$SessionInterruptionsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SessionInterruptionsTableTable, SessionInterruptionDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionInterruptionsTableTable,
+          SessionInterruptionDto
+        > {
   $$SessionInterruptionsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'session_interruptions__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'session_interruptions__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -22313,7 +23445,8 @@ final class $$SessionInterruptionsTableTableReferences
   }
 }
 
-class $$SessionInterruptionsTableTableFilterComposer extends Composer<_$AppDatabase, $SessionInterruptionsTableTable> {
+class $$SessionInterruptionsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionInterruptionsTableTable> {
   $$SessionInterruptionsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -22347,7 +23480,8 @@ class $$SessionInterruptionsTableTableFilterComposer extends Composer<_$AppDatab
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22389,7 +23523,8 @@ class $$SessionInterruptionsTableTableOrderingComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22431,7 +23566,8 @@ class $$SessionInterruptionsTableTableAnnotationComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22460,18 +23596,21 @@ class $$SessionInterruptionsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionInterruptionsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SessionInterruptionsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SessionInterruptionsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SessionInterruptionsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SessionInterruptionsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionInterruptionsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -22495,7 +23634,10 @@ class $$SessionInterruptionsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SessionInterruptionsTableTable, SessionInterruptionDto>(table),
+                  e.readTable<
+                    $SessionInterruptionsTableTable,
+                    SessionInterruptionDto
+                  >(table),
                   $$SessionInterruptionsTableTableReferences(db, table, e),
                 ),
               )
@@ -22524,8 +23666,13 @@ class $$SessionInterruptionsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SessionInterruptionsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SessionInterruptionsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable:
+                            $$SessionInterruptionsTableTableReferences
+                                ._sessionIdTable(db),
+                        referencedColumn:
+                            $$SessionInterruptionsTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -22554,26 +23701,28 @@ typedef $$SessionInterruptionsTableTableProcessedTableManager =
       SessionInterruptionDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$AgentPagesTableTableCreateCompanionBuilder = AgentPagesTableCompanion Function({
-  required String id,
-  required String sessionId,
-  required String rootSessionId,
-  required PendingPage pageJson,
-  required AgentPageStatus status,
-  Value<String?> outcomeJson,
-  required int createdAt,
-  Value<int?> settledAt,
-});
-typedef $$AgentPagesTableTableUpdateCompanionBuilder = AgentPagesTableCompanion Function({
-  Value<String> id,
-  Value<String> sessionId,
-  Value<String> rootSessionId,
-  Value<PendingPage> pageJson,
-  Value<AgentPageStatus> status,
-  Value<String?> outcomeJson,
-  Value<int> createdAt,
-  Value<int?> settledAt,
-});
+typedef $$AgentPagesTableTableCreateCompanionBuilder =
+    AgentPagesTableCompanion Function({
+      required String id,
+      required String sessionId,
+      required String rootSessionId,
+      required PendingPage pageJson,
+      required AgentPageStatus status,
+      Value<String?> outcomeJson,
+      required int createdAt,
+      Value<int?> settledAt,
+    });
+typedef $$AgentPagesTableTableUpdateCompanionBuilder =
+    AgentPagesTableCompanion Function({
+      Value<String> id,
+      Value<String> sessionId,
+      Value<String> rootSessionId,
+      Value<PendingPage> pageJson,
+      Value<AgentPageStatus> status,
+      Value<String?> outcomeJson,
+      Value<int> createdAt,
+      Value<int?> settledAt,
+    });
 
 final class $$AgentPagesTableTableReferences
     extends BaseReferences<_$AppDatabase, $AgentPagesTableTable, AgentPageDto> {
@@ -22583,8 +23732,8 @@ final class $$AgentPagesTableTableReferences
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
-      db.sessionTable.createAlias('agent_pages__session_id__sessions_table__session_id');
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable
+      .createAlias('agent_pages__session_id__sessions_table__session_id');
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -22601,7 +23750,8 @@ final class $$AgentPagesTableTableReferences
   }
 }
 
-class $$AgentPagesTableTableFilterComposer extends Composer<_$AppDatabase, $AgentPagesTableTable> {
+class $$AgentPagesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentPagesTableTable> {
   $$AgentPagesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -22619,12 +23769,14 @@ class $$AgentPagesTableTableFilterComposer extends Composer<_$AppDatabase, $Agen
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<PendingPage, PendingPage, String> get pageJson => $composableBuilder(
+  ColumnWithTypeConverterFilters<PendingPage, PendingPage, String>
+  get pageJson => $composableBuilder(
     column: $table.pageJson,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<AgentPageStatus, AgentPageStatus, String> get status => $composableBuilder(
+  ColumnWithTypeConverterFilters<AgentPageStatus, AgentPageStatus, String>
+  get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -22660,14 +23812,16 @@ class $$AgentPagesTableTableFilterComposer extends Composer<_$AppDatabase, $Agen
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$AgentPagesTableTableOrderingComposer extends Composer<_$AppDatabase, $AgentPagesTableTable> {
+class $$AgentPagesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentPagesTableTable> {
   $$AgentPagesTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -22726,14 +23880,16 @@ class $$AgentPagesTableTableOrderingComposer extends Composer<_$AppDatabase, $Ag
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$AgentPagesTableTableAnnotationComposer extends Composer<_$AppDatabase, $AgentPagesTableTable> {
+class $$AgentPagesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentPagesTableTable> {
   $$AgentPagesTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -22741,7 +23897,8 @@ class $$AgentPagesTableTableAnnotationComposer extends Composer<_$AppDatabase, $
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get rootSessionId => $composableBuilder(
     column: $table.rootSessionId,
@@ -22759,9 +23916,11 @@ class $$AgentPagesTableTableAnnotationComposer extends Composer<_$AppDatabase, $
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get settledAt => $composableBuilder(column: $table.settledAt, builder: (column) => column);
+  GeneratedColumn<int> get settledAt =>
+      $composableBuilder(column: $table.settledAt, builder: (column) => column);
 
   $$SessionTableTableAnnotationComposer get sessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -22779,7 +23938,8 @@ class $$AgentPagesTableTableAnnotationComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -22808,9 +23968,12 @@ class $$AgentPagesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$AgentPagesTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$AgentPagesTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$AgentPagesTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$AgentPagesTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentPagesTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentPagesTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -22883,8 +24046,11 @@ class $$AgentPagesTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$AgentPagesTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$AgentPagesTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable: $$AgentPagesTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$AgentPagesTableTableReferences
+                            ._sessionIdTable(db)
+                            .sessionId,
                       ) as T;
                     }
 
@@ -22913,39 +24079,46 @@ typedef $$AgentPagesTableTableProcessedTableManager =
       AgentPageDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$SessionWakeUpsTableTableCreateCompanionBuilder = SessionWakeUpsTableCompanion Function({
-  required String id,
-  required String sessionId,
-  required String label,
-  required String prompt,
-  Value<String?> command,
-  Value<SessionWakeUpCommandApproval?> commandApproval,
-  required String scheduleJson,
-  required int nextDueAt,
-  required int createdAt,
-});
-typedef $$SessionWakeUpsTableTableUpdateCompanionBuilder = SessionWakeUpsTableCompanion Function({
-  Value<String> id,
-  Value<String> sessionId,
-  Value<String> label,
-  Value<String> prompt,
-  Value<String?> command,
-  Value<SessionWakeUpCommandApproval?> commandApproval,
-  Value<String> scheduleJson,
-  Value<int> nextDueAt,
-  Value<int> createdAt,
-});
+typedef $$SessionWakeUpsTableTableCreateCompanionBuilder =
+    SessionWakeUpsTableCompanion Function({
+      required String id,
+      required String sessionId,
+      required String label,
+      required String prompt,
+      Value<String?> command,
+      Value<SessionWakeUpCommandApproval?> commandApproval,
+      required String scheduleJson,
+      required int nextDueAt,
+      required int createdAt,
+    });
+typedef $$SessionWakeUpsTableTableUpdateCompanionBuilder =
+    SessionWakeUpsTableCompanion Function({
+      Value<String> id,
+      Value<String> sessionId,
+      Value<String> label,
+      Value<String> prompt,
+      Value<String?> command,
+      Value<SessionWakeUpCommandApproval?> commandApproval,
+      Value<String> scheduleJson,
+      Value<int> nextDueAt,
+      Value<int> createdAt,
+    });
 
 final class $$SessionWakeUpsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SessionWakeUpsTableTable, SessionWakeUpDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionWakeUpsTableTable,
+          SessionWakeUpDto
+        > {
   $$SessionWakeUpsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
-      db.sessionTable.createAlias('session_wake_ups__session_id__sessions_table__session_id');
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable
+      .createAlias('session_wake_ups__session_id__sessions_table__session_id');
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -22962,7 +24135,8 @@ final class $$SessionWakeUpsTableTableReferences
   }
 }
 
-class $$SessionWakeUpsTableTableFilterComposer extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
+class $$SessionWakeUpsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
   $$SessionWakeUpsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -22990,7 +24164,11 @@ class $$SessionWakeUpsTableTableFilterComposer extends Composer<_$AppDatabase, $
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SessionWakeUpCommandApproval?, SessionWakeUpCommandApproval, String>
+  ColumnWithTypeConverterFilters<
+    SessionWakeUpCommandApproval?,
+    SessionWakeUpCommandApproval,
+    String
+  >
   get commandApproval => $composableBuilder(
     column: $table.commandApproval,
     builder: (column) => ColumnWithTypeConverterFilters(column),
@@ -23027,14 +24205,16 @@ class $$SessionWakeUpsTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SessionWakeUpsTableTableOrderingComposer extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
+class $$SessionWakeUpsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
   $$SessionWakeUpsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -23098,14 +24278,16 @@ class $$SessionWakeUpsTableTableOrderingComposer extends Composer<_$AppDatabase,
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SessionWakeUpsTableTableAnnotationComposer extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
+class $$SessionWakeUpsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionWakeUpsTableTable> {
   $$SessionWakeUpsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -23113,15 +24295,20 @@ class $$SessionWakeUpsTableTableAnnotationComposer extends Composer<_$AppDatabas
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get label => $composableBuilder(column: $table.label, builder: (column) => column);
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
 
-  GeneratedColumn<String> get prompt => $composableBuilder(column: $table.prompt, builder: (column) => column);
+  GeneratedColumn<String> get prompt =>
+      $composableBuilder(column: $table.prompt, builder: (column) => column);
 
-  GeneratedColumn<String> get command => $composableBuilder(column: $table.command, builder: (column) => column);
+  GeneratedColumn<String> get command =>
+      $composableBuilder(column: $table.command, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<SessionWakeUpCommandApproval?, String> get commandApproval => $composableBuilder(
+  GeneratedColumnWithTypeConverter<SessionWakeUpCommandApproval?, String>
+  get commandApproval => $composableBuilder(
     column: $table.commandApproval,
     builder: (column) => column,
   );
@@ -23131,9 +24318,11 @@ class $$SessionWakeUpsTableTableAnnotationComposer extends Composer<_$AppDatabas
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get nextDueAt => $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
+  GeneratedColumn<int> get nextDueAt =>
+      $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   $$SessionTableTableAnnotationComposer get sessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -23151,7 +24340,8 @@ class $$SessionWakeUpsTableTableAnnotationComposer extends Composer<_$AppDatabas
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -23180,15 +24370,18 @@ class $$SessionWakeUpsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SessionWakeUpsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SessionWakeUpsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SessionWakeUpsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SessionWakeUpsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionWakeUpsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SessionWakeUpsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -23196,7 +24389,8 @@ class $$SessionWakeUpsTableTableTableManager
                 Value<String> label = const Value.absent(),
                 Value<String> prompt = const Value.absent(),
                 Value<String?> command = const Value.absent(),
-                Value<SessionWakeUpCommandApproval?> commandApproval = const Value.absent(),
+                Value<SessionWakeUpCommandApproval?> commandApproval =
+                    const Value.absent(),
                 Value<String> scheduleJson = const Value.absent(),
                 Value<int> nextDueAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -23218,7 +24412,8 @@ class $$SessionWakeUpsTableTableTableManager
                 required String label,
                 required String prompt,
                 Value<String?> command = const Value.absent(),
-                Value<SessionWakeUpCommandApproval?> commandApproval = const Value.absent(),
+                Value<SessionWakeUpCommandApproval?> commandApproval =
+                    const Value.absent(),
                 required String scheduleJson,
                 required int nextDueAt,
                 required int createdAt,
@@ -23267,8 +24462,11 @@ class $$SessionWakeUpsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SessionWakeUpsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SessionWakeUpsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable: $$SessionWakeUpsTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$SessionWakeUpsTableTableReferences
+                            ._sessionIdTable(db)
+                            .sessionId,
                       ) as T;
                     }
 
@@ -23297,32 +24495,40 @@ typedef $$SessionWakeUpsTableTableProcessedTableManager =
       SessionWakeUpDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$SesoriToolSessionRecordsTableTableCreateCompanionBuilder = SesoriToolSessionRecordsTableCompanion Function({
-  required String groupId,
-  required String sessionId,
-  required String recordKey,
-  required String valueJson,
-  required int updatedAt,
-});
-typedef $$SesoriToolSessionRecordsTableTableUpdateCompanionBuilder = SesoriToolSessionRecordsTableCompanion Function({
-  Value<String> groupId,
-  Value<String> sessionId,
-  Value<String> recordKey,
-  Value<String> valueJson,
-  Value<int> updatedAt,
-});
+typedef $$SesoriToolSessionRecordsTableTableCreateCompanionBuilder =
+    SesoriToolSessionRecordsTableCompanion Function({
+      required String groupId,
+      required String sessionId,
+      required String recordKey,
+      required String valueJson,
+      required int updatedAt,
+    });
+typedef $$SesoriToolSessionRecordsTableTableUpdateCompanionBuilder =
+    SesoriToolSessionRecordsTableCompanion Function({
+      Value<String> groupId,
+      Value<String> sessionId,
+      Value<String> recordKey,
+      Value<String> valueJson,
+      Value<int> updatedAt,
+    });
 
 final class $$SesoriToolSessionRecordsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriToolSessionRecordsTableTable, SesoriToolSessionRecordDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriToolSessionRecordsTableTable,
+          SesoriToolSessionRecordDto
+        > {
   $$SesoriToolSessionRecordsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
-    'sesori_tool_session_records__session_id__sessions_table__session_id',
-  );
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias(
+        'sesori_tool_session_records__session_id__sessions_table__session_id',
+      );
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -23384,7 +24590,8 @@ class $$SesoriToolSessionRecordsTableTableFilterComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -23436,7 +24643,8 @@ class $$SesoriToolSessionRecordsTableTableOrderingComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -23452,13 +24660,17 @@ class $$SesoriToolSessionRecordsTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get groupId => $composableBuilder(column: $table.groupId, builder: (column) => column);
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
 
-  GeneratedColumn<String> get recordKey => $composableBuilder(column: $table.recordKey, builder: (column) => column);
+  GeneratedColumn<String> get recordKey =>
+      $composableBuilder(column: $table.recordKey, builder: (column) => column);
 
-  GeneratedColumn<String> get valueJson => $composableBuilder(column: $table.valueJson, builder: (column) => column);
+  GeneratedColumn<String> get valueJson =>
+      $composableBuilder(column: $table.valueJson, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$SessionTableTableAnnotationComposer get sessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -23476,7 +24688,8 @@ class $$SesoriToolSessionRecordsTableTableAnnotationComposer
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -23508,18 +24721,21 @@ class $$SesoriToolSessionRecordsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriToolSessionRecordsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SesoriToolSessionRecordsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SesoriToolSessionRecordsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriToolSessionRecordsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SesoriToolSessionRecordsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriToolSessionRecordsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> groupId = const Value.absent(),
@@ -23551,7 +24767,10 @@ class $$SesoriToolSessionRecordsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SesoriToolSessionRecordsTableTable, SesoriToolSessionRecordDto>(table),
+                  e.readTable<
+                    $SesoriToolSessionRecordsTableTable,
+                    SesoriToolSessionRecordDto
+                  >(table),
                   $$SesoriToolSessionRecordsTableTableReferences(db, table, e),
                 ),
               )
@@ -23580,8 +24799,13 @@ class $$SesoriToolSessionRecordsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$SesoriToolSessionRecordsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$SesoriToolSessionRecordsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable:
+                            $$SesoriToolSessionRecordsTableTableReferences
+                                ._sessionIdTable(db),
+                        referencedColumn:
+                            $$SesoriToolSessionRecordsTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                       ) as T;
                     }
 
@@ -23613,20 +24837,23 @@ typedef $$SesoriToolSessionRecordsTableTableProcessedTableManager =
       SesoriToolSessionRecordDto,
       PrefetchHooks Function({bool sessionId})
     >;
-typedef $$SesoriToolRecordsTableTableCreateCompanionBuilder = SesoriToolRecordsTableCompanion Function({
-  required String groupId,
-  required String recordKey,
-  required String valueJson,
-  required int updatedAt,
-});
-typedef $$SesoriToolRecordsTableTableUpdateCompanionBuilder = SesoriToolRecordsTableCompanion Function({
-  Value<String> groupId,
-  Value<String> recordKey,
-  Value<String> valueJson,
-  Value<int> updatedAt,
-});
+typedef $$SesoriToolRecordsTableTableCreateCompanionBuilder =
+    SesoriToolRecordsTableCompanion Function({
+      required String groupId,
+      required String recordKey,
+      required String valueJson,
+      required int updatedAt,
+    });
+typedef $$SesoriToolRecordsTableTableUpdateCompanionBuilder =
+    SesoriToolRecordsTableCompanion Function({
+      Value<String> groupId,
+      Value<String> recordKey,
+      Value<String> valueJson,
+      Value<int> updatedAt,
+    });
 
-class $$SesoriToolRecordsTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
+class $$SesoriToolRecordsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
   $$SesoriToolRecordsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -23655,7 +24882,8 @@ class $$SesoriToolRecordsTableTableFilterComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$SesoriToolRecordsTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
+class $$SesoriToolRecordsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
   $$SesoriToolRecordsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -23684,7 +24912,8 @@ class $$SesoriToolRecordsTableTableOrderingComposer extends Composer<_$AppDataba
   );
 }
 
-class $$SesoriToolRecordsTableTableAnnotationComposer extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
+class $$SesoriToolRecordsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriToolRecordsTableTable> {
   $$SesoriToolRecordsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -23692,13 +24921,17 @@ class $$SesoriToolRecordsTableTableAnnotationComposer extends Composer<_$AppData
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get groupId => $composableBuilder(column: $table.groupId, builder: (column) => column);
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
 
-  GeneratedColumn<String> get recordKey => $composableBuilder(column: $table.recordKey, builder: (column) => column);
+  GeneratedColumn<String> get recordKey =>
+      $composableBuilder(column: $table.recordKey, builder: (column) => column);
 
-  GeneratedColumn<String> get valueJson => $composableBuilder(column: $table.valueJson, builder: (column) => column);
+  GeneratedColumn<String> get valueJson =>
+      $composableBuilder(column: $table.valueJson, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
 class $$SesoriToolRecordsTableTableTableManager
@@ -23714,7 +24947,11 @@ class $$SesoriToolRecordsTableTableTableManager
           $$SesoriToolRecordsTableTableUpdateCompanionBuilder,
           (
             SesoriToolRecordDto,
-            BaseReferences<_$AppDatabase, $SesoriToolRecordsTableTable, SesoriToolRecordDto>,
+            BaseReferences<
+              _$AppDatabase,
+              $SesoriToolRecordsTableTable,
+              SesoriToolRecordDto
+            >,
           ),
           SesoriToolRecordDto,
           PrefetchHooks Function()
@@ -23726,18 +24963,21 @@ class $$SesoriToolRecordsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriToolRecordsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SesoriToolRecordsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SesoriToolRecordsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriToolRecordsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SesoriToolRecordsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriToolRecordsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> groupId = const Value.absent(),
@@ -23765,8 +25005,15 @@ class $$SesoriToolRecordsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SesoriToolRecordsTableTable, SesoriToolRecordDto>(table),
-                  BaseReferences<_$AppDatabase, $SesoriToolRecordsTableTable, SesoriToolRecordDto>(db, table, e),
+                  e.readTable<
+                    $SesoriToolRecordsTableTable,
+                    SesoriToolRecordDto
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SesoriToolRecordsTableTable,
+                    SesoriToolRecordDto
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -23787,30 +25034,41 @@ typedef $$SesoriToolRecordsTableTableProcessedTableManager =
       $$SesoriToolRecordsTableTableUpdateCompanionBuilder,
       (
         SesoriToolRecordDto,
-        BaseReferences<_$AppDatabase, $SesoriToolRecordsTableTable, SesoriToolRecordDto>,
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriToolRecordsTableTable,
+          SesoriToolRecordDto
+        >,
       ),
       SesoriToolRecordDto,
       PrefetchHooks Function()
     >;
-typedef $$SesoriProfilesTableTableCreateCompanionBuilder = SesoriProfilesTableCompanion Function({
-  required String id,
-  required String name,
-  required String orchestratorPluginId,
-  Value<String?> orchestratorAccountId,
-  required int createdAt,
-  Value<int?> archivedAt,
-});
-typedef $$SesoriProfilesTableTableUpdateCompanionBuilder = SesoriProfilesTableCompanion Function({
-  Value<String> id,
-  Value<String> name,
-  Value<String> orchestratorPluginId,
-  Value<String?> orchestratorAccountId,
-  Value<int> createdAt,
-  Value<int?> archivedAt,
-});
+typedef $$SesoriProfilesTableTableCreateCompanionBuilder =
+    SesoriProfilesTableCompanion Function({
+      required String id,
+      required String name,
+      required String orchestratorPluginId,
+      Value<String?> orchestratorAccountId,
+      required int createdAt,
+      Value<int?> archivedAt,
+    });
+typedef $$SesoriProfilesTableTableUpdateCompanionBuilder =
+    SesoriProfilesTableCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> orchestratorPluginId,
+      Value<String?> orchestratorAccountId,
+      Value<int> createdAt,
+      Value<int?> archivedAt,
+    });
 
 final class $$SesoriProfilesTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriProfilesTableTable, SesoriProfileDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriProfilesTableTable,
+          SesoriProfileDto
+        > {
   $$SesoriProfilesTableTableReferences(
     super.$_db,
     super.$_table,
@@ -23839,12 +25097,12 @@ final class $$SesoriProfilesTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>> _sesoriAgentsTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sesoriAgentsTable,
-    aliasName: 'sesori_profiles__id__sesori_agents__profile_id',
-  );
+  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>>
+  _sesoriAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentsTable,
+        aliasName: 'sesori_profiles__id__sesori_agents__profile_id',
+      );
 
   $$SesoriAgentsTableTableProcessedTableManager get sesoriAgentsTableRefs {
     final manager = $$SesoriAgentsTableTableTableManager(
@@ -23860,13 +25118,18 @@ final class $$SesoriProfilesTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriQuestionPagesTableTable, List<SesoriQuestionPageDto>>
-  _sesoriQuestionPagesTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sesoriQuestionPagesTable,
-    aliasName: 'sesori_profiles__id__sesori_question_pages__profile_id',
-  );
+  static MultiTypedResultKey<
+    $SesoriQuestionPagesTableTable,
+    List<SesoriQuestionPageDto>
+  >
+  _sesoriQuestionPagesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriQuestionPagesTable,
+        aliasName: 'sesori_profiles__id__sesori_question_pages__profile_id',
+      );
 
-  $$SesoriQuestionPagesTableTableProcessedTableManager get sesoriQuestionPagesTableRefs {
+  $$SesoriQuestionPagesTableTableProcessedTableManager
+  get sesoriQuestionPagesTableRefs {
     final manager = $$SesoriQuestionPagesTableTableTableManager(
       $_db,
       $_db.sesoriQuestionPagesTable,
@@ -23880,9 +25143,8 @@ final class $$SesoriProfilesTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriTodosTableTable, List<SesoriTodoDto>> _sesoriTodosTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
+  static MultiTypedResultKey<$SesoriTodosTableTable, List<SesoriTodoDto>>
+  _sesoriTodosTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.sesoriTodosTable,
     aliasName: 'sesori_profiles__id__sesori_todos__profile_id',
   );
@@ -23901,12 +25163,12 @@ final class $$SesoriProfilesTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriDutiesTableTable, List<SesoriDutyDto>> _sesoriDutiesTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sesoriDutiesTable,
-    aliasName: 'sesori_profiles__id__sesori_duties__profile_id',
-  );
+  static MultiTypedResultKey<$SesoriDutiesTableTable, List<SesoriDutyDto>>
+  _sesoriDutiesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriDutiesTable,
+        aliasName: 'sesori_profiles__id__sesori_duties__profile_id',
+      );
 
   $$SesoriDutiesTableTableProcessedTableManager get sesoriDutiesTableRefs {
     final manager = $$SesoriDutiesTableTableTableManager(
@@ -23923,7 +25185,8 @@ final class $$SesoriProfilesTableTableReferences
   }
 }
 
-class $$SesoriProfilesTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+class $$SesoriProfilesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
   $$SesoriProfilesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -23972,7 +25235,8 @@ class $$SesoriProfilesTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.harnessAccountsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -23996,33 +25260,37 @@ class $$SesoriProfilesTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 
   Expression<bool> sesoriQuestionPagesTableRefs(
-    Expression<bool> Function($$SesoriQuestionPagesTableTableFilterComposer f) f,
+    Expression<bool> Function($$SesoriQuestionPagesTableTableFilterComposer f)
+    f,
   ) {
-    final $$SesoriQuestionPagesTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriQuestionPagesTable,
-      getReferencedColumn: (t) => t.profileId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriQuestionPagesTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sesoriQuestionPagesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriQuestionPagesTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriQuestionPagesTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriQuestionPagesTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sesoriQuestionPagesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -24044,7 +25312,8 @@ class $$SesoriProfilesTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sesoriTodosTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -24068,14 +25337,16 @@ class $$SesoriProfilesTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sesoriDutiesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 }
 
-class $$SesoriProfilesTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+class $$SesoriProfilesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
   $$SesoriProfilesTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -24109,29 +25380,32 @@ class $$SesoriProfilesTableTableOrderingComposer extends Composer<_$AppDatabase,
   );
 
   $$HarnessAccountsTableTableOrderingComposer get orchestratorAccountId {
-    final $$HarnessAccountsTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.orchestratorAccountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.orchestratorAccountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
 
-class $$SesoriProfilesTableTableAnnotationComposer extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+class $$SesoriProfilesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
   $$SesoriProfilesTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -24139,16 +25413,19 @@ class $$SesoriProfilesTableTableAnnotationComposer extends Composer<_$AppDatabas
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
   GeneratedColumn<String> get orchestratorPluginId => $composableBuilder(
     column: $table.orchestratorPluginId,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   GeneratedColumn<int> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
@@ -24156,72 +25433,79 @@ class $$SesoriProfilesTableTableAnnotationComposer extends Composer<_$AppDatabas
   );
 
   $$HarnessAccountsTableTableAnnotationComposer get orchestratorAccountId {
-    final $$HarnessAccountsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.orchestratorAccountId,
-      referencedTable: $db.harnessAccountsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$HarnessAccountsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.harnessAccountsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.orchestratorAccountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   Expression<T> sesoriAgentsTableRefs<T extends Object>(
     Expression<T> Function($$SesoriAgentsTableTableAnnotationComposer a) f,
   ) {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.profileId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sesoriQuestionPagesTableRefs<T extends Object>(
-    Expression<T> Function($$SesoriQuestionPagesTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SesoriQuestionPagesTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SesoriQuestionPagesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriQuestionPagesTable,
-      getReferencedColumn: (t) => t.profileId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriQuestionPagesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriQuestionPagesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriQuestionPagesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriQuestionPagesTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriQuestionPagesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriQuestionPagesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -24243,7 +25527,8 @@ class $$SesoriProfilesTableTableAnnotationComposer extends Composer<_$AppDatabas
             $table: $db.sesoriTodosTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -24252,24 +25537,26 @@ class $$SesoriProfilesTableTableAnnotationComposer extends Composer<_$AppDatabas
   Expression<T> sesoriDutiesTableRefs<T extends Object>(
     Expression<T> Function($$SesoriDutiesTableTableAnnotationComposer a) f,
   ) {
-    final $$SesoriDutiesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriDutiesTable,
-      getReferencedColumn: (t) => t.profileId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriDutiesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriDutiesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriDutiesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriDutiesTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriDutiesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriDutiesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -24302,15 +25589,18 @@ class $$SesoriProfilesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriProfilesTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SesoriProfilesTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriProfilesTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriProfilesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriProfilesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -24365,7 +25655,8 @@ class $$SesoriProfilesTableTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
-                    if (sesoriQuestionPagesTableRefs) db.sesoriQuestionPagesTable,
+                    if (sesoriQuestionPagesTableRefs)
+                      db.sesoriQuestionPagesTable,
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
                   ],
@@ -24389,8 +25680,13 @@ class $$SesoriProfilesTableTableTableManager
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.orchestratorAccountId,
-                            referencedTable: $$SesoriProfilesTableTableReferences._orchestratorAccountIdTable(db),
-                            referencedColumn: $$SesoriProfilesTableTableReferences._orchestratorAccountIdTable(db).id,
+                            referencedTable:
+                                $$SesoriProfilesTableTableReferences
+                                    ._orchestratorAccountIdTable(db),
+                            referencedColumn:
+                                $$SesoriProfilesTableTableReferences
+                                    ._orchestratorAccountIdTable(db)
+                                    .id,
                           ) as T;
                         }
 
@@ -24406,12 +25702,14 @@ class $$SesoriProfilesTableTableTableManager
                           $SesoriAgentsTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriProfilesTableTableReferences._sesoriAgentsTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriProfilesTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriAgentsTableRefs,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._sesoriAgentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriAgentsTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'profile_id',
                           typedResults: items,
@@ -24424,12 +25722,14 @@ class $$SesoriProfilesTableTableTableManager
                           $SesoriQuestionPagesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriProfilesTableTableReferences._sesoriQuestionPagesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriProfilesTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriQuestionPagesTableRefs,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._sesoriQuestionPagesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriQuestionPagesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'profile_id',
                           typedResults: items,
@@ -24442,12 +25742,14 @@ class $$SesoriProfilesTableTableTableManager
                           $SesoriTodosTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriProfilesTableTableReferences._sesoriTodosTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriProfilesTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriTodosTableRefs,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._sesoriTodosTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriTodosTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'profile_id',
                           typedResults: items,
@@ -24460,12 +25762,14 @@ class $$SesoriProfilesTableTableTableManager
                           $SesoriDutiesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriProfilesTableTableReferences._sesoriDutiesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriProfilesTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriDutiesTableRefs,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._sesoriDutiesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriDutiesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'profile_id',
                           typedResults: items,
@@ -24498,51 +25802,55 @@ typedef $$SesoriProfilesTableTableProcessedTableManager =
         bool sesoriDutiesTableRefs,
       })
     >;
-typedef $$SesoriAgentsTableTableCreateCompanionBuilder = SesoriAgentsTableCompanion Function({
-  required String id,
-  required String profileId,
-  required SesoriAgentKind kind,
-  required String name,
-  Value<String?> label,
-  required String sessionId,
-  required String pluginId,
-  Value<int> sessionNumber,
-  Value<int?> pausedAt,
-  Value<String?> pauseReason,
-  Value<SesoriAgentPauserKind?> pausedBy,
-  required int createdAt,
-  Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
-  Value<int?> unreachableToldAt,
-  Value<int?> retiredAt,
-});
-typedef $$SesoriAgentsTableTableUpdateCompanionBuilder = SesoriAgentsTableCompanion Function({
-  Value<String> id,
-  Value<String> profileId,
-  Value<SesoriAgentKind> kind,
-  Value<String> name,
-  Value<String?> label,
-  Value<String> sessionId,
-  Value<String> pluginId,
-  Value<int> sessionNumber,
-  Value<int?> pausedAt,
-  Value<String?> pauseReason,
-  Value<SesoriAgentPauserKind?> pausedBy,
-  Value<int> createdAt,
-  Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
-  Value<int?> unreachableToldAt,
-  Value<int?> retiredAt,
-});
+typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
+    SesoriAgentsTableCompanion Function({
+      required String id,
+      required String profileId,
+      required SesoriAgentKind kind,
+      required String name,
+      Value<String?> label,
+      required String sessionId,
+      required String pluginId,
+      Value<int> sessionNumber,
+      Value<int?> pausedAt,
+      Value<String?> pauseReason,
+      Value<SesoriAgentPauserKind?> pausedBy,
+      required int createdAt,
+      Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
+      Value<int?> unreachableToldAt,
+      Value<int?> retiredAt,
+    });
+typedef $$SesoriAgentsTableTableUpdateCompanionBuilder =
+    SesoriAgentsTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<SesoriAgentKind> kind,
+      Value<String> name,
+      Value<String?> label,
+      Value<String> sessionId,
+      Value<String> pluginId,
+      Value<int> sessionNumber,
+      Value<int?> pausedAt,
+      Value<String?> pauseReason,
+      Value<SesoriAgentPauserKind?> pausedBy,
+      Value<int> createdAt,
+      Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
+      Value<int?> unreachableToldAt,
+      Value<int?> retiredAt,
+    });
 
 final class $$SesoriAgentsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriAgentsTableTable, SesoriAgentDto> {
+    extends
+        BaseReferences<_$AppDatabase, $SesoriAgentsTableTable, SesoriAgentDto> {
   $$SesoriAgentsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) =>
-      db.sesoriProfilesTable.createAlias('sesori_agents__profile_id__sesori_profiles__id');
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('sesori_agents__profile_id__sesori_profiles__id');
 
   $$SesoriProfilesTableTableProcessedTableManager get profileId {
     final $_column = $_itemColumn<String>('profile_id')!;
@@ -24558,8 +25866,8 @@ final class $$SesoriAgentsTableTableReferences
     );
   }
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
-      db.sessionTable.createAlias('sesori_agents__session_id__sessions_table__session_id');
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable
+      .createAlias('sesori_agents__session_id__sessions_table__session_id');
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -24575,13 +25883,18 @@ final class $$SesoriAgentsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriQuestionPagesTableTable, List<SesoriQuestionPageDto>>
-  _sesoriQuestionPagesTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sesoriQuestionPagesTable,
-    aliasName: 'sesori_agents__id__sesori_question_pages__for_agent_id',
-  );
+  static MultiTypedResultKey<
+    $SesoriQuestionPagesTableTable,
+    List<SesoriQuestionPageDto>
+  >
+  _sesoriQuestionPagesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriQuestionPagesTable,
+        aliasName: 'sesori_agents__id__sesori_question_pages__for_agent_id',
+      );
 
-  $$SesoriQuestionPagesTableTableProcessedTableManager get sesoriQuestionPagesTableRefs {
+  $$SesoriQuestionPagesTableTableProcessedTableManager
+  get sesoriQuestionPagesTableRefs {
     final manager = $$SesoriQuestionPagesTableTableTableManager(
       $_db,
       $_db.sesoriQuestionPagesTable,
@@ -24595,9 +25908,8 @@ final class $$SesoriAgentsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriTodosTableTable, List<SesoriTodoDto>> _sesoriTodosTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
+  static MultiTypedResultKey<$SesoriTodosTableTable, List<SesoriTodoDto>>
+  _sesoriTodosTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.sesoriTodosTable,
     aliasName: 'sesori_agents__id__sesori_todos__for_agent_id',
   );
@@ -24616,12 +25928,12 @@ final class $$SesoriAgentsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriDutiesTableTable, List<SesoriDutyDto>> _sesoriDutiesTableRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.sesoriDutiesTable,
-    aliasName: 'sesori_agents__id__sesori_duties__owner_agent_id',
-  );
+  static MultiTypedResultKey<$SesoriDutiesTableTable, List<SesoriDutyDto>>
+  _sesoriDutiesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriDutiesTable,
+        aliasName: 'sesori_agents__id__sesori_duties__owner_agent_id',
+      );
 
   $$SesoriDutiesTableTableProcessedTableManager get sesoriDutiesTableRefs {
     final manager = $$SesoriDutiesTableTableTableManager(
@@ -24637,13 +25949,18 @@ final class $$SesoriAgentsTableTableReferences
     );
   }
 
-  static MultiTypedResultKey<$SesoriAgentWorktreesTableTable, List<SesoriAgentWorktreeDto>>
-  _sesoriAgentWorktreesTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.sesoriAgentWorktreesTable,
-    aliasName: 'sesori_agents__id__sesori_agent_worktrees__agent_id',
-  );
+  static MultiTypedResultKey<
+    $SesoriAgentWorktreesTableTable,
+    List<SesoriAgentWorktreeDto>
+  >
+  _sesoriAgentWorktreesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentWorktreesTable,
+        aliasName: 'sesori_agents__id__sesori_agent_worktrees__agent_id',
+      );
 
-  $$SesoriAgentWorktreesTableTableProcessedTableManager get sesoriAgentWorktreesTableRefs {
+  $$SesoriAgentWorktreesTableTableProcessedTableManager
+  get sesoriAgentWorktreesTableRefs {
     final manager = $$SesoriAgentWorktreesTableTableTableManager(
       $_db,
       $_db.sesoriAgentWorktreesTable,
@@ -24658,7 +25975,8 @@ final class $$SesoriAgentsTableTableReferences
   }
 }
 
-class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+class $$SesoriAgentsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
   $$SesoriAgentsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -24671,7 +25989,8 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriAgentKind, SesoriAgentKind, String> get kind => $composableBuilder(
+  ColumnWithTypeConverterFilters<SesoriAgentKind, SesoriAgentKind, String>
+  get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -24706,22 +26025,30 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriAgentPauserKind?, SesoriAgentPauserKind, String> get pausedBy =>
-      $composableBuilder(
-        column: $table.pausedBy,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SesoriAgentPauserKind?,
+    SesoriAgentPauserKind,
+    String
+  >
+  get pausedBy => $composableBuilder(
+    column: $table.pausedBy,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriOpeningNoticeKind?, SesoriOpeningNoticeKind, String> get pendingOpeningNotice =>
-      $composableBuilder(
-        column: $table.pendingOpeningNotice,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SesoriOpeningNoticeKind?,
+    SesoriOpeningNoticeKind,
+    String
+  >
+  get pendingOpeningNotice => $composableBuilder(
+    column: $table.pendingOpeningNotice,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<int> get unreachableToldAt => $composableBuilder(
     column: $table.unreachableToldAt,
@@ -24749,7 +26076,8 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sesoriProfilesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -24771,33 +26099,37 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 
   Expression<bool> sesoriQuestionPagesTableRefs(
-    Expression<bool> Function($$SesoriQuestionPagesTableTableFilterComposer f) f,
+    Expression<bool> Function($$SesoriQuestionPagesTableTableFilterComposer f)
+    f,
   ) {
-    final $$SesoriQuestionPagesTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriQuestionPagesTable,
-      getReferencedColumn: (t) => t.forAgentId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriQuestionPagesTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sesoriQuestionPagesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriQuestionPagesTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriQuestionPagesTable,
+          getReferencedColumn: (t) => t.forAgentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriQuestionPagesTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sesoriQuestionPagesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -24819,7 +26151,8 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sesoriTodosTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -24843,38 +26176,43 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sesoriDutiesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
   }
 
   Expression<bool> sesoriAgentWorktreesTableRefs(
-    Expression<bool> Function($$SesoriAgentWorktreesTableTableFilterComposer f) f,
+    Expression<bool> Function($$SesoriAgentWorktreesTableTableFilterComposer f)
+    f,
   ) {
-    final $$SesoriAgentWorktreesTableTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriAgentWorktreesTable,
-      getReferencedColumn: (t) => t.agentId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentWorktreesTableTableFilterComposer(
-            $db: $db,
-            $table: $db.sesoriAgentWorktreesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentWorktreesTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentWorktreesTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentWorktreesTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sesoriAgentWorktreesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
 
-class $$SesoriAgentsTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+class $$SesoriAgentsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
   $$SesoriAgentsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -24948,24 +26286,26 @@ class $$SesoriAgentsTableTableOrderingComposer extends Composer<_$AppDatabase, $
   );
 
   $$SesoriProfilesTableTableOrderingComposer get profileId {
-    final $$SesoriProfilesTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -24985,14 +26325,16 @@ class $$SesoriAgentsTableTableOrderingComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+class $$SesoriAgentsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
   $$SesoriAgentsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -25000,35 +26342,43 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<SesoriAgentKind, String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
 
-  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get label => $composableBuilder(column: $table.label, builder: (column) => column);
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
 
-  GeneratedColumn<String> get pluginId => $composableBuilder(column: $table.pluginId, builder: (column) => column);
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
 
   GeneratedColumn<int> get sessionNumber => $composableBuilder(
     column: $table.sessionNumber,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get pausedAt => $composableBuilder(column: $table.pausedAt, builder: (column) => column);
+  GeneratedColumn<int> get pausedAt =>
+      $composableBuilder(column: $table.pausedAt, builder: (column) => column);
 
   GeneratedColumn<String> get pauseReason => $composableBuilder(
     column: $table.pauseReason,
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String> get pausedBy =>
+  GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String>
+  get pausedBy =>
       $composableBuilder(column: $table.pausedBy, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<SesoriOpeningNoticeKind?, String> get pendingOpeningNotice => $composableBuilder(
+  GeneratedColumnWithTypeConverter<SesoriOpeningNoticeKind?, String>
+  get pendingOpeningNotice => $composableBuilder(
     column: $table.pendingOpeningNotice,
     builder: (column) => column,
   );
@@ -25038,27 +26388,30 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get retiredAt => $composableBuilder(column: $table.retiredAt, builder: (column) => column);
+  GeneratedColumn<int> get retiredAt =>
+      $composableBuilder(column: $table.retiredAt, builder: (column) => column);
 
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
-    final $$SesoriProfilesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -25078,33 +26431,37 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 
   Expression<T> sesoriQuestionPagesTableRefs<T extends Object>(
-    Expression<T> Function($$SesoriQuestionPagesTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SesoriQuestionPagesTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SesoriQuestionPagesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriQuestionPagesTable,
-      getReferencedColumn: (t) => t.forAgentId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriQuestionPagesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriQuestionPagesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriQuestionPagesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriQuestionPagesTable,
+          getReferencedColumn: (t) => t.forAgentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriQuestionPagesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriQuestionPagesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -25126,7 +26483,8 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
             $table: $db.sesoriTodosTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return f(composer);
@@ -25135,48 +26493,53 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
   Expression<T> sesoriDutiesTableRefs<T extends Object>(
     Expression<T> Function($$SesoriDutiesTableTableAnnotationComposer a) f,
   ) {
-    final $$SesoriDutiesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriDutiesTable,
-      getReferencedColumn: (t) => t.ownerAgentId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriDutiesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriDutiesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriDutiesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriDutiesTable,
+          getReferencedColumn: (t) => t.ownerAgentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriDutiesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriDutiesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
   Expression<T> sesoriAgentWorktreesTableRefs<T extends Object>(
-    Expression<T> Function($$SesoriAgentWorktreesTableTableAnnotationComposer a) f,
+    Expression<T> Function($$SesoriAgentWorktreesTableTableAnnotationComposer a)
+    f,
   ) {
-    final $$SesoriAgentWorktreesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.sesoriAgentWorktreesTable,
-      getReferencedColumn: (t) => t.agentId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentWorktreesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentWorktreesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentWorktreesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentWorktreesTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentWorktreesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentWorktreesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -25210,12 +26573,15 @@ class $$SesoriAgentsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriAgentsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SesoriAgentsTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriAgentsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriAgentsTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SesoriAgentsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -25230,7 +26596,8 @@ class $$SesoriAgentsTableTableTableManager
                 Value<String?> pauseReason = const Value.absent(),
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
-                Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
+                Value<SesoriOpeningNoticeKind?> pendingOpeningNotice =
+                    const Value.absent(),
                 Value<int?> unreachableToldAt = const Value.absent(),
                 Value<int?> retiredAt = const Value.absent(),
               }) => SesoriAgentsTableCompanion(
@@ -25264,7 +26631,8 @@ class $$SesoriAgentsTableTableTableManager
                 Value<String?> pauseReason = const Value.absent(),
                 Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 required int createdAt,
-                Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
+                Value<SesoriOpeningNoticeKind?> pendingOpeningNotice =
+                    const Value.absent(),
                 Value<int?> unreachableToldAt = const Value.absent(),
                 Value<int?> retiredAt = const Value.absent(),
               }) => SesoriAgentsTableCompanion.insert(
@@ -25304,10 +26672,12 @@ class $$SesoriAgentsTableTableTableManager
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
-                    if (sesoriQuestionPagesTableRefs) db.sesoriQuestionPagesTable,
+                    if (sesoriQuestionPagesTableRefs)
+                      db.sesoriQuestionPagesTable,
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
-                    if (sesoriAgentWorktreesTableRefs) db.sesoriAgentWorktreesTable,
+                    if (sesoriAgentWorktreesTableRefs)
+                      db.sesoriAgentWorktreesTable,
                   ],
                   addJoins:
                       <
@@ -25329,16 +26699,22 @@ class $$SesoriAgentsTableTableTableManager
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.profileId,
-                            referencedTable: $$SesoriAgentsTableTableReferences._profileIdTable(db),
-                            referencedColumn: $$SesoriAgentsTableTableReferences._profileIdTable(db).id,
+                            referencedTable: $$SesoriAgentsTableTableReferences
+                                ._profileIdTable(db),
+                            referencedColumn: $$SesoriAgentsTableTableReferences
+                                ._profileIdTable(db)
+                                .id,
                           ) as T;
                         }
                         if (sessionId) {
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.sessionId,
-                            referencedTable: $$SesoriAgentsTableTableReferences._sessionIdTable(db),
-                            referencedColumn: $$SesoriAgentsTableTableReferences._sessionIdTable(db).sessionId,
+                            referencedTable: $$SesoriAgentsTableTableReferences
+                                ._sessionIdTable(db),
+                            referencedColumn: $$SesoriAgentsTableTableReferences
+                                ._sessionIdTable(db)
+                                .sessionId,
                           ) as T;
                         }
 
@@ -25354,12 +26730,14 @@ class $$SesoriAgentsTableTableTableManager
                           $SesoriQuestionPagesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriAgentsTableTableReferences._sesoriQuestionPagesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriAgentsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriQuestionPagesTableRefs,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._sesoriQuestionPagesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriQuestionPagesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'for_agent_id',
                           typedResults: items,
@@ -25372,12 +26750,14 @@ class $$SesoriAgentsTableTableTableManager
                           $SesoriTodosTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriAgentsTableTableReferences._sesoriTodosTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriAgentsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriTodosTableRefs,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._sesoriTodosTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriTodosTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'for_agent_id',
                           typedResults: items,
@@ -25390,12 +26770,14 @@ class $$SesoriAgentsTableTableTableManager
                           $SesoriDutiesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriAgentsTableTableReferences._sesoriDutiesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriAgentsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriDutiesTableRefs,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._sesoriDutiesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriDutiesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'owner_agent_id',
                           typedResults: items,
@@ -25408,12 +26790,14 @@ class $$SesoriAgentsTableTableTableManager
                           $SesoriAgentWorktreesTableTable
                         >(
                           currentTable: table,
-                          referencedTable: $$SesoriAgentsTableTableReferences._sesoriAgentWorktreesTableRefsTable(db),
-                          managerFromTypedResult: (p0) => $$SesoriAgentsTableTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).sesoriAgentWorktreesTableRefs,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._sesoriAgentWorktreesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriAgentWorktreesTableRefs,
                           currentColumn: 'id',
                           referencedColumn: 'agent_id',
                           typedResults: items,
@@ -25447,55 +26831,65 @@ typedef $$SesoriAgentsTableTableProcessedTableManager =
         bool sesoriAgentWorktreesTableRefs,
       })
     >;
-typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder = SesoriQuestionPagesTableCompanion Function({
-  required String id,
-  required String profileId,
-  required PendingPage pageJson,
-  required SesoriInboxPriority priority,
-  Value<String?> forAgentId,
-  required SesoriQuestionPageStatus status,
-  Value<String?> outcomeJson,
-  required int createdAt,
-  Value<int?> openedAt,
-  Value<int?> settledAt,
-  Value<int?> notifiedAt,
-  Value<int?> updatedAt,
-  Value<int> revision,
-  Value<String?> actionJson,
-  Value<int?> readAt,
-  Value<int?> snoozedUntil,
-  Value<SesoriOpeningPage?> opening,
-});
-typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder = SesoriQuestionPagesTableCompanion Function({
-  Value<String> id,
-  Value<String> profileId,
-  Value<PendingPage> pageJson,
-  Value<SesoriInboxPriority> priority,
-  Value<String?> forAgentId,
-  Value<SesoriQuestionPageStatus> status,
-  Value<String?> outcomeJson,
-  Value<int> createdAt,
-  Value<int?> openedAt,
-  Value<int?> settledAt,
-  Value<int?> notifiedAt,
-  Value<int?> updatedAt,
-  Value<int> revision,
-  Value<String?> actionJson,
-  Value<int?> readAt,
-  Value<int?> snoozedUntil,
-  Value<SesoriOpeningPage?> opening,
-});
+typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
+    SesoriQuestionPagesTableCompanion Function({
+      required String id,
+      required String profileId,
+      required PendingPage pageJson,
+      required SesoriInboxPriority priority,
+      Value<String?> forAgentId,
+      required SesoriQuestionPageStatus status,
+      Value<String?> outcomeJson,
+      required int createdAt,
+      Value<int?> openedAt,
+      Value<int?> settledAt,
+      Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<int> revision,
+      Value<String?> actionJson,
+      Value<int?> readAt,
+      Value<int?> lastReadAt,
+      Value<int?> snoozedUntil,
+      Value<SesoriOpeningPage?> opening,
+    });
+typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
+    SesoriQuestionPagesTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<PendingPage> pageJson,
+      Value<SesoriInboxPriority> priority,
+      Value<String?> forAgentId,
+      Value<SesoriQuestionPageStatus> status,
+      Value<String?> outcomeJson,
+      Value<int> createdAt,
+      Value<int?> openedAt,
+      Value<int?> settledAt,
+      Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<int> revision,
+      Value<String?> actionJson,
+      Value<int?> readAt,
+      Value<int?> lastReadAt,
+      Value<int?> snoozedUntil,
+      Value<SesoriOpeningPage?> opening,
+    });
 
 final class $$SesoriQuestionPagesTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriQuestionPagesTableTable, SesoriQuestionPageDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriQuestionPagesTableTable,
+          SesoriQuestionPageDto
+        > {
   $$SesoriQuestionPagesTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) =>
-      db.sesoriProfilesTable.createAlias('sesori_question_pages__profile_id__sesori_profiles__id');
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('sesori_question_pages__profile_id__sesori_profiles__id');
 
   $$SesoriProfilesTableTableProcessedTableManager get profileId {
     final $_column = $_itemColumn<String>('profile_id')!;
@@ -25511,8 +26905,9 @@ final class $$SesoriQuestionPagesTableTableReferences
     );
   }
 
-  static $SesoriAgentsTableTable _forAgentIdTable(_$AppDatabase db) =>
-      db.sesoriAgentsTable.createAlias('sesori_question_pages__for_agent_id__sesori_agents__id');
+  static $SesoriAgentsTableTable _forAgentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('sesori_question_pages__for_agent_id__sesori_agents__id');
 
   $$SesoriAgentsTableTableProcessedTableManager? get forAgentId {
     final $_column = $_itemColumn<String>('for_agent_id');
@@ -25529,7 +26924,8 @@ final class $$SesoriQuestionPagesTableTableReferences
   }
 }
 
-class $$SesoriQuestionPagesTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriQuestionPagesTableTable> {
+class $$SesoriQuestionPagesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriQuestionPagesTableTable> {
   $$SesoriQuestionPagesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -25542,21 +26938,31 @@ class $$SesoriQuestionPagesTableTableFilterComposer extends Composer<_$AppDataba
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<PendingPage, PendingPage, String> get pageJson => $composableBuilder(
+  ColumnWithTypeConverterFilters<PendingPage, PendingPage, String>
+  get pageJson => $composableBuilder(
     column: $table.pageJson,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriInboxPriority, SesoriInboxPriority, String> get priority => $composableBuilder(
+  ColumnWithTypeConverterFilters<
+    SesoriInboxPriority,
+    SesoriInboxPriority,
+    String
+  >
+  get priority => $composableBuilder(
     column: $table.priority,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriQuestionPageStatus, SesoriQuestionPageStatus, String> get status =>
-      $composableBuilder(
-        column: $table.status,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SesoriQuestionPageStatus,
+    SesoriQuestionPageStatus,
+    String
+  >
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   ColumnFilters<String> get outcomeJson => $composableBuilder(
     column: $table.outcomeJson,
@@ -25603,12 +27009,18 @@ class $$SesoriQuestionPagesTableTableFilterComposer extends Composer<_$AppDataba
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get snoozedUntil => $composableBuilder(
     column: $table.snoozedUntil,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriOpeningPage?, SesoriOpeningPage, String> get opening => $composableBuilder(
+  ColumnWithTypeConverterFilters<SesoriOpeningPage?, SesoriOpeningPage, String>
+  get opening => $composableBuilder(
     column: $table.opening,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -25629,7 +27041,8 @@ class $$SesoriQuestionPagesTableTableFilterComposer extends Composer<_$AppDataba
             $table: $db.sesoriProfilesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -25651,14 +27064,16 @@ class $$SesoriQuestionPagesTableTableFilterComposer extends Composer<_$AppDataba
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriQuestionPagesTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriQuestionPagesTableTable> {
+class $$SesoriQuestionPagesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriQuestionPagesTableTable> {
   $$SesoriQuestionPagesTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -25731,6 +27146,11 @@ class $$SesoriQuestionPagesTableTableOrderingComposer extends Composer<_$AppData
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get snoozedUntil => $composableBuilder(
     column: $table.snoozedUntil,
     builder: (column) => ColumnOrderings(column),
@@ -25742,24 +27162,26 @@ class $$SesoriQuestionPagesTableTableOrderingComposer extends Composer<_$AppData
   );
 
   $$SesoriProfilesTableTableOrderingComposer get profileId {
-    final $$SesoriProfilesTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -25779,7 +27201,8 @@ class $$SesoriQuestionPagesTableTableOrderingComposer extends Composer<_$AppData
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -25795,7 +27218,8 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<PendingPage, String> get pageJson =>
       $composableBuilder(column: $table.pageJson, builder: (column) => column);
@@ -25803,7 +27227,8 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
   GeneratedColumnWithTypeConverter<SesoriInboxPriority, String> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<SesoriQuestionPageStatus, String> get status =>
+  GeneratedColumnWithTypeConverter<SesoriQuestionPageStatus, String>
+  get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
   GeneratedColumn<String> get outcomeJson => $composableBuilder(
@@ -25811,27 +27236,38 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get openedAt => $composableBuilder(column: $table.openedAt, builder: (column) => column);
+  GeneratedColumn<int> get openedAt =>
+      $composableBuilder(column: $table.openedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get settledAt => $composableBuilder(column: $table.settledAt, builder: (column) => column);
+  GeneratedColumn<int> get settledAt =>
+      $composableBuilder(column: $table.settledAt, builder: (column) => column);
 
   GeneratedColumn<int> get notifiedAt => $composableBuilder(
     column: $table.notifiedAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get revision => $composableBuilder(column: $table.revision, builder: (column) => column);
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
 
   GeneratedColumn<String> get actionJson => $composableBuilder(
     column: $table.actionJson,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get readAt => $composableBuilder(column: $table.readAt, builder: (column) => column);
+  GeneratedColumn<int> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+
+  GeneratedColumn<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get snoozedUntil => $composableBuilder(
     column: $table.snoozedUntil,
@@ -25842,46 +27278,50 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
       $composableBuilder(column: $table.opening, builder: (column) => column);
 
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
-    final $$SesoriProfilesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   $$SesoriAgentsTableTableAnnotationComposer get forAgentId {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.forAgentId,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.forAgentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
@@ -25908,18 +27348,21 @@ class $$SesoriQuestionPagesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriQuestionPagesTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SesoriQuestionPagesTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SesoriQuestionPagesTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriQuestionPagesTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SesoriQuestionPagesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriQuestionPagesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -25937,6 +27380,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<String?> actionJson = const Value.absent(),
                 Value<int?> readAt = const Value.absent(),
+                Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion(
@@ -25955,6 +27399,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 revision: revision,
                 actionJson: actionJson,
                 readAt: readAt,
+                lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
                 opening: opening,
               ),
@@ -25975,6 +27420,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<String?> actionJson = const Value.absent(),
                 Value<int?> readAt = const Value.absent(),
+                Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion.insert(
@@ -25993,13 +27439,17 @@ class $$SesoriQuestionPagesTableTableTableManager
                 revision: revision,
                 actionJson: actionJson,
                 readAt: readAt,
+                lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
                 opening: opening,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SesoriQuestionPagesTableTable, SesoriQuestionPageDto>(table),
+                  e.readTable<
+                    $SesoriQuestionPagesTableTable,
+                    SesoriQuestionPageDto
+                  >(table),
                   $$SesoriQuestionPagesTableTableReferences(db, table, e),
                 ),
               )
@@ -26028,16 +27478,26 @@ class $$SesoriQuestionPagesTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.profileId,
-                        referencedTable: $$SesoriQuestionPagesTableTableReferences._profileIdTable(db),
-                        referencedColumn: $$SesoriQuestionPagesTableTableReferences._profileIdTable(db).id,
+                        referencedTable:
+                            $$SesoriQuestionPagesTableTableReferences
+                                ._profileIdTable(db),
+                        referencedColumn:
+                            $$SesoriQuestionPagesTableTableReferences
+                                ._profileIdTable(db)
+                                .id,
                       ) as T;
                     }
                     if (forAgentId) {
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.forAgentId,
-                        referencedTable: $$SesoriQuestionPagesTableTableReferences._forAgentIdTable(db),
-                        referencedColumn: $$SesoriQuestionPagesTableTableReferences._forAgentIdTable(db).id,
+                        referencedTable:
+                            $$SesoriQuestionPagesTableTableReferences
+                                ._forAgentIdTable(db),
+                        referencedColumn:
+                            $$SesoriQuestionPagesTableTableReferences
+                                ._forAgentIdTable(db)
+                                .id,
                       ) as T;
                     }
 
@@ -26066,75 +27526,81 @@ typedef $$SesoriQuestionPagesTableTableProcessedTableManager =
       SesoriQuestionPageDto,
       PrefetchHooks Function({bool profileId, bool forAgentId})
     >;
-typedef $$SesoriTodosTableTableCreateCompanionBuilder = SesoriTodosTableCompanion Function({
-  required String id,
-  required String profileId,
-  required String title,
-  required String details,
-  Value<String?> summary,
-  required SesoriInboxPriority priority,
-  Value<String?> forAgentId,
-  required SesoriTodoStatus status,
-  Value<String?> note,
-  required int createdAt,
-  Value<int?> settledAt,
-  Value<int?> notifiedAt,
-  Value<int?> updatedAt,
-  Value<String?> question,
-  Value<int?> askedAt,
-  Value<int?> questionRevision,
-  Value<int?> questionNotifiedAt,
-  Value<int?> answeredAt,
-  Value<String?> reply,
-  Value<String?> withdrawReason,
-  Value<String?> mcpServerKey,
-  Value<String?> mcpServerName,
-  Value<SesoriInboxIssueReport?> issueReport,
-  Value<SesoriInboxTodoNotification?> notification,
-  Value<SesoriInboxApproval?> approval,
-  Value<int?> readAt,
-  Value<int?> snoozedUntil,
-});
-typedef $$SesoriTodosTableTableUpdateCompanionBuilder = SesoriTodosTableCompanion Function({
-  Value<String> id,
-  Value<String> profileId,
-  Value<String> title,
-  Value<String> details,
-  Value<String?> summary,
-  Value<SesoriInboxPriority> priority,
-  Value<String?> forAgentId,
-  Value<SesoriTodoStatus> status,
-  Value<String?> note,
-  Value<int> createdAt,
-  Value<int?> settledAt,
-  Value<int?> notifiedAt,
-  Value<int?> updatedAt,
-  Value<String?> question,
-  Value<int?> askedAt,
-  Value<int?> questionRevision,
-  Value<int?> questionNotifiedAt,
-  Value<int?> answeredAt,
-  Value<String?> reply,
-  Value<String?> withdrawReason,
-  Value<String?> mcpServerKey,
-  Value<String?> mcpServerName,
-  Value<SesoriInboxIssueReport?> issueReport,
-  Value<SesoriInboxTodoNotification?> notification,
-  Value<SesoriInboxApproval?> approval,
-  Value<int?> readAt,
-  Value<int?> snoozedUntil,
-});
+typedef $$SesoriTodosTableTableCreateCompanionBuilder =
+    SesoriTodosTableCompanion Function({
+      required String id,
+      required String profileId,
+      required String title,
+      required String details,
+      Value<String?> summary,
+      required SesoriInboxPriority priority,
+      Value<String?> forAgentId,
+      required SesoriTodoStatus status,
+      Value<String?> note,
+      required int createdAt,
+      Value<int?> settledAt,
+      Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<String?> question,
+      Value<int?> askedAt,
+      Value<int?> questionRevision,
+      Value<int?> questionNotifiedAt,
+      Value<int?> answeredAt,
+      Value<String?> reply,
+      Value<String?> withdrawReason,
+      Value<String?> mcpServerKey,
+      Value<String?> mcpServerName,
+      Value<SesoriInboxIssueReport?> issueReport,
+      Value<SesoriInboxTodoNotification?> notification,
+      Value<SesoriInboxApproval?> approval,
+      Value<int?> readAt,
+      Value<int?> lastReadAt,
+      Value<int?> snoozedUntil,
+    });
+typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
+    SesoriTodosTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<String> title,
+      Value<String> details,
+      Value<String?> summary,
+      Value<SesoriInboxPriority> priority,
+      Value<String?> forAgentId,
+      Value<SesoriTodoStatus> status,
+      Value<String?> note,
+      Value<int> createdAt,
+      Value<int?> settledAt,
+      Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<String?> question,
+      Value<int?> askedAt,
+      Value<int?> questionRevision,
+      Value<int?> questionNotifiedAt,
+      Value<int?> answeredAt,
+      Value<String?> reply,
+      Value<String?> withdrawReason,
+      Value<String?> mcpServerKey,
+      Value<String?> mcpServerName,
+      Value<SesoriInboxIssueReport?> issueReport,
+      Value<SesoriInboxTodoNotification?> notification,
+      Value<SesoriInboxApproval?> approval,
+      Value<int?> readAt,
+      Value<int?> lastReadAt,
+      Value<int?> snoozedUntil,
+    });
 
 final class $$SesoriTodosTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriTodosTableTable, SesoriTodoDto> {
+    extends
+        BaseReferences<_$AppDatabase, $SesoriTodosTableTable, SesoriTodoDto> {
   $$SesoriTodosTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) =>
-      db.sesoriProfilesTable.createAlias('sesori_todos__profile_id__sesori_profiles__id');
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('sesori_todos__profile_id__sesori_profiles__id');
 
   $$SesoriProfilesTableTableProcessedTableManager get profileId {
     final $_column = $_itemColumn<String>('profile_id')!;
@@ -26150,8 +27616,9 @@ final class $$SesoriTodosTableTableReferences
     );
   }
 
-  static $SesoriAgentsTableTable _forAgentIdTable(_$AppDatabase db) =>
-      db.sesoriAgentsTable.createAlias('sesori_todos__for_agent_id__sesori_agents__id');
+  static $SesoriAgentsTableTable _forAgentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('sesori_todos__for_agent_id__sesori_agents__id');
 
   $$SesoriAgentsTableTableProcessedTableManager? get forAgentId {
     final $_column = $_itemColumn<String>('for_agent_id');
@@ -26168,7 +27635,8 @@ final class $$SesoriTodosTableTableReferences
   }
 }
 
-class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
+class $$SesoriTodosTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
   $$SesoriTodosTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -26196,12 +27664,18 @@ class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $Ses
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriInboxPriority, SesoriInboxPriority, String> get priority => $composableBuilder(
+  ColumnWithTypeConverterFilters<
+    SesoriInboxPriority,
+    SesoriInboxPriority,
+    String
+  >
+  get priority => $composableBuilder(
     column: $table.priority,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriTodoStatus, SesoriTodoStatus, String> get status => $composableBuilder(
+  ColumnWithTypeConverterFilters<SesoriTodoStatus, SesoriTodoStatus, String>
+  get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -26276,25 +27750,43 @@ class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $Ses
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SesoriInboxIssueReport?, SesoriInboxIssueReport, String> get issueReport =>
-      $composableBuilder(
-        column: $table.issueReport,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SesoriInboxIssueReport?,
+    SesoriInboxIssueReport,
+    String
+  >
+  get issueReport => $composableBuilder(
+    column: $table.issueReport,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
-  ColumnWithTypeConverterFilters<SesoriInboxTodoNotification?, SesoriInboxTodoNotification, String> get notification =>
-      $composableBuilder(
-        column: $table.notification,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    SesoriInboxTodoNotification?,
+    SesoriInboxTodoNotification,
+    String
+  >
+  get notification => $composableBuilder(
+    column: $table.notification,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
-  ColumnWithTypeConverterFilters<SesoriInboxApproval?, SesoriInboxApproval, String> get approval => $composableBuilder(
+  ColumnWithTypeConverterFilters<
+    SesoriInboxApproval?,
+    SesoriInboxApproval,
+    String
+  >
+  get approval => $composableBuilder(
     column: $table.approval,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<int> get readAt => $composableBuilder(
     column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -26319,7 +27811,8 @@ class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.sesoriProfilesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -26341,14 +27834,16 @@ class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $Ses
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriTodosTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
+class $$SesoriTodosTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
   $$SesoriTodosTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -26476,30 +27971,37 @@ class $$SesoriTodosTableTableOrderingComposer extends Composer<_$AppDatabase, $S
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get snoozedUntil => $composableBuilder(
     column: $table.snoozedUntil,
     builder: (column) => ColumnOrderings(column),
   );
 
   $$SesoriProfilesTableTableOrderingComposer get profileId {
-    final $$SesoriProfilesTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -26519,14 +28021,16 @@ class $$SesoriTodosTableTableOrderingComposer extends Composer<_$AppDatabase, $S
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
+class $$SesoriTodosTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
   $$SesoriTodosTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -26534,13 +28038,17 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get title => $composableBuilder(column: $table.title, builder: (column) => column);
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
 
-  GeneratedColumn<String> get details => $composableBuilder(column: $table.details, builder: (column) => column);
+  GeneratedColumn<String> get details =>
+      $composableBuilder(column: $table.details, builder: (column) => column);
 
-  GeneratedColumn<String> get summary => $composableBuilder(column: $table.summary, builder: (column) => column);
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<SesoriInboxPriority, String> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
@@ -26548,22 +28056,28 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
   GeneratedColumnWithTypeConverter<SesoriTodoStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
-  GeneratedColumn<String> get note => $composableBuilder(column: $table.note, builder: (column) => column);
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get settledAt => $composableBuilder(column: $table.settledAt, builder: (column) => column);
+  GeneratedColumn<int> get settledAt =>
+      $composableBuilder(column: $table.settledAt, builder: (column) => column);
 
   GeneratedColumn<int> get notifiedAt => $composableBuilder(
     column: $table.notifiedAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<String> get question => $composableBuilder(column: $table.question, builder: (column) => column);
+  GeneratedColumn<String> get question =>
+      $composableBuilder(column: $table.question, builder: (column) => column);
 
-  GeneratedColumn<int> get askedAt => $composableBuilder(column: $table.askedAt, builder: (column) => column);
+  GeneratedColumn<int> get askedAt =>
+      $composableBuilder(column: $table.askedAt, builder: (column) => column);
 
   GeneratedColumn<int> get questionRevision => $composableBuilder(
     column: $table.questionRevision,
@@ -26580,7 +28094,8 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get reply => $composableBuilder(column: $table.reply, builder: (column) => column);
+  GeneratedColumn<String> get reply =>
+      $composableBuilder(column: $table.reply, builder: (column) => column);
 
   GeneratedColumn<String> get withdrawReason => $composableBuilder(
     column: $table.withdrawReason,
@@ -26597,12 +28112,14 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String> get issueReport => $composableBuilder(
+  GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String>
+  get issueReport => $composableBuilder(
     column: $table.issueReport,
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<SesoriInboxTodoNotification?, String> get notification => $composableBuilder(
+  GeneratedColumnWithTypeConverter<SesoriInboxTodoNotification?, String>
+  get notification => $composableBuilder(
     column: $table.notification,
     builder: (column) => column,
   );
@@ -26610,7 +28127,13 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
   GeneratedColumnWithTypeConverter<SesoriInboxApproval?, String> get approval =>
       $composableBuilder(column: $table.approval, builder: (column) => column);
 
-  GeneratedColumn<int> get readAt => $composableBuilder(column: $table.readAt, builder: (column) => column);
+  GeneratedColumn<int> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+
+  GeneratedColumn<int> get lastReadAt => $composableBuilder(
+    column: $table.lastReadAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get snoozedUntil => $composableBuilder(
     column: $table.snoozedUntil,
@@ -26618,46 +28141,50 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
   );
 
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
-    final $$SesoriProfilesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   $$SesoriAgentsTableTableAnnotationComposer get forAgentId {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.forAgentId,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.forAgentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
@@ -26684,9 +28211,12 @@ class $$SesoriTodosTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriTodosTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SesoriTodosTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$SesoriTodosTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$SesoriTodosTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriTodosTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SesoriTodosTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -26711,10 +28241,13 @@ class $$SesoriTodosTableTableTableManager
                 Value<String?> withdrawReason = const Value.absent(),
                 Value<String?> mcpServerKey = const Value.absent(),
                 Value<String?> mcpServerName = const Value.absent(),
-                Value<SesoriInboxIssueReport?> issueReport = const Value.absent(),
-                Value<SesoriInboxTodoNotification?> notification = const Value.absent(),
+                Value<SesoriInboxIssueReport?> issueReport =
+                    const Value.absent(),
+                Value<SesoriInboxTodoNotification?> notification =
+                    const Value.absent(),
                 Value<SesoriInboxApproval?> approval = const Value.absent(),
                 Value<int?> readAt = const Value.absent(),
+                Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
               }) => SesoriTodosTableCompanion(
                 id: id,
@@ -26743,6 +28276,7 @@ class $$SesoriTodosTableTableTableManager
                 notification: notification,
                 approval: approval,
                 readAt: readAt,
+                lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
               ),
           createCompanionCallback:
@@ -26769,10 +28303,13 @@ class $$SesoriTodosTableTableTableManager
                 Value<String?> withdrawReason = const Value.absent(),
                 Value<String?> mcpServerKey = const Value.absent(),
                 Value<String?> mcpServerName = const Value.absent(),
-                Value<SesoriInboxIssueReport?> issueReport = const Value.absent(),
-                Value<SesoriInboxTodoNotification?> notification = const Value.absent(),
+                Value<SesoriInboxIssueReport?> issueReport =
+                    const Value.absent(),
+                Value<SesoriInboxTodoNotification?> notification =
+                    const Value.absent(),
                 Value<SesoriInboxApproval?> approval = const Value.absent(),
                 Value<int?> readAt = const Value.absent(),
+                Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
               }) => SesoriTodosTableCompanion.insert(
                 id: id,
@@ -26801,6 +28338,7 @@ class $$SesoriTodosTableTableTableManager
                 notification: notification,
                 approval: approval,
                 readAt: readAt,
+                lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
               ),
           withReferenceMapper: (p0) => p0
@@ -26835,16 +28373,22 @@ class $$SesoriTodosTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.profileId,
-                        referencedTable: $$SesoriTodosTableTableReferences._profileIdTable(db),
-                        referencedColumn: $$SesoriTodosTableTableReferences._profileIdTable(db).id,
+                        referencedTable: $$SesoriTodosTableTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$SesoriTodosTableTableReferences
+                            ._profileIdTable(db)
+                            .id,
                       ) as T;
                     }
                     if (forAgentId) {
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.forAgentId,
-                        referencedTable: $$SesoriTodosTableTableReferences._forAgentIdTable(db),
-                        referencedColumn: $$SesoriTodosTableTableReferences._forAgentIdTable(db).id,
+                        referencedTable: $$SesoriTodosTableTableReferences
+                            ._forAgentIdTable(db),
+                        referencedColumn: $$SesoriTodosTableTableReferences
+                            ._forAgentIdTable(db)
+                            .id,
                       ) as T;
                     }
 
@@ -26873,53 +28417,57 @@ typedef $$SesoriTodosTableTableProcessedTableManager =
       SesoriTodoDto,
       PrefetchHooks Function({bool profileId, bool forAgentId})
     >;
-typedef $$SesoriDutiesTableTableCreateCompanionBuilder = SesoriDutiesTableCompanion Function({
-  required String id,
-  required String profileId,
-  Value<String?> ownerAgentId,
-  required String name,
-  Value<String?> category,
-  Value<String> projectsJson,
-  required String cadenceJson,
-  required String workTemplateJson,
-  required bool enabled,
-  Value<int?> nextDueAt,
-  required bool needsReassignment,
-  Value<String?> secretId,
-  Value<String?> secretTodoId,
-  Value<bool> secretDenied,
-  required int createdAt,
-  required int updatedAt,
-});
-typedef $$SesoriDutiesTableTableUpdateCompanionBuilder = SesoriDutiesTableCompanion Function({
-  Value<String> id,
-  Value<String> profileId,
-  Value<String?> ownerAgentId,
-  Value<String> name,
-  Value<String?> category,
-  Value<String> projectsJson,
-  Value<String> cadenceJson,
-  Value<String> workTemplateJson,
-  Value<bool> enabled,
-  Value<int?> nextDueAt,
-  Value<bool> needsReassignment,
-  Value<String?> secretId,
-  Value<String?> secretTodoId,
-  Value<bool> secretDenied,
-  Value<int> createdAt,
-  Value<int> updatedAt,
-});
+typedef $$SesoriDutiesTableTableCreateCompanionBuilder =
+    SesoriDutiesTableCompanion Function({
+      required String id,
+      required String profileId,
+      Value<String?> ownerAgentId,
+      required String name,
+      Value<String?> category,
+      Value<String> projectsJson,
+      required String cadenceJson,
+      required String workTemplateJson,
+      required bool enabled,
+      Value<int?> nextDueAt,
+      required bool needsReassignment,
+      Value<String?> secretId,
+      Value<String?> secretTodoId,
+      Value<bool> secretDenied,
+      required int createdAt,
+      required int updatedAt,
+    });
+typedef $$SesoriDutiesTableTableUpdateCompanionBuilder =
+    SesoriDutiesTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<String?> ownerAgentId,
+      Value<String> name,
+      Value<String?> category,
+      Value<String> projectsJson,
+      Value<String> cadenceJson,
+      Value<String> workTemplateJson,
+      Value<bool> enabled,
+      Value<int?> nextDueAt,
+      Value<bool> needsReassignment,
+      Value<String?> secretId,
+      Value<String?> secretTodoId,
+      Value<bool> secretDenied,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+    });
 
 final class $$SesoriDutiesTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriDutiesTableTable, SesoriDutyDto> {
+    extends
+        BaseReferences<_$AppDatabase, $SesoriDutiesTableTable, SesoriDutyDto> {
   $$SesoriDutiesTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) =>
-      db.sesoriProfilesTable.createAlias('sesori_duties__profile_id__sesori_profiles__id');
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('sesori_duties__profile_id__sesori_profiles__id');
 
   $$SesoriProfilesTableTableProcessedTableManager get profileId {
     final $_column = $_itemColumn<String>('profile_id')!;
@@ -26935,8 +28483,9 @@ final class $$SesoriDutiesTableTableReferences
     );
   }
 
-  static $SesoriAgentsTableTable _ownerAgentIdTable(_$AppDatabase db) =>
-      db.sesoriAgentsTable.createAlias('sesori_duties__owner_agent_id__sesori_agents__id');
+  static $SesoriAgentsTableTable _ownerAgentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('sesori_duties__owner_agent_id__sesori_agents__id');
 
   $$SesoriAgentsTableTableProcessedTableManager? get ownerAgentId {
     final $_column = $_itemColumn<String>('owner_agent_id');
@@ -26953,7 +28502,8 @@ final class $$SesoriDutiesTableTableReferences
   }
 }
 
-class $$SesoriDutiesTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
+class $$SesoriDutiesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
   $$SesoriDutiesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -27047,7 +28597,8 @@ class $$SesoriDutiesTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sesoriProfilesTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -27069,14 +28620,16 @@ class $$SesoriDutiesTableTableFilterComposer extends Composer<_$AppDatabase, $Se
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriDutiesTableTableOrderingComposer extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
+class $$SesoriDutiesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
   $$SesoriDutiesTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -27155,24 +28708,26 @@ class $$SesoriDutiesTableTableOrderingComposer extends Composer<_$AppDatabase, $
   );
 
   $$SesoriProfilesTableTableOrderingComposer get profileId {
-    final $$SesoriProfilesTableTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableOrderingComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
@@ -27192,14 +28747,16 @@ class $$SesoriDutiesTableTableOrderingComposer extends Composer<_$AppDatabase, $
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$SesoriDutiesTableTableAnnotationComposer extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
+class $$SesoriDutiesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriDutiesTableTable> {
   $$SesoriDutiesTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -27207,11 +28764,14 @@ class $$SesoriDutiesTableTableAnnotationComposer extends Composer<_$AppDatabase,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get category => $composableBuilder(column: $table.category, builder: (column) => column);
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
 
   GeneratedColumn<String> get projectsJson => $composableBuilder(
     column: $table.projectsJson,
@@ -27228,16 +28788,19 @@ class $$SesoriDutiesTableTableAnnotationComposer extends Composer<_$AppDatabase,
     builder: (column) => column,
   );
 
-  GeneratedColumn<bool> get enabled => $composableBuilder(column: $table.enabled, builder: (column) => column);
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
 
-  GeneratedColumn<int> get nextDueAt => $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
+  GeneratedColumn<int> get nextDueAt =>
+      $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
 
   GeneratedColumn<bool> get needsReassignment => $composableBuilder(
     column: $table.needsReassignment,
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get secretId => $composableBuilder(column: $table.secretId, builder: (column) => column);
+  GeneratedColumn<String> get secretId =>
+      $composableBuilder(column: $table.secretId, builder: (column) => column);
 
   GeneratedColumn<String> get secretTodoId => $composableBuilder(
     column: $table.secretTodoId,
@@ -27249,51 +28812,57 @@ class $$SesoriDutiesTableTableAnnotationComposer extends Composer<_$AppDatabase,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
-    final $$SesoriProfilesTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.profileId,
-      referencedTable: $db.sesoriProfilesTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriProfilesTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriProfilesTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 
   $$SesoriAgentsTableTableAnnotationComposer get ownerAgentId {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.ownerAgentId,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.ownerAgentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
@@ -27320,12 +28889,15 @@ class $$SesoriDutiesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriDutiesTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$SesoriDutiesTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () => $$SesoriDutiesTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriDutiesTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriDutiesTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SesoriDutiesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -27430,16 +29002,22 @@ class $$SesoriDutiesTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.profileId,
-                        referencedTable: $$SesoriDutiesTableTableReferences._profileIdTable(db),
-                        referencedColumn: $$SesoriDutiesTableTableReferences._profileIdTable(db).id,
+                        referencedTable: $$SesoriDutiesTableTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$SesoriDutiesTableTableReferences
+                            ._profileIdTable(db)
+                            .id,
                       ) as T;
                     }
                     if (ownerAgentId) {
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.ownerAgentId,
-                        referencedTable: $$SesoriDutiesTableTableReferences._ownerAgentIdTable(db),
-                        referencedColumn: $$SesoriDutiesTableTableReferences._ownerAgentIdTable(db).id,
+                        referencedTable: $$SesoriDutiesTableTableReferences
+                            ._ownerAgentIdTable(db),
+                        referencedColumn: $$SesoriDutiesTableTableReferences
+                            ._ownerAgentIdTable(db)
+                            .id,
                       ) as T;
                     }
 
@@ -27468,33 +29046,41 @@ typedef $$SesoriDutiesTableTableProcessedTableManager =
       SesoriDutyDto,
       PrefetchHooks Function({bool profileId, bool ownerAgentId})
     >;
-typedef $$SesoriAgentWorktreesTableTableCreateCompanionBuilder = SesoriAgentWorktreesTableCompanion Function({
-  required String id,
-  required String agentId,
-  required String projectId,
-  required String path,
-  required String branch,
-  required int createdAt,
-});
-typedef $$SesoriAgentWorktreesTableTableUpdateCompanionBuilder = SesoriAgentWorktreesTableCompanion Function({
-  Value<String> id,
-  Value<String> agentId,
-  Value<String> projectId,
-  Value<String> path,
-  Value<String> branch,
-  Value<int> createdAt,
-});
+typedef $$SesoriAgentWorktreesTableTableCreateCompanionBuilder =
+    SesoriAgentWorktreesTableCompanion Function({
+      required String id,
+      required String agentId,
+      required String projectId,
+      required String path,
+      required String branch,
+      required int createdAt,
+    });
+typedef $$SesoriAgentWorktreesTableTableUpdateCompanionBuilder =
+    SesoriAgentWorktreesTableCompanion Function({
+      Value<String> id,
+      Value<String> agentId,
+      Value<String> projectId,
+      Value<String> path,
+      Value<String> branch,
+      Value<int> createdAt,
+    });
 
 final class $$SesoriAgentWorktreesTableTableReferences
-    extends BaseReferences<_$AppDatabase, $SesoriAgentWorktreesTableTable, SesoriAgentWorktreeDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriAgentWorktreesTableTable,
+          SesoriAgentWorktreeDto
+        > {
   $$SesoriAgentWorktreesTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SesoriAgentsTableTable _agentIdTable(_$AppDatabase db) =>
-      db.sesoriAgentsTable.createAlias('sesori_agent_worktrees__agent_id__sesori_agents__id');
+  static $SesoriAgentsTableTable _agentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('sesori_agent_worktrees__agent_id__sesori_agents__id');
 
   $$SesoriAgentsTableTableProcessedTableManager get agentId {
     final $_column = $_itemColumn<String>('agent_id')!;
@@ -27511,7 +29097,8 @@ final class $$SesoriAgentWorktreesTableTableReferences
   }
 }
 
-class $$SesoriAgentWorktreesTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriAgentWorktreesTableTable> {
+class $$SesoriAgentWorktreesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriAgentWorktreesTableTable> {
   $$SesoriAgentWorktreesTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -27560,7 +29147,8 @@ class $$SesoriAgentWorktreesTableTableFilterComposer extends Composer<_$AppDatab
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -27617,7 +29205,8 @@ class $$SesoriAgentWorktreesTableTableOrderingComposer
             $table: $db.sesoriAgentsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -27633,35 +29222,42 @@ class $$SesoriAgentWorktreesTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get projectId => $composableBuilder(column: $table.projectId, builder: (column) => column);
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
 
-  GeneratedColumn<String> get path => $composableBuilder(column: $table.path, builder: (column) => column);
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
 
-  GeneratedColumn<String> get branch => $composableBuilder(column: $table.branch, builder: (column) => column);
+  GeneratedColumn<String> get branch =>
+      $composableBuilder(column: $table.branch, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   $$SesoriAgentsTableTableAnnotationComposer get agentId {
-    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.agentId,
-      referencedTable: $db.sesoriAgentsTable,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SesoriAgentsTableTableAnnotationComposer(
-            $db: $db,
-            $table: $db.sesoriAgentsTable,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
-          ),
-    );
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.agentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return composer;
   }
 }
@@ -27688,18 +29284,21 @@ class $$SesoriAgentWorktreesTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$SesoriAgentWorktreesTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$SesoriAgentWorktreesTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$SesoriAgentWorktreesTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$SesoriAgentWorktreesTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SesoriAgentWorktreesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriAgentWorktreesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -27735,7 +29334,10 @@ class $$SesoriAgentWorktreesTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SesoriAgentWorktreesTableTable, SesoriAgentWorktreeDto>(table),
+                  e.readTable<
+                    $SesoriAgentWorktreesTableTable,
+                    SesoriAgentWorktreeDto
+                  >(table),
                   $$SesoriAgentWorktreesTableTableReferences(db, table, e),
                 ),
               )
@@ -27764,8 +29366,13 @@ class $$SesoriAgentWorktreesTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.agentId,
-                        referencedTable: $$SesoriAgentWorktreesTableTableReferences._agentIdTable(db),
-                        referencedColumn: $$SesoriAgentWorktreesTableTableReferences._agentIdTable(db).id,
+                        referencedTable:
+                            $$SesoriAgentWorktreesTableTableReferences
+                                ._agentIdTable(db),
+                        referencedColumn:
+                            $$SesoriAgentWorktreesTableTableReferences
+                                ._agentIdTable(db)
+                                .id,
                       ) as T;
                     }
 
@@ -27794,26 +29401,29 @@ typedef $$SesoriAgentWorktreesTableTableProcessedTableManager =
       SesoriAgentWorktreeDto,
       PrefetchHooks Function({bool agentId})
     >;
-typedef $$PersistentSecretsTableTableCreateCompanionBuilder = PersistentSecretsTableCompanion Function({
-  required String id,
-  required String title,
-  required String form,
-  required Set<String> receiverSessionIds,
-  required int receivedAt,
-  required bool alwaysAllowed,
-  Value<int?> lastUsedAt,
-});
-typedef $$PersistentSecretsTableTableUpdateCompanionBuilder = PersistentSecretsTableCompanion Function({
-  Value<String> id,
-  Value<String> title,
-  Value<String> form,
-  Value<Set<String>> receiverSessionIds,
-  Value<int> receivedAt,
-  Value<bool> alwaysAllowed,
-  Value<int?> lastUsedAt,
-});
+typedef $$PersistentSecretsTableTableCreateCompanionBuilder =
+    PersistentSecretsTableCompanion Function({
+      required String id,
+      required String title,
+      required String form,
+      required Set<String> receiverSessionIds,
+      required int receivedAt,
+      required bool alwaysAllowed,
+      Value<int?> lastUsedAt,
+    });
+typedef $$PersistentSecretsTableTableUpdateCompanionBuilder =
+    PersistentSecretsTableCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> form,
+      Value<Set<String>> receiverSessionIds,
+      Value<int> receivedAt,
+      Value<bool> alwaysAllowed,
+      Value<int?> lastUsedAt,
+    });
 
-class $$PersistentSecretsTableTableFilterComposer extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+class $$PersistentSecretsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
   $$PersistentSecretsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -27836,7 +29446,8 @@ class $$PersistentSecretsTableTableFilterComposer extends Composer<_$AppDatabase
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<Set<String>, Set<String>, String> get receiverSessionIds => $composableBuilder(
+  ColumnWithTypeConverterFilters<Set<String>, Set<String>, String>
+  get receiverSessionIds => $composableBuilder(
     column: $table.receiverSessionIds,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -27857,7 +29468,8 @@ class $$PersistentSecretsTableTableFilterComposer extends Composer<_$AppDatabase
   );
 }
 
-class $$PersistentSecretsTableTableOrderingComposer extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+class $$PersistentSecretsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
   $$PersistentSecretsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -27901,7 +29513,8 @@ class $$PersistentSecretsTableTableOrderingComposer extends Composer<_$AppDataba
   );
 }
 
-class $$PersistentSecretsTableTableAnnotationComposer extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+class $$PersistentSecretsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
   $$PersistentSecretsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -27909,13 +29522,17 @@ class $$PersistentSecretsTableTableAnnotationComposer extends Composer<_$AppData
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get title => $composableBuilder(column: $table.title, builder: (column) => column);
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
 
-  GeneratedColumn<String> get form => $composableBuilder(column: $table.form, builder: (column) => column);
+  GeneratedColumn<String> get form =>
+      $composableBuilder(column: $table.form, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<Set<String>, String> get receiverSessionIds => $composableBuilder(
+  GeneratedColumnWithTypeConverter<Set<String>, String>
+  get receiverSessionIds => $composableBuilder(
     column: $table.receiverSessionIds,
     builder: (column) => column,
   );
@@ -27949,7 +29566,11 @@ class $$PersistentSecretsTableTableTableManager
           $$PersistentSecretsTableTableUpdateCompanionBuilder,
           (
             PersistentSecretDto,
-            BaseReferences<_$AppDatabase, $PersistentSecretsTableTable, PersistentSecretDto>,
+            BaseReferences<
+              _$AppDatabase,
+              $PersistentSecretsTableTable,
+              PersistentSecretDto
+            >,
           ),
           PersistentSecretDto,
           PrefetchHooks Function()
@@ -27961,18 +29582,21 @@ class $$PersistentSecretsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$PersistentSecretsTableTableFilterComposer(
-            $db: db,
-            $table: table,
-          ),
-          createOrderingComposer: () => $$PersistentSecretsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$PersistentSecretsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$PersistentSecretsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$PersistentSecretsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PersistentSecretsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
@@ -28012,8 +29636,15 @@ class $$PersistentSecretsTableTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$PersistentSecretsTableTable, PersistentSecretDto>(table),
-                  BaseReferences<_$AppDatabase, $PersistentSecretsTableTable, PersistentSecretDto>(db, table, e),
+                  e.readTable<
+                    $PersistentSecretsTableTable,
+                    PersistentSecretDto
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PersistentSecretsTableTable,
+                    PersistentSecretDto
+                  >(db, table, e),
                 ),
               )
               .toList(),
@@ -28034,38 +29665,49 @@ typedef $$PersistentSecretsTableTableProcessedTableManager =
       $$PersistentSecretsTableTableUpdateCompanionBuilder,
       (
         PersistentSecretDto,
-        BaseReferences<_$AppDatabase, $PersistentSecretsTableTable, PersistentSecretDto>,
+        BaseReferences<
+          _$AppDatabase,
+          $PersistentSecretsTableTable,
+          PersistentSecretDto
+        >,
       ),
       PersistentSecretDto,
       PrefetchHooks Function()
     >;
-typedef $$WaitingPromptsTableTableCreateCompanionBuilder = WaitingPromptsTableCompanion Function({
-  required String sessionId,
-  required String promptId,
-  required int createdAt,
-  required WaitingPromptState state,
-  required SendPromptRequest requestJson,
-  Value<int> rowid,
-});
-typedef $$WaitingPromptsTableTableUpdateCompanionBuilder = WaitingPromptsTableCompanion Function({
-  Value<String> sessionId,
-  Value<String> promptId,
-  Value<int> createdAt,
-  Value<WaitingPromptState> state,
-  Value<SendPromptRequest> requestJson,
-  Value<int> rowid,
-});
+typedef $$WaitingPromptsTableTableCreateCompanionBuilder =
+    WaitingPromptsTableCompanion Function({
+      required String sessionId,
+      required String promptId,
+      required int createdAt,
+      required WaitingPromptState state,
+      required SendPromptRequest requestJson,
+      Value<int> rowid,
+    });
+typedef $$WaitingPromptsTableTableUpdateCompanionBuilder =
+    WaitingPromptsTableCompanion Function({
+      Value<String> sessionId,
+      Value<String> promptId,
+      Value<int> createdAt,
+      Value<WaitingPromptState> state,
+      Value<SendPromptRequest> requestJson,
+      Value<int> rowid,
+    });
 
 final class $$WaitingPromptsTableTableReferences
-    extends BaseReferences<_$AppDatabase, $WaitingPromptsTableTable, WaitingPromptDto> {
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $WaitingPromptsTableTable,
+          WaitingPromptDto
+        > {
   $$WaitingPromptsTableTableReferences(
     super.$_db,
     super.$_table,
     super.$_typedResult,
   );
 
-  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
-      db.sessionTable.createAlias('waiting_prompts__session_id__sessions_table__session_id');
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable
+      .createAlias('waiting_prompts__session_id__sessions_table__session_id');
 
   $$SessionTableTableProcessedTableManager get sessionId {
     final $_column = $_itemColumn<String>('session_id')!;
@@ -28082,7 +29724,8 @@ final class $$WaitingPromptsTableTableReferences
   }
 }
 
-class $$WaitingPromptsTableTableFilterComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+class $$WaitingPromptsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
   $$WaitingPromptsTableTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -28100,12 +29743,14 @@ class $$WaitingPromptsTableTableFilterComposer extends Composer<_$AppDatabase, $
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<WaitingPromptState, WaitingPromptState, String> get state => $composableBuilder(
+  ColumnWithTypeConverterFilters<WaitingPromptState, WaitingPromptState, String>
+  get state => $composableBuilder(
     column: $table.state,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<SendPromptRequest, SendPromptRequest, String> get requestJson => $composableBuilder(
+  ColumnWithTypeConverterFilters<SendPromptRequest, SendPromptRequest, String>
+  get requestJson => $composableBuilder(
     column: $table.requestJson,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
@@ -28126,14 +29771,16 @@ class $$WaitingPromptsTableTableFilterComposer extends Composer<_$AppDatabase, $
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$WaitingPromptsTableTableOrderingComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+class $$WaitingPromptsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
   $$WaitingPromptsTableTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -28177,14 +29824,16 @@ class $$WaitingPromptsTableTableOrderingComposer extends Composer<_$AppDatabase,
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
   }
 }
 
-class $$WaitingPromptsTableTableAnnotationComposer extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
+class $$WaitingPromptsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WaitingPromptsTableTable> {
   $$WaitingPromptsTableTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -28192,17 +29841,20 @@ class $$WaitingPromptsTableTableAnnotationComposer extends Composer<_$AppDatabas
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get promptId => $composableBuilder(column: $table.promptId, builder: (column) => column);
+  GeneratedColumn<String> get promptId =>
+      $composableBuilder(column: $table.promptId, builder: (column) => column);
 
-  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<WaitingPromptState, String> get state =>
       $composableBuilder(column: $table.state, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<SendPromptRequest, String> get requestJson => $composableBuilder(
-    column: $table.requestJson,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<SendPromptRequest, String> get requestJson =>
+      $composableBuilder(
+        column: $table.requestJson,
+        builder: (column) => column,
+      );
 
   $$SessionTableTableAnnotationComposer get sessionId {
     final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
@@ -28220,7 +29872,8 @@ class $$WaitingPromptsTableTableAnnotationComposer extends Composer<_$AppDatabas
             $table: $db.sessionTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
           ),
     );
     return composer;
@@ -28249,15 +29902,18 @@ class $$WaitingPromptsTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () => $$WaitingPromptsTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () => $$WaitingPromptsTableTableOrderingComposer(
-            $db: db,
-            $table: table,
-          ),
-          createComputedFieldComposer: () => $$WaitingPromptsTableTableAnnotationComposer(
-            $db: db,
-            $table: table,
-          ),
+          createFilteringComposer: () =>
+              $$WaitingPromptsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WaitingPromptsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$WaitingPromptsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> sessionId = const Value.absent(),
@@ -28324,8 +29980,11 @@ class $$WaitingPromptsTableTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.sessionId,
-                        referencedTable: $$WaitingPromptsTableTableReferences._sessionIdTable(db),
-                        referencedColumn: $$WaitingPromptsTableTableReferences._sessionIdTable(db).sessionId,
+                        referencedTable: $$WaitingPromptsTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$WaitingPromptsTableTableReferences
+                            ._sessionIdTable(db)
+                            .sessionId,
                       ) as T;
                     }
 
@@ -28358,27 +30017,31 @@ typedef $$WaitingPromptsTableTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
-  $$ProjectsTableTableTableManager get projectsTable => $$ProjectsTableTableTableManager(_db, _db.projectsTable);
+  $$ProjectsTableTableTableManager get projectsTable =>
+      $$ProjectsTableTableTableManager(_db, _db.projectsTable);
   $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
       $$HarnessAccountsTableTableTableManager(_db, _db.harnessAccountsTable);
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
       $$ScheduledTasksTableTableTableManager(_db, _db.scheduledTasksTable);
-  $$SessionTableTableTableManager get sessionTable => $$SessionTableTableTableManager(_db, _db.sessionTable);
+  $$SessionTableTableTableManager get sessionTable =>
+      $$SessionTableTableTableManager(_db, _db.sessionTable);
   $$DeletedSessionsTableTableTableManager get deletedSessionsTable =>
       $$DeletedSessionsTableTableTableManager(_db, _db.deletedSessionsTable);
-  $$CatalogHydrationsTableTableTableManager get catalogHydrationsTable => $$CatalogHydrationsTableTableTableManager(
-    _db,
-    _db.catalogHydrationsTable,
-  );
+  $$CatalogHydrationsTableTableTableManager get catalogHydrationsTable =>
+      $$CatalogHydrationsTableTableTableManager(
+        _db,
+        _db.catalogHydrationsTable,
+      );
   $$SessionOptionsCacheTableTableTableManager get sessionOptionsCacheTable =>
       $$SessionOptionsCacheTableTableTableManager(
         _db,
         _db.sessionOptionsCacheTable,
       );
-  $$NewSessionDefaultsTableTableTableManager get newSessionDefaultsTable => $$NewSessionDefaultsTableTableTableManager(
-    _db,
-    _db.newSessionDefaultsTable,
-  );
+  $$NewSessionDefaultsTableTableTableManager get newSessionDefaultsTable =>
+      $$NewSessionDefaultsTableTableTableManager(
+        _db,
+        _db.newSessionDefaultsTable,
+      );
   $$AcceptedPromptsTableTableTableManager get acceptedPromptsTable =>
       $$AcceptedPromptsTableTableTableManager(_db, _db.acceptedPromptsTable);
   $$SessionContinuationTableTableTableManager get sessionContinuationTable =>
@@ -28386,14 +30049,16 @@ class $AppDatabaseManager {
         _db,
         _db.sessionContinuationTable,
       );
-  $$SideChatExchangesTableTableTableManager get sideChatExchangesTable => $$SideChatExchangesTableTableTableManager(
-    _db,
-    _db.sideChatExchangesTable,
-  );
-  $$ScheduledTaskRunsTableTableTableManager get scheduledTaskRunsTable => $$ScheduledTaskRunsTableTableTableManager(
-    _db,
-    _db.scheduledTaskRunsTable,
-  );
+  $$SideChatExchangesTableTableTableManager get sideChatExchangesTable =>
+      $$SideChatExchangesTableTableTableManager(
+        _db,
+        _db.sideChatExchangesTable,
+      );
+  $$ScheduledTaskRunsTableTableTableManager get scheduledTaskRunsTable =>
+      $$ScheduledTaskRunsTableTableTableManager(
+        _db,
+        _db.scheduledTaskRunsTable,
+      );
   $$SessionRunningTurnsTableTableTableManager get sessionRunningTurnsTable =>
       $$SessionRunningTurnsTableTableTableManager(
         _db,
@@ -28408,15 +30073,17 @@ class $AppDatabaseManager {
       $$AgentPagesTableTableTableManager(_db, _db.agentPagesTable);
   $$SessionWakeUpsTableTableTableManager get sessionWakeUpsTable =>
       $$SessionWakeUpsTableTableTableManager(_db, _db.sessionWakeUpsTable);
-  $$SesoriToolSessionRecordsTableTableTableManager get sesoriToolSessionRecordsTable =>
+  $$SesoriToolSessionRecordsTableTableTableManager
+  get sesoriToolSessionRecordsTable =>
       $$SesoriToolSessionRecordsTableTableTableManager(
         _db,
         _db.sesoriToolSessionRecordsTable,
       );
-  $$SesoriToolRecordsTableTableTableManager get sesoriToolRecordsTable => $$SesoriToolRecordsTableTableTableManager(
-    _db,
-    _db.sesoriToolRecordsTable,
-  );
+  $$SesoriToolRecordsTableTableTableManager get sesoriToolRecordsTable =>
+      $$SesoriToolRecordsTableTableTableManager(
+        _db,
+        _db.sesoriToolRecordsTable,
+      );
   $$SesoriProfilesTableTableTableManager get sesoriProfilesTable =>
       $$SesoriProfilesTableTableTableManager(_db, _db.sesoriProfilesTable);
   $$SesoriAgentsTableTableTableManager get sesoriAgentsTable =>
@@ -28435,10 +30102,11 @@ class $AppDatabaseManager {
         _db,
         _db.sesoriAgentWorktreesTable,
       );
-  $$PersistentSecretsTableTableTableManager get persistentSecretsTable => $$PersistentSecretsTableTableTableManager(
-    _db,
-    _db.persistentSecretsTable,
-  );
+  $$PersistentSecretsTableTableTableManager get persistentSecretsTable =>
+      $$PersistentSecretsTableTableTableManager(
+        _db,
+        _db.persistentSecretsTable,
+      );
   $$WaitingPromptsTableTableTableManager get waitingPromptsTable =>
       $$WaitingPromptsTableTableTableManager(_db, _db.waitingPromptsTable);
 }

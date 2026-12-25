@@ -45,6 +45,7 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: state,
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
   opening: null,
@@ -108,6 +109,7 @@ const _dns = SesoriInboxTodo(
   question: null,
   state: SesoriInboxTodoState.open(),
   kind: SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );
@@ -133,6 +135,7 @@ const _approval = SesoriInboxTodo(
     sessionId: "ses",
     sessionTitle: "Release notes",
   ),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );
@@ -507,6 +510,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(dot, findsNothing, reason: "a bridge without read state shows no cues");
     expect(weight("Unread one"), isNot(FontWeight.w700));
+  });
+
+  testWidgets("a To-do changed since the user read it has an orange dot and tag until it is read again", (
+    tester,
+  ) async {
+    final never = _dns.copyWith(id: "never", title: "Never read", updatedAt: 9);
+    final changed = _dns.copyWith(id: "changed", title: "Changed", updatedAt: 9, lastReadAt: 5);
+    final byHand = _dns.copyWith(id: "by-hand", title: "Marked by hand", updatedAt: 9, lastReadAt: 12);
+    final read = _dns.copyWith(id: "read", title: "Read again", updatedAt: 9, lastReadAt: 12, readAt: 12);
+    when(() => cubit.state).thenReturn(loaded(open: [never, changed, byHand, read], tracksRead: true));
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+
+    final prego = tester.element(find.byType(SesoriInboxView)).prego.colors;
+    Finder inRow(String id, Finder of) => find.descendant(of: find.byKey(Key("sesori-todo-$id")), matching: of);
+    Color? dot(String id) => tester
+        .widget<PregoGroupedRow>(
+          find.ancestor(of: inRow(id, find.byType(PregoTag)).first, matching: find.byType(PregoGroupedRow)).first,
+        )
+        .iconDot;
+    Color? tag(String id) => tester.widget<PregoTag>(inRow(id, find.widgetWithText(PregoTag, "Updated"))).accent;
+    final orange = prego.pointerWarningFill;
+    expect(
+      [
+        for (final id in ["never", "changed", "by-hand", "read"]) dot(id),
+      ],
+      [prego.fgErrorPrimary, orange, prego.fgErrorPrimary, null],
+    );
+    expect(
+      [
+        for (final id in ["never", "changed", "by-hand", "read"]) tag(id),
+      ],
+      [null, prego.smallWarningText, null, null],
+    );
+    expect(find.bySemanticsLabel(RegExp("Changed, updated")), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp("Changed, unread")), findsNothing);
+    expect(find.bySemanticsLabel(RegExp("Never read, unread")), findsOneWidget);
   });
 
   testWidgets("open items group under coloured priority headings, with a bar for urgent and high", (tester) async {

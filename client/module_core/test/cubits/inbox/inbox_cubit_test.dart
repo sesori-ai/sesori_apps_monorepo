@@ -59,6 +59,7 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: state,
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
   opening: null,
@@ -81,6 +82,7 @@ SesoriInboxTodo _todo({
   question: null,
   state: state,
   kind: const SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
 );

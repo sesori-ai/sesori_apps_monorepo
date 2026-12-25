@@ -3220,6 +3220,8 @@
   "sesoriTabPullRequests": "PRs",
   "@sesoriTabPullRequests": {"description": "Tab of Sesori's home with the profile's watched pull requests; shown only once it has any. Kept short for the tab bar."},
   "sesoriTabWaiting": "{tab}, {count} waiting",
+  "sesoriInboxUpdatedTitle": "{title}, updated",
+  "@sesoriInboxUpdatedTitle": {"description": "Screen reader label of the title of an Inbox item that changed since the user last opened it.", "placeholders": {"title": {"type": "String"}}},
   "sesoriInboxUnreadTitle": "{title}, unread",
   "@sesoriInboxUnreadTitle": {"description": "Screen reader label of an unread Inbox item's title.", "placeholders": {"title": {"type": "String"}}},
   "sesoriTabUnread": "{tab}, {count} unread",

@@ -32,15 +32,20 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - The bridge keeps each page's and To-do's read and snooze state, so every surface agrees. A new item is unread;
   `POST /inbox/page/open` reads a page (and still locks it against added questions), and `POST /inbox/item/read`
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
-  To-do, makes it unread again. `POST /inbox/item/snooze` puts an item away until a UTC time the app chose; the
+  To-do, makes it unread again, and `lastReadAt` keeps when the user last read it (schema v62; null before the first
+  time, and from an older bridge). `POST /inbox/item/snooze` puts an item away until a UTC time the app chose; the
   bridge's 30-second check-in pass brings it back unread once that time came (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
 - The app shows an unread waiting page or To-do with a red dot on its glyph and a bold title; approvals and settled
-  rows never do. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page reads it too.
+  rows never do. One the user read and Sesori changed since has an orange dot instead, and its "Updated" tag is orange
+  too, until it is read again; then the tag stays in the usual colour. One changed before the user ever read it, or
+  marked unread by hand, is red. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page
+  reads it too. A To-do Sesori changes while its detail is in front of the user is read right away; behind another
+  desktop tab or with the app away, it is read once it shows again.
   The phone tab and desktop panel badges count `unread`. With a bridge that has no read state (`unread` missing),
   rows show no cues, the app sends no read calls and the badges count every waiting page and To-do.
-  Screen readers hear "<title>, unread" on an unread row and "Inbox, <n> unread" on the tab ("<n> waiting" with an
+  Screen readers hear "<title>, unread" on a red row, "<title>, updated" on an orange one, and "Inbox, <n> unread" on the tab ("<n> waiting" with an
   older bridge).
 - A long-press (phone) or secondary click (desktop) on a waiting page or To-do row, approvals aside, opens its menu:
   "Mark as unread" for a read row that is not snoozed, then "Remind me" with In 1 hour, Tomorrow (9:00 the next day)

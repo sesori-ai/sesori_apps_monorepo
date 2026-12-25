@@ -88,7 +88,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 61;
+  int get schemaVersion => 62;
 
   /// Never bind what a user wrote in a migration: if the database closes midway,
   /// the error still quotes the values, and it ends up in logs.
@@ -635,6 +635,13 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from60To61: (m, schema) async {
         // Sesori was told about no unreachable agent before v61.
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.unreachableToldAt);
+      },
+      from61To62: (m, schema) async {
+        // Every read known before v62: the current one, and a page's first opening.
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.lastReadAt);
+        await customStatement("UPDATE sesori_question_pages SET last_read_at = COALESCE(read_at, opened_at)");
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.lastReadAt);
+        await customStatement("UPDATE sesori_todos SET last_read_at = read_at");
       },
     ),
     beforeOpen: (details) async {

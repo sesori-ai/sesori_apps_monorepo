@@ -8140,6 +8140,12 @@ abstract class AppLocalizations {
   /// **'{tab}, {count} waiting'**
   String sesoriTabWaiting(String tab, int count);
 
+  /// Screen reader label of the title of an Inbox item that changed since the user last opened it.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, updated'**
+  String sesoriInboxUpdatedTitle(String title);
+
   /// Screen reader label of an unread Inbox item's title.
   ///
   /// In en, this message translates to:

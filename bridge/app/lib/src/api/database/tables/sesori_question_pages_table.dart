@@ -72,6 +72,11 @@ class SesoriQuestionPagesTable() extends Table {
   /// marking it unread leaves alone.
   IntColumn get readAt => integer().nullable()();
 
+  /// When the user last read the page, in UTC milliseconds; null when they
+  /// never did. Unlike [readAt] nothing clears it, so an unread page that
+  /// changed since is told from one never opened.
+  IntColumn get lastReadAt => integer().nullable()();
+
   /// When the snoozed page comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   IntColumn get snoozedUntil => integer().nullable()();

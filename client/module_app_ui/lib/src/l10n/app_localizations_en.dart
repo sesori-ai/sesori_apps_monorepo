@@ -4782,6 +4782,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriInboxUpdatedTitle(String title) {
+    return '$title, updated';
+  }
+
+  @override
   String sesoriInboxUnreadTitle(String title) {
     return '$title, unread';
   }

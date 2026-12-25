@@ -30,6 +30,7 @@ extension QuestionPageMapper on QuestionPage {
     updatedAt: updatedAt?.millisecondsSinceEpoch,
     revision: revision,
     readAt: readAt?.millisecondsSinceEpoch,
+    lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     opening: opening,
     state: switch (state) {
@@ -68,6 +69,7 @@ extension TodoMapper on Todo {
     createdAt: createdAt.millisecondsSinceEpoch,
     updatedAt: updatedAt?.millisecondsSinceEpoch,
     readAt: readAt?.millisecondsSinceEpoch,
+    lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     question: switch (question) {
       TodoQuestionOpen(:final text, :final askedAt) => SesoriInboxTodoQuestion.asked(

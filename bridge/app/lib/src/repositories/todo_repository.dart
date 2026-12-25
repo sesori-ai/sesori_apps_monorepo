@@ -64,6 +64,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() || TodoNotification() => null,
       },
       readAt: null,
+      lastReadAt: null,
       snoozedUntil: null,
     );
     await _dao.insertTodo(row: row);
@@ -398,6 +399,10 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       },
       readAt: switch (row.readAt) {
         final readAt? => _time(readAt),
+        null => null,
+      },
+      lastReadAt: switch (row.lastReadAt) {
+        final lastReadAt? => _time(lastReadAt),
         null => null,
       },
       snoozedUntil: switch (row.snoozedUntil) {

@@ -36,6 +36,10 @@ final class const QuestionPage({
   /// When the user last read it; null while unread.
   required final DateTime? readAt,
 
+  /// When the user last read it, kept while it is unread again; null when they
+  /// never did.
+  required final DateTime? lastReadAt,
+
   /// When it comes back from a snooze, unread; null when not snoozed.
   required final DateTime? snoozedUntil,
 

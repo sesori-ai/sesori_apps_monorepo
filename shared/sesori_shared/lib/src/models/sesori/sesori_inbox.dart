@@ -137,6 +137,12 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// from a snooze since. Older bridges never send it.
     required int? readAt,
 
+    /// When the user last read it, in UTC milliseconds, kept while it is
+    /// unread again. Null when they never did.
+    // COMPATIBILITY 2026-12-25 (v2.0.0): older bridges omit it, which reads as null; apps then show an item
+    // that changed since as unread. Remove this note once no supported bridge predates it.
+    required int? lastReadAt,
+
     /// When a snoozed page comes back unread, in UTC milliseconds; null when
     /// it is not snoozed.
     required int? snoozedUntil,
@@ -219,6 +225,12 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     /// unread: filed, marked unread, changed by Sesori or back from a snooze
     /// since. Older bridges never send it.
     required int? readAt,
+
+    /// When the user last read it, in UTC milliseconds, kept while it is
+    /// unread again. Null when they never did.
+    // COMPATIBILITY 2026-12-25 (v2.0.0): older bridges omit it, which reads as null; apps then show an item
+    // that changed since as unread. Remove this note once no supported bridge predates it.
+    required int? lastReadAt,
 
     /// When a snoozed To-do comes back unread, in UTC milliseconds; null when
     /// it is not snoozed.
