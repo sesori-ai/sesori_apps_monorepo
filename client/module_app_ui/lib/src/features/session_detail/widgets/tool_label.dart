@@ -4,7 +4,8 @@ import "../../../l10n/app_localizations.dart";
 
 /// The label a tool row shows: what one of Sesori's own tools did once it
 /// completed (until then `Sesori › tool`, beside the row's status), an MCP
-/// tool as `server › tool`, or any other tool's name as the harness gave it.
+/// tool as `server › tool`, OpenCode's code mode in words, or any other tool's
+/// name as the harness gave it.
 String toolLabel({required AppLocalizations loc, required MessagePartTool part}) {
   final sesoriTool = part.sesoriTool;
   if (sesoriTool != null) {
@@ -13,6 +14,13 @@ String toolLabel({required AppLocalizations loc, required MessagePartTool part})
         : loc.sesoriToolCalling(_inWords(name: sesoriTool));
   }
   if (part.tool.isEmpty) return loc.sessionDetailToolUnknown;
+  if (part.tool == _codeModeTool) {
+    return switch (part.state.status) {
+      ToolStatus.running => loc.sessionDetailWorking,
+      ToolStatus.completed || ToolStatus.error => loc.sessionDetailToolRanScript,
+      ToolStatus.pending || ToolStatus.cancelled || ToolStatus.unknown => loc.sessionDetailToolRunScript,
+    };
+  }
   final mcp = parseMcpToolName(name: part.tool);
   return switch (mcp) {
     null => part.tool,
@@ -38,6 +46,10 @@ String toolLabel({required AppLocalizations loc, required MessagePartTool part})
   if (dot > 0 && dot + 1 < rest.length) return (server: rest.substring(0, dot), tool: rest.substring(dot + 1));
   return null;
 }
+
+/// OpenCode's code-mode tool: a script that calls other tools. Its bare name
+/// says nothing to the user.
+const _codeModeTool = "execute";
 
 const _mcpPrefix = "mcp__";
 

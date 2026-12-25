@@ -54,6 +54,28 @@ void main() {
   });
 
   group("toolLabel", () {
+    test("says in words that OpenCode's code mode ran", () {
+      expect(label(tool: "execute", sesoriTool: null, detail: null), "Ran a script");
+    });
+
+    test("OpenCode's code mode reads as run only once it is over", () {
+      for (final (status, text) in [
+        (ToolStatus.pending, "Run a script"),
+        (ToolStatus.running, "Working…"),
+        (ToolStatus.cancelled, "Run a script"),
+        (ToolStatus.error, "Ran a script"),
+      ]) {
+        final part = _part(tool: "execute", sesoriTool: null, detail: null);
+        expect(
+          toolLabel(
+            loc: loc,
+            part: part.copyWith(state: part.state.copyWith(status: status)),
+          ),
+          text,
+        );
+      }
+    });
+
     test("names the agent a message went to, or says an agent", () {
       const detail = SesoriToolDetail.messageAgent(
         truncated: false,

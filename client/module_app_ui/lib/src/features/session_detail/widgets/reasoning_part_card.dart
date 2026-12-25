@@ -12,6 +12,9 @@ class const ReasoningPartCard({
   super.key,
   required final String text,
   required final bool isStreaming,
+
+  /// Whether the row shows some of [text]. A tap opens all of it either way.
+  required final bool showsWords,
   required final String partId,
   required final String messageId,
 }) extends StatefulWidget {
@@ -69,11 +72,13 @@ class _ReasoningPartCardState() extends State<ReasoningPartCard> {
                     color: prego.colors.textSecondary,
                   ),
                   label: widget.isStreaming ? loc.sessionDetailThinking : loc.sessionDetailThought,
-                  detail: widget.isStreaming || widget.text.isEmpty ? null : TextSpan(text: _previewText),
+                  detail: widget.isStreaming || widget.text.isEmpty || !widget.showsWords
+                      ? null
+                      : TextSpan(text: _previewText),
                   live: widget.isStreaming,
                   color: null,
                   trailing: TranscriptTrailingLatestWords(
-                    text: widget.isStreaming ? widget.text : null,
+                    text: widget.isStreaming && widget.showsWords ? widget.text : null,
                     style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                   ),
                 ),

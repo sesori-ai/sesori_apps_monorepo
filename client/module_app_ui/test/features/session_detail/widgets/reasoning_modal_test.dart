@@ -239,7 +239,13 @@ void main() {
               openBridgeSettings: () {},
               openSideChat: null,
               child: Scaffold(
-                body: ReasoningPartCard(text: text, isStreaming: streaming, partId: "reasoning", messageId: "message"),
+                body: ReasoningPartCard(
+                  text: text,
+                  isStreaming: streaming,
+                  showsWords: true,
+                  partId: "reasoning",
+                  messageId: "message",
+                ),
               ),
             ),
           ),

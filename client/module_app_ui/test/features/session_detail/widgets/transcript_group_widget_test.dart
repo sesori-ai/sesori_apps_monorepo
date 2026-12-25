@@ -5,9 +5,11 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_motion.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -58,8 +60,48 @@ TranscriptGroupBlock _group({required List<MessagePart> parts, Map<String, Strin
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
+const _chat = SessionDetailLoaded(
+  interaction: SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
+  messages: [],
+  launchHandoff: null,
+  olderMessagesCursor: null,
+  userMessagesBeforeOldest: null,
+  promptIndex: null,
+  streamingText: {},
+  sessionStatus: SessionStatus.idle(),
+  pendingQuestions: [],
+  pendingPermissions: [],
+  sessionTitle: null,
+  session: testConstSession,
+  pluginId: "opencode",
+  supportsPromptAttachments: false,
+  supportsFileUploads: false,
+  offersSessionMcp: true,
+  sideQuestions: SideQuestionAvailability.unresolved,
+  assistantAgentModel: null,
+  children: [],
+  childStatuses: {},
+  isRootSession: true,
+  isArchived: false,
+  queuedMessages: [],
+  bridgePromptAttachments: {},
+  localSend: LocalSendPhase.idle(),
+  availableAgents: [],
+  availableProviders: [],
+  availableCommands: [],
+  selectedAgent: "build",
+  selectedAgentModel: null,
+  promptDefaults: null,
+  fastMode: false,
+  stagedCommand: null,
+  isRefreshing: false,
+  cannotContinueMessage: null,
+  namesCommandInvocations: false,
+);
+
 Widget _app({
   required TranscriptGroupBlock group,
+  SessionDetailState chat = _chat,
   bool disableAnimations = false,
   double width = 400,
   PregoInteractionMode mode = PregoInteractionMode.touch,
@@ -72,6 +114,8 @@ Widget _app({
   // Lets a test take the row away while its panel stays open.
   ValueListenable<bool>? rowShown,
 }) {
+  final cubit = _MockSessionDetailCubit();
+  when(() => cubit.state).thenReturn(chat);
   final row = TranscriptGroupWidget(
     key: ValueKey(group.id),
     projectId: projectId,
@@ -97,7 +141,7 @@ Widget _app({
     openBridgeSettings: () {},
     openSideChat: null,
     child: BlocProvider<SessionDetailCubit>.value(
-      value: _MockSessionDetailCubit(),
+      value: cubit,
       child: Scaffold(
         body: MediaQuery(
           data: MediaQueryData(disableAnimations: disableAnimations),
@@ -148,6 +192,25 @@ final _finishedParts = [
 double _height(WidgetTester tester) => tester.getSize(find.byType(TranscriptGroupWidget)).height;
 
 void main() {
+  testWidgets("Sesori's chat shows that it thinks, not the words", (tester) async {
+    final sesoriChat = _chat.copyWith(sesoriChatMatch: SesoriChatMatch.sesoriChat);
+    final thinking = _group(
+      parts: [_thought(id: "r1", text: "")],
+      streamingText: const {"r1": "send the message with the work_item"},
+    );
+    await tester.pumpWidget(_app(group: thinking, chat: sesoriChat, disableAnimations: true, showsLoneStep: true));
+    expect(find.text("Thinking..."), findsOneWidget);
+    expect(find.textContaining("work_item"), findsNothing);
+
+    final done = _group(
+      parts: [_thought(id: "r1", text: "send the message with the work_item")],
+    );
+    await tester.pumpWidget(_app(group: done, chat: sesoriChat, disableAnimations: true, showsLoneStep: true));
+    await tester.pumpAndSettle();
+    expect(find.text("Thought"), findsOneWidget);
+    expect(find.textContaining("work_item"), findsNothing);
+  });
+
   testWidgets("under a pointer a group opens its steps in a popover, closed by Esc or an outside click", (
     tester,
   ) async {

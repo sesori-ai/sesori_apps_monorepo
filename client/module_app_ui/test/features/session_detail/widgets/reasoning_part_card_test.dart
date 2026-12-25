@@ -28,6 +28,7 @@ void main() {
         body: ReasoningPartCard(
           text: text,
           isStreaming: isStreaming,
+          showsWords: true,
           partId: partId,
           messageId: messageId,
         ),
@@ -273,7 +274,15 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: ListView(
-          children: [ReasoningPartCard(text: text, isStreaming: isStreaming, partId: "part-1", messageId: "msg-1")],
+          children: [
+            ReasoningPartCard(
+              text: text,
+              isStreaming: isStreaming,
+              showsWords: true,
+              partId: "part-1",
+              messageId: "msg-1",
+            ),
+          ],
         ),
       ),
     );
