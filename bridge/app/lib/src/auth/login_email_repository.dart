@@ -1,4 +1,4 @@
-import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show Console, Log;
+import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show Console;
 import 'package:sesori_shared/sesori_shared.dart';
 
 import 'login_email_api.dart';
@@ -8,23 +8,28 @@ class LoginEmailRepository({
   required final LoginEmailApi emailAuthApi,
   required final ({String email, String password}) Function() promptForCredentials,
 }) {
-  Future<TokenData> performEmailLogin() async {
-    final credentials = promptForCredentials();
+  static const _maxAttempts = 3;
 
-    try {
-      final (tokens, username) = await _performEmailLoginInternal(
-        email: credentials.email,
-        password: credentials.password,
-      );
-      if (username case final name? when name.isNotEmpty) {
-        Console.message('Login successful! Welcome, $name');
-      } else {
-        Console.message('Login successful!');
+  /// Asks again after a wrong email or password, up to [_maxAttempts] times.
+  Future<TokenData> performEmailLogin() async {
+    for (var attempt = 1; ; attempt++) {
+      final credentials = promptForCredentials();
+      try {
+        final (tokens, username) = await _performEmailLoginInternal(
+          email: credentials.email,
+          password: credentials.password,
+        );
+        if (username case final name? when name.isNotEmpty) {
+          Console.message('Login successful! Welcome, $name');
+        } else {
+          Console.message('Login successful!');
+        }
+        return tokens;
+      } on InvalidCredentialsException catch (error) {
+        if (attempt == _maxAttempts) rethrow;
+        // The hidden password leaves the cursor on the prompt's line.
+        Console.message('\n${error.message} Try again.');
       }
-      return tokens;
-    } on EmailLoginException catch (e, stackTrace) {
-      Log.e('Email login failed: ${e.message}', e.cause, stackTrace);
-      rethrow;
     }
   }
 
@@ -39,19 +44,24 @@ class LoginEmailRepository({
       if (error.statusCode == 429) {
         throw RateLimitException();
       }
-      if (error.statusCode == 401) {
-        throw EmailLoginExceptionImpl(message: "invalid email or password", cause: error);
+      // 400: the address or password doesn't have the right form, such as an
+      // empty password or "name@gmail".
+      if (error.statusCode == 400 || error.statusCode == 401) {
+        throw InvalidCredentialsException(cause: error);
       }
       throw EmailLoginExceptionImpl(
-        message: "login failed: status ${error.statusCode}: ${error.body.trim()}",
+        message: "The server answered ${error.statusCode}: ${error.body.trim()}",
         cause: error,
       );
     } on Object catch (error, stackTrace) {
-      Error.throwWithStackTrace(EmailLoginExceptionImpl(message: "network error: $error", cause: error), stackTrace);
+      Error.throwWithStackTrace(
+        EmailLoginExceptionImpl(message: "Couldn't reach Sesori: $error", cause: error),
+        stackTrace,
+      );
     }
 
     if (authResponse.accessToken.isEmpty || authResponse.refreshToken.isEmpty) {
-      throw EmailLoginExceptionImpl(message: "response missing tokens", cause: null);
+      throw EmailLoginExceptionImpl(message: "The server's answer had no tokens.", cause: null);
     }
 
     return (

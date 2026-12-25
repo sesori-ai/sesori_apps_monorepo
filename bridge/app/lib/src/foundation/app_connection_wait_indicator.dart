@@ -17,7 +17,8 @@ class AppConnectionWaitIndicator({
   static const String waitingMessage = "Waiting for Sesori on your phone to connect";
   static const String staticWaitingMessage =
       "Waiting for Sesori on your phone to connect. The bridge is already running.";
-  static const String connectedMessage = "Sesori connected on your phone.";
+  static const String connectedMessage =
+      "Connected. Continue on your phone, and keep this window open while you use Sesori.";
   static const List<String> _unicodeFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
   static const List<String> _asciiFrames = ["|", "/", "-", r"\"];
   static const int _animatedLineWidth = waitingMessage.length + 2;

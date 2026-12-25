@@ -48,6 +48,14 @@ class EmailLoginExceptionImpl({@override required final String message, @overrid
   String toString() => "EmailLoginException: $message";
 }
 
+class InvalidCredentialsException({@override required final Object? cause}) implements EmailLoginException {
+  @override
+  final String message = "Wrong email or password.";
+
+  @override
+  String toString() => "InvalidCredentialsException: $message";
+}
+
 class RateLimitException() implements EmailLoginException {
   @override
   final String message = "Rate limit exceeded. Please try again later.";

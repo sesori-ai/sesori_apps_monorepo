@@ -1123,17 +1123,28 @@ class const BridgeRuntimeRunner._() {
       final startResult = await sessionStart;
       if (startResult == OrchestratorSessionStartResult.ready) {
         if (onboardingPreparation case final preparation?) {
-          final decision = await Future.any<AppClientOnboardingDecision>([
-            sessionRun.then((_) => AppClientOnboardingDecision.skip),
+          // Null once the session ended first.
+          final decision = await Future.any<AppClientOnboardingDecision?>([
+            sessionRun.then((_) => null),
             preparation,
           ]);
-          if (decision == AppClientOnboardingDecision.prompt) {
-            _presentAppOnboardingPrompt(environment: environment);
-            await _waitForFirstPhoneConnection(
-              firstPhoneConnected: activeRuntime.session.firstPhoneConnected,
-              sessionRun: sessionRun,
-              environment: environment,
-            );
+          final firstPhoneConnected = activeRuntime.session.firstPhoneConnected;
+          switch (decision) {
+            case AppClientOnboardingDecision.prompt:
+              _presentAppOnboardingPrompt(environment: environment);
+              await _waitForFirstPhoneConnection(
+                firstPhoneConnected: firstPhoneConnected,
+                sessionRun: sessionRun,
+                environment: environment,
+              );
+            case AppClientOnboardingDecision.skip:
+              // No spinner: this wait can last for hours, with log lines in between.
+              Console.message("\nOpen Sesori on your phone to continue.\n");
+              firstPhoneConnected
+                  .then((_) => Console.message("\n${AppConnectionWaitIndicator.connectedMessage}\n"))
+                  .ignore();
+            case null:
+              break;
           }
         }
         await sessionRun;
@@ -1164,6 +1175,10 @@ class const BridgeRuntimeRunner._() {
         // of retrying a refresh that can never succeed; the next start signs in.
         Log.w("Saved sign-in rejected", error, stackTrace);
         Console.error("Your Sesori sign-in has expired. Run `sesori-bridge` again to sign in.");
+        return 1;
+      }
+      if (error is EmailLoginException) {
+        Console.error("\nSign-in failed. ${error.message}");
         return 1;
       }
       Log.e("Bridge startup or session failed", error, stackTrace);

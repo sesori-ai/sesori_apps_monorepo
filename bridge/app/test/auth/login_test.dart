@@ -487,17 +487,44 @@ void main() {
       expect(tokens.lastProvider, equals(AuthProvider.email));
     });
 
-    test('401 from API throws EmailLoginExceptionImpl', () async {
-      final mockApi = _MockLoginEmailApi.unauthorized();
+    test('a wrong password asks again and the next try signs in', () async {
+      final passwords = ['wrong', 'password123'];
       final repository = LoginEmailRepository(
-        emailAuthApi: mockApi,
-        promptForCredentials: mockPrompt,
+        emailAuthApi: _MockLoginEmailApi(),
+        promptForCredentials: () => (email: 'test@example.com', password: passwords.removeAt(0)),
       );
 
-      expect(
-        repository.performEmailLogin,
-        throwsA(isA<EmailLoginExceptionImpl>()),
+      final tokens = await repository.performEmailLogin();
+
+      expect(tokens.accessToken, equals('test-access-token'));
+      expect(passwords, isEmpty);
+    });
+
+    test('an address the server calls malformed asks again', () async {
+      final emails = ['name@gmail', 'test@example.com'];
+      final repository = LoginEmailRepository(
+        emailAuthApi: _MockLoginEmailApi(),
+        promptForCredentials: () => (email: emails.removeAt(0), password: 'password123'),
       );
+
+      final tokens = await repository.performEmailLogin();
+
+      expect(tokens.accessToken, equals('test-access-token'));
+      expect(emails, isEmpty);
+    });
+
+    test('a third wrong password ends the sign-in', () async {
+      var prompts = 0;
+      final repository = LoginEmailRepository(
+        emailAuthApi: _MockLoginEmailApi.unauthorized(),
+        promptForCredentials: () {
+          prompts++;
+          return mockPrompt();
+        },
+      );
+
+      await expectLater(repository.performEmailLogin, throwsA(isA<InvalidCredentialsException>()));
+      expect(prompts, 3);
     });
 
     test('429 from API throws RateLimitException', () async {
@@ -610,7 +637,10 @@ class _MockLoginEmailApi._(final AuthResponse _response, final int? _errorStatus
 
   @override
   Future<AuthResponse> loginWithEmail({required String email, required String password}) async {
-    if (_errorStatus == 401) {
+    if (email == 'name@gmail') {
+      throw EmailAuthApiException(statusCode: 400, body: '{"error":"Invalid request"}');
+    }
+    if (_errorStatus == 401 || password == 'wrong') {
       throw EmailAuthApiException(statusCode: 401, body: 'Unauthorized');
     }
     if (_errorStatus == 429) {

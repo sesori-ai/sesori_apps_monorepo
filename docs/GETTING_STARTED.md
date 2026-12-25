@@ -92,6 +92,8 @@ You will see something like:
 Login successful! Welcome, <username>
 Relay:  https://relay.sesori.com
 Waiting for relay events...
+
+Open Sesori on your phone to continue.
 ```
 
 ## 5. Connect the app
