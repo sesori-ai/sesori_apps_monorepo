@@ -128,12 +128,15 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   `push_error` (also a failed request, no answer within 15 seconds, or an unknown outcome with no device notified) are
   not, and the tool says why.
 - Low disk space: the bridge checks the free space on the volume holding the user's home folder at start and every 5
-  minutes (`df -Pk` on macOS and Linux, PowerShell `PSDrive.Free` on Windows). Falling below 5 GiB sends each live
-  profile's orchestrator one after-turn notice; falling below 1 GiB sends one more, plus an urgent push as Sesori in
+  minutes (`df -Pk` on macOS and Linux, PowerShell `PSDrive` on Windows). The low line is 5 GiB, or a tenth of a disk
+  smaller than 50 GiB; the critical line is a fifth of the low line (1 GiB from 50 GiB up). Falling below the low line sends each live
+  profile's orchestrator one after-turn notice; falling below the critical line sends one more, plus an urgent push as Sesori in
   the first orchestrator's profile, then kept as an urgent ordinary To-do on a best-effort basis (a full disk can fail
   the write; the push and notice still go out). That alert stays out of `notify_user`'s urgent cap, the critical notice
   says whether the push reached a device, and a push that failed to send is sent again at the next check. A fall straight past both lines sends only the
-  critical one. Each warning goes out once per fall and re-arms only once free space is back 512 MiB above its line.
+  critical one. Each warning goes out once per fall and re-arms only once free space is back a tenth of the low line above
+  its line. Both notices let the orchestrator remove only build outputs and caches on its own; it asks the user, with a
+  list and sizes, before removing a worktree or anything else.
   A fall with no orchestrator yet stays pending for the next check, and a queued notice is dropped when space
   recovered or the fall went critical before delivery. The state is not persisted, so a bridge started on a low disk
   warns again.

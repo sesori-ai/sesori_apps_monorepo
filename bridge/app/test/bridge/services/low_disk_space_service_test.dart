@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/disk_space_api.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/repositories/disk_space_repository.dart";
@@ -32,8 +33,10 @@ void main() {
   late _Notifications notifications;
   late LowDiskSpaceService service;
 
-  Future<void> checkAt({required int free}) async {
-    disk.free = free;
+  Future<void> checkAt({required int free, int total = 500 * _gib}) async {
+    disk
+      ..free = free
+      ..total = total;
     await service.check();
     await pumpEventQueue();
   }
@@ -175,6 +178,31 @@ void main() {
       expect(notices.sent.single.notice.guidance, contains("Sesori told the user's phone."));
     });
 
+    test("a small disk warns at a tenth of its size and goes critical at a fiftieth", () async {
+      const total = 10 * _gib;
+      await checkAt(free: 3 * _gib, total: total);
+      expect(notices.sent, isEmpty);
+
+      await checkAt(free: total ~/ 10 - 1, total: total);
+      expect(summaries(), ["Disk space low · 1.0 GiB free"]);
+      expect(notifications.sent, isEmpty);
+
+      await checkAt(free: total ~/ 50 - 1, total: total);
+      expect(summaries().last, "Disk almost full · 0.2 GiB free");
+      expect(notifications.sent, hasLength(1));
+    });
+
+    test("both notices have Sesori ask before removing a worktree", () async {
+      await checkAt(free: 4 * _gib);
+      await checkAt(free: _gib ~/ 2);
+
+      expect(notices.sent, hasLength(2));
+      for (final sent in notices.sent) {
+        expect(sent.notice.guidance, contains("Never remove a worktree, or anything else, without asking"));
+        expect(sent.notice.guidance, contains("ask the user first, with a list"));
+      }
+    });
+
     test("a fall straight past both lines sends only the critical warning", () async {
       await checkAt(free: _gib ~/ 2);
       await checkAt(free: 3 * _gib);
@@ -234,15 +262,16 @@ void main() {
 
 class _Disk() implements DiskSpaceRepository {
   int free = 0;
+  int total = 500 * _gib;
   Object? error;
 
   @override
   String get homePath => "/Users/dev";
 
   @override
-  Future<int> homeFreeBytes() async {
+  Future<DiskSpace> homeSpace() async {
     if (error case final error?) throw error;
-    return free;
+    return (freeBytes: free, totalBytes: total);
   }
 }
 
