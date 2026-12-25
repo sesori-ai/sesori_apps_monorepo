@@ -7,7 +7,7 @@ import "package:test/test.dart";
 import "../../helpers/fake_process_runner.dart";
 
 void main() {
-  test("macOS reads the Available column of df -Pk in bytes", () async {
+  test("macOS reads the size and the Available column of df -Pk in bytes", () async {
     final processRunner = RecordingProcessRunner(
       stdout: """
 Filesystem   1024-blocks      Used Available Capacity  Mounted on
@@ -16,7 +16,7 @@ Filesystem   1024-blocks      Used Available Capacity  Mounted on
     );
     final api = DiskSpaceApi.forPlatform(processRunner: processRunner, platform: PlatformOs.macos);
 
-    expect(await api.freeBytes(path: "/Users/dev"), 36068864 * 1024);
+    expect(await api.read(path: "/Users/dev"), (freeBytes: 36068864 * 1024, totalBytes: 971350180 * 1024));
     expect(processRunner.executable, "df");
     expect(processRunner.arguments, ["-Pk", "/Users/dev"]);
   });
@@ -30,7 +30,7 @@ Filesystem                 1024-blocks    Used Available Capacity Mounted on
     );
     final api = DiskSpaceApi.forPlatform(processRunner: processRunner, platform: PlatformOs.linux);
 
-    expect(await api.freeBytes(path: "/media/My Share/dev"), 103809024 * 1024);
+    expect(await api.read(path: "/media/My Share/dev"), (freeBytes: 103809024 * 1024, totalBytes: 104857600 * 1024));
   });
 
   test("df output without a filesystem line is a format error", () async {
@@ -39,7 +39,7 @@ Filesystem                 1024-blocks    Used Available Capacity Mounted on
       platform: PlatformOs.macos,
     );
 
-    await expectLater(api.freeBytes(path: "/Users/dev"), throwsA(isA<FormatException>()));
+    await expectLater(api.read(path: "/Users/dev"), throwsA(isA<FormatException>()));
   });
 
   test("unparsable PowerShell output is a format error", () async {
@@ -48,7 +48,7 @@ Filesystem                 1024-blocks    Used Available Capacity Mounted on
       platform: PlatformOs.windows,
     );
 
-    await expectLater(api.freeBytes(path: r"C:\Users\dev"), throwsA(isA<FormatException>()));
+    await expectLater(api.read(path: r"C:\Users\dev"), throwsA(isA<FormatException>()));
   });
 
   test("a failing df throws a ProcessException", () async {
@@ -57,15 +57,18 @@ Filesystem                 1024-blocks    Used Available Capacity Mounted on
       platform: PlatformOs.linux,
     );
 
-    await expectLater(api.freeBytes(path: "/nope"), throwsA(isA<ProcessException>()));
+    await expectLater(api.read(path: "/nope"), throwsA(isA<ProcessException>()));
   });
 
-  test("Windows reads the home drive's free bytes from PowerShell", () async {
-    final processRunner = RecordingProcessRunner(stdout: "53687091200\r\n");
+  test("Windows reads the home drive's free bytes and size from PowerShell", () async {
+    final processRunner = RecordingProcessRunner(stdout: "53687091200 10737418240\r\n");
     final api = DiskSpaceApi.forPlatform(processRunner: processRunner, platform: PlatformOs.windows);
 
-    expect(await api.freeBytes(path: r"C:\Users\O'Neil"), 53687091200);
+    expect(await api.read(path: r"C:\Users\O'Neil"), (freeBytes: 53687091200, totalBytes: 64424509440));
     expect(processRunner.executable, "powershell");
-    expect(processRunner.arguments?.last, r"(Get-Item -LiteralPath 'C:\Users\O''Neil').PSDrive.Free");
+    expect(
+      processRunner.arguments?.last,
+      r"$d = (Get-Item -LiteralPath 'C:\Users\O''Neil').PSDrive; '{0} {1}' -f $d.Free, $d.Used",
+    );
   });
 }

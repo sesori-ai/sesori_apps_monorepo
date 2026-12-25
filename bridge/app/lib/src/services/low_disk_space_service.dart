@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
@@ -12,11 +13,10 @@ import "session_notice_service.dart";
 import "user_notification_service.dart";
 
 /// Warns before the disk holding the user's home folder fills, as it did
-/// during agent builds on 2026-12-14. Below [warnBelowBytes] free, each
-/// orchestrator gets one notice; below [criticalBelowBytes], one more, and the
-/// user's phone gets an urgent notification. Each warning goes out once per
-/// fall, and is armed again only once free space is back [rearmMarginBytes]
-/// above its line. Nothing is kept across a bridge restart, so a bridge
+/// during agent builds on 2026-12-14. Below the low line, each orchestrator
+/// gets one notice; below the critical line, one more, and the user's phone
+/// gets an urgent notification. Each warning goes out once per fall, and is
+/// armed again only once free space is back a margin above its line. Nothing is kept across a bridge restart, so a bridge
 /// started on a full disk warns again.
 class LowDiskSpaceService({
   required final DiskSpaceRepository _disk,
@@ -26,9 +26,18 @@ class LowDiskSpaceService({
   required final UserNotificationService _notifications,
 }) {
   static const int _gibibyte = 1024 * 1024 * 1024;
-  static const int warnBelowBytes = 5 * _gibibyte;
-  static const int criticalBelowBytes = 1 * _gibibyte;
-  static const int rearmMarginBytes = _gibibyte ~/ 2;
+
+  /// The low line: 5 GiB, or a tenth of a disk smaller than 50 GiB. The
+  /// critical line is a fifth of it and the re-arm margin a tenth, so all three
+  /// keep their distance on a small disk.
+  static int lowLineBytes({required int totalBytes}) => min(5 * _gibibyte, totalBytes ~/ 10);
+
+  /// What both notices let the orchestrator delete. A worktree can hold ignored
+  /// files that exist nowhere else, such as a `.env`.
+  static const String _whatToRemove =
+      "To free space, remove on your own only what can be built or downloaded again: build outputs and caches. Never "
+      "remove a worktree, or anything else, without asking: a worktree can hold ignored files that exist nowhere else, "
+      "such as a .env. If more has to go, ask the user first, with a list of what you would remove and its size.";
 
   /// The collapse key of the phone alert.
   static const String _alertKey = "bridge-alert-disk-space";
@@ -47,17 +56,20 @@ class LowDiskSpaceService({
   /// calls for. Never throws.
   Future<void> check() async {
     try {
-      final free = await _disk.homeFreeBytes();
-      if (_low != null && free >= warnBelowBytes + rearmMarginBytes) _low = null;
-      if (_critical != null && free >= criticalBelowBytes + rearmMarginBytes) {
+      final (freeBytes: free, :totalBytes) = await _disk.homeSpace();
+      final lowLine = lowLineBytes(totalBytes: totalBytes);
+      final criticalLine = lowLine ~/ 5;
+      final rearmMargin = lowLine ~/ 10;
+      if (_low != null && free >= lowLine + rearmMargin) _low = null;
+      if (_critical != null && free >= criticalLine + rearmMargin) {
         _critical = null;
         _phonePending = false;
       }
       // A fall straight past both lines sends only the critical warning.
       final DiskSpaceLevel? level;
-      if (_critical == null && free < criticalBelowBytes) {
+      if (_critical == null && free < criticalLine) {
         level = DiskSpaceLevel.critical;
-      } else if (_low == null && free < warnBelowBytes) {
+      } else if (_low == null && free < lowLine) {
         level = DiskSpaceLevel.low;
       } else {
         level = null;
@@ -139,13 +151,11 @@ class LowDiskSpaceService({
               },
               guidance: switch (warning.level) {
                 DiskSpaceLevel.low =>
-                  "The disk holding the user's home folder has only $gib GiB free, under Sesori's 5 GiB warning "
-                      "line. Builds and agents fail once it is full. Free space: remove build outputs, caches and "
-                      "worktrees no longer needed, and avoid starting large builds until there is room again.",
+                  "The disk holding the user's home folder has only $gib GiB free. Builds and agents fail "
+                      "once it is full. $_whatToRemove Avoid starting large builds until there is room again.",
                 DiskSpaceLevel.critical =>
-                  "The disk holding the user's home folder has only $gib GiB free, under Sesori's 1 GiB critical "
-                      "line.$phoneText Builds and agents are about to fail. Free space now: remove build outputs, "
-                      "caches and worktrees no longer needed, and hold off new builds until there is room again.",
+                  "The disk holding the user's home folder has only $gib GiB free.$phoneText Builds and "
+                      "agents are about to fail. $_whatToRemove Hold off new builds until there is room again.",
               },
               reference: null,
               detail: null,
