@@ -54,6 +54,8 @@ BridgeSummary _bridge({
   );
 }
 
+class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
+
 void main() {
   late MockProjectRepository mockProjectRepository;
   late MockConnectionService mockConnectionService;
@@ -152,6 +154,30 @@ void main() {
         "Computer: Macbook-Pro.local, offline",
       );
     });
+  });
+
+  testWidgets("the bar's computer button opens its menu while the app works on a computer that is gone", (
+    tester,
+  ) async {
+    final selectedComputer = _MockSelectedComputerService();
+    when(selectedComputer.targetBridgeId).thenAnswer((_) async => "removed");
+    await getIt.unregister<SelectedComputerService>();
+    getIt.registerSingleton<SelectedComputerService>(selectedComputer);
+    final computers = [_bridge(id: "b", name: "Studio Mac")];
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => computers);
+    await pumpScreen(tester);
+    mockRegisteredBridgesService.emitBridges(bridges: computers);
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text("Why is this needed?"))).pop();
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<PregoButtonsIconGlass>(find.byKey(const Key("home-computer"))).semanticLabel,
+      "Computer",
+    );
+    await tester.tap(find.byKey(const Key("home-computer")));
+    await tester.pumpAndSettle();
+    expect(find.text("Studio Mac"), findsOneWidget);
   });
 
   testWidgets("the How to start it sheet follows the computer as it changes while open", (tester) async {

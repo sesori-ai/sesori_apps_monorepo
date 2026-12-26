@@ -34,9 +34,10 @@ VoidCallback? _manageComputersFrom({required BuildContext context, required Home
 /// the current computer first, since the button does not name it.
 ///
 /// It holds its place in every state, so the bar never shifts. Until a
-/// computer is named it takes no taps and shows no dot: while the lookup runs
-/// it looks as it will once named, and with no computer to name it looks
-/// disabled.
+/// computer is named it shows no dot, and it takes no taps unless the account
+/// has computers to switch to, as when the app still works on one that was
+/// removed: while the lookup runs it looks as it will once named, and with no
+/// computer at all it looks disabled.
 class const HomeComputerButton({
   super.key,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -56,6 +57,7 @@ class const HomeComputerButton({
       BridgeIdentityNamed(:final bridge) => bridge.name,
       BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
     };
+    final hasComputers = context.select((ComputerSwitcherCubit cubit) => cubit.state.computers.isNotEmpty);
     final label = name == null
         ? loc.homeComputerButtonUnnamed
         : switch (status) {
@@ -76,7 +78,7 @@ class const HomeComputerButton({
               icon: TablerRegular.device_laptop,
               semanticLabel: label,
               iconColor: identity is BridgeIdentityPending ? prego.colors.textPrimary : null,
-              onPressed: name == null ? null : toggle,
+              onPressed: name == null && !hasComputers ? null : toggle,
             ),
             PositionedDirectional(
               end: 1,
