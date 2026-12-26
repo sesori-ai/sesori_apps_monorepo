@@ -147,7 +147,7 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - On the phone the first run lies on Halo's field (ink navy with a slow veil in dark, cool paper in light), status bar
   included, with the ring's light spilling onto the field where the ring sits. The ring sits one status-bar inset below
   the top, not two. When setup opens the chat, the first run and its ring fade out, the field settles over 1.4 s into
-  the chat's own surface (`bgSurface1` dark, `bgSecondary` light), and the chat fades in over the last part of it, so it
+  the phone's page colour, the same grey the Inbox and every later start show, and the chat fades in over the last part of it, so it
   appears without a flash in either theme. The leaving first run keeps its place under the ring's light, and the chat
   takes no taps until it shows. Under reduced motion the ring leaves at once and the chat still dissolves in. Leaving
   that chat later fades it out in the usual 300 ms. A chat opened any other way has no field. Desktop keeps a plain

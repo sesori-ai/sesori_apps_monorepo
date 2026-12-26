@@ -23,8 +23,7 @@ import "../../theme/prego_theme.dart";
 ///
 /// Switching [arrived] on flares the veil once, alongside the presence's own
 /// arrival; mounting already arrived shows no flare. Switching [settled] on
-/// eases the whole field into the surface the next screen draws on
-/// (`bgSurface1` in dark mode, `bgSecondary` in light), exactly, so the hand-off
+/// eases the whole field into the theme's page colour, exactly, so the hand-off
 /// shows no flash. Once settled it stops drawing frames.
 ///
 /// Reduced motion holds a still frame with no flare; the settle still eases,
@@ -144,7 +143,7 @@ class _PregoHaloFieldState()
   Widget build(BuildContext context) {
     final colors = context.prego.colors;
     final light = colors.brightness == .light;
-    final settleColor = light ? colors.bgSecondary : colors.bgSurface1;
+    final settleColor = Theme.of(context).scaffoldBackgroundColor;
     final shader = _shader;
     if (shader == null) {
       return ColoredBox(color: widget.settled ? settleColor : (light ? _lightFallback : _darkFallback));
