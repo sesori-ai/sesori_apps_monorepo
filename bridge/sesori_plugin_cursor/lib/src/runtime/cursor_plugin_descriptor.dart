@@ -421,7 +421,7 @@ class const CursorPluginDescriptor({
         statusOutput.contains("not logged in") ||
         statusOutput.contains("logged out")) {
       return PluginSetupAuthenticationRequired.versioned(
-        actionHint: "Log in with the Cursor CLI on this machine, then retry setup detection.",
+        actionHint: CursorBinary.loginActionHint(binaryPath: executablePath),
         runtimeVersion: runtimeVersion,
       );
     }

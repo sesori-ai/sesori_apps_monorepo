@@ -118,6 +118,18 @@ void main() {
       await fake.close();
     });
 
+    test("the sign-in command quotes only a path that needs it", () {
+      for (final (path, command) in [
+        ("cursor-agent", "`cursor-agent login`"),
+        ("/opt/x-1.2/cursor-agent", "`/opt/x-1.2/cursor-agent login`"),
+        ("/Users/a b/cursor-agent", '`"/Users/a b/cursor-agent" login`'),
+        (r"C:\x\cursor-agent.cmd", r"`C:\x\cursor-agent.cmd login`"),
+        (r"C:\a b\cursor-agent.cmd", r'`& "C:\a b\cursor-agent.cmd" login`'),
+      ]) {
+        expect(CursorBinary.loginActionHint(binaryPath: path), contains(command));
+      }
+    });
+
     test("gives each Sesori launch a server name of its own, keeping its token", () {
       const minted = SesoriMcpLaunch(
         serverName: sesoriMcpServerName,
@@ -158,6 +170,64 @@ void main() {
       respondFrame(await waitForFrame(method), result);
       await pump();
     }
+
+    group("a failed authenticate", () {
+      late CursorPlugin installed;
+
+      setUp(() {
+        installed = CursorPlugin(
+          binaryPath: "/Users/a b/cursor-agent",
+          sesoriMcp: null,
+          launchDirectory: "/repo",
+          apiEndpoint: null,
+          processFactory: (_) async => fake,
+          sessionCleanupService: sessionCleanupService,
+          workspaceTrust: workspaceTrust,
+        );
+      });
+
+      tearDown(() => installed.dispose());
+
+      const command = '`"/Users/a b/cursor-agent" login`';
+      for (final (name, data, hint) in [
+        ("refused by Cursor names the sign-in command", {"details": "[unauthenticated] Error"}, command),
+        (
+          "that can't open a browser names the sign-in command",
+          {"message": "Failed to open browser for login. Please visit: https://example.com"},
+          command,
+        ),
+        (
+          "nobody finished names the sign-in command",
+          {"message": "Login failed or timed out. Please try again."},
+          command,
+        ),
+        ("without a connection isn't a missing sign-in", {"details": "[unavailable] connect ECONNREFUSED"}, null),
+      ]) {
+        test(name, () async {
+          final connecting = installed.ensureConnected();
+          await respond("initialize", {
+            "protocolVersion": 1,
+            "agentCapabilities": <String, dynamic>{},
+            "authMethods": [
+              {"id": "cursor_login", "name": "Cursor Login"},
+            ],
+          });
+          final authenticate = await waitForFrame("authenticate");
+          fake.emit({
+            "jsonrpc": "2.0",
+            "id": authenticate["id"],
+            "error": {
+              "code": -32603,
+              "message": "Internal error",
+              "data": data,
+            },
+          });
+
+          expect(await connecting, isFalse);
+          expect(installed.authenticationFailureActionHint, hint == null ? isNull : contains(hint));
+        });
+      }
+    });
 
     test("trusts the project folder before session/new", () async {
       final connecting = plugin.ensureConnected();
