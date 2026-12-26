@@ -115,8 +115,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
             GestureRecognizerFactoryWithHandlers<PregoSecondaryClickGestureRecognizer>(
               () => PregoSecondaryClickGestureRecognizer(debugOwner: this),
               (recognizer) =>
-                  recognizer.onSecondaryClick = ({required globalPosition}) =>
-                      _open(openMenu: openMenu, pressedAt: globalPosition),
+                  recognizer.onSecondaryClick = () => _open(openMenu: openMenu, pressedAt: recognizer.clickedAt),
             ),
       },
       child: Semantics(
@@ -136,19 +135,24 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
   this : super(allowedButtonsFilter: _isSecondary);
 
-  void Function({required Offset globalPosition})? onSecondaryClick;
+  VoidCallback? onSecondaryClick;
+
+  /// Where the last click landed, in global coordinates.
+  Offset? get clickedAt => _clickedAt;
+  Offset? _clickedAt;
 
   static bool _isSecondary(int buttons) => buttons == kSecondaryButton;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
+    _clickedAt = event.position;
     resolve(GestureDisposition.accepted);
   }
 
   @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent) onSecondaryClick?.call(globalPosition: event.position);
+    if (event is PointerUpEvent) onSecondaryClick?.call();
     if (event is PointerUpEvent || event is PointerCancelEvent) stopTrackingPointer(event.pointer);
   }
 
