@@ -942,6 +942,14 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i337.PluginRepository>(
       () => _i337.PluginRepository(api: gh<_i546.PluginApi>()),
     );
+    gh.lazySingleton<_i905.FeedbackPromptService>(
+      () => _i905.FeedbackPromptService(
+        connectionService: gh<_i369.ConnectionService>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+        repository: gh<_i723.FeedbackPromptRepository>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i864.VoiceSummaryRepository>(
       () => _i864.VoiceSummaryRepository(api: gh<_i874.VoiceSummaryApi>()),
     );
@@ -1128,16 +1136,6 @@ extension GetItInjectableX on _i174.GetIt {
         selectedComputerService: gh<_i370.SelectedComputerService>(),
         routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
-    );
-    gh.lazySingleton<_i905.FeedbackPromptService>(
-      () => _i905.FeedbackPromptService(
-        connectionService: gh<_i369.ConnectionService>(),
-        lifecycleSource: gh<_i904.LifecycleSource>(),
-        repository: gh<_i723.FeedbackPromptRepository>(),
-        sessionViewingService: gh<_i18.SessionViewingService>(),
-        routeSource: gh<_i366.RouteSource>(),
-      ),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i859.OmnioOrchestratorService>(
       () => _i859.OmnioOrchestratorService(

@@ -20,12 +20,14 @@ class _FakeAppReviewClient({@override required final bool allowsQuestionBeforeRe
 void main() {
   late FakeFeedbackPromptService feedbackPromptService;
   late MockProductAnalyticsService productAnalyticsService;
+  late MockRouteSource routeSource;
 
   setUpAll(registerAllFallbackValues);
 
   setUp(() {
     feedbackPromptService = FakeFeedbackPromptService();
     productAnalyticsService = stubbedProductAnalyticsService();
+    routeSource = MockRouteSource(initialRoute: AppRouteDef.sesori);
   });
 
   tearDown(() => feedbackPromptService.promptsController.close());
@@ -34,7 +36,49 @@ void main() {
     feedbackPromptService: feedbackPromptService,
     appReviewClient: appReviewClient,
     productAnalyticsService: productAnalyticsService,
+    routeSource: routeSource,
+    inboxGrace: const Duration(milliseconds: 20),
   );
+
+  group("on Sesori's Inbox", () {
+    late FeedbackPromptCubit cubit;
+
+    setUp(() => cubit = build(appReviewClient: _FakeAppReviewClient(allowsQuestionBeforeReview: true)));
+    tearDown(() => cubit.close());
+
+    Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 60));
+
+    test("asks for a due showing once it stayed in front", () async {
+      await settle();
+      expect(feedbackPromptService.showChecks, 0, reason: "home starts on the chat");
+
+      cubit.setInboxInFront(isInFront: true);
+      expect(feedbackPromptService.showChecks, 0);
+      await settle();
+
+      expect(feedbackPromptService.showChecks, 1);
+    });
+
+    test("does not ask when the user only passes by", () async {
+      cubit
+        ..setInboxInFront(isInFront: true)
+        ..setInboxInFront(isInFront: false);
+      await settle();
+
+      expect(feedbackPromptService.showChecks, 0);
+    });
+
+    test("does not ask under another page, and asks once the user is back", () async {
+      cubit.setInboxInFront(isInFront: true);
+      routeSource.emitRoute(AppRouteDef.sessionDetail);
+      await settle();
+      expect(feedbackPromptService.showChecks, 0);
+
+      routeSource.emitRoute(AppRouteDef.sesori);
+      await settle();
+      expect(feedbackPromptService.showChecks, 1);
+    });
+  });
 
   group("where Sesori may ask first, as on iOS", () {
     late _FakeAppReviewClient appReviewClient;

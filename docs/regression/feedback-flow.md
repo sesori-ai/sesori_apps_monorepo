@@ -130,9 +130,9 @@ neither shows the row nor fires the automatic prompt.
     is at least 5 points. A day of use is a calendar day on which a point was
     earned; the days need not be in a row, and failures and crashes keep them.
   - The prompt never opens over a chat, because its result may still be unread.
-    When it is due, it opens one second after the user leaves a chat for
-    Sesori's Inbox. It stays away when the user goes to another chat, to any
-    other page, or out of the app, and tries again the next time. On iOS the
+    When it is due, it opens once Sesori's Inbox has been in front for one
+    second. It stays away from the Chat and PRs tabs, from every other page or
+    sheet and while the app is in the background, and tries again the next time. On iOS the
     sheet opens on the root navigator; on Android Play In-App Review is
     requested.
     Firing clears every point and records the time in the same write.

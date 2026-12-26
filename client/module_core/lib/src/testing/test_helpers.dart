@@ -369,6 +369,12 @@ class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService 
   @override
   Future<void> recordYes() async => _yesAnswers++;
 
+  /// How often the Inbox asked for a due showing.
+  int showChecks = 0;
+
+  @override
+  Future<void> showIfDue() async => showChecks++;
+
   @override
   void recordRequest({required String sessionId}) => _requestedSessions.add(sessionId);
 

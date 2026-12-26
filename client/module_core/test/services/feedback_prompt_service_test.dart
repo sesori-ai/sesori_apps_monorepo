@@ -2,7 +2,6 @@ import "dart:async";
 
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/src/repositories/view_declaration_repository.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -25,11 +24,6 @@ class _FakeConfigSource() implements FeedbackPromptConfigSource {
 
   @override
   Future<FeedbackPromptConfigValues> fetchValues() async => values;
-}
-
-class _FakeViewRepository() extends Fake implements ViewDeclarationRepository {
-  @override
-  Future<void> sendSessionView({required String? sessionId}) async {}
 }
 
 Message _errorMessage({required String sessionId, required MessageErrorKind kind}) => Message.error(
@@ -70,8 +64,6 @@ void main() {
   late _FakeConfigSource configSource;
   late FeedbackPromptStorage storage;
   late FeedbackPromptService service;
-  late SessionViewingService viewingService;
-  late MockRouteSource routeSource;
   late List<void> prompts;
 
   setUp(() {
@@ -81,11 +73,7 @@ void main() {
     lifecycleSource = FakeLifecycleSource();
     configSource = _FakeConfigSource();
     storage = FeedbackPromptStorage(persister: _MemoryPersister());
-    viewingService = SessionViewingService(viewRepository: _FakeViewRepository(), lifecycleSource: lifecycleSource);
-    routeSource = MockRouteSource(initialRoute: AppRouteDef.sesori);
     service = FeedbackPromptService(
-      sessionViewingService: viewingService,
-      routeSource: routeSource,
       connectionService: connectionService,
       lifecycleSource: lifecycleSource,
       repository: FeedbackPromptRepository(
@@ -94,16 +82,13 @@ void main() {
       ),
     );
     // Tests that exercise the grace set their own.
-    service
-      ..finishedTurnGrace = Duration.zero
-      ..leftChatGrace = Duration.zero;
+    service.finishedTurnGrace = Duration.zero;
     prompts = [];
     service.prompts.listen(prompts.add);
   });
 
   tearDown(() async {
     await service.dispose();
-    await viewingService.onDispose();
     await events.close();
     await lifecycleSource.close();
   });
@@ -136,12 +121,10 @@ void main() {
     return startOwnTurn(sessionId: sessionId);
   }
 
-  /// Opens the chat of [sessionId] and goes back to the Inbox.
-  Future<void> leaveChat({String sessionId = "ses-a"}) async {
-    viewingService
-      ..setViewingSession(sessionId)
-      ..clearViewingSession(sessionId);
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+  /// Goes to the Inbox and lets a claimed showing reach [prompts].
+  Future<void> openInbox() async {
+    await service.showIfDue();
+    await Future<void>.delayed(Duration.zero);
   }
 
   /// Stores progress that is due, unless a value says otherwise.
@@ -181,11 +164,11 @@ void main() {
     service.start();
 
     await storeDue(points: {"ses-a": 4});
-    await leaveChat();
+    await openInbox();
     expect(prompts, isEmpty);
 
     await finishTurns(sessionId: "ses-a");
-    await leaveChat();
+    await openInbox();
     expect(prompts, hasLength(1));
   });
 
@@ -214,7 +197,7 @@ void main() {
 
     await finishTurns(sessionId: "ses-a", times: 6);
     await finishTurns(sessionId: "ses-b", times: 6);
-    await leaveChat();
+    await openInbox();
 
     expect(prompts, isEmpty);
     expect(await stored(), isNull);
@@ -309,14 +292,13 @@ void main() {
     });
 
     group("the prompt", () {
-      test("waits until the user leaves a chat, then clears every point", () async {
+      test("waits until the user is on the Inbox, then clears every point", () async {
         final before = DateTime.now().toUtc();
         await storeDue();
-        viewingService.setViewingSession("ses-a");
         await finishTurns(sessionId: "ses-a");
         expect(prompts, isEmpty, reason: "the fresh result is on screen");
 
-        await leaveChat();
+        await openInbox();
 
         expect(prompts, hasLength(1));
         expect(
@@ -328,56 +310,43 @@ void main() {
         );
       });
 
-      test("stays away while another chat opens or another page is in front", () async {
+      test("stays away while the app is in the background", () async {
         await storeDue();
-
-        viewingService
-          ..setViewingSession("ses-a")
-          ..clearViewingSession("ses-a")
-          ..setViewingSession("ses-b");
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-        expect(prompts, isEmpty);
-
-        routeSource.emitRoute(AppRouteDef.sessionDetail);
-        await leaveChat();
-        expect(prompts, isEmpty, reason: "a chat still loading is not viewed yet");
-
         lifecycleSource.emitState(LifecycleState.paused);
-        routeSource.emitRoute(AppRouteDef.sesori);
-        await leaveChat();
+        await openInbox();
         expect(prompts, isEmpty);
 
         lifecycleSource.emitState(LifecycleState.resumed);
-        await leaveChat();
+        await openInbox();
         expect(prompts, hasLength(1));
       });
 
       test("waits for the third day with a finished turn", () async {
         await finishTurns(sessionId: "ses-a", times: 5);
-        await leaveChat();
+        await openInbox();
         expect(prompts, isEmpty, reason: "many turns on one day are one day of use");
 
         await storeDue(daysUsed: 1);
         await finishTurns(sessionId: "ses-a");
-        await leaveChat();
+        await openInbox();
         expect(prompts, isEmpty);
 
         await storeDue(daysUsed: 2);
         await finishTurns(sessionId: "ses-a");
-        await leaveChat();
+        await openInbox();
         expect(prompts, hasLength(1));
       });
 
       test("keeps counting during the cooldown and fires once it has passed", () async {
         await storeDue(lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 13)));
         await finishTurns(sessionId: "ses-b", times: 2);
-        await leaveChat();
+        await openInbox();
 
         expect(prompts, isEmpty);
         expect(await stored(), counting(points: {"ses-a": 3, "ses-b": 2}, lastShownAt: isNotNull));
 
         await storeDue(lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 14, minutes: 1)));
-        await leaveChat();
+        await openInbox();
 
         expect(prompts, hasLength(1));
         expect(await stored(), counting(points: const {}, lastShownAt: isNotNull));
@@ -418,7 +387,7 @@ void main() {
 
         await service.recordFailure(sessionId: "ses-b");
         await finishTurns(sessionId: "ses-c");
-        await leaveChat();
+        await openInbox();
 
         expect(prompts, hasLength(1), reason: "ses-a's 2 points and ses-c's 1 reach the threshold of 3");
       });
@@ -610,7 +579,7 @@ void main() {
 
       await service.recordYes();
       await finishTurns(sessionId: "ses-a", times: 10);
-      await leaveChat();
+      await openInbox();
       await service.recordFailure(sessionId: "ses-a");
       await service.recordCrash();
 

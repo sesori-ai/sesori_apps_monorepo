@@ -1,16 +1,20 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:meta/meta.dart";
 
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
 import "../../platform/app_review_client.dart";
+import "../../platform/route_source.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
+import "../../routing/app_routes.dart";
 import "../../services/feedback_prompt_service.dart";
 import "../../services/product_analytics_service.dart";
 import "feedback_prompt_presentation.dart";
 
-/// Acts on each automatic showing [FeedbackPromptService] claims.
+/// Tells [FeedbackPromptService] when the user is on Sesori's Inbox, and acts on
+/// each automatic showing it claims there.
 ///
 /// Where Sesori may ask first, it asks the app-root presenter to open the
 /// rating sheet. Where it may not (Android, under Google Play's In-App Review
@@ -19,12 +23,34 @@ class FeedbackPromptCubit({
   required final FeedbackPromptService _feedbackPromptService,
   required final AppReviewClient _appReviewClient,
   required final ProductAnalyticsService _productAnalyticsService,
+  required final RouteSource _routeSource,
+
+  /// How long the Inbox stays in front first, as the user may only pass by.
+  @visibleForTesting final Duration inboxGrace = const Duration(seconds: 1),
 }) extends Cubit<FeedbackPromptPresentation> {
   late final StreamSubscription<void> _subscription;
+  late final StreamSubscription<AppRouteDef?> _routeSubscription;
   int _sequence = 0;
+  bool _inboxInFront = false;
+  Timer? _inboxTimer;
 
   this : super(const FeedbackPromptPresentation.idle()) {
     _subscription = _feedbackPromptService.prompts.listen((_) => _onPrompt());
+    _routeSubscription = _routeSource.currentRouteStream.distinct().listen((_) => _onInboxChanged());
+  }
+
+  /// Whether home shows its Inbox tab with no sheet over it. A page outside
+  /// home's navigator may still cover it, which the route tells.
+  void setInboxInFront({required bool isInFront}) {
+    if (isInFront == _inboxInFront) return;
+    _inboxInFront = isInFront;
+    _onInboxChanged();
+  }
+
+  void _onInboxChanged() {
+    _inboxTimer?.cancel();
+    if (!_inboxInFront || _routeSource.currentRoute != AppRouteDef.sesori) return;
+    _inboxTimer = Timer(inboxGrace, () => unawaited(_feedbackPromptService.showIfDue()));
   }
 
   void _onPrompt() {
@@ -61,6 +87,8 @@ class FeedbackPromptCubit({
 
   @override
   Future<void> close() async {
+    _inboxTimer?.cancel();
+    await _routeSubscription.cancel();
     await _subscription.cancel();
     await super.close();
   }

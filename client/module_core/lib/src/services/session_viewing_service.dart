@@ -26,15 +26,6 @@ class SessionViewingService({
 }) with Disposable {
   StreamSubscription<LifecycleState>? _lifecycleSubscription;
 
-  final StreamController<void> _sessionLeft = StreamController<void>.broadcast();
-
-  /// Emits when the viewed session leaves the screen, unless another one
-  /// replaced it first.
-  Stream<void> get sessionLeft => _sessionLeft.stream;
-
-  /// Whether a loaded chat is on screen.
-  bool get isViewingSession => _currentSessionId != null;
-
   String? _currentSessionId;
   bool _isPaused = false;
 
@@ -67,7 +58,6 @@ class SessionViewingService({
     if (_currentSessionId != sessionId) return;
     _currentSessionId = null;
     _enqueueSend();
-    if (!_sessionLeft.isClosed) _sessionLeft.add(null);
   }
 
   void _enqueueSend() {
@@ -108,6 +98,5 @@ class SessionViewingService({
   @override
   FutureOr<void> onDispose() {
     _lifecycleSubscription?.cancel();
-    _sessionLeft.close();
   }
 }
