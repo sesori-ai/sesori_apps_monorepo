@@ -4,6 +4,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "../l10n/app_localizations.dart";
 import "computer_menu.dart";
 
 typedef HomeAction = void Function({required BuildContext context});
@@ -22,6 +23,19 @@ PregoNavStatus _computerStatus({required BuildContext context}) {
   };
 }
 
+/// Why the computer button has no menu to open, and what to do next on the page
+/// it stands on.
+String _noComputerNotice({
+  required AppLocalizations loc,
+  required BridgeIdentityState identity,
+  required ProjectListState projects,
+}) => switch ((identity, projects)) {
+  (BridgeIdentityPending(), _) || (_, ProjectListLoading()) => loc.homeComputerButtonLooking,
+  (_, ProjectListBridgeDisconnected(hasRegisteredBridges: false)) => loc.homeComputerButtonNoneSetup,
+  (_, ProjectListBridgeDisconnected()) => loc.homeComputerButtonNoneOffline(loc.sesoriComputerOfflineHowToStart),
+  (_, ProjectListLoaded() || ProjectListFailed()) => loc.homeComputerButtonLoadFailed,
+};
+
 /// Opens the Computers page from the computer menu, which with one computer
 /// leaves management to Settings (plan decision D7).
 VoidCallback? _manageComputersFrom({required BuildContext context, required HomeAction onManageComputers}) =>
@@ -34,10 +48,9 @@ VoidCallback? _manageComputersFrom({required BuildContext context, required Home
 /// the current computer first, since the button does not name it.
 ///
 /// It holds its place in every state, so the bar never shifts. Until a
-/// computer is named it shows no dot, and it takes no taps unless the account
-/// has computers to switch to, as when the app still works on one that was
-/// removed: while the lookup runs it looks as it will once named, and with no
-/// computer at all it looks disabled.
+/// computer is named it shows no dot. It stays tappable: without a named one
+/// it still opens the menu when the account has computers, as when the app
+/// works on one that was removed, and otherwise a tap says why there is none.
 class const HomeComputerButton({
   super.key,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -57,6 +70,7 @@ class const HomeComputerButton({
       BridgeIdentityNamed(:final bridge) => bridge.name,
       BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
     };
+    final projects = context.watch<ProjectListCubit>().state;
     final hasComputers = context.select((ComputerSwitcherCubit cubit) => cubit.state.computers.isNotEmpty);
     final label = name == null
         ? loc.homeComputerButtonUnnamed
@@ -77,8 +91,14 @@ class const HomeComputerButton({
               key: const Key("home-computer"),
               icon: TablerRegular.device_laptop,
               semanticLabel: label,
-              iconColor: identity is BridgeIdentityPending ? prego.colors.textPrimary : null,
-              onPressed: name == null && !hasComputers ? null : toggle,
+              onPressed: name == null && !hasComputers
+                  ? () =>
+                        PregoPopupAlertPresenter.of(
+                          context,
+                        ).show(
+                          title: _noComputerNotice(loc: loc, identity: identity, projects: projects),
+                        )
+                  : toggle,
             ),
             PositionedDirectional(
               end: 1,

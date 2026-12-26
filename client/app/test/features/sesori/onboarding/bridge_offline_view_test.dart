@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -103,7 +105,7 @@ void main() {
   /// body on-stage so taps land without scrolling; unmounting at the end of
   /// the test disposes the screen's minute ticker, which would otherwise
   /// linger as a pending timer.
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester) async {
     tester.view.physicalSize = const Size(393, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -132,6 +134,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+  }
+
+  Future<void> pumpScreen(WidgetTester tester) async {
+    await pumpHome(tester);
     // Sesori's chat names the offline computer; how to start it opens in a sheet.
     await tester.tap(find.text("How to start it"));
     await tester.pumpAndSettle();
@@ -165,10 +171,8 @@ void main() {
     getIt.registerSingleton<SelectedComputerService>(selectedComputer);
     final computers = [_bridge(id: "b", name: "Studio Mac")];
     when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => computers);
-    await pumpScreen(tester);
+    await pumpHome(tester);
     mockRegisteredBridgesService.emitBridges(bridges: computers);
-    await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.text("Why is this needed?"))).pop();
     await tester.pumpAndSettle();
 
     expect(
@@ -178,6 +182,29 @@ void main() {
     await tester.tap(find.byKey(const Key("home-computer")));
     await tester.pumpAndSettle();
     expect(find.text("Studio Mac"), findsOneWidget);
+  });
+
+  group("the bar's computer button with no computer to list", () {
+    Future<void> tapButton(WidgetTester tester) async {
+      await pumpHome(tester);
+      await tester.tap(find.byKey(const Key("home-computer")));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      addTearDown(() => tester.pump(const Duration(seconds: 10)));
+    }
+
+    testWidgets("points to How to start it on the offline page", (tester) async {
+      await tapButton(tester);
+      expect(find.text('No computer connected. Tap "How to start it".'), findsOneWidget);
+    });
+
+    testWidgets("says it is still looking while the lookup runs", (tester) async {
+      final lookup = Completer<List<BridgeSummary>>();
+      when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) => lookup.future);
+      await tapButton(tester);
+      expect(find.text("Still looking for your computer."), findsOneWidget);
+      lookup.complete(const []);
+    });
   });
 
   testWidgets("the How to start it sheet follows the computer as it changes while open", (tester) async {

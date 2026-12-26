@@ -693,6 +693,12 @@ void main() {
       tester.getTopLeft(find.byType(ConnectBridgeChecklist)).dy,
       greaterThan(tester.getBottomLeft(find.byType(HomeComputerButton)).dy),
     );
+
+    await tester.tap(find.byKey(const Key("home-computer")));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("No computer connected yet. Follow the steps below."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets("the connect screen names the account by its email and provider", (tester) async {

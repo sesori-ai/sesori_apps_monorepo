@@ -29,7 +29,8 @@ area documents linked below own the detail.
   the target computer's state, and the desktop title line's computer button, a glyph with a status dot whose tooltip
   names the computer and its state, open an anchored menu listing every computer of the account, most recently seen
   first (from the phone button, the current one first; that button also opens it while the app still works on a
-  computer that was removed from the account, so another can be picked), with platform icon, name, online or last-seen state, and a
+  computer that was removed from the account, so another can be picked, and with no computer to list a tap answers
+  with a short notice: still looking, follow the setup steps, tap "How to start it", or the list didn't load), with platform icon, name, online or last-seen state, and a
   check on the current one. A small dot centred on the state's line leads its grey words:
   green for "Online", and red for "Offline" or "Offline · last seen …", in the computer button's dot colours, in
   both themes. The dot is silent for screen readers, which read only the words. Each time a menu listing the

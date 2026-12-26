@@ -523,6 +523,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeComputerButtonUnnamed => 'Computer';
 
   @override
+  String get homeComputerButtonLooking => 'Still looking for your computer.';
+
+  @override
+  String get homeComputerButtonNoneSetup => 'No computer connected yet. Follow the steps below.';
+
+  @override
+  String homeComputerButtonNoneOffline(String action) {
+    return 'No computer connected. Tap \"$action\".';
+  }
+
+  @override
+  String get homeComputerButtonLoadFailed => 'Couldn\'t load your computers.';
+
+  @override
   String get computersTitle => 'Computers';
 
   @override
