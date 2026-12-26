@@ -1,15 +1,19 @@
 import "dart:async";
 
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
     show isInlineMessageAttachmentWithinSizeLimit, maxInlineMessageAttachmentBytes;
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/markdown_styles.dart";
+import "../file_preview/file_preview_screen.dart";
 import "../file_preview/file_reference_code_syntax.dart";
 import "../session_detail_markdown_link_handler.dart";
+import "../session_detail_presentation_scope.dart";
 import "file_part_widget.dart";
 import "image_attachment_viewer.dart";
 
@@ -46,6 +50,8 @@ class const TextPartWidget({
   }
 }
 
+const _maxDecodedImageDimension = 2048;
+
 class const MarkdownMessageImage({
   super.key,
   required final Uri uri,
@@ -56,11 +62,7 @@ class const MarkdownMessageImage({
 }
 
 class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
-  static const _maxDecodedImageDimension = 2048;
-
-  final _heroTag = UniqueKey();
   late ImageProvider? _provider;
-  bool _isDecoded = false;
 
   @override
   void initState() {
@@ -73,17 +75,16 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.uri != widget.uri) {
       _provider = _imageProvider(uri: widget.uri);
-      _isDecoded = false;
     }
   }
 
   ImageProvider? _imageProvider({required Uri uri}) {
     final scheme = uri.scheme.toLowerCase();
     if ((scheme == "http" || scheme == "https") && uri.host.isNotEmpty && uri.userInfo.isEmpty) {
-      return _boundedProvider(provider: NetworkImage(uri.toString()));
+      return _boundedImageProvider(provider: NetworkImage(uri.toString()));
     }
     if (scheme == "resource" && uri.path.isNotEmpty) {
-      return _boundedProvider(provider: AssetImage(uri.path));
+      return _boundedImageProvider(provider: AssetImage(uri.path));
     }
     if (scheme != "data") return null;
 
@@ -101,26 +102,10 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
 
       final bytes = data.contentAsBytes();
       if (bytes.length > maxInlineMessageAttachmentBytes) return null;
-      return _boundedProvider(provider: MemoryImage(bytes));
+      return _boundedImageProvider(provider: MemoryImage(bytes));
     } on FormatException {
       return null;
     }
-  }
-
-  ImageProvider _boundedProvider({required ImageProvider provider}) {
-    return ResizeImage(
-      provider,
-      width: _maxDecodedImageDimension,
-      height: _maxDecodedImageDimension,
-      policy: ResizeImagePolicy.fit,
-    );
-  }
-
-  void _markDecoded() {
-    if (_isDecoded) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_isDecoded) setState(() => _isDecoded = true);
-    });
   }
 
   String? get _displayFilename {
@@ -141,14 +126,121 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
   @override
   Widget build(BuildContext context) {
     final provider = _provider;
-    if (provider == null) {
-      return Icon(
-        TablerRegular.photo_off,
-        size: context.prego.spacing.x6l,
-        color: context.prego.colors.textTertiary,
-      );
-    }
+    if (provider == null) return _FileImage(uri: widget.uri, semanticLabel: widget.semanticLabel);
+    return _LoadedMarkdownImage(
+      image: ViewOnlyMessageImage(provider: provider, originalUri: _originalUri),
+      filename: _displayFilename,
+      semanticLabel: widget.semanticLabel,
+    );
+  }
+}
 
+ImageProvider _boundedImageProvider({required ImageProvider provider}) => ResizeImage(
+  provider,
+  width: _maxDecodedImageDimension,
+  height: _maxDecodedImageDimension,
+  policy: ResizeImagePolicy.fit,
+);
+
+/// A picture linked by its path on the bridge's computer, read as a tap on a
+/// link to it would. Each time it scrolls into view it is read again, so a
+/// file replaced since then shows as it is now.
+class const _FileImage({required final Uri uri, required final String? semanticLabel}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final raw = uri.toString();
+    // Sheets show a session's text without its cubit, so only an absolute path
+    // resolves there.
+    final directory = context.read<SessionDetailCubit?>()?.state.hydratedSession?.directory;
+    final reference = directory == null
+        ? parseAbsoluteFileReference(raw: raw)
+        : parseFileReference(raw: raw, sessionDirectory: directory);
+    if (reference == null) return const _ImageUnavailable();
+    return BlocProvider<FilePreviewCubit>(
+      key: ValueKey(reference.absolutePath),
+      create: (_) => SessionDetailPresentationScope.read(context).createFilePreviewCubit(reference: reference),
+      child: _FileImageContent(reference: reference, semanticLabel: semanticLabel),
+    );
+  }
+}
+
+class const _FileImageContent({
+  required final FileReference reference,
+  required final String? semanticLabel,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => switch (context.watch<FilePreviewCubit>().state) {
+    FilePreviewLoading() => SizedBox.square(
+      dimension: FilePartWidget.previewSize,
+      child: ColoredBox(
+        color: context.prego.colors.bgSurface2,
+        child: const Center(child: PregoActivityIndicator(color: null)),
+      ),
+    ),
+    FilePreviewShowsImage(:final bytes, :final mime) => _LoadedMarkdownImage(
+      image: LoadedMessageImage(
+        bytes: bytes,
+        provider: _boundedImageProvider(provider: MemoryImage(bytes)),
+        mime: mime,
+        actionFilename: reference.fileName,
+        originalUri: null,
+      ),
+      filename: reference.fileName,
+      semanticLabel: semanticLabel,
+    ),
+    // The preview reads the file once more, and says why it can't be shown.
+    FilePreviewShowsText() || FilePreviewShowsPdf() || FilePreviewShowsVideo() || FilePreviewUnavailable() => Semantics(
+      button: true,
+      label: semanticLabel ?? reference.fileName,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => unawaited(showFilePreview(context: context, reference: reference)),
+          child: const _ImageUnavailable(),
+        ),
+      ),
+    ),
+  };
+}
+
+class const _ImageUnavailable() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Icon(
+    TablerRegular.photo_off,
+    size: context.prego.spacing.x6l,
+    color: context.prego.colors.textTertiary,
+  );
+}
+
+class const _LoadedMarkdownImage({
+  required final MessageImageViewerImage image,
+  required final String? filename,
+  required final String? semanticLabel,
+}) extends StatefulWidget {
+  @override
+  State<_LoadedMarkdownImage> createState() => _LoadedMarkdownImageState();
+}
+
+class _LoadedMarkdownImageState() extends State<_LoadedMarkdownImage> {
+  final _heroTag = UniqueKey();
+  bool _isDecoded = false;
+
+  @override
+  void didUpdateWidget(covariant _LoadedMarkdownImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.image.provider != widget.image.provider) _isDecoded = false;
+  }
+
+  void _markDecoded() {
+    if (_isDecoded) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isDecoded) setState(() => _isDecoded = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       button: _isDecoded,
       label: context.loc.sessionDetailImageOpen,
@@ -161,12 +253,9 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
               : () => unawaited(
                   showImageAttachmentViewer(
                     context: context,
-                    image: ViewOnlyMessageImage(
-                      provider: provider,
-                      originalUri: _originalUri,
-                    ),
+                    image: widget.image,
                     heroPresentation: ImageAttachmentHeroPresentation.cropped,
-                    filename: _displayFilename,
+                    filename: widget.filename,
                     heroTag: _heroTag,
                   ),
                 ),
@@ -183,18 +272,14 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: Image(
-                      image: provider,
+                      image: widget.image.provider,
                       fit: BoxFit.cover,
                       semanticLabel: widget.semanticLabel,
                       frameBuilder: (_, child, frame, _) {
                         if (frame != null) _markDecoded();
                         return child;
                       },
-                      errorBuilder: (_, _, _) => Icon(
-                        TablerRegular.photo_off,
-                        size: context.prego.spacing.x6l,
-                        color: context.prego.colors.textTertiary,
-                      ),
+                      errorBuilder: (_, _, _) => const _ImageUnavailable(),
                     ),
                   ),
                 ),

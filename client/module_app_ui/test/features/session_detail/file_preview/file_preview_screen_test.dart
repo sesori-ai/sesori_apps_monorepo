@@ -259,6 +259,61 @@ void main() {
     expect(find.byType(FilePreviewScreen), findsNothing);
   });
 
+  testWidgets("a picture linked by its path shows, read again for each message", (tester) async {
+    final repository = _MockFilePreviewRepository();
+    final bytes = base64Decode(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    );
+    when(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).thenAnswer(
+      (_) async => FilePreviewImageContent(bytes: bytes, mime: "image/png"),
+    );
+    const picture = "[cv.pdf](/home/me/cv.pdf)\n\n![Page 1](/home/me/.sesori/scratch/my%20page.png)";
+
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) =>
+            FilePreviewCubit(repository: repository, reference: reference),
+        openExternalLink: _ignoreLink,
+        child: const Column(
+          children: [
+            TextPartWidget(text: picture),
+            TextPartWidget(text: picture),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(TablerRegular.photo_off), findsNothing);
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(
+      tester.widget<Image>(find.byType(Image).first).image,
+      isA<ResizeImage>().having((i) => i.imageProvider, "source", MemoryImage(bytes)),
+    );
+    verify(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).called(2);
+  });
+
+  testWidgets("a picture whose file is gone says why when tapped", (tester) async {
+    final repository = _MockFilePreviewRepository();
+    when(() => repository.load(path: "/repo/gone.png")).thenAnswer(
+      (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) =>
+            FilePreviewCubit(repository: repository, reference: reference),
+        openExternalLink: _ignoreLink,
+        child: const TextPartWidget(text: "![Gone](/repo/gone.png)"),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(TablerRegular.photo_off));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FilePreviewScreen), findsOneWidget);
+  });
+
   testWidgets("a tap on a path that can't be opened says so", (tester) async {
     final sessionCubit = _MockSessionDetailCubit();
     when(() => sessionCubit.openFileReference(raw: "lib/main.dart:2")).thenAnswer((_) async => null);

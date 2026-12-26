@@ -226,7 +226,11 @@ gives the agent their path.
   thumbnail run instead of filling the maximum bubble width. Loaded images center-crop without an obscuring
   metadata overlay; filenames remain accessible and in the full-screen viewer.
   Assistant Markdown images use the same compact crop and reveal the contained
-  image during the viewer transition. Loading, failure, retry, and metadata-only
+  image during the viewer transition. One linked by a path on the bridge's
+  computer (`![Page 1](/path/page-1.png)`) is read as a tapped file link is, with a spinner in the same square, and its
+  viewer offers copy, share and save. Each time it scrolls into view it is read again, so a file replaced at the same
+  path shows as it is now. When it can't be shown, a tap on its icon opens the file preview, which says why.
+  Loading, failure, retry, and metadata-only
   fallbacks retain square geometry and bounded metadata. Reduced-motion loading
   is static, retry is an accessible 44 px icon button, and non-file assistant
   parts retain chronology between separate file runs.
