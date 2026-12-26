@@ -376,6 +376,9 @@ void main() {
         expect(toggle.value, isFalse, reason: "$id cannot run until it is installed.");
         expect(toggle.onChanged, isNull, reason: "$id has nothing to switch until it is installed.");
         await tester.tap(find.byKey(Key("harness_management_enabled_target_$id")));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text("Install this harness before turning it on."), findsOneWidget, reason: id);
+        await tester.pump(PregoPopupAlertPresenter.defaultDuration);
         await tester.pumpAndSettle();
       }
       verifyNever(
@@ -868,8 +871,12 @@ void main() {
     await tester.pump();
     final timeoutRow = find.byKey(const Key("harness_management_default_timeout"));
     final busyPeerRow = tester.widget<PregoGroupedRow>(timeoutRow);
-    expect(busyPeerRow.onTap, isNull);
     expect(busyPeerRow.trailing, isA<Text>().having((text) => text.data, "value", "10 min"));
+    await tester.ensureVisible(timeoutRow);
+    await tester.tap(timeoutRow);
+    await tester.pump();
+    expect(find.text("Wait for the current action to finish."), findsOneWidget);
+    await tester.pump(PregoPopupAlertPresenter.defaultDuration);
     harnessResult.complete(PluginManagementMutationResult.success(response: response));
     await harnessAction;
     await tester.pumpAndSettle();
@@ -1278,6 +1285,26 @@ void main() {
         ),
       );
       restart.complete(const PluginManagementMutationResult.uncertain());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("the overview's switch says why while the harness installs", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      final toggle = find.byKey(Key("harness_management_enabled_target_${Harness.codex.name}"));
+      installs.add({
+        Harness.codex.name: const PluginInstallState.inProgress(
+          progress: PluginInstallProgress.downloading(percent: 40, receivedBytes: null, totalBytes: null),
+        ),
+      });
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpWidget(app(detailId: null));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(find.text("Wait for the install to finish."), findsOneWidget);
+      installs.add({});
+      await tester.pump(PregoPopupAlertPresenter.defaultDuration);
       await tester.pumpAndSettle();
     });
 

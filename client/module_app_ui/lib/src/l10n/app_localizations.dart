@@ -11428,6 +11428,12 @@ abstract class AppLocalizations {
   /// **'Wait for the install to finish.'**
   String get harnessWaitsForInstall;
 
+  /// Toast answering a tap on the switch of a harness that is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Install this harness before turning it on.'**
+  String get harnessSwitchNeedsInstall;
+
   /// Agent page ⋯ menu entry, the composer's Account entry in Sesori's chat, and the title of the sheet they open, which switches the harness account the agent or Sesori runs on.
   ///
   /// In en, this message translates to:

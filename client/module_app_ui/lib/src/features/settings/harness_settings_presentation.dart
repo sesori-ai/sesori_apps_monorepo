@@ -155,7 +155,7 @@ class const _HarnessStatus({
 class const _HarnessSwitch({
   required final PluginManagementMetadata plugin,
   required final PluginManagementActionState action,
-  required final bool blocked,
+  required final _HarnessHold? hold,
   required final PluginInstallState? install,
 }) extends StatelessWidget {
   @override
@@ -192,19 +192,22 @@ class const _HarnessSwitch({
     // waits for the install. The stored setting stays untouched and shows
     // again once the runtime is installed.
     final installed = plugin.setup.state != PluginSetupState.runtimeMissing;
-    final interactive = installed && !blocked;
+    final hold = this.hold ?? (installed ? null : _HarnessHold.notInstalled);
+    final interactive = hold == null;
 
     // Its own node, so the label and 44px target hold wherever the row sits.
     return Semantics(
       container: true,
       label: context.loc.harnessesEnabledLabel(plugin.setup.displayName),
       child: MouseRegion(
-        cursor: interactive ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        cursor: SystemMouseCursors.click,
         child: GestureDetector(
           key: Key("harness_management_enabled_target_${plugin.setup.id}"),
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTap: interactive ? () => unawaited(setEnabled(enabled: !plugin.runtimeState.isEnabled)) : null,
+          onTap: hold != null
+              ? () => _showControlHold(context: context, hold: hold)
+              : () => unawaited(setEnabled(enabled: !plugin.runtimeState.isEnabled)),
           child: SizedBox(
             height: 44,
             // Expand the hit target without stretching the 64×28 design-system track.
