@@ -188,9 +188,20 @@ void main() {
 
       tearDown(() => installed.dispose());
 
-      for (final (name, details, hint) in [
-        ("refused by Cursor names the sign-in command", "[unauthenticated] Error", '`"/Users/a b/cursor-agent" login`'),
-        ("without a connection isn't a missing sign-in", "[unavailable] connect ECONNREFUSED", null),
+      const command = '`"/Users/a b/cursor-agent" login`';
+      for (final (name, data, hint) in [
+        ("refused by Cursor names the sign-in command", {"details": "[unauthenticated] Error"}, command),
+        (
+          "that can't open a browser names the sign-in command",
+          {"message": "Failed to open browser for login. Please visit: https://example.com"},
+          command,
+        ),
+        (
+          "nobody finished names the sign-in command",
+          {"message": "Login failed or timed out. Please try again."},
+          command,
+        ),
+        ("without a connection isn't a missing sign-in", {"details": "[unavailable] connect ECONNREFUSED"}, null),
       ]) {
         test(name, () async {
           final connecting = installed.ensureConnected();
@@ -208,7 +219,7 @@ void main() {
             "error": {
               "code": -32603,
               "message": "Internal error",
-              "data": {"details": details},
+              "data": data,
             },
           });
 

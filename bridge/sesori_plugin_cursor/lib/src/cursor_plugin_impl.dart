@@ -169,12 +169,15 @@ class CursorPlugin._({
     );
   }
 
-  /// Cursor answers a login its server rejects as an internal error whose
-  /// details start with the server's status.
+  /// A login the server rejects comes with the server's status in `details`.
+  /// Without any login Cursor starts its browser sign-in, and says in `message`
+  /// that no browser opened (as on a server) or that nobody finished it.
   static bool _refusesLogin({required AcpRpcException error}) =>
       error.isAuthRequired ||
       switch (error.data) {
         {"details": final String details} => details.startsWith("[unauthenticated]"),
+        {"message": final String message} =>
+          message.startsWith("Failed to open browser for login") || message.startsWith("Login failed or timed out"),
         _ => false,
       };
 
