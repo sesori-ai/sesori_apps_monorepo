@@ -948,7 +948,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       viewportBottom: pins.size.height - TranscriptBottomInset.peek(context),
     );
     pins.stickyLayout = layout;
-    _promptSlots.hideOnly(openerIds: layout.hiddenOpenerIds);
+    _promptSlots.follow(layout: layout);
     final stickyOpenerIds = [
       for (final (index, opener) in openers.indexed)
         if (opener.place is TranscriptStickyBuilt ||

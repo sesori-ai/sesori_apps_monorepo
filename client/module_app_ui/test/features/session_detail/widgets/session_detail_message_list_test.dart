@@ -6916,6 +6916,46 @@ void main() {
         expect(tester.renderObject<RenderTranscriptPromptSlot>(slotOf("u4")).hidden, isFalse);
       });
 
+      testWidgets("the bubble leaves out the end its pin shows as it scrolls away", (tester) async {
+        await _pumpTurns(tester, messages: withTallPrompt);
+        await _scrollRowTo(tester, rowId: "u4", top: pinTop - PregoSpacing.xs - 200);
+        final compact = pins(tester).compactHeight;
+        const moved = 12.0;
+        await endBubbleAt(tester, "u4", pinTop + compact - moved);
+
+        final own = ownBubble(tester, "u4");
+        final list = find.byKey(_listViewKey);
+        final (:width, :pixels) =
+            await tester.runAsync(() async {
+              final image = await captureImage(tester.element(list));
+              final data = await image.toByteData();
+              final result = (width: image.width, pixels: data ?? fail("no pixels"));
+              image.dispose();
+              return result;
+            }) ??
+            fail("not captured");
+        final origin = tester.getTopLeft(
+          find.ancestor(of: list, matching: find.byType(RepaintBoundary)).first,
+        );
+        Set<int> coloursBetween({required double top, required double bottom}) => {
+          for (var y = (top - origin.dy).ceil(); y < (bottom - origin.dy).floor(); y++)
+            for (var x = (own.left - origin.dx).ceil(); x < (own.right - origin.dx).floor(); x++)
+              pixels.getUint32((y * width + x) * 4),
+        };
+
+        // The pin repeats what the bubble has from [moved] above the pin line on.
+        expect(
+          coloursBetween(top: pinTop - moved, bottom: pinTop),
+          hasLength(1),
+          reason: "a line shows twice",
+        );
+        expect(
+          coloursBetween(top: origin.dy, bottom: origin.dy + 8).length,
+          greaterThan(1),
+          reason: "the rest of the bubble still scrolls on above the pin",
+        );
+      });
+
       testWidgets("keeps pinning a cut message's end once its row is no longer built", (tester) async {
         await _pumpTurns(
           tester,

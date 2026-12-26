@@ -28,6 +28,11 @@ final class const TranscriptPinStart() extends TranscriptPinView;
 /// The bubble's end, cut where the pin starts: a tall message, which pins only
 /// once the reader has scrolled to its end. [fade], from 0 to 1, is how far the cut top edge has faded in since.
 final class const TranscriptPinEnd({required final double fade}) extends TranscriptPinView {
+  /// How opaque the cut edge is, on the pin and on the bubble above it. It
+  /// grows from nothing, so the pin takes over pixel for pixel, but fast, so
+  /// the line under the cut never shows sliced through on both.
+  double get cutOpacity => min(1, fade * 4);
+
   @override
   bool operator ==(Object other) => other is TranscriptPinEnd && other.fade == fade;
 
@@ -76,6 +81,9 @@ const double transcriptStickyGap = 8;
 /// How far the halo reaches beyond the bubble: its blur plus its spread.
 const double transcriptStickyHaloReach = 42;
 
+/// How long the fade of a cut top edge is, on the pin and on the bubble above.
+const double transcriptPinCutFade = 16;
+
 /// The tallest bubble that pins its start. A fixed height, so opening the
 /// keyboard swaps which part a pin shows only when the rows left are shorter
 /// than the bubble.
@@ -113,7 +121,7 @@ int currentTranscriptStickyIndex({required List<TranscriptStickyOpener> openers,
 /// only get back by scrolling away from them, so it scrolls on as a row and
 /// pins its end only once just the compact height of it is left below the
 /// line. That pin covers the bubble's end exactly, and the bubble keeps
-/// painting, its rest scrolling away above the line.
+/// painting its rest, which scrolls away above the line without that end.
 ///
 /// [openers] are in transcript order; [heights] holds each pinnable message's
 /// copy height, its whole bubble's but for [cutOpenerIds]: copies holding only

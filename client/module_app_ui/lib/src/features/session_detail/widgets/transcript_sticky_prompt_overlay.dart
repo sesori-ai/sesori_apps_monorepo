@@ -1073,8 +1073,8 @@ class RenderTranscriptStickyPrompts({
         }
         final fill = _fillOf(surface: surface);
         canvas.drawRect(shown, Paint()..color = fill.withValues(alpha: fill.a * (1 - (1 - fade * 2).abs())));
-      case TranscriptPinEnd(:final fade):
-        _paintTopCut(canvas: canvas, bubble: shown, fade: fade, surface: surface);
+      case TranscriptPinEnd(:final cutOpacity):
+        _paintTopCut(canvas: canvas, bubble: shown, fade: cutOpacity, surface: surface);
     }
   }
 
@@ -1121,7 +1121,7 @@ class RenderTranscriptStickyPrompts({
     final fill = _fillOf(surface: surface);
     final color = fill.withValues(alpha: fill.a * fade);
     final contentTop = bubble.top + surface.inset;
-    final edge = Rect.fromLTRB(bubble.left, contentTop, bubble.right, contentTop + 16);
+    final edge = Rect.fromLTRB(bubble.left, contentTop, bubble.right, contentTop + transcriptPinCutFade);
     canvas
       ..drawRect(Rect.fromLTRB(bubble.left, bubble.top, bubble.right, contentTop), Paint()..color = color)
       ..drawRect(
