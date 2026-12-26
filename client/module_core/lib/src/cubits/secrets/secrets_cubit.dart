@@ -16,15 +16,15 @@ class SecretsCubit({
   required final SecretsRepository _repository,
   required final ConnectionService _connectionService,
 }) extends Cubit<SecretsState> {
-  late final StreamSubscription<Object?> _reloads;
+  late final StreamSubscription<void> _reloads;
 
   this : super(const SecretsLoading()) {
     unawaited(refresh());
-    _reloads = Rx.merge<Object?>([
+    _reloads = Rx.merge<void>([
       _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
       // Changes made while the app was away are not replayed.
       _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
-    ]).listen((_) => unawaited(refresh()));
+    ]).listen((_) => unawaited(_latestRead = _read(inBackground: true)));
   }
 
   @override
@@ -43,15 +43,15 @@ class SecretsCubit({
   /// The newest read, which an overtaken read waits for before it returns.
   Future<void> _latestRead = Future.value();
 
-  Future<void> refresh() => _latestRead = _read();
+  Future<void> refresh() => _latestRead = _read(inBackground: false);
 
-  Future<void> _read() async {
+  Future<void> _read({required bool inBackground}) async {
     final read = ++_reads;
     final changes = _changes;
     final result = await _repository.list();
     if (isClosed) return;
     if (read != _reads) return await _latestRead;
-    if (changes != _changes) return await refresh();
+    if (changes != _changes) return await (_latestRead = _read(inBackground: inBackground));
     emit(switch (result) {
       // Rows still being changed stay locked; the change applies on top.
       SecretsLoaded(:final secrets) => SecretsReady(
@@ -62,7 +62,12 @@ class SecretsCubit({
         },
       ),
       SecretsUnsupported() => const SecretsNeedBridgeUpdate(),
-      SecretsLoadFailed() => const SecretsFailed(),
+      // Nobody asked for this read, so it doesn't take the list away. A row
+      // still being changed needs the real list, though.
+      SecretsLoadFailed() => switch (state) {
+        final SecretsReady ready when inBackground && ready.pending.isEmpty => ready,
+        _ => const SecretsFailed(),
+      },
     });
   }
 

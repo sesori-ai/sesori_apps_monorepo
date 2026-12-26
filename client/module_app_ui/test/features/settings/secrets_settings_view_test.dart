@@ -3,6 +3,7 @@ import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
@@ -51,15 +52,22 @@ void main() {
   Future<void> pump(WidgetTester tester, {required SecretsState state}) async {
     when(() => cubit.state).thenReturn(state);
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp.router(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: BlocProvider<SecretsCubit>.value(
-          value: cubit,
-          child: SecretsSettingsView(
-            chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
-          ),
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: "/",
+              builder: (_, _) => BlocProvider<SecretsCubit>.value(
+                value: cubit,
+                child: SecretsSettingsView(
+                  chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -243,15 +251,22 @@ void main() {
     final realCubit = SecretsCubit(repository: repository, connectionService: connectionService);
     addTearDown(realCubit.close);
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp.router(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: BlocProvider<SecretsCubit>.value(
-          value: realCubit,
-          child: SecretsSettingsView(
-            chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
-          ),
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: "/",
+              builder: (_, _) => BlocProvider<SecretsCubit>.value(
+                value: realCubit,
+                child: SecretsSettingsView(
+                  chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

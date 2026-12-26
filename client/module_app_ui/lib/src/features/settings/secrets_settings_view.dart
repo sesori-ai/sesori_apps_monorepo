@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -368,7 +369,7 @@ class _EditSecretSheetState() extends State<_EditSecretSheet> {
             hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop((name: _name.text.trim(), note: _note.text.trim())),
+            onPressed: () => context.pop((name: _name.text.trim(), note: _note.text.trim())),
           ),
         ],
       ),
@@ -398,7 +399,7 @@ class const _RemoveConfirmation({required final String message}) extends Statele
               hierarchy: PregoButtonsSolidHierarchy.secondary,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => context.pop(false),
             ),
             primary: PregoButtonsSolid(
               key: const Key("secret-remove-confirm"),
@@ -407,7 +408,7 @@ class const _RemoveConfirmation({required final String message}) extends Statele
               type: PregoButtonsSolidType.destructive,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: () => context.pop(true),
             ),
           ),
         ],

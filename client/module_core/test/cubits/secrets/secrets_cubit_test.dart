@@ -299,4 +299,17 @@ void main() {
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
     expect((cubit.state as SecretsReady).pending, isEmpty);
   });
+
+  test("a failed reload nobody asked for keeps the list", () async {
+    final cubit = await create();
+    when(() => api.list()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    verify(() => api.list()).called(2);
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
+
+    await cubit.refresh();
+    expect(cubit.state, isA<SecretsFailed>());
+  });
 }
