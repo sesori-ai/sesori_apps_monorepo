@@ -27,6 +27,20 @@ void main() {
       expect(field.decoration?.hintStyle?.color, PregoDesignSystem.light.colors.textTertiary);
     });
 
+    testWidgets("is 44 high with or without a trailing slot on the desktop theme", (tester) async {
+      for (final trailing in [null, const SizedBox.square(dimension: PregoInputField.trailingSlotSize)]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildPregoDesktopThemeData(brightness: Brightness.light),
+            home: Scaffold(
+              body: PregoInputField(controller: controller, label: "Email", trailing: trailing),
+            ),
+          ),
+        );
+        expect(tester.getSize(find.byType(TextFormField)).height, 44, reason: "trailing: $trailing");
+      }
+    });
+
     testWidgets("writes typed text into the controller", (tester) async {
       await tester.pumpWidget(
         _harness(PregoInputField(controller: controller, label: "Email")),

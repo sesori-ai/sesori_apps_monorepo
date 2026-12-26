@@ -276,7 +276,7 @@ class _ConnectBridgeChecklistState() extends State<ConnectBridgeChecklist> {
           growIn(child: terminalSteps),
           // Last, so it never moves a command the user is reading or copying.
           growIn(
-            child: _stillWaiting
+            child: _stillWaiting && !arrived
                 ? Padding(
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                     child: _StillWaitingChecklist(provider: account?.provider),
