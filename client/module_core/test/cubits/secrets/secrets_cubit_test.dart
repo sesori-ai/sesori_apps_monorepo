@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -94,19 +95,54 @@ void main() {
     await expectFollows(() => status.add(connectedStatus()), note: "For the weekly crash report");
   });
 
-  test("update shows the new name and note once the bridge took them", () async {
+  test("a failed background reload keeps the list and runs again until it lands", () {
+    fakeAsync((async) {
+      final cubit = SecretsCubit(
+        repository: SecretsRepository(api: api),
+        connectionService: connectionService,
+      );
+      async.flushMicrotasks();
+      when(() => api.list()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      async.elapse(const Duration(seconds: 5));
+      expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
+      verify(() => api.list()).called(3);
+
+      when(
+        () => api.list(),
+      ).thenAnswer((_) async => ApiResponse.success(const SesoriSecretList(secrets: [_login])));
+      async.elapse(const Duration(minutes: 2));
+      expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
+      verify(() => api.list()).called(1);
+      unawaited(cubit.close());
+      async.flushMicrotasks();
+    });
+  });
+
+  test("update shows the new name once the bridge took it, and says why it didn't", () async {
     const request = UpdateSecretRequest(secretId: "s1", title: "Sentry token: test shop", note: null);
-    when(() => api.update(request: request)).thenAnswer(
-      (_) async => ApiResponse.success(const SuccessEmptyResponse()),
-    );
+    final renamed = _token.copyWith(title: "Sentry token: test shop");
+    Future<SecretUpdateResult> update(SecretsCubit cubit) =>
+        cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null);
     final cubit = await create();
-    expect(await cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null), isTrue);
-    expect(
-      cubit.state,
-      isA<SecretsReady>()
-          .having((s) => s.secrets, "secrets", [_token.copyWith(title: "Sentry token: test shop"), _login])
-          .having((s) => s.pending, "pending", isEmpty),
-    );
+
+    for (final (error, result) in [
+      (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: ""), SecretUpdateResult.refused),
+      (ApiError.generic(), SecretUpdateResult.failed),
+    ]) {
+      when(() => api.update(request: request)).thenAnswer((_) async => ApiResponse.error(error));
+      expect(await update(cubit), result);
+      expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
+    }
+
+    when(() => api.update(request: request)).thenAnswer((_) async {
+      when(
+        () => api.list(),
+      ).thenAnswer((_) async => ApiResponse.success(SesoriSecretList(secrets: [renamed, _login])));
+      return ApiResponse.success(const SuccessEmptyResponse());
+    });
+    expect(await update(cubit), SecretUpdateResult.saved);
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [renamed, _login]));
   });
 
   test("an old bridge without the route asks for a bridge update", () async {

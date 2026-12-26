@@ -548,22 +548,32 @@ class SecretRunService({
       _receivedSecret(caller: caller, secretId: secretId);
       throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
     }
-    final newNote = note == null ? secret.note : note.text;
     if (title != null) {
       _checkLabel(
-        problem: await _secrets.labelProblem(id: secretId, title: title, note: newNote, sessionId: caller.sessionId),
+        problem: await _secrets.labelProblem(id: secretId, title: title, note: note?.text, sessionId: caller.sessionId),
       );
     }
-    await update(secretId: secretId, title: title ?? secret.title, note: newNote);
+    await update(secretId: secretId, title: title, note: note);
   }
 
-  /// Names the secret [secretId] [title] and sets its [note]. Nothing happens
-  /// when it is already gone. Throws [SecretLabelRefusedException].
-  Future<void> update({required String secretId, required String title, required String? note}) async {
+  /// Names the secret [secretId] [title] and sets its [note]. A null [title]
+  /// or [note] keeps it, unchecked; a note of null takes it away. Nothing
+  /// happens when it is already gone. Throws [SecretLabelRefusedException].
+  Future<void> update({
+    required String secretId,
+    required String? title,
+    required ({String? text})? note,
+  }) async {
+    final secret = _secrets.find(id: secretId);
+    if (secret == null) return;
     _checkLabel(
-      problem: secretLabelProblem(name: title, note: note),
+      problem: secretLabelProblem(name: title, note: note?.text),
     );
-    await _secrets.setLabel(id: secretId, title: title, note: note);
+    await _secrets.setLabel(
+      id: secretId,
+      title: title ?? secret.title,
+      note: note == null ? secret.note : note.text,
+    );
     Log.i("Changed the name or note of secret $secretId");
   }
 

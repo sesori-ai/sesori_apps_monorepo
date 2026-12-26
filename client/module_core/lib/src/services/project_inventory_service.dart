@@ -27,7 +27,6 @@ const initialProjectLoadConnectionWaitTimeout = Duration(seconds: 15);
 /// The waits before each automatic reload after a load fails while the bridge
 /// stays reachable. No project screen offers a retry any more, so without these
 /// the list stays failed until the connection changes.
-@visibleForTesting
 const failedLoadRetryDelays = [Duration(seconds: 2), Duration(seconds: 10), Duration(seconds: 30)];
 
 enum _ProjectFetchOutcome() {

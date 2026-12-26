@@ -14,6 +14,17 @@ final class const SecretsUnsupported() extends SecretsLoadResult;
 
 final class const SecretsLoadFailed() extends SecretsLoadResult;
 
+/// What became of a new name or note.
+enum SecretUpdateResult() {
+  saved,
+
+  /// The bridge doesn't accept the name or note.
+  refused,
+
+  /// The bridge could not be reached, or didn't confirm the change.
+  failed,
+}
+
 @lazySingleton
 class SecretsRepository({required final SecretsApi _api}) {
   Future<SecretsLoadResult> list() async => switch (await _api.list()) {
@@ -28,11 +39,19 @@ class SecretsRepository({required final SecretsApi _api}) {
   Future<bool> remove({required String secretId}) async =>
       await _api.remove(request: RemoveSecretRequest(secretId: secretId)) is SuccessResponse;
 
-  /// Whether the bridge took the change. A null [note] leaves it without one.
-  Future<bool> update({required String secretId, required String title, required String? note}) async =>
-      await _api.update(
-        request: UpdateSecretRequest(secretId: secretId, title: title, note: note),
-      ) is SuccessResponse;
+  /// Names the secret and sets its note: null keeps what it has, an empty
+  /// note takes it away.
+  Future<SecretUpdateResult> update({
+    required String secretId,
+    required String? title,
+    required String? note,
+  }) async => switch (await _api.update(
+    request: UpdateSecretRequest(secretId: secretId, title: title, note: note),
+  )) {
+    SuccessResponse() => SecretUpdateResult.saved,
+    ErrorResponse(error: NonSuccessCodeError(errorCode: 400)) => SecretUpdateResult.refused,
+    ErrorResponse() => SecretUpdateResult.failed,
+  };
 
   /// Whether the bridge took the change.
   Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async =>

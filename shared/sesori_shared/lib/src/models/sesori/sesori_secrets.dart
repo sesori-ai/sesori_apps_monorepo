@@ -59,7 +59,8 @@ sealed class RemoveSecretRequest with _$RemoveSecretRequest {
 }
 
 /// `POST /secrets/update`: names the secret [secretId] [title] and sets its
-/// [note], null for none. Succeeds when it is already gone.
+/// [note], where null keeps what it has and an empty note takes it away.
+/// Succeeds when it is already gone.
 @Freezed(fromJson: true, toJson: true)
 sealed class UpdateSecretRequest with _$UpdateSecretRequest {
   /// The most characters of a secret's name.
@@ -68,7 +69,16 @@ sealed class UpdateSecretRequest with _$UpdateSecretRequest {
   /// The most characters of a secret's note.
   static const maxNoteLength = 1000;
 
-  const factory({required String secretId, required String title, required String? note}) = _UpdateSecretRequest;
+  /// What a name or note must not hold: controls but tab and newline, bidi
+  /// controls, and zero-width characters but the joiner inside an emoji.
+  static final RegExp hiddenCharacters = RegExp(
+    r"[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]"
+    r"|(?<!\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?)\u200D"
+    r"|\u200D(?!\p{Extended_Pictographic})",
+    unicode: true,
+  );
+
+  const factory({required String secretId, required String? title, required String? note}) = _UpdateSecretRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateSecretRequestFromJson(json);
 }

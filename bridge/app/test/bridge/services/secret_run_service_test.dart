@@ -121,7 +121,7 @@ void main() {
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
     await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true);
 
-    await service.update(secretId: "sec-p", title: "Prod API: acme", note: "Replace in May");
+    await service.update(secretId: "sec-p", title: "Prod API: acme", note: (text: "Replace in May"));
 
     final kept = (await loadSecrets()).service.find(id: "sec-p");
     expect((kept?.title, kept?.note, kept?.alwaysAllowed), ("Prod API: acme", "Replace in May", true));

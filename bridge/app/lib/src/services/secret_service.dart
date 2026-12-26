@@ -172,7 +172,7 @@ class SecretService({
   /// What is wrong with [title] or [note] for the secret [id], null for a new
   /// one, when the session [sessionId] picks them: as [secretLabelProblem],
   /// or a name another secret of the same profile has, usable or locked, told
-  /// apart by neither case nor spacing.
+  /// apart by neither case, spacing nor an emoji's invisible parts.
   Future<SecretLabelProblem?> labelProblem({
     required String? id,
     required String title,
@@ -180,7 +180,8 @@ class SecretService({
     required String sessionId,
   }) async {
     if (secretLabelProblem(name: title, note: note) case final problem?) return problem;
-    String plain(String name) => name.trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
+    String plain(String name) =>
+        name.replaceAll(RegExp("[\u200D\uFE0F]"), "").trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
     final receivers = {
       for (final secret in all())
         if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,

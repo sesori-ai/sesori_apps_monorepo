@@ -10954,6 +10954,18 @@ abstract class AppLocalizations {
   /// **'What it is for'**
   String get settingsSecretsNoteHint;
 
+  /// Error under a secret's name or note.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long. Use at most {max} characters.'**
+  String settingsSecretsTooLong(int max);
+
+  /// No description provided for @settingsSecretsLabelRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer doesn\'t accept this name or note. Change it and try again.'**
+  String get settingsSecretsLabelRefused;
+
   /// No description provided for @settingsSecretsRemove.
   ///
   /// In en, this message translates to:

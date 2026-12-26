@@ -20,8 +20,5 @@ final class const SecretsFailed() extends SecretsState;
 enum SecretChange() {
   /// Whether its runs ask for approval or go ahead.
   permission,
-
-  /// Its name and note.
-  label,
   removal,
 }

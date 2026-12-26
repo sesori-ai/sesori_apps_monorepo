@@ -190,7 +190,7 @@ void main() {
   });
 
   group("POST /secrets/update", () {
-    Future<RelayResponse> update({required String secretId, required String title, required String? note}) =>
+    Future<RelayResponse> update({required String secretId, required String? title, required String? note}) =>
         UpdateSecretHandler(runs: runs).routeForTest(
           makeRequest(
             "POST",
@@ -204,9 +204,27 @@ void main() {
       var shown = (await runs.list()).secrets.last;
       expect((shown.title, shown.note), ("Prod API: acme", "For releases"));
 
-      expect((await update(secretId: "sec-old", title: "Prod API: acme", note: null)).status, 200);
+      // What isn't sent stays, and an empty note takes it away.
+      expect((await update(secretId: "sec-old", title: "Prod API: 👩🏽‍💻", note: null)).status, 200);
       shown = (await runs.list()).secrets.last;
-      expect(shown.note, isNull);
+      expect((shown.title, shown.note), ("Prod API: 👩🏽‍💻", "For releases"));
+      expect((await update(secretId: "sec-old", title: null, note: "")).status, 200);
+      shown = (await runs.list()).secrets.last;
+      expect((shown.title, shown.note), ("Prod API: 👩🏽‍💻", null));
+    });
+
+    test("an old name that breaks today's rules doesn't stop a new note", () async {
+      const old = "Prod API\nfor acme";
+      await secrets.service.setLabel(id: "sec-old", title: old, note: null);
+      expect((await update(secretId: "sec-old", title: null, note: "For releases")).status, 200);
+      final shown = (await runs.list()).secrets.last;
+      expect((shown.title, shown.note), (old, "For releases"));
+    });
+
+    test("refuses a joiner that isn't inside an emoji", () async {
+      for (final title in ["Prod\u200D API", "Prod 👩\u200D", "\u200D👩 Prod"]) {
+        expect((await update(secretId: "sec-old", title: title, note: null)).status, 400);
+      }
     });
 
     test("refuses an empty name and succeeds when the secret is already gone", () async {

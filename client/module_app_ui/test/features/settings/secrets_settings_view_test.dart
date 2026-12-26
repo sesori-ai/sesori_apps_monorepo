@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart" show FontLoader, rootBundle;
@@ -97,50 +99,130 @@ void main() {
     expect(find.text("Last used 3h ago"), findsOneWidget);
   });
 
-  testWidgets("a note shows under its secret, and both can be edited", (tester) async {
-    when(
-      () => cubit.update(
-        secretId: any(named: "secretId"),
-        title: any(named: "title"),
-        note: any(named: "note"),
-      ),
-    ).thenAnswer((_) async => true);
-    await pump(
-      tester,
-      state: SecretsReady(
-        secrets: [
-          _token.copyWith(note: "Reads crash reports"),
-          _login,
-        ],
-        pending: const {},
-      ),
-    );
-    expect(find.byKey(const ValueKey("secret-note-s1")), findsOneWidget);
-    expect(find.byKey(const ValueKey("secret-note-s2")), findsNothing);
+  group("the edit sheet", () {
+    late List<({String secretId, String? title, String? note})> sent;
+    late SecretUpdateResult result;
 
-    Future<void> edit({required String name, required String note}) async {
+    setUp(() {
+      sent = [];
+      result = SecretUpdateResult.saved;
+      when(
+        () => cubit.update(
+          secretId: any(named: "secretId"),
+          title: any(named: "title"),
+          note: any(named: "note"),
+        ),
+      ).thenAnswer((call) async {
+        sent.add((
+          secretId: call.namedArguments[#secretId] as String,
+          title: call.namedArguments[#title] as String?,
+          note: call.namedArguments[#note] as String?,
+        ));
+        return result;
+      });
+    });
+
+    Future<void> open(WidgetTester tester, {required String title}) async {
+      await pump(
+        tester,
+        state: SecretsReady(
+          secrets: [
+            _token.copyWith(title: title, note: "Reads crash reports"),
+            _login,
+          ],
+          pending: const {},
+        ),
+      );
       await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key("secret-edit-name")), name);
-      await tester.enterText(find.byKey(const Key("secret-edit-note")), note);
+    }
+
+    Future<void> save(WidgetTester tester, {required String? name, required String? note}) async {
+      if (name != null) await tester.enterText(find.byKey(const Key("secret-edit-name")), name);
+      if (note != null) await tester.enterText(find.byKey(const Key("secret-edit-note")), note);
       await tester.tap(find.byKey(const Key("secret-edit-save")));
       await tester.pumpAndSettle();
     }
 
-    // An empty name keeps the old one; an empty note removes it.
-    await edit(name: " ", note: "Reads crash reports");
-    verifyNever(
-      () => cubit.update(
-        secretId: any(named: "secretId"),
-        title: any(named: "title"),
-        note: any(named: "note"),
-      ),
-    );
-    await edit(name: "Sentry token:\ntest shop ", note: "");
-    verify(() => cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null)).called(1);
+    final sheet = find.byKey(const Key("secret-edit-name"));
+
+    testWidgets("sends nothing when nothing changed, as with an empty name", (tester) async {
+      await open(tester, title: "Sentry auth token");
+      expect(find.byKey(const ValueKey("secret-note-s1")), findsOneWidget);
+      expect(find.byKey(const ValueKey("secret-note-s2")), findsNothing);
+      await save(tester, name: " ", note: "Reads crash reports");
+      expect(sent, isEmpty);
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets("cleans pasted text, and an empty note removes it", (tester) async {
+      await open(tester, title: "Sentry auth token");
+      await save(tester, name: "Sentry\u200B token:\r\ntest\tshop 👩‍💻 ", note: "");
+      expect(sent, [(secretId: "s1", title: "Sentry token: test shop 👩‍💻", note: "")]);
+    });
+
+    testWidgets("leaves an old name with a line break alone when only the note changes", (tester) async {
+      await open(tester, title: "Sentry\nauth token");
+      await save(tester, name: null, note: "First\r\nsecond\uFEFF");
+      expect(sent, [(secretId: "s1", title: null, note: "First\nsecond")]);
+    });
+
+    testWidgets("stays open with the text and the reason until it is saved", (tester) async {
+      await open(tester, title: "Sentry auth token");
+      await save(tester, name: "a" * 201, note: null);
+      expect(find.text("Too long. Use at most 200 characters."), findsOneWidget);
+      expect(sent, isEmpty);
+
+      for (final (failure, reason) in [
+        (SecretUpdateResult.refused, "Your computer doesn't accept this name or note. Change it and try again."),
+        (SecretUpdateResult.failed, "Couldn't reach your computer. Try again."),
+      ]) {
+        result = failure;
+        await save(tester, name: "Sentry: shop", note: null);
+        expect(find.text(reason), findsOneWidget);
+        expect(find.descendant(of: sheet, matching: find.text("Sentry: shop")), findsOneWidget);
+      }
+
+      result = SecretUpdateResult.saved;
+      await save(tester, name: null, note: null);
+      expect(sheet, findsNothing);
+      expect(sent, hasLength(3));
+    });
   });
+
+  for (final (menuItem, button) in [("edit", "secret-edit-save"), ("remove", "secret-remove-confirm")]) {
+    testWidgets("$menuItem still works after another secret above it was removed", (tester) async {
+      when(
+        () => cubit.update(secretId: "s1", title: "Sentry: shop", note: null),
+      ).thenAnswer((_) async => SecretUpdateResult.saved);
+      when(() => cubit.remove(secretId: "s1")).thenAnswer((_) async => true);
+      final states = StreamController<SecretsState>.broadcast();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: const SecretsLoading());
+      await pump(
+        tester,
+        state: SecretsReady(secrets: [_login, _token], pending: const {}),
+      );
+      await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey("secret-$menuItem-s1")));
+      await tester.pumpAndSettle();
+      final left = SecretsReady(secrets: [_token], pending: const {});
+      when(() => cubit.state).thenReturn(left);
+      states.add(left);
+      await tester.pumpAndSettle();
+      if (menuItem == "edit") await tester.enterText(find.byKey(const Key("secret-edit-name")), "Sentry: shop");
+      await tester.tap(find.byKey(Key(button)));
+      await tester.pumpAndSettle();
+      if (menuItem == "edit") {
+        verify(() => cubit.update(secretId: "s1", title: "Sentry: shop", note: null)).called(1);
+      } else {
+        verify(() => cubit.remove(secretId: "s1")).called(1);
+      }
+    });
+  }
 
   testWidgets("only a secret that is always allowed is tagged so", (tester) async {
     await pump(
@@ -429,7 +511,11 @@ final class _LostReplySecrets({required List<SesoriSecretSummary> secrets}) impl
   Future<bool> remove({required String secretId}) async => false;
 
   @override
-  Future<bool> update({required String secretId, required String title, required String? note}) async => false;
+  Future<SecretUpdateResult> update({
+    required String secretId,
+    required String? title,
+    required String? note,
+  }) async => SecretUpdateResult.failed;
 
   @override
   Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {

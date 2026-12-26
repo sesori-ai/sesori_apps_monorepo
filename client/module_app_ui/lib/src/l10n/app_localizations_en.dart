@@ -6513,6 +6513,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecretsNoteHint => 'What it is for';
 
   @override
+  String settingsSecretsTooLong(int max) {
+    return 'Too long. Use at most $max characters.';
+  }
+
+  @override
+  String get settingsSecretsLabelRefused => 'Your computer doesn\'t accept this name or note. Change it and try again.';
+
+  @override
   String get settingsSecretsRemove => 'Remove';
 
   @override

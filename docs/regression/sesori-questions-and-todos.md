@@ -237,11 +237,14 @@ provided" instead of the fields. The key field, on phone and desktop:
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
 - A secret question carries its own `secret_name` (required) and an optional `secret_note`, separate from the question's
   title: the saved secret takes them, and a page filed by an older bridge falls back to the question's title. The
-  bridge refuses a name over 200 characters, on two lines or with hidden characters, and a note over 1,000.
-- `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note (null clears it); an
-  invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
+  bridge refuses a name over 200 characters, on two lines or with hidden characters, and a note over 1,000. A joined
+  emoji such as 👩‍💻 is fine.
+- `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note. A null title or note
+  stays as it is, unchecked, and an empty note is removed; an invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
 - In Settings › Secrets the secret's menu starts with Edit name and note, on phone and desktop. The sheet keeps the old
-  name when the field is left empty, and an emptied note is removed. The list shows the note under the name, and an
+  name when the field is left empty, and an emptied note is removed. It takes line breaks out of the name and invisible
+  characters out of both, and sends only what changed. It closes once that is saved; a text that is too long, refused
+  or could not be sent stays in the open sheet with the reason. The list shows the note under the name, and an
   open page picks up a new name, note, last use or removal by itself.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),

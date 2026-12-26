@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../repositories/secrets_repository.dart";
+import "../../services/project_inventory_service.dart" show failedLoadRetryDelays;
 import "secrets_state.dart";
 
 /// Settings › Secrets: the secrets the bridge keeps, which the user can name,
@@ -20,15 +21,20 @@ class SecretsCubit({
 
   this : super(const SecretsLoading()) {
     unawaited(refresh());
-    _reloads = Rx.merge<void>([
-      _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
-      // Changes made while the app was away are not replayed.
-      _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
-    ]).listen((_) => unawaited(_latestRead = _read(inBackground: true)));
+    _reloads =
+        Rx.merge<void>([
+          _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
+          // Changes made while the app was away are not replayed.
+          _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
+        ]).listen((_) {
+          _retries = 0;
+          unawaited(_latestRead = _read(inBackground: true));
+        });
   }
 
   @override
   Future<void> close() async {
+    _retry?.cancel();
     await _reloads.cancel();
     await super.close();
   }
@@ -43,15 +49,26 @@ class SecretsCubit({
   /// The newest read, which an overtaken read waits for before it returns.
   Future<void> _latestRead = Future.value();
 
+  /// Repeats a failed background read, so a missed change still shows.
+  Timer? _retry;
+  int _retries = 0;
+
   Future<void> refresh() => _latestRead = _read(inBackground: false);
 
   Future<void> _read({required bool inBackground}) async {
+    _retry?.cancel();
     final read = ++_reads;
     final changes = _changes;
     final result = await _repository.list();
     if (isClosed) return;
     if (read != _reads) return await _latestRead;
     if (changes != _changes) return await (_latestRead = _read(inBackground: inBackground));
+    if (inBackground && result is SecretsLoadFailed && _retries < failedLoadRetryDelays.length) {
+      _retry = Timer(
+        failedLoadRetryDelays[_retries++],
+        () => unawaited(_latestRead = _read(inBackground: true)),
+      );
+    }
     // Nobody asked for this read, so its failure doesn't take the list away. A
     // row still being changed needs the real list, though.
     if (inBackground && result is SecretsLoadFailed) {
@@ -82,16 +99,20 @@ class SecretsCubit({
     ],
   );
 
-  /// Names the secret and sets its note, null for none. False when the change
-  /// wasn't confirmed.
-  Future<bool> update({required String secretId, required String title, required String? note}) => _change(
-    secretId: secretId,
-    change: SecretChange.label,
-    send: () => _repository.update(secretId: secretId, title: title, note: note),
-    apply: ({required ready}) => [
-      for (final secret in ready.secrets) secret.id == secretId ? secret.copyWith(title: title, note: note) : secret,
-    ],
-  );
+  /// Names the secret and sets its note: null keeps what it has, an empty
+  /// note takes it away. Returns once the list shows what was saved.
+  Future<SecretUpdateResult> update({
+    required String secretId,
+    required String? title,
+    required String? note,
+  }) async {
+    final result = await _repository.update(secretId: secretId, title: title, note: note);
+    if (result == SecretUpdateResult.saved && !isClosed) {
+      _retries = 0;
+      await (_latestRead = _read(inBackground: true));
+    }
+    return result;
+  }
 
   /// Sets whether later runs with the secret go ahead without asking. The
   /// list shows the new permission once the bridge took it, or after a failed
