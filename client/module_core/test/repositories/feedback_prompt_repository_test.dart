@@ -59,7 +59,10 @@ void main() {
   test("a device without stored progress starts counting from zero, never shown", () async {
     when(storage.read).thenAnswer((_) async => null);
 
-    expect(await repository.readState(), const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null));
+    expect(
+      await repository.readState(),
+      const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null, lastUsedOn: null),
+    );
   });
 }
 

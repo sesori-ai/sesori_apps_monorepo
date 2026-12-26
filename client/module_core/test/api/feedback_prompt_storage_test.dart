@@ -37,25 +37,41 @@ void main() {
 
   test("round-trips per-session counting progress as device-scoped JSON", () async {
     final shownAt = DateTime.utc(2026, 9, 12, 8, 30);
+    final usedOn = DateTime(2026, 9, 12);
     await storage.write(
-      state: FeedbackPromptCounting(pointsBySession: const {"ses-a": 2, "ses-b": 1}, lastShownAt: shownAt),
+      state: FeedbackPromptCounting(
+        pointsBySession: const {"ses-a": 2, "ses-b": 1},
+        lastShownAt: shownAt,
+        daysUsed: 2,
+        lastUsedOn: usedOn,
+      ),
     );
 
     expect(storedJson(), {
       "kind": "counting",
       "pointsBySession": {"ses-a": 2, "ses-b": 1},
       "lastShownAt": "2026-09-12T08:30:00.000Z",
+      "daysUsed": 2,
+      "lastUsedOn": "2026-09-12T00:00:00.000",
     });
     expect(
       await storage.read(),
-      FeedbackPromptCounting(pointsBySession: const {"ses-a": 2, "ses-b": 1}, lastShownAt: shownAt),
+      FeedbackPromptCounting(
+        pointsBySession: const {"ses-a": 2, "ses-b": 1},
+        lastShownAt: shownAt,
+        daysUsed: 2,
+        lastUsedOn: usedOn,
+      ),
     );
   });
 
   test("round-trips progress that has never been shown", () async {
-    await storage.write(state: const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null));
+    await storage.write(state: const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null, lastUsedOn: null));
 
-    expect(await storage.read(), const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null));
+    expect(
+      await storage.read(),
+      const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null, lastUsedOn: null),
+    );
   });
 
   test("round-trips the retired state", () async {
@@ -75,7 +91,11 @@ void main() {
 
     expect(
       await storage.read(),
-      FeedbackPromptCounting(pointsBySession: const {}, lastShownAt: DateTime.utc(2026, 9, 12, 8, 30)),
+      FeedbackPromptCounting(
+        pointsBySession: const {},
+        lastShownAt: DateTime.utc(2026, 9, 12, 8, 30),
+        lastUsedOn: null,
+      ),
     );
   });
 

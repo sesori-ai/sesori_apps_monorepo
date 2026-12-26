@@ -3294,6 +3294,7 @@ class SessionDetailCubit(
           // landed was marked settled and is consumed here instead.
           _promptQueue.parkAccepted(epoch: ++_parkEpoch);
           _staleOptionsRecoveryAttemptedPromptIds.remove(submission.promptId);
+          _feedbackPromptService.recordRequest(sessionId: _sessionId);
           _reportAcceptedSubmission(submission: submission, pluginId: current.session.pluginId);
         case ErrorResponse(:final error) when sendingAtStop():
           logw("Failed to send a queued session submission a stop left in flight", error);

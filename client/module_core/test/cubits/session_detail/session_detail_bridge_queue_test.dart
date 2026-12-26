@@ -2089,11 +2089,13 @@ void main() {
 
       // The acceptance response lands before the session.queued-prompts
       // event: the submission parks instead of vanishing.
+      expect(feedbackPromptService.requestedSessions, isEmpty);
       send.complete(ApiResponse.success(null));
       await Future<void>.delayed(Duration.zero);
       var state = cubit.state as SessionDetailLoaded;
       expect(_sendingOf(state: state), isNull);
       expect(state.awaitingBridgeSubmissions.map((item) => item.submission.promptId), [promptId]);
+      expect(feedbackPromptService.requestedSessions, [_sessionId]);
 
       sessionEvents.add(
         SesoriSseEvent.sessionQueuedPrompts(
