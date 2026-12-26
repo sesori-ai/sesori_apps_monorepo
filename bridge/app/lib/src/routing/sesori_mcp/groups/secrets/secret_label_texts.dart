@@ -22,6 +22,9 @@ String secretLabelProblemText({
   SecretLabelProblem.emptyName => "$nameField is empty.",
   SecretLabelProblem.nameTooLong => "$nameField is longer than $maxSecretNameLength characters.",
   SecretLabelProblem.hiddenCharactersInName => "$nameField must be one line of visible characters.",
+  SecretLabelProblem.nameTaken =>
+    "Another secret already has the $nameField you gave. The user tells secrets apart by it when approving runs, so "
+        "say what is different about this one.",
   SecretLabelProblem.noteTooLong => "$noteField is longer than $maxSecretNoteLength characters.",
   SecretLabelProblem.hiddenCharactersInNote => SecretToolGroup.hiddenCharactersText(field: noteField),
 };

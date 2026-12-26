@@ -282,6 +282,7 @@ void main() {
     final gatedSecrets = SecretService(
       ephemeral: EphemeralSecretRepository(),
       persistent: persistent,
+      agents: agents,
       random: Random(0),
     );
     addTearDown(gatedSecrets.dispose);
@@ -648,7 +649,7 @@ void main() {
       await pumpEventQueue();
 
       expect(savedSecret()?.alwaysAllowed, isFalse);
-      await call();
+      await call(title: "Prod token 2");
       expect(inbox.filed, hasLength(2), reason: "the next save asks again");
       expect(commands.folders, hasLength(1));
     });

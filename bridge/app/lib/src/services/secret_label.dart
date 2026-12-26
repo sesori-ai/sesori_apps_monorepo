@@ -14,6 +14,10 @@ enum SecretLabelProblem() {
   hiddenCharactersInName,
   noteTooLong,
   hiddenCharactersInNote,
+
+  /// Another secret of the profile has the name, and the user tells secrets
+  /// apart by it when approving runs.
+  nameTaken,
 }
 
 class const SecretLabelRefusedException({required final SecretLabelProblem problem}) implements Exception;

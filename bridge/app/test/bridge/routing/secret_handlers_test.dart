@@ -59,10 +59,10 @@ void main() {
   setUp(() async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    secrets = await loadTestSecrets(database: database);
+    agents = _FakeAgents();
+    secrets = await loadTestSecrets(database: database, agents: agents);
     inbox = _FakeInbox();
     notices = _FakeNotices();
-    agents = _FakeAgents();
     runs = SecretRunService(
       secrets: secrets.service,
       commands: _NoCommands(),
@@ -259,7 +259,54 @@ void main() {
         };
         expect(RegExp("id: ([a-z-]+)").allMatches(text).map((match) => match.group(1)), ids, reason: sessionId);
         expect(text, allOf(isNot(contains(_key)), isNot(contains(_password))));
+        if (sessionId != "ses-sesori") continue;
+        expect(text, contains("(id: sec-new, login, in SESORI_USERNAME and SESORI_PASSWORD, "));
+        expect(text, contains("(id: sec-old, key, in SESORI_SECRET, "));
       }
+    });
+
+    test("a secret whose store is locked is listed as such, not left out", () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final storage = FakeOsSecretStorageApi(available: true);
+      await (await loadTestSecrets(database: database, storage: storage, agents: agents)).save(
+        secret: StoredSecret(
+          note: null,
+          id: "sec-locked",
+          value: const SecretKeyValue(key: _key),
+          title: "GitHub token: acme",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"ses-builder"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+      storage.available = false;
+      final locked = SecretRunService(
+        secrets: (await loadTestSecrets(database: database, storage: storage, agents: agents)).service,
+        commands: _NoCommands(),
+        inbox: inbox,
+        agents: agents,
+        sessions: _FakeSessions(),
+        notices: notices,
+      );
+      addTearDown(locked.dispose);
+      Future<SesoriToolResult> list(String sessionId) => SecretToolGroup(runs: locked).call(
+        tool: SecretTool.listSecrets.wireName,
+        caller: SesoriToolCaller(sessionId: sessionId),
+        arguments: const {},
+      );
+
+      expect(
+        await list("ses-builder"),
+        isA<SesoriToolSuccess>().having(
+          (r) => r.text,
+          "text",
+          allOf(contains("id: sec-locked"), contains("wasn't available")),
+        ),
+      );
+      expect(await list("ses-other"), isA<SesoriToolSuccess>().having((r) => r.text, "text", "No secrets."));
     });
 
     test("changes what is given and keeps the rest", () async {
@@ -288,10 +335,27 @@ void main() {
 
       expect(await rename(sessionId: "ses-other", name: "Mine"), fails("No secret of that id"));
       expect(await rename(sessionId: "ses-sesori-2", name: "Mine"), fails("No secret of that id"));
-      expect(await rename(sessionId: "ses-builder", name: " title  SEC-new"), fails("already has that name"));
+      expect(await rename(sessionId: "ses-builder", name: " title  SEC-new"), fails("already has the name"));
+      expect(
+        await call(
+          tool: SecretTool.saveSecretFromCommand,
+          sessionId: "ses-builder",
+          arguments: {"command": "echo", "name": "title sec-new", "retention": "ephemeral"},
+        ),
+        fails("already has the name"),
+      );
       expect(await rename(sessionId: "ses-builder", name: "Prod\u200Bkey"), fails("name must be one line"));
       expect(secrets.service.find(id: "sec-old")?.title, "Title sec-old");
       expect(await rename(sessionId: "ses-sesori", name: "Prod API"), isA<SesoriToolSuccess>());
+
+      // Another profile's name isn't taken, so a refusal never tells of it.
+      await save(
+        id: "sec-foreign",
+        value: const SecretKeyValue(key: _key),
+        receivers: {"ses-sesori-2"},
+        receivedAt: DateTime.utc(2026),
+      );
+      expect(await rename(sessionId: "ses-sesori", name: "Title sec-foreign"), isA<SesoriToolSuccess>());
     });
   });
 }

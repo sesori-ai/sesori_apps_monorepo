@@ -49,10 +49,6 @@ enum SecretRunRefusal() {
   /// session's.
   notWaitingRun,
 
-  /// Another secret already has the name an agent wants to give this one, and
-  /// the user approves runs by it.
-  nameTaken,
-
   /// A persistent secret was asked for, but this computer's secret store did
   /// not open on this start.
   persistentUnavailable,
@@ -254,7 +250,9 @@ class SecretRunService({
   }) async {
     final asker = await _asker(caller: caller);
     _checkCommand(command: command);
-    _checkLabel(title: title, note: note);
+    _checkLabel(
+      problem: await _secrets.labelProblem(id: null, title: title, note: note, sessionId: caller.sessionId),
+    );
     if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.persistentUnavailable);
     }
@@ -507,19 +505,24 @@ class SecretRunService({
     ),
   );
 
-  /// The usable secrets the calling session may see: an agent those it
-  /// received, Sesori those of every agent of its profile.
-  Future<SesoriSecretList> listFor({required SesoriToolCaller caller}) async {
+  /// The secrets the calling session may see, with those that can't be used
+  /// on this start apart: an agent those it received, Sesori those of every agent of its profile.
+  Future<({List<SesoriSecretSummary> usable, List<LockedSecret> locked})> listFor({
+    required SesoriToolCaller caller,
+  }) async {
     final asker = await _asker(caller: caller);
     final visible = {
       for (final secret in _secrets.all())
-        if (await _isVisible(secret: secret, asker: asker)) secret.id,
+        if (await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) secret.id,
     };
-    final all = await list();
-    return SesoriSecretList(
-      secrets: [
-        for (final secret in all.secrets)
+    return (
+      usable: [
+        for (final secret in (await list()).secrets)
           if (visible.contains(secret.id)) secret,
+      ],
+      locked: [
+        for (final secret in _secrets.locked())
+          if (await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) secret,
       ],
     );
   }
@@ -536,24 +539,25 @@ class SecretRunService({
   }) async {
     final asker = await _asker(caller: caller);
     final secret = _secrets.find(id: secretId);
-    if (secret == null || !await _isVisible(secret: secret, asker: asker)) {
+    if (secret == null || !await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) {
       _receivedSecret(caller: caller, secretId: secretId);
       throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
     }
-    if (title != null && _secrets.isNameTaken(title: title, id: secretId)) {
-      throw const SecretRunRefusedException(reason: SecretRunRefusal.nameTaken);
+    final newNote = note == null ? secret.note : note.text;
+    if (title != null) {
+      _checkLabel(
+        problem: await _secrets.labelProblem(id: secretId, title: title, note: newNote, sessionId: caller.sessionId),
+      );
     }
-    await update(
-      secretId: secretId,
-      title: title ?? secret.title,
-      note: note == null ? secret.note : note.text,
-    );
+    await update(secretId: secretId, title: title ?? secret.title, note: newNote);
   }
 
   /// Names the secret [secretId] [title] and sets its [note]. Nothing happens
   /// when it is already gone. Throws [SecretLabelRefusedException].
   Future<void> update({required String secretId, required String title, required String? note}) async {
-    _checkLabel(title: title, note: note);
+    _checkLabel(
+      problem: secretLabelProblem(name: title, note: note),
+    );
     await _secrets.setLabel(id: secretId, title: title, note: note);
     Log.i("Changed the name or note of secret $secretId");
   }
@@ -562,20 +566,18 @@ class SecretRunService({
       await _agents.agentForSession(sessionId: caller.sessionId) ??
       (throw const SecretRunRefusedException(reason: SecretRunRefusal.notSesori));
 
-  Future<bool> _isVisible({required StoredSecret secret, required SesoriAgent asker}) async {
-    if (secret.receiverSessionIds.contains(asker.sessionId)) return true;
+  Future<bool> _isVisible({required Set<String> receiverSessionIds, required SesoriAgent asker}) async {
+    if (receiverSessionIds.contains(asker.sessionId)) return true;
     if (asker.role != SesoriAgentRole.orchestrator) return false;
-    for (final sessionId in secret.receiverSessionIds) {
+    for (final sessionId in receiverSessionIds) {
       final receiver = await _agents.agentForSession(sessionId: sessionId);
       if (receiver?.profileId == asker.profileId) return true;
     }
     return false;
   }
 
-  static void _checkLabel({required String title, required String? note}) {
-    if (secretLabelProblem(name: title, note: note) case final problem?) {
-      throw SecretLabelRefusedException(problem: problem);
-    }
+  static void _checkLabel({required SecretLabelProblem? problem}) {
+    if (problem != null) throw SecretLabelRefusedException(problem: problem);
   }
 
   /// The user removed the secret [secretId]: it is deleted, and its runs

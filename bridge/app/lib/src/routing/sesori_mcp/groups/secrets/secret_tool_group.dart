@@ -1,7 +1,8 @@
-import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention, SesoriSecretSummary;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention, SesoriSecretSummary;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/stored_secret.dart" show LockedSecret;
 import "../../../../services/secret_label.dart";
 import "../../../../services/secret_run_service.dart";
 import "../../../../services/secret_run_text_builder.dart";
@@ -60,7 +61,11 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
 
   static String _line(SesoriSecretSummary secret) =>
       "- ${secret.title} (id: ${secret.id}, "
-      "${secret.expiresAt == null ? "persistent" : "ephemeral"}, "
+      "${switch (secret.form) {
+        PageSecretForm.key => "key, in SESORI_SECRET",
+        PageSecretForm.usernamePassword => "login, in SESORI_USERNAME and SESORI_PASSWORD",
+        PageSecretForm.unknown => "unknown form",
+      }}, ${secret.expiresAt == null ? "persistent" : "ephemeral"}, "
       "asked by ${secret.askedBy ?? "an agent that is gone"})"
       "${switch (secret.note) {
         final note? => "\n  note: ${note.replaceAll("\n", "\n  ")}",
@@ -108,10 +113,13 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
                 "withdraw_secret_run.",
           );
         case SecretTool.listSecrets:
-          final list = await _runs.listFor(caller: caller);
-          return SesoriToolSuccess(
-            text: list.secrets.isEmpty ? "No secrets." : list.secrets.map(_line).join("\n"),
-          );
+          final (:usable, :locked) = await _runs.listFor(caller: caller);
+          final lines = [
+            ...usable.map(_line),
+            for (final LockedSecret(:id, :title) in locked)
+              "- $title (id: $id): ${const SecretRunTextBuilder().locked(secretTitle: title)}",
+          ];
+          return SesoriToolSuccess(text: lines.isEmpty ? "No secrets." : lines.join("\n"));
         case SecretTool.updateSecret:
           final args = _arguments.parse(json: arguments, fromJson: UpdateSecretArguments.fromJson);
           final name = optionalToolText(value: args.name);
@@ -160,9 +168,6 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           SecretRunRefusal.sessionGone => callerGoneText,
           SecretRunRefusal.persistentSecret =>
             "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",
-          SecretRunRefusal.nameTaken =>
-            "Another secret already has that name. The user tells secrets apart by it when approving runs, so say what "
-                "is different about this one.",
           SecretRunRefusal.persistentUnavailable =>
             "This computer can't keep secrets past a day: use retention ephemeral (kept 1 day in memory, lost when "
                 "the bridge restarts).",

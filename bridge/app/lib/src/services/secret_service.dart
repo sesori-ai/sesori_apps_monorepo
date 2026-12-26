@@ -8,6 +8,8 @@ import "../repositories/ephemeral_secret_repository.dart";
 import "../repositories/mappers/stored_secret_mapper.dart";
 import "../repositories/models/stored_secret.dart";
 import "../repositories/persistent_secret_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "secret_label.dart";
 
 /// The secrets users give on secret questions, each kept by the store of its
 /// retention: ephemeral ones in memory, persistent ones in the operating
@@ -19,6 +21,7 @@ import "../repositories/persistent_secret_repository.dart";
 class SecretService({
   required final EphemeralSecretRepository _ephemeral,
   required final PersistentSecretRepository _persistent,
+  required final SesoriAgentRepository _agents,
   required final Random _random,
 }) {
   static const String _idPrefix = "sec_";
@@ -156,17 +159,36 @@ class SecretService({
     await _persistent.setLabel(id: id, title: title, note: note);
   }
 
-  /// Whether another secret than [id], usable or locked, is named [title],
-  /// told apart by neither case nor spacing.
-  bool isNameTaken({required String title, required String id}) {
+  /// What is wrong with [title] or [note] for the secret [id], null for a new
+  /// one, when the session [sessionId] picks them: as [secretLabelProblem],
+  /// or a name another secret of the same profile has, usable or locked, told
+  /// apart by neither case nor spacing.
+  Future<SecretLabelProblem?> labelProblem({
+    required String? id,
+    required String title,
+    required String? note,
+    required String sessionId,
+  }) async {
+    if (secretLabelProblem(name: title, note: note) case final problem?) return problem;
     String plain(String name) => name.trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
-    return [
+    final receivers = {
       for (final secret in all())
-        if (secret.id != id) secret.title,
+        if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,
       for (final secret in _persistent.locked())
-        if (secret.id != id) secret.title,
-    ].map(plain).contains(plain(title));
+        if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,
+    };
+    if (receivers.isEmpty) return null;
+    final asker = await _agents.agentForSession(sessionId: sessionId);
+    for (final receiver in receivers) {
+      if (receiver == sessionId) return SecretLabelProblem.nameTaken;
+      final agent = await _agents.agentForSession(sessionId: receiver);
+      if (agent != null && agent.profileId == asker?.profileId) return SecretLabelProblem.nameTaken;
+    }
+    return null;
   }
+
+  /// The persistent secrets kept but unusable on this start.
+  Iterable<LockedSecret> locked() => _persistent.locked();
 
   /// Sets whether runs with the secret [id] go ahead without asking. Only
   /// that is written. Does nothing once it is gone.

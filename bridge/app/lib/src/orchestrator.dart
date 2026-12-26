@@ -1140,6 +1140,7 @@ class Orchestrator({
     final secretService = SecretService(
       ephemeral: EphemeralSecretRepository(),
       persistent: _persistentSecrets,
+      agents: _sesoriAgents,
       random: Random.secure(),
     );
     final pageDraftService = PageDraftService(

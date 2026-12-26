@@ -61,7 +61,7 @@ class PageDraftService({
     required List<PageSection> existing,
   }) async {
     if (_limitProblem(sections: sections, existing: existing) case final problem?) return problem;
-    if (_secretProblem(sessionId: sessionId, sections: sections) case final problem?) return problem;
+    if (await _secretProblem(sessionId: sessionId, sections: sections) case final problem?) return problem;
 
     final images = <String, _ReadImage>{};
     // The limit counts the whole page, so the stored copies are read again to size them.
@@ -148,15 +148,19 @@ class PageDraftService({
   /// start, so the user never enters one twice; or a persistent secret
   /// question on a computer that keeps secrets only in memory, so the agent
   /// asks for an ephemeral one instead and never gets a silent downgrade.
-  PageDraftProblem? _secretProblem({required String sessionId, required List<PageSectionDraft> sections}) {
+  Future<PageDraftProblem?> _secretProblem({
+    required String sessionId,
+    required List<PageSectionDraft> sections,
+  }) async {
     for (final section in sections) {
       for (final question in section.questions) {
         if (question.kind case PageSecretDraft(:final retention, :final name, :final note)) {
-          if (secretLabelProblem(name: name, note: note) case final problem?) {
-            return PageSecretLabelRejected(questionId: question.id, problem: problem);
-          }
           if (_secrets.findLockedTitled(title: name, sessionId: sessionId) case final locked?) {
             return PageSecretSavedButLocked(questionId: question.id, secretTitle: locked.title);
+          }
+          if (await _secrets.labelProblem(id: null, title: name, note: note, sessionId: sessionId)
+              case final problem?) {
+            return PageSecretLabelRejected(questionId: question.id, problem: problem);
           }
           if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {
             return PagePersistentSecretUnavailable(questionId: question.id);
