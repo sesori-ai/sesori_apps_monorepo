@@ -1129,6 +1129,23 @@ void main() {
     expect(tester.getRect(chat).bottom, lessThanOrEqualTo(tester.getRect(card).top));
   });
 
+  testWidgets("asks nothing about Full Disk Access while the page still loads", (tester) async {
+    whenListen(
+      fileAccess,
+      const Stream<FileAccessState>.empty(),
+      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false, deniedThisRun: true),
+    );
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    await pumpPage(tester, settle: false);
+    final card = find.byKey(const Key("desktop-file-access-card"));
+    expect(placeholder, findsOneWidget);
+    expect(card, findsNothing);
+
+    homeStates.add(const SesoriHomeState.chat(profile: profile, counts: null));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+  });
+
   for (final (name, state) in [
     (
       "access is granted",

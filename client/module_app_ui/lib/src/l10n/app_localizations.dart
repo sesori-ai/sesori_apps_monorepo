@@ -139,7 +139,7 @@ abstract class AppLocalizations {
   /// The docked home card's reason for Full Disk Access: agents stall at macOS prompts nobody can answer from the phone. Same framing as desktopFileAccessSetupBody.
   ///
   /// In en, this message translates to:
-  /// **'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on. Restart the local bridge after turning it on.'**
+  /// **'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on.'**
   String get desktopFileAccessDescription;
 
   /// No description provided for @desktopFileAccessOpenSettings.

@@ -9,7 +9,7 @@
   "apiErrorNetworkDown": "Connection failed — check your network and try again.",
   "desktopFileAccessTitle": "Full Disk Access",
   "@desktopFileAccessTitle": {"description": "macOS protected-file access for this computer, not a remote bridge."},
-  "desktopFileAccessDescription": "When an agent opens a protected folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on. Restart the local bridge after turning it on.",
+  "desktopFileAccessDescription": "When an agent opens a protected folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on.",
   "@desktopFileAccessDescription": {"description": "The docked home card's reason for Full Disk Access: agents stall at macOS prompts nobody can answer from the phone. Same framing as desktopFileAccessSetupBody."},
   "desktopFileAccessOpenSettings": "Open System Settings",
   "desktopFileAccessNotNow": "Not now",
